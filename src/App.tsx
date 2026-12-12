@@ -109,23 +109,31 @@ export function App() {
   }, []);
 
   const refreshSavedGames = useCallback(async () => {
+    if (!auth.currentUser) {
+      setMyGames([]);
+      return;
+    }
     try {
-      const pub = await fetchPublicArcadeGames();
+      const [pub, mine] = await Promise.all([fetchPublicArcadeGames(), fetchMyCloudGames()]);
       setPublicGames(pub);
-      if (auth.currentUser) {
-        const mine = await fetchMyCloudGames();
-        setMyGames(mine);
-      } else {
-        setMyGames([]);
-      }
+      setMyGames(mine);
     } catch {
       // ignore background sync failures
     }
   }, []);
 
   useEffect(() => {
-    if (authReady) void refreshSavedGames();
+    if (authReady && user?.uid) void refreshSavedGames();
   }, [authReady, user?.uid, refreshSavedGames]);
+
+  useEffect(() => {
+    if (activeTab !== 'arcade' || auth.currentUser) return;
+    let mounted = true;
+    fetchPublicArcadeGames()
+      .then((games) => { if (mounted) setPublicGames(games); })
+      .catch(() => { if (mounted) setPublicGames([]); });
+    return () => { mounted = false; };
+  }, [activeTab, user?.uid]);
 
   useEffect(() => {
     if (activeTab !== 'godot' || godotEcosystem) return;
