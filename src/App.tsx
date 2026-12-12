@@ -539,11 +539,11 @@ export_filter="all_resources"
                 <span className="font-extrabold text-sm tracking-tight">QEngine</span>
               </div>
 
-              {view === 'home' && activeTab === 'generator' && (
+              {view === 'home' && (
                 <button
                   type="button"
                   onClick={() => setMenuOpen(true)}
-                  aria-label="Menu"
+                  aria-label="Menu lainnya"
                   className="min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <Menu className="w-5 h-5" />
@@ -594,7 +594,7 @@ export_filter="all_resources"
       )}
 
       {/* TAMPILAN 1: PROMPT */}
-      {view === 'home' && (
+      {view === 'home' && activeTab === 'generator' && (
         <main className="flex-1 flex flex-col justify-center items-center px-4 py-6 overflow-y-auto pb-safe">
           <div className="w-full max-w-xl space-y-5">
             <h1 className="text-center text-2xl sm:text-3xl font-extrabold tracking-tight text-balance">
