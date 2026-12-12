@@ -47,3 +47,15 @@ All prompt generation and form handling happen in the browser. Form contents are
 ## Licensing
 
 See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The MungilEngine plugin pack has no confirmed redistribution license; do not publish its contents until permission is verified.
+
+## Browser testing
+
+The web app has Playwright end-to-end tests for desktop Chromium and Pixel 7 emulation.
+
+```bash
+npm install
+npx playwright install chromium
+npm run test:e2e
+```
+
+The test workflow runs automatically for web app, test, and Playwright configuration changes, and on pull requests targeting `main`.
