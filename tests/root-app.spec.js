@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import JSZip from "jszip";
+import { mkdir, readFile } from "node:fs/promises";
 
 const modules = [
   "engine/godot/drivers/gles3/rasterizer_scene_gles3.h",
@@ -63,18 +64,6 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
   page.on("pageerror", error => pageErrors.push(error.message));
   await mockExternalServices(page);
-  await page.route("**/api/godot/modules", route => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ files: modules.map(path => ({ path, content: "// complete deterministic source fixture: " + path + "\n", size: path.length + 44 })) })
-  }));
-  await page.route("**/api/games/generate-stream", route => {
-    const body = [
-      'event: progress\ndata: {"id":"indexing","status":"done","label":"Fixture modules indexed"}',
-      'event: complete\ndata: ' + JSON.stringify({ game: fixture })
-    ].join("\n\n") + "\n\n";
-    return route.fulfill({ status: 200, contentType: "text/event-stream", headers: { "cache-control": "no-cache" }, body });
-  });
 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
@@ -99,10 +88,9 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   await page.getByText("Unduh Proyek Godot 4 (.zip)").click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toContain("godot4.zip");
-  const stream = await download.createReadStream();
-  const chunks = [];
-  for await (const chunk of stream) chunks.push(chunk);
-  const zip = await JSZip.loadAsync(Buffer.concat(chunks));
+  await mkdir("artifacts", { recursive: true });
+  await download.saveAs("artifacts/qengine-godot4-fixture.zip");
+  const zip = await JSZip.loadAsync(await readFile("artifacts/qengine-godot4-fixture.zip"));
   for (const file of ["project.godot", "scenes/main.tscn", "scripts/main.gd", "scripts/assets.gd", "shaders/mobile_fx.gdshader", "export_presets.cfg", "engine-modules/manifest.json"]) {
     expect(zip.file(file), "missing ZIP entry " + file).not.toBeNull();
   }
@@ -114,9 +102,10 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   const moduleManifest = JSON.parse(await zip.file("engine-modules/manifest.json").async("string"));
   expect(moduleManifest.modules).toHaveLength(16);
   expect(moduleManifest.bundledSourceFiles).toBe(true);
+  expect(moduleManifest.modules.map(file => file.path)).toEqual(modules);
   for (const path of modules) {
     expect(zip.file(path), "missing full Godot source module " + path).not.toBeNull();
-    expect(await zip.file(path).async("string")).toContain(path);
+    expect((await zip.file(path).async("string")).length).toBeGreaterThan(100);
   }
 
   expect(pageErrors).toEqual([]);
@@ -136,4 +125,19 @@ test("production PWA shell is controlled by the service worker and reloads offli
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
+});
+
+test("Godot source endpoint serves 16 full allowlisted modules and rejects traversal", async ({ request }) => {
+  const valid = await request.post("/api/godot/modules", { data: { paths: modules } });
+  expect(valid.ok()).toBe(true);
+  const payload = await valid.json();
+  expect(payload.files).toHaveLength(16);
+  expect(payload.files.map(file => file.path)).toEqual(modules);
+  expect(payload.files.every(file => typeof file.content === "string" && file.content.length > 100)).toBe(true);
+  expect(payload.files.reduce((sum, file) => sum + file.size, 0)).toBeLessThan(2 * 1024 * 1024);
+
+  const traversal = await request.post("/api/godot/modules", {
+    data: { paths: [...modules.slice(0, 15), "engine/godot/../../package.json"] }
+  });
+  expect(traversal.status()).toBe(400);
 });
