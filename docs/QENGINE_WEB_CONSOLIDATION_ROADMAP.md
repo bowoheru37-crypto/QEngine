@@ -1,6 +1,6 @@
 # QEngine Web Consolidation Roadmap
 
-**Status:** P0–P4 implementation and automated acceptance are complete on the consolidation branch. P5 is partially complete; production hosting and owner-controlled credentials remain open. P6 is intentionally deferred until the production migration is verified.
+**Status:** P0–P4 implementation and automated acceptance are merged to main (latest verified main code commit d136742344573edc2cac6d41b7d8f2069174ca2f). P5 is partially complete; production hosting and owner-controlled credentials remain open. P6 is intentionally deferred until the production migration is verified.
 **Active branch:** `feat/src-pwa-offline-godot3d-quality`
 **Primary application:** root Vite/React application, with `src/` as the only maintained web application source.
 
@@ -104,7 +104,7 @@
 
 - Keep apps/qengine-prompt-studio/ and its Pages deployment workflow until the consolidated full-stack app has a supported host, verified production configuration, browser smoke tests and a rollback path.
 - Keep Compressedfile.zip, SOURCE_ARCHIVES.md, engine/godot/, license notices, tests and any source files still referenced by the root application. No deletion is approved merely because a file is large or outside the app's initial import graph.
-- PR #8 is an independent draft based on the pre-consolidation main. It removes PromptStudioView, ArcadeView and GodotExplorerView, but src/App.tsx on this consolidation branch imports those components using React.lazy. Do not merge PR #8 or repeat its component deletions against this branch. Re-audit file reachability after consolidation only.
+- PR #8 was closed unmerged because it was based on the pre-consolidation main and removed PromptStudioView, ArcadeView and GodotExplorerView even though src/App.tsx imports them using React.lazy. No component deletions were applied. Re-audit file reachability only after later architecture changes.
 - Native Android/desktop builds, APK/AAB and native engine compilation remain out of scope.
 
 ## Current blockers / explicit non-claims
