@@ -345,3 +345,16 @@ Apply these standards pragmatically:
   3. Build/obtain a pinned stable editor and matching export templates.
   4. Create the first minimal 2D mobile sample and prove Android debug APK installation and launch.
   5. Continue schema/capability registry and execution-adapter work after engine readiness is measurable.
+
+
+### 2026-12-13 — Scope reset: Prompt Studio and browser games only
+
+- Scope decision: all active work is limited to the QEngine website/PWA and a professional prompt generator for browser-playable games (2D/3D web).
+- Explicitly deferred: compiling/modifying `engine/godot/`, native Godot execution, Android/iOS toolchains, APK/AAB, device-native builds, and remote execution infrastructure.
+- Godot source is preserved as a future reference only; no current work should change that directory or treat it as a ready-to-run engine.
+- Added active product roadmap: `docs/WEB_GAME_PROMPT_STUDIO_ROADMAP.md`, covering product architecture, game brief, repository evidence, prompt compiler, technology selection, game-design workflow, implementation milestones, testing, optimization, deployment, quality evaluation and definition of done.
+- Reframed `docs/GODOT_GAME_DEVELOPMENT_ORCHESTRATION.md` as the active browser-game workflow roadmap for historical path compatibility.
+- Reframed `docs/GODOT_ENGINE_CAPABILITY_PROFILE.md` as deferred reference only, with explicit guardrails against native/engine work during this phase.
+- Work branch: `feat/web-game-prompt-studio`.
+- Validation: documentation/branch changes only; no application code or tests changed in this scope-reset step.
+- Next action: audit current Prompt Studio UI, app.js, styles, package/test setup and existing prompts; then implement the browser-game brief model and deterministic game-specific prompt compiler in small tested increments.
