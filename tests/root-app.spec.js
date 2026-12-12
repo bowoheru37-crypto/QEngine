@@ -196,6 +196,33 @@ test("Godot source endpoint serves 16 full allowlisted modules and rejects trave
   expect(traversal.status()).toBe(400);
 });
 
+test("public reference URLs reject private IPv4 and IPv6 destinations", async ({ request }) => {
+  const privateUrls = [
+    "http://127.0.0.1",
+    "http://10.0.0.1",
+    "http://169.254.169.254",
+    "http://192.168.1.1",
+    "http://[::1]",
+    "http://metadata.google.internal"
+  ];
+  for (const referenceUrl of privateUrls) {
+    const response = await request.post("/api/games/generate-stream", {
+      data: { prompt: "Validate this reference safely", referenceUrl }
+    });
+    expect(response.status(), "private URL should be rejected: " + referenceUrl).toBe(400);
+  }
+});
+
+test("expensive refinement API is rate limited per client IP", async ({ request }) => {
+  for (let index = 0; index < 12; index += 1) {
+    const response = await request.post("/api/games/refine", { data: { instruction: "x" } });
+    expect(response.status()).toBe(400);
+  }
+  const limited = await request.post("/api/games/refine", { data: { instruction: "x" } });
+  expect(limited.status()).toBe(429);
+  expect(Number(limited.headers()["retry-after"])).toBeGreaterThan(0);
+});
+
 test("production PWA shell is controlled by the service worker and reloads offline", async ({ page, context }) => {
   await mockExternalServices(page);
   await page.goto("/");
