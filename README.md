@@ -17,6 +17,7 @@ QEngine is a mobile-first web workspace for creating structured engineering prom
 ## Features
 
 - Live engineering-prompt generation for mobile, tablet, foldable, PWA, and Godot targets.
+- Repository-aware prompt workflow with optional repository URL/context, evidence-based capability inventory, compatibility assessment, implementation/verification gates, and durable handoff instructions.
 - Editable project brief, platform and quality selections.
 - Automatic local draft persistence (browser storage).
 - Copy generated prompt and export it as a .txt file.
