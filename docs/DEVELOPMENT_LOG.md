@@ -281,3 +281,34 @@ Apply these standards pragmatically:
 - Verified in this session: JavaScript syntax parsing for app, service worker, and Playwright spec; manifest JSON parsing; existence of local HTML references and all manifest icons.
 - Not verified: Playwright browser tests, Lighthouse run on this feature branch, live Pages fetch, and physical-device behavior. GitHub Actions currently returns no PR workflow runs/status checks, and direct network clone/live-page access failed in this execution context.
 - Do not merge or claim production-ready until CI/browser validation is available and passes. Main branch and currently deployed site have not been changed by this PR.
+
+
+### 2026-12-13 — Merge repository-aware foundation and Godot orchestration audit
+
+- Scope: continue from the actual PR #2 state; validate CI, merge the repository-aware Prompt Studio foundation, inspect the embedded Godot source and define the game-development orchestration architecture.
+- PR #2: `Make Prompt Studio repository-aware` was open and mergeable at head `c3e4aea3e2ca0521b2b34e74a47a25c0e29c03af`. GitHub Actions confirmed:
+  - `Chromium desktop and mobile E2E`: success; browser tests and Lighthouse audit steps both completed successfully; Lighthouse report upload succeeded.
+  - `Prompt Studio static checks`: success; JavaScript syntax and manifest/app-shell validation completed successfully.
+- PR #2 merged by squash into `main`; merge commit: `f68dfbbcd91b4648dcb65e80dfd72f22de328c0a`.
+- Godot source audit performed against the merged feature branch snapshot:
+  - `engine/godot/` contains 7,491 paths in the inspected recursive tree.
+  - `engine/godot/version.py` identifies Godot 4.8.0-rc (release candidate).
+  - SCons build system is present (`SConstruct`, `SCsub`, Python build helpers).
+  - Android platform source and export code are present.
+  - `platform/android/detect.py` specifies NDK 29.0.14206865, minimum Android API 24, supports arm32/arm64/x86_32/x86_64, defaults to arm64/template_debug, and reads SDK path from ANDROID_HOME or ANDROID_SDK_ROOT.
+  - Source presence is not proof of built editor/runtime, matching export templates, installed SDK/NDK/JDK, successful APK/AAB export, or physical-device validation.
+- New feature branch: `feat/godot-game-orchestration-roadmap`, based on `main` after PR #2 merge.
+- Files added:
+  - `docs/GODOT_ENGINE_CAPABILITY_PROFILE.md`: evidence-backed engine source profile, confirmed Android build facts, unknown readiness states, toolchain contract and engine upgrade policy.
+  - `docs/GODOT_GAME_DEVELOPMENT_ORCHESTRATION.md`: control-plane/execution-plane architecture, versioned data contracts, 18-stage end-to-end workflow, Android toolchain plan, mobile quality profile, runner security, UI direction, phased implementation gates, test strategy and game release definition of done.
+- File updated:
+  - `README.md`: explains Prompt Studio as control plane, Godot source as source (not binary runtime), recommended game project location, roadmap links and explicit engine readiness caveats.
+- No Godot build, Android export, APK install, physical-device test or live deployment was run in this session. Do not claim those capabilities are ready.
+- Next actions:
+  1. Inspect Android Gradle wrapper/config and Godot source build options; verify source provenance and license notices.
+  2. Decide whether to pin Godot 4.8.0-rc for experimentation or move to a verified stable release; do not silently upgrade.
+  3. Add versioned GameProjectSpec, EngineProfile and CapabilityRecord schemas plus tests.
+  4. Implement capability registry and deterministic Godot project architect in Prompt Studio.
+  5. Add minimal 2D and 3D sample Godot projects and validate with a matching editor.
+  6. Define a secure local-agent/CI execution contract before automated project mutation or Android builds.
+  7. Build and verify a debug APK, install/launch on emulator and physical Android hardware before release pipeline work.
