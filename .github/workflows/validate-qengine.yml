@@ -19,6 +19,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Install locked application dependencies
+        run: bun install --frozen-lockfile
+      - name: Build and type-check primary src application
+        run: bun run build
+      - name: Lint repository security rules and validate scripts
+        run: bun run lint
       - name: Check JavaScript syntax
         run: |
           node --check apps/qengine-prompt-studio/app.js
