@@ -390,40 +390,48 @@ textures/vram_compression/import_etc2_astc=true
 
   function buildGodotExportPresets(gameTitle: string): string {
     const safeTitle = (gameTitle || 'QEngine Game').replace(/"/g, "'");
-    const slug = safeTitle.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'qenginegame';
     return `[preset.0]
 
 name="Web"
 platform="Web"
 runnable=true
+advanced_options=false
 dedicated_server=false
+custom_features=""
 export_filter="all_resources"
+include_filter=""
+exclude_filter=""
 export_path="build/web/index.html"
+patches=PackedStringArray()
+encryption_include_filters=""
+encryption_exclude_filters=""
+encrypt_pck=false
+encrypt_directory=false
+script_export_mode=2
 
 [preset.0.options]
 
+custom_template/debug=""
+custom_template/release=""
 variant/extensions_support=false
 variant/thread_support=false
+vram_texture_compression/for_desktop=true
 vram_texture_compression/for_mobile=true
+html/export_icon=true
+html/custom_html_shell=""
+html/head_include=""
 html/canvas_resize_policy=2
 html/focus_canvas_on_start=true
-
-[preset.1]
-
-name="Android"
-platform="Android"
-runnable=true
-dedicated_server=false
-export_filter="all_resources"
-export_path="build/android/${slug}.apk"
-
-[preset.1.options]
-
-architectures/armeabi-v7a=true
-architectures/arm64-v8a=true
-vram_texture_compression/for_mobile=true
-package/unique_name="com.qengine.${slug}"
-package/name="${safeTitle}"
+html/experimental_virtual_keyboard=true
+progressive_web_app/enabled=false
+progressive_web_app/ensure_cross_origin_isolation_headers=false
+progressive_web_app/offline_page=""
+progressive_web_app/display=0
+progressive_web_app/orientation=1
+progressive_web_app/icon_144x144=""
+progressive_web_app/icon_180x180=""
+progressive_web_app/icon_512x512=""
+progressive_web_app/background_color=Color(0, 0, 0, 1)
 `;
   }
 
