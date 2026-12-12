@@ -66,9 +66,28 @@
           "maxLength": 80000,
           "description": "Godot 4 scripts/main.gd GDScript implementation."
         },
+        "godotAssetsScript": {
+          "type": "string",
+          "maxLength": 30000,
+          "description": "Optional Godot 4 procedural asset factory script."
+        },
+        "godotShader": {
+          "type": "string",
+          "maxLength": 20000,
+          "description": "Optional Godot 4 mobile shader."
+        },
+        "godotExportPreset": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "Godot 4 export presets."
+        },
+        "dimension": {
+          "type": "string",
+          "enum": ["2D", "3D"]
+        },
         "godotModules": {
           "type": "array",
-          "description": "Matched engine/godot subsystem paths (max 12).",
+          "description": "Matched engine/godot subsystem paths (max 16).",
           "items": {
             "type": "string",
             "maxLength": 160

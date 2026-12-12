@@ -32,7 +32,7 @@ service cloud.firestore {
 
     function isValidModuleList(mods) {
       return mods is list
-        && mods.size() <= 12
+        && mods.size() <= 16
         && (mods.size() == 0 || (mods[0] is string && mods[0].size() <= 160));
     }
 
@@ -45,7 +45,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'ownerId', 'ownerName', 'title', 'prompt', 'genre', 'summary',
           'htmlGame', 'godotProject', 'godotMainScene', 'godotMainScript',
-          'godotModules', 'announcerLine', 'isPublic', 'createdAt', 'updatedAt'
+          'godotModules', 'godotAssetsScript', 'godotShader', 'godotExportPreset',
+          'dimension', 'announcerLine', 'isPublic', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && isBoundedStr(data.ownerName, 1, 80)
@@ -58,6 +59,10 @@ service cloud.firestore {
         && isBoundedStr(data.godotMainScene, 10, 40000)
         && isBoundedStr(data.godotMainScript, 10, 80000)
         && isValidModuleList(data.godotModules)
+        && (!data.keys().hasAny(['godotAssetsScript']) || isBoundedStr(data.godotAssetsScript, 0, 30000))
+        && (!data.keys().hasAny(['godotShader']) || isBoundedStr(data.godotShader, 0, 20000))
+        && (!data.keys().hasAny(['godotExportPreset']) || isBoundedStr(data.godotExportPreset, 0, 10000))
+        && (!data.keys().hasAny(['dimension']) || data.dimension in ['2D', '3D'])
         && isBoundedStr(data.announcerLine, 0, 400)
         && data.isPublic is bool
         && data.createdAt is timestamp
@@ -104,7 +109,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'title', 'prompt', 'genre', 'summary', 'htmlGame',
           'godotProject', 'godotMainScene', 'godotMainScript',
-          'godotModules', 'announcerLine', 'isPublic', 'updatedAt'
+          'godotModules', 'godotAssetsScript', 'godotShader', 'godotExportPreset', 'dimension', 'announcerLine', 'isPublic', 'updatedAt'
         ]);
 
       allow delete: if isVerifiedUser()

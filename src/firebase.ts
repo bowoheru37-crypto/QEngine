@@ -23,7 +23,6 @@ if (missingConfig.length > 0) {
 }
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-
 const firestoreDatabaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID;
 export const db = firestoreDatabaseId
   ? getFirestore(app, firestoreDatabaseId)
@@ -48,10 +47,6 @@ export async function testConnection(): Promise<boolean> {
       console.error('Please check your Firebase configuration: client is offline.');
       return false;
     }
-    return true;
+    return false;
   }
-}
-
-if (typeof window !== 'undefined') {
-  void testConnection();
 }

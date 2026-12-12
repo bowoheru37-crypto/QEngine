@@ -447,6 +447,36 @@ export async function matchGodotSubsystems(
   };
 }
 
+export function readGodotSourceFiles(relativePaths: string[]): { path: string; content: string; size: number }[] | null {
+  if (!Array.isArray(relativePaths) || relativePaths.length < 1 || relativePaths.length > 16) return null;
+  const uniquePaths = [...new Set(relativePaths)];
+  if (uniquePaths.length !== relativePaths.length) return null;
+
+  const allowedPaths = new Set(Object.values(CANDIDATE_FILES).flat());
+  const files: { path: string; content: string; size: number }[] = [];
+  let totalBytes = 0;
+
+  for (const relativePath of uniquePaths) {
+    if (typeof relativePath !== 'string' || !relativePath.startsWith('engine/godot/')) return null;
+    const cleaned = relativePath.slice('engine/godot/'.length);
+    if (!cleaned || cleaned.includes('..') || !allowedPaths.has(cleaned)) return null;
+
+    const resolved = path.resolve(GODOT_ROOT, cleaned);
+    if (!resolved.startsWith(GODOT_ROOT + path.sep) || !fs.existsSync(resolved)) return null;
+    const stat = fs.statSync(resolved);
+    if (!stat.isFile() || stat.size > 1024 * 1024) return null;
+
+    const content = fs.readFileSync(resolved, 'utf-8');
+    if (content.includes('\u0000')) return null;
+    const size = Buffer.byteLength(content, 'utf-8');
+    totalBytes += size;
+    if (totalBytes > 2 * 1024 * 1024) return null;
+    files.push({ path: `engine/godot/${cleaned}`, content, size });
+  }
+
+  return files;
+}
+
 export function readGodotSourceSnippet(relativePath: string): { path: string; content: string } | null {
   const cleaned = relativePath.replace(/^engine\/godot\//, '').replace(/^\/+/, '');
   const resolved = path.resolve(GODOT_ROOT, cleaned);

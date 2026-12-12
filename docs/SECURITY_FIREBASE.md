@@ -26,7 +26,7 @@ Copy `.env.example` to `.env.local` (or `.env`) and populate the Firebase variab
 
 ## Verification
 
-- Run `npm run build` with valid local Firebase configuration.
+- Run `bun run build` with valid local Firebase configuration.
 - Confirm no credentials are present in tracked files or Git history using Gitleaks.
 - Confirm the deployed browser bundle contains only the intended Firebase public configuration and no server-side credentials.
 - Test sign-in, sign-out, owner-only game access, public game reads, and score writes against the Firebase Emulator Suite and then the production project.

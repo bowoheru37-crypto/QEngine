@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import type { User as FirebaseUser } from 'firebase/auth';
 import {
   Archive,
   ArrowLeft,
@@ -22,27 +22,28 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { auth, logOut, signInWithGoogle } from './firebase';
 import { PROMPT_PRESETS, STARTER_GAME } from './data/starterGame';
-import { downloadGodotZip, downloadPlayableHtml } from './lib/godotZip';
 import { preparePlayableHtml } from './lib/playableHtml';
-import {
-  deleteCloudGame,
-  fetchMyCloudGames,
-  fetchPublicArcadeGames,
-  saveGameToCloud,
-} from './lib/gameRepository';
 import type {
   AgentProgressStep,
   CloudGameDoc,
   GeneratedGame,
+  GodotEcosystemStats,
 } from './types/game';
 
 type ScreenView = 'home' | 'generating' | 'workspace';
+type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot';
+
+const PromptStudioView = React.lazy(() => import('./components/PromptStudioView').then((module) => ({ default: module.PromptStudioView })));
+const ArcadeView = React.lazy(() => import('./components/ArcadeView').then((module) => ({ default: module.ArcadeView })));
+const GodotExplorerView = React.lazy(() => import('./components/GodotExplorerView').then((module) => ({ default: module.GodotExplorerView })));
 
 export function App() {
   const [dark, setDark] = useState(true);
   const [view, setView] = useState<ScreenView>('home');
+  const [activeTab, setActiveTab] = useState<MainTab>('generator');
+  const [godotEcosystem, setGodotEcosystem] = useState<GodotEcosystemStats | null>(null);
+  const [godotLoading, setGodotLoading] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [proofOpen, setProofOpen] = useState(false);
 
@@ -57,6 +58,7 @@ export function App() {
   // Screen 3: Play Game + Quick Follow-up Refine
   const [activeGame, setActiveGame] = useState<GeneratedGame>(STARTER_GAME);
   const [iframeKey, setIframeKey] = useState(1);
+  const [gameScore, setGameScore] = useState(0);
   const [refineText, setRefineText] = useState('');
   const [refining, setRefining] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -92,31 +94,81 @@ export function App() {
   }, [dark]);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setAuthReady(true);
-    });
-    return unsub;
-  }, []);
+    if (!menuOpen && activeTab !== 'arcade') return;
+    let mounted = true;
+    let unsubscribe: (() => void) | undefined;
+    void Promise.all([import('firebase/auth'), import('./firebase')])
+      .then(([authModule, firebaseModule]) => {
+        if (!mounted) return;
+        unsubscribe = authModule.onAuthStateChanged(firebaseModule.auth, (currentUser) => {
+          setUser(currentUser);
+          setAuthReady(true);
+        });
+      })
+      .catch(() => {
+        if (mounted) setAuthReady(true);
+      });
+    return () => {
+      mounted = false;
+      unsubscribe?.();
+    };
+  }, [menuOpen, activeTab]);
 
   const refreshSavedGames = useCallback(async () => {
     try {
-      const pub = await fetchPublicArcadeGames();
-      setPublicGames(pub);
-      if (auth.currentUser) {
-        const mine = await fetchMyCloudGames();
-        setMyGames(mine);
-      } else {
+      const [firebaseModule, repository] = await Promise.all([
+        import('./firebase'),
+        import('./lib/gameRepository'),
+      ]);
+      if (!firebaseModule.auth.currentUser) {
         setMyGames([]);
+        return;
       }
+      const [pub, mine] = await Promise.all([
+        repository.fetchPublicArcadeGames(),
+        repository.fetchMyCloudGames(),
+      ]);
+      setPublicGames(pub);
+      setMyGames(mine);
     } catch {
       // ignore background sync failures
     }
   }, []);
 
   useEffect(() => {
-    if (authReady) void refreshSavedGames();
+    if (authReady && user?.uid) void refreshSavedGames();
   }, [authReady, user?.uid, refreshSavedGames]);
+
+  useEffect(() => {
+    if (activeTab !== 'arcade' || !authReady || user?.uid) return;
+    let mounted = true;
+    void import('./lib/gameRepository')
+      .then(({ fetchPublicArcadeGames }) => fetchPublicArcadeGames())
+      .then((games) => { if (mounted) setPublicGames(games); })
+      .catch(() => { if (mounted) setPublicGames([]); });
+    return () => { mounted = false; };
+  }, [activeTab, authReady, user?.uid]);
+
+  useEffect(() => {
+    if (activeTab !== 'godot' || godotEcosystem) return;
+    let mounted = true;
+    setGodotLoading(true);
+    fetch('/api/godot/ecosystem')
+      .then((response) => {
+        if (!response.ok) throw new Error('Godot index unavailable');
+        return response.json() as Promise<GodotEcosystemStats>;
+      })
+      .then((stats) => {
+        if (mounted) setGodotEcosystem(stats);
+      })
+      .catch(() => {
+        if (mounted) setGodotEcosystem(null);
+      })
+      .finally(() => {
+        if (mounted) setGodotLoading(false);
+      });
+    return () => { mounted = false; };
+  }, [activeTab, godotEcosystem]);
 
   useEffect(() => {
     if (!statusMsg) return;
@@ -126,9 +178,12 @@ export function App() {
 
   useEffect(() => {
     const onMsg = (ev: MessageEvent) => {
-      const data = ev.data as { type?: string; message?: string } | null;
+      if (ev.source !== iframeRef.current?.contentWindow) return;
+      const data = ev.data as { type?: string; message?: string; score?: number } | null;
       if (data?.type === 'qengine-runtime-error' && data.message) {
         notify('err', `Error runtime game: ${data.message.slice(0, 120)}`);
+      } else if (data?.type === 'qengine-score' && typeof data.score === 'number' && Number.isFinite(data.score)) {
+        setGameScore(Math.max(0, Math.min(1_000_000_000, Math.floor(data.score))));
       }
     };
     window.addEventListener('message', onMsg);
@@ -168,7 +223,9 @@ export function App() {
       return;
     }
 
+    setActiveTab('generator');
     setSubmittedPrompt(promptToUse);
+    setGameScore(0);
     setStatusMsg(null);
     setTtsAudioUrl(null);
     setAgentSteps([]);
@@ -348,6 +405,7 @@ export function App() {
   const handleSaveCloud = async () => {
     if (!user) {
       try {
+        const { signInWithGoogle } = await import('./firebase');
         await signInWithGoogle();
       } catch {
         notify('err', 'Login Google dibatalkan.');
@@ -356,11 +414,15 @@ export function App() {
     }
     setSavingCloud(true);
     try {
-      const savedId = await saveGameToCloud(activeGame, true);
+      const [firebaseModule, repository] = await Promise.all([
+        import('./firebase'),
+        import('./lib/gameRepository'),
+      ]);
+      const savedId = await repository.saveGameToCloud(activeGame, true);
       setActiveGame((prev) => ({
         ...prev,
         id: savedId,
-        ownerId: auth.currentUser?.uid,
+        ownerId: firebaseModule.auth.currentUser?.uid,
         isPublic: true,
       }));
       await refreshSavedGames();
@@ -375,6 +437,7 @@ export function App() {
 
   const handleDeleteCloud = async (id: string) => {
     try {
+      const { deleteCloudGame } = await import('./lib/gameRepository');
       await deleteCloudGame(id);
       await refreshSavedGames();
       notify('ok', 'Game dihapus.');
@@ -417,7 +480,15 @@ export function App() {
     godotProject: doc.godotProject,
     godotMainScene: doc.godotMainScene,
     godotMainScript: doc.godotMainScript,
-    godotExportPreset: `[preset.0]\nname="Web"\nplatform="Web"\nrunnable=true\nexport_filter="all_resources"\n\n[preset.1]\nname="Android"\nplatform="Android"\nrunnable=true\nexport_filter="all_resources"\n`,
+    godotAssetsScript: doc.godotAssetsScript || '',
+    godotShader: doc.godotShader || '',
+    godotExportPreset: doc.godotExportPreset || `[preset.0]
+name="Web"
+platform="Web"
+runnable=true
+export_filter="all_resources"
+`,
+    dimension: doc.dimension || '2D',
     engineeringPrompt: '',
     godotModules: doc.godotModules || [],
     promptUsed: doc.prompt,
@@ -460,6 +531,7 @@ export function App() {
               </h1>
 
               <div className="flex items-center shrink-0">
+                <span data-testid="game-score" aria-live="polite" aria-label={`Skor permainan ${gameScore}`} className="px-2 text-xs font-bold tabular-nums text-emerald-700 dark:text-[#a4f36c]">{gameScore}</span>
                 <button
                   type="button"
                   onClick={() => setIframeKey((k) => k + 1)}
@@ -491,7 +563,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setMenuOpen(true)}
-                  aria-label="Menu"
+                  aria-label="Menu lainnya"
                   className="min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <Menu className="w-5 h-5" />
@@ -501,6 +573,22 @@ export function App() {
           )}
         </div>
       </header>
+
+      {view === 'home' && (
+        <nav aria-label="Navigasi utama QEngine" className="shrink-0 flex items-center gap-1 overflow-x-auto px-2 py-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#090d18]">
+          {([
+            ['generator', 'Generator'],
+            ['prompt', 'Prompt Studio'],
+            ['arcade', 'Arcade'],
+            ['godot', 'Godot Explorer'],
+          ] as const).map(([tab, label]) => (
+            <button key={tab} type="button" onClick={() => setActiveTab(tab)} aria-current={activeTab === tab ? 'page' : undefined}
+              className={activeTab === tab ? 'min-h-[40px] shrink-0 rounded-lg px-3 text-xs font-semibold bg-[#a4f36c] text-[#09121e]' : 'min-h-[40px] shrink-0 rounded-lg px-3 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}>
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {/* Compact Toast */}
       {statusMsg && (
@@ -526,7 +614,7 @@ export function App() {
       )}
 
       {/* TAMPILAN 1: PROMPT */}
-      {view === 'home' && (
+      {view === 'home' && activeTab === 'generator' && (
         <main className="flex-1 flex flex-col justify-center items-center px-4 py-6 overflow-y-auto pb-safe">
           <div className="w-full max-w-xl space-y-5">
             <h1 className="text-center text-2xl sm:text-3xl font-extrabold tracking-tight text-balance">
@@ -578,6 +666,50 @@ export function App() {
                 </button>
               ))}
             </div>
+          </div>
+        </main>
+      )}
+
+      {view === 'home' && activeTab !== 'generator' && (
+        <main className="flex-1 min-h-0 overflow-y-auto px-3 py-4 sm:px-5">
+          <div className="mx-auto w-full max-w-6xl">
+            <React.Suspense fallback={<div role="status" className="py-12 text-center text-sm text-slate-500">Memuat modul studio...</div>}>
+            {activeTab === 'prompt' && (
+              <PromptStudioView onSendToGenerator={(text) => {
+                setPrompt(text);
+                setActiveTab('generator');
+                void handleGenerate(text);
+              }} />
+            )}
+            {activeTab === 'arcade' && (
+              <ArcadeView
+                publicGames={publicGames}
+                myGames={myGames}
+                localDrafts={localDrafts}
+                loading={!authReady}
+                isSignedIn={Boolean(user)}
+                onPlayGame={(game) => {
+                  setActiveGame(game);
+                  setGameScore(0);
+                  setIframeKey((key) => key + 1);
+                  setView('workspace');
+                }}
+                onDeleteCloudGame={(id) => { void handleDeleteCloud(id); }}
+                onSignIn={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch(() => notify('err', 'Login Google gagal.')); }}
+              />
+            )}
+            {activeTab === 'godot' && (
+              <GodotExplorerView
+                ecosystem={godotEcosystem}
+                loading={godotLoading}
+                onUseSubsystemPrompt={(text) => {
+                  setPrompt(text);
+                  setActiveTab('generator');
+                  void handleGenerate(text);
+                }}
+              />
+            )}
+            </React.Suspense>
           </div>
         </main>
       )}
@@ -711,7 +843,10 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      void downloadGodotZip(activeGame);
+                      void import('./lib/godotZip')
+                        .then(({ downloadGodotZip }) => downloadGodotZip(activeGame))
+                        .then(() => notify('ok', 'Paket Godot berhasil diunduh.'))
+                        .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Paket Godot belum valid.'));
                       setMenuOpen(false);
                     }}
                     className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -722,7 +857,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      downloadPlayableHtml(activeGame);
+                      void import('./lib/godotZip').then(({ downloadPlayableHtml }) => downloadPlayableHtml(activeGame));
                       setMenuOpen(false);
                     }}
                     className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -827,7 +962,7 @@ export function App() {
               {user ? (
                 <button
                   type="button"
-                  onClick={() => void logOut()}
+                  onClick={() => { void import('./firebase').then(({ logOut }) => logOut()); }}
                   className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <LogOut className="w-4 h-4" />
@@ -836,7 +971,7 @@ export function App() {
               ) : (
                 <button
                   type="button"
-                  onClick={() => void signInWithGoogle()}
+                  onClick={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()); }}
                   className="w-full min-h-[44px] px-3 rounded-xl bg-[#a4f36c] text-[#09121e] flex items-center justify-center gap-2 text-sm font-bold"
                 >
                   <User className="w-4 h-4" />

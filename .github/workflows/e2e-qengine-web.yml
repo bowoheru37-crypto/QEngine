@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - "apps/qengine-prompt-studio/**"
+      - "src/**"
+      - "public/**"
+      - "server.ts"
+      - "server/**"
+      - "bun.lock"
+      - "playwright.root.config.cjs"
       - "tests/**"
       - "playwright.config.cjs"
       - "package.json"
@@ -32,20 +38,75 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked application dependencies
+        run: bun install --frozen-lockfile
+      - name: Build root React application
+        run: bun run build
       - name: Install test dependencies
         id: install-test-deps
         run: npm --prefix tests install --no-audit --no-fund
       - name: Install Playwright Chromium
+        id: install-playwright
         run: ./tests/node_modules/.bin/playwright install --with-deps chromium
-      - name: Run browser tests
+      - name: Run legacy PWA browser tests
         run: NODE_PATH="$GITHUB_WORKSPACE/tests/node_modules" ./tests/node_modules/.bin/playwright test
-      - name: Run Lighthouse audit
+      - name: Run root React app mobile, game and offline E2E
+        id: root-app-e2e
+        if: always() && steps.install-test-deps.outcome == 'success' && steps.install-playwright.outcome == 'success'
+        run: NODE_PATH="$GITHUB_WORKSPACE/tests/node_modules" ./tests/node_modules/.bin/playwright test --config=playwright.root.config.cjs
+      - name: Validate exported Godot 4 project headlessly
+        if: steps.root-app-e2e.outcome == 'success'
+        run: |
+          curl -fL --retry 3 --retry-delay 2 'https://downloads.godotengine.org/?flavor=stable&platform=linux.64&slug=linux.x86_64.zip&version=4.8' -o /tmp/godot4.zip
+          unzip -q /tmp/godot4.zip -d /tmp/godot4
+          unzip -q artifacts/qengine-godot4-fixture.zip -d artifacts/godot4-fixture
+          GODOT_BIN=/tmp/godot4/Godot_v4.8-stable_linux.x86_64
+          chmod +x "$GODOT_BIN"
+          python - <<'PY'
+          from pathlib import Path
+          preset = Path("artifacts/godot4-fixture/export_presets.cfg").read_text()
+          assert '[preset.0.options]' in preset
+          assert 'platform="Web"' in preset
+          assert 'include_filter=' in preset and 'exclude_filter=' in preset
+          PY
+          "$GODOT_BIN" --headless --path artifacts/godot4-fixture --quit-after 10 2>&1 | tee artifacts/godot4-runtime.log
+          if grep -E '^(ERROR|SCRIPT ERROR):' artifacts/godot4-runtime.log; then exit 1; fi
+
+      - name: Run Lighthouse audit on root React app
+        id: lighthouse-audit
         if: always() && steps.install-test-deps.outcome == 'success'
         run: |
           mkdir -p artifacts
-          python3 -m http.server 4174 --bind 127.0.0.1 --directory apps/qengine-prompt-studio >/tmp/qengine-http.log 2>&1 &
-          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
-          CHROME_PATH="$(find ~/.cache/ms-playwright -type f -name chrome | head -n 1)" ./tests/node_modules/.bin/lighthouse http://127.0.0.1:4174 --chrome-flags="--headless --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path=./artifacts/lighthouse
+          NODE_ENV=production bun server.ts >/tmp/qengine-root-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health >/dev/null && break; sleep 1; done
+          CHROME_PATH="$(find ~/.cache/ms-playwright -type f -name chrome | head -n 1)" ./tests/node_modules/.bin/lighthouse http://127.0.0.1:3000 --chrome-flags="--headless --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path=./artifacts/lighthouse
+      - name: Enforce Lighthouse and Web Vitals thresholds
+        if: always() && steps.lighthouse-audit.outcome == 'success'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("artifacts/lighthouse.report.json").read_text())
+          scores = {name: report["categories"][name]["score"] for name in ("performance", "accessibility", "best-practices", "seo")}
+          print("Lighthouse scores:", {name: round(score * 100) for name, score in scores.items()})
+          assert scores["performance"] >= 0.85, "Performance score below 85"
+          assert scores["accessibility"] >= 0.95, "Accessibility score below 95"
+          assert scores["best-practices"] >= 0.95, "Best Practices score below 95"
+          assert scores["seo"] >= 0.95, "SEO score below 95"
+          audits = report["audits"]
+          lcp = audits["largest-contentful-paint"]["numericValue"]
+          cls = audits["cumulative-layout-shift"]["numericValue"]
+          tbt = audits["total-blocking-time"]["numericValue"]
+          print(f"Web Vitals: LCP={lcp:.0f}ms CLS={cls:.3f} TBT={tbt:.0f}ms")
+          assert lcp <= 3500, "LCP exceeds 3.5 seconds"
+          assert cls <= 0.1, "CLS exceeds 0.1"
+          assert tbt <= 200, "TBT exceeds 200ms"
+          PY
+
       - name: Upload Lighthouse report
         if: always()
         uses: actions/upload-artifact@v4

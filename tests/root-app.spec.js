@@ -1,0 +1,240 @@
+import { test, expect } from "@playwright/test";
+import JSZip from "jszip";
+import { mkdir, readFile } from "node:fs/promises";
+
+const modules = [
+  "engine/godot/drivers/gles3/rasterizer_scene_gles3.h",
+  "engine/godot/drivers/gles3/environment/fog.h",
+  "engine/godot/drivers/gles3/environment/gi.h",
+  "engine/godot/drivers/gles3/storage/mesh_storage.h",
+  "engine/godot/drivers/gles3/storage/light_storage.h",
+  "engine/godot/drivers/gles3/storage/material_storage.h",
+  "engine/godot/core/math/transform_3d.h",
+  "engine/godot/core/math/quaternion.h",
+  "engine/godot/core/math/basis.h",
+  "engine/godot/core/math/aabb.h",
+  "engine/godot/core/math/geometry_3d.h",
+  "engine/godot/core/math/delaunay_3d.h",
+  "engine/godot/drivers/gles3/shaders/scene.glsl",
+  "engine/godot/drivers/gles3/shaders/sky.glsl",
+  "engine/godot/drivers/gles3/shaders/tonemap_inc.glsl",
+  "engine/godot/drivers/gles3/shaders/effects/glow.glsl"
+];
+
+const gameHtml = [
+  "<!doctype html>",
+  '<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">',
+  "<title>QEngine 3D Regression Fixture</title>",
+  "<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07101d;color:#edf3ff;font:16px system-ui}main{height:100%;display:grid;place-items:center;gap:12px}.scene{width:180px;height:180px;perspective:500px;display:grid;place-items:center}.cube{width:110px;height:110px;background:linear-gradient(135deg,#a4f36c,#1687a7);transform:rotateX(55deg) rotateY(35deg);box-shadow:0 0 45px #a4f36666}button{min-height:52px;padding:0 22px;border:0;border-radius:12px;background:#a4f36c;color:#07101d;font-weight:800}#touchSurface{width:220px;height:60px;border:1px solid #a4f36c;border-radius:12px;display:grid;place-items:center;touch-action:none}</style></head>",
+  "<body><main><div class='scene' aria-label='Visual 3D'><div class='cube'></div></div><button id='start' type='button'>Mulai</button><button id='reset' type='button'>Reset skor</button><div id='touchSurface' role='button' aria-label='Area kontrol sentuh'>Sentuh untuk bergerak</div></main>",
+  "<script>(()=>{let active=false;const send=(score)=>{try{window.parent.postMessage({type:'qengine-score',score},'*')}catch(_){}};send(0);document.getElementById('start').addEventListener('click',()=>{active=true;send(0)});document.getElementById('reset').addEventListener('click',()=>send(0));window.addEventListener('keydown',(event)=>{if(active&&event.key==='ArrowRight')send(135)});document.getElementById('touchSurface').addEventListener('pointerdown',()=>{if(active)send(135)});})();</script></body></html>"
+].join("\n");
+
+const fixture = {
+  title: "QEngine Deterministic 3D Fixture",
+  dimension: "3D",
+  genre: "3D Regression",
+  summary: "Deterministic 3D game fixture for mobile touch and keyboard regression.",
+  controls: ["ArrowRight", "Touch surface"],
+  announcerLine: "Fixture ready.",
+  assetManifest: ["Perspective cube", "Touch control", "Score event"],
+  htmlGame: gameHtml,
+  godotProject: 'config_version=5\n[application]\nconfig/name="QEngine Fixture"\nrun/main_scene="res://scenes/main.tscn"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\nanti_aliasing/quality/msaa_3d=0\n',
+  godotMainScene: [
+    '[gd_scene load_steps=4 format=3]',
+    '[ext_resource type="Shader" path="res://shaders/mobile_fx.gdshader" id="1_shader"]',
+    '[sub_resource type="ShaderMaterial" id="ShaderMaterial_fixture"]',
+    'shader = ExtResource("1_shader")',
+    '[sub_resource type="BoxMesh" id="BoxMesh_fixture"]',
+    'size = Vector3(1, 1, 1)',
+    'material = SubResource("ShaderMaterial_fixture")',
+    '[node name="Main" type="Node3D"]',
+    '[node name="WorldEnvironment" type="WorldEnvironment" parent="."]',
+    '[node name="Camera3D" type="Camera3D" parent="."]',
+    'position = Vector3(0, 1.5, 4)',
+    'current = true',
+    '[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]',
+    '[node name="MeshInstance3D" type="MeshInstance3D" parent="."]',
+    'mesh = SubResource("BoxMesh_fixture")'
+  ].join("\n"),
+  godotMainScript: "extends Node3D\n@onready var cube: MeshInstance3D = $MeshInstance3D\nfunc _process(delta: float) -> void:\n    cube.rotate_y(delta)\n",
+  godotAssetsScript: "extends Node\nfunc create_material() -> StandardMaterial3D:\n return StandardMaterial3D.new()\n",
+  godotShader: "shader_type spatial;\nrender_mode diffuse_lambert, specular_schlick_ggx;\nvoid fragment() { ALBEDO = vec3(0.2, 0.8, 0.4); }\n",
+  godotExportPreset: [
+    '[preset.0]',
+    'name="Web"',
+    'platform="Web"',
+    'runnable=true',
+    'advanced_options=false',
+    'dedicated_server=false',
+    'custom_features=""',
+    'export_filter="all_resources"',
+    'include_filter=""',
+    'exclude_filter=""',
+    'export_path="build/web/index.html"',
+    'patches=PackedStringArray()',
+    'encryption_include_filters=""',
+    'encryption_exclude_filters=""',
+    'encrypt_pck=false',
+    'encrypt_directory=false',
+    'script_export_mode=2',
+    '',
+    '[preset.0.options]',
+    'custom_template/debug=""',
+    'custom_template/release=""',
+    'variant/extensions_support=false',
+    'variant/thread_support=false',
+    'vram_texture_compression/for_desktop=true',
+    'vram_texture_compression/for_mobile=true',
+    'html/export_icon=true',
+    'html/custom_html_shell=""',
+    'html/head_include=""',
+    'html/canvas_resize_policy=2',
+    'html/focus_canvas_on_start=true',
+    'html/experimental_virtual_keyboard=true',
+    'progressive_web_app/enabled=false',
+    'progressive_web_app/ensure_cross_origin_isolation_headers=false',
+    'progressive_web_app/offline_page=""',
+    'progressive_web_app/display=0',
+    'progressive_web_app/orientation=1',
+    'progressive_web_app/icon_144x144=""',
+    'progressive_web_app/icon_180x180=""',
+    'progressive_web_app/icon_512x512=""',
+    'progressive_web_app/background_color=Color(0, 0, 0, 1)'
+  ].join("\n"),
+  engineeringPrompt: "Deterministic fixture.",
+  godotModules: modules,
+  promptUsed: "Deterministic mobile 3D test fixture."
+};
+
+async function mockExternalServices(page) {
+  await page.route("https://fonts.googleapis.com/**", route => route.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await page.route("https://fonts.gstatic.com/**", route => route.fulfill({ status: 200, body: "" }));
+  await page.route("https://firestore.googleapis.com/**", route => route.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
+  await page.route("https://identitytoolkit.googleapis.com/**", route => route.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
+  await page.route("https://securetoken.googleapis.com/**", route => route.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
+}
+
+test("root React app generates a 3D fixture, receives keyboard/touch score and exports the Godot ZIP", async ({ page }) => {
+  const consoleErrors = [];
+  const pageErrors = [];
+  page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => {
+    const body = [
+      'event: progress\ndata: {"id":"indexing","status":"done","label":"Fixture modules indexed"}',
+      'event: complete\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\n\n") + "\n\n";
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      headers: { "cache-control": "no-cache" },
+      body
+    });
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("Generate deterministic 3D fixture");
+  await page.getByRole("button", { name: "Buat Game" }).click();
+
+  const game = page.frameLocator("iframe");
+  await expect(game.getByRole("button", { name: "Mulai" })).toBeVisible();
+  await game.getByRole("button", { name: "Mulai" }).click();
+  await expect(page.getByTestId("game-score")).toHaveText("0");
+
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("game-score")).toHaveText("135");
+
+  await game.getByRole("button", { name: "Reset skor" }).click();
+  await expect(page.getByTestId("game-score")).toHaveText("0");
+  await game.locator("#touchSurface").tap();
+  await expect(page.getByTestId("game-score")).toHaveText("135");
+
+  await page.getByRole("button", { name: "Menu lainnya" }).click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByText("Unduh Proyek Godot 4 (.zip)").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain("godot4.zip");
+  await mkdir("artifacts", { recursive: true });
+  await download.saveAs("artifacts/qengine-godot4-fixture.zip");
+  const zip = await JSZip.loadAsync(await readFile("artifacts/qengine-godot4-fixture.zip"));
+  for (const file of ["project.godot", "scenes/main.tscn", "scripts/main.gd", "scripts/assets.gd", "shaders/mobile_fx.gdshader", "export_presets.cfg", "engine-modules/manifest.json"]) {
+    expect(zip.file(file), "missing ZIP entry " + file).not.toBeNull();
+  }
+  const project = await zip.file("project.godot").async("string");
+  const scene = await zip.file("scenes/main.tscn").async("string");
+  expect(project).toContain('renderer/rendering_method="gl_compatibility"');
+  expect(project).toContain("anti_aliasing/quality/msaa_3d=0");
+  for (const node of ["Node3D", "Camera3D", "WorldEnvironment", "DirectionalLight3D"]) expect(scene).toContain('type="' + node + '"');
+  const moduleManifest = JSON.parse(await zip.file("engine-modules/manifest.json").async("string"));
+  expect(moduleManifest.modules).toHaveLength(16);
+  expect(moduleManifest.bundledSourceFiles).toBe(true);
+  expect(moduleManifest.modules.map(file => file.path)).toEqual(modules);
+  for (const path of modules) {
+    expect(zip.file(path), "missing full Godot source module " + path).not.toBeNull();
+    expect((await zip.file(path).async("string")).length).toBeGreaterThan(100);
+  }
+
+  expect(pageErrors).toEqual([]);
+  expect(consoleErrors).toEqual([]);
+});
+
+test("Godot source endpoint serves 16 full allowlisted modules and rejects traversal", async ({ request }) => {
+  const valid = await request.post("/api/godot/modules", { data: { paths: modules } });
+  expect(valid.ok()).toBe(true);
+  const payload = await valid.json();
+  expect(payload.files).toHaveLength(16);
+  expect(payload.files.map(file => file.path)).toEqual(modules);
+  expect(payload.files.every(file => typeof file.content === "string" && file.content.length > 100)).toBe(true);
+  expect(payload.files.reduce((sum, file) => sum + file.size, 0)).toBeLessThan(2 * 1024 * 1024);
+
+  const traversal = await request.post("/api/godot/modules", {
+    data: { paths: [...modules.slice(0, 15), "engine/godot/../../package.json"] }
+  });
+  expect(traversal.status()).toBe(400);
+});
+
+test("public reference URLs reject private IPv4 and IPv6 destinations", async ({ request }) => {
+  const privateUrls = [
+    "http://127.0.0.1",
+    "http://10.0.0.1",
+    "http://169.254.169.254",
+    "http://192.168.1.1",
+    "http://[::1]",
+    "http://metadata.google.internal"
+  ];
+  for (const referenceUrl of privateUrls) {
+    const response = await request.post("/api/games/generate-stream", {
+      data: { prompt: "Validate this reference safely", referenceUrl }
+    });
+    expect(response.status(), "private URL should be rejected: " + referenceUrl).toBe(400);
+  }
+});
+
+test("expensive refinement API is rate limited per client IP", async ({ request }) => {
+  for (let index = 0; index < 12; index += 1) {
+    const response = await request.post("/api/games/refine", { data: { instruction: "x" } });
+    expect(response.status()).toBe(400);
+  }
+  const limited = await request.post("/api/games/refine", { data: { instruction: "x" } });
+  expect(limited.status()).toBe(429);
+  expect(Number(limited.headers()["retry-after"])).toBeGreaterThan(0);
+});
+
+test("production PWA shell is controlled by the service worker and reloads offline", async ({ page, context }) => {
+  await mockExternalServices(page);
+  await page.goto("/");
+  const registered = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    return Boolean(registration.active);
+  });
+  expect(registered).toBe(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
+});
+

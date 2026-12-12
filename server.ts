@@ -1,6 +1,9 @@
 import express from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import vm from 'node:vm';
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import { fileURLToPath } from 'url';
 import { ThinkingLevel } from '@google/genai';
 import {
@@ -13,6 +16,7 @@ import {
   getGodotEcosystemStats,
   matchGodotSubsystems,
   readGodotSourceSnippet,
+  readGodotSourceFiles,
 } from './server/godotIndex.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -20,6 +24,10 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = 3000;
+const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || '0', 10);
+if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) {
+  app.set('trust proxy', trustProxyHops);
+}
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
@@ -52,27 +60,110 @@ function sanitizeHtmlGame(raw: string): string {
   return cleaned;
 }
 
-function isValidPublicHttpUrl(raw: string): boolean {
+function isPublicIPv4(address: string): boolean {
+  const octets = address.split('.').map(Number);
+  if (octets.length !== 4 || octets.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+  const [a, b, c] = octets;
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false;
+  if (a === 169 && b === 254) return false;
+  if (a === 172 && b >= 16 && b <= 31) return false;
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return false;
+  if (a === 192 && b === 88 && c === 99) return false;
+  if (a === 192 && b === 168) return false;
+  if (a === 198 && (b === 18 || b === 19)) return false;
+  if (a === 198 && b === 51 && c === 100) return false;
+  if (a === 203 && b === 0 && c === 113) return false;
+  return true;
+}
+
+function isPublicIPv6(address: string): boolean {
+  const normalized = address.toLowerCase().split('%')[0];
+  if (normalized === '::' || normalized === '::1' || normalized.startsWith('::ffff:')) return false;
+  if (
+    normalized.startsWith('2001:db8:') ||
+    normalized.startsWith('2001:0:') ||
+    normalized.startsWith('2001:2:') ||
+    normalized.startsWith('2001:10:') ||
+    normalized.startsWith('2002:')
+  ) return false;
+  const firstSegment = normalized.split(':')[0] || '0';
+  const first = Number.parseInt(firstSegment, 16);
+  return Number.isFinite(first) && first >= 0x2000 && first <= 0x3fff;
+}
+
+function isPublicAddress(address: string): boolean {
+  const version = isIP(address);
+  if (version === 4) return isPublicIPv4(address);
+  if (version === 6) return isPublicIPv6(address);
+  return false;
+}
+
+async function isValidPublicHttpUrl(raw: string): Promise<boolean> {
   try {
+    if (typeof raw !== 'string' || raw.length > 2048) return false;
     const parsed = new URL(raw);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '0.0.0.0' ||
-      host === '::1' ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      host.startsWith('169.254.') ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-    ) {
-      return false;
-    }
-    return true;
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) return false;
+
+    const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+    if (!host) return false;
+    const blockedSuffixes = ['.localhost', '.local', '.internal', '.lan', '.home', '.test', '.example', '.invalid', '.onion'];
+    if (host === 'localhost' || blockedSuffixes.some((suffix) => host.endsWith(suffix))) return false;
+
+    if (isIP(host)) return isPublicAddress(host);
+    if (!host.includes('.')) return false;
+
+    // Reject mixed DNS answers: every address must be globally routable.
+    // The upstream URL-context provider resolves the hostname independently, so this is
+    // defense in depth; strict deployments should additionally use an explicit domain allowlist.
+    const resolved = await lookup(host, { all: true, verbatim: true });
+    return resolved.length > 0 && resolved.every((entry) => isPublicAddress(entry.address));
   } catch {
     return false;
   }
+}
+
+type RateLimitBucket = { count: number; resetAt: number };
+const rateLimitBuckets = new Map<string, RateLimitBucket>();
+let rateLimitChecks = 0;
+
+function rateLimit(scope: string, limit: number, windowMs: number) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const now = Date.now();
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const key = `${scope}:${clientIp}`;
+    let bucket = rateLimitBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      rateLimitBuckets.set(key, bucket);
+    }
+
+    const resetSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+    if (bucket.count >= limit) {
+      res.setHeader('RateLimit-Limit', String(limit));
+      res.setHeader('RateLimit-Remaining', '0');
+      res.setHeader('RateLimit-Reset', String(resetSeconds));
+      res.setHeader('Retry-After', String(resetSeconds));
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: 'Batas permintaan sementara tercapai. Coba lagi setelah jendela rate limit berakhir.',
+        retryAfterSeconds: resetSeconds,
+      });
+      return;
+    }
+
+    bucket.count += 1;
+    res.setHeader('RateLimit-Limit', String(limit));
+    res.setHeader('RateLimit-Remaining', String(Math.max(0, limit - bucket.count)));
+    res.setHeader('RateLimit-Reset', String(resetSeconds));
+    rateLimitChecks += 1;
+    if (rateLimitChecks % 256 === 0 || rateLimitBuckets.size > 5000) {
+      for (const [bucketKey, entry] of rateLimitBuckets) {
+        if (entry.resetAt <= now || rateLimitBuckets.size > 5000) rateLimitBuckets.delete(bucketKey);
+      }
+    }
+    next();
+  };
 }
 
 function mapGeminiError(err: unknown): { status: number; message: string } {
@@ -82,6 +173,12 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
       status: 503,
       message:
         'GEMINI_API_KEY belum terpasang di Settings > Secrets. Tambahkan key Gemini untuk menjalankan generator game.',
+    };
+  }
+  if (msg === 'GENERATED_GODOT_INVALID') {
+    return {
+      status: 502,
+      message: 'Output proyek Godot 4 belum memenuhi kontrak 3D (scene, shader, atau 16 modul). Silakan coba generate ulang.',
     };
   }
   if (msg === 'GENERATED_HTML_INVALID') {
@@ -381,42 +478,49 @@ textures/vram_compression/import_etc2_astc=true
 `;
   }
 
-  function buildGodotExportPresets(gameTitle: string): string {
-    const safeTitle = (gameTitle || 'QEngine Game').replace(/"/g, "'");
-    const slug = safeTitle.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'qenginegame';
+  function buildGodotExportPresets(): string {
     return `[preset.0]
 
 name="Web"
 platform="Web"
 runnable=true
+advanced_options=false
 dedicated_server=false
+custom_features=""
 export_filter="all_resources"
+include_filter=""
+exclude_filter=""
 export_path="build/web/index.html"
+patches=PackedStringArray()
+encryption_include_filters=""
+encryption_exclude_filters=""
+encrypt_pck=false
+encrypt_directory=false
+script_export_mode=2
 
 [preset.0.options]
 
+custom_template/debug=""
+custom_template/release=""
 variant/extensions_support=false
 variant/thread_support=false
+vram_texture_compression/for_desktop=true
 vram_texture_compression/for_mobile=true
+html/export_icon=true
+html/custom_html_shell=""
+html/head_include=""
 html/canvas_resize_policy=2
 html/focus_canvas_on_start=true
-
-[preset.1]
-
-name="Android"
-platform="Android"
-runnable=true
-dedicated_server=false
-export_filter="all_resources"
-export_path="build/android/${slug}.apk"
-
-[preset.1.options]
-
-architectures/armeabi-v7a=true
-architectures/arm64-v8a=true
-vram_texture_compression/for_mobile=true
-package/unique_name="com.qengine.${slug}"
-package/name="${safeTitle}"
+html/experimental_virtual_keyboard=true
+progressive_web_app/enabled=false
+progressive_web_app/ensure_cross_origin_isolation_headers=false
+progressive_web_app/offline_page=""
+progressive_web_app/display=0
+progressive_web_app/orientation=1
+progressive_web_app/icon_144x144=""
+progressive_web_app/icon_180x180=""
+progressive_web_app/icon_512x512=""
+progressive_web_app/background_color=Color(0, 0, 0, 1)
 `;
   }
 
@@ -493,6 +597,27 @@ package/name="${safeTitle}"
   const title = (parsed.title || 'QEngine Game').slice(0, 120);
   const resolvedDim: '2D' | '3D' = parsed.dimension === '3D' || dimension === '3D' ? '3D' : '2D';
 
+  if (resolvedDim === '3D') {
+    const scene = parsed.godotMainScene || '';
+    const shader = parsed.godotShader || '';
+    const assetsScript = parsed.godotAssetsScript || '';
+    const uniqueModules = [...new Set(matchedFiles)];
+    const hasSceneNode = (type: string) => new RegExp('type="' + type + '"').test(scene);
+    const validModules = uniqueModules.length === 16
+      && uniqueModules.every((file) => file.startsWith('engine/godot/') && !file.includes('..'));
+    if (
+      !scene.includes('extends Node3D') && !scene.includes('type="Node3D"')
+      || !hasSceneNode('Camera3D')
+      || !hasSceneNode('WorldEnvironment')
+      || !hasSceneNode('DirectionalLight3D')
+      || !assetsScript.trim()
+      || !shader.includes('shader_type spatial')
+      || !validModules
+    ) {
+      throw new Error('GENERATED_GODOT_INVALID');
+    }
+  }
+
   onProgress?.({
     id: 'generating',
     status: 'done',
@@ -515,7 +640,7 @@ package/name="${safeTitle}"
       godotMainScript: parsed.godotMainScript,
       godotAssetsScript: parsed.godotAssetsScript || '',
       godotShader: parsed.godotShader || '',
-      godotExportPreset: buildGodotExportPresets(title),
+      godotExportPreset: buildGodotExportPresets(),
       engineeringPrompt: parsed.engineeringPrompt,
       godotModules: matchedFiles.slice(0, 16),
     },
@@ -553,7 +678,21 @@ app.get('/api/godot/source', (req, res) => {
   res.json(snippet);
 });
 
-app.post('/api/games/generate', async (req, res) => {
+app.post('/api/godot/modules', rateLimit('godot-modules', 30, 10 * 60 * 1000), (req, res) => {
+  const paths = req.body?.paths;
+  if (!Array.isArray(paths) || paths.length < 1 || paths.length > 16 || !paths.every((item) => typeof item === 'string')) {
+    res.status(400).json({ error: 'Permintaan harus berisi 1 sampai 16 path modul Godot yang valid.' });
+    return;
+  }
+  const files = readGodotSourceFiles(paths);
+  if (!files || files.length !== paths.length) {
+    res.status(400).json({ error: 'Sebagian path modul tidak dikenal, duplikat, atau melampaui batas ukuran bundel.' });
+    return;
+  }
+  res.json({ files });
+});
+
+app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
   try {
     const body = req.body as Record<string, unknown>;
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
@@ -572,7 +711,7 @@ app.post('/api/games/generate', async (req, res) => {
       res.status(400).json({ error: 'Prompt game harus diisi (3 hingga 2000 karakter).' });
       return;
     }
-    if (referenceUrl && !isValidPublicHttpUrl(referenceUrl)) {
+    if (referenceUrl && !(await isValidPublicHttpUrl(referenceUrl))) {
       res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
       return;
     }
@@ -591,7 +730,7 @@ app.post('/api/games/generate', async (req, res) => {
   }
 });
 
-app.post('/api/games/generate-stream', async (req, res) => {
+app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
   const body = req.body as Record<string, unknown>;
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
   const targetPlatform =
@@ -609,7 +748,7 @@ app.post('/api/games/generate-stream', async (req, res) => {
     res.status(400).json({ error: 'Prompt game harus diisi (3 hingga 2000 karakter).' });
     return;
   }
-  if (referenceUrl && !isValidPublicHttpUrl(referenceUrl)) {
+  if (referenceUrl && !(await isValidPublicHttpUrl(referenceUrl))) {
     res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
     return;
   }
@@ -654,7 +793,7 @@ app.post('/api/games/generate-stream', async (req, res) => {
   }
 });
 
-app.post('/api/games/refine', async (req, res) => {
+app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (req, res) => {
   try {
     const body = req.body as Record<string, unknown>;
     const instruction = typeof body.instruction === 'string' ? body.instruction.trim() : '';
@@ -726,7 +865,7 @@ app.post('/api/games/refine', async (req, res) => {
 
 const ALLOWED_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
 
-app.post('/api/games/tts', async (req, res) => {
+app.post('/api/games/tts', rateLimit('tts', 12, 10 * 60 * 1000), async (req, res) => {
   try {
     const body = req.body as Record<string, unknown>;
     const text = typeof body.text === 'string' ? body.text.trim() : '';
