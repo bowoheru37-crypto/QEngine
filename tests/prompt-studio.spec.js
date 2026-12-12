@@ -1,5 +1,7 @@
-const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
+import { test, expect } from "@playwright/test";
+import AxeBuilderModule from "@axe-core/playwright";
+
+const AxeBuilder = AxeBuilderModule.default;
 
 test.beforeEach(async ({ page }) => {
   page.on("pageerror", error => console.error("[browser pageerror]", error.stack || error.message));
