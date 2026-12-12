@@ -163,7 +163,7 @@ test("3D online multiplayer keeps the server authoritative", async ({ page }) =>
 test("2.5D brief explains layered 2D versus 3D scene trade-off", async ({ page }) => {
   await page.getByLabel("Dimensi").selectOption("2.5D");
   await expect(page.locator("#output")).toContainText("Phaser + TypeScript (2D layered) atau Three.js/Babylon.js (3D scene)");
-  await expect(page.locator("#output")).toContainText("geometri, lighting, dan kamera ruang 3D");
+  await expect(page.locator("#output")).toContainText("geometri, lighting, physics, dan kamera ruang 3D");
 });
 
 test("undecided dimension stays undecided and requests an evidence-based prototype", async ({ page }) => {
