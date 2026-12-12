@@ -115,3 +115,14 @@ Apply these standards pragmatically:
 - Deployment status: blocked at GitHub Pages site creation due integration permissions; no verified live URL.
 - Blockers: Pages site enablement/permission, icon coverage, browser E2E and Lighthouse evidence.
 - Next action: resolve Pages configuration, then add PNG icons and automated browser smoke tests.
+
+
+### 2026-12-13 — Make development history discoverable
+
+- Scope: make the persistent handoff log easy to find from the repository landing page.
+- Files changed: `README.md` now links to `docs/DEVELOPMENT_LOG.md`.
+- Commit: `41c374542fca37fca81be0fe84d412fd5cf25db2`.
+- Tests run: documentation-only change; no app tests were triggered by this README edit.
+- Browser/device verification: not performed.
+- Deployment status: unchanged; GitHub Pages remains blocked pending site enablement/permissions.
+- Next action: continue from the prioritized next steps above; update this log with every further code/test/deploy action.
