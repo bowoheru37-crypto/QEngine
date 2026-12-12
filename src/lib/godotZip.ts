@@ -20,6 +20,14 @@ function validateGodotBundle(game: GeneratedGame): void {
         missing.push('scene node ' + nodeType);
       }
     }
+    if (
+      !game.godotExportPreset.includes('platform="Web"') ||
+      !game.godotExportPreset.includes('[preset.0.options]') ||
+      !game.godotExportPreset.includes('include_filter=') ||
+      !game.godotExportPreset.includes('exclude_filter=')
+    ) {
+      missing.push('complete Godot 4 Web export preset');
+    }
     if (!game.godotAssetsScript?.trim()) missing.push('scripts/assets.gd');
     if (!game.godotShader?.includes('shader_type spatial')) missing.push('shaders/mobile_fx.gdshader (spatial)');
     const uniqueModules = [...new Set(game.godotModules)];
