@@ -133,3 +133,24 @@ test("repository-aware workflow requires direct inspection when no repository co
   await expect(page.locator("#output")).toContainText("Inspeksi repository secara langsung");
   await expect(page.locator("#output")).toContainText("jangan berpura-pura telah memeriksa kode");
 });
+
+test("service worker ignores cache entries owned by unrelated same-origin apps", async ({ page, context }) => {
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await page.evaluate(async () => {
+    const unrelated = await caches.open("unrelated-app-cache");
+    await unrelated.put("/qengine-uncached-probe", new Response("must-not-be-served"));
+  });
+  await context.setOffline(true);
+  const result = await page.evaluate(async () => {
+    try {
+      const response = await fetch("/qengine-uncached-probe");
+      return await response.text();
+    } catch (error) {
+      return "network-error";
+    }
+  });
+  expect(result).toBe("network-error");
+  await context.setOffline(false);
+  await page.evaluate(async () => caches.delete("unrelated-app-cache"));
+});
