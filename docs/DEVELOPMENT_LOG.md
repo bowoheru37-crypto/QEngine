@@ -156,3 +156,15 @@ Apply these standards pragmatically:
 - Research: Playwright official docs support Chromium/WebKit/Firefox and mobile device emulation; MDN documents manifest icon sizes/purpose and maskable safe-zone guidance; GitHub docs confirm Pages source must be set to GitHub Actions. See links in the assistant response for citations.
 - Known remaining work: verify final Playwright run; add raster 192x192/512x512 icons if needed for broader platform coverage; add true live-site smoke and Lighthouse audit once browser/network access is available; improve offline test coverage.
 - Next action: inspect run `49001192642`; if successful, record result. Then independently verify the published site in a connected browser and run Lighthouse.
+
+
+### 2026-12-13 — Playwright E2E and static validation passed
+
+- Scope: verify the browser automation added in the previous entry and document how to run it.
+- Browser E2E: GitHub Actions run `49001192642` completed successfully. Desktop Chromium and Pixel 7 emulation executed 18 tests total; all 18 passed in 6.2 seconds.
+- Static validation: run `49001192643` completed successfully on commit `628542d627d3759a0ad4a602ce2a2779428b2315`.
+- Deployment: Pages run `49001164479` succeeded and published `https://bowoheru37-crypto.github.io/QEngine/`; deployment log recorded "Reported success!" and the evaluated environment URL.
+- Files changed: README now includes Playwright local test instructions and describes desktop/mobile browser CI.
+- README commit: `1f6f6be71ac7aa04afde903cff753a61b890d7d0`.
+- Live browser check: still not independently performed; connected browser extension context is unavailable in this chat. Treat Actions deployment success and E2E CI as verified, but do not claim direct manual inspection of the public page.
+- Next action: verify the live Pages site in a connected browser; run Lighthouse/accessibility audit; consider conventional PNG 192/512 icons if Android install diagnostics show they are needed.
