@@ -17,6 +17,7 @@ QEngine is a mobile-first engineering workspace evolving into a **Godot Game Dev
 ## Product direction
 
 - Evidence-first repository-aware engineering prompts and capability inventory.
+- Conditional Godot Game Architect workflow with project architecture, scene/system planning, engine readiness, Android export and device-validation gates.
 - Godot game architecture, project scaffolding, dependency-aware task planning, implementation and QA workflows.
 - Android-first delivery pipeline: Godot project validation, export-template/toolchain readiness, debug APK install/smoke tests, device performance checks, and secure release packaging.
 - Durable project journal, build evidence, artifact provenance and cross-session handoff.
