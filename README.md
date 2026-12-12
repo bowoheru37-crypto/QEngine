@@ -31,7 +31,7 @@ cp .env.example .env.local
 bun run dev
 ~~~
 
-The root application is served locally at http://localhost:3000.
+The root application is served locally at http://localhost:3000. The server honors the hosting platform's PORT environment variable; 3000 is only the local default.
 
 ### Environment configuration
 
@@ -41,7 +41,7 @@ The root application is served locally at http://localhost:3000.
 
 Every VITE_* value is included in the browser build and is **public client configuration**, not secret storage. Restrict the Firebase browser API key by exact HTTP referrers and allowed APIs in Google Cloud Console. Keep Admin SDK/service-account credentials and Gemini keys server-side. See [Firebase and credential security](docs/SECURITY_FIREBASE.md).
 
-The server defaults TRUST_PROXY_HOPS to 0. Set it only to the exact number of trusted reverse-proxy hops for the selected host; do not trust arbitrary forwarded headers. API rate limits are currently process-local and need a shared store or edge/WAF enforcement before horizontally scaled public production.
+PORT defaults to 3000 locally and is read from the host environment when provided. The server defaults TRUST_PROXY_HOPS to 0. Set it only to the exact number of trusted reverse-proxy hops for the selected host; do not trust arbitrary forwarded headers. API rate limits are currently process-local and need a shared store or edge/WAF enforcement before horizontally scaled public production.
 
 ## Build, checks and tests
 
