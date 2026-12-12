@@ -504,7 +504,7 @@ export_filter="all_resources"
               </h1>
 
               <div className="flex items-center shrink-0">
-                <span aria-live="polite" aria-label={`Skor permainan ${gameScore}`} className="px-2 text-xs font-bold tabular-nums text-emerald-700 dark:text-[#a4f36c]">{gameScore}</span>
+                <span data-testid="game-score" aria-live="polite" aria-label={`Skor permainan ${gameScore}`} className="px-2 text-xs font-bold tabular-nums text-emerald-700 dark:text-[#a4f36c]">{gameScore}</span>
                 <button
                   type="button"
                   onClick={() => setIframeKey((k) => k + 1)}
@@ -814,7 +814,9 @@ export_filter="all_resources"
                   <button
                     type="button"
                     onClick={() => {
-                      void downloadGodotZip(activeGame);
+                      void downloadGodotZip(activeGame)
+                        .then(() => notify('ok', 'Paket Godot berhasil diunduh.'))
+                        .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Paket Godot belum valid.'));
                       setMenuOpen(false);
                     }}
                     className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
