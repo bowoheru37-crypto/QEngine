@@ -4,3 +4,14 @@
 button:disabled{cursor:not-allowed;opacity:.55}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media(max-width:360px){.hero h1{font-size:37px}.top-actions{gap:7px}.live-dot{font-size:8px}.form-panel,.output-panel{padding:14px}.choice-grid{grid-template-columns:1fr}}
+
+/* Progressive enhancement and accessibility */
+.skip-link{position:absolute;z-index:1000;top:8px;left:8px;padding:10px 14px;background:var(--accent);color:#0b1420;border-radius:8px;transform:translateY(-160%);transition:transform .15s}
+.skip-link:focus{transform:translateY(0)}
+.choice-field{border:0;padding:0;min-width:0}
+.choice-field legend{font-size:12px;font-weight:700;margin-bottom:8px;padding:0}
+.choice-field .choice-grid{width:100%}
+.light .hero h1 em,.light .step,.light .output-state,.light #toast{color:#426c21}
+.light .refs a{color:#2458a6}
+.light :focus-visible{outline-color:#426c21}
+@media(prefers-reduced-motion:reduce){.skip-link{transition:none}}
