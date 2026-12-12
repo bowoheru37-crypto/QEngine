@@ -4,6 +4,8 @@ QEngine is a local-first **Web Game Architect & Prompt Studio**: a static Progre
 
 ## Live web application
 
+> **Repository scope note:** the repository root also contains a separate Vite/React/Express/Firebase/Gemini web application (`index.html`, `src/`, `server.ts`, and `server/`). It is not the same runtime as this static PWA, and the current GitHub Pages workflow publishes only `apps/qengine-prompt-studio/`. The two web surfaces have not been consolidated; do not remove or merge either implementation as cleanup without a separate architecture decision.
+
 - Source: [apps/qengine-prompt-studio](apps/qengine-prompt-studio/)
 - Local preview:
   ```bash
@@ -42,7 +44,8 @@ All prompt generation and form handling happen in the browser. Form contents are
 
 ## Repository layout
 
-- `apps/qengine-prompt-studio/` — active web/PWA project.
+- `apps/qengine-prompt-studio/` — static Web Game Architect PWA and current GitHub Pages deployment target.
+- Repository root (`src/`, `server.ts`, `server/`) — separate Vite/React/Express/Firebase/Gemini web application; not published by the current Pages workflow.
 - `engine/godot/` — Godot Engine source snapshot; usable as a source reference for a reviewed Web export workflow, but not itself a prebuilt editor or export template.
 - `Compressedfile.zip` — original supplied source archive.
 - `SOURCE_ARCHIVES.md` — archive provenance and import status.
