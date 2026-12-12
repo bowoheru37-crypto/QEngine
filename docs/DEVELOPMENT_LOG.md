@@ -281,3 +281,21 @@ Apply these standards pragmatically:
 - Verified in this session: JavaScript syntax parsing for app, service worker, and Playwright spec; manifest JSON parsing; existence of local HTML references and all manifest icons.
 - Not verified: Playwright browser tests, Lighthouse run on this feature branch, live Pages fetch, and physical-device behavior. GitHub Actions currently returns no PR workflow runs/status checks, and direct network clone/live-page access failed in this execution context.
 - Do not merge or claim production-ready until CI/browser validation is available and passes. Main branch and currently deployed site have not been changed by this PR.
+
+
+### 2026-12-13 — Web Game Architect implementation
+
+- Scope: web/PWA and browser-playable game prompt generation. Godot is included only as an optional HTML5/Web export engine; native Android/iOS and APK/AAB work remains deferred.
+- Branch: `feat/web-game-prompt-studio-app` (based on current `main`).
+- Application changes:
+  - Replaced the mobile-app brief with a game brief covering genre, dimension, camera, player model, core loop/mechanics, input, orientation, browsers, art direction, performance and network/save.
+  - Added deterministic technology advisor paths for Canvas, Phaser, Three.js/Babylon.js, DOM and explicit engine preference.
+  - Added the Game Architect prompt compiler with game design, repository evidence, architecture, milestones, role-specific prompts, QA, performance, browser compatibility, release and handoff contracts.
+  - Added conditional Godot Web workflow: source readiness, version/template checks, GDScript/Web export constraints, WASM/WebGL2, single-thread default, COOP/COEP for threaded exports, MIME/hosting and mobile-browser gates.
+  - Updated PWA identity and cache version; replaced E2E tests with web-game workflows.
+- Files changed: `apps/qengine-prompt-studio/index.html`, `app.js`, `sw.js`, `manifest.webmanifest`, `tests/prompt-studio.spec.js`, `README.md`; added `docs/WEB_GAME_PROMPT_STUDIO.md`.
+- References checked: official Godot 4.8 Web export and Web compilation docs; official Phaser docs; official Babylon.js WebGPU support docs. Godot docs confirm WebAssembly/WebGL 2.0, Godot 4 C# web limitation, single-thread default recommendation and COOP/COEP requirements for threaded exports.
+- Tests: updated Playwright suite is committed on the feature branch; not yet run in this session. No test pass is claimed until Actions reports the exact head as successful.
+- Deployment: not deployed; changes are on feature branch.
+- Important boundary: embedded Godot source is not a prebuilt editor or export template. No Godot build, web export, or game build has been run.
+- Next: run CI, fix failures, review PR #4 (its current diff contains an obsolete native/mobile direction and must not be merged as-is), open implementation PR, then merge only after checks pass.
