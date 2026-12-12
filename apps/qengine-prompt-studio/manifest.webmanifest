@@ -1,13 +1,13 @@
 {
   "id": "./",
-  "name": "QEngine Mobile Prompt Studio",
-  "short_name": "QEngine",
+  "name": "QEngine Web Game Architect",
+  "short_name": "QEngine Games",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#090d18",
   "theme_color": "#0b1020",
-  "description": "Mobile-first prompt generator for device-aware engineering briefs.",
+  "description": "Browser game design and engineering prompt studio for 2D and 3D web games.",
   "categories": [
     "developer",
     "productivity",
