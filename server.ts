@@ -139,11 +139,10 @@ function rateLimit(scope: string, limit: number, windowMs: number) {
     }
 
     const resetSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
-    res.setHeader('RateLimit-Limit', String(limit));
-    res.setHeader('RateLimit-Remaining', String(Math.max(0, limit - bucket.count)));
-    res.setHeader('RateLimit-Reset', String(resetSeconds));
-
     if (bucket.count >= limit) {
+      res.setHeader('RateLimit-Limit', String(limit));
+      res.setHeader('RateLimit-Remaining', '0');
+      res.setHeader('RateLimit-Reset', String(resetSeconds));
       res.setHeader('Retry-After', String(resetSeconds));
       res.status(429).json({
         error: 'RATE_LIMITED',
@@ -154,6 +153,9 @@ function rateLimit(scope: string, limit: number, windowMs: number) {
     }
 
     bucket.count += 1;
+    res.setHeader('RateLimit-Limit', String(limit));
+    res.setHeader('RateLimit-Remaining', String(Math.max(0, limit - bucket.count)));
+    res.setHeader('RateLimit-Reset', String(resetSeconds));
     rateLimitChecks += 1;
     if (rateLimitChecks % 256 === 0 || rateLimitBuckets.size > 5000) {
       for (const [bucketKey, entry] of rateLimitBuckets) {
