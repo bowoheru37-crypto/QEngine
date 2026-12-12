@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import type { User as FirebaseUser } from 'firebase/auth';
 import {
   Archive,
   ArrowLeft,
@@ -22,15 +22,8 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { auth, logOut, signInWithGoogle } from './firebase';
 import { PROMPT_PRESETS, STARTER_GAME } from './data/starterGame';
 import { preparePlayableHtml } from './lib/playableHtml';
-import {
-  deleteCloudGame,
-  fetchMyCloudGames,
-  fetchPublicArcadeGames,
-  saveGameToCloud,
-} from './lib/gameRepository';
 import type {
   AgentProgressStep,
   CloudGameDoc,
@@ -101,20 +94,40 @@ export function App() {
   }, [dark]);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setAuthReady(true);
-    });
-    return unsub;
-  }, []);
+    if (!menuOpen && activeTab !== 'arcade') return;
+    let mounted = true;
+    let unsubscribe: (() => void) | undefined;
+    void Promise.all([import('firebase/auth'), import('./firebase')])
+      .then(([authModule, firebaseModule]) => {
+        if (!mounted) return;
+        unsubscribe = authModule.onAuthStateChanged(firebaseModule.auth, (currentUser) => {
+          setUser(currentUser);
+          setAuthReady(true);
+        });
+      })
+      .catch(() => {
+        if (mounted) setAuthReady(true);
+      });
+    return () => {
+      mounted = false;
+      unsubscribe?.();
+    };
+  }, [menuOpen, activeTab]);
 
   const refreshSavedGames = useCallback(async () => {
-    if (!auth.currentUser) {
-      setMyGames([]);
-      return;
-    }
     try {
-      const [pub, mine] = await Promise.all([fetchPublicArcadeGames(), fetchMyCloudGames()]);
+      const [firebaseModule, repository] = await Promise.all([
+        import('./firebase'),
+        import('./lib/gameRepository'),
+      ]);
+      if (!firebaseModule.auth.currentUser) {
+        setMyGames([]);
+        return;
+      }
+      const [pub, mine] = await Promise.all([
+        repository.fetchPublicArcadeGames(),
+        repository.fetchMyCloudGames(),
+      ]);
       setPublicGames(pub);
       setMyGames(mine);
     } catch {
@@ -127,13 +140,14 @@ export function App() {
   }, [authReady, user?.uid, refreshSavedGames]);
 
   useEffect(() => {
-    if (activeTab !== 'arcade' || auth.currentUser) return;
+    if (activeTab !== 'arcade' || !authReady || user?.uid) return;
     let mounted = true;
-    fetchPublicArcadeGames()
+    void import('./lib/gameRepository')
+      .then(({ fetchPublicArcadeGames }) => fetchPublicArcadeGames())
       .then((games) => { if (mounted) setPublicGames(games); })
       .catch(() => { if (mounted) setPublicGames([]); });
     return () => { mounted = false; };
-  }, [activeTab, user?.uid]);
+  }, [activeTab, authReady, user?.uid]);
 
   useEffect(() => {
     if (activeTab !== 'godot' || godotEcosystem) return;
@@ -391,6 +405,7 @@ export function App() {
   const handleSaveCloud = async () => {
     if (!user) {
       try {
+        const { signInWithGoogle } = await import('./firebase');
         await signInWithGoogle();
       } catch {
         notify('err', 'Login Google dibatalkan.');
@@ -399,11 +414,15 @@ export function App() {
     }
     setSavingCloud(true);
     try {
-      const savedId = await saveGameToCloud(activeGame, true);
+      const [firebaseModule, repository] = await Promise.all([
+        import('./firebase'),
+        import('./lib/gameRepository'),
+      ]);
+      const savedId = await repository.saveGameToCloud(activeGame, true);
       setActiveGame((prev) => ({
         ...prev,
         id: savedId,
-        ownerId: auth.currentUser?.uid,
+        ownerId: firebaseModule.auth.currentUser?.uid,
         isPublic: true,
       }));
       await refreshSavedGames();
@@ -418,6 +437,7 @@ export function App() {
 
   const handleDeleteCloud = async (id: string) => {
     try {
+      const { deleteCloudGame } = await import('./lib/gameRepository');
       await deleteCloudGame(id);
       await refreshSavedGames();
       notify('ok', 'Game dihapus.');
@@ -675,7 +695,7 @@ export_filter="all_resources"
                   setView('workspace');
                 }}
                 onDeleteCloudGame={(id) => { void handleDeleteCloud(id); }}
-                onSignIn={() => { void signInWithGoogle().catch(() => notify('err', 'Login Google gagal.')); }}
+                onSignIn={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch(() => notify('err', 'Login Google gagal.')); }}
               />
             )}
             {activeTab === 'godot' && (
@@ -942,7 +962,7 @@ export_filter="all_resources"
               {user ? (
                 <button
                   type="button"
-                  onClick={() => void logOut()}
+                  onClick={() => { void import('./firebase').then(({ logOut }) => logOut()); }}
                   className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <LogOut className="w-4 h-4" />
@@ -951,7 +971,7 @@ export_filter="all_resources"
               ) : (
                 <button
                   type="button"
-                  onClick={() => void signInWithGoogle()}
+                  onClick={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()); }}
                   className="w-full min-h-[44px] px-3 rounded-xl bg-[#a4f36c] text-[#09121e] flex items-center justify-center gap-2 text-sm font-bold"
                 >
                   <User className="w-4 h-4" />
