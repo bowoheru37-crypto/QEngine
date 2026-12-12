@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "GameProject": {
+      "title": "GameProject",
+      "description": "A generated playable web game paired with its Godot 4 project files and engineering brief.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the creator."
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Public display name of the creator."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Game title."
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Original single prompt used to generate the game."
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Game genre classification."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Gameplay overview and controls summary."
+        },
+        "htmlGame": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 180000,
+          "description": "Self-contained playable HTML5/Canvas/WebGL game document."
+        },
+        "godotProject": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20000,
+          "description": "Godot 4 project.godot manifest."
+        },
+        "godotMainScene": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40000,
+          "description": "Godot 4 scenes/main.tscn scene tree."
+        },
+        "godotMainScript": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 80000,
+          "description": "Godot 4 scripts/main.gd GDScript implementation."
+        },
+        "godotModules": {
+          "type": "array",
+          "description": "Matched engine/godot subsystem paths (max 12).",
+          "items": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "announcerLine": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Short narrator intro line for TTS playback."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether the game is published to the Community Arcade."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerName",
+        "title",
+        "prompt",
+        "genre",
+        "summary",
+        "htmlGame",
+        "godotProject",
+        "godotMainScene",
+        "godotMainScript",
+        "godotModules",
+        "announcerLine",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScoreEntry": {
+      "title": "ScoreEntry",
+      "description": "Verified player best score for a GameProject.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent GameProject ID."
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the player."
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the player."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Best achieved score (0..1000000000)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "gameId",
+        "playerId",
+        "playerName",
+        "score",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/games/{gameId}": {
+      "schema": {
+        "$ref": "#/entities/GameProject"
+      },
+      "description": "User-generated playable games and Godot 4 project bundles."
+    },
+    "/games/{gameId}/scores/{userId}": {
+      "schema": {
+        "$ref": "#/entities/ScoreEntry"
+      },
+      "description": "Per-player high score leaderboard entries for a GameProject."
+    }
+  }
+}

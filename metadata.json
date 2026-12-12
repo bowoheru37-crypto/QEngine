@@ -1,5 +1,8 @@
 {
   "name": "QEngine — Mobile Prompt Studio",
-  "description": "QEngine Prompt Studio — susun prompt engineering yang terstruktur, responsif, dan siap digunakan.",
-  "requestFramePermissions": []
+  "description": "One-prompt playable web game generator and Godot 4 ecosystem studio powered by Gemini and Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

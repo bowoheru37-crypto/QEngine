@@ -1,0 +1,799 @@
+import express from 'express';
+import path from 'path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'url';
+import { ThinkingLevel } from '@google/genai';
+import {
+  GAME_GENERATION_SCHEMA,
+  GAME_REFINE_SCHEMA,
+  getAiClient,
+  getTtsClient,
+} from './server/geminiClient.ts';
+import {
+  getGodotEcosystemStats,
+  matchGodotSubsystems,
+  readGodotSourceSnippet,
+} from './server/godotIndex.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = 3000;
+
+app.disable('x-powered-by');
+app.use(express.json({ limit: '1mb' }));
+
+function sanitizeHtmlGame(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:html)?\s*\n([\s\S]*?)\n```$/i);
+  const cleaned = fenced ? fenced[1].trim() : trimmed;
+  if (!/<html[\s>]/i.test(cleaned) && !/<canvas[\s>]/i.test(cleaned)) {
+    throw new Error('GENERATED_HTML_INVALID');
+  }
+
+  // Validate inline <script> blocks compile cleanly before sending to the client
+  const scriptRegex = /<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi;
+  let match: RegExpExecArray | null;
+  let scriptCount = 0;
+  while ((match = scriptRegex.exec(cleaned)) !== null) {
+    const code = match[1].trim();
+    if (!code) continue;
+    scriptCount++;
+    try {
+      new vm.Script(code);
+    } catch {
+      throw new Error('GENERATED_HTML_INVALID');
+    }
+  }
+  if (scriptCount === 0) {
+    throw new Error('GENERATED_HTML_INVALID');
+  }
+  return cleaned;
+}
+
+function isValidPublicHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function mapGeminiError(err: unknown): { status: number; message: string } {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (msg === 'GEMINI_API_KEY_MISSING') {
+    return {
+      status: 503,
+      message:
+        'GEMINI_API_KEY belum terpasang di Settings > Secrets. Tambahkan key Gemini untuk menjalankan generator game.',
+    };
+  }
+  if (msg === 'GENERATED_HTML_INVALID') {
+    return {
+      status: 502,
+      message: 'Output game HTML5 tidak valid dari model. Silakan coba generate ulang dengan prompt yang lebih jelas.',
+    };
+  }
+  if (/PERMISSION_DENIED|API_KEY_INVALID|403|401/i.test(msg)) {
+    return {
+      status: 403,
+      message: 'Akses Gemini API ditolak. Periksa API key Anda di panel Settings > Secrets.',
+    };
+  }
+  if (/RESOURCE_EXHAUSTED|429/i.test(msg)) {
+    return {
+      status: 429,
+      message:
+        'Batas kuota gratis Gemini API tercapai sementara (429). Tunggu beberapa saat atau pilih API key berbayar di Settings > Secrets untuk kuota lebih besar.',
+    };
+  }
+  if (/UNAVAILABLE|503|DEADLINE_EXCEEDED|504/i.test(msg)) {
+    return {
+      status: 503,
+      message: 'Server AI sedang padat sementara (503). Silakan klik Buat Game lagi dalam beberapa detik.',
+    };
+  }
+  if (/NOT_FOUND|404/i.test(msg)) {
+    return {
+      status: 502,
+      message: 'Model Gemini yang diminta tidak tersedia. Periksa konfigurasi model.',
+    };
+  }
+  return {
+    status: 500,
+    message: `Gagal memproses permintaan AI: ${msg.slice(0, 220)}`,
+  };
+}
+
+async function withTransientRetry<T>(
+  fn: () => Promise<T>,
+  onRetry?: (attempt: number) => void
+): Promise<T> {
+  const delays = [1500, 3000];
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      const isTransient = /UNAVAILABLE|503|500|INTERNAL|ECONNRESET|ETIMEDOUT/i.test(msg);
+      if (!isTransient || attempt === delays.length) {
+        throw err;
+      }
+      onRetry?.(attempt + 1);
+      await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+    }
+  }
+  throw lastErr;
+}
+
+let groundingCooldownUntil = 0;
+
+interface GenerationInput {
+  prompt: string;
+  targetPlatform: string;
+  visualStyle: string;
+  useSearchGrounding: boolean;
+  referenceUrl: string;
+}
+
+type ProgressCallback = (step: {
+  id: string;
+  status: 'active' | 'done';
+  label: string;
+  detail?: string;
+  files?: string[];
+  sources?: { title: string; uri: string }[];
+}) => void;
+
+async function runGameGenerationPipeline(
+  input: GenerationInput,
+  onProgress?: ProgressCallback
+) {
+  const ai = getAiClient();
+  const stats = getGodotEcosystemStats();
+
+  onProgress?.({
+    id: 'indexing',
+    status: 'active',
+    label: `Mengindeks ${stats.totalFiles} file engine/godot/ dengan Gemini Embeddings`,
+    detail: 'Mencari modul core/math, core/input, drivers/gles3, dan editor/export yang cocok...',
+  });
+
+  const { subsystems, method: embeddingMethod } = await matchGodotSubsystems(input.prompt, ai, 3);
+  const matchedFiles = subsystems.flatMap((s) => s.files.slice(0, 2)).slice(0, 8);
+
+  onProgress?.({
+    id: 'indexing',
+    status: 'done',
+    label: `Subsistem engine/godot/ dipetakan (${embeddingMethod})`,
+    detail: subsystems.map((s) => s.name).join(' · '),
+    files: matchedFiles,
+  });
+
+  const groundingSources: { title: string; uri: string }[] = [];
+  let researchNotes = '';
+
+  if (input.useSearchGrounding || input.referenceUrl) {
+    let researchDetail = 'Riset mekanik & optimasi mobile selesai';
+
+    if (Date.now() < groundingCooldownUntil && !input.referenceUrl) {
+      researchDetail =
+        'Google Search Grounding dalam jeda kuota (429); menggunakan indeks lokal engine/godot/.';
+      onProgress?.({
+        id: 'researching',
+        status: 'done',
+        label: researchDetail,
+        sources: [],
+      });
+    } else {
+      onProgress?.({
+        id: 'researching',
+        status: 'active',
+        label: 'Riset mekanik gameplay & optimasi Godot 4 Web',
+        detail: input.referenceUrl
+          ? 'Memeriksa referensi URL & pola Godot GL Compatibility...'
+          : 'Mengumpulkan pola game feel, kontrol sentuh, dan shader ringan...',
+      });
+
+      try {
+        const tools: Array<Record<string, unknown>> = [];
+        if (input.useSearchGrounding) tools.push({ googleSearch: {} });
+        if (input.referenceUrl) tools.push({ urlContext: {} });
+
+        const researchPrompt = [
+          'Research concise, practical 2D/3D web game mechanics, tactile game feel, and Godot 4 GL Compatibility optimizations for low-end Android devices (e.g. Mali/PowerVR 720p):',
+          `Prompt: ${input.prompt}`,
+          input.referenceUrl ? `Reference URL: ${input.referenceUrl}` : '',
+          'Keep notes under 200 words focusing on fun core loop, object pooling, and responsive touch controls.',
+        ]
+          .filter(Boolean)
+          .join('\n');
+
+        const researchRes = await ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: researchPrompt,
+          config: {
+            tools,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        });
+
+        researchNotes = (researchRes.text || '').trim();
+        const chunks = researchRes.candidates?.[0]?.groundingMetadata?.groundingChunks;
+        if (Array.isArray(chunks)) {
+          for (const chunk of chunks) {
+            const web = (chunk as { web?: { uri?: string; title?: string } }).web;
+            if (web?.uri && /^https?:\/\//i.test(web.uri)) {
+              groundingSources.push({
+                title: (web.title || web.uri).slice(0, 120),
+                uri: web.uri,
+              });
+            }
+          }
+        }
+        researchDetail =
+          groundingSources.length > 0
+            ? `Riset selesai (${groundingSources.length} sumber terverifikasi)`
+            : 'Riset mekanik & optimasi mobile selesai';
+      } catch (groundErr) {
+        const errMsg = groundErr instanceof Error ? groundErr.message : String(groundErr);
+        if (/RESOURCE_EXHAUSTED|429/i.test(errMsg)) {
+          groundingCooldownUntil = Date.now() + 5 * 60_000;
+          researchDetail =
+            'Kuota Google Search Grounding tercapai (429); melanjutkan langsung dengan 977 file engine/godot/.';
+        } else {
+          researchDetail = 'Riset web dilewati; melanjutkan dengan modul lokal engine/godot/.';
+        }
+      }
+
+      onProgress?.({
+        id: 'researching',
+        status: 'done',
+        label: researchDetail,
+        sources: groundingSources.slice(0, 6),
+      });
+    }
+  }
+
+  onProgress?.({
+    id: 'generating',
+    status: 'active',
+    label: 'Membangun aset prosedural, webgame HTML5, dan paket Godot 4 (gemini-4-hydrogen)',
+    detail:
+      'Merakit sprite vektor, Web Audio SFX, loop 60fps hemat RAM (itel A70 / entry-level Android), serta project.godot + scenes/main.tscn + scripts/main.gd + scripts/assets.gd...',
+  });
+
+  const godotContextBlock = subsystems
+    .map(
+      (s) =>
+        `- ${s.name} [${s.category}]\n  Files: ${s.files.join(', ')}\n  Symbols: ${s.symbols.join(', ')}\n  APIs: ${s.godotApiHints.join(' | ')}`
+    )
+    .join('\n');
+
+  const systemInstruction = `You are QEngine Principal Game Architect & Godot 4 Systems Engineer. From a single prompt, you generate BOTH:
+1. A complete, immediately playable, ultra-responsive HTML5 Canvas 2D/WebGL web game (htmlGame) tuned specifically for low-entry Android smartphones (like itel A70, 720p HD+, Unisoc/Mali class GPUs) AND desktop browsers.
+2. A matching, complete Godot 4.x project bundle (project.godot, scenes/main.tscn, scripts/main.gd, scripts/assets.gd, export_presets.cfg) grounded in the local engine/godot/ subsystem snapshot.
+
+STRICT RULES FOR htmlGame (LOW-ENTRY MOBILE OPTIMIZED):
+- Output a complete standalone <!doctype html><html>...</html> document with inline <style> and <script>.
+- ZERO external URLs, zero CDN imports, zero window.alert/confirm/prompt.
+- SANDBOX STORAGE SAFETY: The game runs inside a sandboxed iframe. NEVER access localStorage or sessionStorage directly without try/catch (store bestScore in an in-memory JS variable or wrap storage reads/writes in try/catch).
+- RELIABLE START & CONTROLS: The Start button (and Play Again / Pause / Mute) must be inside an overlay with z-index >= 30 and pointer-events: auto, and bind a clean click handler that wraps initAudio() in try/catch and immediately hides the overlay and enters PLAYING state. Ensure spawn positions, checkpoints/laps, and hazard distances start cleanly with ZERO instant lap-skip or instant-death bugs.
+- Clean GameState machine: TITLE_MENU -> PLAYING -> PAUSED -> GAME_OVER.
+- Cap devicePixelRatio at 1.5 (const dpr = Math.min(window.devicePixelRatio || 1, 1.5)) to guarantee smooth 60fps fill-rate on entry-level Android GPUs.
+- Use fixed/clamped delta-time loop (dt = Math.min((now - last) / 1000, 0.05)) and pre-allocated/bounded particle arrays (max 60 particles, avoid per-frame DOM updates or GC spikes).
+- Craft rich procedural visual assets directly in Canvas (multi-layered ship/character/tile silhouettes, crisp outlines, high-contrast colors, subtle flash/shake feedback, floating score popups) — no external PNGs needed.
+- Synthesize crisp Web Audio API sound effects (unlocked safely inside try/catch on first tap/click/key) with a visible Mute button (>= 40px touch target).
+- Support BOTH Desktop (WASD / Arrow keys / Space / Mouse) AND Mobile Touchscreens: responsive on-screen touch buttons or virtual thumb pad with min-width/min-height 48px, touch-action: none, pointerdown/pointerup/pointercancel handlers, usable down to 320px portrait width with zero horizontal overflow.
+- Always post score updates to the parent studio via:
+  try { window.parent.postMessage({ type: 'qengine-score', score: Math.floor(score) }, '*'); } catch (e) {}
+- Game Over screen must offer an instant "Play Again" button that resets all state cleanly without page reload.
+
+STRICT RULES FOR GODOT 4 FILES:
+- godotProject: valid Godot 4.x INI format with config_version=5, run/main_scene="res://scenes/main.tscn", rendering/renderer/rendering_method="gl_compatibility", rendering/renderer/rendering_method.mobile="gl_compatibility", display/window/stretch/mode="canvas_items", and rendering/anti_aliasing/quality/msaa_2d=0 for low-entry mobile speed.
+- godotMainScene: valid [gd_scene load_steps=2 format=3] with Node2D/Node3D root and attached script ExtResource("1_main").
+- godotMainScript: complete, idiomatic GDScript 4.x using Engine.max_fps = 60, object pooling / bounded arrays, Input.get_axis/get_vector, touch/mouse input, and matching gameplay mechanics.
+- godotAssetsScript: GDScript 4.x helper (extends Node) defining procedural palette constants, CanvasItem vector/polygon drawing helpers, and AudioStream pitch variation helpers.
+- godotExportPreset: valid export_presets.cfg targeting single-threaded Web (HTML5) and Android with VRAM mobile texture compression.`;
+
+  const generationPrompt = [
+    'Create a complete playable game & asset bundle from this single prompt:',
+    `USER PROMPT: ${input.prompt}`,
+    `TARGET PLATFORM: ${input.targetPlatform}`,
+    `VISUAL DIRECTION: ${input.visualStyle}`,
+    '',
+    `MATCHED LOCAL engine/godot/ SUBSYSTEMS (indexed via ${embeddingMethod}):`,
+    godotContextBlock,
+    researchNotes ? `\nWEB RESEARCH GROUNDING NOTES:\n${researchNotes}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  function buildGodotProjectConfig(gameTitle: string): string {
+    const safeTitle = (gameTitle || 'QEngine Game').replace(/"/g, "'");
+    return `; Engine configuration file generated by QEngine using engine/godot/core/config/project_settings.h
+config_version=5
+
+[application]
+
+config/name="${safeTitle}"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_2d=0
+textures/vram_compression/import_etc2_astc=true
+`;
+  }
+
+  function buildGodotExportPresets(gameTitle: string): string {
+    const safeTitle = (gameTitle || 'QEngine Game').replace(/"/g, "'");
+    const slug = safeTitle.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'qenginegame';
+    return `[preset.0]
+
+name="Web"
+platform="Web"
+runnable=true
+dedicated_server=false
+export_filter="all_resources"
+export_path="build/web/index.html"
+
+[preset.0.options]
+
+variant/extensions_support=false
+variant/thread_support=false
+vram_texture_compression/for_mobile=true
+html/canvas_resize_policy=2
+html/focus_canvas_on_start=true
+
+[preset.1]
+
+name="Android"
+platform="Android"
+runnable=true
+dedicated_server=false
+export_filter="all_resources"
+export_path="build/android/${slug}.apk"
+
+[preset.1.options]
+
+architectures/armeabi-v7a=true
+architectures/arm64-v8a=true
+vram_texture_compression/for_mobile=true
+package/unique_name="com.qengine.${slug}"
+package/name="${safeTitle}"
+`;
+  }
+
+  const runSingleGenerationAttempt = async () => {
+    const streamPromise = (async () => {
+      const stream = await ai.models.generateContentStream({
+        model: 'gemini-4-hydrogen',
+        contents: generationPrompt,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: GAME_GENERATION_SCHEMA,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+      });
+      let acc = '';
+      let lastReportLen = 0;
+      for await (const chunk of stream) {
+        if (chunk.text) {
+          acc += chunk.text;
+          if (acc.length - lastReportLen >= 2500) {
+            lastReportLen = acc.length;
+            onProgress?.({
+              id: 'generating',
+              status: 'active',
+              label: `Merakit aset & kode game (${Math.round(acc.length / 1024)} KB)...`,
+            });
+          }
+        }
+      }
+      return acc.trim();
+    })();
+
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<string>((_, reject) => {
+      timeoutHandle = setTimeout(() => reject(new Error('DEADLINE_EXCEEDED')), 65000);
+    });
+
+    try {
+      return await Promise.race([streamPromise, timeoutPromise]);
+    } finally {
+      if (timeoutHandle) clearTimeout(timeoutHandle);
+    }
+  };
+
+  const rawText = await withTransientRetry(
+    runSingleGenerationAttempt,
+    (attempt) => {
+      onProgress?.({
+        id: 'generating',
+        status: 'active',
+        label: `Mencoba ulang otomatis (antrean AI padat #${attempt})...`,
+      });
+    }
+  );
+
+  const parsed = JSON.parse(rawText) as {
+    title: string;
+    genre: string;
+    summary: string;
+    controls: string[];
+    announcerLine: string;
+    assetManifest: string[];
+    htmlGame: string;
+    godotMainScene: string;
+    godotMainScript: string;
+    godotAssetsScript: string;
+    engineeringPrompt: string;
+  };
+
+  const htmlGame = sanitizeHtmlGame(parsed.htmlGame);
+  const title = (parsed.title || 'QEngine Game').slice(0, 120);
+
+  onProgress?.({
+    id: 'generating',
+    status: 'done',
+    label: `Game "${title.slice(0, 60)}" selesai dibangun`,
+    detail: `${(parsed.assetManifest || []).slice(0, 3).join(' · ') || 'Aset prosedural & skrip Godot 4 siap'}`,
+  });
+
+  return {
+    game: {
+      title,
+      genre: (parsed.genre || 'Arcade').slice(0, 60),
+      summary: (parsed.summary || '').slice(0, 1000),
+      controls: Array.isArray(parsed.controls) ? parsed.controls.slice(0, 8) : [],
+      announcerLine: (parsed.announcerLine || '').slice(0, 400),
+      assetManifest: Array.isArray(parsed.assetManifest) ? parsed.assetManifest.slice(0, 10) : [],
+      htmlGame,
+      godotProject: buildGodotProjectConfig(title),
+      godotMainScene: parsed.godotMainScene,
+      godotMainScript: parsed.godotMainScript,
+      godotAssetsScript: parsed.godotAssetsScript || '',
+      godotExportPreset: buildGodotExportPresets(title),
+      engineeringPrompt: parsed.engineeringPrompt,
+      godotModules: matchedFiles.slice(0, 12),
+    },
+    godotSubsystems: subsystems,
+    embeddingMethod,
+    groundingSources: groundingSources.slice(0, 6),
+  };
+}
+
+app.get('/api/health', (_req, res) => {
+  const stats = getGodotEcosystemStats();
+  res.json({
+    ok: true,
+    godotAvailable: stats.available,
+    godotFiles: stats.totalFiles,
+    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+  });
+});
+
+app.get('/api/godot/ecosystem', (_req, res) => {
+  res.json(getGodotEcosystemStats());
+});
+
+app.get('/api/godot/source', (req, res) => {
+  const file = typeof req.query.file === 'string' ? req.query.file : '';
+  if (!file || file.length > 260) {
+    res.status(400).json({ error: 'Parameter file tidak valid.' });
+    return;
+  }
+  const snippet = readGodotSourceSnippet(file);
+  if (!snippet) {
+    res.status(404).json({ error: 'File sumber engine/godot tidak ditemukan.' });
+    return;
+  }
+  res.json(snippet);
+});
+
+app.post('/api/games/generate', async (req, res) => {
+  try {
+    const body = req.body as Record<string, unknown>;
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    const targetPlatform =
+      typeof body.targetPlatform === 'string'
+        ? body.targetPlatform.trim().slice(0, 80)
+        : 'Low-Entry Android (itel A70) & Web';
+    const visualStyle =
+      typeof body.visualStyle === 'string'
+        ? body.visualStyle.trim().slice(0, 120)
+        : 'Crisp Geometric Arcade';
+    const useSearchGrounding = body.useSearchGrounding === true;
+    const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
+
+    if (prompt.length < 3 || prompt.length > 2000) {
+      res.status(400).json({ error: 'Prompt game harus diisi (3 hingga 2000 karakter).' });
+      return;
+    }
+    if (referenceUrl && !isValidPublicHttpUrl(referenceUrl)) {
+      res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
+      return;
+    }
+
+    const result = await runGameGenerationPipeline({
+      prompt,
+      targetPlatform,
+      visualStyle,
+      useSearchGrounding,
+      referenceUrl,
+    });
+    res.json(result);
+  } catch (err) {
+    const mapped = mapGeminiError(err);
+    res.status(mapped.status).json({ error: mapped.message });
+  }
+});
+
+app.post('/api/games/generate-stream', async (req, res) => {
+  const body = req.body as Record<string, unknown>;
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+  const targetPlatform =
+    typeof body.targetPlatform === 'string'
+      ? body.targetPlatform.trim().slice(0, 80)
+      : 'Low-Entry Android (itel A70) & Web';
+  const visualStyle =
+    typeof body.visualStyle === 'string'
+      ? body.visualStyle.trim().slice(0, 120)
+      : 'Crisp Geometric Arcade';
+  const useSearchGrounding = body.useSearchGrounding === true;
+  const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
+
+  if (prompt.length < 3 || prompt.length > 2000) {
+    res.status(400).json({ error: 'Prompt game harus diisi (3 hingga 2000 karakter).' });
+    return;
+  }
+  if (referenceUrl && !isValidPublicHttpUrl(referenceUrl)) {
+    res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
+    return;
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders();
+
+  const sendEvent = (event: string, data: unknown) => {
+    if (!res.writableEnded) {
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    }
+  };
+
+  const heartbeat = setInterval(() => {
+    if (!res.writableEnded) {
+      res.write(': ping\n\n');
+    }
+  }, 3000);
+
+  try {
+    const result = await runGameGenerationPipeline(
+      {
+        prompt,
+        targetPlatform,
+        visualStyle,
+        useSearchGrounding,
+        referenceUrl,
+      },
+      (step) => sendEvent('progress', step)
+    );
+    sendEvent('complete', result);
+  } catch (err) {
+    const mapped = mapGeminiError(err);
+    sendEvent('error', { status: mapped.status, error: mapped.message });
+  } finally {
+    clearInterval(heartbeat);
+    if (!res.writableEnded) {
+      res.end();
+    }
+  }
+});
+
+app.post('/api/games/refine', async (req, res) => {
+  try {
+    const body = req.body as Record<string, unknown>;
+    const instruction = typeof body.instruction === 'string' ? body.instruction.trim() : '';
+    const currentGame = body.currentGame as
+      | {
+          title?: string;
+          htmlGame?: string;
+          godotMainScene?: string;
+          godotMainScript?: string;
+        }
+      | undefined;
+
+    if (instruction.length < 2 || instruction.length > 1200) {
+      res.status(400).json({ error: 'Instruksi modifikasi harus antara 2 hingga 1200 karakter.' });
+      return;
+    }
+    if (!currentGame?.htmlGame || !currentGame?.godotMainScript) {
+      res.status(400).json({ error: 'Data game aktif tidak lengkap untuk dimodifikasi.' });
+      return;
+    }
+
+    const ai = getAiClient();
+    const refinePrompt = [
+      'Apply this requested upgrade/fix to BOTH the playable HTML5 game and the Godot 4.x scene/script while keeping low-end Android (DPR<=1.5, >=44px touch buttons, object pooling) optimizations intact.',
+      `MODIFICATION REQUEST: ${instruction}`,
+      `CURRENT TITLE: ${currentGame.title || 'QEngine Game'}`,
+      '',
+      `CURRENT HTML5 GAME:\n${currentGame.htmlGame.slice(0, 120000)}`,
+      '',
+      `CURRENT scenes/main.tscn:\n${(currentGame.godotMainScene || '').slice(0, 20000)}`,
+      '',
+      `CURRENT scripts/main.gd:\n${currentGame.godotMainScript.slice(0, 40000)}`,
+    ].join('\n');
+
+    const refineRes = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: refinePrompt,
+      config: {
+        systemInstruction:
+          'You are QEngine Game Patch Engineer. Preserve working controls, DPR <= 1.5 scaling, Web Audio SFX, mobile touch controls (>=44px), and window.parent.postMessage score events while implementing the requested upgrade across both HTML5 and Godot 4.x.',
+        responseMimeType: 'application/json',
+        responseSchema: GAME_REFINE_SCHEMA,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
+    });
+
+    const parsed = JSON.parse((refineRes.text || '').trim()) as {
+      title: string;
+      summary: string;
+      changeNotes: string;
+      htmlGame: string;
+      godotMainScene: string;
+      godotMainScript: string;
+    };
+
+    res.json({
+      title: (parsed.title || currentGame.title || 'QEngine Game').slice(0, 120),
+      summary: (parsed.summary || '').slice(0, 1000),
+      changeNotes: (parsed.changeNotes || 'Game updated.').slice(0, 400),
+      htmlGame: sanitizeHtmlGame(parsed.htmlGame),
+      godotMainScene: parsed.godotMainScene,
+      godotMainScript: parsed.godotMainScript,
+    });
+  } catch (err) {
+    const mapped = mapGeminiError(err);
+    res.status(mapped.status).json({ error: mapped.message });
+  }
+});
+
+const ALLOWED_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
+
+app.post('/api/games/tts', async (req, res) => {
+  try {
+    const body = req.body as Record<string, unknown>;
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    const requestedVoice = typeof body.voiceName === 'string' ? body.voiceName.trim() : 'Fenrir';
+    const voiceName = ALLOWED_VOICES.has(requestedVoice) ? requestedVoice : 'Fenrir';
+
+    if (text.length < 2 || text.length > 320) {
+      res.status(400).json({ error: 'Teks suara announcer harus antara 2 hingga 320 karakter.' });
+      return;
+    }
+
+    const ttsAi = getTtsClient();
+    const response = await ttsAi.models.generateContent({
+      model: 'gemini-3.8-flash-lite-tts',
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text,
+              speechMetadata: {
+                style: 'Energetic arcade game announcer, crisp and clear',
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName },
+          },
+        },
+      },
+    });
+
+    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    if (!base64Audio) {
+      res.status(502).json({ error: 'Audio TTS tidak dikembalikan oleh model.' });
+      return;
+    }
+
+    res.json({
+      mimeType: 'audio/wav',
+      audioBase64: base64Audio,
+      voiceName,
+    });
+  } catch (err) {
+    const mapped = mapGeminiError(err);
+    res.status(mapped.status).json({ error: mapped.message });
+  }
+});
+
+async function startServer() {
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && (req.path === '/' || req.path.endsWith('.html'))) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    }
+    next();
+  });
+
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.join(__dirname, 'dist');
+    app.use(
+      express.static(distDir, {
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          }
+        },
+      })
+    );
+    app.use((_req, res) => {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`QEngine Game Studio listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start QEngine server:', err);
+  process.exit(1);
+});

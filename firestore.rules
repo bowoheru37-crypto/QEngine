@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidModuleList(mods) {
+      return mods is list
+        && mods.size() <= 12
+        && (mods.size() == 0 || (mods[0] is string && mods[0].size() <= 160));
+    }
+
+    function isValidGameProject(data) {
+      return data.keys().hasAll([
+          'ownerId', 'ownerName', 'title', 'prompt', 'genre', 'summary',
+          'htmlGame', 'godotProject', 'godotMainScene', 'godotMainScript',
+          'godotModules', 'announcerLine', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ownerName', 'title', 'prompt', 'genre', 'summary',
+          'htmlGame', 'godotProject', 'godotMainScene', 'godotMainScript',
+          'godotModules', 'announcerLine', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isBoundedStr(data.ownerName, 1, 80)
+        && isBoundedStr(data.title, 1, 120)
+        && isBoundedStr(data.prompt, 1, 2000)
+        && isBoundedStr(data.genre, 1, 60)
+        && isBoundedStr(data.summary, 1, 1000)
+        && isBoundedStr(data.htmlGame, 10, 180000)
+        && isBoundedStr(data.godotProject, 10, 20000)
+        && isBoundedStr(data.godotMainScene, 10, 40000)
+        && isBoundedStr(data.godotMainScript, 10, 80000)
+        && isValidModuleList(data.godotModules)
+        && isBoundedStr(data.announcerLine, 0, 400)
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScoreEntry(data, gameId, userId) {
+      return data.keys().hasAll(['gameId', 'playerId', 'playerName', 'score', 'updatedAt'])
+        && data.keys().hasOnly(['gameId', 'playerId', 'playerName', 'score', 'updatedAt'])
+        && isValidId(data.gameId)
+        && data.gameId == gameId
+        && isValidId(data.playerId)
+        && data.playerId == userId
+        && isBoundedStr(data.playerName, 1, 80)
+        && data.score is int
+        && data.score >= 0
+        && data.score <= 1000000000
+        && data.updatedAt is timestamp;
+    }
+
+    match /games/{gameId} {
+      allow get: if isValidId(gameId) && (
+        existing().isPublic == true ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+
+      allow list: if existing().isPublic == true ||
+        (isSignedIn() && existing().ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(gameId)
+        && isValidGameProject(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(gameId)
+        && isValidGameProject(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'prompt', 'genre', 'summary', 'htmlGame',
+          'godotProject', 'godotMainScene', 'godotMainScript',
+          'godotModules', 'announcerLine', 'isPublic', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(gameId)
+        && existing().ownerId == request.auth.uid;
+
+      match /scores/{userId} {
+        allow get: if isValidId(gameId) && isValidId(userId) && (
+          get(/databases/$(database)/documents/games/$(gameId)).data.isPublic == true ||
+          (isSignedIn() && get(/databases/$(database)/documents/games/$(gameId)).data.ownerId == request.auth.uid)
+        );
+
+        allow list: if isValidId(gameId) && (
+          get(/databases/$(database)/documents/games/$(gameId)).data.isPublic == true ||
+          (isSignedIn() && get(/databases/$(database)/documents/games/$(gameId)).data.ownerId == request.auth.uid)
+        );
+
+        allow create: if isVerifiedUser()
+          && isValidId(gameId)
+          && isValidId(userId)
+          && userId == request.auth.uid
+          && isValidScoreEntry(incoming(), gameId, userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/games/$(gameId))
+          && (
+            get(/databases/$(database)/documents/games/$(gameId)).data.isPublic == true ||
+            get(/databases/$(database)/documents/games/$(gameId)).data.ownerId == request.auth.uid
+          );
+
+        allow update: if isVerifiedUser()
+          && isValidId(gameId)
+          && isValidId(userId)
+          && userId == request.auth.uid
+          && existing().playerId == request.auth.uid
+          && isValidScoreEntry(incoming(), gameId, userId)
+          && incoming().gameId == existing().gameId
+          && incoming().playerId == existing().playerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['playerName', 'score', 'updatedAt'])
+          && exists(/databases/$(database)/documents/games/$(gameId))
+          && (
+            get(/databases/$(database)/documents/games/$(gameId)).data.isPublic == true ||
+            get(/databases/$(database)/documents/games/$(gameId)).data.ownerId == request.auth.uid
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(gameId)
+          && isValidId(userId)
+          && existing().playerId == request.auth.uid;
+      }
+    }
+  }
+}
