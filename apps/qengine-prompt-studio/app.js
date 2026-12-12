@@ -5,18 +5,28 @@ function val(id){return $(id).value.trim()}
 function checked(group){return [...document.querySelectorAll('#'+group+' input:checked')].map(x=>x.value)}
 function bullets(items){return items.length?items.map(x=>"- "+x).join("\n"):"- Belum ditentukan; tulis asumsi eksplisit dan validasi sebelum implementasi."}
 function recommend(){
- const s=val("stack"),g=val("genre"),d=val("dimension"),p=val("players"),n=val("network");
- if(s!=="Rekomendasikan berdasarkan kebutuhan") return {engine:s,why:"Preferensi pengguna; tetap lakukan validasi kecocokan teknis, versi, lisensi, dukungan browser, dan risiko platform."};
- const is3d=/^3D$/i.test(d)||/3D exploration|First-person|Third-person/.test(g+" "+val("camera"));
- if(/Online multiplayer/.test(p)) return {engine:is3d?"Babylon.js atau Three.js (3D) + backend realtime authoritative":"Phaser + TypeScript (2D) + backend realtime authoritative",why:"Multiplayer membutuhkan server authoritative, validasi aksi/score di server, sinkronisasi state, reconnect, latency budget, rate limiting, dan mitigasi cheating; framework client tidak menggantikan backend."};
- if(is3d) return {engine:"Babylon.js atau Three.js (TypeScript)",why:"Untuk scene 3D browser, kontrol rendering, asset pipeline, dan integrasi web; bandingkan kebutuhan editor, physics, tooling, ukuran unduhan, serta fallback WebGL."};
- if(/2\.5D/i.test(d)) return {engine:"Phaser + TypeScript (2D layered) atau Three.js/Babylon.js (3D scene)",why:"Pilih berdasarkan representasi: layered sprites/orthographic 2D lebih ringan di Phaser; geometri, lighting, dan kamera ruang 3D lebih sesuai dengan engine 3D."};
- if(/Puzzle|Idle|Educational|DOM/.test(g)) return {engine:"DOM/HTML/CSS + TypeScript atau Canvas 2D",why:"UI dan interaksi dominan lebih sederhana serta ringan dengan teknologi web native; gunakan Canvas bila rendering game menjadi pusat."};
- if(/Platformer|Top-down|Roguelite|Racing|Strategy|RPG/.test(g)) return {engine:"Phaser + TypeScript untuk 2D",why:"Framework HTML5 khusus game dengan Canvas/WebGL, input, scene, asset loading, dan physics; cocok untuk gameplay 2D browser."};
+ const s=val("stack"),g=val("genre").toLowerCase(),d=val("dimension"),camera=val("camera"),p=val("players"),network=val("network");
+ const multiplayer=p==="Online multiplayer";
+ const backend=" + backend realtime authoritative";
+ const explicit=s!=="Rekomendasikan berdasarkan kebutuhan";
+ const selected=explicit?s:"";
+ const is25d=/2\.5d/i.test(d);
+ const is3d=/^3d$/i.test(d)||/3d exploration/i.test(g)||/first-person|third-person/i.test(camera);
+ const unknown=/Belum diputuskan/i.test(d);
+ if(multiplayer){
+   const client=selected|| (is3d?"Babylon.js atau Three.js (3D)": "Phaser + TypeScript (2D)");
+   return {engine:client+backend,why:"Multiplayer adalah kebutuhan arsitektural keras: client engine tetap menangani presentasi/gameplay lokal, sedangkan server authoritative memvalidasi aksi, skor, inventory, dan progres; rancang sinkronisasi state, reconnect, latency budget, rate limiting, dan mitigasi cheating. Network/save pilihan: "+network+"."};
+ }
+ if(explicit)return {engine:selected,why:"Preferensi pengguna dipertahankan. Validasi kecocokan fitur, versi yang dipin, lisensi, ukuran unduhan, dukungan browser/perangkat, toolchain, dan risiko platform sebelum mengunci keputusan."};
+ if(unknown)return {engine:"Belum dikunci — buat spike pembanding Canvas/Phaser untuk 2D dan Three.js/Babylon.js untuk 3D",why:"Dimensi belum diputuskan. Jangan mengasumsikan 2D atau 3D; buat prototipe kecil berbasis core loop, ukur startup, frame time, memory, input, asset workflow, lalu pilih dengan matriks berbobot."};
+ if(is25d)return {engine:"Phaser + TypeScript (2D layered) atau Three.js/Babylon.js (3D scene)",why:"Pilih berdasarkan representasi: layered sprites/orthographic 2D lebih ringan di Phaser; geometri, lighting, physics, dan kamera ruang 3D lebih sesuai dengan engine 3D."};
+ if(is3d)return {engine:"Babylon.js atau Three.js (TypeScript)",why:"Untuk scene 3D browser, kontrol rendering, asset pipeline, dan integrasi web; bandingkan kebutuhan editor, physics, tooling, ukuran unduhan, target GPU, serta fallback WebGL."};
+ if(/puzzle|idle|educational|serious game/.test(g))return {engine:"DOM/HTML/CSS + TypeScript atau Canvas 2D",why:"UI dan interaksi dominan lebih sederhana serta ringan dengan teknologi web native; gunakan Canvas bila rendering game menjadi pusat."};
+ if(/platformer|top-down|roguelite|racing|strategy|rpg/.test(g))return {engine:"Phaser + TypeScript untuk 2D",why:"Framework HTML5 khusus game dengan Canvas/WebGL, input, scene, asset loading, dan physics; cocok untuk gameplay 2D browser."};
  return {engine:"Canvas 2D + TypeScript (atau Phaser jika sistem game bertambah kompleks)",why:"Baseline ringan untuk prototipe 2D; naik ke Phaser ketika butuh scene lifecycle, physics, animation, asset management, dan tooling."};
 }
-function godotSection(){
- const chosen=/Godot/i.test(recommend().engine)||/Godot/i.test(val("stack"));
+function godotSection(tech){
+ const chosen=/Godot/i.test(tech.engine)||/Godot/i.test(val("stack"));
  if(!chosen)return "";
  return `
 ## Godot engine pathway — gunakan source di repository bila sesuai
@@ -36,8 +46,7 @@ function generate(){
  const tech=recommend(),features=val("features").split("\n").map(x=>x.trim()).filter(Boolean),quality=checked("quality");
  const repo=val("repositoryUrl")||"Belum diberikan; identifikasi workspace/repository yang benar-benar tersedia.";
  const context=val("repoContext")||"Tidak ada bukti awal. Agen wajib memeriksa repository secara langsung.";
- const game3d=/3D|3d/.test(val("dimension"));
- const engineSpecific=godotSection();
+ const engineSpecific=godotSection(tech);
  const output=`# ${val("project")||"Untitled Web Game"} — Web Game Architect Prompt
 
 ## 0. Mission and execution contract
@@ -176,7 +185,12 @@ function restore(){try{const d=JSON.parse(storageGet("qengine-game-brief","{}"))
 let toastTimer;function toast(t){$("toast").textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").textContent="",2600)}
 function download(){const blob=new Blob([out],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;const filename=(val("project")||"qengine-game").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"qengine-game";a.download=filename+"-game-architect-prompt.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast("Game blueprint berhasil diunduh.")}
 async function copy(){try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(out);toast("Prompt berhasil disalin.");return}}catch(e){}const t=document.createElement("textarea");t.value=out;t.setAttribute("readonly","");t.style.position="fixed";t.style.opacity="0";document.body.append(t);t.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}t.remove();toast(ok?"Prompt berhasil disalin.":"Clipboard ditolak browser; pilih teks pada preview.")}
-restore();generate();document.querySelectorAll("input,textarea,select").forEach(el=>{el.addEventListener("input",()=>{generate();save()});el.addEventListener("change",()=>{generate();save()})});
+restore();generate();
+let generateFrame=0;
+function scheduleGenerate(){if(generateFrame)return;generateFrame=requestAnimationFrame(()=>{generateFrame=0;generate()})}
+document.querySelectorAll("input,textarea").forEach(el=>el.addEventListener("input",()=>{scheduleGenerate();save()}));
+document.querySelectorAll("select,input[type=checkbox]").forEach(el=>el.addEventListener("change",()=>{scheduleGenerate();save()}));
+window.addEventListener("pagehide",save);
 $("generateBtn").onclick=()=>{generate();save();toast("Game blueprint diperbarui.")};$("copyBtn").onclick=copy;$("downloadBtn").onclick=download;
 $("resetBtn").onclick=()=>{ids.forEach(id=>$(id).value=defaults[id]);document.querySelectorAll("#quality input").forEach(x=>x.checked=["Performance & profiling","Accessibility & inclusive UX","Automated tests & CI","Security & privacy","Browser compatibility"].includes(x.value));generate();save();toast("Brief dikembalikan ke nilai awal.")};
 function applyTheme(theme){const light=theme==="light";document.body.classList.toggle("light",light);$("themeBtn").setAttribute("aria-pressed",String(light));$("themeBtn").setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme")}
