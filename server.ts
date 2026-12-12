@@ -24,6 +24,10 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = 3000;
+const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || '0', 10);
+if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) {
+  app.set('trust proxy', trustProxyHops);
+}
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
