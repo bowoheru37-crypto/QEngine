@@ -13,6 +13,7 @@ import {
   getGodotEcosystemStats,
   matchGodotSubsystems,
   readGodotSourceSnippet,
+  readGodotSourceFiles,
 } from './server/godotIndex.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -578,6 +579,20 @@ app.get('/api/godot/source', (req, res) => {
     return;
   }
   res.json(snippet);
+});
+
+app.post('/api/godot/modules', (req, res) => {
+  const paths = req.body?.paths;
+  if (!Array.isArray(paths) || paths.length !== 16 || !paths.every((item) => typeof item === 'string')) {
+    res.status(400).json({ error: 'Permintaan harus berisi tepat 16 path modul Godot yang valid.' });
+    return;
+  }
+  const files = readGodotSourceFiles(paths);
+  if (!files || files.length !== 16) {
+    res.status(400).json({ error: 'Sebagian path modul tidak dikenal, duplikat, atau melampaui batas ukuran bundel.' });
+    return;
+  }
+  res.json({ files });
 });
 
 app.post('/api/games/generate', async (req, res) => {
