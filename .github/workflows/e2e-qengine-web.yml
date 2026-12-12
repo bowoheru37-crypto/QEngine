@@ -33,17 +33,17 @@ jobs:
         with:
           node-version: 22
       - name: Install test dependencies
-        run: npm install --no-audit --no-fund
+        run: npm --prefix tests install --no-audit --no-fund
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: ./tests/node_modules/.bin/playwright install --with-deps chromium
       - name: Run browser tests
-        run: npm run test:e2e
+        run: NODE_PATH="$GITHUB_WORKSPACE/tests/node_modules" ./tests/node_modules/.bin/playwright test
       - name: Run Lighthouse audit
         run: |
           mkdir -p artifacts
           python3 -m http.server 4174 --bind 127.0.0.1 --directory apps/qengine-prompt-studio >/tmp/qengine-http.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
-          CHROME_PATH="$(find ~/.cache/ms-playwright -type f -name chrome | head -n 1)" npm run audit:lighthouse
+          CHROME_PATH="$(find ~/.cache/ms-playwright -type f -name chrome | head -n 1)" ./tests/node_modules/.bin/lighthouse http://127.0.0.1:4174 --chrome-flags="--headless --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path=./artifacts/lighthouse
       - name: Upload Lighthouse report
         if: always()
         uses: actions/upload-artifact@v4
