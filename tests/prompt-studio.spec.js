@@ -147,3 +147,18 @@ test("service worker does not serve entries owned by unrelated same-origin apps"
   await context.setOffline(false);
   await page.evaluate(async () => caches.delete("unrelated-app-cache"));
 });
+
+
+test("3D online multiplayer keeps the server authoritative", async ({ page }) => {
+  await page.getByLabel("Dimensi").selectOption("3D");
+  await page.getByLabel("Pemain").selectOption("Online multiplayer");
+  await expect(page.locator("#output")).toContainText("Babylon.js atau Three.js (3D) + backend realtime authoritative");
+  await expect(page.locator("#output")).toContainText("server authoritative");
+  await expect(page.locator("#output")).toContainText("rate limiting");
+});
+
+test("2.5D brief explains layered 2D versus 3D scene trade-off", async ({ page }) => {
+  await page.getByLabel("Dimensi").selectOption("2.5D");
+  await expect(page.locator("#output")).toContainText("Phaser + TypeScript (2D layered) atau Three.js/Babylon.js (3D scene)");
+  await expect(page.locator("#output")).toContainText("geometri, lighting, dan kamera ruang 3D");
+});
