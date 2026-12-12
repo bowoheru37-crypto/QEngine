@@ -212,3 +212,13 @@ Apply these standards pragmatically:
 - README updated with test, axe, and Lighthouse commands.
 - Manual physical-device/browser inspection: not performed. The public Pages URL could not be independently fetched by the available browser/search surface in this session. Playwright CI emulation is verified, but is not a substitute for a real Android phone check.
 - Next actions: verify install prompt and offline launch on a physical Android Chrome device; check install icon appearance on launcher; monitor real-user performance if analytics/CrUX becomes available; consider Firefox/WebKit E2E matrix after Chromium baseline is stable.
+
+
+### 2026-12-13 — Final PNG asset integrity verification
+
+- Added Playwright assertions for PNG signature bytes and declared width/height in the manifest, not merely successful HTTP responses.
+- Final E2E run `49002806416`: **success**, 22/22 tests passed in 8.8 seconds across desktop Chromium and Pixel 7 emulation. Lighthouse audit and report upload also succeeded in the same job.
+- Final static validation run `49002806428`: **success**.
+- Latest Lighthouse artifact: `qengine-lighthouse-report`, artifact ID `16628732267`; scores remain as recorded above (Performance 100, Accessibility 100, Best Practices 100, SEO 100) from the immediately preceding application-code audit. This test-only commit did not alter deployed app assets.
+- App deployment remains the successful Pages deployment of application commit `9289b579563624ad8ea2c3e8d61766dc4645c23e`; later changes are test/docs only.
+- Next: physical Android Chrome install/offline verification and real-user metrics; do not overstate emulated CI as physical-device certification.
