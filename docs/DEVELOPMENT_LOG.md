@@ -281,3 +281,40 @@ Apply these standards pragmatically:
 - Verified in this session: JavaScript syntax parsing for app, service worker, and Playwright spec; manifest JSON parsing; existence of local HTML references and all manifest icons.
 - Not verified: Playwright browser tests, Lighthouse run on this feature branch, live Pages fetch, and physical-device behavior. GitHub Actions currently returns no PR workflow runs/status checks, and direct network clone/live-page access failed in this execution context.
 - Do not merge or claim production-ready until CI/browser validation is available and passes. Main branch and currently deployed site have not been changed by this PR.
+
+
+### 2026-12-13 — Web Game Architect implementation
+
+- Scope: web/PWA and browser-playable game prompt generation. Godot is included only as an optional HTML5/Web export engine; native Android/iOS and APK/AAB work remains deferred.
+- Branch: `feat/web-game-prompt-studio-app` (based on current `main`).
+- Application changes:
+  - Replaced the mobile-app brief with a game brief covering genre, dimension, camera, player model, core loop/mechanics, input, orientation, browsers, art direction, performance and network/save.
+  - Added deterministic technology advisor paths for Canvas, Phaser, Three.js/Babylon.js, DOM and explicit engine preference.
+  - Added the Game Architect prompt compiler with game design, repository evidence, architecture, milestones, role-specific prompts, QA, performance, browser compatibility, release and handoff contracts.
+  - Added conditional Godot Web workflow: source readiness, version/template checks, GDScript/Web export constraints, WASM/WebGL2, single-thread default, COOP/COEP for threaded exports, MIME/hosting and mobile-browser gates.
+  - Updated PWA identity and cache version; replaced E2E tests with web-game workflows.
+- Files changed: `apps/qengine-prompt-studio/index.html`, `app.js`, `sw.js`, `manifest.webmanifest`, `tests/prompt-studio.spec.js`, `README.md`; added `docs/WEB_GAME_PROMPT_STUDIO.md`.
+- References checked: official Godot 4.8 Web export and Web compilation docs; official Phaser docs; official Babylon.js WebGPU support docs. Godot docs confirm WebAssembly/WebGL 2.0, Godot 4 C# web limitation, single-thread default recommendation and COOP/COEP requirements for threaded exports.
+- Tests: updated Playwright suite is committed on the feature branch; not yet run in this session. No test pass is claimed until Actions reports the exact head as successful.
+- Deployment: not deployed; changes are on feature branch.
+- Important boundary: embedded Godot source is not a prebuilt editor or export template. No Godot build, web export, or game build has been run.
+- Next: run CI, fix failures, review PR #4 (its current diff contains an obsolete native/mobile direction and must not be merged as-is), open implementation PR, then merge only after checks pass.
+
+
+### 2026-12-13 — Repair E2E workflow package boundary
+
+- Scope: fix the CI failure after the web-game PR was rebased against a newer main package manifest.
+- Root cause: the E2E workflow ran `npm run test:e2e` from the repository root. The PR branch's historical root package manifest had that script, but the current main branch has a different application package manifest without it. The pull-request merge commit therefore correctly used main's root package, and E2E failed with `npm error Missing script: "test:e2e"` before any browser test executed.
+- Changes: isolate browser-test dependencies in `tests/package.json`; install and invoke Playwright/Lighthouse from `tests/node_modules`; use `NODE_PATH` so the root Playwright config and test files can resolve the isolated test dependencies; update README commands; emit an HTML Playwright report alongside the GitHub Actions reporter.
+- No app files or source archives were deleted. The existing app assets remain required by the manifest/service worker; the Godot ZIP remains the documented source archive for `engine/godot/`.
+- Verification: pending GitHub Actions on this commit. Do not claim E2E or Lighthouse success until the new run finishes.
+- References: Playwright official install, CLI, and webServer documentation; see https://playwright.dev/docs/intro, https://playwright.dev/docs/test-cli, and https://playwright.dev/docs/test-webserver.
+- Next: verify both E2E and static validation, inspect Lighthouse artifact, then perform a fresh dependency/file usage audit before merging PR #5.
+
+
+### 2026-12-13 — Align Playwright with main ESM package
+
+- Follow-up audit found that the current `main` package declares `"type": "module"`, while the old Playwright config and test spec used CommonJS `require()`. This would have caused the next CI failure after isolating dependencies.
+- Changes: move the runner config to `playwright.config.cjs` (CommonJS with explicit extension), convert the spec to ESM imports (resolved from `tests/node_modules`), update workflow path filters, and delete the obsolete `playwright.config.js`.
+- Also corrected the multiplayer architecture recommendation wording and removed a duplicate repository-aware feature bullet in README.
+- Verification: new CI run pending on the latest branch head. The prior E2E run was cancelled by subsequent commits and is not counted as a pass.

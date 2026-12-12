@@ -1,0 +1,11 @@
+{
+  "name": "qengine-browser-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Isolated browser test dependencies for QEngine web applications",
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@axe-core/playwright": "4.11.1",
+    "lighthouse": "13.5.0"
+  }
+}
