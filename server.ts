@@ -388,8 +388,7 @@ textures/vram_compression/import_etc2_astc=true
 `;
   }
 
-  function buildGodotExportPresets(gameTitle: string): string {
-    const safeTitle = (gameTitle || 'QEngine Game').replace(/"/g, "'");
+  function buildGodotExportPresets(): string {
     return `[preset.0]
 
 name="Web"
@@ -551,7 +550,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       godotMainScript: parsed.godotMainScript,
       godotAssetsScript: parsed.godotAssetsScript || '',
       godotShader: parsed.godotShader || '',
-      godotExportPreset: buildGodotExportPresets(title),
+      godotExportPreset: buildGodotExportPresets(),
       engineeringPrompt: parsed.engineeringPrompt,
       godotModules: matchedFiles.slice(0, 16),
     },
