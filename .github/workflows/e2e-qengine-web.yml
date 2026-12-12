@@ -38,6 +38,20 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run browser tests
         run: npm run test:e2e
+      - name: Run Lighthouse audit
+        run: |
+          mkdir -p artifacts
+          python3 -m http.server 4174 --bind 127.0.0.1 --directory apps/qengine-prompt-studio >/tmp/qengine-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
+          CHROME_PATH="$(find ~/.cache/ms-playwright -type f -name chrome | head -n 1)" npm run audit:lighthouse
+      - name: Upload Lighthouse report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qengine-lighthouse-report
+          path: artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4
