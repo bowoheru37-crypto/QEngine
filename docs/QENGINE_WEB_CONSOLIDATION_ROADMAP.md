@@ -118,12 +118,12 @@
 7. Continue deferring Android/desktop builds; current acceptance covers web/PWA and Godot 4 Web project packaging only.
 
 
-## Security checkpoint — 2026-12-13 (head 80e21b6c)
+## Security checkpoint — 2026-12-13 (head 05c6d519)
 
 - Implemented baseline API limits: generate 8/10m, refine 12/10m, TTS 12/10m, module retrieval 30/10m per client IP; HTTP 429 includes Retry-After and RateLimit headers.
 - Implemented URL defense-in-depth: reject non-HTTP(S), credential-bearing URLs, local/internal hostnames, private/reserved IPv4 and non-global IPv6; DNS lookup must return only public addresses. TRUST_PROXY_HOPS defaults to 0 and must be configured only for known proxy hops.
 - Verified by E2E: private IPv4/IPv6/metadata URLs are rejected and the 13th refinement request is rate-limited.
-- Latest validation: Validate run 49030371597 passed; E2E run 49030371583 passed (38 legacy + 5 root tests), Godot 4.8 headless passed, Lighthouse 91/100/100/100 with LCP 2858 ms, TBT 0 ms, CLS 0.004.
+- Latest validation: Validate run 49030598900 passed; E2E run 49030598902 passed (38 legacy + 5 root tests), Godot 4.8 headless passed, Lighthouse 92/100/100/100 with LCP 2700 ms, TBT 0 ms, CLS 0.003.
 
 ### Security limitations still blocking production
 1. In-memory rate limiting is per process only. Multi-instance deployment needs a shared limiter (for example Redis) or edge/WAF enforcement.
