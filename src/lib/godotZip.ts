@@ -48,8 +48,8 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
   const sourceFiles = modulePayload.files || [];
   if (
     !moduleResponse.ok ||
-    sourceFiles.length !== 16 ||
-    new Set(sourceFiles.map((file) => file.path)).size !== 16 ||
+    sourceFiles.length !== game.godotModules.length ||
+    new Set(sourceFiles.map((file) => file.path)).size !== game.godotModules.length ||
     sourceFiles.some((file) =>
       !requestedPaths.has(file.path) ||
       !file.path.startsWith('engine/godot/') ||
@@ -90,10 +90,10 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
       `Title: ${game.title}`,
       `Genre: ${game.genre}`,
       '',
-      'Matched engine/godot/ module references (16 for 3D):',
+      `Complete engine/godot/ source files included: ${sourceFiles.length}`,
       ...[...new Set(game.godotModules)].map((m) => `- ${m}`),
       '',
-      'The engine-modules/manifest.json lists 16 complete engine/godot/ source files.',
+      'The engine-modules/manifest.json lists the complete source files included in this archive.',
       'Original source-file copyright and license headers are preserved in the bundled files.',
       'Open this folder in Godot 4.x (Project Manager -> Import -> project.godot).',
     ].join('\n')
