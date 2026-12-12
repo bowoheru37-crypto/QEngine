@@ -256,3 +256,11 @@ Apply these standards pragmatically:
   - Bumped the QEngine cache namespace from v4 to v5 and scoped cache reads/writes to QEngine's own cache. Existing activation cleanup continues to delete only QEngine-prefixed old caches.
   - Added a Playwright regression test that seeds an unrelated cache and verifies the QEngine service worker does not serve that unrelated response while offline.
   - This additional E2E test is pending CI; no pass is claimed yet.
+
+
+- PR review checkpoint:
+  - Opened PR #2: https://github.com/bowoheru37-crypto/QEngine/pull/2 (\`Make Prompt Studio repository-aware\`).
+  - Feature branch comparison: 16 commits ahead of \`main\`, 0 behind; 8 changed files. The branch includes all repository-aware prompt, documentation, test, and service-worker cache-isolation changes.
+  - Latest inspected head: \`96b059715b91eb7014a55950b1e0d32967f88fb7\`.
+  - GitHub Actions lookup for the PR head returned no workflow runs and the combined commit status returned no checks. This is not a passing result. Do not merge until CI is actually triggered and verified.
+  - Connected browser access is unavailable in this ChatGPT context; no manual live-site inspection was performed.
