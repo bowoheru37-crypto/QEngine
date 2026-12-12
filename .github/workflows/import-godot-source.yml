@@ -1,0 +1,51 @@
+name: Import Godot source archive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-godot-source.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-godot-source-main
+  cancel-in-progress: false
+
+jobs:
+  extract-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Validate and extract source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f Compressedfile.zip
+          if unzip -Z1 Compressedfile.zip | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
+            echo "Archive contains an unsafe path."
+            exit 1
+          fi
+          mkdir -p engine/godot
+          unzip -q -o Compressedfile.zip -d engine/godot
+          test "$(find engine/godot -type f | wc -l)" -ge 7000
+
+      - name: Commit extracted source to main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add engine/godot
+          if git diff --cached --quiet; then
+            echo "No extracted source changes to commit."
+            exit 0
+          fi
+          git commit -m "Add extracted Godot source tree"
+          git push origin HEAD:main
