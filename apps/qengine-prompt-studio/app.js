@@ -150,7 +150,7 @@ Do not implement dependent tasks before prerequisites; keep every milestone revi
 
 ## 11. Build, hosting, and release
 - Produce production build with hashed assets, compression, source maps policy, cache headers, correct MIME types, HTTPS, CSP, and rollback strategy.
-- For Godot Web, serve \`.wasm\` as \`application/wasm\`; preserve export filenames; verify \`.pck\` and `.js` requests, compression, cache policy, and HTTPS. Threads require cross-origin isolation headers (COOP/COEP); prefer single-thread until measured need justifies complexity.
+- For Godot Web, serve \`.wasm\` as \`application/wasm\`; preserve export filenames; verify \`.pck\` and \`.js\` requests, compression, cache policy, and HTTPS. Threads require cross-origin isolation headers (COOP/COEP); prefer single-thread until measured need justifies complexity.
 - Validate iframe embedding requirements if targeting game portals; test fullscreen/input policies and host-specific SDK only when explicitly required.
 - Record engine/framework version, source commit, dependency lockfile, build configuration, artifact size/hash, browser test results, known issues, and deployment URL.
 - Do not publish or spend money without explicit authorization.
