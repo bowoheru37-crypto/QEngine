@@ -1,8 +1,8 @@
 # QEngine
 
-QEngine is a mobile-first web workspace for creating structured engineering prompts. The active web application is **QEngine Prompt Studio**, a static Progressive Web App (PWA) that runs locally in the browser.
+QEngine is a mobile-first engineering workspace evolving into a **Godot Game Development Architect & Orchestrator**. The active web client is **QEngine Prompt Studio**, a static Progressive Web App (PWA) for planning, repository-aware prompt generation, and project handoff.
 
-## Live web application
+## Active web application
 
 - Source: [apps/qengine-prompt-studio](apps/qengine-prompt-studio/)
 - Local preview:
@@ -11,66 +11,51 @@ QEngine is a mobile-first web workspace for creating structured engineering prom
   python3 -m http.server 8080
   ```
   Then open http://localhost:8080.
-- No build step, API key, backend, or account is required.
-- For PWA installation and service-worker features, use HTTPS or localhost.
+- The current PWA is static and local-first; prompt generation does not require a QEngine server or API key.
+- The PWA is the planning/control plane. Native Godot builds and Android exports require an authorized local agent or isolated build runner; they do not run inside GitHub Pages or the mobile browser.
 
-## Features
+## Product direction
 
-- Live engineering-prompt generation for mobile, tablet, foldable, PWA, and Godot targets.
-- Repository-aware prompt workflow with optional repository URL/context, evidence-based capability inventory, compatibility assessment, implementation/verification gates, and durable handoff instructions.
+- Evidence-first repository-aware engineering prompts and capability inventory.
+- Godot game architecture, project scaffolding, dependency-aware task planning, implementation and QA workflows.
+- Android-first delivery pipeline: Godot project validation, export-template/toolchain readiness, debug APK install/smoke tests, device performance checks, and secure release packaging.
+- Durable project journal, build evidence, artifact provenance and cross-session handoff.
+
+## Architecture and development documentation
+
+Read these documents before changing the engine or orchestration architecture:
+
+- [Development log and session handoff](docs/DEVELOPMENT_LOG.md).
+- [Repository-aware prompt workflow](docs/REPOSITORY_AWARE_PROMPT_WORKFLOW.md).
+- [Godot engine capability profile and verified source facts](docs/GODOT_ENGINE_CAPABILITY_PROFILE.md).
+- [Godot game development orchestration architecture and phased roadmap](docs/GODOT_GAME_DEVELOPMENT_ORCHESTRATION.md).
+
+## Repository structure
+
+- `apps/qengine-prompt-studio/` — active static web/PWA control plane.
+- `engine/godot/` — embedded Godot Engine source snapshot and build scripts; not a prebuilt editor/runtime or ready-to-use Android export template.
+- `projects/games/<slug>/` — recommended location for generated Godot game projects (create when project scaffolding is implemented).
+- `docs/` — architecture, capability evidence, development history and handoff.
+- `.github/workflows/` — CI validation, browser tests, source import and web deployment.
+
+## Engine readiness note
+
+The audited embedded source identifies as Godot **4.8.0-rc**. This is a release-candidate snapshot, not a verified stable production toolchain. Android source detection currently specifies NDK `29.0.14206865`, minimum API 24, and arm64 as the default architecture. These values must be revalidated against the exact source commit and Gradle configuration before building. No claim is made that the engine editor, export templates, Android SDK/NDK/JDK, APK export, or physical-device tests are already ready.
+
+## Current PWA features
+
+- Live engineering prompt generation for mobile, tablet, foldable, PWA and Godot targets.
+- Optional repository URL/context and evidence-first inspection workflow.
 - Editable project brief, platform and quality selections.
-- Automatic local draft persistence (browser storage).
-- Copy generated prompt and export it as a .txt file.
-- Light/dark theme.
-- Responsive layout for narrow phone screens through desktop.
-- Offline app shell after the first successful load.
+- Local draft persistence, copy and TXT export.
+- Light/dark theme, responsive layout and offline app shell.
 
-All prompt generation and form handling happen in the browser. Form contents are not transmitted to a QEngine server.
+Form contents are handled in the browser and are not transmitted to a QEngine server by the current static PWA. Do not paste secrets, signing keys, tokens or credentials into prompt context.
 
-## Development history
+## Validation
 
-- Persistent project handoff, completed work, verification results, blockers, and next steps: [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md). Read this log before continuing development.
-- Repository-aware prompt workflow and capability activation contract: [docs/REPOSITORY_AWARE_PROMPT_WORKFLOW.md](docs/REPOSITORY_AWARE_PROMPT_WORKFLOW.md).
+Browser E2E and static validation workflows run through GitHub Actions. The workflow also runs Lighthouse and uploads its report. Read the development log and current PR checks for exact, revision-specific results. A successful web test does not imply Godot engine or Android export readiness.
 
-## Validation and deployment
+## Licensing and provenance
 
-- GitHub Actions validates JavaScript syntax, the web manifest, and local asset references.
-- The `Deploy QEngine Prompt Studio` workflow publishes the contents of `apps/qengine-prompt-studio/` to GitHub Pages when changes are pushed to `main`.
-- Deployment requires GitHub Pages to be configured to use **GitHub Actions** in repository Settings → Pages. The workflow reports deployment status and URL when GitHub accepts the deployment.
-
-## Repository layout
-
-- `apps/qengine-prompt-studio/` — active web/PWA project.
-- `engine/godot/` — imported Godot Engine source snapshot (not part of the current web deployment).
-- `Compressedfile.zip` — original supplied source archive.
-- `SOURCE_ARCHIVES.md` — archive provenance and import status.
-- `THIRD_PARTY_NOTICES.md` — third-party licensing notes.
-
-## Licensing
-
-See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The MungilEngine plugin pack has no confirmed redistribution license; do not publish its contents until permission is verified.
-
-## Browser testing
-
-The web app has Playwright end-to-end tests for desktop Chromium and Pixel 7 emulation.
-
-```bash
-npm install
-npx playwright install chromium
-npm run test:e2e
-```
-
-The test workflow runs automatically for web app, test, and Playwright configuration changes, and on pull requests targeting `main`.
-
-### Accessibility and performance audits
-
-Run the browser suite and focused accessibility scan:
-
-```bash
-npm install
-npx playwright install chromium
-npm run test:e2e
-npm run test:a11y
-```
-
-The E2E workflow also runs Lighthouse for Performance, Accessibility, Best Practices, and SEO, then uploads the HTML/JSON report as the `qengine-lighthouse-report` artifact. For a local Lighthouse run, serve `apps/qengine-prompt-studio` on port `4174`, then run `npm run audit:lighthouse`.
+See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [SOURCE_ARCHIVES.md](SOURCE_ARCHIVES.md). Do not redistribute imported plugins/assets whose license or provenance is unconfirmed. Preserve Godot MIT and applicable third-party notices when distributing engine binaries.
