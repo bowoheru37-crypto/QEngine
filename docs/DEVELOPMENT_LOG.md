@@ -228,18 +228,18 @@ Apply these standards pragmatically:
 
 - Scope: web/PWA only. Audit the existing Prompt Studio and evolve its generator from a generic engineering prompt into an evidence-driven repository-aware workflow.
 - Audit evidence:
-  - Confirmed static, no-build browser application at \`apps/qengine-prompt-studio/\`; prompt generation is local and does not call a QEngine backend.
-  - Inspected \`index.html\`, \`app.js\`, \`styles.css\`, \`sw.js\`, \`manifest.webmanifest\`, \`offline.html\`, root \`package.json\`, \`playwright.config.js\`, \`tests/prompt-studio.spec.js\`, and the static validation, E2E, and Pages deployment workflows.
-  - Confirmed previous CI baseline: run \`49002806416\` (Playwright + Lighthouse) successful; run \`49002806428\` (static checks) successful; run \`49002607396\` (Pages build and deployment) successful. These are historical baseline results, not tests of this feature branch.
+  - Confirmed static, no-build browser application at `apps/qengine-prompt-studio/`; prompt generation is local and does not call a QEngine backend.
+  - Inspected `index.html`, `app.js`, `styles.css`, `sw.js`, `manifest.webmanifest`, `offline.html`, root `package.json`, `playwright.config.js`, `tests/prompt-studio.spec.js`, and the static validation, E2E, and Pages deployment workflows.
+  - Confirmed previous CI baseline: run `49002806416` (Playwright + Lighthouse) successful; run `49002806428` (static checks) successful; run `49002607396` (Pages build and deployment) successful. These are historical baseline results, not tests of this feature branch.
   - Confirmed no open PRs at the start of this work. PR #1 remains merged.
   - Key architectural limitation: static PWA cannot autonomously inspect a private repository, execute tools, or activate remote capabilities. It can collect user-provided context and generate a workflow for an authorized coding agent/developer. The UI and generated prompt now state this boundary explicitly.
-- Implementation on branch \`feat/repository-aware-prompt-workflow\`:
-  - \`apps/qengine-prompt-studio/index.html\`: add optional repository URL and repository context fields; warn users not to paste secrets.
-  - \`apps/qengine-prompt-studio/app.js\`: persist/reset the new fields and include evidence-first repository discovery, capability inventory, architecture understanding, compatibility assessment, task mapping, implementation, verification, review, and handoff rules in generated prompts. When no context is supplied, the prompt requires direct repository inspection and prohibits fabricated inspection claims.
-  - \`apps/qengine-prompt-studio/styles.css\`: style the repository intelligence section and light theme.
-  - \`tests/prompt-studio.spec.js\`: add E2E coverage for repository context inclusion/persistence and no-context inspection safeguards.
-  - \`docs/REPOSITORY_AWARE_PROMPT_WORKFLOW.md\`: document the workflow, capability activation contract, compatibility gates, security boundaries, and definition of done.
-  - \`README.md\`: advertise repository-aware prompt generation.
+- Implementation on branch `feat/repository-aware-prompt-workflow`:
+  - `apps/qengine-prompt-studio/index.html`: add optional repository URL and repository context fields; warn users not to paste secrets.
+  - `apps/qengine-prompt-studio/app.js`: persist/reset the new fields and include evidence-first repository discovery, capability inventory, architecture understanding, compatibility assessment, task mapping, implementation, verification, review, and handoff rules in generated prompts. When no context is supplied, the prompt requires direct repository inspection and prohibits fabricated inspection claims.
+  - `apps/qengine-prompt-studio/styles.css`: style the repository intelligence section and light theme.
+  - `tests/prompt-studio.spec.js`: add E2E coverage for repository context inclusion/persistence and no-context inspection safeguards.
+  - `docs/REPOSITORY_AWARE_PROMPT_WORKFLOW.md`: document the workflow, capability activation contract, compatibility gates, security boundaries, and definition of done.
+  - `README.md`: advertise repository-aware prompt generation.
 - Test status: new branch changes have not yet been executed in CI at the time of this log entry. Do not claim the new tests pass until the PR workflow completes.
 - Browser/device verification: pending CI; no new physical-device verification.
 - Deployment: not deployed from this feature branch; merge to main is required.
