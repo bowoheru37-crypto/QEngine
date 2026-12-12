@@ -78,8 +78,12 @@ Run the browser suite and focused accessibility scan:
 ```bash
 npm --prefix tests install
 ./tests/node_modules/.bin/playwright install chromium
-NODE_PATH=./tests/node_modules ./tests/node_modules/.bin/playwright test
-NODE_PATH=./tests/node_modules ./tests/node_modules/.bin/playwright test --grep @a11y
+NODE_PATH=./tests/node_modules/.bin/playwright test
+NODE_PATH=./tests/node_modules/.bin/playwright test --grep @a11y
 ```
 
 The E2E workflow also runs Lighthouse for Performance, Accessibility, Best Practices, and SEO, then uploads the HTML/JSON report as the `qengine-lighthouse-report` artifact. For a local Lighthouse run, serve `apps/qengine-prompt-studio` on port `4174`, then run `./tests/node_modules/.bin/lighthouse http://127.0.0.1:4174 --chrome-flags='--headless --no-sandbox' --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path=./artifacts/lighthouse`.
+
+## Firebase security
+
+The Firebase browser configuration is supplied through `VITE_FIREBASE_*` build variables; do not commit a populated Firebase config file. These variables are visible in the browser bundle and are not secret storage. Restrict the Firebase API key by HTTP referrer and allowed APIs in Google Cloud Console. Keep `GEMINI_API_KEY` server-only. See [Firebase and credential security](docs/SECURITY_FIREBASE.md) for the exposure finding, containment steps, and verification checklist.
