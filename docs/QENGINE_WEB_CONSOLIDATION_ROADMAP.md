@@ -90,3 +90,29 @@
 - P3 implementation slice is present: Cloud saves preserve Godot project fields and 16 module paths; server module retrieval is allowlisted and bounded; Godot ZIP export now copies complete source contents for 16 matched files and validates the 3D project contract. ZIP round-trip E2E and actual Godot import/runtime remain pending.
 - P4 deterministic test is added at 360x740 for mocked 3D generation, touch/keyboard score 0 → 135, ZIP inspection and offline reload. Actions run `49027659760` was in progress when this checkpoint was written.
 - P5/P6 remain blocked by the need to inspect API security (rate limits/auth, URL/DNS SSRF), choose Express-capable hosting, verify deployment, and prove legacy references are no longer required. No deployment switch or legacy cleanup has occurred.
+
+
+## Acceptance checkpoint — 2026-12-13 (PR #7 head 2608ca88)
+
+### Completed and verified in CI
+- P1 root PWA integration: production manifest, offline fallback, service worker registration and install icons are consolidated under public/ and src/. Offline reload passed.
+- P2 root React integration: Generator, Prompt Studio, Arcade and Godot Explorer are reachable through root navigation; secondary views and Firebase/Cloud modules are lazy-loaded. Main bundle: approximately 279.8 KB raw / 87.8 KB gzip.
+- P3 Godot 3D bundle: complete Web export preset, required 3D scene nodes, GL Compatibility renderer, MSAA 3D disabled, spatial shader, assets script and 16 actual allowlisted engine source files are included. Server endpoint rejects traversal and caps source response size.
+- P4 deterministic E2E: 360x740 mobile Playwright passes keyboard/touch score 0 → 135, actual source endpoint and ZIP inspection, traversal rejection, no captured console/page errors, and offline reload.
+- P4 engine validation: Godot 4.8 stable headless run passes for 10 frames.
+- P4 performance gates: Lighthouse 91/100/100/100 (Performance/Accessibility/Best Practices/SEO); LCP 2856 ms, TBT 0 ms, CLS 0.004. Thresholds are enforced by CI.
+- P4 Firebase client configuration: committed config file removed from working tree and VITE_FIREBASE_* environment setup documented. Historical key remains in Git history; owner-side restriction/replacement is mandatory. PR #6 overlaps on Firebase files; reconcile merge order before merging.
+
+### CI evidence
+- Validate QEngine Web: https://github.com/bowoheru37-crypto/QEngine/actions/runs/49029696171 — success.
+- QEngine Web E2E: https://github.com/bowoheru37-crypto/QEngine/actions/runs/49029696407 — success.
+- Legacy PWA suite: 38 passed; root React E2E: 3 passed; Godot 4.8 headless: passed.
+
+### Remaining roadmap gates (do not deploy until complete)
+1. Harden public generation/refine/TTS endpoints with robust per-IP/account rate limits, quotas and abuse controls.
+2. Harden URL context validation with DNS resolution and public-IP checks; reject loopback/private/link-local/reserved IPv4/IPv6 and protect against rebinding where the provider integration permits.
+3. Reconcile PR #6 and PR #7 Firebase changes; project owner must restrict/replace the historical API key and verify Firestore/Storage rules and production referrers.
+4. Choose and validate an Express-capable backend host; then configure production VITE_FIREBASE_* and GEMINI_API_KEY server secrets. Do not point GitHub Pages at the root React build alone.
+5. Add an optional live Gemini smoke test using a repository secret, strict request quotas and a deterministic spend cap; current green E2E intentionally mocks generation.
+6. Finish feature parity review between the old static PWA and root React app. Only then retire the legacy apps/qengine-prompt-studio/ and update deployment. Keep source files until dependency/reference proof confirms removal is safe.
+7. Continue deferring Android/desktop builds; current acceptance covers web/PWA and Godot 4 Web project packaging only.
