@@ -1,6 +1,6 @@
 # QEngine Web Consolidation Roadmap
 
-**Status:** P0–P4 implementation and automated acceptance are complete on the consolidation branch. P5 is partially complete; production hosting and owner-controlled credentials remain open. P6 is intentionally deferred until the production migration is verified.
+**Status:** P0–P4 implementation and automated acceptance are merged to main (latest verified main code commit d136742344573edc2cac6d41b7d8f2069174ca2f). P5 is partially complete; production hosting and owner-controlled credentials remain open. P6 is intentionally deferred until the production migration is verified.
 **Active branch:** `feat/src-pwa-offline-godot3d-quality`
 **Primary application:** root Vite/React application, with `src/` as the only maintained web application source.
 
@@ -77,20 +77,23 @@
 
 ## Current acceptance state — 2026-12-13
 
+> This section is authoritative. Older timestamped checkpoints below are retained for project history and may describe intermediate states that have since been superseded.
+
 ### P0–P4 — implementation and automated validation complete
 
 - P0 repository inventory and consolidation decision are documented. No broad cleanup was performed; archive and engine-source retention is deliberate.
 - P1 root React PWA integration is implemented: root manifest, icons, scoped service worker, offline fallback and registration from src/main.tsx. The worker excludes API and cross-origin requests and deletes only QEngine-owned old shell caches.
 - P2 Generator, Prompt Studio, Arcade and Godot Explorer are reachable from one React surface. Secondary views and Firebase/ZIP capabilities are lazy-loaded; the primary application imports the three secondary view components, so they are not dead files.
 - P3 Godot 4 Web ZIP creation includes validated project settings, required 3D scene nodes, shader, scripts, export preset and up to 16 complete allow-listed engine source files with a manifest. Traversal, duplicate paths and file/total size limits are rejected.
-- P4 deterministic Playwright coverage exercises the root app at 360×740, keyboard/touch score messaging, ZIP contents and source endpoint, traversal rejection, URL validation, rate-limit behavior and offline reload. Godot 4.8 stable headless validation and Lighthouse are part of the workflow.
-- Verified baseline before the latest documentation/CI synchronization: PR #7 head 58a9d6dd832058c354b3b729223b8a164c1f866e. Validate run 49030821153 and E2E run 49030821161 both completed successfully. The E2E job passed the legacy and root browser suites, Godot 4.8 headless validation and Lighthouse thresholds. Recorded report: Performance 91, Accessibility 100, Best Practices 100, SEO 100; LCP about 2.9 s, TBT 0 ms, CLS 0.004.
-- Security PR #6 was squash-merged into main at a6cd187ef97486feaf3c0b616aabef6d59c8acd3. The consolidation branch then received a merge commit with the security changes; Firebase configuration is environment-based, the populated config file is removed from the current tree, the incident-response guide is present, and Gitleaks CI is enabled.
-- The README now describes the dual-stage migration honestly. Validation CI also runs the repository lint script. Re-run all workflows on the current PR head before considering this updated branch accepted.
+- P4 deterministic Playwright coverage exercises the root app at 360×740, keyboard/touch score messaging, ZIP contents and source endpoint, traversal rejection, URL validation, rate-limit behavior (including 30/10m source-snippet reads) and offline reload. Godot 4.8 stable headless validation and Lighthouse are part of the workflow. Production-mode CI also smoke-tests the server with PORT=4175.
+- PR #7 was merged to main at 9160341b262726bf521182f2d8dd59ad80b8d51e. Main revalidation on that commit passed: Validate 49032342730, Secret scan 49032342780 and E2E 49032342930. E2E: 38 legacy + 5 root tests, Godot 4.8 headless pass, Lighthouse Performance 94, Accessibility 100, Best Practices 100, SEO 100; LCP 2556 ms, CLS 0.004, TBT 0 ms.
+- Security PR #6 was squash-merged into main at a6cd187ef97486feaf3c0b616aabef6d59c8acd3. Firebase configuration is environment-based, the populated config file is removed from the current tree, the incident-response guide is present, and full-history Gitleaks CI is enabled.
+- PR #9 was merged at d136742344573edc2cac6d41b7d8f2069174ca2f. The server honors and validates the host-provided PORT (local default 3000); /api/godot/source is limited to 30 requests per IP per 10 minutes. Validation run 49032486490 passed the build, lint and PORT=4175 production smoke test; Secret scan 49032486387 and E2E 49032488227 passed. E2E: 38 legacy + 6 root tests, Godot 4.8 headless pass, Lighthouse Performance 92, Accessibility 100, Best Practices 100, SEO 100; LCP 2706 ms, CLS 0.004, TBT 0 ms.
+- Main revalidation after PR #9 passed: Validate 49032677740, Secret scan 49032677959 and E2E 49032677756. E2E: 38 legacy + 6 root tests, Godot 4.8 headless pass, Lighthouse Performance 92, Accessibility 100, Best Practices 100, SEO 100; LCP 2709 ms, CLS 0.003, TBT 0 ms.
 
 ### P5 — partially implemented; production release blocked
 
-- Implemented baseline process-local IP rate limits, RateLimit/Retry-After headers, bounded bucket cleanup, explicit TRUST_PROXY_HOPS configuration, HTTP(S)-only URL policy, hostname restrictions, IPv4/IPv6 special-range checks and DNS resolution requiring all returned addresses to be public.
+- Implemented baseline process-local IP rate limits for generation (8/10m), refinement (12/10m), TTS (12/10m), Godot module retrieval (30/10m) and Godot source snippets (30/10m), with RateLimit/Retry-After headers and bounded bucket cleanup. The server honors the host-provided PORT and validates the TCP port range. Explicit TRUST_PROXY_HOPS configuration, HTTP(S)-only URL policy, hostname restrictions, IPv4/IPv6 special-range checks and DNS resolution requiring all returned addresses to be public are also in place.
 - These controls are defense in depth, not a complete multi-instance or SSRF boundary. Process-local limits reset on restart and do not coordinate across replicas. Gemini URL-context resolves the reference hostname independently; our DNS lookup cannot pin that provider-side resolution. Production must use shared rate limiting/edge WAF and either a strict reference-domain allowlist or a controlled fetch proxy with DNS pinning before exposing arbitrary URL context.
 - A repository scan and deterministic mocked integration tests do not prove live Gemini calls. A cost-limited live smoke test still requires the owner to configure a valid server-only GEMINI_API_KEY and approve usage.
 - Firebase web config is read from VITE_FIREBASE_* variables. These values are browser-visible identifiers, not secrets. The historical key remains in reachable Git history. The owner must create/restrict a replacement key by exact production HTTP referrers and allowed APIs, configure production build values and Firebase authorized domains, validate sign-in and Firestore/Storage rules, then disable the old key after the new deployment is verified.
@@ -101,7 +104,7 @@
 
 - Keep apps/qengine-prompt-studio/ and its Pages deployment workflow until the consolidated full-stack app has a supported host, verified production configuration, browser smoke tests and a rollback path.
 - Keep Compressedfile.zip, SOURCE_ARCHIVES.md, engine/godot/, license notices, tests and any source files still referenced by the root application. No deletion is approved merely because a file is large or outside the app's initial import graph.
-- PR #8 is an independent draft based on the pre-consolidation main. It removes PromptStudioView, ArcadeView and GodotExplorerView, but src/App.tsx on this consolidation branch imports those components using React.lazy. Do not merge PR #8 or repeat its component deletions against this branch. Re-audit file reachability after consolidation only.
+- PR #8 was closed unmerged because it was based on the pre-consolidation main and removed PromptStudioView, ArcadeView and GodotExplorerView even though src/App.tsx imports them using React.lazy. No component deletions were applied. Re-audit file reachability only after later architecture changes.
 - Native Android/desktop builds, APK/AAB and native engine compilation remain out of scope.
 
 ## Current blockers / explicit non-claims
@@ -113,7 +116,7 @@
 - P6 cleanup and legacy retirement are not complete; they are deliberately gated on production hosting and parity evidence.
 
 
-## Implementation checkpoint — 2026-12-13
+## Historical implementation checkpoint — early PR #7 work-in-progress (superseded by current acceptance state)
 
 - P1 initial implementation is present: root manifest/icons/offline fallback/service worker are in `public/`; registration is in `src/main.tsx`; root HTML no longer clears Cache Storage or unregisters workers. Production build and static PWA checks passed on PR #7 head `8e6d02923a8aaf5fbbc746df90e5cd9d7a8d2e0a` (Actions run `49027659756`). Browser offline acceptance is pending.
 - P2 integration slice is present: Generator, Prompt Studio, Arcade and Godot Explorer are reachable from the root React navigation and secondary views are lazy-loaded. UI E2E remains pending.
@@ -122,7 +125,7 @@
 - P5/P6 remain blocked by the need to inspect API security (rate limits/auth, URL/DNS SSRF), choose Express-capable hosting, verify deployment, and prove legacy references are no longer required. No deployment switch or legacy cleanup has occurred.
 
 
-## Acceptance checkpoint — 2026-12-13 (PR #7 head 2608ca88)
+## Historical acceptance checkpoint — intermediate PR #7 head 2608ca88 (superseded by current acceptance state)
 
 ### Completed and verified in CI
 - P1 root PWA integration: production manifest, offline fallback, service worker registration and install icons are consolidated under public/ and src/. Offline reload passed.
@@ -138,7 +141,7 @@
 - QEngine Web E2E: https://github.com/bowoheru37-crypto/QEngine/actions/runs/49029696407 — success.
 - Legacy PWA suite: 38 passed; root React E2E: 3 passed; Godot 4.8 headless: passed.
 
-### Remaining roadmap gates (do not deploy until complete)
+### Historical remaining-gates checklist (superseded by the current P5/P6 status above)
 1. Harden public generation/refine/TTS endpoints with robust per-IP/account rate limits, quotas and abuse controls.
 2. Harden URL context validation with DNS resolution and public-IP checks; reject loopback/private/link-local/reserved IPv4/IPv6 and protect against rebinding where the provider integration permits.
 3. Reconcile PR #6 and PR #7 Firebase changes; project owner must restrict/replace the historical API key and verify Firestore/Storage rules and production referrers.
@@ -148,9 +151,9 @@
 7. Continue deferring Android/desktop builds; current acceptance covers web/PWA and Godot 4 Web project packaging only.
 
 
-## Security checkpoint — 2026-12-13 (head 05c6d519)
+## Historical security checkpoint — pre-final PR #7 head 05c6d519 (superseded by current acceptance state)
 
-- Implemented baseline API limits: generate 8/10m, refine 12/10m, TTS 12/10m, module retrieval 30/10m per client IP; HTTP 429 includes Retry-After and RateLimit headers.
+- Implemented baseline API limits: generate 8/10m, refine 12/10m, TTS 12/10m, module retrieval 30/10m and source snippets 30/10m per client IP; HTTP 429 includes Retry-After and RateLimit headers. Production CI smoke-tests PORT injection with PORT=4175.
 - Implemented URL defense-in-depth: reject non-HTTP(S), credential-bearing URLs, local/internal hostnames, private/reserved IPv4 and non-global IPv6; DNS lookup must return only public addresses. TRUST_PROXY_HOPS defaults to 0 and must be configured only for known proxy hops.
 - Verified by E2E: private IPv4/IPv6/metadata URLs are rejected and the 13th refinement request is rate-limited.
 - Latest validation: Validate run 49030598900 passed; E2E run 49030598902 passed (38 legacy + 5 root tests), Godot 4.8 headless passed, Lighthouse 92/100/100/100 with LCP 2700 ms, TBT 0 ms, CLS 0.003.
