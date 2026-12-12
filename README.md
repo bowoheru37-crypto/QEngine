@@ -59,3 +59,16 @@ npm run test:e2e
 ```
 
 The test workflow runs automatically for web app, test, and Playwright configuration changes, and on pull requests targeting `main`.
+
+### Accessibility and performance audits
+
+Run the browser suite and focused accessibility scan:
+
+```bash
+npm install
+npx playwright install chromium
+npm run test:e2e
+npm run test:a11y
+```
+
+The E2E workflow also runs Lighthouse for Performance, Accessibility, Best Practices, and SEO, then uploads the HTML/JSON report as the `qengine-lighthouse-report` artifact. For a local Lighthouse run, serve `apps/qengine-prompt-studio` on port `4174`, then run `npm run audit:lighthouse`.
