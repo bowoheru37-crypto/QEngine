@@ -83,3 +83,19 @@ Prefer a pinned container/toolchain image and cached immutable dependencies. Sto
 - Keep local QEngine engine patches isolated, documented, and rebased deliberately.
 - Keep upstream Godot code as unmodified as possible; prefer scripts, templates, plugins and project-level code for QEngine features.
 - Preserve MIT license and all applicable third-party notices when distributing engine binaries.
+
+
+## 7. Additional Android Gradle configuration confirmed
+
+The audited `engine/godot/platform/android/java/app/config.gradle` confirms:
+
+- Android Gradle Plugin: `8.13.2`.
+- Compile SDK: `36`.
+- Target SDK: `36`.
+- Minimum SDK: `24`.
+- Android build-tools: `36.1.0`.
+- Java compatibility: `JavaVersion.VERSION_17`.
+- Kotlin: `2.1.21`.
+- Android NDK: `29.0.14206865`.
+
+The NDK and min-SDK values agree with `platform/android/detect.py`. These are the checked-in project settings for this source snapshot. A runner must still verify installed packages and Gradle wrapper compatibility at runtime; the configuration file does not prove the host has these dependencies installed.
