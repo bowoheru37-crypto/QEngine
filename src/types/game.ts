@@ -69,6 +69,10 @@ export interface CloudGameDoc {
   godotProject: string;
   godotMainScene: string;
   godotMainScript: string;
+  godotAssetsScript?: string;
+  godotShader?: string;
+  godotExportPreset?: string;
+  dimension?: '2D' | '3D';
   godotModules: string[];
   announcerLine: string;
   isPublic: boolean;
