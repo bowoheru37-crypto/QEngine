@@ -1,0 +1,88 @@
+const { test, expect } = require("@playwright/test");
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+});
+
+test("loads the Indonesian Prompt Studio and generates a useful prompt", async ({ page }) => {
+  await expect(page).toHaveTitle(/QEngine/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "id");
+  await expect(page.locator("#output")).toContainText("Engineering Prompt");
+  await expect(page.locator("#output")).toContainText("Aurora Mobile");
+  await expect(page.locator("#wordCount")).not.toHaveText("0 words");
+});
+
+test("updates the preview and restores the draft after reload", async ({ page }) => {
+  await page.getByLabel("Nama proyek").fill("Project Uji Otomatis");
+  await page.getByLabel("Tujuan aplikasi").fill("Membantu tim melakukan pengujian lintas perangkat.");
+  await expect(page.locator("#output")).toContainText("Project Uji Otomatis");
+  await expect(page.locator("#output")).toContainText("pengujian lintas perangkat");
+  await page.reload();
+  await expect(page.getByLabel("Nama proyek")).toHaveValue("Project Uji Otomatis");
+  await expect(page.locator("#output")).toContainText("Project Uji Otomatis");
+});
+
+test("device and quality selections affect generated content", async ({ page }) => {
+  await page.getByRole("checkbox", { name: "PWA / Web" }).check();
+  await page.getByRole("checkbox", { name: "Offline-first" }).check();
+  await expect(page.locator("#output")).toContainText("Progressive Web App");
+  await expect(page.locator("#output")).toContainText("Offline-first & resilience");
+});
+
+test("reset restores the initial project defaults", async ({ page }) => {
+  await page.getByLabel("Nama proyek").fill("Temporary Name");
+  await page.getByRole("button", { name: /Reset/ }).click();
+  await expect(page.getByLabel("Nama proyek")).toHaveValue("Aurora Mobile");
+  await expect(page.locator("#output")).toContainText("Aurora Mobile");
+});
+
+test("theme toggle is accessible and persists", async ({ page }) => {
+  const toggle = page.getByRole("button", { name: "Switch to light theme" });
+  await toggle.click();
+  await expect(page.locator("body")).toHaveClass(/light/);
+  await expect(page.getByRole("button", { name: "Switch to dark theme" })).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(page.locator("body")).toHaveClass(/light/);
+});
+
+test("exports the generated prompt as a text file", async ({ page }) => {
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Download/ }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("aurora-mobile.txt");
+});
+
+test("manifest references existing install and maskable icons", async ({ page }) => {
+  const response = await page.request.get("/manifest.webmanifest");
+  expect(response.ok()).toBeTruthy();
+  const manifest = await response.json();
+  expect(manifest.display).toBe("standalone");
+  expect(manifest.scope).toBe("./");
+  expect(manifest.icons.some(icon => icon.purpose === "any")).toBeTruthy();
+  expect(manifest.icons.some(icon => icon.purpose === "maskable")).toBeTruthy();
+  for (const icon of manifest.icons) {
+    const iconResponse = await page.request.get("/" + icon.src);
+    expect(iconResponse.ok()).toBeTruthy();
+  }
+});
+
+test("fits narrow mobile viewport without horizontal overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth
+  }));
+  expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
+  await expect(page.getByRole("button", { name: /Generate prompt/ })).toBeVisible();
+});
+
+test("service worker installs and the app shell is cached", async ({ page }) => {
+  await page.reload();
+  const ready = await page.evaluate(async () => {
+    if (!("serviceWorker" in navigator)) return false;
+    await navigator.serviceWorker.ready;
+    const names = await caches.keys();
+    return names.some(name => name.startsWith("qengine-prompt-studio-"));
+  });
+  expect(ready).toBeTruthy();
+});
