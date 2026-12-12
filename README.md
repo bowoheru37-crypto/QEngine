@@ -26,6 +26,10 @@ QEngine is a mobile-first web workspace for creating structured engineering prom
 
 All prompt generation and form handling happen in the browser. Form contents are not transmitted to a QEngine server.
 
+## Development history
+
+- Persistent project handoff, completed work, verification results, blockers, and next steps: [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md). Read this log before continuing development.
+
 ## Validation and deployment
 
 - GitHub Actions validates JavaScript syntax, the web manifest, and local asset references.
