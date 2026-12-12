@@ -67,6 +67,12 @@ test("manifest references existing install and maskable icons", async ({ page })
   for (const icon of manifest.icons) {
     const iconResponse = await page.request.get("/" + icon.src);
     expect(iconResponse.ok()).toBeTruthy();
+    if (icon.type === "image/png") {
+      const bytes = await iconResponse.body();
+      expect(bytes.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      expect(bytes.readUInt32BE(16)).toBe(Number(icon.sizes.split("x")[0]));
+      expect(bytes.readUInt32BE(20)).toBe(Number(icon.sizes.split("x")[1]));
+    }
   }
 });
 
