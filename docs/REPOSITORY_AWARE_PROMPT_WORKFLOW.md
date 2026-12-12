@@ -14,16 +14,16 @@ Never paste credentials, access tokens, private keys, signing material, or other
 
 ## Required execution algorithm
 
-1. **Orient** — inspect repository root, active branch, working-tree status, contribution instructions, \`AGENTS.md\`, README, and recent relevant changes. Preserve uncommitted user work.
+1. **Orient** — inspect repository root, active branch, working-tree status, contribution instructions, `AGENTS.md`, README, and recent relevant changes. Preserve uncommitted user work.
 2. **Discover** — locate application entry points, source modules, manifests and lockfiles, runtime/toolchain versions, build configuration, CI/CD, deployment, environment configuration, tests, and documentation.
-3. **Inventory capabilities** — record each relevant feature, module, API, UI component, integration, command, and workflow with source path, evidence, status (\`active\`, \`partial\`, \`disabled\`, \`deprecated\`, \`unknown\`), dependencies, activation requirements, and verification method.
+3. **Inventory capabilities** — record each relevant feature, module, API, UI component, integration, command, and workflow with source path, evidence, status (`active`, `partial`, `disabled`, `deprecated`, `unknown`), dependencies, activation requirements, and verification method.
 4. **Understand architecture** — trace data/control flow, module boundaries, interfaces/contracts, state and persistence, events, dependency graph, error handling, security boundaries, extension points, and conventions.
 5. **Assess compatibility** — create a support matrix for target platforms, browsers, OS/runtime versions, framework APIs, dependencies, build tools, permissions, and deployment environments. Prefer feature detection and graceful fallbacks.
 6. **Map requirements** — map each user request to existing capabilities. Prefer reuse, configuration, and composition before adding new code. Clearly label facts, assumptions, gaps, and risks.
 7. **Plan and implement** — define acceptance criteria and a small reversible plan. Minimize changed files, preserve public contracts and existing behavior, avoid unnecessary dependencies, and explain any breaking change.
 8. **Verify** — run repository-provided lint, formatting, type checks, unit/integration/E2E tests, builds, accessibility, security, and performance checks that apply. Record exact commands, environment, and real results. Never invent a passing result.
 9. **Review** — inspect the final diff for regressions, secret exposure, dependency/license issues, accessibility, responsive behavior, failure/offline states, observability, documentation, and deployment impact.
-10. **Handoff** — append work performed, decisions, files, commits/PRs, test evidence, blockers, and next steps to \`docs/DEVELOPMENT_LOG.md\`.
+10. **Handoff** — append work performed, decisions, files, commits/PRs, test evidence, blockers, and next steps to `docs/DEVELOPMENT_LOG.md`.
 
 ## Capability activation contract
 
