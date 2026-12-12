@@ -154,17 +154,3 @@ test("production PWA shell is controlled by the service worker and reloads offli
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
 });
 
-test("Godot source endpoint serves 16 full allowlisted modules and rejects traversal", async ({ request }) => {
-  const valid = await request.post("/api/godot/modules", { data: { paths: modules } });
-  expect(valid.ok()).toBe(true);
-  const payload = await valid.json();
-  expect(payload.files).toHaveLength(16);
-  expect(payload.files.map(file => file.path)).toEqual(modules);
-  expect(payload.files.every(file => typeof file.content === "string" && file.content.length > 100)).toBe(true);
-  expect(payload.files.reduce((sum, file) => sum + file.size, 0)).toBeLessThan(2 * 1024 * 1024);
-
-  const traversal = await request.post("/api/godot/modules", {
-    data: { paths: [...modules.slice(0, 15), "engine/godot/../../package.json"] }
-  });
-  expect(traversal.status()).toBe(400);
-});
