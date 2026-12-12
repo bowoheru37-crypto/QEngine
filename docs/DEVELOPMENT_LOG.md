@@ -370,3 +370,15 @@ Apply these standards pragmatically:
 - Build optimization: secondary views and ZIP tools were changed to lazy/dynamic imports in response to the initial large-bundle warning. Confirm final chunk sizes from the latest build logs.
 - Deployment and cleanup: GitHub Pages workflow remains unchanged and still targets the legacy static app. No legacy files, Godot engine sources or source archives have been deleted. Backend hosting/security review remains a prerequisite to moving deployment.
 - Next: inspect the expanded E2E result and fix all failures; verify complete module ZIP and actual Godot 4 project import/runtime; then complete backend security/deployment architecture review and only later retire the legacy PWA.
+
+
+### 2026-12-13 — Firebase config consolidation on SRC-first branch
+
+- Scope: remove the committed populated Firebase web config from the active consolidation branch and align it with environment-based Firebase initialization.
+- Updated `src/firebase.ts`: reads Firebase browser configuration from `VITE_FIREBASE_*` variables, validates required values, and supports the configured Firestore database ID.
+- Updated `.env.example`: documents public Firebase build variables and keeps `GEMINI_API_KEY` explicitly server-only.
+- Deleted tracked `firebase-applet-config.json` from the consolidation branch.
+- Commits: `51322b44efcbfafe12e50b1ee92e178234b859e9`, `a930fc67e0b99f0e5c7d6e214770fc1597650b9d`, `0d957bed68ec88bd0d1d4bbe1330974861df17d0`.
+- Security boundary: Firebase browser API keys are public client configuration, not secrets. Repository owner must replace/restrict the historically exposed key in Google Cloud, configure production build variables, verify Firebase rules and auth domains, then disable the old key. Deleting the latest file does not erase Git history or third-party copies.
+- Tests: commits just pushed; CI for the updated head must complete before marking the change verified. No claim of runtime Firebase connectivity.
+- Remaining: verify all Firebase call sites and build/test environment; port/confirm Gitleaks workflow and security runbook; keep PR #7 Draft until all required CI and 360x740 real game/offline tests pass.
