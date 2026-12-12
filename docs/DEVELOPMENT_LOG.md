@@ -168,3 +168,23 @@ Apply these standards pragmatically:
 - README commit: `1f6f6be71ac7aa04afde903cff753a61b890d7d0`.
 - Live browser check: still not independently performed; connected browser extension context is unavailable in this chat. Treat Actions deployment success and E2E CI as verified, but do not claim direct manual inspection of the public page.
 - Next action: verify the live Pages site in a connected browser; run Lighthouse/accessibility audit; consider conventional PNG 192/512 icons if Android install diagnostics show they are needed.
+
+ 
+### 2026-12-13 — PWA, offline UX, and accessibility optimization (CI pending)
+
+- Scope: web/PWA only. Read this log and inspected current app, CSS, service worker, manifest, test suite and deployment workflow before editing.
+- Changes in this commit series:
+  - Add 192x192 and 512x512 PNG icons plus a 512x512 maskable PNG; retain SVG fallbacks.
+  - Add Apple touch icon, app metadata, Open Graph description/title, canonical URL and safer external-link rel attributes.
+  - Add keyboard skip link and semantic fieldset/legend groups for device and quality checkboxes.
+  - Respect operating-system color preference unless a user-selected theme is saved.
+  - Fix overlapping toast timeouts and improve PWA install feedback/error handling.
+  - Add custom Indonesian offline fallback; service worker cache v4 precaches fallback and raster icons, preserves unrelated caches, and distinguishes uncached routes from app-root navigation.
+  - Extend Playwright tests for offline fallback, icon dimensions and axe-core WCAG A/AA checks.
+  - Add Lighthouse audit execution and report artifact upload to the E2E workflow; scores remain unmeasured until CI runs.
+- Code commits: `8bc2d80`, `0acc7ae`, `7c8b924`, `e513040`, `b029e0a` (full SHAs available in GitHub history).
+- Validation: pending Actions after all files are committed. Do not claim tests or audit passed until verified.
+- Browser/device verification: automated CI only; manual real Android/desktop verification remains pending.
+- Deployment: pending Pages workflow after commit.
+- References: MDN PWA best practices (https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Best_practices), web.dev PWA checklist (https://web.dev/articles/pwa-checklist), and web.dev performance audit (https://web.dev/articles/performance-audit).
+- Next: inspect Actions, fix actual failures, review Lighthouse JSON and artifact; then verify live deployment.
