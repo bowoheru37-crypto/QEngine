@@ -4,6 +4,53 @@ const defaults={project:"Aurora Mobile",goal:"Aplikasi mobile yang cepat, intuit
 function checked(group){return [...document.querySelectorAll(`#${group} input:checked`)].map(x=>x.value)}
 function val(id){return $(id).value.trim()}
 function generate(){const devices=checked("devices"),quality=checked("quality"),features=val("features").split("\n").map(x=>x.trim()).filter(Boolean);const bullets=a=>a.length?a.map(x=>"- "+x).join("\n"):"- Belum ditentukan; nyatakan asumsi sebelum implementasi.";
+const godotWorkflow=/godot/i.test(val("stack"))?[
+"## 13. Godot Game Architect & Android Delivery Workflow",
+"Act as a senior Godot gameplay architect, technical game designer, GDScript engineer, tools/build engineer and mobile QA lead. Deliver a playable, testable Godot project—not only a design document.",
+"",
+"### A. Engine and repository readiness (evidence required)",
+"- Inspect the actual repository, active branch, working tree, project instructions and recent changes before editing.",
+"- If this is the QEngine repository, inspect `engine/godot/` as the embedded engine source and read `docs/GODOT_ENGINE_CAPABILITY_PROFILE.md` plus `docs/GODOT_GAME_DEVELOPMENT_ORCHESTRATION.md`. Keep game-specific files under `projects/games/<slug>/`; do not place game code inside the upstream engine source tree.",
+"- Read `engine/godot/version.py`, the exact source commit, `SConstruct`, relevant `SCsub`, Android platform detector, Android Gradle wrapper/config and third-party notices. Verify all versions and licenses from files; never rely on a remembered version.",
+"- Distinguish source-present, editor-built, runtime-executable, export-template-installed, toolchain-ready, exportable and device-tested. Source code alone is not a runnable engine.",
+"- The currently audited QEngine snapshot reported Godot 4.8.0-rc. Treat this as a release-candidate audit fact only; re-check the active commit and choose/pin a stable version deliberately before production. Do not mix editor and export-template versions.",
+"- Detect host OS/architecture, compiler, Python/SCons, SDK, platform/build-tools, NDK, JDK/Gradle, available disk/RAM, editor binary and matching export templates. Stop with a precise readiness report when a prerequisite is missing.",
+"",
+"### B. Game architecture before implementation",
+"- Convert the brief into a GameProjectSpec: genre, audience, core fantasy, core loop, session length, 2D/3D, camera, orientation, target device tier, input, offline/network, accessibility, monetization/privacy, content scope and acceptance criteria.",
+"- Produce a concise game design document, mechanic/system breakdown, scene tree, node responsibilities, signals/events, autoload/singleton plan, resource/data model, save/load format, UI/navigation flow, asset pipeline and performance budgets.",
+"- Prefer built-in Godot nodes, resources, signals, input actions and engine modules when evidence confirms they meet requirements. Avoid unnecessary frameworks and duplicate systems.",
+"- Choose renderer based on target GPU compatibility and feature needs; document trade-offs and validate on minimum supported hardware.",
+"- Define touch-first controls, multi-touch behavior, safe areas/notches, aspect-ratio scaling, anchors/containers, font scaling, pause/resume, audio focus, app background/foreground and process recovery.",
+"",
+"### C. Project creation and incremental implementation",
+"- Create or reuse a dedicated Godot project with `project.godot`, scenes, scripts, resources, assets, tests, export preset template and README. Keep project layout modular and idiomatic for the pinned Godot version.",
+"- Plan vertical slices that remain runnable: boot/menu, first playable core loop, progression/content, save/load, UX/accessibility, optimization and Android release preparation.",
+"- For each task record stable ID, dependencies, files/scenes, acceptance criteria, risk, rollback and verification command. Implement one dependency-ready task at a time and inspect diffs before proceeding.",
+"- Use typed GDScript and static analysis where suitable. Verify APIs against the exact Godot version; do not invent node properties, methods or signals.",
+"- Keep assets source-controlled with provenance/license records. Do not add third-party plugins or MungilEngine content unless compatibility and redistribution rights are verified.",
+"",
+"### D. Automated validation and Android export",
+"- Open/import the project using the exact pinned editor. Run headless editor/import validation and headless smoke tests; capture parse/import errors and exit codes.",
+"- Run project tests, scene/resource checks, startup/core-loop regression, save/load tests and deterministic gameplay checks where feasible.",
+"- Verify Android SDK, platform/build-tools, NDK, JDK/Gradle and export templates match the source/editor revision. Read actual config files before choosing versions, ABI, renderer, min/target API and permissions.",
+"- Build and export a debug APK first. Install with ADB on emulator/device, launch and inspect logcat. Test touch, multi-touch, pause/resume, back navigation, orientation policy, audio focus, offline/network loss, save recovery, low-memory and process recreation.",
+"- Profile low/mid/high target devices. Measure startup/loading, frame pacing, memory, battery/thermal behavior and package size against explicit budgets.",
+"- Release AAB/APK only after acceptance gates pass. Inject keystore/password from a secure local secret store at release time; never place signing material in prompts, localStorage, repository, logs or artifacts.",
+"",
+"### E. Definition of done",
+"- The project opens in the pinned editor without parse/import errors and the core gameplay loop is actually playable.",
+"- All agreed gameplay and UI acceptance criteria pass; debug APK installs and launches on the declared Android device matrix.",
+"- Touch/input, lifecycle, save/load, network/offline behavior, performance and memory are tested as applicable.",
+"- Export template and engine versions match; artifact metadata includes engine/source commit, project commit, ABI, package/version, test report and checksums.",
+"- License/provenance, privacy, permissions, install instructions, known limitations and handoff are complete.",
+"- Never report 'ready to play' based only on generated code or a successful desktop preview. Require Android install/launch evidence; require physical-device evidence for physical-device claims.",
+"",
+"### F. Execution boundary and safety",
+"- The static Prompt Studio is the planning/control plane, not a Godot compiler or shell runner. Execute builds only through an explicitly authorized local agent or isolated CI runner.",
+"- Use an ephemeral, least-privilege workspace with resource/time limits, restricted network and no host credential mounts. Ask before destructive operations or publishing.",
+"- If the required runner, engine binary, templates, SDK or test device is unavailable, produce the exact blocker, reproducible setup steps and next action; do not simulate success."
+].join("\n"):"";
 out=`# ${val("project")||"Mobile Project"} — Engineering Prompt
 
 ## 0. Repository context dan evidence
@@ -96,7 +143,7 @@ Hasil akhir harus maintainable, aman, hemat resource, dan realistis untuk perang
 - Gunakan fitur melalui entry point, API, command, config, atau workflow resmi; jangan membuat implementasi paralel bila jalur yang didukung sudah ada.
 - Untuk kemampuan yang belum aktif, jelaskan prasyarat, langkah aktivasi, permission, risiko, dan cara verifikasi.
 - Jangan klaim memahami seluruh repository hanya dari README atau nama folder; inspeksi sampai jalur yang relevan terpetakan.
-- Jika informasi tidak dapat diverifikasi, tandai UNKNOWN dan jangan jadikan asumsi sebagai fakta.`;
+- Jika informasi tidak dapat diverifikasi, tandai UNKNOWN dan jangan jadikan asumsi sebagai fakta.\n\n${godotWorkflow}`;
 $("output").textContent=out;$("wordCount").textContent=out.trim().split(/\s+/).length+" words";$("charCount").textContent=out.length+" chars";}
 let out="";
 function storageGet(key,fallback=null){try{return localStorage.getItem(key)??fallback}catch(e){return fallback}}
