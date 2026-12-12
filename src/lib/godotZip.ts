@@ -1,7 +1,40 @@
 import JSZip from 'jszip';
 import type { GeneratedGame } from '../types/game';
 
+function validateGodotBundle(game: GeneratedGame): void {
+  const missing: string[] = [];
+  if (!game.godotProject.trim()) missing.push('project.godot');
+  if (!game.godotMainScene.trim()) missing.push('scenes/main.tscn');
+  if (!game.godotMainScript.trim()) missing.push('scripts/main.gd');
+  if (!game.godotExportPreset.trim()) missing.push('export_presets.cfg');
+
+  if (game.dimension === '3D') {
+    if (!/renderer\/rendering_method\s*=\s*"gl_compatibility"/.test(game.godotProject)) {
+      missing.push('renderer/rendering_method="gl_compatibility"');
+    }
+    if (!/anti_aliasing\/quality\/msaa_3d\s*=\s*0/.test(game.godotProject)) {
+      missing.push('anti_aliasing/quality/msaa_3d=0');
+    }
+    for (const nodeType of ['Node3D', 'Camera3D', 'WorldEnvironment', 'DirectionalLight3D']) {
+      if (!new RegExp('type="' + nodeType + '"').test(game.godotMainScene)) {
+        missing.push('scene node ' + nodeType);
+      }
+    }
+    if (!game.godotAssetsScript?.trim()) missing.push('scripts/assets.gd');
+    if (!game.godotShader?.includes('shader_type spatial')) missing.push('shaders/mobile_fx.gdshader (spatial)');
+    const uniqueModules = [...new Set(game.godotModules)];
+    if (uniqueModules.length !== 16 || uniqueModules.some((p) => !p.startsWith('engine/godot/') || p.includes('..'))) {
+      missing.push('16 unique, safe engine/godot module references');
+    }
+  }
+
+  if (missing.length) {
+    throw new Error('Paket Godot belum lengkap: ' + missing.join(', ') + '. Perbaiki atau generate ulang sebelum mengunduh ZIP.');
+  }
+}
+
 export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
+  validateGodotBundle(game);
   const zip = new JSZip();
   zip.file('project.godot', game.godotProject);
   zip.file('scenes/main.tscn', game.godotMainScene);
@@ -14,16 +47,28 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
   }
   zip.file('export_presets.cfg', game.godotExportPreset);
   zip.file(
+    'engine-modules/manifest.json',
+    JSON.stringify({
+      kind: 'repository-path-references',
+      sourceRoot: 'engine/godot/',
+      bundledSourceFiles: false,
+      note: 'This manifest records the 16 matched source paths. It does not copy the Godot engine source files into this project archive.',
+      modules: [...new Set(game.godotModules)],
+    }, null, 2)
+  );
+  zip.file(
     'README_QENGINE.txt',
     [
       `QEngine Godot 4 Project Package (${game.dimension || '2D/3D'})`,
       `Title: ${game.title}`,
       `Genre: ${game.genre}`,
-      ``,
-      `Matched engine/godot/ modules:`,
-      ...game.godotModules.map((m) => `- ${m}`),
-      ``,
-      `Open this folder in Godot 4.x (Project Manager -> Import -> project.godot).`,
+      '',
+      'Matched engine/godot/ module references (16 for 3D):',
+      ...[...new Set(game.godotModules)].map((m) => `- ${m}`),
+      '',
+      'The engine-modules/manifest.json lists repository source paths only.',
+      'The Godot engine source files themselves are not copied into this game project ZIP.',
+      'Open this folder in Godot 4.x (Project Manager -> Import -> project.godot).',
     ].join('\n')
   );
 
