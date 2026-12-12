@@ -15,3 +15,7 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .light .refs a{color:#2458a6}
 .light :focus-visible{outline-color:#426c21}
 @media(prefers-reduced-motion:reduce){.skip-link{transition:none}}
+
+.light .quality-card{background:#eaf0f7;color:#152238;border-color:#d8e0eb}
+.light .quality-card p{color:#58677d}
+.light .quality-icon{color:#426c21}
