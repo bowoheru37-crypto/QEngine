@@ -46,7 +46,7 @@ test("Godot selection generates repository source and HTML5 export gates", async
 
 test("online multiplayer recommendation adds authoritative server architecture", async ({ page }) => {
   await page.getByLabel("Pemain", { exact: true }).selectOption("Online multiplayer");
-  await expect(page.locator("#output")).toContainText("authoritative server");
+  await expect(page.locator("#output")).toContainText("server authoritative");
   await expect(page.locator("#output")).toContainText("anti-cheat");
 });
 
