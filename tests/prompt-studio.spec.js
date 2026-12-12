@@ -154,3 +154,21 @@ test("service worker ignores cache entries owned by unrelated same-origin apps",
   await context.setOffline(false);
   await page.evaluate(async () => caches.delete("unrelated-app-cache"));
 });
+
+
+test("Godot selection generates a complete mobile game architect workflow", async ({ page }) => {
+  await page.getByLabel("Teknologi utama").selectOption("Godot Engine 4.8 (GDScript)");
+  const output = page.locator("#output");
+  await expect(output).toContainText("Godot Game Architect & Android Delivery Workflow");
+  await expect(output).toContainText("Game architecture before implementation");
+  await expect(output).toContainText("Android export");
+  await expect(output).toContainText("matching export templates");
+  await expect(output).toContainText("projects/games/<slug>");
+  await expect(output).toContainText("Definition of done");
+  await expect(output).toContainText("physical-device evidence");
+});
+
+test("non-Godot stack does not receive the Godot-only build workflow", async ({ page }) => {
+  await page.getByLabel("Teknologi utama").selectOption("Flutter (Dart)");
+  await expect(page.locator("#output")).not.toContainText("Godot Game Architect & Android Delivery Workflow");
+});
