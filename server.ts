@@ -742,7 +742,7 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
     res.status(400).json({ error: 'Prompt game harus diisi (3 hingga 2000 karakter).' });
     return;
   }
-  if (referenceUrl && !isValidPublicHttpUrl(referenceUrl)) {
+  if (referenceUrl && !(await isValidPublicHttpUrl(referenceUrl))) {
     res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
     return;
   }
