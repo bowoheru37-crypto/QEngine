@@ -19,8 +19,7 @@ QEngine is a local-first **Web Game Architect & Prompt Studio**: a static Progre
 - Game brief for genre, dimension, camera, core loop, controls, players, browser targets, performance and network/save requirements.
 - Requirement-driven recommendations for Canvas, Phaser, Three.js, Babylon.js, DOM and Godot Web.
 - Structured Game Architect prompt with design, architecture, milestones, role-specific workflows, QA, optimization, release and handoff.
-- Repository-aware prompt workflow with optional repository URL/context, evidence-based capability inventory, compatibility assessment, implementation/verification gates, and durable handoff instructions.
-- Repository-aware workflow that requires evidence and explicitly states the limits of the static PWA.
+- Repository-aware workflow that requires evidence, includes compatibility and verification gates, and explicitly states the limits of the static PWA.
 - Automatic local draft persistence (browser storage).
 - Copy generated prompt and export it as a .txt file.
 - Conditional Godot Web export pathway: source/editor/template readiness, GDScript, WebAssembly/WebGL2, threading/COOP-COEP, MIME and browser validation.
