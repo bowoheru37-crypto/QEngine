@@ -55,8 +55,22 @@ jobs:
       - name: Run legacy PWA browser tests
         run: NODE_PATH="$GITHUB_WORKSPACE/tests/node_modules" ./tests/node_modules/.bin/playwright test
       - name: Run root React app mobile, game and offline E2E
+        id: root-app-e2e
         if: always() && steps.install-test-deps.outcome == 'success' && steps.install-playwright.outcome == 'success'
         run: NODE_PATH="$GITHUB_WORKSPACE/tests/node_modules" ./tests/node_modules/.bin/playwright test --config=playwright.root.config.cjs
+      - name: Validate exported Godot 4 project headlessly
+        if: steps.root-app-e2e.outcome == 'success'
+        run: |
+          curl -fL --retry 3 --retry-delay 2 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o /tmp/godot4.zip
+          unzip -q /tmp/godot4.zip -d /tmp/godot4
+          unzip -q artifacts/qengine-godot4-fixture.zip -d artifacts/godot4-fixture
+          GODOT_BIN=/tmp/godot4/Godot_v4.4.1-stable_linux.x86_64
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --editor --path artifacts/godot4-fixture --quit 2>&1 | tee artifacts/godot4-import.log
+          if grep -E '^(ERROR|SCRIPT ERROR):' artifacts/godot4-import.log; then exit 1; fi
+          "$GODOT_BIN" --headless --path artifacts/godot4-fixture --quit-after 10 2>&1 | tee artifacts/godot4-runtime.log
+          if grep -E '^(ERROR|SCRIPT ERROR):' artifacts/godot4-runtime.log; then exit 1; fi
+
       - name: Run Lighthouse audit on root React app
         if: always() && steps.install-test-deps.outcome == 'success'
         run: |
