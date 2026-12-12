@@ -116,3 +116,18 @@
 5. Add an optional live Gemini smoke test using a repository secret, strict request quotas and a deterministic spend cap; current green E2E intentionally mocks generation.
 6. Finish feature parity review between the old static PWA and root React app. Only then retire the legacy apps/qengine-prompt-studio/ and update deployment. Keep source files until dependency/reference proof confirms removal is safe.
 7. Continue deferring Android/desktop builds; current acceptance covers web/PWA and Godot 4 Web project packaging only.
+
+
+## Security checkpoint — 2026-12-13 (head 0105254e)
+
+- Implemented baseline API limits: generate 8/10m, refine 12/10m, TTS 12/10m, module retrieval 30/10m per client IP; HTTP 429 includes Retry-After and RateLimit headers.
+- Implemented URL defense-in-depth: reject non-HTTP(S), credential-bearing URLs, local/internal hostnames, private/reserved IPv4 and non-global IPv6; DNS lookup must return only public addresses. TRUST_PROXY_HOPS defaults to 0 and must be configured only for known proxy hops.
+- Verified by E2E: private IPv4/IPv6/metadata URLs are rejected and the 13th refinement request is rate-limited.
+- Latest validation: Validate run 49030186818 passed; E2E run 49030186841 passed (38 legacy + 5 root tests), Godot 4.8 headless passed, Lighthouse 94/100/100/100 with LCP 2557 ms, TBT 0 ms, CLS 0.004.
+
+### Security limitations still blocking production
+1. In-memory rate limiting is per process only. Multi-instance deployment needs a shared limiter (for example Redis) or edge/WAF enforcement.
+2. Gemini URL-context fetch resolves the host independently after this server's DNS check. To fully close DNS-rebinding/TOCTOU risk, use a strict domain allowlist or controlled fetch proxy with DNS pinning; do not treat the current check as a complete SSRF boundary.
+3. The historical Firebase browser key remains in Git history. Owner must restrict/replace it, verify HTTP referrers/API scopes, and reconcile PR #6's overlapping Firebase changes before merging.
+4. Live Gemini generation is still not exercised in CI; current fixture is deterministic and does not consume API quota.
+5. Express backend hosting and production secret configuration must be validated before changing the GitHub Pages deployment.
