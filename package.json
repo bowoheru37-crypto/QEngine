@@ -1,0 +1,12 @@
+{
+  "name": "qengine-prompt-studio",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Browser end-to-end tests for QEngine Prompt Studio",
+  "scripts": {
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0"
+  }
+}
