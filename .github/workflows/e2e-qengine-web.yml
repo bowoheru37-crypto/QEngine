@@ -61,7 +61,7 @@ jobs:
       - name: Validate exported Godot 4 project headlessly
         if: steps.root-app-e2e.outcome == 'success'
         run: |
-          curl -fL --retry 3 --retry-delay 2 https://downloads.godotengine.org/?flavor=stable&platform=linux.64&slug=linux.x86_64.zip&version=4.8 -o /tmp/godot4.zip
+          curl -fL --retry 3 --retry-delay 2 'https://downloads.godotengine.org/?flavor=stable&platform=linux.64&slug=linux.x86_64.zip&version=4.8' -o /tmp/godot4.zip
           unzip -q /tmp/godot4.zip -d /tmp/godot4
           unzip -q artifacts/qengine-godot4-fixture.zip -d artifacts/godot4-fixture
           GODOT_BIN=/tmp/godot4/Godot_v4.8-stable_linux.x86_64
@@ -80,7 +80,7 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health >/dev/null && break; sleep 1; done
           CHROME_PATH="$(find ~/.cache/ms-playwright -type f -name chrome | head -n 1)" ./tests/node_modules/.bin/lighthouse http://127.0.0.1:3000 --chrome-flags="--headless --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path=./artifacts/lighthouse
       - name: Enforce Lighthouse and Web Vitals thresholds
-        if: steps.lighthouse-audit.outcome == 'success'
+        if: always() && steps.lighthouse-audit.outcome == 'success'
         run: |
           python - <<'PY'
           import json
