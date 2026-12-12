@@ -162,3 +162,16 @@ test("2.5D brief explains layered 2D versus 3D scene trade-off", async ({ page }
   await expect(page.locator("#output")).toContainText("Phaser + TypeScript (2D layered) atau Three.js/Babylon.js (3D scene)");
   await expect(page.locator("#output")).toContainText("geometri, lighting, dan kamera ruang 3D");
 });
+
+test("undecided dimension stays undecided and requests an evidence-based prototype", async ({ page }) => {
+  await page.getByLabel("Dimensi").selectOption("Belum diputuskan — rekomendasikan");
+  await expect(page.locator("#output")).toContainText("Belum dikunci");
+  await expect(page.locator("#output")).toContainText("Jangan mengasumsikan 2D atau 3D");
+});
+
+test("explicit engine preference cannot bypass authoritative multiplayer architecture", async ({ page }) => {
+  await page.getByLabel("Preferensi engine / teknologi").selectOption("Phaser + TypeScript");
+  await page.getByLabel("Pemain").selectOption("Online multiplayer");
+  await expect(page.locator("#output")).toContainText("Phaser + TypeScript + backend realtime authoritative");
+  await expect(page.locator("#output")).toContainText("server authoritative memvalidasi aksi");
+});
