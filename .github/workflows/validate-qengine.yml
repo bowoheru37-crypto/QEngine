@@ -93,7 +93,10 @@ jobs:
           assert 'href="/manifest.webmanifest"' in html
           assert "serviceWorker.register('/sw.js'" in Path("src/main.tsx").read_text(encoding="utf-8")
           assert "getRegistrations" not in html and "caches.delete" not in html
-          print(f"Validated root PWA manifest and {len(manifest['icons'])} icons.")
+          assert 'rel="preload"' in html and "fonts.googleapis.com/css2" in html
+          robots = (root / "robots.txt").read_text(encoding="utf-8")
+          assert "User-agent: *" in robots and "Disallow: /api/" in robots
+          print(f"Validated root PWA manifest, {len(manifest['icons'])} icons and robots policy.")
           PY
       - name: Build and typecheck root application
         run: bun run build
