@@ -78,7 +78,7 @@ The repository contains a Godot source snapshot, not a verified editor binary or
 - **Fast-start route:** use an official, checksum-verified Godot editor binary and matching export templates for the approved version. This minimizes setup time for game creation.
 - **Source-build route:** build the pinned repository source with SCons when a custom engine build or reproducible source-derived binary is required. Produce and test editor/runtime and Android templates from the same source commit.
 
-The current source identifies itself as Godot 4.8.0-rc. This is a release candidate and must not silently be treated as a stable production baseline. First decision gate: verify current upstream release status, then either pin this exact RC for experiments or deliberately migrate to a stable release and regenerate matching export templates. Never mix editor and template versions.
+The embedded QEngine source identifies itself as Godot 4.8.0-rc, but upstream Godot 4.8 stable was released on 2026-12-10. The official `4.8-stable` tag resolves to `6b1d9928daae3867beddb1110a99468b4b09cf34`; its `version.py` reports `status = stable`. The official `godot-4.8-stable.tar.xz` source asset publishes SHA-256 `c2686fa37cee39830d25424722d9d17a2c942e062efab5792cc0faeae43303d4`. Therefore, synchronize the embedded RC snapshot to this pinned stable source on a dedicated reviewed branch before production engine builds. Verify the checksum, source provenance, third-party files, licenses and local patch diff. Then build editor and Android templates from the same stable commit. Never mix editor and template versions.
 
 ### 5.2 Host build profiles
 
