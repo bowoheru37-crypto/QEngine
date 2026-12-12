@@ -1,0 +1,117 @@
+# QEngine Web Development Log
+
+This file is the persistent handoff record for future QEngine work. Update it after every meaningful repository change, test, deployment attempt, or decision. Read this file before starting a new development session to avoid repeating completed work.
+
+## Project focus and working rules
+
+- Active scope (2026-12-13): QEngine Prompt Studio web/PWA only.
+- Defer Godot native, Android, desktop, and engine compilation work unless the owner changes scope.
+- Primary repository: https://github.com/bowoheru37-crypto/QEngine
+- Active application: `apps/qengine-prompt-studio/`
+- Default branch: `main`
+- Prefer the GitHub connector for repository inspection and changes; use the connected browser for real UI verification when available.
+- Never report tests, browser checks, Pages publication, or deployment as successful unless the corresponding run or live site has been verified.
+- After each work session, append date, scope, files/commits changed, exact checks and results, blockers, and next actions here.
+
+## Product summary
+
+QEngine Prompt Studio is a static Indonesian-language, mobile-first prompt generator/PWA. It creates engineering briefs for mobile, tablet, foldable, web/PWA, and Godot targets. Prompt generation runs in the browser. The app supports editable project fields, live preview, local draft persistence, clipboard copy, TXT download, theme toggle, install prompt handling, and a service-worker app shell.
+
+## Repository history and verified milestones
+
+### Earlier repository work (from the project handoff)
+
+- PR #1, titled "File terapan ke repository main", was squash-merged into `main`; merge commit: `bd1a4af7ddb43d11b7d4b520534a7ee14c008531`.
+- Godot source extraction workflow was added; recorded successful Actions run: `48999766735`. This is historical only; Godot is out of current scope.
+- Web/source validation workflow was added; recorded successful run: `48999912483`, with both Prompt Studio static checks and Godot source Python syntax job passing at that time. Godot job is not a current web acceptance criterion.
+- Later web hardening and Pages deployment workflow changes were recorded at commit `78dae95a47affbbc01c021e71e1df1fd92f94f05` (see current audit below).
+
+### Current audit — 2026-12-13
+
+Repository files inspected through GitHub connector on `main`:
+
+- `README.md`
+- `apps/qengine-prompt-studio/index.html`
+- `apps/qengine-prompt-studio/app.js`
+- `apps/qengine-prompt-studio/styles.css`
+- `apps/qengine-prompt-studio/sw.js`
+- `apps/qengine-prompt-studio/manifest.webmanifest`
+- `.github/workflows/validate-qengine.yml`
+- `.github/workflows/deploy-qengine-web.yml`
+
+Findings:
+
+- Current app is a no-build static site; no server/API is required for prompt generation.
+- Existing JS handles defaults, live prompt generation, localStorage exceptions, copy fallback, TXT export, theme persistence, install prompt, and service-worker registration.
+- Existing service worker precaches the app shell, deletes old caches on activation, claims clients, uses network-first navigation with cached index fallback, and avoids cross-origin requests.
+- Existing CSS includes responsive breakpoints, visible focus styling, reduced-motion handling, and narrow-screen refinements.
+- Manifest currently declares one SVG icon. Add and validate conventional 192x192 and 512x512 PNG icons (and maskable variants where appropriate) before claiming broad installability.
+- Static validation checks syntax, manifest, icon/local references, CSS font-import policy, and service-worker offline policy.
+- The deployment workflow calls `actions/configure-pages@v5` with `enablement: true`, then uploads `apps/qengine-prompt-studio` and deploys Pages.
+- Pages deployment attempt run `49000272336` failed at "Configure GitHub Pages"; job log explicitly reports: `Create Pages site failed. Error: Resource not accessible by integration`. The upload and deploy steps were skipped. This is a GitHub permission/site-enablement blocker, not a passing deployment.
+- Earlier reported web validation on commit `78dae95a47affbbc01c021e71e1df1fd92f94f05` passed. Re-run validation after future changes.
+- No real browser E2E test, Lighthouse run, assistive technology test, or live Pages URL has been verified in this session.
+- No open PR was found in the previous repository check; PR #1 is already merged. Continue to check current PR status before opening/merging new PRs.
+
+## Research baseline
+
+Use official primary references as the default implementation standard; re-check them when beginning related work.
+
+- MDN PWA best practices: https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Best_practices
+- MDN PWA caching: https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Caching
+- web.dev PWA getting started: https://web.dev/learn/pwa/getting-started
+- web.dev caching: https://web.dev/learn/pwa/caching
+- W3C WCAG 2.2: https://www.w3.org/TR/WCAG22/
+- W3C WCAG 2.2 quick reference: https://www.w3.org/WAI/WCAG22/quickref/
+- web.dev Core Web Vitals thresholds: https://web.dev/articles/defining-core-web-vitals-thresholds
+- Core Web Vitals "good" targets at the 75th percentile: LCP <= 2.5s, INP <= 200ms, CLS <= 0.1.
+
+Apply these standards pragmatically:
+- Responsive/reflow at 320 CSS px and 200% zoom; keyboard access and visible focus; semantic labels and live status; contrast; touch target minimums per WCAG 2.2 AA.
+- PWA installability: valid manifest, suitable icon sizes, HTTPS, service worker, sensible start URL/scope, install experience.
+- Offline behavior: precache only essential same-origin app-shell assets; explicit versioning and stale-cache cleanup; avoid caching non-GET, cross-origin, or sensitive responses; provide meaningful offline fallback.
+- Performance: measure rather than guess; aim for Core Web Vitals good thresholds (LCP <=2.5s, INP <=200ms, CLS <=0.1 at p75).
+
+## Known blockers / risks
+
+1. **GitHub Pages enablement:** Actions token could not create the Pages site. Repository owner/admin may need to enable Pages and select "GitHub Actions" in Settings → Pages, or grant the necessary workflow permissions. Re-run deployment after enablement and verify the actual published URL.
+2. **Install icon coverage:** manifest currently uses SVG only; add conventional PNG icons for wider install support.
+3. **Testing gap:** static CI is not a substitute for browser testing on Android Chrome and desktop browsers. Add automated browser smoke/E2E checks and manually verify touch, keyboard, offline, install, copy, download, theme, and storage.
+4. **Accessibility/performance evidence:** run Lighthouse or equivalent and record scores/field data; do not infer compliance from CSS alone.
+5. **Privacy:** drafts are stored in browser localStorage. Explain local-only behavior and handle quota/unavailable storage gracefully.
+
+## Prioritized next steps
+
+1. Resolve GitHub Pages enablement with repository owner/admin; re-run `Deploy QEngine Prompt Studio`; confirm the actual site URL and HTTP response.
+2. Add 192x192 and 512x512 PNG PWA icons, update manifest, and validate icon files and maskable purpose.
+3. Add browser-based smoke/E2E tests (prefer Playwright in GitHub Actions) for generation, checkbox/select changes, reset, copy fallback, TXT export, theme persistence, local draft restore, and offline navigation.
+4. Verify on narrow viewport (320/360 CSS px), Android Chrome, and desktop browser; test keyboard navigation and zoom/reflow.
+5. Run Lighthouse and capture performance/accessibility/PWA results; optimize only based on findings.
+6. Review PWA cache strategy, update UX, and offline messaging; ensure updates do not leave users on stale assets.
+7. Keep README and this log synchronized with actual behavior and verified deployment state.
+
+## Session entry template
+
+```md
+### YYYY-MM-DD — short task title
+
+- Scope:
+- Files changed:
+- Commit / PR:
+- Tests run and exact result:
+- Browser/device verification:
+- Deployment status / URL:
+- Blockers:
+- Next action:
+```
+
+## 2026-12-13 — Repository handoff and web quality audit
+
+- Scope: establish durable project history and research baseline; inspect current web project and CI/deployment status.
+- Files changed: `docs/DEVELOPMENT_LOG.md` (this file).
+- Repository inspection: completed for the files listed in "Current audit".
+- Tests run in this session: no new tests; historical static validation result noted above. Deployment failure logs inspected.
+- Browser/device verification: not performed.
+- Deployment status: blocked at GitHub Pages site creation due integration permissions; no verified live URL.
+- Blockers: Pages site enablement/permission, icon coverage, browser E2E and Lighthouse evidence.
+- Next action: resolve Pages configuration, then add PNG icons and automated browser smoke tests.
