@@ -84,6 +84,12 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
         'GEMINI_API_KEY belum terpasang di Settings > Secrets. Tambahkan key Gemini untuk menjalankan generator game.',
     };
   }
+  if (msg === 'GENERATED_GODOT_INVALID') {
+    return {
+      status: 502,
+      message: 'Output proyek Godot 4 belum memenuhi kontrak 3D (scene, shader, atau 16 modul). Silakan coba generate ulang.',
+    };
+  }
   if (msg === 'GENERATED_HTML_INVALID') {
     return {
       status: 502,
@@ -492,6 +498,27 @@ package/name="${safeTitle}"
   const htmlGame = sanitizeHtmlGame(parsed.htmlGame);
   const title = (parsed.title || 'QEngine Game').slice(0, 120);
   const resolvedDim: '2D' | '3D' = parsed.dimension === '3D' || dimension === '3D' ? '3D' : '2D';
+
+  if (resolvedDim === '3D') {
+    const scene = parsed.godotMainScene || '';
+    const shader = parsed.godotShader || '';
+    const assetsScript = parsed.godotAssetsScript || '';
+    const uniqueModules = [...new Set(matchedFiles)];
+    const hasSceneNode = (type: string) => new RegExp('type="' + type + '"').test(scene);
+    const validModules = uniqueModules.length === 16
+      && uniqueModules.every((file) => file.startsWith('engine/godot/') && !file.includes('..'));
+    if (
+      !scene.includes('extends Node3D') && !scene.includes('type="Node3D"')
+      || !hasSceneNode('Camera3D')
+      || !hasSceneNode('WorldEnvironment')
+      || !hasSceneNode('DirectionalLight3D')
+      || !assetsScript.trim()
+      || !shader.includes('shader_type spatial')
+      || !validModules
+    ) {
+      throw new Error('GENERATED_GODOT_INVALID');
+    }
+  }
 
   onProgress?.({
     id: 'generating',
