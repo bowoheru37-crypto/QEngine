@@ -1,6 +1,6 @@
 # QEngine
 
-QEngine is a mobile-first web workspace for creating structured engineering prompts. The active web application is **QEngine Prompt Studio**, a static Progressive Web App (PWA) that runs locally in the browser.
+QEngine is a local-first **Web Game Architect & Prompt Studio**: a static Progressive Web App (PWA) for designing and planning browser-playable 2D/3D games.
 
 ## Live web application
 
@@ -16,11 +16,14 @@ QEngine is a mobile-first web workspace for creating structured engineering prom
 
 ## Features
 
-- Live engineering-prompt generation for mobile, tablet, foldable, PWA, and Godot targets.
+- Game brief for genre, dimension, camera, core loop, controls, players, browser targets, performance and network/save requirements.
+- Requirement-driven recommendations for Canvas, Phaser, Three.js, Babylon.js, DOM and Godot Web.
+- Structured Game Architect prompt with design, architecture, milestones, role-specific workflows, QA, optimization, release and handoff.
 - Repository-aware prompt workflow with optional repository URL/context, evidence-based capability inventory, compatibility assessment, implementation/verification gates, and durable handoff instructions.
-- Editable project brief, platform and quality selections.
+- Repository-aware workflow that requires evidence and explicitly states the limits of the static PWA.
 - Automatic local draft persistence (browser storage).
 - Copy generated prompt and export it as a .txt file.
+- Conditional Godot Web export pathway: source/editor/template readiness, GDScript, WebAssembly/WebGL2, threading/COOP-COEP, MIME and browser validation.
 - Light/dark theme.
 - Responsive layout for narrow phone screens through desktop.
 - Offline app shell after the first successful load.
@@ -41,10 +44,14 @@ All prompt generation and form handling happen in the browser. Form contents are
 ## Repository layout
 
 - `apps/qengine-prompt-studio/` — active web/PWA project.
-- `engine/godot/` — imported Godot Engine source snapshot (not part of the current web deployment).
+- `engine/godot/` — Godot Engine source snapshot; usable as a source reference for a reviewed Web export workflow, but not itself a prebuilt editor or export template.
 - `Compressedfile.zip` — original supplied source archive.
 - `SOURCE_ARCHIVES.md` — archive provenance and import status.
 - `THIRD_PARTY_NOTICES.md` — third-party licensing notes.
+
+## Product direction and scope
+
+Active scope is browser games and the QEngine website/PWA. Godot Web is supported as an engine choice when justified. Native Android/iOS, APK/AAB, and native build pipelines are deferred. See [Web Game Architect roadmap](docs/WEB_GAME_PROMPT_STUDIO.md).
 
 ## Licensing
 
