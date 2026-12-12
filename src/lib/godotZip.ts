@@ -9,11 +9,14 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
   if (game.godotAssetsScript) {
     zip.file('scripts/assets.gd', game.godotAssetsScript);
   }
+  if (game.godotShader) {
+    zip.file('shaders/mobile_fx.gdshader', game.godotShader);
+  }
   zip.file('export_presets.cfg', game.godotExportPreset);
   zip.file(
     'README_QENGINE.txt',
     [
-      `QEngine Godot 4 Project Package`,
+      `QEngine Godot 4 Project Package (${game.dimension || '2D/3D'})`,
       `Title: ${game.title}`,
       `Genre: ${game.genre}`,
       ``,

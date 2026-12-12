@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bukti End-to-End 3D Workflow — QEngine</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #090d18;
+      color: #edf3ff;
+      padding: 16px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 780px; margin: 0 auto; display: grid; gap: 20px; }
+    h1 { font-size: 1.25rem; margin: 0; color: #a4f36c; }
+    .meta {
+      background: #0e1625;
+      border: 1px solid #1e293b;
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 0.875rem;
+    }
+    .meta ul { margin: 8px 0 0; padding-left: 18px; }
+    .card {
+      background: #0e1625;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+    }
+    .card h2 { font-size: 1rem; margin: 0; color: #f8fafc; }
+    .card p { font-size: 0.85rem; margin: 0; color: #94a3b8; }
+    video {
+      width: 100%;
+      max-height: 75vh;
+      border-radius: 12px;
+      background: #000;
+      border: 1px solid #334155;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    img {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      display: block;
+    }
+    a.back {
+      display: inline-block;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #a4f36c;
+      color: #09121e;
+      font-weight: 700;
+      text-decoration: none;
+      width: fit-content;
+      font-size: 0.875rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="/">← Kembali ke QEngine Studio</a>
+    <h1>Bukti Pengujian End-to-End 3D (Viewport Portret 360×740)</h1>
+
+    <div class="meta">
+      <strong>Hasil Uji Live — Nebula Vanguard 3D:</strong>
+      <ul>
+        <li>Viewport uji: <strong>360×740</strong> (Portret Android itel A70)</li>
+        <li>Dimensi &amp; Genre: <strong>3D</strong> — 3D Space Combat</li>
+        <li>Bundel Godot 4.x: <code>Node3D</code>, <code>Camera3D</code>, <code>WorldEnvironment</code>, <code>DirectionalLight3D</code>, <code>shaders/mobile_fx.gdshader</code>, <code>project.godot</code> (<code>gl_compatibility</code>, <code>msaa_3d=0</code>), serta <strong>16 modul <code>engine/godot/</code></strong></li>
+        <li>Gameplay interaktif: Auto-laser + gestur sentuh/drag + tombol <code>SHIELD SPACE</code>; skor naik langsung (<code>0 → 271 → 646+</code>) dengan <strong>0 error</strong> konsol &amp; runtime.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Video Lengkap Proses Workflow (00:00 – 02:29)</h2>
+      <p>Menampilkan alur utuh dari pengisian 1 prompt, layar loading 3 tahap, layar mulai game 3D, gameplay aktif dengan perisai &amp; skor real-time, hingga menu ekspor Godot 4 (.zip) &amp; HTML5.</p>
+      <video controls playsinline preload="metadata" src="./workflow_3d_portrait.webm"></video>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Layar Prompt (360×740)</h2>
+        <p>Satu kotak prompt minimalis tanpa elemen bertumpuk.</p>
+        <img src="./screen_1b_prompt_filled.png" alt="Layar Prompt 3D" />
+      </div>
+
+      <div class="card">
+        <h2>2. Proses Loading 3 Tahap</h2>
+        <p>Indeksasi modul Godot 3D, perangkaian aset/shader, dan penyiapan gameplay di balik layar.</p>
+        <img src="./screen_2_loading.png" alt="Layar Loading" />
+      </div>
+
+      <div class="card">
+        <h2>3. Layar Mulai Game 3D</h2>
+        <p>Nebula Vanguard 3D siap dijalankan langsung di iframe sandbox.</p>
+        <img src="./screen_3_start_3d.png" alt="Layar Mulai Game 3D" />
+      </div>
+
+      <div class="card">
+        <h2>4. Gameplay 3D Aktif</h2>
+        <p>Pesawat &amp; asteroid 3D shaded, laser, tombol SHIELD SPACE, dan skor meningkat real-time.</p>
+        <img src="./screen_4_gameplay_3d.png" alt="Gameplay 3D Aktif" />
+      </div>
+
+      <div class="card">
+        <h2>5. Menu Ekspor Godot 4 &amp; HTML5</h2>
+        <p>Opsi Unduh Proyek Godot 4 (.zip), HTML5 (.html), Suara Intro TTS, dan Cloud Save.</p>
+        <img src="./screen_5_godot_menu.png" alt="Menu Ekspor Godot 4" />
+      </div>
+    </div>
+  </div>
+</body>
+</html>

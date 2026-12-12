@@ -174,16 +174,25 @@ async function runGameGenerationPipeline(
     id: 'indexing',
     status: 'active',
     label: `Mengindeks ${stats.totalFiles} file engine/godot/ dengan Gemini Embeddings`,
-    detail: 'Mencari modul core/math, core/input, drivers/gles3, dan editor/export yang cocok...',
+    detail: 'Memetakan drivers/gles3, core/math (Transform3D/Quaternion), input, audio, animation, dan export...',
   });
 
-  const { subsystems, method: embeddingMethod } = await matchGodotSubsystems(input.prompt, ai, 3);
-  const matchedFiles = subsystems.flatMap((s) => s.files.slice(0, 2)).slice(0, 8);
+  const { subsystems, method: embeddingMethod, dimension } = await matchGodotSubsystems(input.prompt, ai, 6);
+  const matchedFiles = Array.from(new Set(subsystems.flatMap((s) => s.files.slice(0, 3)))).slice(0, 16);
+
+  const sourceExcerpts = matchedFiles
+    .slice(0, 3)
+    .map((f) => {
+      const snip = readGodotSourceSnippet(f);
+      return snip ? `// ${snip.path}\n${snip.content.slice(0, 700)}` : '';
+    })
+    .filter(Boolean)
+    .join('\n\n');
 
   onProgress?.({
     id: 'indexing',
     status: 'done',
-    label: `Subsistem engine/godot/ dipetakan (${embeddingMethod})`,
+    label: `Ekosistem ${dimension} engine/godot/ dipetakan (${matchedFiles.length} modul, ${embeddingMethod})`,
     detail: subsystems.map((s) => s.name).join(' · '),
     files: matchedFiles,
   });
@@ -276,9 +285,9 @@ async function runGameGenerationPipeline(
   onProgress?.({
     id: 'generating',
     status: 'active',
-    label: 'Membangun aset prosedural, webgame HTML5, dan paket Godot 4 (gemini-4-hydrogen)',
+    label: `Merakit game ${dimension} profesional, shader, dan paket Godot 4`,
     detail:
-      'Merakit sprite vektor, Web Audio SFX, loop 60fps hemat RAM (itel A70 / entry-level Android), serta project.godot + scenes/main.tscn + scripts/main.gd + scripts/assets.gd...',
+      'Mengoptimalkan loop 60fps untuk HP entry-level (itel A70), sprite/mesh prosedural, Web Audio SFX, scenes/main.tscn, scripts/main.gd, scripts/assets.gd, dan shaders/mobile_fx.gdshader...',
   });
 
   const godotContextBlock = subsystems
@@ -288,40 +297,51 @@ async function runGameGenerationPipeline(
     )
     .join('\n');
 
-  const systemInstruction = `You are QEngine Principal Game Architect & Godot 4 Systems Engineer. From a single prompt, you generate BOTH:
-1. A complete, immediately playable, ultra-responsive HTML5 Canvas 2D/WebGL web game (htmlGame) tuned specifically for low-entry Android smartphones (like itel A70, 720p HD+, Unisoc/Mali class GPUs) AND desktop browsers.
-2. A matching, complete Godot 4.x project bundle (project.godot, scenes/main.tscn, scripts/main.gd, scripts/assets.gd, export_presets.cfg) grounded in the local engine/godot/ subsystem snapshot.
+  const dimensionRules =
+    dimension === '3D'
+      ? `3D RENDERING & GODOT 4 ARCHITECTURE (CRITICAL FOR 3D QUALITY):
+- DETECTED DIMENSION: 3D! Both htmlGame AND Godot 4 files MUST be genuine real-time 3D!
+- In htmlGame: Implement a fast, zero-dependency 3D software-accelerated engine on Canvas (true 3D world space Vec3, Transform3D/Basis camera rotation + banking, perspective projection with near-plane Z-clipping, backface culling, painter's depth sorting, directional light dot-product face shading + specular rim highlights, exponential horizon distance fog, sky/starfield dome, 3D wireframe/solid ground grid, multi-faceted 3D ships/cars/pillars/targets/bosses, 3D pooled particle bursts, camera FOV kick & hit-stop shake). NEVER fake 3D with flat 2D boxes — every entity must rotate/translate in true 3D (x, y, z) relative to a dynamic 3D camera!
+- In godotMainScene: Valid [gd_scene load_steps=6 format=3] with Node3D root, WorldEnvironment (ProceduralSkyMaterial + exponential fog), DirectionalLight3D, Camera3D (FOV 70), CharacterBody3D/Node3D player & enemies, and CanvasLayer mobile touch HUD.
+- In godotMainScript: Complete GDScript 4.x extending Node3D using Transform3D, Basis.looking_at(), Quaternion.slerp(), AABB collision checks, RandomNumberGenerator seeded PCG, Engine.max_fps = 60, pooled 3D node arrays, and InputEventScreenTouch/Drag virtual joystick + action buttons.
+- In godotAssetsScript: GDScript 4.x factory (extends Node) building procedural ArrayMesh / BoxMesh / PrismMesh / CylinderMesh, StandardMaterial3D PBR materials (albedo, metallic, roughness, emission), ShaderMaterial loading res://shaders/mobile_fx.gdshader, and AudioStreamRandomizer SFX pitch variance.
+- In godotShader: Valid Godot 4 spatial shader (shader_type spatial; render_mode diffuse_lambert, specular_schlick_ggx;) with fresnel rim glow, pulse emission uniform, and distance fog blend tuned for gl_compatibility.`
+      : `2D RENDERING & GODOT 4 ARCHITECTURE:
+- DETECTED DIMENSION: 2D!
+- In htmlGame: Rich multi-layered procedural Canvas 2D visuals, parallax layers, crisp silhouettes, hit-flash, screen shake, floating score popups, and pooled particles.
+- In godotMainScene: Valid [gd_scene load_steps=2 format=3] with Node2D root, Camera2D, and CanvasLayer touch HUD referencing scripts/main.gd.
+- In godotMainScript: Complete GDScript 4.x using Engine.max_fps = 60, Vector2/AABB/AStarGrid2D, RandomNumberGenerator, object pooling, and Input/touch handling.
+- In godotAssetsScript: GDScript 4.x procedural palette, CanvasItem polygon drawing helpers, and AudioStreamRandomizer SFX helpers.
+- In godotShader: Valid Godot 4 canvas_item shader (shader_type canvas_item;) providing crisp neon rim / hit-flash uniform effect for gl_compatibility.`;
 
-STRICT RULES FOR htmlGame (LOW-ENTRY MOBILE OPTIMIZED):
+  const systemInstruction = `You are QEngine Principal Game Architect & Godot 4 Systems Engineer. From a single prompt, you engineer a cohesive, top-studio-quality playable HTML5 web game AND a complete, idiomatic Godot 4.x project bundle deeply grounded in the workspace's local engine/godot/ source tree.
+
+${dimensionRules}
+
+STRICT RULES FOR htmlGame (LOW-ENTRY MOBILE PORTRAIT OPTIMIZED — e.g. itel A70 360x740):
 - Output a complete standalone <!doctype html><html>...</html> document with inline <style> and <script>.
 - ZERO external URLs, zero CDN imports, zero window.alert/confirm/prompt.
 - SANDBOX STORAGE SAFETY: The game runs inside a sandboxed iframe. NEVER access localStorage or sessionStorage directly without try/catch (store bestScore in an in-memory JS variable or wrap storage reads/writes in try/catch).
-- RELIABLE START & CONTROLS: The Start button (and Play Again / Pause / Mute) must be inside an overlay with z-index >= 30 and pointer-events: auto, and bind a clean click handler that wraps initAudio() in try/catch and immediately hides the overlay and enters PLAYING state. Ensure spawn positions, checkpoints/laps, and hazard distances start cleanly with ZERO instant lap-skip or instant-death bugs.
+- RELIABLE START & CONTROLS: The Start button (and Play Again / Pause / Mute) must sit inside a crisp overlay (z-index >= 30, pointer-events: auto), bind a clean click handler wrapping initAudio() in try/catch, immediately hide the overlay, and enter PLAYING state. Ensure initial spawns, checkpoints, and hazards have safe clearance with ZERO instant-death or instant-win bugs.
 - Clean GameState machine: TITLE_MENU -> PLAYING -> PAUSED -> GAME_OVER.
-- Cap devicePixelRatio at 1.5 (const dpr = Math.min(window.devicePixelRatio || 1, 1.5)) to guarantee smooth 60fps fill-rate on entry-level Android GPUs.
-- Use fixed/clamped delta-time loop (dt = Math.min((now - last) / 1000, 0.05)) and pre-allocated/bounded particle arrays (max 60 particles, avoid per-frame DOM updates or GC spikes).
-- Craft rich procedural visual assets directly in Canvas (multi-layered ship/character/tile silhouettes, crisp outlines, high-contrast colors, subtle flash/shake feedback, floating score popups) — no external PNGs needed.
-- Synthesize crisp Web Audio API sound effects (unlocked safely inside try/catch on first tap/click/key) with a visible Mute button (>= 40px touch target).
-- Support BOTH Desktop (WASD / Arrow keys / Space / Mouse) AND Mobile Touchscreens: responsive on-screen touch buttons or virtual thumb pad with min-width/min-height 48px, touch-action: none, pointerdown/pointerup/pointercancel handlers, usable down to 320px portrait width with zero horizontal overflow.
+- Cap devicePixelRatio at 1.5 (const dpr = Math.min(window.devicePixelRatio || 1, 1.5)) for smooth 60fps fill-rate on entry-level Android GPUs.
+- Fixed/clamped delta-time loop (dt = Math.min((now - last) / 1000, 0.05)) and pre-allocated/bounded particle arrays (max 60 particles, zero per-frame DOM churn).
+- Synthesize multi-layered Web Audio API sound effects (unlocked safely inside try/catch on first tap/click/key) with a visible Mute toggle (>= 44px touch target).
+- Ergonomic Portrait Mobile Controls + Desktop Controls: Support BOTH Desktop (WASD / Arrow keys / Space / Mouse) AND Mobile Touchscreens (responsive drag-to-steer / virtual thumb pad + large >=52px action buttons with touch-action: none and pointerdown/pointerup/pointercancel handlers, zero horizontal overflow down to 320px).
 - Always post score updates to the parent studio via:
   try { window.parent.postMessage({ type: 'qengine-score', score: Math.floor(score) }, '*'); } catch (e) {}
-- Game Over screen must offer an instant "Play Again" button that resets all state cleanly without page reload.
-
-STRICT RULES FOR GODOT 4 FILES:
-- godotProject: valid Godot 4.x INI format with config_version=5, run/main_scene="res://scenes/main.tscn", rendering/renderer/rendering_method="gl_compatibility", rendering/renderer/rendering_method.mobile="gl_compatibility", display/window/stretch/mode="canvas_items", and rendering/anti_aliasing/quality/msaa_2d=0 for low-entry mobile speed.
-- godotMainScene: valid [gd_scene load_steps=2 format=3] with Node2D/Node3D root and attached script ExtResource("1_main").
-- godotMainScript: complete, idiomatic GDScript 4.x using Engine.max_fps = 60, object pooling / bounded arrays, Input.get_axis/get_vector, touch/mouse input, and matching gameplay mechanics.
-- godotAssetsScript: GDScript 4.x helper (extends Node) defining procedural palette constants, CanvasItem vector/polygon drawing helpers, and AudioStream pitch variation helpers.
-- godotExportPreset: valid export_presets.cfg targeting single-threaded Web (HTML5) and Android with VRAM mobile texture compression.`;
+- Game Over screen must display final score/stats and offer an instant "Play Again" button.`;
 
   const generationPrompt = [
-    'Create a complete playable game & asset bundle from this single prompt:',
+    `Create a pro-grade ${dimension} playable game, procedural asset factory, shader, and Godot 4 project bundle from this single prompt:`,
     `USER PROMPT: ${input.prompt}`,
     `TARGET PLATFORM: ${input.targetPlatform}`,
     `VISUAL DIRECTION: ${input.visualStyle}`,
+    `DIMENSION: ${dimension}`,
     '',
     `MATCHED LOCAL engine/godot/ SUBSYSTEMS (indexed via ${embeddingMethod}):`,
     godotContextBlock,
+    sourceExcerpts ? `\nVERIFIED engine/godot/ SOURCE EXCERPTS:\n${sourceExcerpts}` : '',
     researchNotes ? `\nWEB RESEARCH GROUNDING NOTES:\n${researchNotes}` : '',
   ]
     .filter(Boolean)
@@ -355,6 +375,8 @@ pointing/emulate_mouse_from_touch=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 anti_aliasing/quality/msaa_2d=0
+anti_aliasing/quality/msaa_3d=0
+environment/defaults/default_clear_color=Color(0.035, 0.051, 0.094, 1)
 textures/vram_compression/import_etc2_astc=true
 `;
   }
@@ -420,7 +442,7 @@ package/name="${safeTitle}"
             onProgress?.({
               id: 'generating',
               status: 'active',
-              label: `Merakit aset & kode game (${Math.round(acc.length / 1024)} KB)...`,
+              label: `Merakit aset ${dimension} & kode Godot 4 (${Math.round(acc.length / 1024)} KB)...`,
             });
           }
         }
@@ -430,7 +452,7 @@ package/name="${safeTitle}"
 
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<string>((_, reject) => {
-      timeoutHandle = setTimeout(() => reject(new Error('DEADLINE_EXCEEDED')), 65000);
+      timeoutHandle = setTimeout(() => reject(new Error('DEADLINE_EXCEEDED')), 75000);
     });
 
     try {
@@ -453,6 +475,7 @@ package/name="${safeTitle}"
 
   const parsed = JSON.parse(rawText) as {
     title: string;
+    dimension?: string;
     genre: string;
     summary: string;
     controls: string[];
@@ -462,23 +485,26 @@ package/name="${safeTitle}"
     godotMainScene: string;
     godotMainScript: string;
     godotAssetsScript: string;
+    godotShader?: string;
     engineeringPrompt: string;
   };
 
   const htmlGame = sanitizeHtmlGame(parsed.htmlGame);
   const title = (parsed.title || 'QEngine Game').slice(0, 120);
+  const resolvedDim: '2D' | '3D' = parsed.dimension === '3D' || dimension === '3D' ? '3D' : '2D';
 
   onProgress?.({
     id: 'generating',
     status: 'done',
-    label: `Game "${title.slice(0, 60)}" selesai dibangun`,
-    detail: `${(parsed.assetManifest || []).slice(0, 3).join(' · ') || 'Aset prosedural & skrip Godot 4 siap'}`,
+    label: `Game ${resolvedDim} "${title.slice(0, 56)}" selesai dibangun`,
+    detail: `${(parsed.assetManifest || []).slice(0, 3).join(' · ') || 'Aset prosedural, shader & skrip Godot 4 siap'}`,
   });
 
   return {
     game: {
       title,
-      genre: (parsed.genre || 'Arcade').slice(0, 60),
+      dimension: resolvedDim,
+      genre: (parsed.genre || (resolvedDim === '3D' ? '3D Arcade' : 'Arcade')).slice(0, 60),
       summary: (parsed.summary || '').slice(0, 1000),
       controls: Array.isArray(parsed.controls) ? parsed.controls.slice(0, 8) : [],
       announcerLine: (parsed.announcerLine || '').slice(0, 400),
@@ -488,9 +514,10 @@ package/name="${safeTitle}"
       godotMainScene: parsed.godotMainScene,
       godotMainScript: parsed.godotMainScript,
       godotAssetsScript: parsed.godotAssetsScript || '',
+      godotShader: parsed.godotShader || '',
       godotExportPreset: buildGodotExportPresets(title),
       engineeringPrompt: parsed.engineeringPrompt,
-      godotModules: matchedFiles.slice(0, 12),
+      godotModules: matchedFiles.slice(0, 16),
     },
     godotSubsystems: subsystems,
     embeddingMethod,

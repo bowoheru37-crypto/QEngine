@@ -27,107 +27,161 @@ const GODOT_ROOT = path.resolve(process.cwd(), 'engine', 'godot');
 
 const SUBSYSTEM_TEMPLATES: Omit<GodotSubsystem, 'files' | 'symbols'>[] = [
   {
-    id: 'canvas-2d-input',
-    name: '2D Canvas Rasterizer & Input Pipeline',
-    category: '2D / Arcade / Platformer',
+    id: 'scene-3d-rasterizer',
+    name: '3D GLES3 Scene Rasterizer, Lighting, Fog & Mesh Storage',
+    category: '3D / Rendering / PBR / Lighting',
     summary:
-      'Godot 4 2D rendering pipeline with GLES3 canvas rasterizer, vector/rect math, and unified keyboard/mouse/touch input event dispatch.',
+      'Godot 4 GLES3 3D scene rasterizer with mesh/light/material storage, exponential distance fog, GI probes, and mobile-friendly single-pass shading.',
     godotApiHints: [
-      'CharacterBody2D / Area2D movement with Vector2.normalized()',
-      'Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")',
-      'CanvasItem._draw() & GpuParticles2D compatibility shaders',
-    ],
-  },
-  {
-    id: 'gles3-shaders-fx',
-    name: 'GLES3 Compatibility Shaders & VFX',
-    category: 'Shaders / Particles / Lighting',
-    summary:
-      'Godot 4 Web/Mobile Compatibility GLES3 shader suite including canvas SDF, glow bloom, blur, tonemapping, and GPU particle copy/update shaders.',
-    godotApiHints: [
-      'ProjectSettings rendering/renderer/rendering_method="gl_compatibility"',
-      'WorldEnvironment Glow + CanvasMaterial shader_type canvas_item',
-      'GPUParticles2D / CPUParticles2D burst emitters',
+      'Node3D + Camera3D (FOV 65-75, near=0.1, far=220) + DirectionalLight3D',
+      'WorldEnvironment + ProceduralSkyMaterial + Fog (exponential distance fog)',
+      'StandardMaterial3D with vertex_color_use_as_albedo & emission accents',
     ],
   },
   {
     id: 'spatial-3d-math',
-    name: '3D Spatial Transform, Quaternion & Scene Shaders',
-    category: '3D / Racing / First-Person',
+    name: '3D Spatial Transform, Quaternion, Basis & Geometry3D',
+    category: '3D / Math / Physics / Collision',
     summary:
-      'Godot 4 3D math primitives (Vector3, Quaternion, Basis, Transform3D, AABB) paired with GLES3 scene, sky, and area light shaders.',
+      'Godot 4 3D spatial math primitives: Transform3D, Basis orthonormalization, Quaternion slerp, AABB bounds collision, Geometry3D, and Delaunay3D.',
     godotApiHints: [
-      'Node3D / CharacterBody3D with Transform3D.basis',
-      'Camera3D + DirectionalLight3D + ProceduralSkyMaterial',
-      'WebGL2 / GLES3 compatible StandardMaterial3D',
+      'Transform3D / Basis.looking_at() & Quaternion.slerp() smooth camera/ship banking',
+      'AABB.intersects() & Geometry3D segment/sphere collision checks',
+      'CharacterBody3D.move_and_slide() with Delta-Time velocity damping',
+    ],
+  },
+  {
+    id: 'gles3-shaders-fx',
+    name: 'GLES3 Compatibility Shaders, Sky, Glow & Tonemapping',
+    category: 'Shaders / PostFX / Sky / Tonemap',
+    summary:
+      'Godot 4 Web/Mobile Compatibility GLES3 shader pipeline including scene.glsl, sky.glsl, area_lights_inc.glsl, tonemap_inc.glsl, glow.glsl, and post_effects.',
+    godotApiHints: [
+      'shader_type spatial; render_mode unshaded / diffuse_lambert, specular_schlick_ggx;',
+      'WorldEnvironment ACES / Reinhard tonemapping + subtle glow bloom',
+      'ProceduralSkyMaterial horizon/zenith gradient + sun disc shading',
+    ],
+  },
+  {
+    id: 'particles-animation',
+    name: 'GPU Particles, Skeleton & Animation State Machine',
+    category: 'VFX / Particles / Animation',
+    summary:
+      'Godot 4 GLES3 particles storage/shaders, skeleton transforms, and AnimationTree / BlendSpace / StateMachine transitions.',
+    godotApiHints: [
+      'GPUParticles3D / CPUParticles3D pooled emitters (max 48-60 active bursts)',
+      'AnimationPlayer + AnimationTree StateMachine smooth blend transitions',
+      'Tween.tween_property() for juicy UI popups, hit-flash, and camera FOV punch',
+    ],
+  },
+  {
+    id: 'canvas-2d-input',
+    name: '2D Canvas Rasterizer & Unified Touch/Keyboard Input',
+    category: '2D / HUD / Mobile Touch Input',
+    summary:
+      'Godot 4 2D rendering pipeline with GLES3 canvas rasterizer, vector/rect math, InputMap, and multi-touch InputEventScreenTouch/Drag handling.',
+    godotApiHints: [
+      'CanvasLayer HUD + InputEventScreenTouch / InputEventScreenDrag virtual thumbstick',
+      'Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") unified input',
+      'CanvasItem._draw() crisp HUD reticles, minimap, and floating damage/score text',
     ],
   },
   {
     id: 'ai-pathfinding-rng',
-    name: 'A* Pathfinding, Grid2D & Procedural RNG',
-    category: 'Strategy / Puzzle / Roguelike / Defense',
+    name: 'A* Pathfinding, Navigation Grids & Deterministic PCG RNG',
+    category: 'AI / Strategy / Procedural Worlds',
     summary:
-      'Deterministic PCG random number generation, AStar2D and AStarGrid2D pathfinding, Delaunay triangulation, and convex hull algorithms.',
+      'Deterministic PCG random number generation, AStar3D / AStarGrid2D pathfinding, and procedural geometry triangulation.',
     godotApiHints: [
-      'AStarGrid2D for tile-based enemy navigation and tower defense',
-      'RandomNumberGenerator with explicit seed for reproducible runs',
-      'Geometry2D / convex_hull for procedural arena generation',
+      'AStar3D / AStarGrid2D for wave routing, enemy steering, and obstacle avoidance',
+      'RandomNumberGenerator with seeded PCG for infinite tracks, asteroids, or dungeons',
+      'Geometry2D / Geometry3D spatial queries for spawn safety',
     ],
   },
   {
     id: 'audio-bus-mixer',
-    name: 'Audio Drivers & Stream Randomizer',
-    category: 'Audio / Feedback / Rhythm',
+    name: 'Audio Drivers, Buses & Stream Randomizer',
+    category: 'Audio / SFX / Feedback',
     summary:
-      'Cross-platform audio driver abstraction and AudioStreamRandomizer pitch/volume modulation for responsive game SFX and music buses.',
+      'Cross-platform audio driver abstraction, AudioServer bus routing, and AudioStreamRandomizer pitch/volume variance.',
     godotApiHints: [
-      'AudioStreamPlayer2D + AudioStreamRandomizer pitch variance',
-      'AudioServer bus layout (Master, SFX, Music)',
-      'Web Audio unlock on first pointer/key gesture',
+      'AudioStreamPlayer3D / AudioStreamPlayer + AudioStreamRandomizer pitch variance',
+      'AudioServer bus layout (Master, SFX, Music) with instant mute toggle',
+      'Web Audio API multi-oscillator synth unlocked safely on first pointer/key gesture',
+    ],
+  },
+  {
+    id: 'core-object-signals',
+    name: 'Core Object Model, ClassDB, Engine Loop & Callables',
+    category: 'Architecture / State Machine / Signals',
+    summary:
+      'Godot 4 core Object signal/callable dispatch, ClassDB reflection, and fixed-timestep Engine runtime configuration.',
+    godotApiHints: [
+      'Signal-driven GameState machine (TITLE_MENU -> PLAYING -> PAUSED -> GAME_OVER)',
+      'Engine.max_fps = 60 & clamped physics delta for battery/thermal efficiency',
+      'Pre-allocated object pools using Callable/Array reuse to eliminate GC stutters',
     ],
   },
   {
     id: 'web-mobile-export',
-    name: 'ProjectSettings, ResourceIO & Web/Android Export',
-    category: 'Export / Persistence / Mobile',
+    name: 'ProjectSettings, ConfigFile Persistence & Web/Android Export',
+    category: 'Export / Persistence / Low-Entry Mobile',
     summary:
-      'Godot 4 ProjectSettings configuration, ConfigFile/JSON persistence, and EditorExportPreset pipelines targeting Web (HTML5/WASM) and Android.',
+      'Godot 4 ProjectSettings configuration, ConfigFile/JSON persistence, and EditorExportPreset pipelines targeting Web (HTML5) and Android.',
     godotApiHints: [
-      'ConfigFile / FileAccess user://save.cfg persistence',
-      'DisplayServer stretch mode canvas_items + aspect expand',
-      'EditorExportPreset Web GLES3 single-threaded compatibility',
+      'ConfigFile / FileAccess user://save.cfg high-score & settings persistence',
+      'ProjectSettings rendering_method="gl_compatibility", msaa_2d=0, msaa_3d=0',
+      'EditorExportPreset Web GLES3 single-threaded + Android armeabi-v7a/arm64-v8a',
     ],
   },
 ];
 
 const CANDIDATE_FILES: Record<string, string[]> = {
+  'scene-3d-rasterizer': [
+    'drivers/gles3/rasterizer_scene_gles3.h',
+    'drivers/gles3/environment/fog.h',
+    'drivers/gles3/environment/gi.h',
+    'drivers/gles3/storage/mesh_storage.h',
+    'drivers/gles3/storage/light_storage.h',
+    'drivers/gles3/storage/material_storage.h',
+  ],
+  'spatial-3d-math': [
+    'core/math/transform_3d.h',
+    'core/math/quaternion.h',
+    'core/math/basis.h',
+    'core/math/aabb.h',
+    'core/math/geometry_3d.h',
+    'core/math/delaunay_3d.h',
+  ],
+  'gles3-shaders-fx': [
+    'drivers/gles3/shaders/scene.glsl',
+    'drivers/gles3/shaders/sky.glsl',
+    'drivers/gles3/shaders/tonemap_inc.glsl',
+    'drivers/gles3/shaders/effects/glow.glsl',
+    'drivers/gles3/shaders/area_lights_inc.glsl',
+    'drivers/gles3/effects/post_effects.h',
+  ],
+  'particles-animation': [
+    'drivers/gles3/storage/particles_storage.h',
+    'drivers/gles3/shaders/particles.glsl',
+    'drivers/gles3/shaders/particles_copy.glsl',
+    'drivers/gles3/shaders/skeleton.glsl',
+    'editor/animation/animation_tree_editor_plugin.h',
+    'editor/animation/animation_state_machine_editor.h',
+  ],
   'canvas-2d-input': [
+    'drivers/gles3/rasterizer_canvas_gles3.h',
+    'core/input/input.h',
     'core/input/input_enums.h',
     'core/input/input_event.h',
     'core/input/input_map.h',
     'core/math/vector2.h',
-    'core/math/rect2.h',
-    'drivers/gles3/rasterizer_canvas_gles3.h',
-  ],
-  'gles3-shaders-fx': [
-    'drivers/gles3/shaders/canvas.glsl',
-    'drivers/gles3/shaders/canvas_sdf.glsl',
-    'drivers/gles3/shaders/particles.glsl',
-    'drivers/gles3/shaders/effects/glow.glsl',
-    'drivers/gles3/shaders/tonemap_inc.glsl',
-  ],
-  'spatial-3d-math': [
-    'core/math/vector3.h',
-    'core/math/quaternion.h',
-    'core/math/transform_3d.h',
-    'core/math/aabb.h',
-    'drivers/gles3/shaders/scene.glsl',
-    'drivers/gles3/shaders/sky.glsl',
   ],
   'ai-pathfinding-rng': [
     'core/math/a_star.h',
     'core/math/a_star_grid_2d.h',
     'core/math/random_number_generator.h',
+    'core/math/random_pcg.h',
     'core/math/delaunay_2d.h',
     'core/math/geometry_2d.h',
   ],
@@ -137,6 +191,12 @@ const CANDIDATE_FILES: Record<string, string[]> = {
     'drivers/pulseaudio/audio_driver_pulseaudio.h',
     'drivers/wasapi/audio_driver_wasapi.h',
     'drivers/coreaudio/audio_driver_coreaudio.h',
+  ],
+  'core-object-signals': [
+    'core/object/object.h',
+    'core/object/class_db.h',
+    'core/object/callable_mp.h',
+    'core/config/engine.h',
   ],
   'web-mobile-export': [
     'core/config/project_settings.h',
@@ -148,13 +208,25 @@ const CANDIDATE_FILES: Record<string, string[]> = {
   ],
 };
 
+export function detectGameDimension(prompt: string): '3D' | '2D' {
+  const lower = prompt.toLowerCase();
+  if (
+    /\b(3d|3-d|tiga\s*dimensi|fps|tps|first[\s-]*person|third[\s-]*person|voxel|low[\s-]*poly|flight|cockpit|3d\s*runner|3d\s*racing|balap\s*3d|kart\s*3d|dungeon\s*3d|open[\s-]*world)\b/i.test(
+      lower
+    )
+  ) {
+    return '3D';
+  }
+  return '2D';
+}
+
 function extractSymbolsFromFile(relPath: string): string[] {
   const fullPath = path.resolve(GODOT_ROOT, relPath);
   if (!fullPath.startsWith(GODOT_ROOT + path.sep) || !fs.existsSync(fullPath)) {
     return [];
   }
   try {
-    const content = fs.readFileSync(fullPath, 'utf-8').slice(0, 6000);
+    const content = fs.readFileSync(fullPath, 'utf-8').slice(0, 7000);
     const matches = new Set<string>();
     const classRegex = /\b(?:class|struct|enum)\s+([A-Z][A-Za-z0-9_]{2,40})/g;
     let m: RegExpExecArray | null;
@@ -246,7 +318,7 @@ function cosineSimilarity(a: number[], b: number[]): number {
   return denom === 0 ? 0 : dot / denom;
 }
 
-function lexicalScore(query: string, sub: GodotSubsystem): number {
+function lexicalScore(query: string, sub: GodotSubsystem, dimension: '3D' | '2D'): number {
   const terms = query
     .toLowerCase()
     .split(/[^a-z0-9]+/)
@@ -254,18 +326,65 @@ function lexicalScore(query: string, sub: GodotSubsystem): number {
   const haystack = `${sub.name} ${sub.category} ${sub.summary} ${sub.godotApiHints.join(' ')} ${sub.symbols.join(' ')}`.toLowerCase();
   let score = 0;
   for (const t of terms) {
-    if (haystack.includes(t)) score += 1;
+    if (haystack.includes(t)) score += 1.2;
   }
-  if (sub.id === 'canvas-2d-input' || sub.id === 'web-mobile-export') score += 0.5;
+  if (dimension === '3D') {
+    if (
+      sub.id === 'scene-3d-rasterizer' ||
+      sub.id === 'spatial-3d-math' ||
+      sub.id === 'gles3-shaders-fx'
+    ) {
+      score += 4.5;
+    }
+    if (sub.id === 'particles-animation' || sub.id === 'audio-bus-mixer') {
+      score += 2.0;
+    }
+  }
+  if (
+    sub.id === 'canvas-2d-input' ||
+    sub.id === 'core-object-signals' ||
+    sub.id === 'web-mobile-export'
+  ) {
+    score += 1.0;
+  }
   return score;
 }
 
 export async function matchGodotSubsystems(
   prompt: string,
   ai?: GoogleGenAI | null,
-  topK = 3
-): Promise<{ subsystems: GodotSubsystem[]; method: 'gemini-embedding-2' | 'lexical-index' }> {
+  topK = 6
+): Promise<{
+  subsystems: GodotSubsystem[];
+  method: 'gemini-embedding-2' | 'lexical-index';
+  dimension: '3D' | '2D';
+}> {
   const stats = getGodotEcosystemStats();
+  const dimension = detectGameDimension(prompt);
+
+  const ensureDimensionCoverage = (list: GodotSubsystem[]): GodotSubsystem[] => {
+    const byId = new Map(stats.subsystems.map((s) => [s.id, s]));
+    const selected = [...list];
+    const mustInclude =
+      dimension === '3D'
+        ? [
+            'scene-3d-rasterizer',
+            'spatial-3d-math',
+            'gles3-shaders-fx',
+            'particles-animation',
+            'canvas-2d-input',
+            'web-mobile-export',
+          ]
+        : ['canvas-2d-input', 'gles3-shaders-fx', 'particles-animation', 'audio-bus-mixer', 'web-mobile-export'];
+
+    for (const id of mustInclude) {
+      if (!selected.some((s) => s.id === id)) {
+        const sub = byId.get(id);
+        if (sub) selected.push(sub);
+      }
+    }
+    return selected.slice(0, Math.max(topK, mustInclude.length));
+  };
 
   if (ai && process.env.GEMINI_API_KEY && Date.now() >= embeddingCooldownUntil) {
     try {
@@ -303,7 +422,11 @@ export async function matchGodotSubsystems(
             .sort((a, b) => b.score - a.score)
             .slice(0, topK)
             .map((x) => x.sub);
-          return { subsystems: ranked, method: 'gemini-embedding-2' };
+          return {
+            subsystems: ensureDimensionCoverage(ranked),
+            method: 'gemini-embedding-2',
+            dimension,
+          };
         }
       }
     } catch {
@@ -312,12 +435,16 @@ export async function matchGodotSubsystems(
   }
 
   const ranked = [...stats.subsystems]
-    .map((sub) => ({ sub, score: lexicalScore(prompt, sub) }))
+    .map((sub) => ({ sub, score: lexicalScore(prompt, sub, dimension) }))
     .sort((a, b) => b.score - a.score)
     .slice(0, topK)
     .map((x) => x.sub);
 
-  return { subsystems: ranked, method: 'lexical-index' };
+  return {
+    subsystems: ensureDimensionCoverage(ranked),
+    method: 'lexical-index',
+    dimension,
+  };
 }
 
 export function readGodotSourceSnippet(relativePath: string): { path: string; content: string } | null {

@@ -36,6 +36,7 @@ export interface AgentProgressStep {
 export interface GeneratedGame {
   id?: string;
   title: string;
+  dimension?: '2D' | '3D';
   genre: string;
   summary: string;
   controls: string[];
@@ -46,6 +47,7 @@ export interface GeneratedGame {
   godotMainScene: string;
   godotMainScript: string;
   godotAssetsScript?: string;
+  godotShader?: string;
   godotExportPreset: string;
   engineeringPrompt: string;
   godotModules: string[];

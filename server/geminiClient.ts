@@ -36,9 +36,13 @@ export const GAME_GENERATION_SCHEMA = {
       type: Type.STRING,
       description: 'Short catchy title of the generated game (max 60 chars).',
     },
+    dimension: {
+      type: Type.STRING,
+      description: 'Detected game rendering dimension: "3D" or "2D".',
+    },
     genre: {
       type: Type.STRING,
-      description: 'Primary game genre (e.g. Arcade Shooter, Platformer, Puzzle, Tower Defense, Survival).',
+      description: 'Primary game genre (e.g. 3D Space Combat, 3D Kart Racing, 3D Cyber Runner, Arcade Shooter, Platformer).',
     },
     summary: {
       type: Type.STRING,
@@ -56,24 +60,28 @@ export const GAME_GENERATION_SCHEMA = {
     assetManifest: {
       type: Type.ARRAY,
       items: { type: Type.STRING },
-      description: 'List of procedural game assets generated (sprites, shaders, SFX cues, pools).',
+      description: 'List of procedural 3D/2D game assets, materials, shaders, particle pools, and SFX buses generated.',
     },
     htmlGame: {
       type: Type.STRING,
       description:
-        'Complete standalone playable HTML5 document (<!doctype html>...</html>) with inline CSS and JS, procedural vector/pixel sprites, Web Audio SFX, TITLE_MENU/PLAYING/PAUSED/GAME_OVER state machine, low-end Android DPR cap (<=1.5), object pooling, >=44px mobile touch controls, and window.parent.postMessage({type:"qengine-score",score}, "*").',
+        'Complete standalone playable HTML5 document (<!doctype html>...</html>) with inline CSS and JS. For 3D games: real-time 3D rendering (WebGL with depth test & directional lighting OR true 3D perspective camera projection with backface culling, face normals/shading, horizon/sky fog, and 3D particle bursts). Includes procedural audio SFX, TITLE_MENU/PLAYING/PAUSED/GAME_OVER state machine, DPR<=1.5, >=48px mobile touch controls, and window.parent.postMessage({type:"qengine-score",score}, "*").',
     },
     godotMainScene: {
       type: Type.STRING,
-      description: 'Valid Godot 4.x scenes/main.tscn scene file referencing scripts/main.gd.',
+      description: 'Valid Godot 4.x scenes/main.tscn scene file. For 3D games: Node3D root with WorldEnvironment (ProceduralSkyMaterial + fog), DirectionalLight3D, Camera3D, CharacterBody3D/Node3D entities, and CanvasLayer touch HUD. References scripts/main.gd.',
     },
     godotMainScript: {
       type: Type.STRING,
-      description: 'Complete Godot 4.x scripts/main.gd using Engine.max_fps = 60, object pooling, Vector2 math, and touch/input handling.',
+      description: 'Complete Godot 4.x scripts/main.gd using Engine.max_fps = 60, Transform3D/Basis/Quaternion/AABB or Vector2 math, RandomNumberGenerator, object pooling, and Input/touch handling.',
     },
     godotAssetsScript: {
       type: Type.STRING,
-      description: 'Godot 4.x scripts/assets.gd procedural sprite/palette/audio-pitch generator helper.',
+      description: 'Godot 4.x scripts/assets.gd procedural 3D Mesh/StandardMaterial3D/palette/AudioStreamRandomizer factory.',
+    },
+    godotShader: {
+      type: Type.STRING,
+      description: 'Valid Godot 4.x shaders/mobile_fx.gdshader (shader_type spatial or canvas_item) optimized for GL Compatibility mobile devices.',
     },
     engineeringPrompt: {
       type: Type.STRING,
@@ -82,6 +90,7 @@ export const GAME_GENERATION_SCHEMA = {
   },
   required: [
     'title',
+    'dimension',
     'genre',
     'summary',
     'controls',
@@ -91,6 +100,7 @@ export const GAME_GENERATION_SCHEMA = {
     'godotMainScene',
     'godotMainScript',
     'godotAssetsScript',
+    'godotShader',
     'engineeringPrompt',
   ],
 };
