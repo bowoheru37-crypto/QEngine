@@ -19,3 +19,11 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .light .quality-card{background:#eaf0f7;color:#152238;border-color:#d8e0eb}
 .light .quality-card p{color:#58677d}
 .light .quality-icon{color:#426c21}
+
+/* Repository intelligence inputs */
+.repository-context{padding:16px;border:1px solid var(--line);border-radius:12px;background:#101a2a}
+.repository-context h3{margin:0 0 14px;font-size:13px}
+.repository-context h3 small{display:block;margin-top:4px;color:var(--muted);font-size:10px;font-weight:400}
+.repository-context .field:last-of-type{margin-bottom:8px}
+.field-hint{margin:0;color:var(--muted);font-size:10px;line-height:1.6}
+.light .repository-context{background:#f7f9fc}
