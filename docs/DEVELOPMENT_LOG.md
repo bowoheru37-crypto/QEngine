@@ -299,3 +299,14 @@ Apply these standards pragmatically:
 - Deployment: not deployed; changes are on feature branch.
 - Important boundary: embedded Godot source is not a prebuilt editor or export template. No Godot build, web export, or game build has been run.
 - Next: run CI, fix failures, review PR #4 (its current diff contains an obsolete native/mobile direction and must not be merged as-is), open implementation PR, then merge only after checks pass.
+
+
+### 2026-12-13 — Repair E2E workflow package boundary
+
+- Scope: fix the CI failure after the web-game PR was rebased against a newer main package manifest.
+- Root cause: the E2E workflow ran `npm run test:e2e` from the repository root. The PR branch's historical root package manifest had that script, but the current main branch has a different application package manifest without it. The pull-request merge commit therefore correctly used main's root package, and E2E failed with `npm error Missing script: "test:e2e"` before any browser test executed.
+- Changes: isolate browser-test dependencies in `tests/package.json`; install and invoke Playwright/Lighthouse from `tests/node_modules`; use `NODE_PATH` so the root Playwright config and test files can resolve the isolated test dependencies; update README commands; emit an HTML Playwright report alongside the GitHub Actions reporter.
+- No app files or source archives were deleted. The existing app assets remain required by the manifest/service worker; the Godot ZIP remains the documented source archive for `engine/godot/`.
+- Verification: pending GitHub Actions on this commit. Do not claim E2E or Lighthouse success until the new run finishes.
+- References: Playwright official install, CLI, and webServer documentation; see https://playwright.dev/docs/intro, https://playwright.dev/docs/test-cli, and https://playwright.dev/docs/test-webserver.
+- Next: verify both E2E and static validation, inspect Lighthouse artifact, then perform a fresh dependency/file usage audit before merging PR #5.
