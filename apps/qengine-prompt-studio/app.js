@@ -15,7 +15,7 @@ function recommend(){
  const unknown=/Belum diputuskan/i.test(d);
  if(multiplayer){
    const client=selected|| (is3d?"Babylon.js atau Three.js (3D)": "Phaser + TypeScript (2D)");
-   return {engine:client+backend,why:"Multiplayer adalah kebutuhan arsitektural keras: client engine tetap menangani presentasi/gameplay lokal, sedangkan server authoritative memvalidasi aksi, skor, inventory, dan progres; rancang sinkronisasi state, reconnect, latency budget, rate limiting, dan mitigasi cheating. Network/save pilihan: "+network+"."};
+   return {engine:client+backend,why:"Multiplayer adalah kebutuhan arsitektural keras: client engine tetap menangani presentasi/gameplay lokal, sedangkan an authoritative server (server authoritative) memvalidasi aksi, skor, inventory, dan progres; rancang sinkronisasi state, reconnect, latency budget, rate limiting, dan anti-cheat. Network/save pilihan: "+network+"."};
  }
  if(explicit)return {engine:selected,why:"Preferensi pengguna dipertahankan. Validasi kecocokan fitur, versi yang dipin, lisensi, ukuran unduhan, dukungan browser/perangkat, toolchain, dan risiko platform sebelum mengunci keputusan."};
  if(unknown)return {engine:"Belum dikunci — buat spike pembanding Canvas/Phaser untuk 2D dan Three.js/Babylon.js untuk 3D",why:"Dimensi belum diputuskan. Jangan mengasumsikan 2D atau 3D; buat prototipe kecil berbasis core loop, ukur startup, frame time, memory, input, asset workflow, lalu pilih dengan matriks berbobot."};
