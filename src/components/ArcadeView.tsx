@@ -27,7 +27,15 @@ function toGeneratedGame(doc: CloudGameDoc): GeneratedGame {
     godotProject: doc.godotProject,
     godotMainScene: doc.godotMainScene,
     godotMainScript: doc.godotMainScript,
-    godotExportPreset: `[preset.0]\nname="Web"\nplatform="Web"\nrunnable=true\nexport_filter="all_resources"\n\n[preset.1]\nname="Android"\nplatform="Android"\nrunnable=true\nexport_filter="all_resources"\n`,
+    godotAssetsScript: doc.godotAssetsScript || '',
+    godotShader: doc.godotShader || '',
+    godotExportPreset: doc.godotExportPreset || `[preset.0]
+name="Web"
+platform="Web"
+runnable=true
+export_filter="all_resources"
+`,
+    dimension: doc.dimension || '2D',
     engineeringPrompt: '',
     godotModules: doc.godotModules || [],
     promptUsed: doc.prompt,
