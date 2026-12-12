@@ -6,7 +6,7 @@ on:
     paths:
       - "apps/qengine-prompt-studio/**"
       - "tests/**"
-      - "playwright.config.js"
+      - "playwright.config.cjs"
       - "package.json"
       - ".github/workflows/e2e-qengine-web.yml"
   pull_request:
