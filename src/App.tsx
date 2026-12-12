@@ -57,6 +57,7 @@ export function App() {
   // Screen 3: Play Game + Quick Follow-up Refine
   const [activeGame, setActiveGame] = useState<GeneratedGame>(STARTER_GAME);
   const [iframeKey, setIframeKey] = useState(1);
+  const [gameScore, setGameScore] = useState(0);
   const [refineText, setRefineText] = useState('');
   const [refining, setRefining] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -126,9 +127,12 @@ export function App() {
 
   useEffect(() => {
     const onMsg = (ev: MessageEvent) => {
-      const data = ev.data as { type?: string; message?: string } | null;
+      if (ev.source !== iframeRef.current?.contentWindow) return;
+      const data = ev.data as { type?: string; message?: string; score?: number } | null;
       if (data?.type === 'qengine-runtime-error' && data.message) {
         notify('err', `Error runtime game: ${data.message.slice(0, 120)}`);
+      } else if (data?.type === 'qengine-score' && typeof data.score === 'number' && Number.isFinite(data.score)) {
+        setGameScore(Math.max(0, Math.min(1_000_000_000, Math.floor(data.score))));
       }
     };
     window.addEventListener('message', onMsg);
@@ -169,6 +173,7 @@ export function App() {
     }
 
     setSubmittedPrompt(promptToUse);
+    setGameScore(0);
     setStatusMsg(null);
     setTtsAudioUrl(null);
     setAgentSteps([]);
@@ -460,6 +465,7 @@ export function App() {
               </h1>
 
               <div className="flex items-center shrink-0">
+                <span aria-live="polite" aria-label={`Skor permainan ${gameScore}`} className="px-2 text-xs font-bold tabular-nums text-emerald-700 dark:text-[#a4f36c]">{gameScore}</span>
                 <button
                   type="button"
                   onClick={() => setIframeKey((k) => k + 1)}
