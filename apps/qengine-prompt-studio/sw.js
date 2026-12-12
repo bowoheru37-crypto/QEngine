@@ -1,4 +1,4 @@
-const CACHE_NAME="qengine-prompt-studio-v4";
+const CACHE_NAME="qengine-prompt-studio-v5";
 const APP_SHELL=["./","./index.html","./offline.html","./styles.css","./app.js","./manifest.webmanifest","./icon.svg","./icon-maskable.svg","./icon-192.png","./icon-512.png","./icon-maskable-512.png"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)));
@@ -34,11 +34,12 @@ self.addEventListener("fetch",event=>{
     return;
   }
   event.respondWith((async()=>{
-    const cached=await caches.match(request);
+    const cache=await caches.open(CACHE_NAME);
+    const cached=await cache.match(request);
     if(cached) return cached;
     try{
       const response=await fetch(request);
-      if(response.ok&&response.type==="basic"){const cache=await caches.open(CACHE_NAME);await cache.put(request,response.clone());}
+      if(response.ok&&response.type==="basic")await cache.put(request,response.clone());
       return response;
     }catch(error){return Response.error();}
   })());

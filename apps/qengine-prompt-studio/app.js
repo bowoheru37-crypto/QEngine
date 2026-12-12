@@ -1,10 +1,16 @@
 const $=id=>document.getElementById(id);
-const ids=["project","goal","stack","appType","audience","features","design","minOs","tier","constraints","detail"];
-const defaults={project:"Aurora Mobile",goal:"Aplikasi mobile yang cepat, intuitif, dan mudah digunakan untuk membantu pengguna mengelola aktivitas harian.",stack:"Flutter (Dart)",appType:"Produktivitas / utility",audience:"",features:"Onboarding sederhana\nDashboard personal\nPencarian dan filter\nNotifikasi yang dapat diatur\nMode offline untuk data penting",design:"Modern minimalis, hierarki visual jelas, navigasi bawah, dukungan light/dark mode.",minOs:"Android 10 / iOS 15+",tier:"Low-end hingga flagship",constraints:"",detail:"Lengkap dan implementable: arsitektur, struktur folder, kode inti, pengujian, deployment, dan dokumentasi."};
+const ids=["project","goal","stack","appType","audience","features","design","minOs","tier","constraints","repositoryUrl","repoContext","detail"];
+const defaults={project:"Aurora Mobile",goal:"Aplikasi mobile yang cepat, intuitif, dan mudah digunakan untuk membantu pengguna mengelola aktivitas harian.",stack:"Flutter (Dart)",appType:"Produktivitas / utility",audience:"",features:"Onboarding sederhana\nDashboard personal\nPencarian dan filter\nNotifikasi yang dapat diatur\nMode offline untuk data penting",design:"Modern minimalis, hierarki visual jelas, navigasi bawah, dukungan light/dark mode.",minOs:"Android 10 / iOS 15+",tier:"Low-end hingga flagship",constraints:"",repositoryUrl:"",repoContext:"",detail:"Lengkap dan implementable: arsitektur, struktur folder, kode inti, pengujian, deployment, dan dokumentasi."};
 function checked(group){return [...document.querySelectorAll(`#${group} input:checked`)].map(x=>x.value)}
 function val(id){return $(id).value.trim()}
 function generate(){const devices=checked("devices"),quality=checked("quality"),features=val("features").split("\n").map(x=>x.trim()).filter(Boolean);const bullets=a=>a.length?a.map(x=>"- "+x).join("\n"):"- Belum ditentukan; nyatakan asumsi sebelum implementasi.";
 out=`# ${val("project")||"Mobile Project"} — Engineering Prompt
+
+## 0. Repository context dan evidence
+- Repository: ${val("repositoryUrl")||"Belum diberikan; identifikasi repository/workspace aktif dari konteks kerja."}
+- Konteks dari pengguna: ${val("repoContext")||"Tidak ada ringkasan. Inspeksi repository secara langsung sebelum menyimpulkan arsitektur atau kemampuan."}
+- Jangan anggap fitur tersedia hanya karena disebut dalam prompt. Buktikan kemampuan melalui implementasi, konfigurasi, dokumentasi, atau tes.
+- Jika akses repository tidak tersedia, jelaskan batasannya dan jangan berpura-pura telah memeriksa kode.
 
 ## 1. Peran dan misi
 Bertindak sebagai principal mobile engineer, product-minded architect, UI/UX designer, dan QA lead. Rancang dan implementasikan produk production-ready; jangan hanya memberi mockup atau pseudocode jika implementasi diminta.
@@ -71,7 +77,26 @@ ${val("detail")}
 - Sertakan reproduksi bug dan langkah verifikasi.
 - Jika informasi penting hilang, ajukan pertanyaan berdampak tinggi; selain itu nyatakan asumsi.
 
-Hasil akhir harus maintainable, aman, hemat resource, dan realistis untuk perangkat target.`;
+Hasil akhir harus maintainable, aman, hemat resource, dan realistis untuk perangkat target.
+
+## 11. Repository-aware workflow — wajib berurutan
+1. **Orientasi:** periksa branch, working tree, instruksi proyek (AGENTS.md, CONTRIBUTING, README), struktur folder, dan perubahan pengguna. Jangan menimpa pekerjaan yang belum di-commit.
+2. **Discovery:** identifikasi entry point, bahasa/framework, package manifest dan lockfile, runtime/toolchain, konfigurasi build, CI/CD, deployment, environment, dan test suite. Catat versi serta bukti.
+3. **Capability inventory:** petakan fitur, modul, API, komponen UI, integrasi, skrip, dan workflow yang benar-benar ada. Catat lokasi file, status (aktif/parsial/nonaktif/deprecated), dependensi, cara pakai, dan tes pembuktiannya.
+4. **Architecture understanding:** telusuri alur data/control flow, batas modul, kontrak antarmuka, state/persistence, event, dependency graph, error handling, security boundary, dan extension point. Ikuti pola repository sebelum memperkenalkan pola baru.
+5. **Compatibility assessment:** cocokkan target OS/browser/perangkat, runtime, versi bahasa/framework, API/dependency, build tool, permission, dan deployment. Gunakan feature detection, graceful fallback, dan matriks dukungan. Jangan menambah dependency atau menaikkan versi tanpa alasan terukur.
+6. **Task mapping:** hubungkan kebutuhan ke capability inventory. Prioritaskan reuse, konfigurasi, dan komposisi fitur yang ada; tandai gap yang benar-benar membutuhkan implementasi baru. Pisahkan fakta, asumsi, risiko, dan pertanyaan.
+7. **Plan and implement:** buat rencana kecil dengan acceptance criteria, ubah file sesedikit mungkin, jaga backward compatibility, hindari duplikasi, dan jangan hapus perilaku yang ada tanpa justifikasi.
+8. **Verify:** jalankan lint, typecheck, unit/integration/E2E, build, accessibility, security, dan performance checks yang relevan. Laporkan perintah, hasil aktual, dan lingkungan; jangan mengarang hasil.
+9. **Review:** periksa diff, regresi, secret leakage, dependency/license, accessibility, responsive behavior, offline/error states, observability, dokumentasi, dan dampak deployment.
+10. **Handoff:** catat file dan alasan perubahan, keputusan, commit/PR, tes yang benar-benar dijalankan, blocker, serta next action dalam work log repository.
+
+## 12. Aturan aktivasi kemampuan repository
+- Sebelum membuat solusi, jelaskan capability yang akan dipakai dan bukti lokasinya.
+- Gunakan fitur melalui entry point, API, command, config, atau workflow resmi; jangan membuat implementasi paralel bila jalur yang didukung sudah ada.
+- Untuk kemampuan yang belum aktif, jelaskan prasyarat, langkah aktivasi, permission, risiko, dan cara verifikasi.
+- Jangan klaim memahami seluruh repository hanya dari README atau nama folder; inspeksi sampai jalur yang relevan terpetakan.
+- Jika informasi tidak dapat diverifikasi, tandai UNKNOWN dan jangan jadikan asumsi sebagai fakta.`;
 $("output").textContent=out;$("wordCount").textContent=out.trim().split(/\s+/).length+" words";$("charCount").textContent=out.length+" chars";}
 let out="";
 function storageGet(key,fallback=null){try{return localStorage.getItem(key)??fallback}catch(e){return fallback}}

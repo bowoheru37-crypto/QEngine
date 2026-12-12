@@ -111,3 +111,46 @@ test("has no critical WCAG A/AA accessibility violations @a11y", async ({ page }
     .analyze();
   expect(results.violations).toEqual([]);
 });
+
+
+test("repository context is incorporated into a verifiable repository-aware workflow", async ({ page }) => {
+  await page.getByLabel("URL repository").fill("https://github.com/example/product");
+  await page.getByLabel(/Konteks repository/).fill("apps/web/src contains the dashboard; package.json uses React; existing tests cover navigation.");
+  const output = page.locator("#output");
+  await expect(output).toContainText("https://github.com/example/product");
+  await expect(output).toContainText("apps/web/src contains the dashboard");
+  await expect(output).toContainText("Capability inventory");
+  await expect(output).toContainText("Architecture understanding");
+  await expect(output).toContainText("Compatibility assessment");
+  await expect(output).toContainText("Handoff");
+  await page.reload();
+  await expect(page.getByLabel("URL repository")).toHaveValue("https://github.com/example/product");
+  await expect(page.locator("#output")).toContainText("Capability inventory");
+});
+
+test("repository-aware workflow requires direct inspection when no repository context is supplied", async ({ page }) => {
+  await page.getByRole("button", { name: /Reset/ }).click();
+  await expect(page.locator("#output")).toContainText("Inspeksi repository secara langsung");
+  await expect(page.locator("#output")).toContainText("jangan berpura-pura telah memeriksa kode");
+});
+
+test("service worker ignores cache entries owned by unrelated same-origin apps", async ({ page, context }) => {
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await page.evaluate(async () => {
+    const unrelated = await caches.open("unrelated-app-cache");
+    await unrelated.put(new Request(new URL("/qengine-uncached-probe", location.origin)), new Response("must-not-be-served"));
+  });
+  await context.setOffline(true);
+  const result = await page.evaluate(async () => {
+    try {
+      const response = await fetch("/qengine-uncached-probe");
+      return await response.text();
+    } catch (error) {
+      return "network-error";
+    }
+  });
+  expect(result).toBe("network-error");
+  await context.setOffline(false);
+  await page.evaluate(async () => caches.delete("unrelated-app-cache"));
+});
