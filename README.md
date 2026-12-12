@@ -30,6 +30,7 @@ All prompt generation and form handling happen in the browser. Form contents are
 ## Development history
 
 - Persistent project handoff, completed work, verification results, blockers, and next steps: [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md). Read this log before continuing development.
+- Repository-aware prompt workflow and capability activation contract: [docs/REPOSITORY_AWARE_PROMPT_WORKFLOW.md](docs/REPOSITORY_AWARE_PROMPT_WORKFLOW.md).
 
 ## Validation and deployment
 
