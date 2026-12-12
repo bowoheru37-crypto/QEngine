@@ -126,3 +126,33 @@ Apply these standards pragmatically:
 - Browser/device verification: not performed.
 - Deployment status: unchanged; GitHub Pages remains blocked pending site enablement/permissions.
 - Next action: continue from the prioritized next steps above; update this log with every further code/test/deploy action.
+
+
+### 2026-12-13 — PWA hardening, browser E2E automation, and first successful Pages publication
+
+- Scope: continue web/PWA only; do not resume Godot native/Android work.
+- Files added:
+  - `apps/qengine-prompt-studio/icon-maskable.svg`: opaque full-bleed icon designed with central safe area for maskable use.
+  - `package.json`, `playwright.config.js`, `tests/prompt-studio.spec.js`: Playwright test setup and browser tests.
+  - `.github/workflows/e2e-qengine-web.yml`: Chromium desktop + Pixel 7 emulation test workflow.
+- Files updated:
+  - `apps/qengine-prompt-studio/manifest.webmanifest`: explicit app id/scope/categories; SVG standard and maskable icon declarations.
+  - `apps/qengine-prompt-studio/sw.js`: cache bumped to v3, includes maskable icon, deletes only old QEngine-owned caches (does not delete unrelated origin caches), awaits cache writes.
+  - `package.json`: Playwright pinned to compatible stable range `^1.66.0`.
+  - E2E workflow: removed npm cache configuration because no lockfile is committed yet.
+- Commits:
+  - Manifest: `c647bdbb2cec2f72325ea12971ab8eebde049203`
+  - Maskable icon: `1a3d3264f60172137b00926622130e70066dfc19`
+  - Playwright package: `0f2ff813dd2d675df7342ebbd39854c77a565a82`
+  - Browser config: `2a05907517b5b620d6ed196cc042703fc41aa2f2`
+  - E2E tests: `8214781cb122d229ee7e148ab102085d7a061ac5`
+  - E2E workflow: `f504dc9f9c492863507af11bd66ed789f7f87ed4`
+  - Service worker: `b2053690c522ab20df56dd393caf83117b1fb43d`
+  - Playwright stable version + CI cache correction: `bd888a1fbb2c14da367a8afc0de0f9e60176892f`, `628542d627d3759a0ad4a602ce2a2779428b2315`
+- Validation: GitHub Actions static validation passed for commit `628542d627d3759a0ad4a602ce2a2779428b2315`, run `49001192643`.
+- E2E: workflow run `49001192642` was running; Chromium install was in progress at last check. Earlier E2E attempts were cancelled by subsequent rapid commits, not test failures. Check final run status and repair any real failures.
+- Deployment: GitHub Pages deployment run `49001164479` completed successfully. Both package and publish jobs succeeded. Job log reports the published URL: https://bowoheru37-crypto.github.io/QEngine/
+- Browser verification: connected browser extension could not be accessed from this chat context. Web open and container network probe were also unavailable; deployment success is verified from GitHub Actions job log, but live HTTP content was not independently fetched.
+- Research: Playwright official docs support Chromium/WebKit/Firefox and mobile device emulation; MDN documents manifest icon sizes/purpose and maskable safe-zone guidance; GitHub docs confirm Pages source must be set to GitHub Actions. See links in the assistant response for citations.
+- Known remaining work: verify final Playwright run; add raster 192x192/512x512 icons if needed for broader platform coverage; add true live-site smoke and Lighthouse audit once browser/network access is available; improve offline test coverage.
+- Next action: inspect run `49001192642`; if successful, record result. Then independently verify the published site in a connected browser and run Lighthouse.
