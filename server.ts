@@ -672,7 +672,7 @@ app.get('/api/godot/source', (req, res) => {
   res.json(snippet);
 });
 
-app.post('/api/godot/modules', (req, res) => {
+app.post('/api/godot/modules', rateLimit('godot-modules', 30, 10 * 60 * 1000), (req, res) => {
   const paths = req.body?.paths;
   if (!Array.isArray(paths) || paths.length < 1 || paths.length > 16 || !paths.every((item) => typeof item === 'string')) {
     res.status(400).json({ error: 'Permintaan harus berisi 1 sampai 16 path modul Godot yang valid.' });
@@ -686,7 +686,7 @@ app.post('/api/godot/modules', (req, res) => {
   res.json({ files });
 });
 
-app.post('/api/games/generate', async (req, res) => {
+app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
   try {
     const body = req.body as Record<string, unknown>;
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
@@ -705,7 +705,7 @@ app.post('/api/games/generate', async (req, res) => {
       res.status(400).json({ error: 'Prompt game harus diisi (3 hingga 2000 karakter).' });
       return;
     }
-    if (referenceUrl && !isValidPublicHttpUrl(referenceUrl)) {
+    if (referenceUrl && !(await isValidPublicHttpUrl(referenceUrl))) {
       res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
       return;
     }
@@ -724,7 +724,7 @@ app.post('/api/games/generate', async (req, res) => {
   }
 });
 
-app.post('/api/games/generate-stream', async (req, res) => {
+app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
   const body = req.body as Record<string, unknown>;
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
   const targetPlatform =
@@ -787,7 +787,7 @@ app.post('/api/games/generate-stream', async (req, res) => {
   }
 });
 
-app.post('/api/games/refine', async (req, res) => {
+app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (req, res) => {
   try {
     const body = req.body as Record<string, unknown>;
     const instruction = typeof body.instruction === 'string' ? body.instruction.trim() : '';
@@ -859,7 +859,7 @@ app.post('/api/games/refine', async (req, res) => {
 
 const ALLOWED_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
 
-app.post('/api/games/tts', async (req, res) => {
+app.post('/api/games/tts', rateLimit('tts', 12, 10 * 60 * 1000), async (req, res) => {
   try {
     const body = req.body as Record<string, unknown>;
     const text = typeof body.text === 'string' ? body.text.trim() : '';
