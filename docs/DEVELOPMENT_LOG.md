@@ -312,3 +312,17 @@ Apply these standards pragmatically:
   5. Add minimal 2D and 3D sample Godot projects and validate with a matching editor.
   6. Define a secure local-agent/CI execution contract before automated project mutation or Android builds.
   7. Build and verify a debug APK, install/launch on emulator and physical Android hardware before release pipeline work.
+
+
+### 2026-12-13 — Godot prompt workflow implementation and PR #3 update
+
+- Scope: turn the Godot orchestration architecture into actionable generated instructions when the user selects Godot as the technology.
+- Files updated:
+  - `apps/qengine-prompt-studio/app.js`: conditionally inject a Godot Game Architect & Android Delivery Workflow when the selected technology is Godot. The workflow covers evidence-first engine readiness, source/binary/template distinction, engine/version/toolchain audit, game design and scene architecture, dedicated project structure, incremental implementation, headless validation, Android export, emulator/device QA, performance, secure signing and release definition of done.
+  - `tests/prompt-studio.spec.js`: add tests for complete Godot workflow inclusion and exclusion when a non-Godot stack is selected.
+  - `README.md`: advertise the Godot Game Architect prompt mode.
+- Validation performed before CI: JavaScript syntax parsing of updated `app.js` and Playwright spec passed. Browser execution is pending; syntax parsing does not substitute for E2E.
+- Existing PR #3 updated in place; it now contains both the orchestration documentation and the conditional Godot prompt implementation. Current branch: `feat/godot-game-orchestration-roadmap`.
+- CI state at the time of this entry: no check runs had appeared yet for the newest commit. Do not merge until GitHub Actions reports E2E/Lighthouse and static validation success.
+- No Godot editor build, game project build, Android export, APK install, physical-device test or deployment was run.
+- Next actions: inspect the latest PR diff and CI; fix any failures; then begin schema/capability-registry implementation and build a minimal Godot sample only after a verified editor/toolchain is available.
