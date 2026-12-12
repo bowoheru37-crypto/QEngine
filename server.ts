@@ -23,7 +23,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = 3000;
+const configuredPort = Number(process.env.PORT ?? 3000);
+if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 65535) {
+  throw new Error('PORT must be an integer between 1 and 65535.');
+}
+const PORT = configuredPort;
 const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || '0', 10);
 if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) {
   app.set('trust proxy', trustProxyHops);
@@ -664,7 +668,7 @@ app.get('/api/godot/ecosystem', (_req, res) => {
   res.json(getGodotEcosystemStats());
 });
 
-app.get('/api/godot/source', (req, res) => {
+app.get('/api/godot/source', rateLimit('godot-source', 30, 10 * 60 * 1000), (req, res) => {
   const file = typeof req.query.file === 'string' ? req.query.file : '';
   if (!file || file.length > 260) {
     res.status(400).json({ error: 'Parameter file tidak valid.' });

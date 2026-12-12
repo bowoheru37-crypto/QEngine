@@ -108,3 +108,22 @@ jobs:
         run: bun run build
       - name: Lint security rules and validate repository scripts
         run: bun run lint
+      - name: Smoke-test platform PORT in production mode
+        run: |
+          set -euo pipefail
+          PORT=4175 NODE_ENV=production bun server.ts >/tmp/qengine-port-smoke.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4175/api/health >/tmp/qengine-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          health = json.loads(Path("/tmp/qengine-health.json").read_text())
+          assert health.get("ok") is True, health
+          print("Production server successfully honored PORT=4175.")
+          PY

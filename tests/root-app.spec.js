@@ -196,6 +196,18 @@ test("Godot source endpoint serves 16 full allowlisted modules and rejects trave
   expect(traversal.status()).toBe(400);
 });
 
+test("Godot source snippet endpoint enforces a per-IP request limit", async ({ request }) => {
+  const url = "/api/godot/source?file=engine/godot/core/math/transform_3d.h";
+  let response;
+  for (let index = 0; index < 30; index += 1) {
+    response = await request.get(url);
+    expect(response.ok()).toBe(true);
+  }
+  const limited = await request.get(url);
+  expect(limited.status()).toBe(429);
+  expect(Number(limited.headers()["retry-after"])).toBeGreaterThan(0);
+});
+
 test("public reference URLs reject private IPv4 and IPv6 destinations", async ({ request }) => {
   const privateUrls = [
     "http://127.0.0.1",
