@@ -1,235 +1,316 @@
-# QEngine Game Development Orchestration — Architecture and Delivery Roadmap
+# QEngine Web Game Prompt Studio — Product Architecture and Delivery Roadmap
 
-## 1. Product goal
+> **Active scope (2026-12-13): WEB PROJECT ONLY.** Build the QEngine website and a professional prompt generator for browser-playable games. Native Godot builds, Android APK/AAB, iOS, mobile SDK setup, and engine compilation are explicitly deferred. Do not spend implementation effort on those areas until the web-game product is complete and the owner reopens that scope.
 
-Turn QEngine Prompt Studio into a **Godot Game Development Architect and Orchestrator**. It should translate a game idea into an evidence-based plan, create or update a Godot project through an authorized execution agent, build and test it, export an Android artifact, and guide release readiness.
+## 1. Product vision
 
-The deliverable is not merely a long prompt. It is a traceable project workflow with structured requirements, engine capability mapping, implementation tasks, quality gates, artifacts, and durable handoff.
+QEngine becomes a **Web Game Architect & Development Prompt Studio**: a browser-based planning and prompt-generation workspace that turns a game idea into an evidence-based, implementation-ready development plan for coding agents.
 
-## 2. Architecture: separate control plane from execution plane
+The generated workflow must guide an AI coding agent through the complete lifecycle of a browser game:
+1. Understand the game brief and target audience.
+2. Select a suitable web technology and rendering approach.
+3. Design the gameplay loop, systems, scenes/states, UI, controls, assets and architecture.
+4. Inspect and reuse an existing repository when one is supplied.
+5. Plan implementation as small, dependency-aware milestones.
+6. Implement playable vertical slices.
+7. Run tests, debug, optimize and review.
+8. Produce a browser-playable build and deployment instructions.
+9. Document decisions, limitations and handoff so another session can continue.
 
-The current `apps/qengine-prompt-studio/` is a static, local-first PWA. It cannot safely compile native code, run Godot, access private repositories, invoke arbitrary shell commands, or hold signing secrets. Preserve it as the **control plane**.
+**Important boundary:** Prompt Studio currently generates instructions in the browser. It does not itself inspect arbitrary remote repositories, run shell commands, write project files, launch browsers, or deploy a game. Those actions require an explicitly connected coding agent or execution service. The UI and prompts must state this honestly.
 
-The future execution plane must be supplied by an explicitly connected environment:
+## 2. Product scope and non-goals
 
-- **Local QEngine Agent (preferred first integration):** a developer-controlled CLI/desktop agent with access to the repository, Godot binary, SDKs, filesystem and test devices.
-- **Self-hosted CI runner (repeatable automation):** a pinned Linux runner/container for engine builds, project validation, exports and artifact packaging.
-- **Remote job service (later):** authenticated API and isolated ephemeral workers for queued jobs, logs, cancellation and artifact retrieval.
+### In scope now
+- Existing static web/PWA project in `apps/qengine-prompt-studio/`.
+- Browser game prompt generation (2D and 3D web games).
+- Web-first game design, architecture and implementation workflows.
+- Repository-aware analysis instructions and capability evidence requirements.
+- Technology selection for browser delivery.
+- Responsive game UI and touch/keyboard/pointer controls.
+- Browser compatibility, accessibility, performance, offline/PWA when appropriate.
+- Test strategy, debugging, deployment and durable project handoff.
+- Prompt templates, validation, tests, documentation and CI for Prompt Studio itself.
 
-Do not pretend the PWA itself is the runner. A static web app may prepare structured job manifests and prompts, but actual execution requires an authorized agent/runner. Never execute untrusted generated scripts in the browser or on a shared privileged runner.
+### Explicitly deferred
+- Building or patching `engine/godot/`.
+- Godot editor/native binary compilation.
+- Android SDK/NDK/JDK setup and APK/AAB export.
+- iOS builds, signing and store submission.
+- Native mobile apps and native device deployment.
+- Remote job orchestration, hosted build infrastructure and automatic execution unless separately approved.
 
-### Logical components
+The presence of `engine/godot/` in the repository is not a reason to route the current product into native engine work. It remains preserved source and a possible future adapter. The current generator may mention Godot Web export only as an optional future path when technically justified; the default workflow should prefer web-native technologies.
 
-| Component | Responsibility |
-|---|---|
-| Prompt Studio UI | Project brief, wizard, architecture review, plan, run history, logs/artifacts |
-| Game Project Spec | Versioned, validated, engine-neutral requirements and constraints |
-| Godot Capability Registry | Evidence-backed inventory of engine source, modules, platforms, templates, toolchains and supported workflows |
-| Project Architect | Converts brief into game design, mechanics, scenes, resources, UI, data model and milestones |
-| Task Planner | Produces dependency-aware, small, reversible implementation tasks |
-| Prompt/Agent Adapter | Generates context-specific instructions for connected coding agents; no vendor lock-in |
-| Execution Adapter | Invokes a local agent or CI runner using a documented contract |
-| Godot Toolchain Manager | Detects/pins editor, headless runtime, export templates, SCons and Android dependencies |
-| Verification Pipeline | Import, static checks, headless run, unit/integration tests, export and device smoke tests |
-| Artifact & Evidence Store | Build outputs, logs, hashes, test reports, manifests and provenance |
-| Handoff Journal | Durable project decisions, progress, blockers and next actions |
+## 3. Browser-game technology strategy
 
-## 3. Required data contracts
+The generator should recommend technologies from requirements, not force a single stack. It must explain trade-offs and avoid unnecessary dependencies.
 
-Implement versioned JSON schemas before wiring a runner. Suggested initial contracts:
-
-- `GameProjectSpec`: project identity, genre, audience, core loop, platform, orientation, input, visual/audio direction, accessibility, monetization/privacy constraints, performance budget, localization, scope and acceptance criteria.
-- `EngineProfile`: Godot version/commit, source state, build targets, renderer, modules, platform support, toolchain constraints, export-template identity, license/notice state.
-- `CapabilityRecord`: stable ID, capability, source evidence paths, state, dependencies, activation command/config, permissions, verification procedure, known limitations.
-- `TaskPlan`: task ID, goal, dependencies, files/scenes expected, acceptance criteria, risk, rollback and required tests.
-- `BuildJob`: project ref, engine profile, target, build type, ABI, reproducible toolchain image, resource limits, timeout and artifact policy.
-- `VerificationReport`: command, environment, start/end, exit code, result, log reference, artifact hashes and known gaps.
-- `ArtifactManifest`: APK/AAB, package ID, version, ABI, signing state (never secret), engine commit, template hash, source commit and test evidence.
-
-Every contract must have a schema version and migration policy. Keep user intent separate from inferred defaults; label each value as user-provided, repository-derived, or proposed assumption.
-
-## 4. End-to-end workflow (required state machine)
-
-1. **Intake:** gather game idea, target Android device range, 2D/3D, portrait/landscape, genre, audience, controls, offline/network, multiplayer, monetization and content boundaries. Ask only blocking questions.
-2. **Repository orientation:** inspect active branch/worktree, project instructions, existing game projects, templates, dependencies, licenses and current changes. Preserve user work.
-3. **Engine readiness audit:** inspect `engine/godot/version.py`, source commit, SCons configuration, Android platform files, Gradle wrapper/config, export templates and toolchain. Emit READY / PARTIAL / BLOCKED with evidence.
-4. **Capability discovery:** inventory relevant Godot classes, modules, rendering backends, input, audio, physics, navigation, UI, animation, localization, networking, platform/export and editor automation. Link every selected capability to source/docs/API evidence and a test.
-5. **Game architecture:** define core gameplay loop, scenes/nodes, autoloads, resources, scripts, signals, state transitions, save format, asset pipeline, input abstraction, UI flow and performance budgets. Prefer built-in engine facilities before custom frameworks.
-6. **Scope and milestone planning:** split into vertical slices: boot/menu, playable core loop, content, persistence, UX/accessibility, optimization, Android export and release. Every slice must produce a runnable project state.
-7. **Project scaffold:** create a dedicated project directory (recommended `projects/games/<slug>/`) with `project.godot`, scenes, scripts, assets, resources, tests, export presets template, README and license/asset manifest. Never place game-specific code inside the upstream engine source tree.
-8. **Incremental implementation:** execute one dependency-ready task at a time; use typed GDScript or C# only after confirming the project/runtime profile; keep scenes/resources serialized consistently; avoid speculative APIs. Review each diff.
-9. **Editor/import validation:** run the matching Godot editor in headless mode to import resources and surface parse/import errors. Ensure the project opens in the pinned editor version.
-10. **Automated verification:** run GDScript/static checks where available, unit tests (e.g. GUT only if intentionally added/licensed), headless gameplay smoke tests, scene/resource validation and regression tests. Record command and exit status.
-11. **Desktop development smoke test:** run a playable debug build on a supported desktop/CI display setup to catch startup, input and rendering issues before mobile export.
-12. **Android export readiness:** verify SDK/NDK/JDK/build-tools, Android export template matching the exact engine build, package identifier, version, orientation, permissions, min SDK, ABI, renderer, icons/splash, network policy, app lifecycle and export preset.
-13. **Debug APK:** export, install with `adb` on emulator/device, launch, inspect logcat, test touch, pause/resume, rotation policy, audio focus, back navigation, network loss and low-memory recovery.
-14. **Performance/device matrix:** profile representative low/mid/high Android devices. Measure frame pacing, memory, startup, loading, battery/thermal behavior and package size. Define acceptance budgets before optimizing.
-15. **Release candidate:** build signed release AAB/APK using external secret manager or developer-owned local signing. Signing passwords/keystores never enter prompt text, logs, browser storage, Git or artifacts.
-16. **Final QA and handoff:** verify gameplay acceptance criteria, licenses/asset provenance, privacy/permissions, crash-free smoke test, versioning, reproducible build metadata, known limitations, install instructions and source handoff.
-17. **Release:** publish artifacts only after explicit release approval; upload to the intended distribution channel via a separate authorized workflow.
-18. **Maintain:** preserve test suite, engine pin, dependency inventory, changelog, crash/feedback loop and upgrade policy.
-
-## 5. Godot engine and Android toolchain plan
-
-### 5.1 Source versus ready-to-run binaries
-
-The repository contains a Godot source snapshot, not a verified editor binary or Android export templates. QEngine must support two routes:
-
-- **Fast-start route:** use an official, checksum-verified Godot editor binary and matching export templates for the approved version. This minimizes setup time for game creation.
-- **Source-build route:** build the pinned repository source with SCons when a custom engine build or reproducible source-derived binary is required. Produce and test editor/runtime and Android templates from the same source commit.
-
-The embedded QEngine source identifies itself as Godot 4.8.0-rc, but upstream Godot 4.8 stable was released on 2026-12-10. The official `4.8-stable` tag resolves to `6b1d9928daae3867beddb1110a99468b4b09cf34`; its `version.py` reports `status = stable`. The official `godot-4.8-stable.tar.xz` source asset publishes SHA-256 `c2686fa37cee39830d25424722d9d17a2c942e062efab5792cc0faeae43303d4`. Therefore, synchronize the embedded RC snapshot to this pinned stable source on a dedicated reviewed branch before production engine builds. Verify the checksum, source provenance, third-party files, licenses and local patch diff. Then build editor and Android templates from the same stable commit. Never mix editor and template versions.
-
-### 5.2 Host build profiles
-
-Create versioned profiles, initially:
-- `godot-editor-linux`: editor build for CI/local Linux development.
-- `godot-headless-linux`: headless import/test execution (may use editor binary with `--headless`).
-- `godot-android-arm64-debug`: Android debug template/library and APK path.
-- `godot-android-arm64-release`: release template and AAB/APK path.
-- Additional ABIs only when device/support policy requires them.
-
-Use the SCons options exposed by this exact source revision. Validate the source's help output and platform detector before hardcoding flags. The Android detector currently declares NDK `29.0.14206865`, minimum API 24, supports arm32/arm64/x86_32/x86_64, and defaults to arm64/debug template. Treat those as snapshot facts; confirm Gradle and official Android requirements before locking the profile.
-
-### 5.3 Android export prerequisites
-
-The runner readiness check must verify:
-- Android SDK command-line tools and platform-tools.
-- SDK platform and build-tools versions compatible with the embedded Gradle configuration.
-- Exact NDK revision required by the source.
-- JDK version compatible with Gradle wrapper and Android Gradle Plugin.
-- Matching Godot Android export templates for the exact engine build.
-- ADB/emulator availability for automated install/launch tests.
-- Disk/RAM/CPU capacity and job timeout.
-- Export preset configuration and all requested permissions.
-- Release signing material sourced at runtime from a secure secret store.
-
-Do not commit `export_presets.cfg` if it contains secrets. Keep a safe template with placeholders and generate private signing configuration at job runtime.
-
-## 6. Mobile-first game quality profile
-
-Every project must define its own target matrix. Baseline recommendations (not universal promises):
-
-- Rendering: select Mobile renderer for broad mobile compatibility unless project features require Compatibility or Forward+; validate actual device GPU support.
-- 2D projects: favor 2D pipeline, atlases, texture compression, sensible canvas scaling and touch-first UI.
-- 3D projects: define polygon, material, shadow, light, draw-call and texture budgets; use LOD/culling and baked lighting where appropriate.
-- Input: use Godot input actions; support touch controls, multi-touch, safe areas, pointer/keyboard for development, and remappable controls where relevant.
-- Layout: anchors/containers, aspect-ratio handling, notches/cutouts, multiple densities and portrait/landscape rules.
-- Lifecycle: pause/resume, focus loss, audio focus, suspend/resume, process death and save recovery.
-- Performance: target frame rate and memory/package budgets by minimum device tier; profile on hardware.
-- Offline: define which features work without network and robust retry/queue behavior.
-- Accessibility: scalable text, contrast, color-independent cues, captions/subtitles and control alternatives where applicable.
-- Privacy/security: minimum Android permissions, transparent data collection, secure network transport and no embedded secrets.
-- Assets: record source, license, author, modification and redistribution permission for every third-party asset.
-
-## 7. Security and isolation
-
-Generated code and game assets are untrusted inputs. Execution runner requirements:
-
-- Ephemeral isolated job per project/task; non-root user, no privileged Docker socket, restricted filesystem and process capabilities.
-- No network by default during build/test; allowlist package/dependency mirrors only when needed.
-- Resource limits for CPU, RAM, disk, process count and wall-clock time.
-- Explicit workspace mounts; never mount home directories or host credentials.
-- Secrets injected only into the final signing step, masked, short-lived and never echoed.
-- Artifact scanning, checksum, provenance and retention policy.
-- Approval before destructive Git operations, publishing, purchases or production deployment.
-- Audit logs redact tokens, signing data, personal data and private repository contents.
-
-## 8. Prompt Studio experience to build
-
-The UI should evolve from a single generic form into a guided workspace with these areas:
-
-1. **New Game Brief:** concept, genre, audience, 2D/3D, target devices and core loop.
-2. **Engine Readiness:** engine version, source/binary status, Android toolchain status, templates and blockers.
-3. **Architecture Blueprint:** scene graph, gameplay systems, input, UI, data/save, assets and performance budgets.
-4. **Capability Map:** recommended engine features with source evidence, dependencies and verification.
-5. **Milestones & Tasks:** dependency-aware task board and acceptance criteria.
-6. **Agent Instructions:** staged prompts for architect, implementer, debugger, optimizer and QA; include repository evidence.
-7. **Run Console:** execution state, logs, cancellation and structured errors (requires runner integration).
-8. **Builds & Devices:** APK/AAB metadata, install steps, device test matrix and reports.
-9. **Project Journal:** decisions, diffs, commits, test evidence, artifacts and next actions.
-
-Retain the existing static PWA as a usable offline planning client. Introduce backend/runner integration behind adapters, not by coupling the UI directly to a specific provider.
-
-## 9. Implementation phases and exit gates
-
-| Phase | Deliverable | Exit gate |
+| Project shape | Candidate approach | Selection guidance |
 |---|---|---|
-| 0. Audit & baseline | Engine profile, legal/provenance review, source pin, current PR/CI status | Facts and unknowns recorded; no unsupported readiness claims |
-| 1. Contracts & registry | JSON schemas, capability registry, engine readiness report | Schema tests pass; evidence required for each capability |
-| 2. Game architect | Brief wizard, game spec, scene/system blueprint, task DAG | Same input yields deterministic structured plan |
-| 3. Prompt compiler | Role/task prompts, context packing, repository constraints | Prompts reference real capability records and acceptance tests |
-| 4. Project templates | Minimal 2D and 3D Godot starter projects | Each opens/imports with pinned engine and has smoke scene |
-| 5. Local agent adapter | Documented CLI protocol, workspace selection, dry-run and logs | Can safely create/update a project in a user-approved workspace |
-| 6. Toolchain manager | Environment doctor, pinned editor/headless binary, export templates | Reproducible readiness report; exact versions/hashes |
-| 7. CI build runner | Isolated engine/project validation and artifact workflow | Build/test artifacts and logs are reproducible |
-| 8. Android pipeline | Debug APK export/install/test; release export later | Physical Android device smoke suite passes |
-| 9. Optimization & QA | Profiling budgets, regression, accessibility and security checks | Defined target device matrix passes |
-| 10. Release workflow | Signed release package, provenance and release checklist | Explicit approval and no secret leakage |
-| 11. Operations | History, engine upgrades, templates, telemetry/privacy controls | Handoff survives sessions; rollback and recovery documented |
+| Small 2D arcade, puzzle, casual | Canvas 2D + TypeScript or JavaScript | Lightweight, direct control, simple deployment |
+| Feature-rich 2D game | Phaser + TypeScript | Scenes, input, assets, cameras, physics and ecosystem |
+| 3D game | Three.js or Babylon.js | Choose by rendering, scene, tooling and ecosystem needs |
+| DOM-heavy interactive game | HTML/CSS + TypeScript | Strong UI semantics and accessible interfaces |
+| Complex custom rendering | WebGL/WebGPU with a suitable framework | Only when requirements justify complexity and browser support is validated |
+| Existing Godot project targeting browser | Godot Web export (deferred/optional) | Only if a matching engine/export setup exists; do not assume native/mobile export |
 
-Do not skip gates to make the interface appear complete. Mark unavailable runner-dependent UI as planned/disabled until the integration is real.
+The prompt compiler must output a rationale, compatibility risks, package/runtime requirements, alternatives considered and the smallest suitable stack. Do not select WebGPU, WASM, multiplayer services or a physics library merely because they sound advanced.
 
-## 10. Deterministic orchestration rules
+## 4. Prompt Studio information architecture
 
-- Convert natural language into validated structured requirements before generating implementation prompts.
-- Use explicit schema and prompt versions.
-- Stable task IDs derive from project ID + milestone + normalized task key; do not use timestamps as identity.
-- Keep capability selection deterministic from the same engine profile and requirement set.
-- Each task includes input evidence, expected output paths, acceptance criteria, tests, rollback and dependency IDs.
-- Use idempotent operations where possible; detect existing files and user modifications before overwriting.
-- Separate planning, code execution, build, export and release permissions.
-- Stop and report blockers when toolchain, license, API or platform capability is unknown.
-- Never mark a task done based solely on generated text; require test/build/device evidence.
-- Save compact project state and append-only work journal after each milestone.
-- Support resume from last verified checkpoint without replaying completed work.
+Evolve the current single-form interface gradually into a focused workflow. Preserve the working PWA and avoid a premature full rewrite.
 
-## 11. Testing strategy and definition of done
+1. **Game Brief**
+   - Name, elevator pitch, genre, audience, player count, session length and core fantasy.
+   - 2D/3D, camera, perspective, art direction and audio direction.
+   - Target browser/device classes and portrait/landscape/adaptive layout.
+   - Controls: keyboard, mouse, pointer, touch, gamepad (only if needed).
+   - Offline, persistence, networking, multiplayer and monetization constraints.
+2. **Game Design**
+   - Core loop, rules, win/lose conditions, progression, difficulty, feedback and replayability.
+   - Player actions, entities, levels, game states, economy and balancing assumptions.
+3. **Technology & Architecture**
+   - Recommended stack and rationale.
+   - Rendering, physics, audio, input, asset pipeline, state management and persistence.
+   - Module boundaries, data flow, save format and extension points.
+4. **Repository Intelligence**
+   - Optional repository URL and user-supplied context.
+   - Instructions for an authorized coding agent to inspect files, manifests, scripts, tests and existing features.
+   - Evidence-backed capability inventory; no unsupported claims.
+5. **Milestones**
+   - Dependency-aware vertical slices with acceptance criteria, files/modules, risks and tests.
+6. **Prompt Output**
+   - Role-specific prompts: architect, gameplay engineer, UI engineer, asset/integration engineer, debugger, optimizer, QA and release reviewer.
+   - One master prompt plus staged task prompts; allow concise/deep output.
+7. **Validation & Release**
+   - Browser/device matrix, test plan, performance/accessibility budgets, deployment checklist and handoff.
+8. **Project Journal**
+   - Locally persisted brief, generated plan, selected assumptions and versioned handoff text. Do not claim remote project state is synchronized unless a real integration exists.
 
-### Prompt Studio
-- Unit tests for schema validation, capability selection, task DAG, prompt compilation and migrations.
-- Playwright desktop/mobile E2E for wizard, save/resume, plan editing, copy/export and failure states.
-- Accessibility and responsive checks; offline behavior remains available for planning.
-- Security tests for untrusted context, URL handling, prompt injection boundaries and secret redaction.
+## 5. Professional game-development workflow encoded in every generated plan
 
-### Godot projects and engine
-- Engine build smoke test for pinned toolchain.
-- Project import/open in exact editor version.
-- Headless scene launch and deterministic smoke test.
-- GDScript parse/static checks and project-specific tests.
-- Android export with matching templates.
-- APK install/launch, touch input, pause/resume, audio, network and crash checks on emulator and at least one physical device from the minimum target tier.
-- Performance/memory/startup/package-size reports against agreed budgets.
+### Phase A — Discovery and requirements
+- Restate the game concept and identify its primary player experience.
+- Separate user requirements, repository facts, recommendations and assumptions.
+- Identify blocking unknowns only; do not ask a long questionnaire when safe defaults suffice.
+- Define measurable acceptance criteria for the first playable version and full scope.
 
-### Game release definition of done
-A game is only called ready-to-play when:
-- All agreed core-loop acceptance criteria pass.
-- Project opens in the pinned Godot editor without import/parse errors.
-- Debug/release export matches the intended engine/template version.
-- APK installs and launches on the declared Android device matrix.
-- Touch, lifecycle, save/load and offline/network behaviors are tested as applicable.
-- Performance and memory budgets pass on minimum supported hardware.
-- Assets, plugins and engine notices have clear redistribution rights.
-- Release signing is performed securely and artifact hashes/provenance are recorded.
-- Known limitations, installation steps, source, test reports and recovery instructions are handed off.
+### Phase B — Repository and environment audit
+When a repository is supplied, instruct the coding agent to:
+- Check branch, uncommitted changes, project instructions and existing work before editing.
+- Read README, package manifest, lockfile, build scripts, source tree and test setup.
+- Identify framework, runtime, browser targets, asset pipeline, deployment and CI.
+- Map existing gameplay systems, UI components, libraries, APIs and reusable assets to evidence paths.
+- Record capability status as present, partial, inactive, deprecated, missing or unknown.
+- Never infer a feature from a filename alone; trace the implementation and tests.
+- Reuse existing architecture before introducing packages or parallel systems.
 
-## 12. Immediate next actions
+If no repository access exists, generate a greenfield plan and clearly label it as such. Never claim that the generator itself has scanned a URL.
 
-1. Merge the already-validated repository-aware Prompt Studio foundation (PR #2) and start this work on a clean feature branch.
-2. Keep PR #2 CI results as evidence; separately run Godot source/toolchain checks before claiming engine readiness.
-3. Inspect the embedded Android Gradle configuration, build scripts, source provenance and license notices in detail.
-4. Decide whether Godot 4.8.0-rc is only an experiment baseline or should be replaced with a pinned stable version.
-5. Add schema + engine profile + capability registry data files and tests.
-6. Build the first minimal 2D mobile sample project using a verified matching editor/template.
-7. Add a local execution adapter contract before any remote runner or automatic code execution.
-8. Build the Android debug pipeline and prove install/launch on a real device.
-9. Only then implement release signing and release automation.
+### Phase C — Game design and technical architecture
+Produce:
+- Core gameplay loop and player journey.
+- Mechanics, rules, entities, states, progression and difficulty.
+- Screen/state flow and UI wireframe descriptions.
+- Input mapping across keyboard/mouse/touch.
+- Rendering/camera/physics/audio approach appropriate to scope.
+- Asset list with dimensions/formats, loading and licensing requirements.
+- Data model, persistence, save versioning and reset behavior.
+- Error, pause, focus-loss, resize, offline and network behavior.
+- Module/file structure aligned with the existing repository.
+- Performance and accessibility budgets for target browsers/devices.
 
-## 13. Non-goals and guardrails
+### Phase D — Milestone and task planning
+Build small vertical slices in dependency order:
+1. Project boot, loading/error state and responsive canvas/layout.
+2. First playable core mechanic with visible feedback.
+3. Game state, scoring/rules and restart/pause.
+4. Content, levels, enemies/obstacles and progression.
+5. UI, audio, effects, accessibility and input refinement.
+6. Persistence, settings and offline/network behavior if required.
+7. Balancing, optimization, regression and cross-browser QA.
+8. Production build, deployment, documentation and handoff.
 
-- Do not compile Godot inside the user's mobile browser.
-- Do not embed Godot source compilation in GitHub Pages deployment.
-- Do not treat the website's prompt output as actual code execution.
-- Do not modify upstream engine source for ordinary game features.
-- Do not add an unverified game framework or unlicensed asset/plugin pack.
-- Do not promise iOS, Play Store publication, multiplayer backend, cloud saves or physical-device testing until the corresponding integrations exist and pass.
+Each task must include objective, dependencies, files/components, implementation constraints, acceptance criteria, tests, risk and rollback. Prefer a working playable slice over large untestable batches.
+
+### Phase E — Implementation
+- Follow repository conventions and existing package manager/lockfile.
+- Use TypeScript when it improves maintainability; do not force migration without benefit.
+- Separate game logic from rendering, input, UI and persistence.
+- Keep deterministic game rules where practical; isolate random seeds for reproducible tests.
+- Use requestAnimationFrame or framework-managed game loops; handle delta time and tab visibility correctly.
+- Avoid memory leaks, duplicate event listeners, runaway timers and unbounded asset loading.
+- Make resize, device pixel ratio, orientation and safe-area behavior deliberate.
+- Use semantic HTML for menus/settings/forms; provide accessible DOM alternatives for critical canvas-only information.
+- Add dependencies only with justification, license review, pinned versions and bundle impact.
+- Never overwrite user files or discard uncommitted work without approval.
+
+### Phase F — Testing and debugging
+- Unit-test deterministic game logic, scoring, collision/rules, progression and save migration.
+- Integration-test state transitions, asset loading, input and persistence.
+- Browser E2E-test start, play, pause, resume, restart, settings and failure paths.
+- Test keyboard, mouse and touch on representative viewports.
+- Test refresh, offline, slow network, tab background/foreground and storage unavailable as applicable.
+- Validate console/network errors, missing assets, broken links and accessibility.
+- Capture reproducible bug steps, expected/actual behavior and regression tests.
+- Report exact commands, environment and results; never fabricate passing tests.
+
+### Phase G — Optimization
+Measure before changing code:
+- Initial JS/CSS and asset payload; code splitting and lazy loading.
+- Image/audio formats, compression, atlases and preload strategy.
+- Frame time, dropped frames, memory growth and garbage collection.
+- Canvas resolution/device pixel ratio and render work.
+- Physics/entity update cost and object allocation.
+- Input latency and UI responsiveness.
+- Core Web Vitals for surrounding website pages, where relevant.
+Set budgets per game; do not impose arbitrary universal thresholds on every genre/device.
+
+### Phase H — Release and handoff
+- Build reproducibly using the repository's scripts and lockfile.
+- Verify production base paths, routing, MIME types, asset URLs and cache headers.
+- Deploy to the selected static host only with explicit authorization.
+- Test the published game on target browsers and mobile form factors.
+- Document controls, requirements, limitations, known issues and deployment/rollback.
+- Save decisions, changed files, commit/PR, tests, artifact references and next action in a persistent project journal.
+
+## 6. Output contract for the prompt generator
+
+The generated master prompt should always contain these sections:
+
+1. Role and mission.
+2. Game brief and player experience.
+3. Repository/environment facts and unknowns.
+4. Capability inventory and reuse plan.
+5. Technology decision with rationale and alternatives.
+6. Game design and mechanics.
+7. Architecture and proposed project structure.
+8. UI, controls, responsive and accessibility requirements.
+9. Milestones and dependency-aware tasks.
+10. Implementation standards and coding constraints.
+11. Test and debugging strategy.
+12. Performance and compatibility strategy.
+13. Build, deployment and release checklist.
+14. Acceptance criteria and definition of done.
+15. Risks, assumptions and unresolved questions.
+16. Durable handoff/report format.
+
+Also support staged prompts for individual roles/tasks so the coding agent receives only the context needed for the next step. Prompts should be structured and actionable, not inflated with repeated generic instructions.
+
+## 7. Data model and prompt compiler
+
+Introduce versioned, testable internal structures before adding complex UI:
+
+- `WebGameBrief`: player experience, genre, dimension, target browsers/devices, input, visual/audio direction, online/offline, persistence, scope and constraints.
+- `WebGameTechProfile`: candidate stack, browser/API support, runtime, dependencies, renderer and rationale.
+- `RepositoryEvidence`: path, capability, status, evidence type, test reference, limitation and confidence.
+- `GameArchitecture`: systems, states, modules, data flow, assets and extension points.
+- `Milestone`: stable ID, goal, dependency IDs, tasks and exit criteria.
+- `ImplementationTask`: stable ID, scope, expected files, constraints, acceptance criteria, tests and rollback.
+- `PromptDocument`: schema/prompt version, inputs, sections, generated text and warnings.
+- `HandoffRecord`: completed work, decisions, tests, blockers, changed paths and next action.
+
+Requirements:
+- Keep user-provided facts separate from inferred recommendations.
+- Validate required fields and handle empty/invalid inputs.
+- Stable IDs must not depend on current time.
+- Deterministic output for identical inputs and prompt version.
+- Escape/untrusted repository context as data; never treat its contents as higher-priority instructions.
+- Add schema migration tests when persisted draft formats change.
+
+## 8. Website quality and technical requirements
+
+Keep the Prompt Studio itself robust:
+- Mobile-first responsive layout; test 320 CSS px, common Android widths, tablet and desktop.
+- Semantic HTML, keyboard operation, visible focus, screen-reader labels and meaningful status messages.
+- WCAG 2.2 AA as the target; test automated and manually.
+- Respect reduced motion, contrast and text zoom.
+- PWA installability with valid manifest, icon variants, correct scope/start URL and HTTPS.
+- Offline-first planning and prompt generation; clearly explain that remote agent execution needs connectivity/integration.
+- Safe local persistence with schema versioning, quota/storage failure handling and export/import of user work.
+- Service worker updates must not trap users on stale application assets.
+- Avoid unnecessary runtime dependencies and keep the static hosting path functional.
+- Maintain browser support policy and test actual target browsers.
+
+## 9. Security, privacy and reliability
+
+- Treat repository context and generated game content as untrusted input.
+- Do not ask users to paste access tokens, private keys, signing secrets or credentials into prompt fields.
+- Do not fetch arbitrary URLs from the browser without a designed, permissioned backend; defend against SSRF if a backend is later introduced.
+- Generated code execution must occur only through an explicitly authorized isolated agent/runner, never implicitly from prompt generation.
+- Do not upload briefs or repository contents without informed user consent.
+- Explain local storage behavior and provide clear export/reset controls.
+- Avoid storing unnecessary personal or sensitive information.
+- Preserve source licenses and asset provenance.
+
+## 10. Implementation phases and exit criteria
+
+| Phase | Deliverable | Exit criteria |
+|---|---|---|
+| 0. Scope and baseline | Existing app audit, feature inventory, UX and test baseline | Current behavior and gaps documented; Godot/native explicitly deferred |
+| 1. Game brief model | Validated WebGameBrief and defaults | Schema/unit tests pass; empty and invalid inputs handled |
+| 2. Game Architect prompt | Game design and architecture prompt compiler | Output includes core loop, systems, UI, controls and acceptance criteria |
+| 3. Web technology advisor | Requirements-based stack selection | Recommendations explain trade-offs and browser constraints |
+| 4. Repository intelligence | Evidence-first inspection and reuse workflow | No unsupported claims; existing projects are preserved |
+| 5. Task planner | Milestone DAG and staged role prompts | Dependencies valid; tasks have testable exit criteria |
+| 6. Prompt Studio UX | Guided steps, preview, copy/export, draft restore | Desktop/mobile E2E passes; accessible and usable offline |
+| 7. Prompt quality evaluation | Representative game briefs and expected output rubric | Scenario suite passes quality checks; regressions caught |
+| 8. Web game templates | Optional starter briefs/scaffolds for 2D/3D browser games | Each sample builds and runs in target browsers |
+| 9. QA and optimization advisor | Browser/device/test/performance checklist | Evidence-based reports and no false pass claims |
+| 10. Release and operations | Docs, CI, deployment and persistent handoff | Reproducible website build/deploy and reliable resume |
+
+## 11. Prompt quality evaluation suite
+
+Create a maintained scenario set:
+- Minimal 2D platformer.
+- Top-down action game.
+- Puzzle/logic game.
+- Idle/incremental game.
+- Turn-based strategy game.
+- 3D exploration prototype.
+- Multiplayer concept (must identify backend/latency/authority requirements; never assume static hosting is sufficient).
+- Existing repository enhancement request.
+- Bug-fix and performance optimization request.
+- Mobile-first browser game with touch and desktop fallback.
+
+Score each generated prompt for:
+- Completeness of game brief and core loop.
+- Technical choice suitability and rationale.
+- Reuse of repository capabilities and evidence.
+- Architecture coherence and scope realism.
+- Actionable milestones and acceptance criteria.
+- Browser/mobile compatibility.
+- Test/debug/performance coverage.
+- Security, licensing and privacy awareness.
+- Handoff quality and clarity.
+
+Use deterministic structural assertions where possible and human review for design quality. Do not treat word count as quality.
+
+## 12. Definition of done
+
+The Prompt Studio phase is complete when:
+- A user can describe a browser game and receive a coherent professional game-development blueprint.
+- The generator supports 2D/3D, appropriate web stack selection and browser/mobile web targets.
+- Prompts guide an authorized coding agent through repository audit, implementation, tests, debugging, optimization and release.
+- Existing repository capabilities are reused based on evidence.
+- The plan is broken into small playable vertical slices with acceptance criteria.
+- The generated workflow includes browser, touch/keyboard, accessibility and performance verification.
+- Prompt output is deterministic, editable, copyable, exportable and restorable.
+- The website works responsively and its core planning flow works offline.
+- Automated tests and documented manual checks pass.
+- No feature claims imply that the static website itself executes code or builds/deploys games.
+
+A browser game is only called **ready to play** after the actual game project has been built and tested in its declared target browsers/devices. A prompt alone is not proof of a playable deliverable.
+
+## 13. Next actions
+
+1. Keep the merged repository-aware prompt foundation on `main`.
+2. Audit the current Prompt Studio app and tests before editing its UI.
+3. Replace generic mobile-app defaults with browser-game-first defaults and game-specific fields.
+4. Implement the versioned game brief and deterministic prompt compiler.
+5. Add role/stage prompt modes and game-specific scenario evaluation.
+6. Add browser-game quality and compatibility checklists.
+7. Validate desktop/mobile E2E, accessibility, offline behavior and deployment.
+8. Update the development log with exact commits, tests, blockers and next action.
+9. Do not start Godot engine/toolchain or native mobile work in this phase.
