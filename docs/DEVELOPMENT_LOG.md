@@ -249,3 +249,10 @@ Apply these standards pragmatically:
   3. Inspect PR diff and merge only after checks pass.
   4. Verify deployment and update this log with exact commit, run IDs, and outcome.
   5. Keep repository-aware workflow honest: actual repository inspection and capability activation depend on the connected coding agent's access and permissions; the PWA itself remains a local prompt generator.
+
+
+- Additional PWA audit/fix on this branch:
+  - Found that the service worker used global \`caches.match(request)\`, which can return a same-origin cache entry owned by another application on the same origin.
+  - Bumped the QEngine cache namespace from v4 to v5 and scoped cache reads/writes to QEngine's own cache. Existing activation cleanup continues to delete only QEngine-prefixed old caches.
+  - Added a Playwright regression test that seeds an unrelated cache and verifies the QEngine service worker does not serve that unrelated response while offline.
+  - This additional E2E test is pending CI; no pass is claimed yet.
