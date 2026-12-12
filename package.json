@@ -4,9 +4,13 @@
   "version": "1.0.0",
   "description": "Browser end-to-end tests for QEngine Prompt Studio",
   "scripts": {
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:a11y": "playwright test --grep @a11y",
+    "audit:lighthouse": "lighthouse http://127.0.0.1:4174 --chrome-flags='--headless --no-sandbox' --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path=./artifacts/lighthouse"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0"
+    "@playwright/test": "^1.66.0",
+    "lighthouse": "^13.5.0",
+    "@axe-core/playwright": "^4.11.1"
   }
 }
