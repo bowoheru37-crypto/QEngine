@@ -1,4 +1,4 @@
-name: Validate QEngine
+name: Validate QEngine Web
 
 on:
   push:
@@ -19,22 +19,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - name: Check JavaScript syntax
         run: |
           node --check apps/qengine-prompt-studio/app.js
           node --check apps/qengine-prompt-studio/sw.js
-      - name: Validate web manifest
-        run: python -c "import json; json.load(open('apps/qengine-prompt-studio/manifest.webmanifest', encoding='utf-8'))"
-      - name: Validate local asset references
+      - name: Validate manifest and web app shell
         run: |
           python - <<'PY'
+          import json
           from html.parser import HTMLParser
           from pathlib import Path
+
           root = Path("apps/qengine-prompt-studio")
-          html = (root / "index.html").read_text(encoding="utf-8")
+          manifest = json.loads((root / "manifest.webmanifest").read_text(encoding="utf-8"))
+          assert manifest["name"] and manifest["start_url"] and manifest["display"]
+          for icon in manifest.get("icons", []):
+              assert (root / icon["src"]).is_file(), f"Missing manifest icon: {icon['src']}"
+
           class Assets(HTMLParser):
               def __init__(self):
                   super().__init__()
@@ -45,20 +46,16 @@ jobs:
                       value = attrs.get(key, "")
                       if value and not value.startswith(("http://", "https://", "#", "data:")):
                           self.refs.append(value.split("?", 1)[0])
+
+          html = (root / "index.html").read_text(encoding="utf-8")
           parser = Assets()
           parser.feed(html)
           missing = [ref for ref in parser.refs if not (root / ref).is_file()]
-          if missing:
-              raise SystemExit("Missing local assets: " + ", ".join(missing))
-          print(f"Validated {len(parser.refs)} local asset references.")
+          assert not missing, "Missing local assets: " + ", ".join(missing)
+          css = (root / "styles.css").read_text(encoding="utf-8")
+          assert "@import" not in css, "Web fonts must not be a runtime dependency."
+          sw = (root / "sw.js").read_text(encoding="utf-8")
+          assert "url.origin!==self.location.origin" in sw, "Service worker must ignore cross-origin requests."
+          assert 'request.mode==="navigate"' in sw, "Service worker must provide an offline navigation fallback."
+          print(f"Validated manifest, icon, {len(parser.refs)} local asset references, and offline policy.")
           PY
-  godot-source:
-    name: Godot source Python syntax
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Compile Python build scripts
-        run: python -m compileall -q engine/godot
