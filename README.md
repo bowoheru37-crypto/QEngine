@@ -1,25 +1,45 @@
 # QEngine
 
-QEngine is a mobile-first engineering prompt workspace. This repository import contains the Prompt Studio PWA and project documentation.
+QEngine is a mobile-first web workspace for creating structured engineering prompts. The active web application is **QEngine Prompt Studio**, a static Progressive Web App (PWA) that runs locally in the browser.
 
-## Prompt Studio
-The app is in `apps/qengine-prompt-studio/`. It generates device-aware engineering prompts for Android, iOS, tablets, foldables, PWA, and Godot projects.
+## Live web application
 
-Run locally (no build step or API key required):
-```bash
-cd apps/qengine-prompt-studio
-python3 -m http.server 8080
-```
-Open http://localhost:8080. For PWA installation and offline caching, serve over HTTPS or localhost.
+- Source: [apps/qengine-prompt-studio](apps/qengine-prompt-studio/)
+- Local preview:
+  ```bash
+  cd apps/qengine-prompt-studio
+  python3 -m http.server 8080
+  ```
+  Then open http://localhost:8080.
+- No build step, API key, backend, or account is required.
+- For PWA installation and service-worker features, use HTTPS or localhost.
 
-Features include live prompt preview, copy, .txt export, local form persistence, light/dark theme, responsive layout, and service-worker caching. Prompt generation happens locally in the browser; form content is not sent to an AI service.
+## Features
 
-## Repository import status
-- [x] Prompt Studio PWA and core documentation imported.
-- [ ] Godot Engine source tree from the supplied archive.
-- [ ] MungilEngine plugin pack from the supplied archive.
+- Live engineering-prompt generation for mobile, tablet, foldable, PWA, and Godot targets.
+- Editable project brief, platform and quality selections.
+- Automatic local draft persistence (browser storage).
+- Copy generated prompt and export it as a .txt file.
+- Light/dark theme.
+- Responsive layout for narrow phone screens through desktop.
+- Offline app shell after the first successful load.
 
-The full source trees are not yet present in this GitHub repository. The supplied ZIP contains approximately 7,036 Godot files plus the MungilEngine plugin pack. Transfer remains pending and will be marked complete only after the files are committed and verified.
+All prompt generation and form handling happen in the browser. Form contents are not transmitted to a QEngine server.
+
+## Validation and deployment
+
+- GitHub Actions validates JavaScript syntax, the web manifest, and local asset references.
+- The `Deploy QEngine Prompt Studio` workflow publishes the contents of `apps/qengine-prompt-studio/` to GitHub Pages when changes are pushed to `main`.
+- Deployment requires GitHub Pages to be configured to use **GitHub Actions** in repository Settings → Pages. The workflow reports deployment status and URL when GitHub accepts the deployment.
+
+## Repository layout
+
+- `apps/qengine-prompt-studio/` — active web/PWA project.
+- `engine/godot/` — imported Godot Engine source snapshot (not part of the current web deployment).
+- `Compressedfile.zip` — original supplied source archive.
+- `SOURCE_ARCHIVES.md` — archive provenance and import status.
+- `THIRD_PARTY_NOTICES.md` — third-party licensing notes.
 
 ## Licensing
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Confirm redistribution permission for MungilEngine before publishing its contents publicly.
+
+See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The MungilEngine plugin pack has no confirmed redistribution license; do not publish its contents until permission is verified.
