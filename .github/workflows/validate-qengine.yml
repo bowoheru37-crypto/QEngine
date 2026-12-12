@@ -1,0 +1,64 @@
+name: Validate QEngine
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prompt-studio:
+    name: Prompt Studio static checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check JavaScript syntax
+        run: |
+          node --check apps/qengine-prompt-studio/app.js
+          node --check apps/qengine-prompt-studio/sw.js
+      - name: Validate web manifest
+        run: python -c "import json; json.load(open('apps/qengine-prompt-studio/manifest.webmanifest', encoding='utf-8'))"
+      - name: Validate local asset references
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          root = Path("apps/qengine-prompt-studio")
+          html = (root / "index.html").read_text(encoding="utf-8")
+          class Assets(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.refs = []
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  for key in ("src", "href"):
+                      value = attrs.get(key, "")
+                      if value and not value.startswith(("http://", "https://", "#", "data:")):
+                          self.refs.append(value.split("?", 1)[0])
+          parser = Assets()
+          parser.feed(html)
+          missing = [ref for ref in parser.refs if not (root / ref).is_file()]
+          if missing:
+              raise SystemExit("Missing local assets: " + ", ".join(missing))
+          print(f"Validated {len(parser.refs)} local asset references.")
+          PY
+  godot-source:
+    name: Godot source Python syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python build scripts
+        run: python -m compileall -q engine/godot
