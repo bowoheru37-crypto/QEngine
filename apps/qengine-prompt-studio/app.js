@@ -18,15 +18,15 @@ function godotSection(){
  if(!chosen)return "";
  return `
 ## Godot engine pathway — gunakan source di repository bila sesuai
-- Audit `engine/godot/` dan instruksi repo terlebih dahulu. Source code bukan editor siap pakai, binary runtime, atau export template.
-- Verifikasi commit/tag aktual, `version.py`, build configuration, license, platform web support, serta ketersediaan editor dan template yang cocok. Jangan mengasumsikan versi hanya dari nama folder.
+- Audit \\`engine/godot/\\` dan instruksi repo terlebih dahulu. Source code bukan editor siap pakai, binary runtime, atau export template.
+- Verifikasi commit/tag aktual, \\`version.py\\`, build configuration, license, platform web support, serta ketersediaan editor dan template yang cocok. Jangan mengasumsikan versi hanya dari nama folder.
 - Jika source snapshot masih Godot 4.8.0-rc, perlakukan sebagai release-candidate sampai diverifikasi. Bandingkan dengan rilis stable resmi; ajukan sinkronisasi terpisah yang checksum-verified dan review perubahan sebelum mengganti source. Jangan meng-upgrade source sebagai efek samping pembuatan game.
 - Gunakan GDScript untuk target web Godot 4; C# projects currently cannot be exported to web. Validasi kompatibilitas semua addon/GDExtension (web build support tidak otomatis tersedia).
 - Target awal export: WebAssembly + WebGL 2.0, single-threaded. Godot 4.3+ single-thread web export menghindari persyaratan cross-origin isolation dan lebih mudah di-host. Aktifkan threads hanya bila profiling membuktikan perlu dan hosting dapat menyediakan COOP/COEP serta secure context.
-- Export HTML shell sebagai `index.html`; jangan rename file hasil export sembarangan. Host `.wasm` dengan MIME `application/wasm`, `.pck` dengan MIME binary yang sesuai, HTTPS, kompresi Brotli/gzip, cache policy yang aman.
+- Export HTML shell sebagai \\`index.html\\`; jangan rename file hasil export sembarangan. Host \\`.wasm\\` dengan MIME \\`application/wasm\\`, \\`.pck\\` dengan MIME binary yang sesuai, HTTPS, kompresi Brotli/gzip, cache policy yang aman.
 - Jika PWA/offline dipilih, uji service worker, cache eviction, first-load online, subsequent offline, update lifecycle, dan fallback. Jangan menganggap PWA export otomatis menjamin offline tanpa uji.
 - Uji pada browser desktop dan ponsel nyata; WebGL 2.0, memory, startup size, input touch, audio autoplay policy, resize/orientation, focus/visibility, dan iOS Safari adalah gate wajib.
-- Pisahkan project game dari source engine: simpan di `projects/games/<slug>/` atau lokasi game yang disepakati. Jangan menaruh script/aset game di `engine/godot/`.
+- Pisahkan project game dari source engine: simpan di \\`projects/games/<slug>/\\` atau lokasi game yang disepakati. Jangan menaruh script/aset game di \\`engine/godot/\\`.
 - Build/export hanya melalui editor/template yang cocok dan runner yang secara eksplisit diotorisasi. Prompt Studio statis tidak menjalankan SCons, Emscripten, Godot, shell, atau deploy.
 `;
 }
@@ -139,7 +139,7 @@ Do not implement dependent tasks before prerequisites; keep every milestone revi
 
 ## 11. Build, hosting, and release
 - Produce production build with hashed assets, compression, source maps policy, cache headers, correct MIME types, HTTPS, CSP, and rollback strategy.
-- For Godot Web, serve `.wasm` as `application/wasm`; preserve export filenames; verify `.pck` and `.js` requests, compression, cache policy, and HTTPS. Threads require cross-origin isolation headers (COOP/COEP); prefer single-thread until measured need justifies complexity.
+- For Godot Web, serve \\`.wasm\\` as \\`application/wasm\\`; preserve export filenames; verify \\`.pck\\` and `.js` requests, compression, cache policy, and HTTPS. Threads require cross-origin isolation headers (COOP/COEP); prefer single-thread until measured need justifies complexity.
 - Validate iframe embedding requirements if targeting game portals; test fullscreen/input policies and host-specific SDK only when explicitly required.
 - Record engine/framework version, source commit, dependency lockfile, build configuration, artifact size/hash, browser test results, known issues, and deployment URL.
 - Do not publish or spend money without explicit authorization.
