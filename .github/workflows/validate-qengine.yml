@@ -106,3 +106,5 @@ jobs:
           PY
       - name: Build and typecheck root application
         run: bun run build
+      - name: Lint security rules and validate repository scripts
+        run: bun run lint
