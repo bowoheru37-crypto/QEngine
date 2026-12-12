@@ -35,6 +35,31 @@ function validateGodotBundle(game: GeneratedGame): void {
 
 export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
   validateGodotBundle(game);
+  const moduleResponse = await fetch('/api/godot/modules', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paths: game.godotModules }),
+  });
+  const modulePayload = await moduleResponse.json().catch(() => ({})) as {
+    error?: string;
+    files?: { path: string; content: string; size: number }[];
+  };
+  const requestedPaths = new Set(game.godotModules);
+  const sourceFiles = modulePayload.files || [];
+  if (
+    !moduleResponse.ok ||
+    sourceFiles.length !== 16 ||
+    new Set(sourceFiles.map((file) => file.path)).size !== 16 ||
+    sourceFiles.some((file) =>
+      !requestedPaths.has(file.path) ||
+      !file.path.startsWith('engine/godot/') ||
+      file.path.includes('..') ||
+      typeof file.content !== 'string'
+    )
+  ) {
+    throw new Error(modulePayload.error || 'Tidak dapat mengambil 16 file source Godot lengkap dari server.');
+  }
+
   const zip = new JSZip();
   zip.file('project.godot', game.godotProject);
   zip.file('scenes/main.tscn', game.godotMainScene);
@@ -46,14 +71,16 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
     zip.file('shaders/mobile_fx.gdshader', game.godotShader);
   }
   zip.file('export_presets.cfg', game.godotExportPreset);
+  for (const file of sourceFiles) {
+    zip.file(file.path, file.content);
+  }
   zip.file(
     'engine-modules/manifest.json',
     JSON.stringify({
-      kind: 'repository-path-references',
+      kind: 'complete-source-files',
       sourceRoot: 'engine/godot/',
-      bundledSourceFiles: false,
-      note: 'This manifest records the 16 matched source paths. It does not copy the Godot engine source files into this project archive.',
-      modules: [...new Set(game.godotModules)],
+      bundledSourceFiles: true,
+      modules: sourceFiles.map(({ path, size }) => ({ path, size })),
     }, null, 2)
   );
   zip.file(
@@ -66,8 +93,8 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
       'Matched engine/godot/ module references (16 for 3D):',
       ...[...new Set(game.godotModules)].map((m) => `- ${m}`),
       '',
-      'The engine-modules/manifest.json lists repository source paths only.',
-      'The Godot engine source files themselves are not copied into this game project ZIP.',
+      'The engine-modules/manifest.json lists 16 complete engine/godot/ source files.',
+      'Original source-file copyright and license headers are preserved in the bundled files.',
       'Open this folder in Godot 4.x (Project Manager -> Import -> project.godot).',
     ].join('\n')
   );
