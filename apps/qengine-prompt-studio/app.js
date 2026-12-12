@@ -77,7 +77,9 @@ ${val("detail")}
 - Sertakan reproduksi bug dan langkah verifikasi.
 - Jika informasi penting hilang, ajukan pertanyaan berdampak tinggi; selain itu nyatakan asumsi.
 
-Hasil akhir harus maintainable, aman, hemat resource, dan realistis untuk perangkat target.\n\n## 11. Repository-aware workflow — wajib berurutan
+Hasil akhir harus maintainable, aman, hemat resource, dan realistis untuk perangkat target.
+
+## 11. Repository-aware workflow — wajib berurutan
 1. **Orientasi:** periksa branch, working tree, instruksi proyek (AGENTS.md, CONTRIBUTING, README), struktur folder, dan perubahan pengguna. Jangan menimpa pekerjaan yang belum di-commit.
 2. **Discovery:** identifikasi entry point, bahasa/framework, package manifest dan lockfile, runtime/toolchain, konfigurasi build, CI/CD, deployment, environment, dan test suite. Catat versi serta bukti.
 3. **Capability inventory:** petakan fitur, modul, API, komponen UI, integrasi, skrip, dan workflow yang benar-benar ada. Catat lokasi file, status (aktif/parsial/nonaktif/deprecated), dependensi, cara pakai, dan tes pembuktiannya.
