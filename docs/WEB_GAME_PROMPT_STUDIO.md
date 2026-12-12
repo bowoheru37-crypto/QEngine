@@ -31,7 +31,7 @@ No stack is selected by popularity alone. Evaluate mechanics, target device, dow
 
 The embedded `engine/godot/` tree is source code, not a ready-made editor binary or export template. The agent must inspect its exact commit, version, build flags, licenses, editor binary and matching Web export templates before use.
 
-- Godot 4 Web export targets WebAssembly and WebGL 2.0.
+- Godot 4 Web export targets WebAssembly and WebGL 2.0. The repository's Web build configuration is under \`engine/godot/platform/web/\` and is driven by SCons/Emscripten; the presence of this source is not evidence that the matching editor or export templates have been built.
 - Godot 4 C# projects are currently not exportable to Web; use GDScript for this target.
 - Godot 4.3+ supports single-thread Web export, the preferred default for simpler hosting compatibility.
 - Threaded export needs cross-origin isolation and appropriate COOP/COEP headers; this can conflict with third-party integrations and ad-supported portals.
