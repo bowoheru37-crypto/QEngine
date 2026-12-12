@@ -24,10 +24,6 @@ import {
 } from 'lucide-react';
 import { auth, logOut, signInWithGoogle } from './firebase';
 import { PROMPT_PRESETS, STARTER_GAME } from './data/starterGame';
-import { ArcadeView } from './components/ArcadeView';
-import { GodotExplorerView } from './components/GodotExplorerView';
-import { PromptStudioView } from './components/PromptStudioView';
-import { downloadGodotZip, downloadPlayableHtml } from './lib/godotZip';
 import { preparePlayableHtml } from './lib/playableHtml';
 import {
   deleteCloudGame,
@@ -44,6 +40,10 @@ import type {
 
 type ScreenView = 'home' | 'generating' | 'workspace';
 type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot';
+
+const PromptStudioView = React.lazy(() => import('./components/PromptStudioView').then((module) => ({ default: module.PromptStudioView })));
+const ArcadeView = React.lazy(() => import('./components/ArcadeView').then((module) => ({ default: module.ArcadeView })));
+const GodotExplorerView = React.lazy(() => import('./components/GodotExplorerView').then((module) => ({ default: module.GodotExplorerView })));
 
 export function App() {
   const [dark, setDark] = useState(true);
@@ -461,7 +461,6 @@ runnable=true
 export_filter="all_resources"
 `,
     dimension: doc.dimension || '2D',
-    dimension: doc.dimension || '2D',
     engineeringPrompt: '',
     godotModules: doc.godotModules || [],
     promptUsed: doc.prompt,
@@ -646,6 +645,7 @@ export_filter="all_resources"
       {view === 'home' && activeTab !== 'generator' && (
         <main className="flex-1 min-h-0 overflow-y-auto px-3 py-4 sm:px-5">
           <div className="mx-auto w-full max-w-6xl">
+            <React.Suspense fallback={<div role="status" className="py-12 text-center text-sm text-slate-500">Memuat modul studio...</div>}>
             {activeTab === 'prompt' && (
               <PromptStudioView onSendToGenerator={(text) => {
                 setPrompt(text);
@@ -681,6 +681,7 @@ export_filter="all_resources"
                 }}
               />
             )}
+            </React.Suspense>
           </div>
         </main>
       )}
@@ -814,7 +815,8 @@ export_filter="all_resources"
                   <button
                     type="button"
                     onClick={() => {
-                      void downloadGodotZip(activeGame)
+                      void import('./lib/godotZip')
+                        .then(({ downloadGodotZip }) => downloadGodotZip(activeGame))
                         .then(() => notify('ok', 'Paket Godot berhasil diunduh.'))
                         .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Paket Godot belum valid.'));
                       setMenuOpen(false);
@@ -827,7 +829,7 @@ export_filter="all_resources"
                   <button
                     type="button"
                     onClick={() => {
-                      downloadPlayableHtml(activeGame);
+                      void import('./lib/godotZip').then(({ downloadPlayableHtml }) => downloadPlayableHtml(activeGame));
                       setMenuOpen(false);
                     }}
                     className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
