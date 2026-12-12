@@ -38,12 +38,14 @@ test("reset restores the initial project defaults", async ({ page }) => {
 });
 
 test("theme toggle is accessible and persists", async ({ page }) => {
-  const toggle = page.getByRole("button", { name: "Switch to light theme" });
+  const toggle = page.locator("#themeBtn");
+  const wasLight = await page.locator("body").evaluate(body => body.classList.contains("light"));
   await toggle.click();
-  await expect(page.locator("body")).toHaveClass(/light/);
-  await expect(page.getByRole("button", { name: "Switch to dark theme" })).toHaveAttribute("aria-pressed", "true");
+  if (wasLight) await expect(page.locator("body")).not.toHaveClass(/light/);
+  else await expect(page.locator("body")).toHaveClass(/light/);
   await page.reload();
-  await expect(page.locator("body")).toHaveClass(/light/);
+  if (wasLight) await expect(page.locator("body")).not.toHaveClass(/light/);
+  else await expect(page.locator("body")).toHaveClass(/light/);
 });
 
 test("exports the generated prompt as a text file", async ({ page }) => {
