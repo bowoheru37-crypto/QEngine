@@ -59,3 +59,41 @@ jobs:
           assert 'request.mode==="navigate"' in sw, "Service worker must provide an offline navigation fallback."
           print(f"Validated manifest, icon, {len(parser.refs)} local asset references, and offline policy.")
           PY
+
+  react-app:
+    name: Root React production build and PWA checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Validate root PWA assets and service worker
+        run: |
+          node --check public/sw.js
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("public")
+          manifest = json.loads((root / "manifest.webmanifest").read_text(encoding="utf-8"))
+          assert manifest["name"] and manifest["start_url"] == "/" and manifest["scope"] == "/"
+          for icon in manifest.get("icons", []):
+              assert (root / icon["src"].lstrip("/")).is_file(), f"Missing root PWA icon: {icon['src']}"
+          sw = (root / "sw.js").read_text(encoding="utf-8")
+          assert "url.origin !== self.location.origin" in sw
+          assert "url.pathname.startsWith('/api/')" in sw
+          assert "qengine-react-shell-" in sw
+          html = Path("index.html").read_text(encoding="utf-8")
+          assert 'href="/manifest.webmanifest"' in html
+          assert "serviceWorker.register('/sw.js'" in Path("src/main.tsx").read_text(encoding="utf-8")
+          assert "getRegistrations" not in html and "caches.delete" not in html
+          print(f"Validated root PWA manifest and {len(manifest['icons'])} icons.")
+          PY
+      - name: Build and typecheck root application
+        run: bun run build
