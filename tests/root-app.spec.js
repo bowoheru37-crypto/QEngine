@@ -64,6 +64,18 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
   page.on("pageerror", error => pageErrors.push(error.message));
   await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => {
+    const body = [
+      'event: progress\ndata: {"id":"indexing","status":"done","label":"Fixture modules indexed"}',
+      'event: complete\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\n\n") + "\n\n";
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      headers: { "cache-control": "no-cache" },
+      body
+    });
+  });
 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
@@ -110,6 +122,21 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
 
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
+});
+
+test("Godot source endpoint serves 16 full allowlisted modules and rejects traversal", async ({ request }) => {
+  const valid = await request.post("/api/godot/modules", { data: { paths: modules } });
+  expect(valid.ok()).toBe(true);
+  const payload = await valid.json();
+  expect(payload.files).toHaveLength(16);
+  expect(payload.files.map(file => file.path)).toEqual(modules);
+  expect(payload.files.every(file => typeof file.content === "string" && file.content.length > 100)).toBe(true);
+  expect(payload.files.reduce((sum, file) => sum + file.size, 0)).toBeLessThan(2 * 1024 * 1024);
+
+  const traversal = await request.post("/api/godot/modules", {
+    data: { paths: [...modules.slice(0, 15), "engine/godot/../../package.json"] }
+  });
+  expect(traversal.status()).toBe(400);
 });
 
 test("production PWA shell is controlled by the service worker and reloads offline", async ({ page, context }) => {
