@@ -1,5 +1,5 @@
-const CACHE_NAME="qengine-prompt-studio-v3";
-const APP_SHELL=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./icon.svg","./icon-maskable.svg"];
+const CACHE_NAME="qengine-prompt-studio-v4";
+const APP_SHELL=["./","./index.html","./offline.html","./styles.css","./app.js","./manifest.webmanifest","./icon.svg","./icon-maskable.svg","./icon-192.png","./icon-512.png","./icon-maskable-512.png"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)));
   self.skipWaiting();
@@ -20,9 +20,16 @@ self.addEventListener("fetch",event=>{
     event.respondWith((async()=>{
       try{
         const response=await fetch(request);
-        if(response.ok){const cache=await caches.open(CACHE_NAME);await cache.put("./index.html",response.clone());}
+        if(response.ok&&(url.pathname.endsWith("/")||url.pathname.endsWith("/index.html"))){
+          const cache=await caches.open(CACHE_NAME);
+          await cache.put("./index.html",response.clone());
+        }
         return response;
-      }catch(error){return (await caches.match("./index.html"))||Response.error();}
+      }catch(error){
+        const cache=await caches.open(CACHE_NAME);
+        if(url.pathname.endsWith("/")||url.pathname.endsWith("/index.html"))return (await cache.match("./index.html"))||(await cache.match("./offline.html"))||Response.error();
+        return (await cache.match("./offline.html"))||Response.error();
+      }
     })());
     return;
   }
