@@ -188,3 +188,27 @@ Apply these standards pragmatically:
 - Deployment: pending Pages workflow after commit.
 - References: MDN PWA best practices (https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Best_practices), web.dev PWA checklist (https://web.dev/articles/pwa-checklist), and web.dev performance audit (https://web.dev/articles/performance-audit).
 - Next: inspect Actions, fix actual failures, review Lighthouse JSON and artifact; then verify live deployment.
+
+
+### 2026-12-13 — Accessibility fixes and Lighthouse baseline verified
+
+- Final app commit tested: `9289b579563624ad8ea2c3e8d61766dc4645c23e`.
+- CI run `49002607402`: **success**. Playwright executed 22 tests across desktop Chromium and Pixel 7 emulation; all 22 passed in 7.2 seconds. Coverage includes generation, persistence, selections, reset, theme behavior under system preferences, TXT download, manifest/icon requests, 320px reflow, service worker/offline fallback, and axe accessibility scan.
+- Accessibility findings fixed during this pass:
+  - System color scheme made the theme test assumption invalid; test now verifies both light/dark starting states and persistence.
+  - Light theme muted text and the quality card needed stronger foreground/background contrast.
+  - Prompt preview is a scrollable region and now has keyboard focus plus an accessible region label.
+  - Final axe-core WCAG A/AA scan passed on desktop and mobile projects.
+- Lighthouse CI completed successfully in run `49002607402`. Lab scores on the local static CI server:
+  - Performance: **100**
+  - Accessibility: **100**
+  - Best Practices: **100**
+  - SEO: **100**
+  - FCP: 0.9s; LCP: 0.9s; TBT: 0ms; CLS: 0.004.
+  - These are Lighthouse lab results from CI's localhost environment, not real-user field metrics or a measurement on a physical Android device.
+- Lighthouse HTML/JSON report artifact: `qengine-lighthouse-report`, artifact ID `16629275072`, available until 2026-12-26.
+- Static validation run `49002607353`: **success**.
+- GitHub Pages deployment run `49002607396`: **success**; published URL https://bowoheru37-crypto.github.io/QEngine/
+- README updated with test, axe, and Lighthouse commands.
+- Manual physical-device/browser inspection: not performed. The public Pages URL could not be independently fetched by the available browser/search surface in this session. Playwright CI emulation is verified, but is not a substitute for a real Android phone check.
+- Next actions: verify install prompt and offline launch on a physical Android Chrome device; check install icon appearance on launcher; monitor real-user performance if analytics/CrUX becomes available; consider Firefox/WebKit E2E matrix after Chromium baseline is stable.
