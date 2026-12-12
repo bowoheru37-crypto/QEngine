@@ -29,18 +29,6 @@
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-[#090d18] dark:text-[#edf3ff] antialiased">
     <div id="root"></div>
-    <script>
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistrations().then(function (regs) {
-          regs.forEach(function (r) { r.unregister(); });
-        }).catch(function () {});
-      }
-      if ('caches' in window) {
-        caches.keys().then(function (keys) {
-          keys.forEach(function (k) { caches.delete(k); });
-        }).catch(function () {});
-      }
-    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
