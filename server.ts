@@ -583,12 +583,12 @@ app.get('/api/godot/source', (req, res) => {
 
 app.post('/api/godot/modules', (req, res) => {
   const paths = req.body?.paths;
-  if (!Array.isArray(paths) || paths.length !== 16 || !paths.every((item) => typeof item === 'string')) {
-    res.status(400).json({ error: 'Permintaan harus berisi tepat 16 path modul Godot yang valid.' });
+  if (!Array.isArray(paths) || paths.length < 1 || paths.length > 16 || !paths.every((item) => typeof item === 'string')) {
+    res.status(400).json({ error: 'Permintaan harus berisi 1 sampai 16 path modul Godot yang valid.' });
     return;
   }
   const files = readGodotSourceFiles(paths);
-  if (!files || files.length !== 16) {
+  if (!files || files.length !== paths.length) {
     res.status(400).json({ error: 'Sebagian path modul tidak dikenal, duplikat, atau melampaui batas ukuran bundel.' });
     return;
   }
