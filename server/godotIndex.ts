@@ -448,9 +448,9 @@ export async function matchGodotSubsystems(
 }
 
 export function readGodotSourceFiles(relativePaths: string[]): { path: string; content: string; size: number }[] | null {
-  if (!Array.isArray(relativePaths) || relativePaths.length !== 16) return null;
+  if (!Array.isArray(relativePaths) || relativePaths.length < 1 || relativePaths.length > 16) return null;
   const uniquePaths = [...new Set(relativePaths)];
-  if (uniquePaths.length !== 16) return null;
+  if (uniquePaths.length !== relativePaths.length) return null;
 
   const allowedPaths = new Set(Object.values(CANDIDATE_FILES).flat());
   const files: { path: string; content: string; size: number }[] = [];
