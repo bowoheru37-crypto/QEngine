@@ -81,3 +81,12 @@
 - Existing Playwright suite targets the legacy PWA, not the React application.
 - Root production build, integrated PWA/offline tests, complete Godot ZIP validation and requested gameplay E2E have not yet been run successfully in this consolidation work.
 - PR #6 Firebase hardening is still open. Historical key exposure requires owner-side restriction/replacement; merging code alone cannot revoke it.
+
+
+## Implementation checkpoint — 2026-12-13
+
+- P1 initial implementation is present: root manifest/icons/offline fallback/service worker are in `public/`; registration is in `src/main.tsx`; root HTML no longer clears Cache Storage or unregisters workers. Production build and static PWA checks passed on PR #7 head `8e6d02923a8aaf5fbbc746df90e5cd9d7a8d2e0a` (Actions run `49027659756`). Browser offline acceptance is pending.
+- P2 integration slice is present: Generator, Prompt Studio, Arcade and Godot Explorer are reachable from the root React navigation and secondary views are lazy-loaded. UI E2E remains pending.
+- P3 implementation slice is present: Cloud saves preserve Godot project fields and 16 module paths; server module retrieval is allowlisted and bounded; Godot ZIP export now copies complete source contents for 16 matched files and validates the 3D project contract. ZIP round-trip E2E and actual Godot import/runtime remain pending.
+- P4 deterministic test is added at 360x740 for mocked 3D generation, touch/keyboard score 0 → 135, ZIP inspection and offline reload. Actions run `49027659760` was in progress when this checkpoint was written.
+- P5/P6 remain blocked by the need to inspect API security (rate limits/auth, URL/DNS SSRF), choose Express-capable hosting, verify deployment, and prove legacy references are no longer required. No deployment switch or legacy cleanup has occurred.
