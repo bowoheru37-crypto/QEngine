@@ -1,7 +1,10 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 
-test.beforeEach(async ({ page }) => { await page.goto("/"); });
+test.beforeEach(async ({ page }) => {
+  page.on("pageerror", error => console.error("[browser pageerror]", error.stack || error.message));
+  await page.goto("/");
+});
 
 test("loads the Indonesian Web Game Architect and generates a structured blueprint", async ({ page }) => {
   await expect(page).toHaveTitle(/Web Game Architect/);
@@ -40,7 +43,7 @@ test("Godot selection generates repository source and HTML5 export gates", async
 });
 
 test("online multiplayer recommendation adds authoritative server architecture", async ({ page }) => {
-  await page.getByLabel("Pemain").selectOption("Online multiplayer");
+  await page.getByLabel("Pemain", { exact: true }).selectOption("Online multiplayer");
   await expect(page.locator("#output")).toContainText("authoritative server");
   await expect(page.locator("#output")).toContainText("anti-cheat");
 });
@@ -151,7 +154,7 @@ test("service worker does not serve entries owned by unrelated same-origin apps"
 
 test("3D online multiplayer keeps the server authoritative", async ({ page }) => {
   await page.getByLabel("Dimensi").selectOption("3D");
-  await page.getByLabel("Pemain").selectOption("Online multiplayer");
+  await page.getByLabel("Pemain", { exact: true }).selectOption("Online multiplayer");
   await expect(page.locator("#output")).toContainText("Babylon.js atau Three.js (3D) + backend realtime authoritative");
   await expect(page.locator("#output")).toContainText("server authoritative");
   await expect(page.locator("#output")).toContainText("rate limiting");
@@ -171,7 +174,7 @@ test("undecided dimension stays undecided and requests an evidence-based prototy
 
 test("explicit engine preference cannot bypass authoritative multiplayer architecture", async ({ page }) => {
   await page.getByLabel("Preferensi engine / teknologi").selectOption("Phaser + TypeScript");
-  await page.getByLabel("Pemain").selectOption("Online multiplayer");
+  await page.getByLabel("Pemain", { exact: true }).selectOption("Online multiplayer");
   await expect(page.locator("#output")).toContainText("Phaser + TypeScript + backend realtime authoritative");
   await expect(page.locator("#output")).toContainText("server authoritative memvalidasi aksi");
 });
