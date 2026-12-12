@@ -41,7 +41,7 @@ Read these documents before changing the engine or orchestration architecture:
 
 ## Engine readiness note
 
-The audited embedded source identifies as Godot **4.8.0-rc**. This is a release-candidate snapshot, not a verified stable production toolchain. Android source detection currently specifies NDK `29.0.14206865`, minimum API 24, and arm64 as the default architecture. These values must be revalidated against the exact source commit and Gradle configuration before building. No claim is made that the engine editor, export templates, Android SDK/NDK/JDK, APK export, or physical-device tests are already ready.
+The embedded source still identifies as Godot **4.8.0-rc**, while upstream Godot 4.8 stable was released on 2026-12-10. The recommended next action is a reviewed sync to the official `4.8-stable` source commit `6b1d9928daae3867beddb1110a99468b4b09cf34`; the official source archive checksum and procedure are recorded in `docs/GODOT_ENGINE_CAPABILITY_PROFILE.md`. The current Android profile specifies NDK `29.0.14206865`, minimum API 24, compile/target SDK 36, build-tools 36.1.0 and Java 17. No claim is made that the engine editor, export templates, Android SDK/NDK/JDK, APK export, or physical-device tests are already ready.
 
 ## Current PWA features
 
