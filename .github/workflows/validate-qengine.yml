@@ -96,7 +96,13 @@ jobs:
           assert 'rel="preload"' in html and "fonts.googleapis.com/css2" in html
           robots = (root / "robots.txt").read_text(encoding="utf-8")
           assert "User-agent: *" in robots and "Disallow: /api/" in robots
-          print(f"Validated root PWA manifest, {len(manifest['icons'])} icons and robots policy.")
+          assert not (root / "firebase-applet-config.json").exists()
+          env_example = (root / ".env.example").read_text(encoding="utf-8")
+          firebase_source = (root / "src/firebase.ts").read_text(encoding="utf-8")
+          assert "VITE_FIREBASE_API_KEY=" in env_example
+          assert "import.meta.env.VITE_FIREBASE_API_KEY" in firebase_source
+          assert "AIza" not in env_example
+          print(f"Validated root PWA manifest, {len(manifest['icons'])} icons, robots policy and Firebase env configuration.")
           PY
       - name: Build and typecheck root application
         run: bun run build
