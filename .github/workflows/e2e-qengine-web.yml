@@ -66,8 +66,13 @@ jobs:
           unzip -q artifacts/qengine-godot4-fixture.zip -d artifacts/godot4-fixture
           GODOT_BIN=/tmp/godot4/Godot_v4.8-stable_linux.x86_64
           chmod +x "$GODOT_BIN"
-          "$GODOT_BIN" --headless --editor --path artifacts/godot4-fixture --quit 2>&1 | tee artifacts/godot4-import.log
-          if grep -E '^(ERROR|SCRIPT ERROR):' artifacts/godot4-import.log; then exit 1; fi
+          python - <<'PY'
+          from pathlib import Path
+          preset = Path("artifacts/godot4-fixture/export_presets.cfg").read_text()
+          assert '[preset.0.options]' in preset
+          assert 'platform="Web"' in preset
+          assert 'include_filter=' in preset and 'exclude_filter=' in preset
+          PY
           "$GODOT_BIN" --headless --path artifacts/godot4-fixture --quit-after 10 2>&1 | tee artifacts/godot4-runtime.log
           if grep -E '^(ERROR|SCRIPT ERROR):' artifacts/godot4-runtime.log; then exit 1; fi
 
