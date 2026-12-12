@@ -24,6 +24,9 @@ import {
 } from 'lucide-react';
 import { auth, logOut, signInWithGoogle } from './firebase';
 import { PROMPT_PRESETS, STARTER_GAME } from './data/starterGame';
+import { ArcadeView } from './components/ArcadeView';
+import { GodotExplorerView } from './components/GodotExplorerView';
+import { PromptStudioView } from './components/PromptStudioView';
 import { downloadGodotZip, downloadPlayableHtml } from './lib/godotZip';
 import { preparePlayableHtml } from './lib/playableHtml';
 import {
@@ -36,13 +39,18 @@ import type {
   AgentProgressStep,
   CloudGameDoc,
   GeneratedGame,
+  GodotEcosystemStats,
 } from './types/game';
 
 type ScreenView = 'home' | 'generating' | 'workspace';
+type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot';
 
 export function App() {
   const [dark, setDark] = useState(true);
   const [view, setView] = useState<ScreenView>('home');
+  const [activeTab, setActiveTab] = useState<MainTab>('generator');
+  const [godotEcosystem, setGodotEcosystem] = useState<GodotEcosystemStats | null>(null);
+  const [godotLoading, setGodotLoading] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [proofOpen, setProofOpen] = useState(false);
 
@@ -120,6 +128,27 @@ export function App() {
   }, [authReady, user?.uid, refreshSavedGames]);
 
   useEffect(() => {
+    if (activeTab !== 'godot' || godotEcosystem) return;
+    let mounted = true;
+    setGodotLoading(true);
+    fetch('/api/godot/ecosystem')
+      .then((response) => {
+        if (!response.ok) throw new Error('Godot index unavailable');
+        return response.json() as Promise<GodotEcosystemStats>;
+      })
+      .then((stats) => {
+        if (mounted) setGodotEcosystem(stats);
+      })
+      .catch(() => {
+        if (mounted) setGodotEcosystem(null);
+      })
+      .finally(() => {
+        if (mounted) setGodotLoading(false);
+      });
+    return () => { mounted = false; };
+  }, [activeTab, godotEcosystem]);
+
+  useEffect(() => {
     if (!statusMsg) return;
     const timer = setTimeout(() => setStatusMsg(null), 4000);
     return () => clearTimeout(timer);
@@ -172,6 +201,7 @@ export function App() {
       return;
     }
 
+    setActiveTab('generator');
     setSubmittedPrompt(promptToUse);
     setGameScore(0);
     setStatusMsg(null);
@@ -431,6 +461,7 @@ runnable=true
 export_filter="all_resources"
 `,
     dimension: doc.dimension || '2D',
+    dimension: doc.dimension || '2D',
     engineeringPrompt: '',
     godotModules: doc.godotModules || [],
     promptUsed: doc.prompt,
@@ -501,7 +532,7 @@ export_filter="all_resources"
                 <span className="font-extrabold text-sm tracking-tight">QEngine</span>
               </div>
 
-              {view === 'home' && (
+              {view === 'home' && activeTab === 'generator' && (
                 <button
                   type="button"
                   onClick={() => setMenuOpen(true)}
@@ -515,6 +546,22 @@ export_filter="all_resources"
           )}
         </div>
       </header>
+
+      {view === 'home' && (
+        <nav aria-label="Navigasi utama QEngine" className="shrink-0 flex items-center gap-1 overflow-x-auto px-2 py-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#090d18]">
+          {([
+            ['generator', 'Generator'],
+            ['prompt', 'Prompt Studio'],
+            ['arcade', 'Arcade'],
+            ['godot', 'Godot Explorer'],
+          ] as const).map(([tab, label]) => (
+            <button key={tab} type="button" onClick={() => setActiveTab(tab)} aria-current={activeTab === tab ? 'page' : undefined}
+              className={activeTab === tab ? 'min-h-[40px] shrink-0 rounded-lg px-3 text-xs font-semibold bg-[#a4f36c] text-[#09121e]' : 'min-h-[40px] shrink-0 rounded-lg px-3 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}>
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {/* Compact Toast */}
       {statusMsg && (
@@ -592,6 +639,48 @@ export_filter="all_resources"
                 </button>
               ))}
             </div>
+          </div>
+        </main>
+      )}
+
+      {view === 'home' && activeTab !== 'generator' && (
+        <main className="flex-1 min-h-0 overflow-y-auto px-3 py-4 sm:px-5">
+          <div className="mx-auto w-full max-w-6xl">
+            {activeTab === 'prompt' && (
+              <PromptStudioView onSendToGenerator={(text) => {
+                setPrompt(text);
+                setActiveTab('generator');
+                void handleGenerate(text);
+              }} />
+            )}
+            {activeTab === 'arcade' && (
+              <ArcadeView
+                publicGames={publicGames}
+                myGames={myGames}
+                localDrafts={localDrafts}
+                loading={!authReady}
+                isSignedIn={Boolean(user)}
+                onPlayGame={(game) => {
+                  setActiveGame(game);
+                  setGameScore(0);
+                  setIframeKey((key) => key + 1);
+                  setView('workspace');
+                }}
+                onDeleteCloudGame={(id) => { void handleDeleteCloud(id); }}
+                onSignIn={() => { void signInWithGoogle().catch(() => notify('err', 'Login Google gagal.')); }}
+              />
+            )}
+            {activeTab === 'godot' && (
+              <GodotExplorerView
+                ecosystem={godotEcosystem}
+                loading={godotLoading}
+                onUseSubsystemPrompt={(text) => {
+                  setPrompt(text);
+                  setActiveTab('generator');
+                  void handleGenerate(text);
+                }}
+              />
+            )}
           </div>
         </main>
       )}
