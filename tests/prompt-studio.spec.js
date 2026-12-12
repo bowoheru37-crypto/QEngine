@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const AxeBuilder = require("@axe-core/playwright").default;
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -59,7 +60,8 @@ test("manifest references existing install and maskable icons", async ({ page })
   expect(manifest.display).toBe("standalone");
   expect(manifest.scope).toBe("./");
   expect(manifest.icons.some(icon => icon.purpose === "any")).toBeTruthy();
-  expect(manifest.icons.some(icon => icon.purpose === "maskable")).toBeTruthy();
+  expect(manifest.icons.some(icon => icon.purpose === "maskable" && icon.sizes === "512x512")).toBeTruthy();
+  expect(manifest.icons.some(icon => icon.sizes === "192x192")).toBeTruthy();
   for (const icon of manifest.icons) {
     const iconResponse = await page.request.get("/" + icon.src);
     expect(iconResponse.ok()).toBeTruthy();
@@ -85,4 +87,19 @@ test("service worker installs and the app shell is cached", async ({ page }) => 
     return names.some(name => name.startsWith("qengine-prompt-studio-"));
   });
   expect(ready).toBeTruthy();
+});
+
+test("provides a custom offline fallback for uncached navigation", async ({ page, context }) => {
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await context.setOffline(true);
+  await page.goto("/not-cached-route", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Kamu sedang offline" })).toBeVisible();
+  await context.setOffline(false);
+});
+
+test("has no critical WCAG A/AA accessibility violations @a11y", async ({ page }) => {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations).toEqual([]);
 });
