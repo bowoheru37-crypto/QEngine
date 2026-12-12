@@ -11,7 +11,11 @@
 - Scope: a large source snapshot, not a prebuilt editor executable, runtime binary, or ready-to-use Android export template.
 - Repository tree inspection found 7,491 paths under `engine/godot/` in the audited tree. This count is a snapshot, not a promise about future revisions.
 
-**Production caution:** the embedded version is a release candidate. Do not label it production-stable or silently upgrade it. Pin the exact Git commit, record its license/third-party notices, run the engine build and game compatibility suite, and decide explicitly whether to retain the RC or move to a verified stable release.
+**Production decision (2026-12-13): the embedded source is now behind upstream.** Godot 4.8 stable was officially released on 2026-12-10. The official `4.8-stable` tag resolves to commit `6b1d9928daae3867beddb1110a99468b4b09cf34`, whose `version.py` reports `status = "stable"`. The QEngine archive manifest identifies its original archive as Godot 4.8.0 RC, and the embedded `version.py` still reports `status = "rc"`. Therefore, the recommended production baseline is to synchronize `engine/godot/` to the exact official stable tag/commit—not to build production games from the older RC snapshot. Keep the current snapshot and provenance recorded until the stable source sync has been reviewed and verified.
+
+Official source release asset: `godot-4.8-stable.tar.xz`, SHA-256 `c2686fa37cee39830d25424722d9d17a2c942e062efab5792cc0faeae43303d4` (54.3 MB). Verify this hash before extraction and record the exact upstream commit. Do not replace the source tree from an unverified mirror or moving branch.
+
+After sync, rebuild the editor and matching Android export templates from the same stable commit, validate a sample project, export a debug APK and run device tests. Do not mark the engine production-ready before those gates pass.
 
 ## 2. Confirmed capability areas
 
@@ -99,3 +103,27 @@ The audited `engine/godot/platform/android/java/app/config.gradle` confirms:
 - Android NDK: `29.0.14206865`.
 
 The NDK and min-SDK values agree with `platform/android/detect.py`. These are the checked-in project settings for this source snapshot. A runner must still verify installed packages and Gradle wrapper compatibility at runtime; the configuration file does not prove the host has these dependencies installed.
+
+
+## 8. Stable-source synchronization record and next procedure
+
+- Official release: https://github.com/godotengine/godot/releases/tag/4.8-stable (published 2026-12-10).
+- Official tag: `4.8-stable`.
+- Exact tag commit: `6b1d9928daae3867beddb1110a99468b4b09cf34`.
+- Official source archive: `godot-4.8-stable.tar.xz`.
+- Published SHA-256: `c2686fa37cee39830d25424722d9d17a2c942e062efab5792cc0faeae43303d4`.
+- Current QEngine source archive remains the earlier 4.8.0 RC snapshot; stable source synchronization is **planned, not yet performed**.
+
+Recommended controlled sync:
+1. Download the official source asset over HTTPS and verify the published SHA-256.
+2. Resolve and record the tag commit; verify `version.py` says `status = "stable"`.
+3. Extract to a temporary directory, validate archive paths, source tree completeness, required third-party files and license notices.
+4. Compare the existing RC tree against stable source and identify local patches/changes before replacement.
+5. Replace `engine/godot/` on a dedicated branch, update `Compressedfile.zip` only if its role and storage cost remain justified, and update `SOURCE_ARCHIVES.md`.
+6. Build a pinned editor/headless binary and Android debug/release templates from the same commit.
+7. Run engine/project import tests, sample project tests, Android export, emulator install/launch, then physical-device smoke tests.
+8. Merge only after source integrity, licensing, CI and build evidence are reviewed.
+
+References:
+- https://docs.godotengine.org/en/stable/engine_details/development/compiling/compiling_for_android.html
+- https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html
