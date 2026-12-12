@@ -310,3 +310,11 @@ Apply these standards pragmatically:
 - Verification: pending GitHub Actions on this commit. Do not claim E2E or Lighthouse success until the new run finishes.
 - References: Playwright official install, CLI, and webServer documentation; see https://playwright.dev/docs/intro, https://playwright.dev/docs/test-cli, and https://playwright.dev/docs/test-webserver.
 - Next: verify both E2E and static validation, inspect Lighthouse artifact, then perform a fresh dependency/file usage audit before merging PR #5.
+
+
+### 2026-12-13 — Align Playwright with main ESM package
+
+- Follow-up audit found that the current `main` package declares `"type": "module"`, while the old Playwright config and test spec used CommonJS `require()`. This would have caused the next CI failure after isolating dependencies.
+- Changes: move the runner config to `playwright.config.cjs` (CommonJS with explicit extension), convert the spec to ESM imports (resolved from `tests/node_modules`), update workflow path filters, and delete the obsolete `playwright.config.js`.
+- Also corrected the multiplayer architecture recommendation wording and removed a duplicate repository-aware feature bullet in README.
+- Verification: new CI run pending on the latest branch head. The prior E2E run was cancelled by subsequent commits and is not counted as a pass.
