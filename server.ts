@@ -1,6 +1,9 @@
 import express from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import vm from 'node:vm';
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import { fileURLToPath } from 'url';
 import { ThinkingLevel } from '@google/genai';
 import {
@@ -53,27 +56,108 @@ function sanitizeHtmlGame(raw: string): string {
   return cleaned;
 }
 
-function isValidPublicHttpUrl(raw: string): boolean {
+function isPublicIPv4(address: string): boolean {
+  const octets = address.split('.').map(Number);
+  if (octets.length !== 4 || octets.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+  const [a, b, c] = octets;
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false;
+  if (a === 169 && b === 254) return false;
+  if (a === 172 && b >= 16 && b <= 31) return false;
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return false;
+  if (a === 192 && b === 88 && c === 99) return false;
+  if (a === 192 && b === 168) return false;
+  if (a === 198 && (b === 18 || b === 19)) return false;
+  if (a === 198 && b === 51 && c === 100) return false;
+  if (a === 203 && b === 0 && c === 113) return false;
+  return true;
+}
+
+function isPublicIPv6(address: string): boolean {
+  const normalized = address.toLowerCase().split('%')[0];
+  if (normalized === '::' || normalized === '::1' || normalized.startsWith('::ffff:')) return false;
+  if (
+    normalized.startsWith('2001:db8:') ||
+    normalized.startsWith('2001:0:') ||
+    normalized.startsWith('2001:2:') ||
+    normalized.startsWith('2001:10:') ||
+    normalized.startsWith('2002:')
+  ) return false;
+  const firstSegment = normalized.split(':')[0] || '0';
+  const first = Number.parseInt(firstSegment, 16);
+  return Number.isFinite(first) && first >= 0x2000 && first <= 0x3fff;
+}
+
+function isPublicAddress(address: string): boolean {
+  const version = isIP(address);
+  if (version === 4) return isPublicIPv4(address);
+  if (version === 6) return isPublicIPv6(address);
+  return false;
+}
+
+async function isValidPublicHttpUrl(raw: string): Promise<boolean> {
   try {
+    if (typeof raw !== 'string' || raw.length > 2048) return false;
     const parsed = new URL(raw);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '0.0.0.0' ||
-      host === '::1' ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      host.startsWith('169.254.') ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-    ) {
-      return false;
-    }
-    return true;
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) return false;
+
+    const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+    if (!host) return false;
+    const blockedSuffixes = ['.localhost', '.local', '.internal', '.lan', '.home', '.test', '.example', '.invalid', '.onion'];
+    if (host === 'localhost' || blockedSuffixes.some((suffix) => host.endsWith(suffix))) return false;
+
+    if (isIP(host)) return isPublicAddress(host);
+    if (!host.includes('.')) return false;
+
+    // Reject mixed DNS answers: every address must be globally routable.
+    // The upstream URL-context provider resolves the hostname independently, so this is
+    // defense in depth; strict deployments should additionally use an explicit domain allowlist.
+    const resolved = await lookup(host, { all: true, verbatim: true });
+    return resolved.length > 0 && resolved.every((entry) => isPublicAddress(entry.address));
   } catch {
     return false;
   }
+}
+
+type RateLimitBucket = { count: number; resetAt: number };
+const rateLimitBuckets = new Map<string, RateLimitBucket>();
+let rateLimitChecks = 0;
+
+function rateLimit(scope: string, limit: number, windowMs: number) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const now = Date.now();
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const key = `${scope}:${clientIp}`;
+    let bucket = rateLimitBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      rateLimitBuckets.set(key, bucket);
+    }
+
+    const resetSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+    res.setHeader('RateLimit-Limit', String(limit));
+    res.setHeader('RateLimit-Remaining', String(Math.max(0, limit - bucket.count)));
+    res.setHeader('RateLimit-Reset', String(resetSeconds));
+
+    if (bucket.count >= limit) {
+      res.setHeader('Retry-After', String(resetSeconds));
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: 'Batas permintaan sementara tercapai. Coba lagi setelah jendela rate limit berakhir.',
+        retryAfterSeconds: resetSeconds,
+      });
+      return;
+    }
+
+    bucket.count += 1;
+    rateLimitChecks += 1;
+    if (rateLimitChecks % 256 === 0 || rateLimitBuckets.size > 5000) {
+      for (const [bucketKey, entry] of rateLimitBuckets) {
+        if (entry.resetAt <= now || rateLimitBuckets.size > 5000) rateLimitBuckets.delete(bucketKey);
+      }
+    }
+    next();
+  };
 }
 
 function mapGeminiError(err: unknown): { status: number; message: string } {
