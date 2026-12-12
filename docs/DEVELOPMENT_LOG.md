@@ -326,3 +326,22 @@ Apply these standards pragmatically:
 - CI state at the time of this entry: no check runs had appeared yet for the newest commit. Do not merge until GitHub Actions reports E2E/Lighthouse and static validation success.
 - No Godot editor build, game project build, Android export, APK install, physical-device test or deployment was run.
 - Next actions: inspect the latest PR diff and CI; fix any failures; then begin schema/capability-registry implementation and build a minimal Godot sample only after a verified editor/toolchain is available.
+
+
+### 2026-12-13 — Upstream Godot stable release discovery
+
+- Scope: verify whether the embedded Godot 4.8.0-rc source is still the correct production baseline.
+- Official upstream research confirms Godot 4.8 stable was released on 2026-12-10. The official `4.8-stable` tag resolves to commit `6b1d9928daae3867beddb1110a99468b4b09cf34`; its `version.py` reports `status = "stable"`.
+- Official source asset: `godot-4.8-stable.tar.xz`, published SHA-256 `c2686fa37cee39830d25424722d9d17a2c942e062efab5792cc0faeae43303d4`.
+- Confirmed that the existing `SOURCE_ARCHIVES.md` and embedded `engine/godot/version.py` describe the old RC source snapshot. The repository is therefore behind the latest stable release.
+- Further toolchain facts inspected: Gradle wrapper 8.14.5; Android Gradle Plugin 8.13.2; compile/target SDK 36; min SDK 24; build-tools 36.1.0; Java 17; Kotlin 2.1.21; NDK 29.0.14206865. The official 4.8-stable source uses the same core Android toolchain pins.
+- Official Godot docs confirm Android source-build requirements and export-template matching; the official Android export docs explain that project export has fewer requirements than compiling custom engine templates. Prefer official matching export templates for normal game builds; compile custom templates only when QEngine needs a custom engine build.
+- Files updated: `docs/GODOT_ENGINE_CAPABILITY_PROFILE.md`, `docs/GODOT_GAME_DEVELOPMENT_ORCHESTRATION.md`, `SOURCE_ARCHIVES.md`, `apps/qengine-prompt-studio/app.js`, and `README.md`.
+- Stable-source synchronization is **not yet performed**. The current engine tree remains RC until a dedicated source-sync PR verifies the published SHA-256, tag commit, archive paths, third-party sources, licenses and local diffs, then rebuilds editor and matching Android templates.
+- PR #3 remains open. CI for its latest head `86eb60845eacdf1637f58253caf2ac952ee19ce1` must complete before merge. No Godot build, APK/AAB export, device install or physical-device QA is claimed.
+- Next actions:
+  1. Finish PR #3 CI and merge only when all relevant checks pass.
+  2. Create a dedicated Godot 4.8-stable source synchronization change; do not silently overwrite the RC snapshot.
+  3. Build/obtain a pinned stable editor and matching export templates.
+  4. Create the first minimal 2D mobile sample and prove Android debug APK installation and launch.
+  5. Continue schema/capability registry and execution-adapter work after engine readiness is measurable.
