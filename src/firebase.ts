@@ -26,7 +26,6 @@ export async function testConnection(): Promise<boolean> {
       console.error('Please check your Firebase configuration: client is offline.');
       return false;
     }
-    return true;
+    return false;
   }
 }
-\n
