@@ -63,6 +63,11 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
   page.on("pageerror", error => pageErrors.push(error.message));
   await mockExternalServices(page);
+  await page.route("**/api/godot/modules", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ files: modules.map(path => ({ path, content: "// complete deterministic source fixture: " + path + "\n", size: path.length + 44 })) })
+  }));
   await page.route("**/api/games/generate-stream", route => {
     const body = [
       'event: progress\ndata: {"id":"indexing","status":"done","label":"Fixture modules indexed"}',
@@ -108,7 +113,11 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   for (const node of ["Node3D", "Camera3D", "WorldEnvironment", "DirectionalLight3D"]) expect(scene).toContain('type="' + node + '"');
   const moduleManifest = JSON.parse(await zip.file("engine-modules/manifest.json").async("string"));
   expect(moduleManifest.modules).toHaveLength(16);
-  expect(moduleManifest.bundledSourceFiles).toBe(false);
+  expect(moduleManifest.bundledSourceFiles).toBe(true);
+  for (const path of modules) {
+    expect(zip.file(path), "missing full Godot source module " + path).not.toBeNull();
+    expect(await zip.file(path).async("string")).toContain(path);
+  }
 
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
