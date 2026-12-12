@@ -62,9 +62,9 @@ See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The
 The web app has Playwright end-to-end tests for desktop Chromium and Pixel 7 emulation.
 
 ```bash
-npm install
-npx playwright install chromium
-npm run test:e2e
+npm --prefix tests install
+./tests/node_modules/.bin/playwright install chromium
+NODE_PATH=./tests/node_modules ./tests/node_modules/.bin/playwright test
 ```
 
 The test workflow runs automatically for web app, test, and Playwright configuration changes, and on pull requests targeting `main`.
@@ -74,10 +74,10 @@ The test workflow runs automatically for web app, test, and Playwright configura
 Run the browser suite and focused accessibility scan:
 
 ```bash
-npm install
-npx playwright install chromium
-npm run test:e2e
-npm run test:a11y
+npm --prefix tests install
+./tests/node_modules/.bin/playwright install chromium
+NODE_PATH=./tests/node_modules ./tests/node_modules/.bin/playwright test
+NODE_PATH=./tests/node_modules ./tests/node_modules/.bin/playwright test --grep @a11y
 ```
 
-The E2E workflow also runs Lighthouse for Performance, Accessibility, Best Practices, and SEO, then uploads the HTML/JSON report as the `qengine-lighthouse-report` artifact. For a local Lighthouse run, serve `apps/qengine-prompt-studio` on port `4174`, then run `npm run audit:lighthouse`.
+The E2E workflow also runs Lighthouse for Performance, Accessibility, Best Practices, and SEO, then uploads the HTML/JSON report as the `qengine-lighthouse-report` artifact. For a local Lighthouse run, serve `apps/qengine-prompt-studio` on port `4174`, then run `./tests/node_modules/.bin/lighthouse http://127.0.0.1:4174 --chrome-flags='--headless --no-sandbox' --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path=./artifacts/lighthouse`.
