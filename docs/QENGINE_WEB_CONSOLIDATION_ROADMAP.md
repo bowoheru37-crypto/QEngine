@@ -1,6 +1,6 @@
 # QEngine Web Consolidation Roadmap
 
-**Status:** In progress — planning recorded; implementation and acceptance tests are pending.
+**Status:** P0–P4 implementation and automated acceptance are complete on the consolidation branch. P5 is partially complete; production hosting and owner-controlled credentials remain open. P6 is intentionally deferred until the production migration is verified.
 **Active branch:** `feat/src-pwa-offline-godot3d-quality`
 **Primary application:** root Vite/React application, with `src/` as the only maintained web application source.
 
@@ -75,12 +75,42 @@
 - Root build, typecheck, lint, ZIP validation, offline tests, security checks and deployment smoke tests pass on the exact release commit.
 - Development log, README and deployment instructions reflect the actual verified architecture.
 
+## Current acceptance state — 2026-12-13
+
+### P0–P4 — implementation and automated validation complete
+
+- P0 repository inventory and consolidation decision are documented. No broad cleanup was performed; archive and engine-source retention is deliberate.
+- P1 root React PWA integration is implemented: root manifest, icons, scoped service worker, offline fallback and registration from src/main.tsx. The worker excludes API and cross-origin requests and deletes only QEngine-owned old shell caches.
+- P2 Generator, Prompt Studio, Arcade and Godot Explorer are reachable from one React surface. Secondary views and Firebase/ZIP capabilities are lazy-loaded; the primary application imports the three secondary view components, so they are not dead files.
+- P3 Godot 4 Web ZIP creation includes validated project settings, required 3D scene nodes, shader, scripts, export preset and up to 16 complete allow-listed engine source files with a manifest. Traversal, duplicate paths and file/total size limits are rejected.
+- P4 deterministic Playwright coverage exercises the root app at 360×740, keyboard/touch score messaging, ZIP contents and source endpoint, traversal rejection, URL validation, rate-limit behavior and offline reload. Godot 4.8 stable headless validation and Lighthouse are part of the workflow.
+- Verified baseline before the latest documentation/CI synchronization: PR #7 head 58a9d6dd832058c354b3b729223b8a164c1f866e. Validate run 49030821153 and E2E run 49030821161 both completed successfully. The E2E job passed the legacy and root browser suites, Godot 4.8 headless validation and Lighthouse thresholds. Recorded report: Performance 91, Accessibility 100, Best Practices 100, SEO 100; LCP about 2.9 s, TBT 0 ms, CLS 0.004.
+- Security PR #6 was squash-merged into main at a6cd187ef97486feaf3c0b616aabef6d59c8acd3. The consolidation branch then received a merge commit with the security changes; Firebase configuration is environment-based, the populated config file is removed from the current tree, the incident-response guide is present, and Gitleaks CI is enabled.
+- The README now describes the dual-stage migration honestly. Validation CI also runs the repository lint script. Re-run all workflows on the current PR head before considering this updated branch accepted.
+
+### P5 — partially implemented; production release blocked
+
+- Implemented baseline process-local IP rate limits, RateLimit/Retry-After headers, bounded bucket cleanup, explicit TRUST_PROXY_HOPS configuration, HTTP(S)-only URL policy, hostname restrictions, IPv4/IPv6 special-range checks and DNS resolution requiring all returned addresses to be public.
+- These controls are defense in depth, not a complete multi-instance or SSRF boundary. Process-local limits reset on restart and do not coordinate across replicas. Gemini URL-context resolves the reference hostname independently; our DNS lookup cannot pin that provider-side resolution. Production must use shared rate limiting/edge WAF and either a strict reference-domain allowlist or a controlled fetch proxy with DNS pinning before exposing arbitrary URL context.
+- A repository scan and deterministic mocked integration tests do not prove live Gemini calls. A cost-limited live smoke test still requires the owner to configure a valid server-only GEMINI_API_KEY and approve usage.
+- Firebase web config is read from VITE_FIREBASE_* variables. These values are browser-visible identifiers, not secrets. The historical key remains in reachable Git history. The owner must create/restrict a replacement key by exact production HTTP referrers and allowed APIs, configure production build values and Firebase authorized domains, validate sign-in and Firestore/Storage rules, then disable the old key after the new deployment is verified.
+- The root React/Express application has no configured production host in the connected Render workspace or Vercel team. GitHub Pages continues to publish only apps/qengine-prompt-studio/. Do not switch Pages to dist/ because that would remove the Express API endpoints.
+- Physical Android/iOS browser checks, real GPU/device performance, install/update behavior on physical devices, production auth and live Gemini generation remain manual or credential-dependent release checks.
+
+### P6 — intentionally deferred cleanup
+
+- Keep apps/qengine-prompt-studio/ and its Pages deployment workflow until the consolidated full-stack app has a supported host, verified production configuration, browser smoke tests and a rollback path.
+- Keep Compressedfile.zip, SOURCE_ARCHIVES.md, engine/godot/, license notices, tests and any source files still referenced by the root application. No deletion is approved merely because a file is large or outside the app's initial import graph.
+- PR #8 is an independent draft based on the pre-consolidation main. It removes PromptStudioView, ArcadeView and GodotExplorerView, but src/App.tsx on this consolidation branch imports those components using React.lazy. Do not merge PR #8 or repeat its component deletions against this branch. Re-audit file reachability after consolidation only.
+- Native Android/desktop builds, APK/AAB and native engine compilation remain out of scope.
+
 ## Current blockers / explicit non-claims
 
-- Existing Pages workflow publishes the legacy static PWA; root Express APIs are not hosted there.
-- Existing Playwright suite targets the legacy PWA, not the React application.
-- Root production build, integrated PWA/offline tests, complete Godot ZIP validation and requested gameplay E2E have not yet been run successfully in this consolidation work.
-- PR #6 Firebase hardening is still open. Historical key exposure requires owner-side restriction/replacement; merging code alone cannot revoke it.
+- The current root React/Express app is not yet publicly deployed. A green CI workflow is not a production deployment.
+- No production Firebase key restriction/rotation or live authentication/Firestore verification is claimed until completed by the project owner in Google Cloud/Firebase.
+- No live Gemini smoke test is claimed; standard E2E uses a deterministic mocked stream.
+- No claim is made that the deterministic CSS-based browser fixture proves real-world generated WebGL gameplay. The Godot fixture is separately checked with Godot 4.8 headless runtime.
+- P6 cleanup and legacy retirement are not complete; they are deliberately gated on production hosting and parity evidence.
 
 
 ## Implementation checkpoint — 2026-12-13
