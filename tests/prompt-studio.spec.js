@@ -139,7 +139,7 @@ test("service worker ignores cache entries owned by unrelated same-origin apps",
   await page.reload();
   await page.evaluate(async () => {
     const unrelated = await caches.open("unrelated-app-cache");
-    await unrelated.put("/qengine-uncached-probe", new Response("must-not-be-served"));
+    await unrelated.put(new Request(new URL("/qengine-uncached-probe", location.origin)), new Response("must-not-be-served"));
   });
   await context.setOffline(true);
   const result = await page.evaluate(async () => {
