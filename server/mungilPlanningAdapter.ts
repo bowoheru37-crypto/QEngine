@@ -60,6 +60,9 @@ export function createBrowserPlanningResult(rawPrompt: string): BrowserPlanningR
   }
 
   const normalized = rawPrompt.normalize('NFKC').replace(/\s+/g, ' ').trim();
+  if (normalized.length < 3) {
+    throw new RangeError('PROMPT_OUT_OF_BOUNDS');
+  }
   const genres = matches(normalized, GENRES);
   const mechanics = matches(normalized, MECHANICS);
   const dimensions = (['2D', '2.5D', '3D'] as const).filter((dimension) =>
