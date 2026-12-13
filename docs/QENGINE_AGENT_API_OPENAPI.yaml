@@ -43,6 +43,45 @@ paths:
           description: Invalid bearer token.
         '503':
           description: QENGINE_AGENT_API_KEY is not configured.
+  /api/agent/plan:
+    post:
+      operationId: planQEngineUniversalGame
+      summary: Validate Universal Game DNA and return generation quality gates
+      description: Requires QENGINE_UNIVERSAL_DNA_ENABLED=true. This deterministic endpoint does not call an AI provider or generate an artifact.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                gameDNA:
+                  type: object
+                  description: Versioned QEngine Universal Game DNA document.
+              required: [gameDNA]
+              additionalProperties: false
+      responses:
+        '200':
+          description: Valid DNA with a ready or review-required generation plan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  plan:
+                    type: object
+                    description: Quality gates, diagnostics, deterministic subsystem reports and a canonical generation brief.
+                required: [ok, plan]
+        '401':
+          description: Invalid bearer token.
+        '404':
+          description: Universal Game DNA orchestration is disabled.
+        '422':
+          description: DNA validation or required quality gates failed.
+        '429':
+          description: Agent planning rate limit reached.
   /api/agent/generate:
     post:
       operationId: generateQEngineBrowserGame
@@ -53,23 +92,34 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                prompt:
-                  type: string
-                  minLength: 3
-                  maxLength: 12000
-                  description: Detailed game concept and gameplay requirements.
-                targetPlatform:
-                  type: string
-                  maxLength: 80
-                  default: Android mobile browser + desktop browser
-                visualStyle:
-                  type: string
-                  maxLength: 120
-                  default: Responsive, readable, mobile-first game art direction
-              required: [prompt]
-              additionalProperties: false
+              oneOf:
+                - type: object
+                  properties:
+                    prompt:
+                      type: string
+                      minLength: 3
+                      maxLength: 12000
+                      description: Detailed game concept and gameplay requirements.
+                    targetPlatform:
+                      type: string
+                      maxLength: 80
+                      default: Android mobile browser + desktop browser
+                    visualStyle:
+                      type: string
+                      maxLength: 120
+                      default: Responsive, readable, mobile-first game art direction
+                  required: [prompt]
+                  additionalProperties: false
+                - type: object
+                  properties:
+                    gameDNA:
+                      type: object
+                      description: Versioned Universal Game DNA document; requires QENGINE_UNIVERSAL_DNA_ENABLED=true.
+                    confirmReview:
+                      type: boolean
+                      description: Must be true when the deterministic plan contains warnings requiring human review.
+                  required: [gameDNA]
+                  additionalProperties: false
       responses:
         '200':
           description: Generated HTML5 game, validated by QEngine's server-side acceptance checks.
@@ -114,9 +164,15 @@ paths:
                     required: [format, playableOn, note]
                 required: [ok, game, delivery]
         '400':
-          description: Invalid prompt.
+          description: Invalid prompt or ambiguous prompt/gameDNA input.
         '401':
           description: Invalid bearer token.
+        '404':
+          description: Universal Game DNA generation is disabled when gameDNA input is used.
+        '409':
+          description: Human review confirmation is required for a warning plan.
+        '422':
+          description: Universal Game DNA quality gates blocked generation.
         '429':
           description: QEngine generation rate limit reached.
         '503':
