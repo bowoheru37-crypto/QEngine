@@ -857,6 +857,10 @@ app.post('/api/agent/plan', rateLimit('agent-plan', 12, 10 * 60 * 1000), require
     return;
   }
   const body = req.body as Record<string, unknown>;
+  if (typeof body.prompt === 'string' && body.prompt.trim()) {
+    res.status(400).json({ error: 'AMBIGUOUS_GENERATION_INPUT', message: 'The planning endpoint accepts gameDNA only; do not send a separate prompt.' });
+    return;
+  }
   const plan = orchestrateUniversalGame(body.gameDNA);
   res.status(plan.canGenerate ? 200 : 422).json({ ok: plan.canGenerate, plan });
 });
