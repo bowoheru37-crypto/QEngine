@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { PROMPT_PRESETS } from './data/promptPresets';
 import { preparePlayableHtml } from './lib/playableHtml';
+import type { QEngineAssetManifestV1 } from './types/assets';
 import type {
   AgentProgressStep,
   CloudGameDoc,
@@ -23,6 +24,7 @@ type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot';
 
 const StudioDrawer = React.lazy(() => import('./components/StudioDrawer').then((module) => ({ default: module.StudioDrawer })));
 const ProofGallery = React.lazy(() => import('./components/ProofGallery').then((module) => ({ default: module.ProofGallery })));
+const AssetWorkspace = React.lazy(() => import('./components/AssetWorkspace').then((module) => ({ default: module.AssetWorkspace })));
 
 const PromptStudioView = React.lazy(() => import('./components/PromptStudioView').then((module) => ({ default: module.PromptStudioView })));
 const ArcadeView = React.lazy(() => import('./components/ArcadeView').then((module) => ({ default: module.ArcadeView })));
@@ -36,6 +38,19 @@ export function App() {
   const [godotLoading, setGodotLoading] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [proofOpen, setProofOpen] = useState(false);
+  const [assetWorkspaceOpen, setAssetWorkspaceOpen] = useState(false);
+  const [localAssetProjectId] = useState(() => {
+    try {
+      const key = 'qengine-asset-project-id';
+      const existing = localStorage.getItem(key);
+      if (existing && /^local-[a-zA-Z0-9-]{8,80}$/.test(existing)) return existing;
+      const created = 'local-' + crypto.randomUUID();
+      localStorage.setItem(key, created);
+      return created;
+    } catch {
+      return 'local-project';
+    }
+  });
 
   // Screen 1: Single Prompt
   const [prompt, setPrompt] = useState('');
@@ -91,6 +106,10 @@ export function App() {
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const notify = useCallback((type: 'ok' | 'err', text: string) => {
     setStatusMsg({ type, text });
+  }, []);
+
+  const handleAssetManifestChange = useCallback((manifest: QEngineAssetManifestV1) => {
+    setActiveGame((current) => ({ ...current, assetManifest: manifest }));
   }, []);
 
   useEffect(() => {
@@ -842,6 +861,7 @@ export_filter="all_resources"
             onPlaySaved={(game) => { setActiveGame(game); setIframeKey((k) => k + 1); setView('workspace'); setMenuOpen(false); }}
             onDeleteCloud={(id) => { void handleDeleteCloud(id); }}
             onShowProof={() => { setMenuOpen(false); setProofOpen(true); }}
+            onShowAssets={() => { setMenuOpen(false); setAssetWorkspaceOpen(true); }}
             onToggleTheme={() => setDark((d) => !d)}
             onLogin={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()); }}
             onLogout={() => { void import('./firebase').then(({ logOut }) => logOut()); }}
@@ -851,6 +871,16 @@ export_filter="all_resources"
       {proofOpen && (
         <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-[#090d18] text-sm text-white">Memuat bukti uji...</div>}>
           <ProofGallery onClose={() => setProofOpen(false)} />
+        </React.Suspense>
+      )}
+      {assetWorkspaceOpen && (
+        <React.Suspense fallback={<div role="status" className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/80 text-sm text-white">Memuat Asset Workspace...</div>}>
+          <AssetWorkspace
+            projectId={activeGame.id || localAssetProjectId}
+            initialManifest={activeGame.assetManifest}
+            onManifestChange={handleAssetManifestChange}
+            onClose={() => setAssetWorkspaceOpen(false)}
+          />
         </React.Suspense>
       )}
     </div>
