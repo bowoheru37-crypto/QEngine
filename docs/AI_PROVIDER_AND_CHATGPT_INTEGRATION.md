@@ -29,27 +29,23 @@ OpenAI-only browser generation and refinement do not require Gemini. The followi
 
 For this web-first delivery, browser-game generation is the primary route. Godot source packaging is optional and requires its existing Gemini embedding capability. Search grounding is optional; without Gemini it is skipped and generation continues. TTS is an optional enhancement, not a prerequisite for a playable browser game.
 
-## 3. ChatGPT → QEngine
+## 3. ChatGPT → QEngine: current integration boundary
 
-The secured ChatGPT Actions bridge exposes:
+The secured, provider-neutral REST bridge exposes:
 - `GET /api/agent/health`: authenticated provider readiness.
-- `POST /api/agent/generate`: generate a self-contained browser game through the same QEngine pipeline.
+- `POST /api/agent/generate`: generate a self-contained browser game through the QEngine pipeline.
 
-Configure `QENGINE_AGENT_API_KEY` with a random secret of at least 32 characters. Example generation command:
+These endpoints and the OpenAPI schema are usable by generic API clients. **They are not yet a live ChatGPT plugin connection.** Custom GPT Actions are no longer a viable path for new personal-account integrations: OpenAI scheduled standard Custom GPT retirement for 11 December 2026, and new GPT creation is unavailable on personal ChatGPT accounts. The supported direction is a ChatGPT Plugin/MCP integration. See the current [GPT availability and retirement guidance](https://help.openai.com/en/articles/8554397-creating-and-editing-gpts).
 
-```sh
-openssl rand -hex 32
-```
+The next integration stage is to expose a Streamable HTTP MCP endpoint from the QEngine backend, package it as a private ChatGPT plugin, deploy the backend to a reachable HTTPS host, and connect the plugin. A public MCP URL must not be invented or packaged before the service is actually deployed and verified.
 
-Store the generated value only in the deployment's server-side secret manager. Import `QENGINE_CHATGPT_ACTIONS_OPENAPI.yaml` into a custom GPT Action, replace its placeholder HTTPS server URL with the deployed QEngine origin, and configure Bearer authentication using the same secret. Do not put the key in an Action request body, frontend bundle, repository file, or public documentation.
+The REST bridge remains a stable API surface for non-ChatGPT clients. Configure `QENGINE_AGENT_API_KEY` with a random secret of at least 32 characters and store it only in the deployment's server-side secret manager. The OpenAPI file documents this generic REST surface; it is not an instruction to configure a retired GPT Action.
 
-The Action currently returns the complete HTML source. Save it as `index.html` to run in a modern mobile/desktop browser, or use it as an artifact for the QEngine workspace. The endpoint is not usable from ChatGPT until QEngine's full-stack Express service is deployed on a reachable HTTPS origin and the secret is configured.
-
-This is an API integration through a custom GPT Action, not a direct connection to a user's ChatGPT subscription. OpenAI API usage is billed separately from ChatGPT subscriptions.
+The generate endpoint returns the complete HTML source. It does not itself publish a hosted game URL or create a native APK/AAB. Native builds remain deferred in the web-first phase.
 
 ## 4. QEngine → OpenAI
 
-QEngine calls `POST https://api.openai.com/v1/responses` from the Express server. The provider adapter uses strict structured output, bounded output tokens, request abort propagation, and server-side credentials. The existing Gemini route remains available and is the default primary provider in `auto` mode when configured.
+QEngine calls `POST https://api.openai.com/v1/responses` from the Express server. The provider adapter uses strict structured output, bounded output tokens, request abort propagation, and server-side credentials. The existing Gemini route remains available as the automatic fallback when OpenAI is configured; when OpenAI is absent, `auto` uses Gemini.
 
 ## 5. End-to-end acceptance boundary
 
