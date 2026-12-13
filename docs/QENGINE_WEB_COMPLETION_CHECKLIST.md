@@ -227,3 +227,16 @@ The older repository/PR rows in this checklist are historical snapshots, not cur
 - Issue #36 remains OPEN. The retired `dev/asset-pipeline` branch is not integrated. Its ZIP importer (CRC disabled/private JSZip metadata), regex-only SVG sanitizer, missing IndexedDB/bundle tests, absent ZIP cancellation and lack of real 3D preview prevent wholesale promotion.
 - The world-document aggregate map-cell guard is accepted only as a narrow exact-head-tested criterion. No general project asset library, production asset pipeline or production readiness is claimed.
 - This documentation update creates a new head and requires fresh exact-head CI before release decisions.
+
+
+## Current verified code checkpoint — 2026-12-14
+
+The canonical live status register is `docs/WEB_EXECUTION_LEDGER.md`; older snapshots above are historical.
+
+- Active branch/PR: `integration/asset-workspace-mainline` / PR #46.
+- Verified application/test head: `f179d365ba9855e237e0bf946067b0a2b6c655b1` (28 ahead / 0 behind; 16 changed paths).
+- Exact-head workflows all passed: Validate `49177888265`, Web E2E `49177888302`, Agent API Container `49177888263`, Secret scanning `49177888294`.
+- Added Set-based scene/level asset-reference lookups and a high-cardinality 10,000-ID / 5,000-node / 5,000-entity regression fixture.
+- Added attachment format-signature checks with malformed and positive fixtures. These do not replace full media decode, SVG sanitization, ZIP security or 3D geometry preview.
+- Issue #36 remains OPEN. IndexedDB project storage, secure ZIP, parser-grade SVG sanitization, real imported-model rendering/dependency resolution and complete upload/export journeys are still not accepted.
+- Any subsequent documentation-only head requires its own exact-head CI run before release.
