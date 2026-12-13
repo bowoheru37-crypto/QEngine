@@ -632,3 +632,12 @@ Apply these standards pragmatically:
   - P1 migration/backward-compatibility policy and fixtures remain to be completed.
   - P2 semantic analyzer/provider adapter, P3 latent operations, P4-P8 capabilities and actual playable evidence remain future work.
 - Next actions: inspect exact-head CI results; fix any type/test/build regressions; complete P1 migrations/fixtures; document and triage Gitleaks findings from the actual job log without suppressing real secrets.
+
+
+### 2026-12-13 — P1 legacy compatibility and migration bridge
+
+- Added `server/universalGameDNAMigrations.ts` to migrate the existing `ConceptAnalysis` v1.0 heuristic output into Universal Game DNA v1.
+- Migration maps only explicit legacy genre, style, mechanic and character signals; it preserves source checksum and heuristic provenance.
+- Unknown genres, platform targets, camera, mood, physics, audio and AI remain unspecified rather than being invented. Conflicts, ambiguity, truncation, mixed dimensions and non-web targets produce explicit warnings.
+- Added `server/universalGameDNAMigrations.test.ts` for valid mapping, genre-neutral fallback, conflict preservation and unsupported/incomplete legacy inputs.
+- Added migration tests to the CI test command. This completes the first migration path for the currently observed QEngine legacy concept analyzer; it does not claim compatibility with uninspected external MungilEngine schemas.
