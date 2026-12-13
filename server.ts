@@ -60,11 +60,25 @@ function sanitizeHtmlGame(raw: string): string {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/^```(?:html)?\s*\n([\s\S]*?)\n```$/i);
   const cleaned = fenced ? fenced[1].trim() : trimmed;
-  if (!/<html[\s>]/i.test(cleaned) && !/<canvas[\s>]/i.test(cleaned)) {
+  if (
+    !/^<!doctype html>/i.test(cleaned)
+    || !/<html[\s>]/i.test(cleaned)
+    || !/<\/html>/i.test(cleaned)
+    || !/<body[\s>]/i.test(cleaned)
+  ) {
     throw new Error('GENERATED_HTML_INVALID');
   }
 
-  // Validate inline <script> blocks compile cleanly before sending to the client
+  // Browser games must be self-contained; do not allow executable or stylesheet dependencies from remote hosts.
+  if (
+    /<script\b[^>]*\bsrc\s*=/i.test(cleaned)
+    || /<link\b[^>]*\brel\s*=\s*["']?stylesheet/i.test(cleaned)
+    || /@import\s+(?:url\s*\()?\s*["']?https?:/i.test(cleaned)
+    || /\bimport\s*\(\s*["']https?:/i.test(cleaned)
+  ) {
+    throw new Error('GENERATED_HTML_EXTERNAL_DEPENDENCY');
+  }
+
   const scriptRegex = /<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi;
   let match: RegExpExecArray | null;
   let scriptCount = 0;
@@ -78,9 +92,7 @@ function sanitizeHtmlGame(raw: string): string {
       throw new Error('GENERATED_HTML_INVALID');
     }
   }
-  if (scriptCount === 0) {
-    throw new Error('GENERATED_HTML_INVALID');
-  }
+  if (scriptCount === 0) throw new Error('GENERATED_HTML_INVALID');
   return cleaned;
 }
 
@@ -505,13 +517,13 @@ async function runGameGenerationPipeline(
 
 ${dimensionRules}
 
-STRICT RULES FOR htmlGame (LOW-ENTRY MOBILE PORTRAIT OPTIMIZED — e.g. itel A70 360x740):
+STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, from 320 CSS px upward):
 - Output a complete standalone <!doctype html><html>...</html> document with inline <style> and <script>.
 - ZERO external URLs, zero CDN imports, zero window.alert/confirm/prompt.
 - SANDBOX STORAGE SAFETY: The game runs inside a sandboxed iframe. NEVER access localStorage or sessionStorage directly without try/catch (store bestScore in an in-memory JS variable or wrap storage reads/writes in try/catch).
 - RELIABLE START & CONTROLS: The Start button (and Play Again / Pause / Mute) must sit inside a crisp overlay (z-index >= 30, pointer-events: auto), bind a clean click handler wrapping initAudio() in try/catch, immediately hide the overlay, and enter PLAYING state. Ensure initial spawns, checkpoints, and hazards have safe clearance with ZERO instant-death or instant-win bugs.
 - Clean GameState machine: TITLE_MENU -> PLAYING -> PAUSED -> GAME_OVER.
-- Cap devicePixelRatio at 1.5 (const dpr = Math.min(window.devicePixelRatio || 1, 1.5)) for smooth 60fps fill-rate on entry-level Android GPUs.
+- Cap devicePixelRatio at 1.5 (const dpr = Math.min(window.devicePixelRatio || 1, 1.5)) and scale rendering to the actual viewport and device performance.
 - Fixed/clamped delta-time loop (dt = Math.min((now - last) / 1000, 0.05)) and pre-allocated/bounded particle arrays (max 60 particles, zero per-frame DOM churn).
 - Synthesize multi-layered Web Audio API sound effects (unlocked safely inside try/catch on first tap/click/key) with a visible Mute toggle (>= 44px touch target).
 - Ergonomic Portrait Mobile Controls + Desktop Controls: Support BOTH Desktop (WASD / Arrow keys / Space / Mouse) AND Mobile Touchscreens (responsive drag-to-steer / virtual thumb pad + large >=52px action buttons with touch-action: none and pointerdown/pointerup/pointercancel handlers, zero horizontal overflow down to 320px).
