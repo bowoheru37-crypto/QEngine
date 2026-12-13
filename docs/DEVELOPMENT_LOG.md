@@ -580,3 +580,14 @@ Apply these standards pragmatically:
 - Real Express route tests cover agent authentication/health, prompt validation, eligible 2D planner guidance, 3D fallback, agent generation and provider abort on client disconnect using a deterministic mocked Responses API.
 - Remaining owner-side checks (live provider credentials/output quality, public hosting, private ChatGPT app connection and physical-device behavior) are not represented as completed and are not blockers for this repository-only scope.
 - Planning remains opt-in and disabled by default. Existing QEngine UI and canonical generator behavior remain the fallback; native Android/desktop work remains deferred.
+
+
+## 2026-12-13 — Prompt Studio capability orchestration follow-up
+
+- Audited the current `main` after PR #17. The root React/Vite app is the maintained product surface; `apps/qengine-prompt-studio/` remains a separate legacy static PWA and is retained pending explicit parity/retirement checks.
+- Confirmed the React Prompt Studio compiles a browser-first brief and hands it to the existing `/api/games/generate-stream` flow. It does not scan arbitrary repository URLs or execute repository commands.
+- Added `src/data/promptCapabilities.ts` as a source-grounded capability registry covering browser generation/refinement, HTML artifact preflight, Gemini/OpenAI routing, local drafts, root PWA/offline, optional Firebase cloud library, opt-in Mungil concept planning, and optional Godot Web source/project support.
+- Extended the React Prompt Studio with deterministic capability-module selection. Selected modules include their status, evidence paths, and activation/boundary requirements in the generated brief; provider secrets remain server-side and opt-in features are not silently enabled.
+- Added a Playwright handoff regression that selects the Mungil planning module, verifies the feature flag and source evidence in the preview, and confirms the compiled brief reaches the existing generator endpoint.
+- Updated `docs/REPOSITORY_AWARE_PROMPT_WORKFLOW.md` and the active roadmap section to distinguish the React Prompt Studio from the legacy static PWA and document honest repository-access boundaries.
+- Validation status at this log entry: pending CI on the follow-up branch. No hosting, deployment, production provider configuration, or native Android/desktop build was performed.

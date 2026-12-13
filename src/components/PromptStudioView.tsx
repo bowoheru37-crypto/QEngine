@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Copy, Download, Play, RotateCcw } from 'lucide-react';
+import { PROMPT_CAPABILITIES } from '../data/promptCapabilities';
 
 interface PromptStudioViewProps {
   onSendToGenerator: (promptText: string) => void;
@@ -41,6 +42,7 @@ const DEFAULT_FORM = {
   detail: 'Lengkap dan implementable: arsitektur browser-first, struktur folder, kode inti, acceptance criteria, pengujian otomatis/manual, optimasi, aksesibilitas, keamanan, deployment, rollback, dan handoff.',
   devices: ['Desktop browser (Windows/macOS/Linux)', 'Android smartphone', 'Progressive Web App'],
   quality: ['Performance & battery', 'Security & privacy', 'Accessibility', 'Testing & CI/CD'],
+  capabilities: PROMPT_CAPABILITIES.filter((capability) => capability.defaultSelected).map((capability) => capability.id),
 };
 
 export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGenerator }) => {
@@ -49,6 +51,9 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
       const saved = localStorage.getItem('qengine-prompt-studio-v2');
       if (saved) {
         const restored = { ...DEFAULT_FORM, ...JSON.parse(saved) };
+        restored.capabilities = Array.isArray(restored.capabilities)
+          ? restored.capabilities.filter((id: string) => PROMPT_CAPABILITIES.some((capability) => capability.id === id))
+          : DEFAULT_FORM.capabilities;
         if (restored.appType === 'Game 2D / 3D') restored.appType = DEFAULT_FORM.appType;
         if (restored.goal === 'Game 2D/3D berbasis browser yang cepat, responsif, dan dapat dimainkan dengan kontrol sentuh maupun keyboard/mouse.') {
           restored.goal = DEFAULT_FORM.goal;
@@ -88,7 +93,7 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
     setTimeout(() => setToast(''), 2500);
   };
 
-  const toggleItem = (field: 'devices' | 'quality', val: string) => {
+  const toggleItem = (field: 'devices' | 'quality' | 'capabilities', val: string) => {
     setForm((prev: typeof DEFAULT_FORM) => {
       const exists = prev[field].includes(val);
       return {
@@ -105,6 +110,10 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
       .split('\n')
       .map((s: string) => s.trim())
       .filter(Boolean);
+    const selectedCapabilities = PROMPT_CAPABILITIES.filter((capability) => form.capabilities.includes(capability.id));
+    const capabilityBrief = selectedCapabilities.length
+      ? selectedCapabilities.map((capability) => `- ${capability.label} [${capability.status}]\n  - Fungsi: ${capability.summary}\n  - Bukti repository: ${capability.evidence.join(', ')}\n  - Aktivasi/batas: ${capability.activation}`).join('\n')
+      : '- Tidak ada modul opsional dipilih; gunakan alur browser dasar dan jangan mengaktifkan integrasi tambahan.';
 
     return `# ${form.project || 'QEngine Browser Game'} — Browser Game Engineering Brief
 
@@ -120,6 +129,12 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
 - Konteks: ${form.repoContext || 'Lakukan inventory root, src/, server/API, package manager/lockfile, CI, tests, deployment, serta dokumentasi sebelum implementasi.'}
 - Jika akses repository tidak tersedia, minta artefak minimum yang diperlukan; jangan mengklaim telah melakukan inspeksi.
 - Lindungi perubahan pengguna, kontrak publik, data tersimpan, dan kompatibilitas mundur.
+
+## 1.1 Selected repository capability modules
+${capabilityBrief}
+- Status di atas adalah bukti kode pada repository, bukan jaminan konfigurasi, kredensial, izin, deployment, atau runtime tersedia. Verifikasi lagi pada branch/commit target sebelum pemakaian.
+- Integrasikan melalui entry point yang tercantum; jangan membuat implementasi paralel. Jangan pernah menaruh provider secret di client.
+- Jangan menganggap URL repository sebagai bukti bahwa browser telah memindai repository; lakukan inspeksi hanya melalui akses agent/repository yang benar-benar tersedia.
 
 ## 2. Product Brief
 - Nama proyek: ${form.project || 'Belum ditentukan'}
@@ -317,6 +332,29 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
             className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
           />
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Konteks ini ikut masuk ke prompt; generator tidak otomatis memindai repository.</p>
+        </div>
+
+        <div className="space-y-2">
+          <div>
+            <label className="block text-xs font-semibold mb-1">Modul Kapabilitas Repository QEngine</label>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">Pilih integrasi yang relevan. Status dan jalur bukti ikut disertakan ke prompt; modul bersyarat tetap harus diverifikasi sebelum dipakai.</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {PROMPT_CAPABILITIES.map((capability) => (
+              <label key={capability.id} className="flex items-start gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] px-3 py-2.5 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.capabilities.includes(capability.id)}
+                  onChange={() => toggleItem('capabilities', capability.id)}
+                  className="mt-0.5 accent-[#a4f36c]"
+                />
+                <span className="min-w-0">
+                  <span className="block font-semibold">{capability.label}</span>
+                  <span className="block mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">{capability.status} · {capability.summary}</span>
+                </span>
+              </label>
+            ))}
+          </div>
         </div>
 
         <div>
