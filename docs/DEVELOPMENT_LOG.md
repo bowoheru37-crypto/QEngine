@@ -448,3 +448,11 @@ Apply these standards pragmatically:
 - Added render.yaml for a free Singapore staging web service with autoDeployTrigger=off and /api/health health checks. All Firebase/Gemini/Upstash values are manual; no secrets or service provisioning are included.
 - Added docs/DEPLOYMENT_RENDER.md with the staging sequence, environment variable contract, trusted proxy caveat, Firebase key restriction requirement, and explicit instruction not to promote free staging as production.
 - Added CI Docker build and container health smoke test. No Render resources have been created or approved; the connected workspace currently has no web services or Key Value stores.
+
+### 2026-12-13 — Firebase Firestore rules validation
+
+- Audited firestore.rules and found isValidModuleList only validated the first list element. Replaced it with per-index validation for all 16 permitted entries; every module must be a bounded engine/godot path, contain only allowed path characters, and reject consecutive-dot traversal.
+- Added maxItems=16 and an engine path prefix constraint to the Firebase data blueprint schema.
+- Added firebase.json emulator configuration and tests/firestore.rules.spec.js using @firebase/rules-unit-testing 6 with Firebase SDK 13. Coverage includes default-deny, verified/unverified users, owner-only private game writes, public reads, score ownership, and malicious/non-string/wrong-root module entries.
+- Added a dedicated GitHub Actions workflow with Java 21 and Node 24.12 for the Firestore Emulator Suite. The test uses a demo project and no production credentials.
+- Production Firebase key rotation/restriction, authorized domains, live auth verification and any enabled Storage rules still require owner-side project access.
