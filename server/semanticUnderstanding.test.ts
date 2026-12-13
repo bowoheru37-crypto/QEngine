@@ -192,3 +192,21 @@ test('thrown provider failures retain safe heuristic output or fail closed when 
     /SEMANTIC_EMBEDDING_FAILED/
   );
 });
+
+
+test('semantic result validation rejects tampered source spans and evidence confidence', async () => {
+  const result = await analyzeSemanticPrompt(prompt);
+  assert.ok(result.concept.signals.genre.some((signal) => signal.id === 'platformer'));
+
+  const tamperedSpan = structuredClone(result);
+  tamperedSpan.concept.signals.genre.find((signal) => signal.id === 'platformer')!.sourceSpans[0]!.start += 1;
+  assert.equal(validateSemanticAnalysisResult(tamperedSpan), false);
+
+  const tamperedConfidence = structuredClone(result);
+  tamperedConfidence.concept.signals.genre.find((signal) => signal.id === 'platformer')!.evidenceConfidence.scope = 'semantic-confidence' as never;
+  assert.equal(validateSemanticAnalysisResult(tamperedConfidence), false);
+
+  const tamperedBoundary = structuredClone(result);
+  tamperedBoundary.concept.signals.genre.find((signal) => signal.id === 'platformer')!.sourceSpans[0]!.text = 'platform';
+  assert.equal(validateSemanticAnalysisResult(tamperedBoundary), false);
+});

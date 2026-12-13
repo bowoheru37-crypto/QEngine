@@ -142,12 +142,56 @@ export async function analyzeSemanticPrompt(
   }
 }
 
+function validateConceptEvidence(concept: ConceptAnalysis): boolean {
+  if (!concept || typeof concept !== 'object' || typeof concept.normalizedPrompt !== 'string' ||
+      concept.normalizedPrompt.length > 4_000 || !concept.signals || typeof concept.signals !== 'object') return false;
+  const groups = [
+    concept.signals.game,
+    concept.signals.character,
+    concept.signals.genre,
+    concept.signals.visualStyle,
+    concept.signals.mechanics,
+  ];
+  for (const group of groups) {
+    if (!Array.isArray(group)) return false;
+    for (const signal of group) {
+      if (!signal || typeof signal.id !== 'string' || !signal.id ||
+          typeof signal.label !== 'string' || !signal.label ||
+          !Array.isArray(signal.matchedTerms) || signal.matchedTerms.length === 0 ||
+          signal.matchedTerms.some((term) => typeof term !== 'string' || !term) ||
+          !Array.isArray(signal.sourceSpans) || signal.sourceSpans.length === 0 ||
+          signal.sourceSpans.length > 256 || typeof signal.sourceSpansTruncated !== 'boolean' ||
+          signal.evidenceConfidence?.score !== 1 ||
+          signal.evidenceConfidence.method !== 'literal-token-boundary-match' ||
+          signal.evidenceConfidence.scope !== 'lexical-detection-only') return false;
+
+      let previousStart = -1;
+      for (const span of signal.sourceSpans) {
+        if (!span || span.sourceField !== 'normalizedPrompt' || span.offsetUnit !== 'utf16-code-unit' ||
+            !Number.isInteger(span.start) || !Number.isInteger(span.end) ||
+            span.start < 0 || span.end <= span.start || span.end > concept.normalizedPrompt.length ||
+            typeof span.text !== 'string' || !span.text || typeof span.matchedTerm !== 'string' ||
+            !signal.matchedTerms.includes(span.matchedTerm) || span.start < previousStart) return false;
+        const actual = concept.normalizedPrompt.slice(span.start, span.end);
+        if (actual !== span.text ||
+            actual.normalize('NFKC').toLowerCase() !== span.matchedTerm.normalize('NFKC').toLowerCase()) return false;
+        const previousCharacter = Array.from(concept.normalizedPrompt.slice(0, span.start)).at(-1);
+        const nextCharacter = Array.from(concept.normalizedPrompt.slice(span.end))[0];
+        if ((previousCharacter && /[\p{L}\p{N}]/u.test(previousCharacter)) ||
+            (nextCharacter && /[\p{L}\p{N}]/u.test(nextCharacter))) return false;
+        previousStart = span.start;
+      }
+    }
+  }
+  return true;
+}
+
 export function validateSemanticAnalysisResult(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
   const result = value as Partial<SemanticAnalysisResult>;
   if (result.schemaVersion !== SEMANTIC_ANALYSIS_SCHEMA || typeof result.sourceChecksum !== 'string' || !/^[a-f0-9]{64}$/.test(result.sourceChecksum)) return false;
   if (!Number.isInteger(result.sourceLength) || (result.sourceLength as number) < 3 || (result.sourceLength as number) > MAX_SEMANTIC_PROMPT_LENGTH || !result.concept) return false;
-  if (result.concept.schemaVersion !== CONCEPT_SCHEMA_VERSION || typeof result.concept.checksum !== 'string' || !/^[a-f0-9]{64}$/.test(result.concept.checksum)) return false;
+  if (result.concept.schemaVersion !== CONCEPT_SCHEMA_VERSION || typeof result.concept.checksum !== 'string' || !/^[a-f0-9]{64}$/.test(result.concept.checksum) || !validateConceptEvidence(result.concept)) return false;
   if (!Array.isArray(result.warnings) || result.warnings.some((warning) => typeof warning !== 'string')) return false;
   if (!['heuristic', 'learned', 'manual', 'hybrid'].includes(String(result.semanticMode))) return false;
   if (!result.analyzer || typeof result.analyzer.id !== 'string' || !result.analyzer.id || typeof result.analyzer.version !== 'string' || !result.analyzer.version || !['heuristic', 'learned', 'manual'].includes(result.analyzer.mode)) return false;
