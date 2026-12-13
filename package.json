@@ -8,7 +8,7 @@
     "start": "NODE_ENV=production node server.ts",
     "build": "vite build && tsc --noEmit",
     "lint": "tsc --noEmit && eslint firestore.rules && node --check apps/qengine-prompt-studio/app.js && node --check apps/qengine-prompt-studio/sw.js",
-    "test:planning-adapter": "node --import tsx --test server/mungilPlanningAdapter.test.ts"
+    "test:planning-adapter": "node --import tsx --test server/mungilPlanningAdapter.test.ts server/requestLifecycle.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
