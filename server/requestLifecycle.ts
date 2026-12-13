@@ -91,3 +91,26 @@ export function withAbortSignal<T>(operation: Promise<T>, signal?: AbortSignal):
     if (signal.aborted) onAbort();
   });
 }
+
+
+export interface ResponseCloseSource {
+  readonly writableEnded: boolean;
+  on(event: 'close', listener: () => void): unknown;
+  off(event: 'close', listener: () => void): unknown;
+}
+
+/** Abort work when the owning HTTP response closes before it has finished. */
+export function bindResponseAbort(response: ResponseCloseSource): {
+  signal: AbortSignal;
+  dispose: () => void;
+} {
+  const controller = new AbortController();
+  const onClose = () => {
+    if (!response.writableEnded) controller.abort(new Error('CLIENT_DISCONNECTED'));
+  };
+  response.on('close', onClose);
+  return {
+    signal: controller.signal,
+    dispose: () => response.off('close', onClose),
+  };
+}
