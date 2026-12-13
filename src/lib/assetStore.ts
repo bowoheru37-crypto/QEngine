@@ -201,8 +201,26 @@ export async function saveStoredAsset(
       }
     };
 
+    transaction.oncomplete = () => {
+      cleanup();
+      resolve();
+    };
+    transaction.onerror = () => {
+      if (!failure) failure = storageError(transaction.error, 'ASSET_STORAGE_WRITE_FAILED');
+    };
+    transaction.onabort = () => {
+      cleanup();
+      reject(failure || storageError(transaction.error, 'ASSET_STORAGE_WRITE_ABORTED'));
+    };
+
     if (options.signal) {
       options.signal.addEventListener('abort', abortTransaction, { once: true });
+      // Abort may happen after the earlier preflight check but just before
+      // the listener is attached. AbortSignal does not replay past events.
+      if (options.signal.aborted) {
+        abortTransaction();
+        return;
+      }
     }
 
     const cursorRequest = projectIndex.openCursor(IDBKeyRange.only(projectId));
@@ -258,17 +276,6 @@ export async function saveStoredAsset(
       } satisfies StoredAssetRow);
     };
 
-    transaction.oncomplete = () => {
-      cleanup();
-      resolve();
-    };
-    transaction.onerror = () => {
-      if (!failure) failure = storageError(transaction.error, 'ASSET_STORAGE_WRITE_FAILED');
-    };
-    transaction.onabort = () => {
-      cleanup();
-      reject(failure || storageError(transaction.error, 'ASSET_STORAGE_WRITE_ABORTED'));
-    };
   });
 }
 
