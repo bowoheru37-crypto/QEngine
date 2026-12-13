@@ -145,7 +145,25 @@ function validateGltf(value: any): string[] {
     ...(Array.isArray(value.images) ? value.images : []),
   ].map((item) => item?.uri).filter((uri): uri is string => typeof uri === 'string' && !uri.startsWith('data:'));
   for (const uri of dependencies) {
-    if (/^(?:https?:|\/\/|file:|javascript:)/i.test(uri) || uri.split(/[\\/]/).includes('..') || uri.startsWith('/')) {
+    // URL parsers and downstream loaders may normalize encoded dot segments
+    // and separators. Reject ambiguous encodings before any resource is loaded.
+    let decodedUri: string;
+    try {
+      decodedUri = decodeURIComponent(uri);
+    } catch {
+      throw new Error('GLTF_UNSAFE_URI');
+    }
+    const hasControlCharacters = /[\u0000-\u001f\u007f]/.test(uri);
+    const hasEncodedPathSyntax = /%(?:2e|2f|5c|25)/i.test(uri);
+    const decodedSegments = decodedUri.split(/[\\/]/);
+    if (/^(?:https?:|\/\/|file:|javascript:|vbscript:)/i.test(uri)
+      || /^(?:https?:|\/\/|file:|javascript:|vbscript:)/i.test(decodedUri)
+      || uri.startsWith('/')
+      || uri.includes('\\')
+      || hasControlCharacters
+      || hasEncodedPathSyntax
+      || decodedSegments.includes('..')
+      || decodedUri.startsWith('/')) {
       throw new Error('GLTF_UNSAFE_URI');
     }
   }
