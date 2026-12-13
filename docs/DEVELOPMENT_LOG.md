@@ -685,3 +685,13 @@ Apply these standards pragmatically:
 - Added UI messaging for cloud manifest metadata whose binary files are not present on the current device. Project ZIP is the transfer path; Firebase cloud save currently stores bounded metadata only.
 - Added Playwright coverage for SVG import, preview, ZIP export/re-import and path-traversal rejection. Added source-map guard requiring AssetWorkspace/assetStore/assetBundle to remain outside the initial entry and enforcing the 64 KiB initial JS budget.
 - Remaining issue #36 work: actual GLB/GLTF/FBX 3D renderer/loader support, resolving GLTF external dependencies within bundles, stronger real-file decode validation, scene/map/level authoring and runtime binding, cloud binary storage only if explicitly approved, and exact-head CI/Lighthouse evidence. Do not mark the asset pipeline complete yet.
+
+
+### 2026-12-13 — Harden GLTF dependency URI validation
+
+- Scope: continue issue #36 asset-ingestion security hardening on the permanent asset-pipeline integration path.
+- Changed: `src/lib/assetPipeline.ts` now rejects malformed percent-encoding, encoded dot/slash/backslash/percent path syntax, control characters, backslash separators, and additional executable URL schemes in GLTF buffer/image dependencies before a loader can resolve them.
+- Tests added: `src/lib/assetPipeline.test.ts` covers encoded traversal, encoded separators, double-encoded traversal, malformed percent-encoding and backslash traversal.
+- Commits: `9110635541d0158610d02e1033d587860c4afeac` (validator), `f0295bb674ab01a6caacd7844e61b3fc3693f13e` (tests).
+- Validation: source changes committed; exact-head GitHub Actions must complete before this hardening is considered verified. No local test result is claimed.
+- Remaining: GLB/GLTF/FBX renderer and loader integration, packaged relative dependency resolution, scene/map/level authoring/runtime binding, full browser matrix, exact-head CI and performance evidence. Cloud binary storage remains out of scope unless explicitly approved.
