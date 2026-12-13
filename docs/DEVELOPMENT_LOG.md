@@ -665,3 +665,13 @@ Apply these standards pragmatically:
 - Current next web project task: issue #36, safe asset upload/import/preview/export and typed asset manifest, on `dev/asset-pipeline`. Existing Godot ZIP and Mungil file handling must be reused where appropriate rather than duplicated.
 - Repo-wide Mungil baseline/rights audit issue #20 remains partial/open. PR #29 remains draft; do not merge until rights and runtime/provider evidence are complete.
 - Continue using `docs/INTEGRATION_GOVERNANCE.md`, issue acceptance criteria and exact-head CI evidence before every promotion.
+
+## Asset pipeline — Stage A: contract and safe ingestion
+
+- Opened issue #36 for the browser-first asset workflow. Work uses the permanent `dev/asset-pipeline` branch and the existing single integration release path.
+- Added typed `qengine.assets/v1` manifest records, references and explicit preview capability metadata. `GeneratedGame.assetManifest` remains backward-compatible with legacy string arrays.
+- Added content-signature and structure validation for PNG/JPEG/WebP/GIF, SVG (rejecting active content, event handlers and external references), MP3/WAV/OGG, MP4/WebM, GLB v2, GLTF 2.0, FBX signature and versioned scene/map/level/project JSON.
+- Added 50 MB per-file validation limit, normalized filenames and paths, SHA-256 checksums, GLTF remote/path traversal URI rejection and explicit partial capability states for 3D formats that do not yet have a renderer.
+- Added automated tests for positive signatures, extension spoofing, malicious SVG, invalid GLB, remote GLTF resources, FBX signature, JSON schema and size limits.
+- Persisted the typed manifest metadata with cloud game records and restore it when loading an Arcade game. Binary asset bytes are not uploaded to Firebase; current storage is still browser-local and must be implemented in the next stage.
+- Not implemented yet: IndexedDB persistence, file picker/drop UI, media preview, 3D renderer/loaders, project ZIP import/export, external-resource resolution and cloud binary upload. Do not claim issue #36 complete until these stages pass.
