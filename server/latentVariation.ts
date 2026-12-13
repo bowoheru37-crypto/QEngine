@@ -70,6 +70,27 @@ function interpolateAxes(left: FeatureAxis[], right: FeatureAxis[], amount: numb
     };
   });
 }
+
+function interpolateSemanticRepresentation(
+  left: UniversalGameDNA['provenance']['semanticRepresentation'],
+  right: UniversalGameDNA['provenance']['semanticRepresentation'],
+  amount: number
+): UniversalGameDNA['provenance']['semanticRepresentation'] {
+  if (!left) return amount === 1 && right ? clone(right) : undefined;
+  if (!right) return clone(left);
+  if (left.provider !== right.provider || left.model !== right.model || left.modelVersion !== right.modelVersion || left.dimensions !== right.dimensions) {
+    throw new TypeError('SEMANTIC_EMBEDDING_SPACE_MISMATCH');
+  }
+  let vector = left.vector.map((value, index) => lerp(value, right.vector[index]!, amount));
+  const normalized = left.normalized && right.normalized;
+  if (normalized) {
+    const magnitude = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+    if (magnitude <= Number.EPSILON) throw new RangeError('SEMANTIC_EMBEDDING_ZERO_MAGNITUDE');
+    vector = vector.map((value) => value / magnitude);
+  }
+  return { ...left, vector, normalized };
+}
+
 function blendOptionalNumber(left: number | undefined, right: number | undefined, amount: number): number | undefined {
   return left !== undefined && right !== undefined ? lerp(left, right, amount) : left;
 }
@@ -137,6 +158,10 @@ export function interpolateUniversalGameDNA(
   if (base.experience.challenge !== undefined && target.experience.challenge !== undefined) {
     next.experience.challenge = clamp(lerp(base.experience.challenge, target.experience.challenge, progress), 0, 1);
   }
+  const semanticRepresentation = interpolateSemanticRepresentation(
+    base.provenance.semanticRepresentation, target.provenance.semanticRepresentation, progress
+  );
+  if (semanticRepresentation) next.provenance.semanticRepresentation = semanticRepresentation;
   for (const key of ['fov', 'smoothing', 'lookAhead', 'shakeIntensity'] as const) {
     const value = blendOptionalNumber(base.camera[key], target.camera[key], progress);
     if (value !== undefined) next.camera[key] = value;
