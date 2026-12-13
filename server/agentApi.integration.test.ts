@@ -270,6 +270,16 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
     assert.equal(successfulPayload.validation.valid, true);
     assert.equal(successfulPayload.validation.level, 'static-preflight');
 
+    const unsafeDNA = createEmptyUniversalGameDNA('agent-game-unsafe', 'Unsafe mock game', 'unsafe-checksum');
+    unsafeDNA.runtime.platform = 'web';
+    unsafeDNA.identity.summary = 'QENGINE_TEST_GENERATE_UNSAFE';
+    const unsafeGeneration = await fetch(`${baseUrl}/api/agent/generate`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.6' },
+      body: JSON.stringify({ gameDNA: unsafeDNA, confirmReview: true }),
+    });
+    assert.equal(unsafeGeneration.status, 502, 'unsafe generated HTML must be rejected by the artifact sanitizer');
+
     await waitFor(() => readEvents(captureFile).filter((event) => event.kind === 'request').length >= 4);
     const dnaProviderRequest = readEvents(captureFile).filter((event) => event.kind === 'request')[3] as {
       body: { input: string };
