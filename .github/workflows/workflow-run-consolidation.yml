@@ -18,7 +18,6 @@ on:
       - QEngine MCP Bridge
       - Secret scanning
       - Validate QEngine Web
-      - Workflow Run Consolidation
     types:
       - completed
   workflow_dispatch:
