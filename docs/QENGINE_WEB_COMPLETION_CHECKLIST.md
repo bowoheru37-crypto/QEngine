@@ -240,3 +240,16 @@ The canonical live status register is `docs/WEB_EXECUTION_LEDGER.md`; older snap
 - Added attachment format-signature checks with malformed and positive fixtures. These do not replace full media decode, SVG sanitization, ZIP security or 3D geometry preview.
 - Issue #36 remains OPEN. IndexedDB project storage, secure ZIP, parser-grade SVG sanitization, real imported-model rendering/dependency resolution and complete upload/export journeys are still not accepted.
 - Any subsequent documentation-only head requires its own exact-head CI run before release.
+
+
+## Verified application/test checkpoint — 2026-12-14 (latest code batch)
+
+The current exact-head evidence and scope boundaries are recorded in `docs/WEB_EXECUTION_LEDGER.md`, section 17.
+
+- Application/test SHA: `48cb0125f952744dc7fff0b6903c35c39c87b2ec` (37 commits ahead / 0 behind main before this documentation synchronization; 16 changed paths).
+- Exact-head workflows all passed: Validate `49178592581`, Web E2E `49178592527`, Agent API Container `49178592629`, Secret scanning `49178592586`.
+- Binary FBX recognition now validates the canonical 21-byte magic, marker bytes and version field; tests cover standard binary FBX acceptance and malformed marker rejection.
+- Prior attachment content-signature guards and high-cardinality world-reference optimization remain covered by the same exact-head full CI.
+- Intermediate test-order failure was fixed before the final green SHA; only final SHA evidence is counted.
+- Issue #36 remains OPEN. IndexedDB project storage, secure ZIP handling, parser-grade SVG sanitization, actual 3D geometry preview/dependency resolution, full asset-specific journeys and production operations remain incomplete.
+- The docs-only commit following this code checkpoint requires fresh exact-head CI before release decisions.
