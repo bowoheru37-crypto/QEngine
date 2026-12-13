@@ -14,17 +14,14 @@ function isAllowedInlineReference(attribute: string, value: string): boolean {
   return false;
 }
 
-/**
- * Validate generated browser-game HTML before it is returned to the studio.
- * This is an artifact acceptance gate, not a security sandbox for executing code.
- */
 export function sanitizeHtmlGame(raw: string): string {
   if (typeof raw !== 'string' || raw.length > MAX_GAME_HTML_CHARS) {
     throw new Error('GENERATED_HTML_TOO_LARGE');
   }
 
   const trimmed = raw.trim();
-  const fenced = trimmed.match(/^```(?:html)?\s*\n([\s\S]*?)\n```$/i);
+  const fence = String.fromCharCode(96).repeat(3);
+  const fenced = trimmed.match(new RegExp('^' + fence + '(?:html)?\\s*\\n([\\s\\S]*?)\\n' + fence + '$', 'i'));
   const cleaned = fenced ? fenced[1].trim() : trimmed;
 
   if (
@@ -32,6 +29,7 @@ export function sanitizeHtmlGame(raw: string): string {
     || !/<html[\s>]/i.test(cleaned)
     || !/<\/html>/i.test(cleaned)
     || !/<body[\s>]/i.test(cleaned)
+    || !/<meta\b[^>]*name\s*=\s*["']viewport["'][^>]*content\s*=\s*["'][^"']*width\s*=\s*device-width/i.test(cleaned)
   ) {
     throw new Error('GENERATED_HTML_INVALID');
   }
@@ -40,9 +38,7 @@ export function sanitizeHtmlGame(raw: string): string {
     /<link\b[^>]*\brel\s*=\s*["']?stylesheet/i.test(cleaned)
     || /<(?:iframe|object|embed|base)\b/i.test(cleaned)
     || /<meta\b[^>]*\bhttp-equiv\s*=\s*["']?refresh/i.test(cleaned)
-    || /\bsrcset\s*=/i.test(cleaned)
-    || /\bping\s*=/i.test(cleaned)
-    || /@import\b/i.test(cleaned)
+    || /\bsrcset\s*=|\bping\s*=|@import\b/i.test(cleaned)
     || NETWORK_API_PATTERN.test(cleaned)
   ) {
     throw new Error('GENERATED_HTML_EXTERNAL_DEPENDENCY');
@@ -51,7 +47,8 @@ export function sanitizeHtmlGame(raw: string): string {
   URL_ATTRIBUTE_PATTERN.lastIndex = 0;
   let attributeMatch: RegExpExecArray | null;
   while ((attributeMatch = URL_ATTRIBUTE_PATTERN.exec(cleaned)) !== null) {
-    const value = attributeMatch[2] ?? attributeMatch[3] ?? attributeMatch[4] ?? '';\n    if (!isAllowedInlineReference(attributeMatch[1].toLowerCase(), value)) {
+    const value = attributeMatch[2] ?? attributeMatch[3] ?? attributeMatch[4] ?? '';
+    if (!isAllowedInlineReference(attributeMatch[1].toLowerCase(), value)) {
       throw new Error('GENERATED_HTML_EXTERNAL_DEPENDENCY');
     }
   }
