@@ -110,6 +110,8 @@ jobs:
         run: bun run lint
       - name: Test deterministic planning adapter
         run: bun run test:planning-adapter
+      - name: Test canonical world document contracts
+        run: bun run test:world-documents
       - name: Smoke-test platform PORT in production mode
         run: |
           set -euo pipefail
