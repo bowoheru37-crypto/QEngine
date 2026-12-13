@@ -534,9 +534,15 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
 - Game Over screen must display final score/stats and offer an instant "Play Again" button.`;
 
   // Optional, deterministic planning hints. Disabled by default; never changes the user's target or prompt.
-  const planningResult = !input.includeGodot && process.env.QENGINE_MUNGIL_PLANNING_ENABLED === 'true'
-    ? createBrowserPlanningResult(input.prompt)
-    : null;
+  let planningResult: ReturnType<typeof createBrowserPlanningResult> | null = null;
+  if (!input.includeGodot && process.env.QENGINE_MUNGIL_PLANNING_ENABLED === 'true') {
+    try {
+      planningResult = createBrowserPlanningResult(input.prompt);
+    } catch {
+      // Planning is optional; a malformed/failed hint must never block QEngine generation.
+      planningResult = null;
+    }
+  }
 
   const generationPrompt = [
     planningResult?.guidance || '',
