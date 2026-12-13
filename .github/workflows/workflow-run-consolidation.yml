@@ -65,7 +65,7 @@ jobs:
               { owner: context.repo.owner, repo: context.repo.repo, per_page: 100 }
             );
             const allWorkflows = workflows.filter(workflow =>
-              workflow && Number.isInteger(workflow.id) && workflow.path
+              workflow && Number.isInteger(workflow.id) && workflow.path && workflow.state === 'active'
             );
 
             const report = {
@@ -163,7 +163,7 @@ jobs:
   cleanup:
     name: Delete runs only after report is archived
     needs: inventory
-    if: ${{ needs.inventory.result == 'success' }}
+    if: ${{ needs.inventory.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.dry_run == false }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -176,10 +176,9 @@ jobs:
       - name: Validate report and delete eligible old runs
         uses: actions/github-script@v7
         env:
-          # workflow_run is the automatic threshold-enforcement path: after
-          # the report is archived, eligible completed runs may be deleted.
-          # Push/schedule and the default manual dispatch remain non-destructive.
-          DRY_RUN: ${{ github.event_name != 'workflow_run' && (github.event_name != 'workflow_dispatch' || inputs.dry_run) }}
+          # All automatic triggers are report-only. Deletion is permitted only
+          # after an explicit manual dispatch with dry_run=false.
+          DRY_RUN: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}
         with:
           script: |
             const fs = require('fs');
