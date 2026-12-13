@@ -989,6 +989,7 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
 });
 
 app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (req, res) => {
+  const requestAbort = bindResponseAbort(res);
   try {
     const body = req.body as Record<string, unknown>;
     const instruction = typeof body.instruction === 'string' ? body.instruction.trim() : '';
@@ -1011,7 +1012,11 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
     }
 
     const includeGodot = Boolean(currentGame.godotMainScene?.trim() && currentGame.godotMainScript?.trim());
-    const ai = getAiClient();
+    const providerMode = getGenerationProviderMode();
+    const ai = process.env.GEMINI_API_KEY?.trim() ? getAiClient() : null;
+    if (providerMode === 'gemini' && !ai) throw new Error('GEMINI_API_KEY_MISSING');
+    if (providerMode === 'openai' && !isOpenAIConfigured()) throw new Error('OPENAI_API_KEY_MISSING');
+    if (!ai && !isOpenAIConfigured()) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
     const refinePrompt = [
       includeGodot
         ? 'Apply this requested upgrade/fix to BOTH the playable HTML5 game and the optional Godot 4.x project while preserving responsive desktop/mobile controls, accessibility and performance.'
@@ -1023,21 +1028,49 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       includeGodot ? `\\nCURRENT scenes/main.tscn:\\n${(currentGame.godotMainScene || '').slice(0, 20000)}` : '',
       includeGodot ? `\\nCURRENT scripts/main.gd:\\n${(currentGame.godotMainScript || '').slice(0, 40000)}` : '',
     ].filter(Boolean).join('\\n');
+    const systemInstruction = includeGodot
+      ? 'You are QEngine Game Patch Engineer. Preserve working HTML5 controls, DPR <= 1.5 scaling, Web Audio SFX, responsive mobile touch and desktop input, and score events while updating the HTML5 and Godot Web project.'
+      : 'You are QEngine Browser Game Patch Engineer. Return only a complete, self-contained HTML5 game. Preserve working gameplay, responsive keyboard/touch controls, accessibility, performance, safe storage and QEngine score events.';
+    const responseSchema = includeGodot ? GAME_REFINE_SCHEMA : BROWSER_GAME_REFINE_SCHEMA;
+    let rawText: string;
+    const useOpenAI = providerMode === 'openai' || (!ai && isOpenAIConfigured());
+    if (useOpenAI) {
+      rawText = await generateOpenAIStructuredJson({
+        systemInstruction,
+        prompt: refinePrompt,
+        responseSchema: responseSchema as unknown as Record<string, unknown>,
+        signal: requestAbort.signal,
+        schemaName: 'qengine_game_refinement',
+      });
+    } else {
+      try {
+        if (!ai) throw new Error('GEMINI_API_KEY_MISSING');
+        const refineRes = await ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: refinePrompt,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal: requestAbort.signal,
+          },
+        });
+        rawText = (refineRes.text || '').trim();
+      } catch (geminiError) {
+        if (requestAbort.signal.aborted) throwIfAborted(requestAbort.signal);
+        if (providerMode !== 'auto' || !isOpenAIConfigured()) throw geminiError;
+        rawText = await generateOpenAIStructuredJson({
+          systemInstruction,
+          prompt: refinePrompt,
+          responseSchema: responseSchema as unknown as Record<string, unknown>,
+          signal: requestAbort.signal,
+          schemaName: 'qengine_game_refinement',
+        });
+      }
+    }
 
-    const refineRes = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: refinePrompt,
-      config: {
-        systemInstruction: includeGodot
-          ? 'You are QEngine Game Patch Engineer. Preserve working HTML5 controls, DPR <= 1.5 scaling, Web Audio SFX, responsive mobile touch and desktop input, and score events while updating the HTML5 and Godot Web project.'
-          : 'You are QEngine Browser Game Patch Engineer. Return only a complete, self-contained HTML5 game. Preserve working gameplay, responsive keyboard/touch controls, accessibility, performance, safe storage and QEngine score events.',
-        responseMimeType: 'application/json',
-        responseSchema: includeGodot ? GAME_REFINE_SCHEMA : BROWSER_GAME_REFINE_SCHEMA,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
-    });
-
-    const parsed = JSON.parse((refineRes.text || '').trim()) as {
+    const parsed = JSON.parse(rawText) as {
       title: string;
       summary: string;
       changeNotes: string;
@@ -1055,8 +1088,12 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       godotMainScript: parsed.godotMainScript || '',
     });
   } catch (err) {
-    const mapped = mapGeminiError(err);
-    res.status(mapped.status).json({ error: mapped.message });
+    if (!requestAbort.signal.aborted && !res.destroyed && !res.writableEnded) {
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  } finally {
+    requestAbort.dispose();
   }
 });
 
