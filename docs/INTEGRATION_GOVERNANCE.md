@@ -41,8 +41,10 @@ Use one long-lived branch per work category. Do not create temporary branches fo
 
 ## Current integration checkpoint
 
-- PR #31 (Mungil Toolchain v0.1) is already merged into `main`.
-- PR #32 (Universal Game DNA v1) passed all four required workflows on exact head `288bdb860f40f2440159fdc27e2eed41e7e0fa93` and was squash-merged into this integration branch as `657d646d2a532eec7f14a9ab101ade07eb9f62ad`. It was deliberately not merged directly into `main`.
-- PR #29 remains a draft legacy workstream. Its own acceptance audit records P0 rights clearance and P2–P8 runtime/provider evidence as incomplete. Do not merge it wholesale or treat its CI pass as proof those features are complete. Extract only independently complete, non-conflicting work with evidence.
-- The final integration PR has not yet been opened. Open it only after the remaining category batches are complete and the integration branch passes exact-head CI.
-
+- PR #31 (Mungil Toolchain v0.1) is merged into main; merge commit: 71cdf74afbf1c7e07ffe1b163462602f83aa716c.
+- PR #32 (Universal Game DNA v1) was squash-merged into integration as 657d646d2a532eec7f14a9ab101ade07eb9f62ad and delivered to main through PR #33; PR #33 merge commit: 5f273278a00f44ed250d642bff2bee1682fd2690.
+- PR #35 (web runtime performance optimization) is merged into main; merge commit: 2e911f7402cf060fef4313582c91eee4264b97ec. Issue #34 is closed after three independent Lighthouse runs and all exact-head workflows passed.
+- All eight permanent category branches and integration/ready-for-main were synchronized to 2e911f7402cf060fef4313582c91eee4264b97ec after the release.
+- PR #29 remains a draft legacy workstream with 196 commits. Its P0 rights clearance and P2–P8 runtime/provider evidence remain incomplete. Do not merge it wholesale or treat its CI pass as proof those features are complete. Extract only independently complete, non-conflicting work with exact-head evidence.
+- Current web project follow-up: issue #36 (safe asset upload/import/preview/export) is assigned to the permanent dev/asset-pipeline branch. Keep the web/PWA project as the active scope until its requested capabilities and release gates are complete.
+- The next repo-wide Mungil baseline/rights audit remains tracked in issue #20 on dev/quality-engineering. It must not be marked complete until every acceptance item has evidence.
