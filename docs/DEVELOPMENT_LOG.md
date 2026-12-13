@@ -524,3 +524,9 @@ Apply these standards pragmatically:
 - Specified immutable prompt handling, browser/2D/2.5D target policy, strict request/response validation, provenance, graph bounds, output/deadline limits, diagnostics sanitization, cancellation expectations, security restrictions and deterministic fallback to the existing QEngine path.
 - Contract is documentation only. No route, feature flag, dependency, React component or runtime adapter was added. No upstream source/assets/binaries were copied. Rights clearance and exact upstream source/test review remain blocking gates.
 - No tests/build/E2E/visual regression were run; no runtime integration is claimed.
+
+### 2026-12-13 — exact-head CI and rights-gate recheck
+
+- Rechecked PR #17 exact head `dc612a3267a01f96142a401d109f3d92ddccdadb`: GitHub Actions reports success for Validate QEngine Web, Secret scanning and QEngine Web E2E. These workflows validate the documentation-only state, not a runtime adapter.
+- Confirmed both repositories are owned by the same GitHub account and the connected account has admin permissions. This access/ownership context does not automatically establish rights for all third-party contributions, dependencies or assets; source adoption remains gated on explicit rights/provenance review.
+- No application source, UI, dependency or runtime changes were made. No source/assets/binaries were copied. PR #17 remains Draft; Stage 3 is not started.
