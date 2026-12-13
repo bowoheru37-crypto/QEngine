@@ -778,3 +778,14 @@ Apply these standards pragmatically:
   - `Secret scanning` — run `49096210300`.
   - Prompt Studio static checks passed as a job within `Validate QEngine Web`.
 - The mock provider test proves the HTTP-to-sanitizer path, not live model-provider reliability, actual browser execution/playability of a DNA-generated game, or real-device accessibility/performance. Those remain release gates.
+
+
+### Latest exact-head validation — 2026-12-13
+
+- Documentation-updated PR head `2644946c1c4977ec498e8a1d3a501a15ca2de259` was revalidated after the P8 artifact-acceptance documentation changes.
+- All four workflow runs passed on that exact head:
+  - Validate QEngine Web — `49096481227` (root build/typecheck, lint, full deterministic planning/intelligence/workflow/API tests, PORT smoke, Docker image smoke; Prompt Studio static checks also passed).
+  - QEngine Agent API Container — `49096481211` (headless container build and secured API smoke).
+  - QEngine Web E2E — `49096481218` (legacy PWA, root React mobile/game/offline browser E2E, existing Godot headless validation, Lighthouse and Web Vitals thresholds).
+  - Secret scanning — `49096481307`.
+- The PR remains draft and unmerged. Green CI validates the current repository slice; it does not close P0 rights clearance, production embedding provider verification, empirical latent-quality study, real character/physics/UI runtime integration, or browser execution/playability of a DNA-generated artifact.
