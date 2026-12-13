@@ -161,7 +161,7 @@ export async function importAssetBundle(
   if (!Number.isSafeInteger(manifestSize) || manifestSize! <= 0 || manifestSize! > 1024 * 1024) {
     throw new Error('ASSET_BUNDLE_MANIFEST_SIZE_INVALID');
   }
-  const manifest = validateManifestShape(JSON.parse(await manifestEntry.async('string')));
+  const manifest = validateAssetBundleManifest(JSON.parse(await manifestEntry.async('string')));
   const expectedPaths = new Set([MANIFEST_PATH, ...manifest.assets.map((asset) => asset.path)]);
   if (entries.some((entry) => !expectedPaths.has(entry.name)) || expectedPaths.size !== entries.length) {
     throw new Error('ASSET_BUNDLE_UNEXPECTED_ENTRY');
