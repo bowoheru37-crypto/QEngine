@@ -152,6 +152,42 @@ function validateGltf(value: any): string[] {
   return [...new Set(dependencies)];
 }
 
+function parseGlbDependencies(buffer: ArrayBuffer): string[] {
+  if (buffer.byteLength < 20) throw new Error('GLB_HEADER_INVALID');
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  if (bytesToAscii(bytes, 0, 4) !== 'glTF') throw new Error('GLB_HEADER_INVALID');
+  if (view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== buffer.byteLength) {
+    throw new Error('GLB_HEADER_INVALID');
+  }
+
+  const jsonLength = view.getUint32(12, true);
+  const jsonType = view.getUint32(16, true);
+  if (jsonType !== 0x4e4f534a || jsonLength <= 0 || jsonLength % 4 !== 0 || 20 + jsonLength > buffer.byteLength) {
+    throw new Error('GLB_JSON_CHUNK_INVALID');
+  }
+
+  let document: unknown;
+  try {
+    const jsonText = new TextDecoder().decode(bytes.slice(20, 20 + jsonLength)).trim();
+    document = JSON.parse(jsonText);
+  } catch {
+    throw new Error('GLB_JSON_CHUNK_INVALID');
+  }
+  const dependencies = validateGltf(document);
+  let offset = 20 + jsonLength;
+  while (offset < buffer.byteLength) {
+    if (offset + 8 > buffer.byteLength) throw new Error('GLB_CHUNK_INVALID');
+    const chunkLength = view.getUint32(offset, true);
+    if (chunkLength % 4 !== 0 || offset + 8 + chunkLength > buffer.byteLength) {
+      throw new Error('GLB_CHUNK_INVALID');
+    }
+    offset += 8 + chunkLength;
+  }
+  if (offset !== buffer.byteLength) throw new Error('GLB_CHUNK_INVALID');
+  return dependencies;
+}
+
 function validateStructuredJson(value: any): { kind: QEngineAssetKind; id: string } {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('PROJECT_JSON_INVALID');
   const schema = value.schemaVersion;
@@ -210,19 +246,13 @@ export async function validateImportedAsset(
     const detected = detectFormat(bytes, extension);
     if (!detected || detected !== expected) throw new Error('ASSET_SIGNATURE_MISMATCH');
 
-    if (detected === 'glb') {
-      if (bytes.length < 20) throw new Error('GLB_HEADER_INVALID');
-      const view = new DataView(buffer);
-      const version = view.getUint32(4, true);
-      const declaredLength = view.getUint32(8, true);
-      if (version !== 2 || declaredLength !== bytes.length) throw new Error('GLB_HEADER_INVALID');
-    }
-
     let kind = classify(detected);
     let dependencies: string[] = [];
     let outputBlob: Blob = new Blob([buffer], { type: MIME_BY_FORMAT[detected] });
 
-    if (detected === 'svg') {
+    if (detected === 'glb') {
+      dependencies = parseGlbDependencies(buffer);
+    } else if (detected === 'svg') {
       const clean = sanitizeSvg(new TextDecoder().decode(bytes));
       outputBlob = new Blob([clean], { type: MIME_BY_FORMAT.svg });
     } else if (detected === 'gltf') {
@@ -262,6 +292,8 @@ export async function validateImportedAsset(
       ASSET_SIZE_MISMATCH: 'Ukuran file berubah saat dibaca.',
       ASSET_SIGNATURE_MISMATCH: 'Isi file tidak cocok dengan ekstensi atau format yang dinyatakan.',
       GLB_HEADER_INVALID: 'Header GLB harus menggunakan versi 2 dengan panjang file yang konsisten.',
+      GLB_JSON_CHUNK_INVALID: 'Chunk JSON GLB tidak valid atau tidak sesuai spesifikasi.',
+      GLB_CHUNK_INVALID: 'Panjang chunk GLB tidak valid.',
       SVG_ROOT_INVALID: 'Dokumen SVG tidak memiliki elemen root yang valid.',
       SVG_ACTIVE_CONTENT: 'SVG berisi elemen aktif atau deklarasi XML yang tidak diizinkan.',
       SVG_EVENT_HANDLER: 'SVG berisi event handler yang tidak diizinkan.',
