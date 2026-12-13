@@ -383,3 +383,38 @@ test("starter game payload is fetched only after the user selects the starter ga
   await expect(page.frameLocator('iframe[title="Orbital Core Defender"]').getByRole("button", { name: "Start Game" })).toBeVisible();
   await expect.poll(() => starterChunkRequests.length).toBe(1);
 });
+
+test("Asset Workspace imports, previews, exports and restores a safe SVG project bundle", async ({ page }) => {
+  await mockExternalServices(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Menu lainnya" }).click();
+  await page.getByRole("button", { name: "Asset Workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Asset Workspace" })).toBeVisible();
+
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#a4f36c"/></svg>');
+  await page.locator('input[type="file"]').nth(0).setInputFiles({
+    name: "icon.svg",
+    mimeType: "image/svg+xml",
+    buffer: svg
+  });
+  await expect(page.getByText("icon.svg")).toBeVisible();
+  await page.getByText("icon.svg").click();
+  await expect(page.locator('img[alt="icon.svg"]')).toBeVisible();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export Project ZIP" }).click();
+  const download = await downloadPromise;
+  const zipPath = await download.path();
+  expect(zipPath).toBeTruthy();
+  const zipBuffer = await readFile(zipPath);
+
+  await page.getByRole("button", { name: "Hapus icon.svg" }).click();
+  await expect(page.getByText("Belum ada aset.")).toBeVisible();
+  await page.locator('input[type="file"]').nth(1).setInputFiles({
+    name: "qengine-assets.zip",
+    mimeType: "application/zip",
+    buffer: zipBuffer
+  });
+  await expect(page.getByText("icon.svg")).toBeVisible();
+  await expect(page.getByText("1 aset berhasil diimpor dari project ZIP.")).toBeVisible();
+});
