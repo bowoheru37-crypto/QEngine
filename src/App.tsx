@@ -1,28 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import {
-  Archive,
   ArrowLeft,
   ArrowUp,
   CheckCircle2,
-  CloudUpload,
-  Download,
-  Film,
-  Gamepad2,
   Loader2,
-  LogOut,
-  Maximize2,
   Menu,
-  Moon,
   MoreVertical,
   RefreshCw,
-  Sun,
-  Trash2,
-  User,
-  Volume2,
-  X,
 } from 'lucide-react';
-import { PROMPT_PRESETS, STARTER_GAME } from './data/starterGame';
+import { PROMPT_PRESETS } from './data/promptPresets';
 import { preparePlayableHtml } from './lib/playableHtml';
 import type {
   AgentProgressStep,
@@ -33,6 +20,9 @@ import type {
 
 type ScreenView = 'home' | 'generating' | 'workspace';
 type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot';
+
+const StudioDrawer = React.lazy(() => import('./components/StudioDrawer').then((module) => ({ default: module.StudioDrawer })));
+const ProofGallery = React.lazy(() => import('./components/ProofGallery').then((module) => ({ default: module.ProofGallery })));
 
 const PromptStudioView = React.lazy(() => import('./components/PromptStudioView').then((module) => ({ default: module.PromptStudioView })));
 const ArcadeView = React.lazy(() => import('./components/ArcadeView').then((module) => ({ default: module.ArcadeView })));
@@ -56,7 +46,21 @@ export function App() {
   const [isGenerating, setIsGenerating] = useState(false);
 
   // Screen 3: Play Game + Quick Follow-up Refine
-  const [activeGame, setActiveGame] = useState<GeneratedGame>(STARTER_GAME);
+  const [activeGame, setActiveGame] = useState<GeneratedGame>({
+    title: '',
+    genre: '',
+    summary: '',
+    controls: [],
+    announcerLine: '',
+    htmlGame: '',
+    godotProject: '',
+    godotMainScene: '',
+    godotMainScript: '',
+    godotExportPreset: '',
+    engineeringPrompt: '',
+    godotModules: [],
+    promptUsed: '',
+  });
   const [iframeKey, setIframeKey] = useState(1);
   const [gameScore, setGameScore] = useState(0);
   const [refineText, setRefineText] = useState('');
@@ -813,255 +817,41 @@ export_filter="all_resources"
 
       {/* COMPACT DRAWER (Hanya muncul saat tombol menu/lainnya diketuk) */}
       {menuOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="fixed inset-0 bg-black/50"
-            onClick={() => setMenuOpen(false)}
-            aria-hidden="true"
+        <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-black/40 text-sm text-white">Memuat menu...</div>}>
+          <StudioDrawer
+            isWorkspace={view === 'workspace'} activeGame={activeGame} ttsLoading={ttsLoading}
+            savingCloud={savingCloud} savedPlayList={savedPlayList} user={user} dark={dark}
+            onClose={() => setMenuOpen(false)}
+            onFullscreen={() => { void iframeRef.current?.requestFullscreen?.().catch(() => {}); setMenuOpen(false); }}
+            onDownloadGodot={() => {
+              void import('./lib/godotZip').then(({ downloadGodotZip }) => downloadGodotZip(activeGame))
+                .then(() => notify('ok', 'Paket Godot berhasil diunduh.'))
+                .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Paket Godot belum valid.'));
+              setMenuOpen(false);
+            }}
+            onDownloadHtml={() => { void import('./lib/godotZip').then(({ downloadPlayableHtml }) => downloadPlayableHtml(activeGame)); setMenuOpen(false); }}
+            onGenerateTts={() => { setMenuOpen(false); void handleGenerateTts(); }}
+            onSaveCloud={() => { void handleSaveCloud(); }}
+            onLoadStarter={async () => {
+              setMenuOpen(false);
+              try {
+                const { STARTER_GAME } = await import('./data/starterGame');
+                setActiveGame(STARTER_GAME); setIframeKey((k) => k + 1); setView('workspace');
+              } catch { notify('err', 'Game starter gagal dimuat. Silakan coba lagi.'); }
+            }}
+            onPlaySaved={(game) => { setActiveGame(game); setIframeKey((k) => k + 1); setView('workspace'); setMenuOpen(false); }}
+            onDeleteCloud={(id) => { void handleDeleteCloud(id); }}
+            onShowProof={() => { setMenuOpen(false); setProofOpen(true); }}
+            onToggleTheme={() => setDark((d) => !d)}
+            onLogin={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()); }}
+            onLogout={() => { void import('./firebase').then(({ logOut }) => logOut()); }}
           />
-          <aside className="relative z-10 w-80 max-w-[85vw] h-full bg-white dark:bg-[#0e1625] border-l border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between overflow-y-auto">
-            <div className="space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                <span className="font-bold text-sm">Menu Studio</span>
-                <button
-                  type="button"
-                  onClick={() => setMenuOpen(false)}
-                  aria-label="Tutup menu"
-                  className="min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {view === 'workspace' && (
-                <div className="space-y-1.5">
-                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 px-1">
-                    Aksi Game Ini
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      void iframeRef.current?.requestFullscreen?.().catch(() => {});
-                    }}
-                    className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <Maximize2 className="w-4 h-4" />
-                    <span>Layar Penuh</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!activeGame.godotProject || !activeGame.godotMainScene || !activeGame.godotMainScript}
-                    title={!activeGame.godotProject ? 'Pilih Godot 4 Web sebagai target ekspor untuk membuat paket Godot.' : 'Unduh proyek Godot 4 Web'}
-                    onClick={() => {
-                      void import('./lib/godotZip')
-                        .then(({ downloadGodotZip }) => downloadGodotZip(activeGame))
-                        .then(() => notify('ok', 'Paket Godot berhasil diunduh.'))
-                        .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Paket Godot belum valid.'));
-                      setMenuOpen(false);
-                    }}
-                    className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <Archive className="w-4 h-4" />
-                    <span>Unduh Proyek Godot 4 (.zip)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void import('./lib/godotZip').then(({ downloadPlayableHtml }) => downloadPlayableHtml(activeGame));
-                      setMenuOpen(false);
-                    }}
-                    className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>Unduh HTML5 (.html)</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={ttsLoading}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      void handleGenerateTts();
-                    }}
-                    className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                    <span>Putar Suara Intro</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingCloud}
-                    onClick={() => void handleSaveCloud()}
-                    className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <CloudUpload className="w-4 h-4" />
-                    <span>{savingCloud ? 'Menyimpan...' : 'Simpan ke Cloud'}</span>
-                  </button>
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 px-1">
-                  Game Siap Dimainkan
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveGame(STARTER_GAME);
-                    setIframeKey((k) => k + 1);
-                    setView('workspace');
-                    setMenuOpen(false);
-                  }}
-                  className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-2.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 text-left"
-                >
-                  <Gamepad2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-[#a4f36c]" />
-                  <span className="truncate">{STARTER_GAME.title}</span>
-                </button>
-
-                {savedPlayList.slice(0, 6).map((item) => (
-                  <div key={item.key} className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveGame(item.game);
-                        setIframeKey((k) => k + 1);
-                        setView('workspace');
-                        setMenuOpen(false);
-                      }}
-                      className="flex-1 min-h-[44px] px-3 rounded-xl flex items-center gap-2.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 text-left min-w-0"
-                    >
-                      <Gamepad2 className="w-4 h-4 shrink-0 text-slate-400" />
-                      <span className="truncate">{item.game.title}</span>
-                    </button>
-                    {item.cloudId && (
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteCloud(item.cloudId!)}
-                        aria-label="Hapus game"
-                        className="min-h-[40px] min-w-[40px] grid place-items-center rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setProofOpen(true);
-                }}
-                className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <Film className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" />
-                <span>Bukti Uji 3D &amp; Video</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setDark((d) => !d)}
-                className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                <span>{dark ? 'Mode Terang' : 'Mode Gelap'}</span>
-              </button>
-
-              {user ? (
-                <button
-                  type="button"
-                  onClick={() => { void import('./firebase').then(({ logOut }) => logOut()); }}
-                  className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span className="truncate">Keluar ({user.displayName || 'Akun'})</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()); }}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-[#a4f36c] text-[#09121e] flex items-center justify-center gap-2 text-sm font-bold"
-                >
-                  <User className="w-4 h-4" />
-                  <span>Masuk Google</span>
-                </button>
-              )}
-            </div>
-          </aside>
-        </div>
+        </React.Suspense>
       )}
-
       {proofOpen && (
-        <div className="fixed inset-0 z-50 bg-[#090d18] text-[#edf3ff] flex flex-col">
-          <header className="h-12 shrink-0 px-3 border-b border-slate-800 flex items-center justify-between">
-            <span className="text-sm font-bold text-[#a4f36c] truncate">
-              Bukti Uji 3D (Portret 360×740)
-            </span>
-            <button
-              type="button"
-              onClick={() => setProofOpen(false)}
-              aria-label="Tutup bukti"
-              className="min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-slate-800"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </header>
-
-          <div className="flex-1 overflow-y-auto p-4 space-y-5 max-w-2xl mx-auto w-full pb-safe">
-            <section className="rounded-2xl border border-slate-800 bg-[#0e1625] p-3.5 space-y-2">
-              <h2 className="text-sm font-bold">Video Proses Workflow (00:00 – 02:29)</h2>
-              <p className="text-xs text-slate-400">
-                Rekaman utuh dari 1 prompt, loading 3 tahap, Nebula Vanguard 3D aktif (skor 0 → 646+, 0 error), hingga menu ekspor Godot 4.
-              </p>
-              <video
-                controls
-                playsInline
-                preload="metadata"
-                src="/proof/workflow_3d_portrait.webm"
-                className="w-full max-h-[65dvh] rounded-xl bg-black border border-slate-700"
-              />
-            </section>
-
-            {[
-              {
-                title: '1. Layar Prompt Minimalis',
-                src: '/proof/screen_1b_prompt_filled.png',
-              },
-              {
-                title: '2. Loading Progress 3 Tahap',
-                src: '/proof/screen_2_loading.png',
-              },
-              {
-                title: '3. Layar Mulai Nebula Vanguard 3D',
-                src: '/proof/screen_3_start_3d.png',
-              },
-              {
-                title: '4. Gameplay 3D Aktif & Skor Naik',
-                src: '/proof/screen_4_gameplay_3d.png',
-              },
-              {
-                title: '5. Menu Ekspor Godot 4 (.zip) & HTML5',
-                src: '/proof/screen_5_godot_menu.png',
-              },
-            ].map((shot) => (
-              <section
-                key={shot.src}
-                className="rounded-2xl border border-slate-800 bg-[#0e1625] p-3.5 space-y-2"
-              >
-                <h3 className="text-sm font-semibold">{shot.title}</h3>
-                <img
-                  src={shot.src}
-                  alt={shot.title}
-                  loading="lazy"
-                  className="w-full h-auto rounded-xl border border-slate-700"
-                />
-              </section>
-            ))}
-          </div>
-        </div>
+        <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-[#090d18] text-sm text-white">Memuat bukti uji...</div>}>
+          <ProofGallery onClose={() => setProofOpen(false)} />
+        </React.Suspense>
       )}
     </div>
   );

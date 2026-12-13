@@ -364,3 +364,22 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   expect(submitted[0].prompt).toContain("QENGINE_MUNGIL_PLANNING_ENABLED=true");
   expect(submitted[0].prompt).toContain("Jangan menganggap URL repository");
 });
+
+test("starter game payload is fetched only after the user selects the starter game", async ({ page }) => {
+  const starterChunkRequests = [];
+  page.on("request", request => {
+    if (request.url().includes("starterGame-") && request.url().endsWith(".js")) starterChunkRequests.push(request.url());
+  });
+
+  await mockExternalServices(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
+  expect(starterChunkRequests).toHaveLength(0);
+
+  await page.getByRole("button", { name: "Menu lainnya" }).click();
+  await page.getByRole("button", { name: "Orbital Core Defender" }).click();
+
+  await expect(page.locator('iframe[title="Orbital Core Defender"]')).toBeVisible();
+  await expect(page.frameLocator('iframe[title="Orbital Core Defender"]').getByRole("button", { name: "Start Game" })).toBeVisible();
+  await expect.poll(() => starterChunkRequests.length).toBe(1);
+});
