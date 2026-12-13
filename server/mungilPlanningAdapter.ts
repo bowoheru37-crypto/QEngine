@@ -13,7 +13,7 @@ export interface BrowserPlanningResult {
   promptLength: number;
   dimension: PlanningDimension;
   eligible: boolean;
-  eligibilityReason: 'supported-dimension' | 'dimension-unspecified' | 'unsupported-3d' | 'ambiguous-dimension';
+  eligibilityReason: 'supported-dimension' | 'dimension-unspecified' | 'unsupported-2d5d' | 'unsupported-3d' | 'ambiguous-dimension';
   genres: string[];
   mechanics: string[];
   constraints: string[];
@@ -71,13 +71,15 @@ export function createBrowserPlanningResult(rawPrompt: string): BrowserPlanningR
     new RegExp(`(^|[^\\p{L}\\p{N}])${dimension.replace('.', '\\.')}([^\\p{L}\\p{N}]|$)`, 'iu').test(normalized)
   );
   const dimension: PlanningDimension = dimensions.length === 1 ? dimensions[0] : 'unspecified';
-  const eligible = dimensions.length === 1 && (dimensions[0] === '2D' || dimensions[0] === '2.5D');
+  const eligible = dimensions.length === 1 && dimensions[0] === '2D';
   const eligibilityReason: BrowserPlanningResult['eligibilityReason'] =
     dimensions.length > 1
       ? 'ambiguous-dimension'
       : dimensions[0] === '3D'
         ? 'unsupported-3d'
-        : dimensions.length === 0
+        : dimensions[0] === '2.5D'
+          ? 'unsupported-2d5d'
+          : dimensions.length === 0
           ? 'dimension-unspecified'
           : 'supported-dimension';
   const constraints: string[] = [];
