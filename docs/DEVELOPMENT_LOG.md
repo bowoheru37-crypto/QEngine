@@ -737,3 +737,14 @@ Apply these standards pragmatically:
 - Added `server/interfaceIntelligence.ts` to analyze HUD and UI surfaces, unique action maps, multi-device bindings/collisions, responsive breakpoints, mobile safe-area/tap-target guidance, accessibility coverage and caption requirements for voice content.
 - Added tests for responsive accessible layouts, duplicate IDs/actions, input collisions, mobile tap targets/safe areas, breakpoint validation, accessibility gaps and unspecified UI choices. Included in `test:planning-adapter`.
 - This is analysis/contract validation, not a rendered adaptive UI, focus-management implementation, assistive-technology audit or connected runtime input mapper. Browser accessibility evidence and runtime integration remain open.
+
+
+### 2026-12-13 — P8 Universal Game orchestration and secured agent handoff (#28)
+
+- Added `server/universalGameOrchestrator.ts` to validate Universal Game DNA, verify hard Concept Locks, enforce web/PWA targets, compose P1–P7 design/character/gameplay/interface diagnostics, report semantic/runtime uncertainty, and build a deterministic canonical HTML5 generation brief with a 10,000-character bound.
+- Added `server/mungilGenerationWorkflow.ts` as a provider-neutral workflow context/task DAG. It explicitly records provider generation and artifact validation as awaiting/not-started; it does not call an LLM or claim an artifact exists.
+- Added authenticated, rate-limited `POST /api/agent/plan` and optional `gameDNA` input to `POST /api/agent/generate`. Both are behind `QENGINE_UNIVERSAL_DNA_ENABLED=false` by default. Warning plans require explicit `confirmReview: true`; blocked plans return 422; mixed prompt+DNA input is rejected.
+- Updated `.env.example`, README and `docs/QENGINE_AGENT_API_OPENAPI.yaml` with the opt-in feature flag and request/response contracts.
+- Added deterministic orchestration/workflow unit tests and HTTP integration tests for auth, planning, unsupported runtime, review confirmation, ambiguous inputs and provider handoff.
+- The feature remains opt-in and does not change the existing Prompt Studio UI or canonical generation path. Hosting/deployment and production server secrets remain out of scope.
+- Remaining P8 gates: exact-head CI on the final code/docs head, DNA-driven browser E2E, actual generated artifact runtime/playability validation, cross-device accessibility/performance evidence and release/rollback evidence. Static preflight and an HTTP provider handoff are not proof of a playable game.
