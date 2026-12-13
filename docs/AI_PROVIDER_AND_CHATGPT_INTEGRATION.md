@@ -49,7 +49,7 @@ QEngine calls `POST https://api.openai.com/v1/responses` from the Express server
 
 ## 5. End-to-end acceptance boundary
 
-The current server acceptance check verifies HTML document structure, rejects selected external executable/style dependencies, and syntax-compiles inline JavaScript. That is a useful preflight, not proof that the generated game is fully playable or bug-free.
+The current server acceptance gate verifies a complete HTML document, mobile viewport metadata, inline JavaScript syntax, and rejects external/relative asset dependencies, remote stylesheets, active network APIs, and oversized artifacts. The agent generation response reports these checks as `validation.level=static-preflight`. This is a useful preflight, not proof that the generated game is fully playable or bug-free.
 
 A release-grade playable acceptance pass must additionally:
 1. Load the generated artifact in a real browser and capture page/runtime errors.
