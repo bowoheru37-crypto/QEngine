@@ -678,3 +678,28 @@ Apply these standards pragmatically:
   - Prompt Studio static checks — completed successfully within Validate QEngine Web.
 - All five commit check-runs on the exact head concluded `success`. The Lighthouse report artifact `qengine-lighthouse-report` was uploaded. This is automated CI evidence; it does not replace provider-backed semantic evaluation, manual device testing or empirical game-quality evaluation.
 - P3 remains a foundation milestone, not final issue closure: cross-provider embedding alignment, candidate lineage/evolutionary search and empirical human/gameplay fidelity evaluation remain open.
+
+
+### 2026-12-13 — P2 semantic boundary and P3 latent variation verification
+
+- Added the provider-neutral semantic analysis boundary with deterministic heuristic default, injected analyzer/embedding adapters, bounded prompt input, cancellation, checksum/dimension/provider validation, optional fail-open embedding fallback and required fail-closed policy.
+- Semantic output preserves analyzer provenance and can be attached to Universal Game DNA only when the source checksum matches; stale embeddings are removed when the result is heuristic-only.
+- P3 now interpolates compatible semantic embeddings only within the same provider/model/version/dimension space; normalized vectors are renormalized and incompatible spaces are rejected.
+- Added deterministic seeded feature perturbation, bounded compositional tag/axis variation, selected path targeting, indexed Concept Lock preservation, and explicit feature-space diagnostics.
+- Regression tests exposed and fixed nested array-path matching. Interpolation now retains base array ordering so index-based locks remain attached to their original feature.
+- Exact-head CI at `efda0f135916f82b018361aaa63e7510a8d40802`: Validate QEngine Web, QEngine Agent API Container, Secret scanning, and QEngine Web E2E all passed. The root suite includes semantic and latent variation tests. This head predates P4 files.
+
+### 2026-12-13 — P4 compositional design intelligence foundation (#24)
+
+- Added `server/designIntelligence.ts` with a provider-neutral design intent composer for arbitrary weighted genre/mood mixtures, continuous experience axes, world, camera, art direction and audio-visual metadata.
+- Genre and mood weights are normalized without a fixed genre registry or per-genre grammar. Free-form IDs and authored profile details are preserved.
+- Added deterministic design diagnostics for exact-tag audio mood overlap, normalized genre/mood entropy, camera completeness, art-direction completeness, orthographic FOV and missing perspective FOV. Exact-tag overlap is explicitly not claimed to be learned semantic similarity.
+- Added `server/designIntelligence.test.ts` for hybrid genre/mood combinations, all camera views, free-form art/audio, coherence diagnostics and malformed DNA rejection; included in the CI test command.
+- Provider-assisted reasoning, real asset generation, runtime camera/art/audio integration and playable validation remain open.
+
+### 2026-12-13 — Workflow retention safety review
+
+- Reviewed the repository workflow-run consolidation automation added to the same program branch.
+- Hardened it so scheduled executions always produce an archived dry-run report and never delete runs. Deletion now requires an explicit manual dispatch with `dry_run=false`.
+- Limited the inventory and deletion candidates to active workflows; disabled workflow history is excluded. Updated operations documentation to match.
+- The report artifact is still archived before any manually authorized cleanup; in-progress runs remain protected.
