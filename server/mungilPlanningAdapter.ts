@@ -1,58 +1,125 @@
 import { createHash } from 'node:crypto';
+import {
+  analyzeConceptPrompt,
+  MAX_CONCEPT_PROMPT_LENGTH,
+  type ConceptAnalysis,
+  type ConceptDimension,
+  type ConceptIntent,
+} from './conceptIntelligence.ts';
 
 export const QENGINE_PLANNING_SCHEMA = 'qengine.mungil-adapter/v1' as const;
 export const MAX_PLANNING_PROMPT_CHARS = 12_000;
 const MAX_HINT_CHARS = 2_400;
 
-export type PlanningDimension = '2D' | '2.5D' | '3D' | 'unspecified';
+export type PlanningDimension = ConceptDimension | 'unspecified';
+export type PlanningEligibilityReason =
+  | 'supported-dimension'
+  | 'dimension-unspecified'
+  | 'unsupported-2d5d'
+  | 'unsupported-3d'
+  | 'ambiguous-dimension'
+  | 'unsupported-intent'
+  | 'conflicting-constraints'
+  | 'prompt-truncated';
 
 export interface BrowserPlanningResult {
   schemaVersion: typeof QENGINE_PLANNING_SCHEMA;
   enabled: true;
   promptChecksum: string;
   promptLength: number;
+  analysisChecksum: string;
+  intent: ConceptIntent;
   dimension: PlanningDimension;
   eligible: boolean;
-  eligibilityReason: 'supported-dimension' | 'dimension-unspecified' | 'unsupported-2d5d' | 'unsupported-3d' | 'ambiguous-dimension';
+  eligibilityReason: PlanningEligibilityReason;
   genres: string[];
   mechanics: string[];
+  visualStyles: string[];
+  platforms: string[];
   constraints: string[];
+  targetFps: number | null;
   ambiguities: string[];
+  conflicts: string[];
+  missingInformation: string[];
+  completenessScore: number;
+  qualityScore: number;
   guidance: string;
 }
 
-const GENRES: ReadonlyArray<readonly [string, readonly string[]]> = [
-  ['platformer', ['platformer', 'platform']],
-  ['action-rpg', ['action rpg', 'action-rpg', 'rpg']],
-  ['shooter', ['shooter', 'shooting']],
-  ['strategy', ['strategy', 'strategi']],
-  ['simulation', ['simulation', 'simulasi']],
-  ['puzzle', ['puzzle', 'teka-teki']],
-  ['horror', ['horror', 'horor']],
-  ['racing', ['racing', 'balapan']],
-  ['rhythm', ['rhythm', 'ritme']],
-  ['tower-defense', ['tower defense', 'tower defence']],
-  ['adventure', ['adventure', 'petualangan']],
-];
+function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
+  BrowserPlanningResult,
+  'schemaVersion' | 'enabled' | 'promptChecksum' | 'promptLength' | 'guidance'
+> {
+  const dimensions = analysis.constraints.dimensions;
+  const dimension: PlanningDimension = dimensions.length === 1 ? dimensions[0]! : 'unspecified';
+  const normalized = analysis.normalizedPrompt;
+  const constraints: string[] = [];
+  if (/\b(offline|tanpa internet|tanpa koneksi)\b/i.test(normalized)) constraints.push('offline');
+  if (/\b(online only|wajib online|always online)\b/i.test(normalized)) constraints.push('online-only');
+  if (analysis.constraints.targetFps !== null) constraints.push(`target-fps:${analysis.constraints.targetFps}`);
 
-const MECHANICS: ReadonlyArray<readonly [string, readonly string[]]> = [
-  ['movement', ['movement', 'gerakan', 'move', 'bergerak', 'dash', 'jump', 'lompat']],
-  ['combat', ['combat', 'pertarungan', 'attack', 'serang', 'dodge', 'parry']],
-  ['exploration', ['exploration', 'eksplorasi', 'explore', 'menjelajah']],
-  ['inventory', ['inventory', 'inventori', 'item', 'crafting']],
-  ['dialogue', ['dialogue', 'dialog', 'percakapan']],
-  ['progression', ['progression', 'upgrade', 'level up', 'skill tree']],
-  ['multiplayer', ['multiplayer', 'co-op', 'coop', 'pemain bersama']],
-  ['stealth', ['stealth', 'menyelinap', 'sneak']],
-];
+  let eligibilityReason: PlanningEligibilityReason;
+  if (analysis.sourceTruncated) {
+    eligibilityReason = 'prompt-truncated';
+  } else if (dimensions.length > 1) {
+    eligibilityReason = 'ambiguous-dimension';
+  } else if (dimensions[0] === '2.5D') {
+    eligibilityReason = 'unsupported-2d5d';
+  } else if (dimensions[0] === '3D') {
+    eligibilityReason = 'unsupported-3d';
+  } else if (dimensions.length === 0) {
+    eligibilityReason = 'dimension-unspecified';
+  } else if (analysis.intent !== 'game' && analysis.intent !== 'hybrid') {
+    eligibilityReason = 'unsupported-intent';
+  } else if (analysis.conflicts.length > 0) {
+    eligibilityReason = 'conflicting-constraints';
+  } else {
+    eligibilityReason = 'supported-dimension';
+  }
 
-function containsTerm(text: string, term: string): boolean {
-  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'iu').test(text);
+  const eligible = eligibilityReason === 'supported-dimension';
+  const genres = analysis.signals.genre.map((signal) => signal.id);
+  const mechanics = analysis.signals.mechanics.map((signal) => signal.id);
+  const visualStyles = analysis.signals.visualStyle.map((signal) => signal.id);
+
+  return {
+    analysisChecksum: analysis.checksum,
+    intent: analysis.intent,
+    dimension,
+    eligible,
+    eligibilityReason,
+    genres,
+    mechanics,
+    visualStyles,
+    platforms: analysis.constraints.platforms,
+    constraints,
+    targetFps: analysis.constraints.targetFps,
+    ambiguities: analysis.ambiguities,
+    conflicts: analysis.conflicts,
+    missingInformation: analysis.missingInformation,
+    completenessScore: analysis.completenessScore,
+    qualityScore: analysis.qualityScore,
+  };
 }
 
-function matches(text: string, entries: ReadonlyArray<readonly [string, readonly string[]]>): string[] {
-  return entries.filter(([, terms]) => terms.some((term) => containsTerm(text, term))).map(([id]) => id);
+function createGuidance(result: ReturnType<typeof mapConceptAnalysis>): string {
+  if (!result.eligible) return '';
+  return [
+    'QENGINE INTERNAL CONCEPT ANALYSIS (advisory heuristic; the original user prompt remains authoritative):',
+    `- Intent: ${result.intent}.`,
+    `- Detected genre signals: ${result.genres.join(', ') || 'none'}.`,
+    `- Detected gameplay mechanics: ${result.mechanics.join(', ') || 'none'}.`,
+    `- Detected visual styles: ${result.visualStyles.join(', ') || 'none'}.`,
+    `- Explicit platform mentions: ${result.platforms.join(', ') || 'none'}; do not override QEngine's selected target platform.`,
+    `- Constraints: ${result.constraints.join(', ') || 'none detected'}.`,
+    `- Heuristic completeness/quality: ${result.completenessScore}/100 and ${result.qualityScore}/100; these are signals, not validation scores.`,
+    ...result.ambiguities.map((item) => `- Ambiguity: ${item}`),
+    ...result.conflicts.map((item) => `- Conflict: ${item}`),
+    ...result.missingInformation.map((item) => `- Missing information: ${item}`),
+    '- Do not invent missing requirements, silently resolve conflicts, or change the selected target platform/dimension.',
+    '- This is planning metadata only: it does not represent executed tasks, generated assets, validated files, or a playable artifact.',
+    '- QEngine remains responsible for generation, output validation, preview, refinement, and export.',
+  ].join('\n').slice(0, MAX_HINT_CHARS);
 }
 
 export function createBrowserPlanningResult(rawPrompt: string): BrowserPlanningResult {
@@ -62,75 +129,26 @@ export function createBrowserPlanningResult(rawPrompt: string): BrowserPlanningR
   }
 
   const normalized = rawPrompt.normalize('NFKC').replace(/\s+/g, ' ').trim();
-  if (normalized.length < 3) {
-    throw new RangeError('PROMPT_OUT_OF_BOUNDS');
-  }
-  const genres = matches(normalized, GENRES);
-  const mechanics = matches(normalized, MECHANICS);
-  const dimensions = (['2D', '2.5D', '3D'] as const).filter((dimension) =>
-    new RegExp(`(^|[^\\p{L}\\p{N}])${dimension.replace('.', '\\.')}([^\\p{L}\\p{N}]|$)`, 'iu').test(normalized)
-  );
-  const dimension: PlanningDimension = dimensions.length === 1 ? dimensions[0] : 'unspecified';
-  const eligible = dimensions.length === 1 && dimensions[0] === '2D';
-  const eligibilityReason: BrowserPlanningResult['eligibilityReason'] =
-    dimensions.length > 1
-      ? 'ambiguous-dimension'
-      : dimensions[0] === '3D'
-        ? 'unsupported-3d'
-        : dimensions[0] === '2.5D'
-          ? 'unsupported-2d5d'
-          : dimensions.length === 0
-          ? 'dimension-unspecified'
-          : 'supported-dimension';
-  const constraints: string[] = [];
-  const ambiguities: string[] = [];
+  if (normalized.length < 3) throw new RangeError('PROMPT_OUT_OF_BOUNDS');
 
-  if (/\b(offline|tanpa internet|tanpa koneksi)\b/i.test(normalized)) constraints.push('offline');
-  if (/\b(online only|wajib online|always online)\b/i.test(normalized)) constraints.push('online-only');
-  if (constraints.includes('offline') && constraints.includes('online-only')) {
-    ambiguities.push('offline and online-only requirements conflict; preserve the original request and do not guess.');
-  }
-  if (dimensions.length > 1) {
-    ambiguities.push(`multiple dimensions were mentioned (${dimensions.join(', ')}); keep the requested target unchanged.`);
-  }
-  if (genres.length === 0) ambiguities.push('genre is not explicit; do not invent one.');
-  if (mechanics.length === 0) ambiguities.push('core mechanic is not explicit; do not invent one.');
-
-  const guidance = eligible
-    ? [
-        'QENGINE INTERNAL PLANNING HINTS (advisory only; user prompt remains authoritative):',
-        `- Detected genre signals: ${genres.join(', ') || 'none'}.`,
-        `- Detected gameplay mechanics: ${mechanics.join(', ') || 'none'}.`,
-        `- Explicit dimension signals: ${dimensions.join(', ') || 'none'}.`,
-        `- Constraints: ${constraints.join(', ') || 'none detected'}.`,
-        ...ambiguities.map((item) => `- Ambiguity: ${item}`),
-        '- Do not change the selected target platform, infer missing requirements, or add unsupported capabilities.',
-        '- This is planning metadata only: it does not represent executed tasks, generated assets, validated files, or a playable artifact.',
-        '- QEngine remains responsible for generation, output validation, preview, refinement, and export.',
-      ].join('\n').slice(0, MAX_HINT_CHARS)
-    : '';
+  const analysis = analyzeConceptPrompt(rawPrompt);
+  const mapped = mapConceptAnalysis(analysis);
+  const guidance = createGuidance(mapped);
 
   return {
     schemaVersion: QENGINE_PLANNING_SCHEMA,
     enabled: true,
     promptChecksum: createHash('sha256').update(rawPrompt, 'utf8').digest('hex'),
     promptLength: rawPrompt.length,
-    dimension,
-    eligible,
-    eligibilityReason,
-    genres,
-    mechanics,
-    constraints,
-    ambiguities,
+    ...mapped,
     guidance,
   };
 }
 
-
 /**
- * Returns optional advisory text for the existing QEngine browser generation path.
- * Unsupported dimensions, disabled configuration, Godot requests and malformed input
- * must never block or alter the canonical QEngine generation workflow.
+ * Returns advisory text only for supported browser-game concepts.
+ * The feature flag defaults off; unsupported or malformed requests preserve QEngine's
+ * canonical generator path without changing the prompt, target or response contract.
  */
 export function getOptionalBrowserPlanningGuidance(
   rawPrompt: string,
