@@ -4,6 +4,9 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    sourcemap: process.env.QENGINE_BUNDLE_ANALYSIS === '1',
+  },
   server: {
     host: '0.0.0.0',
     port: 3000,
