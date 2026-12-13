@@ -200,8 +200,9 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold mb-1.5">Nama Proyek</label>
+            <label htmlFor="qengine-project-name" className="block text-xs font-semibold mb-1.5">Nama Proyek</label>
             <input
+              id="qengine-project-name"
               value={form.project}
               onChange={(e) => setForm({ ...form, project: e.target.value })}
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
@@ -225,8 +226,9 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
         </div>
 
         <div>
-          <label className="block text-xs font-semibold mb-1.5">Tujuan Aplikasi / Game</label>
+          <label htmlFor="qengine-project-goal" className="block text-xs font-semibold mb-1.5">Tujuan Aplikasi / Game</label>
           <textarea
+            id="qengine-project-goal"
             rows={2}
             value={form.goal}
             onChange={(e) => setForm({ ...form, goal: e.target.value })}
@@ -255,8 +257,9 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
         </div>
 
         <div>
-          <label className="block text-xs font-semibold mb-1.5">Fitur Inti (satu per baris)</label>
+          <label htmlFor="qengine-core-features" className="block text-xs font-semibold mb-1.5">Fitur Inti (satu per baris)</label>
           <textarea
+            id="qengine-core-features"
             rows={4}
             value={form.features}
             onChange={(e) => setForm({ ...form, features: e.target.value })}
@@ -266,8 +269,9 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold mb-1.5">URL Repository (Opsional)</label>
+            <label htmlFor="qengine-repository-url" className="block text-xs font-semibold mb-1.5">URL Repository (Opsional)</label>
             <input
+              id="qengine-repository-url"
               type="url"
               value={form.repositoryUrl}
               onChange={(e) => setForm({ ...form, repositoryUrl: e.target.value })}
@@ -286,8 +290,9 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
         </div>
 
         <div>
-          <label className="block text-xs font-semibold mb-1.5">Konteks Repository (Opsional)</label>
+          <label htmlFor="qengine-repository-context" className="block text-xs font-semibold mb-1.5">Konteks Repository (Opsional)</label>
           <textarea
+            id="qengine-repository-context"
             rows={4}
             value={form.repoContext}
             onChange={(e) => setForm({ ...form, repoContext: e.target.value })}
