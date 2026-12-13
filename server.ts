@@ -720,22 +720,36 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
     schemaName: input.includeGodot ? 'qengine_godot_game' : 'qengine_browser_game',
   });
 
-  if (providerMode === 'openai' || (!ai && isOpenAIConfigured())) {
-    onProgress?.({ id: 'generating', status: 'active', label: 'Menghasilkan game melalui OpenAI Responses API...' });
-    rawText = await generateWithOpenAI();
+  const runGeminiWithRetry = () => withTransientRetry(runSingleGenerationAttempt, {
+    onRetry: (attempt) => {
+      onProgress?.({
+        id: 'generating',
+        status: 'active',
+        label: `Mencoba ulang otomatis (antrean Gemini #${attempt})...`,
+      });
+    },
+    signal: pipelineSignal,
+  });
+
+  if (providerMode === 'openai' || (providerMode === 'auto' && isOpenAIConfigured())) {
+    try {
+      onProgress?.({ id: 'generating', status: 'active', label: 'Menghasilkan game melalui OpenAI Responses API...' });
+      rawText = await generateWithOpenAI();
+    } catch (openaiError) {
+      if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
+      if (providerMode !== 'auto' || !ai) throw openaiError;
+      onProgress?.({
+        id: 'generating',
+        status: 'active',
+        label: 'OpenAI tidak tersedia; beralih otomatis ke Gemini...',
+        detail: 'Mempertahankan prompt, kontrak output, dan validasi QEngine.',
+      });
+      rawText = await runGeminiWithRetry();
+    }
   } else {
     try {
       if (!ai) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
-      rawText = await withTransientRetry(runSingleGenerationAttempt, {
-        onRetry: (attempt) => {
-          onProgress?.({
-            id: 'generating',
-            status: 'active',
-            label: `Mencoba ulang otomatis (antrean Gemini #${attempt})...`,
-          });
-        },
-        signal: pipelineSignal,
-      });
+      rawText = await runGeminiWithRetry();
     } catch (geminiError) {
       if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
       if (providerMode !== 'auto' || !isOpenAIConfigured()) throw geminiError;
