@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { validateUniversalGameDNA, type UniversalGameDNA } from './universalGameDNA.ts';
 import {
   analyzeConceptPrompt,
   CONCEPT_SCHEMA_VERSION,
