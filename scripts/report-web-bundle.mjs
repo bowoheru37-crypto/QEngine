@@ -47,6 +47,17 @@ if (included.length) {
   throw new Error('Non-critical modules leaked into the initial entry chunk: ' + included.join(', '));
 }
 
+const legacyRuntimeSources = entry.sources.filter((source) =>
+  source.includes('/node_modules/react-dom/') ||
+  source.includes('/node_modules/react/cjs/react.production.js')
+);
+if (legacyRuntimeSources.length) {
+  throw new Error('React runtime leaked into the initial entry chunk: ' + legacyRuntimeSources.join(', '));
+}
+if (!entry.sources.some((source) => source.includes('/node_modules/preact/'))) {
+  throw new Error('Preact compatibility runtime was not found in the initial entry chunk.');
+}
+
 await mkdir(artifactDir, { recursive: true });
 const report = {
   generatedAt: new Date().toISOString(),
