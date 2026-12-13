@@ -13,6 +13,7 @@ import {
 import { auth, db } from '../firebase';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
 import type { CloudGameDoc, GeneratedGame, ScoreEntryDoc } from '../types/game';
+import { assertAssetManifestCloudSafe } from './assetPipeline';
 
 function sanitizeId(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9_\-]/g, '-').slice(0, 120) || `game-${Date.now()}`;
@@ -31,6 +32,8 @@ export async function saveGameToCloud(
     game.id && game.ownerId === user.uid ? game.id : `q-${user.uid.slice(0, 8)}-${Date.now()}`
   );
   const path = `games/${gameId}`;
+  const assetManifest = game.assetManifest || [];
+  assertAssetManifestCloudSafe(assetManifest);
 
   const payload = {
     ownerId: user.uid,
@@ -49,7 +52,7 @@ export async function saveGameToCloud(
     dimension: game.dimension || '2D',
     godotModules: game.godotModules.slice(0, 16).map((m) => m.slice(0, 160)),
     announcerLine: (game.announcerLine || '').slice(0, 400),
-    assetManifest: game.assetManifest || [],
+    assetManifest,
     isPublic,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
