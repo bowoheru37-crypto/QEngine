@@ -6,6 +6,7 @@ import { isIP } from 'node:net';
 import { fileURLToPath } from 'url';
 import { ThinkingLevel } from '@google/genai';
 import {
+  AI_ASSIST_SCHEMA,
   BROWSER_GAME_GENERATION_SCHEMA,
   BROWSER_GAME_REFINE_SCHEMA,
   GAME_GENERATION_SCHEMA,
@@ -13,6 +14,7 @@ import {
   getAiClient,
   getTtsClient,
 } from './server/geminiClient.ts';
+import { analyzeConceptPrompt } from './server/conceptIntelligence.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
 import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isOpenAIConfigured } from './server/aiProvider.ts';
 import { extractAgentBearerToken, isValidAgentBearerToken } from './server/agentAuth.ts';
@@ -20,10 +22,31 @@ import { sanitizeHtmlGame } from './server/gameArtifact.ts';
 import { bindResponseAbort, throwIfAborted, withAbortSignal, withTransientRetry } from './server/requestLifecycle.ts';
 import {
   getGodotEcosystemStats,
+  getGodotEmbeddingDiagnostics,
   matchGodotSubsystems,
   readGodotSourceSnippet,
   readGodotSourceFiles,
 } from './server/godotIndex.ts';
+import {
+  serializeUniversalGameDNA,
+  validateUniversalGameDNA,
+} from './server/universalGameDNA.ts';
+import {
+  buildEngineArchitectureManifest,
+  buildGeminiQualityPresetDirective,
+  getEngineTelemetrySummary,
+  parseQualityPreset,
+  recordEngineTelemetry,
+  verifyEngineBinaryAndKernels,
+} from './server/engineArchitectureApi.ts';
+import type { QualityPresetId } from './src/lib/engineArchitecture.ts';
+import type { BundledGameAsset } from './src/types/game.ts';
+import {
+  buildGeminiAssetPromptContext,
+  injectBundledAssetsIntoHtml,
+  sanitizeIncomingAssets,
+  stripBundledAssetsFromHtml,
+} from './server/assetPipeline.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -57,7 +80,7 @@ const referenceUrlAllowedHosts = new Set(
 );
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '4mb' }));
 
 const MAX_GENERATION_PROMPT_CHARS = 12_000;
 
@@ -285,6 +308,64 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
 }
 
 let groundingCooldownUntil = 0;
+const MAX_GROUNDING_CACHE_ENTRIES = 24;
+const GROUNDING_CACHE_TTL_MS = 15 * 60_000;
+const groundingCache = new Map<
+  string,
+  { notes: string; sources: { title: string; uri: string }[]; expiresAt: number }
+>();
+
+function getCachedGrounding(key: string) {
+  const hit = groundingCache.get(key);
+  if (!hit) return undefined;
+  if (Date.now() > hit.expiresAt) {
+    groundingCache.delete(key);
+    return undefined;
+  }
+  groundingCache.delete(key);
+  groundingCache.set(key, hit);
+  return hit;
+}
+
+function setCachedGrounding(key: string, notes: string, sources: { title: string; uri: string }[]) {
+  if (groundingCache.has(key)) groundingCache.delete(key);
+  groundingCache.set(key, { notes, sources, expiresAt: Date.now() + GROUNDING_CACHE_TTL_MS });
+  if (groundingCache.size > MAX_GROUNDING_CACHE_ENTRIES) {
+    const oldest = groundingCache.keys().next().value;
+    if (oldest !== undefined) groundingCache.delete(oldest);
+  }
+}
+
+const MAX_ASSIST_CACHE_ENTRIES = 32;
+const ASSIST_CACHE_TTL_MS = 10 * 60_000;
+const assistCache = new Map<
+  string,
+  { mode: string; concept: ReturnType<typeof analyzeConceptPrompt>; suggestion: Record<string, unknown>; expiresAt: number }
+>();
+
+function getCachedAssist(key: string) {
+  const hit = assistCache.get(key);
+  if (!hit) return undefined;
+  if (Date.now() > hit.expiresAt) {
+    assistCache.delete(key);
+    return undefined;
+  }
+  assistCache.delete(key);
+  assistCache.set(key, hit);
+  return hit;
+}
+
+function setCachedAssist(
+  key: string,
+  entry: { mode: string; concept: ReturnType<typeof analyzeConceptPrompt>; suggestion: Record<string, unknown> }
+) {
+  if (assistCache.has(key)) assistCache.delete(key);
+  assistCache.set(key, { ...entry, expiresAt: Date.now() + ASSIST_CACHE_TTL_MS });
+  if (assistCache.size > MAX_ASSIST_CACHE_ENTRIES) {
+    const oldest = assistCache.keys().next().value;
+    if (oldest !== undefined) assistCache.delete(oldest);
+  }
+}
 
 interface GenerationInput {
   prompt: string;
@@ -293,6 +374,8 @@ interface GenerationInput {
   visualStyle: string;
   useSearchGrounding: boolean;
   referenceUrl: string;
+  qualityPreset?: QualityPresetId;
+  assets?: BundledGameAsset[];
 }
 
 type ProgressCallback = (step: {
@@ -326,88 +409,122 @@ async function runGameGenerationPipeline(
   let matchedFiles: string[] = [];
   let sourceExcerpts = '';
 
-  if (input.includeGodot) {
-    const stats = getGodotEcosystemStats();
-    onProgress?.({
-      id: 'indexing',
-      status: 'active',
-      label: `Mengindeks ${stats.totalFiles} file engine/godot/ dengan Gemini Embeddings`,
-      detail: 'Memetakan renderer, core math, input, audio, animation, dan export...',
-    });
-    const indexed = await matchGodotSubsystems(input.prompt, ai!, 6, pipelineSignal);
-    throwIfAborted(pipelineSignal);
-    subsystems = indexed.subsystems;
-    embeddingMethod = indexed.method;
-    dimension = indexed.dimension;
-    matchedFiles = Array.from(new Set(subsystems.flatMap((s) => s.files.slice(0, 3)))).slice(0, 16);
-    sourceExcerpts = matchedFiles
-      .slice(0, 3)
-      .map((file) => {
-        const snippet = readGodotSourceSnippet(file);
-        return snippet ? `// ${snippet.path}\n${snippet.content.slice(0, 700)}` : '';
-      })
-      .filter(Boolean)
-      .join('\n\n');
-    onProgress?.({
-      id: 'indexing',
-      status: 'done',
-      label: `Ekosistem ${dimension} engine/godot/ dipetakan (${matchedFiles.length} modul, ${embeddingMethod})`,
-      detail: subsystems.map((item) => item.name).join(' · '),
-      files: matchedFiles,
-    });
-  } else {
-    onProgress?.({
-      id: 'planning',
-      status: 'done',
-      label: `Mode browser-only ${dimension}; indeks Godot dilewati`,
-      detail: 'Tidak menjalankan embedding atau menyusun paket Godot untuk permintaan ini.',
-    });
-  }
-
   const groundingSources: { title: string; uri: string }[] = [];
   let researchNotes = '';
 
-  if (input.useSearchGrounding || input.referenceUrl) {
-    let researchDetail = input.includeGodot ? 'Riset mekanik & optimasi Godot Web selesai' : 'Riset mekanik & optimasi browser game selesai';
+  const runGodotIndexingTask = async () => {
+    if (input.includeGodot) {
+      const stats = getGodotEcosystemStats();
+      onProgress?.({
+        id: 'indexing',
+        status: 'active',
+        label: `Mengindeks ${stats.totalFiles} file engine/godot/ dengan Gemini Embeddings`,
+        detail: 'Memetakan renderer, core math, input, audio, animation, dan export...',
+      });
+      const indexed = await matchGodotSubsystems(input.prompt, ai!, 6, pipelineSignal);
+      throwIfAborted(pipelineSignal);
+      subsystems = indexed.subsystems;
+      embeddingMethod = indexed.method;
+      dimension = indexed.dimension;
+      matchedFiles = Array.from(new Set(subsystems.flatMap((s) => s.files.slice(0, 3)))).slice(0, 16);
+      sourceExcerpts = matchedFiles
+        .slice(0, 3)
+        .map((file) => {
+          const snippet = readGodotSourceSnippet(file);
+          return snippet ? `// ${snippet.path}\n${snippet.content.slice(0, 700)}` : '';
+        })
+        .filter(Boolean)
+        .join('\n\n');
+      onProgress?.({
+        id: 'indexing',
+        status: 'done',
+        label: `Ekosistem ${dimension} engine/godot/ dipetakan (${matchedFiles.length} modul, ${embeddingMethod})`,
+        detail: subsystems.map((item) => item.name).join(' · '),
+        files: matchedFiles,
+      });
+    } else {
+      onProgress?.({
+        id: 'planning',
+        status: 'done',
+        label: `Mode browser-only ${dimension}; indeks Godot dilewati`,
+        detail: 'Tidak menjalankan embedding atau menyusun paket Godot untuk permintaan ini.',
+      });
+    }
+  };
+
+  const runResearchTask = async () => {
+    if (!input.useSearchGrounding && !input.referenceUrl) return;
+
+    let researchDetail = input.includeGodot
+      ? 'Riset mekanik & optimasi Godot Web selesai'
+      : 'Riset mekanik & optimasi browser game selesai';
+    const groundingKey = `${input.includeGodot ? 'godot' : 'web'}:${input.referenceUrl}:${input.prompt.trim().toLowerCase().slice(0, 400)}`;
+    const cachedGrounding = getCachedGrounding(groundingKey);
+
+    if (cachedGrounding) {
+      researchNotes = cachedGrounding.notes;
+      groundingSources.push(...cachedGrounding.sources);
+      onProgress?.({
+        id: 'researching',
+        status: 'done',
+        label: 'Riset mekanik diambil dari cache terverifikasi',
+        sources: groundingSources.slice(0, 6),
+      });
+      return;
+    }
 
     if (!ai) {
-      researchDetail = 'Gemini tidak dikonfigurasi; melanjutkan tanpa Google Search Grounding dan tanpa menghambat generator OpenAI.';
-      onProgress?.({ id: 'researching', status: 'done', label: researchDetail, sources: [] });
-    } else if (Date.now() < groundingCooldownUntil && !input.referenceUrl) {
       researchDetail =
-        input.includeGodot ? 'Google Search Grounding dalam jeda kuota (429); menggunakan indeks lokal engine/godot/.' : 'Google Search Grounding dalam jeda kuota (429); melanjutkan dengan panduan browser lokal.';
+        'Gemini tidak dikonfigurasi; melanjutkan tanpa Google Search Grounding dan tanpa menghambat generator OpenAI.';
+      onProgress?.({ id: 'researching', status: 'done', label: researchDetail, sources: [] });
+      return;
+    }
+
+    if (Date.now() < groundingCooldownUntil && !input.referenceUrl) {
+      researchDetail = input.includeGodot
+        ? 'Google Search Grounding dalam jeda kuota (429); menggunakan indeks lokal engine/godot/.'
+        : 'Google Search Grounding dalam jeda kuota (429); melanjutkan dengan panduan browser lokal.';
       onProgress?.({
         id: 'researching',
         status: 'done',
         label: researchDetail,
         sources: [],
       });
-    } else {
-      onProgress?.({
-        id: 'researching',
-        status: 'active',
-        label: 'Riset mekanik gameplay & optimasi Godot 4 Web',
-        detail: input.referenceUrl
-          ? input.includeGodot ? 'Memeriksa referensi URL & pola Godot GL Compatibility...' : 'Memeriksa referensi URL & kompatibilitas browser game...'
-          : input.includeGodot ? 'Mengumpulkan pola game feel, kontrol sentuh, dan shader ringan...' : 'Mengumpulkan pola game feel, aksesibilitas, kontrol sentuh, dan performa Canvas/WebGL...',
-      });
+      return;
+    }
 
-      try {
-        throwIfAborted(pipelineSignal);
-        const tools: Array<Record<string, unknown>> = [];
-        if (input.useSearchGrounding) tools.push({ googleSearch: {} });
-        if (input.referenceUrl) tools.push({ urlContext: {} });
+    onProgress?.({
+      id: 'researching',
+      status: 'active',
+      label: 'Riset mekanik gameplay & optimasi Godot 4 Web',
+      detail: input.referenceUrl
+        ? input.includeGodot
+          ? 'Memeriksa referensi URL & pola Godot GL Compatibility...'
+          : 'Memeriksa referensi URL & kompatibilitas browser game...'
+        : input.includeGodot
+        ? 'Mengumpulkan pola game feel, kontrol sentuh, dan shader ringan...'
+        : 'Mengumpulkan pola game feel, aksesibilitas, kontrol sentuh, dan performa Canvas/WebGL...',
+    });
 
-        const researchPrompt = [
-          input.includeGodot ? 'Research practical 2D/3D browser game mechanics and Godot 4 GL Compatibility optimizations:' : 'Research practical HTML5 Canvas/WebGL game mechanics, responsive browser compatibility, accessibility, and performance:',
-          `Prompt: ${input.prompt}`,
-          input.referenceUrl ? `Reference URL: ${input.referenceUrl}` : '',
-          'Keep notes under 200 words focusing on fun core loop, object pooling, keyboard and responsive touch controls.',
-        ]
-          .filter(Boolean)
-          .join('\n');
+    try {
+      throwIfAborted(pipelineSignal);
+      const tools: Array<Record<string, unknown>> = [];
+      if (input.useSearchGrounding) tools.push({ googleSearch: {} });
+      if (input.referenceUrl) tools.push({ urlContext: {} });
 
-        const researchRes = await withAbortSignal(ai.models.generateContent({
+      const researchPrompt = [
+        input.includeGodot
+          ? 'Research practical 2D/3D browser game mechanics and Godot 4 GL Compatibility optimizations:'
+          : 'Research practical HTML5 Canvas/WebGL game mechanics, responsive browser compatibility, accessibility, and performance:',
+        `Prompt: ${input.prompt}`,
+        input.referenceUrl ? `Reference URL: ${input.referenceUrl}` : '',
+        'Keep notes under 200 words focusing on fun core loop, object pooling, keyboard and responsive touch controls.',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const researchRes = await withAbortSignal(
+        ai.models.generateContent({
           model: 'gemini-4-hydrogen',
           contents: researchPrompt,
           config: {
@@ -415,46 +532,55 @@ async function runGameGenerationPipeline(
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             abortSignal: pipelineSignal,
           },
-        }), pipelineSignal);
+        }),
+        pipelineSignal
+      );
 
-        throwIfAborted(pipelineSignal);
-        researchNotes = (researchRes.text || '').trim();
-        const chunks = researchRes.candidates?.[0]?.groundingMetadata?.groundingChunks;
-        if (Array.isArray(chunks)) {
-          for (const chunk of chunks) {
-            const web = (chunk as { web?: { uri?: string; title?: string } }).web;
-            if (web?.uri && /^https?:\/\//i.test(web.uri)) {
-              groundingSources.push({
-                title: (web.title || web.uri).slice(0, 120),
-                uri: web.uri,
-              });
-            }
+      throwIfAborted(pipelineSignal);
+      researchNotes = (researchRes.text || '').trim();
+      const chunks = researchRes.candidates?.[0]?.groundingMetadata?.groundingChunks;
+      if (Array.isArray(chunks)) {
+        for (const chunk of chunks) {
+          const web = (chunk as { web?: { uri?: string; title?: string } }).web;
+          if (web?.uri && /^https?:\/\//i.test(web.uri)) {
+            groundingSources.push({
+              title: (web.title || web.uri).slice(0, 120),
+              uri: web.uri,
+            });
           }
         }
-        researchDetail =
-          groundingSources.length > 0
-            ? `Riset selesai (${groundingSources.length} sumber terverifikasi)`
-            : input.includeGodot ? 'Riset mekanik & optimasi Godot Web selesai' : 'Riset mekanik & optimasi browser game selesai';
-      } catch (groundErr) {
-        if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
-        const errMsg = groundErr instanceof Error ? groundErr.message : String(groundErr);
-        if (/RESOURCE_EXHAUSTED|429/i.test(errMsg)) {
-          groundingCooldownUntil = Date.now() + 5 * 60_000;
-          researchDetail =
-            input.includeGodot ? 'Kuota Google Search Grounding tercapai (429); melanjutkan dengan indeks engine/godot/.' : 'Kuota Google Search Grounding tercapai (429); melanjutkan tanpa riset eksternal.';
-        } else {
-          researchDetail = input.includeGodot ? 'Riset web dilewati; melanjutkan dengan modul lokal engine/godot/.' : 'Riset web dilewati; melanjutkan dengan arsitektur browser-first.';
-        }
       }
-
-      onProgress?.({
-        id: 'researching',
-        status: 'done',
-        label: researchDetail,
-        sources: groundingSources.slice(0, 6),
-      });
+      setCachedGrounding(groundingKey, researchNotes, groundingSources.slice(0, 6));
+      researchDetail =
+        groundingSources.length > 0
+          ? `Riset selesai (${groundingSources.length} sumber terverifikasi)`
+          : input.includeGodot
+          ? 'Riset mekanik & optimasi Godot Web selesai'
+          : 'Riset mekanik & optimasi browser game selesai';
+    } catch (groundErr) {
+      if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
+      const errMsg = groundErr instanceof Error ? groundErr.message : String(groundErr);
+      if (/RESOURCE_EXHAUSTED|429/i.test(errMsg)) {
+        groundingCooldownUntil = Date.now() + 5 * 60_000;
+        researchDetail = input.includeGodot
+          ? 'Kuota Google Search Grounding tercapai (429); melanjutkan dengan indeks engine/godot/.'
+          : 'Kuota Google Search Grounding tercapai (429); melanjutkan tanpa riset eksternal.';
+      } else {
+        researchDetail = input.includeGodot
+          ? 'Riset web dilewati; melanjutkan dengan modul lokal engine/godot/.'
+          : 'Riset web dilewati; melanjutkan dengan arsitektur browser-first.';
+      }
     }
-  }
+
+    onProgress?.({
+      id: 'researching',
+      status: 'done',
+      label: researchDetail,
+      sources: groundingSources.slice(0, 6),
+    });
+  };
+
+  await Promise.all([runGodotIndexingTask(), runResearchTask()]);
 
   onProgress?.({
     id: 'generating',
@@ -517,6 +643,11 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
     includeGodot: input.includeGodot,
   });
 
+  const activeQualityPreset = parseQualityPreset(input.qualityPreset);
+  const qualityDirective = buildGeminiQualityPresetDirective(activeQualityPreset, dimension);
+  const bundledAssets = input.assets || [];
+  const assetPromptCtx = buildGeminiAssetPromptContext(bundledAssets);
+
   const generationPrompt = [
     planningGuidance || '',
     input.includeGodot
@@ -526,12 +657,19 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
     `TARGET PLATFORM: ${input.targetPlatform}`,
     `VISUAL DIRECTION: ${input.visualStyle}`,
     `DIMENSION: ${dimension}`,
+    qualityDirective,
+    assetPromptCtx.promptSection,
     input.includeGodot ? `MATCHED LOCAL engine/godot/ SUBSYSTEMS (indexed via ${embeddingMethod}):\n${godotContextBlock}` : '',
     input.includeGodot && sourceExcerpts ? `\nVERIFIED engine/godot/ SOURCE EXCERPTS:\n${sourceExcerpts}` : '',
     researchNotes ? `\nWEB RESEARCH GROUNDING NOTES:\n${researchNotes}` : '',
   ]
     .filter(Boolean)
     .join('\n');
+
+  const geminiContents =
+    assetPromptCtx.inlineParts.length > 0
+      ? { parts: [...assetPromptCtx.inlineParts, { text: generationPrompt }] }
+      : generationPrompt;
 
   function buildGodotProjectConfig(gameTitle: string): string {
     const safeTitle = (gameTitle || 'QEngine Game').replace(/"/g, "'");
@@ -624,7 +762,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       if (!ai) throw new Error('GEMINI_API_KEY_MISSING');
       const stream = await ai.models.generateContentStream({
         model: 'gemini-4-hydrogen',
-        contents: generationPrompt,
+        contents: geminiContents,
         config: {
           systemInstruction,
           responseMimeType: 'application/json',
@@ -740,7 +878,10 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
     engineeringPrompt: string;
   };
 
-  const htmlGame = sanitizeHtmlGame(parsed.htmlGame);
+  const sanitizedBaseHtml = sanitizeHtmlGame(parsed.htmlGame);
+  const htmlGame = bundledAssets.length
+    ? sanitizeHtmlGame(injectBundledAssetsIntoHtml(sanitizedBaseHtml, bundledAssets))
+    : sanitizedBaseHtml;
   const title = (parsed.title || 'QEngine Game').slice(0, 120);
   const resolvedDim: '2D' | '3D' = parsed.dimension === '3D' || dimension === '3D' ? '3D' : '2D';
 
@@ -772,6 +913,11 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
     detail: `${(parsed.assetManifest || []).slice(0, 3).join(' · ') || (input.includeGodot ? 'Aset prosedural & Godot Web siap' : 'Aset browser siap')}`,
   });
 
+  const combinedManifest = [
+    ...assetPromptCtx.manifestLabels,
+    ...(Array.isArray(parsed.assetManifest) ? parsed.assetManifest : []),
+  ].slice(0, 12);
+
   return {
     game: {
       title,
@@ -780,7 +926,8 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       summary: (parsed.summary || '').slice(0, 1000),
       controls: Array.isArray(parsed.controls) ? parsed.controls.slice(0, 8) : [],
       announcerLine: (parsed.announcerLine || '').slice(0, 400),
-      assetManifest: Array.isArray(parsed.assetManifest) ? parsed.assetManifest.slice(0, 10) : [],
+      assetManifest: combinedManifest,
+      bundledAssets,
       htmlGame,
       godotProject: input.includeGodot ? buildGodotProjectConfig(title) : '',
       godotMainScene: parsed.godotMainScene || '',
@@ -805,6 +952,232 @@ app.get('/api/health', (_req, res) => {
     godotFiles: stats.totalFiles,
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
     generationProviders: getGenerationProviderStatus(),
+  });
+});
+
+app.get('/api/diagnostics/suite', rateLimit('diagnostics-suite', 60, 10 * 60 * 1000), (_req, res) => {
+  const stats = getGodotEcosystemStats();
+  const embedding = getGodotEmbeddingDiagnostics();
+  res.json({
+    ok: true,
+    timestamp: new Date().toISOString(),
+    uptimeSeconds: Math.round(process.uptime()),
+    nodeVersion: process.version,
+    godot: {
+      available: stats.available,
+      totalFiles: stats.totalFiles,
+      headerFiles: stats.headerFiles,
+      cppFiles: stats.cppFiles,
+      glslShaders: stats.glslShaders,
+      editorIcons: stats.editorIcons,
+      subsystemCount: stats.subsystems.length,
+    },
+    gemini: {
+      configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      groundingCooldownActive: Date.now() < groundingCooldownUntil,
+      groundingCacheEntries: groundingCache.size,
+      embeddingCache: embedding,
+      assistCacheEntries: assistCache.size,
+      ttsCacheEntries: ttsAudioCache.size,
+    },
+    providers: getGenerationProviderStatus(),
+    engine: {
+      layers: 11,
+      systems: 51,
+      isa: 'QASM1 -> QEBN v1 / WASM MVP',
+      telemetry: getEngineTelemetrySummary(),
+    },
+    endpoints: [
+      { method: 'GET', path: '/api/health', purpose: 'Service, Godot repository, and AI provider readiness' },
+      { method: 'GET', path: '/api/diagnostics/suite', purpose: 'Live telemetry for Godot index, Gemini quota caches, and QEngine runtime' },
+      { method: 'GET', path: '/api/engine/architecture', purpose: '11-Layer (51 Systems) QEngine manifest, budgets, and live kernel benchmark' },
+      { method: 'POST', path: '/api/engine/verify-binary', purpose: 'Compile and verify QASM1 -> QEBN v1 + WASM MVP parity and kernels' },
+      { method: 'POST', path: '/api/engine/telemetry', purpose: 'Record bounded runtime crash and FPS telemetry (Layer 0.5)' },
+      { method: 'POST', path: '/api/ai/assist', purpose: 'Gemini AI Assistant for Prompt-to-Scene, Asset Metadata & Prototype synthesis' },
+      { method: 'POST', path: '/api/games/generate-stream', purpose: 'SSE streaming one-prompt HTML5 + optional Godot 4 generator' },
+      { method: 'POST', path: '/api/games/refine', purpose: 'AI-assisted gameplay refinement & runtime error debugging' },
+      { method: 'POST', path: '/api/games/tts', purpose: 'Gemini 3.8 Flash Lite TTS announcer voice synthesis (cached)' },
+      { method: 'POST', path: '/api/dna/validate', purpose: 'Canonical qengine.universal-game-dna/v1 validator & serializer' },
+      { method: 'GET', path: '/api/godot/ecosystem', purpose: 'Indexed engine/godot/ subsystem metadata' },
+      { method: 'POST', path: '/api/godot/modules', purpose: 'Allowlisted engine/godot/ source module bundler (1-16 files)' },
+    ],
+  });
+});
+
+app.get('/api/engine/architecture', rateLimit('engine-arch', 60, 10 * 60 * 1000), (req, res) => {
+  const preset = parseQualityPreset(req.query.preset);
+  res.json(buildEngineArchitectureManifest(preset));
+});
+
+app.post('/api/engine/verify-binary', rateLimit('engine-verify', 40, 10 * 60 * 1000), async (req, res) => {
+  try {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const result = await verifyEngineBinaryAndKernels({
+      preset: body.preset,
+      qasmPreset: body.qasmPreset,
+      qasmSource: body.qasmSource,
+      params: body.params,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Verifikasi biner QEngine gagal.',
+    });
+  }
+});
+
+app.post('/api/engine/telemetry', rateLimit('engine-telemetry', 60, 10 * 60 * 1000), (req, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  const entry = recordEngineTelemetry(body);
+  res.json({ ok: true, entry, summary: getEngineTelemetrySummary() });
+});
+
+app.post('/api/ai/assist', rateLimit('ai-assist', 20, 10 * 60 * 1000), async (req, res) => {
+  const requestAbort = bindResponseAbort(res);
+  try {
+    const body = req.body as Record<string, unknown>;
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    const includeGodot = body.includeGodot === true;
+    const qualityPreset = parseQualityPreset(body.qualityPreset);
+    const attachedAssets = sanitizeIncomingAssets(body.assets);
+    const assetCtx = buildGeminiAssetPromptContext(attachedAssets);
+    if (prompt.length < 3 || prompt.length > 4000) {
+      res.status(400).json({ error: 'Prompt asisten harus antara 3 hingga 4000 karakter.' });
+      return;
+    }
+
+    const concept = analyzeConceptPrompt(prompt);
+    const dim = concept.constraints.dimensions.includes('3D') || attachedAssets.some((a) => a.role === 'model-3d')
+      ? '3D'
+      : '2D';
+    const qualityDirective = buildGeminiQualityPresetDirective(qualityPreset, dim);
+    const buildHeuristicSuggestion = () => ({
+      recommendedDimension: dim,
+      prototypeHook: `Prototype ${dim} mobile-first untuk "${prompt.slice(0, 80)}" dengan kontrol sentuh virtual + keyboard, loop 60fps, dan object pooling.`,
+      sceneNodes:
+        dim === '3D'
+          ? ['Main (Node3D)', 'WorldEnvironment (ProceduralSkyMaterial)', 'DirectionalLight3D', 'Camera3D (FOV 70)', 'CanvasLayer (Touch HUD)']
+          : ['Main (Node2D)', 'Camera2D', 'PlayerController (CharacterBody2D)', 'WaveDirector (Node)', 'CanvasLayer (Touch HUD)'],
+      assetMetadata: [
+        ...assetCtx.manifestLabels,
+        `Procedural ${dim} Hero Silhouette`,
+        'GL Compatibility Rim Shader (mobile_fx.gdshader)',
+        'Web Audio API Multi-Oscillator SFX Bank',
+      ].slice(0, 8),
+      engineeringBrief: `${prompt} — Target: ${qualityPreset} (${dim}, DPR<=1.5, touch + keyboard, particle pooling).${includeGodot ? ' Include Godot project bundle: yes' : ''}`,
+    });
+
+    const assetSig = attachedAssets.map((a) => `${a.name}:${a.byteLength}:${a.role}`).join(',');
+    const assistCacheKey = `${qualityPreset}:${includeGodot ? 'godot' : 'web'}:${assetSig}:${prompt.toLowerCase().slice(0, 512)}`;
+    const cachedAssist = getCachedAssist(assistCacheKey);
+    if (cachedAssist) {
+      res.json({
+        mode: cachedAssist.mode,
+        concept: cachedAssist.concept,
+        suggestion: cachedAssist.suggestion,
+        cached: true,
+      });
+      return;
+    }
+
+    const ai = process.env.GEMINI_API_KEY?.trim() ? getAiClient() : null;
+    const assistSignal = AbortSignal.any([requestAbort.signal, AbortSignal.timeout(45_000)]);
+
+    if (!ai) {
+      res.json({
+        mode: 'concept-heuristic',
+        concept,
+        suggestion: buildHeuristicSuggestion(),
+        cached: false,
+      });
+      return;
+    }
+
+    try {
+      const indexed = includeGodot ? await matchGodotSubsystems(prompt, ai, 4, assistSignal) : null;
+      const assistPromptText = [
+        `Prompt: ${prompt}`,
+        `Include Godot 4 architecture: ${includeGodot ? 'yes' : 'no'}`,
+        `Concept analysis intent=${concept.intent}, score=${concept.qualityScore}%`,
+        qualityDirective,
+        assetCtx.promptSection,
+        indexed ? `Matched Godot modules: ${indexed.subsystems.map((s) => s.name).join(', ')}` : '',
+      ].filter(Boolean).join('\n');
+      const assistContents =
+        assetCtx.inlineParts.length > 0
+          ? { parts: [...assetCtx.inlineParts, { text: assistPromptText }] }
+          : assistPromptText;
+
+      const rawText = await withTransientRetry(async (activeSignal) => {
+        const result = await withAbortSignal(ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: assistContents,
+          config: {
+            systemInstruction: 'You are QEngine AI Development Assistant. Return concise, actionable Prompt-to-Scene nodes, Asset Metadata referencing any attached sprites/spritesheets/atlases/3D models/audio/MIDI, and a playable prototype brief tuned for low-entry Android browsers.',
+            responseMimeType: 'application/json',
+            responseSchema: AI_ASSIST_SCHEMA,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal: activeSignal,
+          },
+        }), activeSignal);
+        return (result.text || '').trim();
+      }, { signal: assistSignal });
+
+      const parsed = JSON.parse(rawText) as Record<string, unknown>;
+      setCachedAssist(assistCacheKey, {
+        mode: 'gemini-4-hydrogen',
+        concept,
+        suggestion: parsed,
+      });
+      if (!assistSignal.aborted && !res.destroyed) {
+        res.json({
+          mode: 'gemini-4-hydrogen',
+          concept,
+          suggestion: parsed,
+          cached: false,
+        });
+      }
+    } catch (assistErr) {
+      if (assistSignal.aborted) throwIfAborted(assistSignal);
+      const errMsg = assistErr instanceof Error ? assistErr.message : String(assistErr);
+      if (/RESOURCE_EXHAUSTED|429|UNAVAILABLE|503/i.test(errMsg) && !res.destroyed && !res.writableEnded) {
+        res.json({
+          mode: 'concept-heuristic-fallback',
+          concept,
+          suggestion: buildHeuristicSuggestion(),
+          cached: false,
+        });
+        return;
+      }
+      throw assistErr;
+    }
+  } catch (err) {
+    if (!requestAbort.signal.aborted && !res.destroyed && !res.writableEnded) {
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  } finally {
+    requestAbort.dispose();
+  }
+});
+
+app.post('/api/dna/validate', rateLimit('dna-validate', 60, 10 * 60 * 1000), (req, res) => {
+  const payload = req.body?.dna ?? req.body;
+  const validation = validateUniversalGameDNA(payload);
+  if (!validation.valid) {
+    res.json({
+      valid: false,
+      issues: validation.issues,
+    });
+    return;
+  }
+  const canonicalJson = serializeUniversalGameDNA(payload);
+  res.json({
+    valid: true,
+    issues: [],
+    canonicalJson,
+    byteLength: Buffer.byteLength(canonicalJson, 'utf8'),
   });
 });
 
@@ -952,6 +1325,8 @@ app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async 
       visualStyle,
       useSearchGrounding,
       referenceUrl,
+      qualityPreset: parseQualityPreset(body.qualityPreset),
+      assets: sanitizeIncomingAssets(body.assets),
     }, undefined, requestAbort.signal);
     if (!requestAbort.signal.aborted && !res.destroyed) res.json(result);
   } catch (err) {
@@ -982,6 +1357,8 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
     const includeGodot = body.includeGodot === true;
     const useSearchGrounding = body.useSearchGrounding === true;
     const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
+    const qualityPreset = parseQualityPreset(body.qualityPreset);
+    const assets = sanitizeIncomingAssets(body.assets);
 
     if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
       res.status(400).json({ error: `Prompt game harus diisi (3 hingga ${MAX_GENERATION_PROMPT_CHARS} karakter).` });
@@ -1026,6 +1403,8 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
         visualStyle,
         useSearchGrounding,
         referenceUrl,
+        qualityPreset,
+        assets,
       },
       (step) => sendEvent('progress', step),
       requestAbort.signal
@@ -1071,6 +1450,16 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
     }
 
     const includeGodot = Boolean(currentGame.godotMainScene?.trim() && currentGame.godotMainScript?.trim());
+    const qualityPreset = parseQualityPreset(body.qualityPreset);
+    const bundledAssets = sanitizeIncomingAssets(body.assets);
+    const assetCtx = buildGeminiAssetPromptContext(bundledAssets);
+    const cleanSourceHtml = stripBundledAssetsFromHtml(currentGame.htmlGame);
+    const refinedDim: '2D' | '3D' = /Node3D|WebGL|perspective/i.test(
+      `${currentGame.godotMainScene || ''} ${cleanSourceHtml.slice(0, 6000)}`
+    )
+      ? '3D'
+      : '2D';
+    const qualityDirective = buildGeminiQualityPresetDirective(qualityPreset, refinedDim);
     const providerMode = getGenerationProviderMode();
     const ai = process.env.GEMINI_API_KEY?.trim() ? getAiClient() : null;
     if (providerMode === 'gemini' && !ai) throw new Error('GEMINI_API_KEY_MISSING');
@@ -1082,43 +1471,50 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
         : 'Apply this requested upgrade/fix to the playable HTML5 browser game only. Do not create Godot files or introduce external dependencies.',
       `MODIFICATION REQUEST: ${instruction}`,
       `CURRENT TITLE: ${currentGame.title || 'QEngine Game'}`,
+      qualityDirective,
+      assetCtx.promptSection,
       '',
-      `CURRENT HTML5 GAME:\\n${currentGame.htmlGame.slice(0, 120000)}`,
-      includeGodot ? `\\nCURRENT scenes/main.tscn:\\n${(currentGame.godotMainScene || '').slice(0, 20000)}` : '',
-      includeGodot ? `\\nCURRENT scripts/main.gd:\\n${(currentGame.godotMainScript || '').slice(0, 40000)}` : '',
-    ].filter(Boolean).join('\\n');
+      `CURRENT HTML5 GAME:\n${cleanSourceHtml.slice(0, 120000)}`,
+      includeGodot ? `\nCURRENT scenes/main.tscn:\n${(currentGame.godotMainScene || '').slice(0, 20000)}` : '',
+      includeGodot ? `\nCURRENT scripts/main.gd:\n${(currentGame.godotMainScript || '').slice(0, 40000)}` : '',
+    ].filter(Boolean).join('\n');
     const systemInstruction = includeGodot
       ? 'You are QEngine Game Patch Engineer. Preserve working HTML5 controls, DPR <= 1.5 scaling, Web Audio SFX, responsive mobile touch and desktop input, and score events while updating the HTML5 and Godot Web project.'
       : 'You are QEngine Browser Game Patch Engineer. Return only a complete, self-contained HTML5 game. Preserve working gameplay, responsive keyboard/touch controls, accessibility, performance, safe storage and QEngine score events.';
     const responseSchema = includeGodot ? GAME_REFINE_SCHEMA : BROWSER_GAME_REFINE_SCHEMA;
+    const refineSignal = AbortSignal.any([requestAbort.signal, AbortSignal.timeout(75_000)]);
     let rawText: string;
     const generateWithOpenAI = () => generateOpenAIStructuredJson({
       systemInstruction,
       prompt: refinePrompt,
       responseSchema: responseSchema as unknown as Record<string, unknown>,
-      signal: requestAbort.signal,
+      signal: refineSignal,
       schemaName: 'qengine_game_refinement',
     });
-    const generateWithGemini = async () => {
+    const refineContents =
+      assetCtx.inlineParts.length > 0
+        ? { parts: [...assetCtx.inlineParts, { text: refinePrompt }] }
+        : refinePrompt;
+    const generateWithGemini = () => withTransientRetry(async (activeSignal) => {
       if (!ai) throw new Error('GEMINI_API_KEY_MISSING');
-      const refineRes = await ai.models.generateContent({
+      const refineRes = await withAbortSignal(ai.models.generateContent({
         model: 'gemini-4-hydrogen',
-        contents: refinePrompt,
+        contents: refineContents,
         config: {
           systemInstruction,
           responseMimeType: 'application/json',
           responseSchema,
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          abortSignal: requestAbort.signal,
+          abortSignal: activeSignal,
         },
-      });
+      }), activeSignal);
       return (refineRes.text || '').trim();
-    };
+    }, { signal: refineSignal });
     if (providerMode === 'openai' || (providerMode === 'auto' && isOpenAIConfigured())) {
       try {
         rawText = await generateWithOpenAI();
       } catch (openaiError) {
-        if (requestAbort.signal.aborted) throwIfAborted(requestAbort.signal);
+        if (refineSignal.aborted) throwIfAborted(refineSignal);
         if (providerMode !== 'auto' || !ai) throw openaiError;
         rawText = await generateWithGemini();
       }
@@ -1126,7 +1522,7 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       try {
         rawText = await generateWithGemini();
       } catch (geminiError) {
-        if (requestAbort.signal.aborted) throwIfAborted(requestAbort.signal);
+        if (refineSignal.aborted) throwIfAborted(refineSignal);
         if (providerMode !== 'auto' || !isOpenAIConfigured()) throw geminiError;
         rawText = await generateWithOpenAI();
       }
@@ -1141,11 +1537,16 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       godotMainScript?: string;
     };
 
+    const sanitizedRefined = sanitizeHtmlGame(parsed.htmlGame);
+    const finalRefinedHtml = bundledAssets.length
+      ? sanitizeHtmlGame(injectBundledAssetsIntoHtml(sanitizedRefined, bundledAssets))
+      : sanitizedRefined;
+
     res.json({
       title: (parsed.title || currentGame.title || 'QEngine Game').slice(0, 120),
       summary: (parsed.summary || '').slice(0, 1000),
       changeNotes: (parsed.changeNotes || 'Game updated.').slice(0, 400),
-      htmlGame: sanitizeHtmlGame(parsed.htmlGame),
+      htmlGame: finalRefinedHtml,
       godotMainScene: parsed.godotMainScene || '',
       godotMainScript: parsed.godotMainScript || '',
     });
@@ -1160,8 +1561,28 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
 });
 
 const ALLOWED_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
+const MAX_TTS_CACHE_ENTRIES = 16;
+const ttsAudioCache = new Map<string, { audioBase64: string; mimeType: string }>();
+
+function getCachedTts(key: string) {
+  const hit = ttsAudioCache.get(key);
+  if (!hit) return undefined;
+  ttsAudioCache.delete(key);
+  ttsAudioCache.set(key, hit);
+  return hit;
+}
+
+function setCachedTts(key: string, entry: { audioBase64: string; mimeType: string }) {
+  if (ttsAudioCache.has(key)) ttsAudioCache.delete(key);
+  ttsAudioCache.set(key, entry);
+  if (ttsAudioCache.size > MAX_TTS_CACHE_ENTRIES) {
+    const oldest = ttsAudioCache.keys().next().value;
+    if (oldest !== undefined) ttsAudioCache.delete(oldest);
+  }
+}
 
 app.post('/api/games/tts', rateLimit('tts', 12, 10 * 60 * 1000), async (req, res) => {
+  const requestAbort = bindResponseAbort(res);
   try {
     const body = req.body as Record<string, unknown>;
     const text = typeof body.text === 'string' ? body.text.trim() : '';
@@ -1173,46 +1594,76 @@ app.post('/api/games/tts', rateLimit('tts', 12, 10 * 60 * 1000), async (req, res
       return;
     }
 
-    const ttsAi = getTtsClient();
-    const response = await ttsAi.models.generateContent({
-      model: 'gemini-3.8-flash-lite-tts',
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              text,
-              speechMetadata: {
-                style: 'Energetic arcade game announcer, crisp and clear',
-              },
-            },
-          ],
-        },
-      ],
-      config: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName },
-          },
-        },
-      },
-    });
+    const cacheKey = `${voiceName}:${text.toLowerCase()}`;
+    const cached = getCachedTts(cacheKey);
+    if (cached) {
+      res.json({
+        mimeType: cached.mimeType,
+        audioBase64: cached.audioBase64,
+        voiceName,
+        cached: true,
+      });
+      return;
+    }
 
-    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    const ttsSignal = AbortSignal.any([requestAbort.signal, AbortSignal.timeout(30_000)]);
+    const ttsAi = getTtsClient();
+    const response = await withTransientRetry(
+      (activeSignal) =>
+        withAbortSignal(
+          ttsAi.models.generateContent({
+            model: 'gemini-3.8-flash-lite-tts',
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text,
+                    speechMetadata: {
+                      style: 'Energetic arcade game announcer, crisp and clear',
+                    },
+                  },
+                ],
+              },
+            ],
+            config: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName },
+                },
+              },
+              abortSignal: activeSignal,
+            },
+          }),
+          activeSignal
+        ),
+      { signal: ttsSignal }
+    );
+
+    if (ttsSignal.aborted || res.destroyed) return;
+    const inlineAudio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+    const base64Audio = inlineAudio?.data;
     if (!base64Audio) {
       res.status(502).json({ error: 'Audio TTS tidak dikembalikan oleh model.' });
       return;
     }
+    const audioMimeType = inlineAudio?.mimeType || 'audio/wav';
 
+    setCachedTts(cacheKey, { audioBase64: base64Audio, mimeType: audioMimeType });
     res.json({
-      mimeType: 'audio/wav',
+      mimeType: audioMimeType,
       audioBase64: base64Audio,
       voiceName,
+      cached: false,
     });
   } catch (err) {
-    const mapped = mapGeminiError(err);
-    res.status(mapped.status).json({ error: mapped.message });
+    if (!requestAbort.signal.aborted && !res.destroyed && !res.writableEnded) {
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  } finally {
+    requestAbort.dispose();
   }
 });
 

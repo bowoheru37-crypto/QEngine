@@ -178,6 +178,47 @@
         "score",
         "updatedAt"
       ]
+    },
+    "UserEngineSettings": {
+      "title": "UserEngineSettings",
+      "description": "Per-user QEngine quality preset and accessibility settings (Layer 10.2 & 10.3).",
+      "type": "object",
+      "properties": {
+        "qualityPreset": {
+          "type": "string",
+          "enum": ["low-entry-android", "mid-mobile", "desktop-ultra"]
+        },
+        "reducedMotion": {
+          "type": "boolean"
+        },
+        "colorBlindMode": {
+          "type": "string",
+          "enum": ["none", "protanopia", "deuteranopia", "tritanopia"]
+        },
+        "highContrast": {
+          "type": "boolean"
+        },
+        "targetFps": {
+          "type": "integer",
+          "enum": [30, 60]
+        },
+        "telemetryOptIn": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "qualityPreset",
+        "reducedMotion",
+        "colorBlindMode",
+        "highContrast",
+        "targetFps",
+        "telemetryOptIn",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -192,6 +233,12 @@
         "$ref": "#/entities/ScoreEntry"
       },
       "description": "Per-player high score leaderboard entries for a GameProject."
+    },
+    "/userSettings/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserEngineSettings"
+      },
+      "description": "Owner-only QEngine quality preset and accessibility settings."
     }
   }
 }

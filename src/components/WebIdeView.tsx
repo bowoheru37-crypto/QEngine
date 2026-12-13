@@ -1,0 +1,627 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Bug,
+  CheckCircle2,
+  Code2,
+  Cpu,
+  FileCode2,
+  FolderTree,
+  Layers,
+  Loader2,
+  Play,
+  RefreshCw,
+  Sliders,
+  Sparkles,
+  Terminal,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { preparePlayableHtml } from '../lib/playableHtml';
+import {
+  DEFAULT_MUNGIL_SOURCE,
+  DEFAULT_QASM_SOURCE,
+  applyWorkspaceEditToGame,
+  buildWorkspaceFiles,
+  compileAndRunMungilWasm,
+  formatMungilVersionBanner,
+  parseGodotSceneNodes,
+  runStaticDiagnostics,
+  updateGodotSceneNodeProperty,
+  type ConsoleLogEntry,
+  type UniversalGameDnaDocument,
+} from '../lib/workspaceAdapter';
+import { compileAndVerifyQasmWasm } from '../lib/qengineBinary';
+import type { GeneratedGame } from '../types/game';
+
+interface WebIdeViewProps {
+  activeGame: GeneratedGame;
+  customDna?: UniversalGameDnaDocument;
+  consoleLogs: ConsoleLogEntry[];
+  onClearLogs: () => void;
+  onAddLog: (entry: Omit<ConsoleLogEntry, 'id' | 'timestamp'>) => void;
+  onUpdateGame: (updated: GeneratedGame) => void;
+  onLoadStarter: () => Promise<void>;
+  onAiDebugFix: (instruction: string) => Promise<void>;
+  refining: boolean;
+}
+
+type IdePanel = 'editor' | 'hierarchy' | 'preview' | 'console';
+
+export const WebIdeView: React.FC<WebIdeViewProps> = ({
+  activeGame,
+  customDna,
+  consoleLogs,
+  onClearLogs,
+  onAddLog,
+  onUpdateGame,
+  onLoadStarter,
+  onAiDebugFix,
+  refining,
+}) => {
+  const [mungilSource, setMungilSource] = useState(DEFAULT_MUNGIL_SOURCE);
+  const [qasmSource, setQasmSource] = useState(DEFAULT_QASM_SOURCE);
+  const [openTabs, setOpenTabs] = useState<string[]>(['index.html', 'scenes/main.tscn', 'scripts/main.gd', 'logic.mgl', 'logic.qasm']);
+  const [activeFilePath, setActiveFilePath] = useState<string>('index.html');
+  const [mobilePanel, setMobilePanel] = useState<IdePanel>('editor');
+  const [selectedNodeId, setSelectedNodeId] = useState<string>('');
+  const [newPropKey, setNewPropKey] = useState('');
+  const [newPropVal, setNewPropVal] = useState('');
+  const [previewKey, setPreviewKey] = useState(1);
+  const [wasmOutput, setWasmOutput] = useState<{
+    ok: boolean;
+    message: string;
+    hexPreview?: string;
+    instructions?: number;
+    vmResult?: number;
+    wasmResult?: number | null;
+  } | null>(null);
+  const [debugPrompt, setDebugPrompt] = useState('');
+
+  const hasProject = Boolean(activeGame.htmlGame?.trim());
+
+  const files = useMemo(
+    () => buildWorkspaceFiles(activeGame, mungilSource, customDna, qasmSource),
+    [activeGame, mungilSource, customDna, qasmSource]
+  );
+
+  const currentFile = useMemo(
+    () => files.find((f) => f.path === activeFilePath) || files[0],
+    [files, activeFilePath]
+  );
+
+  const sceneNodes = useMemo(
+    () => parseGodotSceneNodes(activeGame.godotMainScene),
+    [activeGame.godotMainScene]
+  );
+
+  const activeNode = useMemo(
+    () => sceneNodes.find((n) => n.id === selectedNodeId) || sceneNodes[0] || null,
+    [sceneNodes, selectedNodeId]
+  );
+
+  const diagnostics = useMemo(() => runStaticDiagnostics(activeGame), [activeGame]);
+  const safeHtml = useMemo(() => preparePlayableHtml(activeGame.htmlGame), [activeGame.htmlGame]);
+
+  const openFileTab = (path: string) => {
+    setOpenTabs((prev) => (prev.includes(path) ? prev : [...prev, path].slice(-6)));
+    setActiveFilePath(path);
+    setMobilePanel('editor');
+  };
+
+  const closeFileTab = (path: string, ev: React.MouseEvent) => {
+    ev.stopPropagation();
+    setOpenTabs((prev) => {
+      const next = prev.filter((p) => p !== path);
+      if (activeFilePath === path && next.length > 0) {
+        setActiveFilePath(next[next.length - 1]);
+      }
+      return next.length ? next : ['index.html'];
+    });
+  };
+
+  const handleFileChange = (value: string) => {
+    if (!currentFile?.editable) return;
+    if (currentFile.path === 'logic.mgl') {
+      setMungilSource(value);
+      return;
+    }
+    if (currentFile.path === 'logic.qasm') {
+      setQasmSource(value);
+      return;
+    }
+    onUpdateGame(applyWorkspaceEditToGame(activeGame, currentFile.path, value));
+  };
+
+  const handleRunMungil = async () => {
+    try {
+      const res = await compileAndRunMungilWasm(mungilSource);
+      const hexPreview = Array.from(res.compiled.bytecode.slice(0, 18))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join(' ');
+      const message = `${formatMungilVersionBanner()} · VM=${res.vmResult}${res.wasmSupported ? ` · WASM=${res.wasmResult}` : ''} (${res.compiled.instructionCount} ops)`;
+      setWasmOutput({
+        ok: true,
+        message,
+        hexPreview,
+        instructions: res.compiled.instructionCount,
+        vmResult: res.vmResult,
+        wasmResult: res.wasmResult,
+      });
+      onAddLog({ level: 'info', source: 'wasm', message });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Kompilasi Mungil gagal.';
+      setWasmOutput({ ok: false, message: msg });
+      onAddLog({ level: 'error', source: 'wasm', message: msg });
+    }
+  };
+
+  const handleRunQasm = async () => {
+    try {
+      const res = await compileAndVerifyQasmWasm(qasmSource, [452310.75]);
+      const hexPreview = Array.from(res.bytecode.slice(0, 18))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join(' ');
+      const message = `QASM1 / QEBN v${res.binaryVersion} (CRC ${res.checksumHex}) · VM=${res.vmResult}${res.wasmSupported ? ` · WASM=${res.wasmResult}` : ''}`;
+      setWasmOutput({
+        ok: true,
+        message,
+        hexPreview,
+        instructions: res.instructionCount,
+        vmResult: res.vmResult,
+        wasmResult: res.wasmResult,
+      });
+      onAddLog({ level: 'info', source: 'wasm', message });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Kompilasi QASM1 gagal.';
+      setWasmOutput({ ok: false, message: msg });
+      onAddLog({ level: 'error', source: 'wasm', message: msg });
+    }
+  };
+
+  const handleUpdateNodeProp = (key: string, val: string) => {
+    if (!activeNode) return;
+    const nextScene = updateGodotSceneNodeProperty(activeGame.godotMainScene, activeNode.id, key, val);
+    onUpdateGame({ ...activeGame, godotMainScene: nextScene });
+  };
+
+  const handleAddNodeProp = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeNode || !newPropKey.trim() || !newPropVal.trim()) return;
+    handleUpdateNodeProp(newPropKey.trim(), newPropVal.trim());
+    setNewPropKey('');
+    setNewPropVal('');
+  };
+
+  const handleAiDiagnose = async () => {
+    const errors = consoleLogs.filter((l) => l.level === 'error').map((l) => l.message);
+    const warns = diagnostics.filter((d) => d.severity !== 'ok').map((d) => `${d.title}: ${d.detail}`);
+    const composed =
+      debugPrompt.trim() ||
+      [
+        'Perbaiki dan optimalkan game aktif agar bebas error di mobile & desktop.',
+        errors.length ? `Error runtime: ${errors.slice(-3).join(' | ')}` : '',
+        warns.length ? `Temuan diagnostik: ${warns.slice(0, 3).join(' | ')}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+    onAddLog({ level: 'info', source: 'ai', message: `AI Debug dikirim: ${composed.slice(0, 120)}` });
+    await onAiDebugFix(composed);
+    setPreviewKey((k) => k + 1);
+  };
+
+  if (!hasProject) {
+    return (
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-6 text-center space-y-4">
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-[#a4f36c]/15 text-emerald-700 dark:text-[#a4f36c] grid place-items-center">
+          <Code2 className="w-6 h-6" />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-lg font-bold">QEngine Web IDE Siap Digunakan</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            Belum ada proyek aktif di workspace. Buat game lewat tab Generator, buka dari Arcade, atau muat proyek starter 3D ke IDE sekarang.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void onLoadStarter()}
+          className="min-h-[44px] px-5 rounded-xl bg-[#a4f36c] text-[#09121e] text-xs font-bold inline-flex items-center gap-2 hover:opacity-90"
+        >
+          <Play className="w-4 h-4" />
+          <span>Muat Starter Game ke Workspace</span>
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 pb-8">
+      {/* Workspace Header */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#a4f36c]/20 text-emerald-700 dark:text-[#a4f36c]">
+              {activeGame.dimension || '2D'}
+            </span>
+            <h2 className="text-base font-bold truncate">{activeGame.title}</h2>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            {files.length} file proyek · {sceneNodes.length} node Godot · {formatMungilVersionBanner()}
+          </p>
+        </div>
+
+        {/* Mobile panel switcher */}
+        <div className="flex items-center gap-1 overflow-x-auto w-full lg:w-auto">
+          {(
+            [
+              ['editor', 'Editor', Code2],
+              ['hierarchy', 'Scene & Inspector', Layers],
+              ['preview', 'Preview', Play],
+              ['console', 'Console & Debug', Terminal],
+            ] as const
+          ).map(([id, label, Icon]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setMobilePanel(id)}
+              className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 ${
+                mobilePanel === id
+                  ? 'bg-[#a4f36c] text-[#09121e]'
+                  : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Main Responsive IDE Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* File Explorer */}
+        <aside className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3 space-y-2">
+          <div className="flex items-center gap-2 px-1 pb-2 border-b border-slate-200 dark:border-slate-800 text-xs font-bold">
+            <FolderTree className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" />
+            <span>File Explorer</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1">
+            {files.map((file) => (
+              <button
+                key={file.path}
+                type="button"
+                onClick={() => openFileTab(file.path)}
+                className={`min-h-[40px] px-2.5 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 text-xs transition-colors ${
+                  activeFilePath === file.path
+                    ? 'bg-[#a4f36c]/15 text-emerald-700 dark:text-[#a4f36c] font-semibold'
+                    : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <FileCode2 className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate font-mono">{file.path}</span>
+                </span>
+                <span className="text-[10px] text-slate-400 shrink-0 tabular-nums">
+                  {(file.bytes / 1024).toFixed(1)}K
+                </span>
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        {/* Multi-Tab Editor OR Scene/Inspector/Preview/Console depending on mobilePanel & desktop */}
+        <section
+          className={`lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] overflow-hidden ${
+            mobilePanel === 'editor' ? 'block' : 'hidden lg:block'
+          }`}
+        >
+          {/* Open Tabs */}
+          <div className="flex items-center gap-1 overflow-x-auto px-2 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18]">
+            {openTabs.map((tabPath) => (
+              <div
+                key={tabPath}
+                className={`min-h-[36px] rounded-md text-xs font-mono inline-flex items-center shrink-0 ${
+                  activeFilePath === tabPath
+                    ? 'bg-white dark:bg-[#0e1625] border border-slate-200 dark:border-slate-700 font-semibold'
+                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setActiveFilePath(tabPath)}
+                  className="px-2.5 py-1.5 truncate max-w-[140px] text-left"
+                >
+                  {tabPath}
+                </button>
+                {openTabs.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label={`Tutup tab ${tabPath}`}
+                    onClick={(e) => closeFileTab(tabPath, e)}
+                    className="mr-1 p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-slate-500 dark:text-slate-400">
+                {currentFile?.label} {!currentFile?.editable ? '(Read-Only Adapter)' : ''}
+              </span>
+              {currentFile?.path === 'logic.mgl' && (
+                <button
+                  type="button"
+                  onClick={() => void handleRunMungil()}
+                  className="min-h-[36px] px-3 rounded-lg bg-[#a4f36c] text-[#09121e] font-bold inline-flex items-center gap-1.5"
+                >
+                  <Cpu className="w-3.5 h-3.5" />
+                  <span>Compile MGB1 + WASM</span>
+                </button>
+              )}
+              {currentFile?.path === 'logic.qasm' && (
+                <button
+                  type="button"
+                  onClick={() => void handleRunQasm()}
+                  className="min-h-[36px] px-3 rounded-lg bg-[#a4f36c] text-[#09121e] font-bold inline-flex items-center gap-1.5"
+                >
+                  <Cpu className="w-3.5 h-3.5" />
+                  <span>Compile QEBN + WASM</span>
+                </button>
+              )}
+            </div>
+
+            <textarea
+              aria-label={`Editor kode ${currentFile?.path || 'file'}`}
+              value={currentFile?.content || ''}
+              readOnly={!currentFile?.editable}
+              onChange={(e) => handleFileChange(e.target.value)}
+              rows={15}
+              spellCheck={false}
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-3 font-mono text-xs leading-relaxed focus:outline-none focus:border-[#a4f36c]"
+            />
+
+            {(currentFile?.path === 'logic.mgl' || currentFile?.path === 'logic.qasm') && wasmOutput && (
+              <div
+                className={`rounded-xl border p-3 text-xs space-y-1 ${
+                  wasmOutput.ok
+                    ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-[#a4f36c]'
+                    : 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                <div className="font-bold">{wasmOutput.message}</div>
+                {wasmOutput.hexPreview && (
+                  <div className="font-mono text-[11px] opacity-80">Binary Hex: {wasmOutput.hexPreview}</div>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Right Column: Scene Hierarchy + Inspector + Live Preview */}
+        <div
+          className={`lg:col-span-4 space-y-4 ${
+            mobilePanel === 'hierarchy' || mobilePanel === 'preview' ? 'block' : 'hidden lg:block'
+          }`}
+        >
+          {/* Scene Hierarchy & Inspector */}
+          <div
+            className={`rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3 space-y-3 ${
+              mobilePanel === 'hierarchy' ? 'block' : 'hidden lg:block'
+            }`}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+              <span className="text-xs font-bold inline-flex items-center gap-1.5">
+                <Layers className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" />
+                <span>Scene Hierarchy (.tscn)</span>
+              </span>
+              <span className="text-[11px] text-slate-400">{sceneNodes.length} nodes</span>
+            </div>
+
+            {sceneNodes.length === 0 ? (
+              <p className="text-xs text-slate-500 py-3">
+                Tidak ada node scene Godot pada mode browser-only.
+              </p>
+            ) : (
+              <div className="space-y-1 max-h-40 overflow-y-auto">
+                {sceneNodes.map((node) => (
+                  <button
+                    key={node.id}
+                    type="button"
+                    onClick={() => setSelectedNodeId(node.id)}
+                    className={`w-full min-h-[36px] px-2.5 rounded-lg text-left text-xs flex items-center justify-between gap-2 ${
+                      activeNode?.id === node.id
+                        ? 'bg-[#a4f36c]/15 text-emerald-700 dark:text-[#a4f36c] font-semibold'
+                        : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span className="truncate font-mono">
+                      {node.parent === '(root)' ? '' : '↳ '}
+                      {node.name}
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                      {node.type}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Node Inspector */}
+            {activeNode && (
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold">
+                  <Sliders className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Inspector: {activeNode.name}</span>
+                </div>
+                <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                  {Object.entries(activeNode.properties).map(([k, v]) => (
+                    <div key={k} className="flex items-center gap-2 text-xs">
+                      <span className="w-24 truncate font-mono text-slate-500">{k}</span>
+                      <input
+                        aria-label={`Properti ${k}`}
+                        value={v}
+                        onChange={(e) => handleUpdateNodeProp(k, e.target.value)}
+                        className="flex-1 min-h-[34px] rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-2 font-mono text-xs"
+                      />
+                    </div>
+                  ))}
+                </div>
+                <form onSubmit={handleAddNodeProp} className="flex items-center gap-1.5 pt-1">
+                  <input
+                    value={newPropKey}
+                    onChange={(e) => setNewPropKey(e.target.value)}
+                    placeholder="properti"
+                    className="w-24 min-h-[36px] rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-2 font-mono text-xs"
+                  />
+                  <input
+                    value={newPropVal}
+                    onChange={(e) => setNewPropVal(e.target.value)}
+                    placeholder="nilai"
+                    className="flex-1 min-h-[36px] rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-2 font-mono text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="min-h-[36px] px-2.5 rounded-md bg-slate-200 dark:bg-slate-800 text-xs font-bold"
+                  >
+                    + Set
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
+
+          {/* Embedded Preview */}
+          <div
+            className={`rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3 space-y-2 ${
+              mobilePanel === 'preview' ? 'block' : 'hidden lg:block'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold">Live HTML5 Preview</span>
+              <button
+                type="button"
+                onClick={() => setPreviewKey((k) => k + 1)}
+                className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Reload</span>
+              </button>
+            </div>
+            <div className="h-64 rounded-xl overflow-hidden bg-[#070b14] border border-slate-800">
+              <iframe
+                key={previewKey}
+                title={`IDE Preview ${activeGame.title}`}
+                srcDoc={safeHtml}
+                sandbox="allow-scripts"
+                className="w-full h-full border-0 block"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom: Console, Diagnostics & AI-Assisted Debugging */}
+      <div
+        className={`grid grid-cols-1 lg:grid-cols-12 gap-4 ${
+          mobilePanel === 'console' ? 'grid' : 'hidden lg:grid'
+        }`}
+      >
+        {/* Runtime Console */}
+        <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold inline-flex items-center gap-1.5">
+              <Terminal className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" />
+              <span>Runtime Console ({consoleLogs.length})</span>
+            </span>
+            <button
+              type="button"
+              onClick={onClearLogs}
+              className="min-h-[34px] px-2 rounded-lg text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Bersihkan</span>
+            </button>
+          </div>
+          <div className="h-36 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-2.5 space-y-1 font-mono text-[11px]">
+            {consoleLogs.length === 0 ? (
+              <div className="text-slate-400 py-4 text-center">Belum ada log runtime atau compile.</div>
+            ) : (
+              consoleLogs.map((entry) => (
+                <div
+                  key={entry.id}
+                  className={
+                    entry.level === 'error'
+                      ? 'text-rose-500'
+                      : entry.level === 'warn'
+                      ? 'text-amber-500'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }
+                >
+                  [{entry.timestamp}] [{entry.source}] {entry.message}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Diagnostics */}
+        <div className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5 space-y-2.5">
+          <div className="text-xs font-bold inline-flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" />
+            <span>Diagnostics Proyek</span>
+          </div>
+          <div className="space-y-1.5 max-h-36 overflow-y-auto">
+            {diagnostics.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-lg border border-slate-200 dark:border-slate-800 px-2.5 py-2 text-xs flex items-start gap-2"
+              >
+                {item.severity === 'ok' ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                ) : item.severity === 'error' ? (
+                  <Bug className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                )}
+                <div className="min-w-0">
+                  <div className="font-semibold">{item.title}</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">{item.detail}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Module C: AI-Assisted Debugging */}
+        <div className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5 space-y-2.5">
+          <div className="text-xs font-bold inline-flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" />
+            <span>AI-Assisted Debugging</span>
+          </div>
+          <textarea
+            rows={3}
+            value={debugPrompt}
+            onChange={(e) => setDebugPrompt(e.target.value)}
+            placeholder="Jelaskan bug atau biarkan kosong untuk auto-diagnosa log & diagnostik..."
+            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] p-2.5 text-xs focus:outline-none focus:border-[#a4f36c]"
+          />
+          <button
+            type="button"
+            disabled={refining}
+            onClick={() => void handleAiDiagnose()}
+            className="w-full min-h-[44px] rounded-xl bg-[#a4f36c] text-[#09121e] text-xs font-bold inline-flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50"
+          >
+            {refining ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bug className="w-4 h-4" />}
+            <span>{refining ? 'Memperbaiki...' : 'Diagnosa & Perbaiki AI'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default WebIdeView;

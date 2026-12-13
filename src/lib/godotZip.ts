@@ -79,6 +79,12 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
     zip.file('shaders/mobile_fx.gdshader', game.godotShader);
   }
   zip.file('export_presets.cfg', game.godotExportPreset);
+  const bundledAssets = game.bundledAssets || [];
+  for (const asset of bundledAssets) {
+    if (!asset.godotPath || asset.godotPath.includes('..') || !asset.dataUrl.includes(',')) continue;
+    const base64 = asset.dataUrl.slice(asset.dataUrl.indexOf(',') + 1);
+    zip.file(asset.godotPath, base64, { base64: true });
+  }
   for (const file of sourceFiles) {
     zip.file(file.path, file.content);
   }
@@ -89,6 +95,14 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
       sourceRoot: 'engine/godot/',
       bundledSourceFiles: true,
       modules: sourceFiles.map(({ path, size }) => ({ path, size })),
+      bundledAssets: bundledAssets.map((a) => ({
+        id: a.id,
+        name: a.name,
+        role: a.role,
+        format: a.format,
+        godotPath: a.godotPath,
+        bytes: a.byteLength,
+      })),
     }, null, 2)
   );
   zip.file(
@@ -100,6 +114,9 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
       '',
       `Complete engine/godot/ source files included: ${sourceFiles.length}`,
       ...[...new Set(game.godotModules)].map((m) => `- ${m}`),
+      ...(bundledAssets.length
+        ? ['', `Bundled game assets included: ${bundledAssets.length}`, ...bundledAssets.map((a) => `- res://${a.godotPath} (${a.summary})`)]
+        : []),
       '',
       'The engine-modules/manifest.json lists the complete source files included in this archive.',
       'Original source-file copyright and license headers are preserved in the bundled files.',

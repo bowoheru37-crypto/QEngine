@@ -159,3 +159,33 @@ export const GAME_REFINE_SCHEMA = {
   },
   required: ['title', 'summary', 'changeNotes', 'htmlGame', 'godotMainScene', 'godotMainScript'],
 };
+
+export const AI_ASSIST_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    recommendedDimension: {
+      type: Type.STRING,
+      description: 'Recommended dimension: "2D" or "3D".',
+    },
+    prototypeHook: {
+      type: Type.STRING,
+      description: 'Concise 2-sentence playable gameplay prototype core loop & feel summary.',
+    },
+    sceneNodes: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description: 'Recommended Godot 4 / QEngine scene hierarchy nodes (e.g. Node3D/Main -> Camera3D, DirectionalLight3D, CanvasLayer/HUD).',
+    },
+    assetMetadata: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description: 'Procedural meshes, materials, mobile shaders, and Web Audio SFX metadata items.',
+    },
+    engineeringBrief: {
+      type: Type.STRING,
+      description: 'Ready-to-use concise prompt snippet combining controls, core loop, and mobile optimizations.',
+    },
+  },
+  required: ['recommendedDimension', 'prototypeHook', 'sceneNodes', 'assetMetadata', 'engineeringBrief'],
+};
+

@@ -113,3 +113,41 @@ test('every Godot module entry must be a bounded engine path without traversal',
     Array.from({ length: 17 }, (_, index) => validModules[index % validModules.length])
   )));
 });
+
+test('userSettings allows owner read/write and blocks cross-user access or invalid enums', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice', { email_verified: true }).firestore();
+  const bobDb = testEnv.authenticatedContext('bob', { email_verified: true }).firestore();
+
+  const aliceSettingsRef = doc(aliceDb, 'userSettings', 'alice');
+  await assertSucceeds(setDoc(aliceSettingsRef, {
+    qualityPreset: 'low-entry-android',
+    reducedMotion: false,
+    colorBlindMode: 'none',
+    highContrast: false,
+    targetFps: 60,
+    telemetryOptIn: true,
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(getDoc(aliceSettingsRef));
+  await assertFails(getDoc(doc(bobDb, 'userSettings', 'alice')));
+  await assertFails(setDoc(doc(bobDb, 'userSettings', 'alice'), {
+    qualityPreset: 'desktop-ultra',
+    reducedMotion: true,
+    colorBlindMode: 'none',
+    highContrast: false,
+    targetFps: 60,
+    telemetryOptIn: false,
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'userSettings', 'alice'), {
+    qualityPreset: 'invalid-preset',
+    reducedMotion: false,
+    colorBlindMode: 'none',
+    highContrast: false,
+    targetFps: 60,
+    telemetryOptIn: true,
+    updatedAt: serverTimestamp(),
+  }));
+});

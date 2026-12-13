@@ -246,9 +246,41 @@ function extractSymbolsFromFile(relPath: string): string[] {
   }
 }
 
+const MAX_QUERY_EMBEDDING_CACHE = 64;
 let cachedStats: GodotEcosystemStats | null = null;
 let cachedEmbeddings: Map<string, number[]> | null = null;
+let inFlightDocEmbeddings: Promise<Map<string, number[]> | null> | null = null;
+const cachedQueryEmbeddings = new Map<string, number[]>();
 let embeddingCooldownUntil = 0;
+
+function getCachedQueryEmbedding(key: string): number[] | undefined {
+  const hit = cachedQueryEmbeddings.get(key);
+  if (!hit) return undefined;
+  cachedQueryEmbeddings.delete(key);
+  cachedQueryEmbeddings.set(key, hit);
+  return hit;
+}
+
+function setCachedQueryEmbedding(key: string, vec: number[]): void {
+  if (cachedQueryEmbeddings.has(key)) cachedQueryEmbeddings.delete(key);
+  cachedQueryEmbeddings.set(key, vec);
+  if (cachedQueryEmbeddings.size > MAX_QUERY_EMBEDDING_CACHE) {
+    const oldest = cachedQueryEmbeddings.keys().next().value;
+    if (oldest !== undefined) cachedQueryEmbeddings.delete(oldest);
+  }
+}
+
+export function getGodotEmbeddingDiagnostics(): {
+  docVectorsCached: number;
+  queryVectorsCached: number;
+  cooldownActive: boolean;
+} {
+  return {
+    docVectorsCached: cachedEmbeddings?.size ?? 0,
+    queryVectorsCached: cachedQueryEmbeddings.size,
+    cooldownActive: Date.now() < embeddingCooldownUntil,
+  };
+}
 
 function walkCounts(dir: string, acc: { total: number; h: number; cpp: number; glsl: number; svg: number }) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -391,37 +423,55 @@ export async function matchGodotSubsystems(
   if (ai && process.env.GEMINI_API_KEY && Date.now() >= embeddingCooldownUntil) {
     try {
       if (!cachedEmbeddings) {
-        const docs = stats.subsystems.map(
-          (s) => `${s.name} (${s.category}): ${s.summary} APIs: ${s.godotApiHints.join('; ')}`
-        );
-        const res = await withAbortSignal(ai.models.embedContent({
-          model: 'gemini-embedding-2',
-          contents: docs,
-          config: { abortSignal: signal },
-        }), signal);
-        const map = new Map<string, number[]>();
-        res.embeddings?.forEach((emb, idx) => {
-          if (emb.values && stats.subsystems[idx]) {
-            map.set(stats.subsystems[idx].id, emb.values);
-          }
-        });
-        if (map.size === stats.subsystems.length) {
-          cachedEmbeddings = map;
+        if (!inFlightDocEmbeddings) {
+          inFlightDocEmbeddings = (async () => {
+            try {
+              const docs = stats.subsystems.map(
+                (s) => `${s.name} (${s.category}): ${s.summary} APIs: ${s.godotApiHints.join('; ')}`
+              );
+              const res = await ai.models.embedContent({
+                model: 'gemini-embedding-2',
+                contents: docs,
+              });
+              const map = new Map<string, number[]>();
+              res.embeddings?.forEach((emb, idx) => {
+                if (emb.values && stats.subsystems[idx]) {
+                  map.set(stats.subsystems[idx].id, emb.values);
+                }
+              });
+              if (map.size === stats.subsystems.length) {
+                cachedEmbeddings = map;
+                return map;
+              }
+              return null;
+            } finally {
+              inFlightDocEmbeddings = null;
+            }
+          })();
         }
+        await withAbortSignal(inFlightDocEmbeddings, signal);
       }
 
       if (cachedEmbeddings && cachedEmbeddings.size > 0) {
-        const qRes = await withAbortSignal(ai.models.embedContent({
-          model: 'gemini-embedding-2',
-          contents: prompt,
-          config: { abortSignal: signal },
-        }), signal);
-        const qVec = qRes.embeddings?.[0]?.values;
+        const cacheKey = prompt.trim().toLowerCase().slice(0, 512);
+        let qVec = getCachedQueryEmbedding(cacheKey);
+        if (!qVec) {
+          const qRes = await withAbortSignal(ai.models.embedContent({
+            model: 'gemini-embedding-2',
+            contents: prompt,
+            config: { abortSignal: signal },
+          }), signal);
+          const fetchedVec = qRes.embeddings?.[0]?.values;
+          if (fetchedVec) {
+            setCachedQueryEmbedding(cacheKey, fetchedVec);
+            qVec = fetchedVec;
+          }
+        }
         if (qVec) {
           const ranked = [...stats.subsystems]
             .map((sub) => ({
               sub,
-              score: cosineSimilarity(qVec, cachedEmbeddings!.get(sub.id) || []),
+              score: cosineSimilarity(qVec!, cachedEmbeddings!.get(sub.id) || []),
             }))
             .sort((a, b) => b.score - a.score)
             .slice(0, topK)

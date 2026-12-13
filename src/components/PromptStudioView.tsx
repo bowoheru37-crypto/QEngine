@@ -1,9 +1,36 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, Download, Play, RotateCcw } from 'lucide-react';
+import { Check, Copy, Download, Loader2, Paperclip, Play, RotateCcw, Sparkles, X } from 'lucide-react';
 import { PROMPT_CAPABILITIES } from '../data/promptCapabilities';
+import { ACCEPTED_ASSET_ACCEPT_ATTR } from '../lib/gameAssets';
+
+import type { QualityPresetId } from '../lib/engineArchitecture';
+import type { BundledGameAsset } from '../types/game';
 
 interface PromptStudioViewProps {
-  onSendToGenerator: (promptText: string) => void;
+  onSendToGenerator: (
+    promptText: string,
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] }
+  ) => void;
+  qualityPreset?: QualityPresetId;
+  attachedAssets?: BundledGameAsset[];
+  onAddAssetFiles?: (files: FileList | null) => Promise<void> | void;
+  onRemoveAsset?: (id: string) => void;
+  onUpdateAsset?: (id: string, patch: Partial<BundledGameAsset>) => void;
+}
+
+interface AiAssistSuggestion {
+  mode: string;
+  concept: {
+    intent: string;
+    qualityScore: number;
+  };
+  suggestion: {
+    recommendedDimension: string;
+    prototypeHook: string;
+    sceneNodes: string[];
+    assetMetadata: string[];
+    engineeringBrief: string;
+  };
 }
 
 const DEVICES = [
@@ -45,7 +72,14 @@ const DEFAULT_FORM = {
   capabilities: PROMPT_CAPABILITIES.filter((capability) => capability.defaultSelected).map((capability) => capability.id),
 };
 
-export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGenerator }) => {
+export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
+  onSendToGenerator,
+  qualityPreset = 'low-entry-android',
+  attachedAssets = [],
+  onAddAssetFiles,
+  onRemoveAsset,
+  onUpdateAsset,
+}) => {
   const [form, setForm] = useState(() => {
     try {
       const saved = localStorage.getItem('qengine-prompt-studio-v2');
@@ -79,6 +113,10 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
     return DEFAULT_FORM;
   });
   const [toast, setToast] = useState('');
+  const [useSearchGrounding, setUseSearchGrounding] = useState(false);
+  const [assistLoading, setAssistLoading] = useState(false);
+  const [assistResult, setAssistResult] = useState<AiAssistSuggestion | null>(null);
+  const [assistError, setAssistError] = useState('');
 
   useEffect(() => {
     try {
@@ -91,6 +129,59 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(''), 2500);
+  };
+
+  const handleAiAssist = async () => {
+    if (assistLoading) return;
+    setAssistLoading(true);
+    setAssistError('');
+    try {
+      const compactPrompt = [
+        form.project,
+        form.goal,
+        form.features.split('\n').map((s: string) => s.trim()).filter(Boolean).slice(0, 4).join('; '),
+      ]
+        .filter(Boolean)
+        .join(' — ')
+        .slice(0, 3500);
+      const res = await fetch('/api/ai/assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: compactPrompt,
+          includeGodot: form.stack.startsWith('Godot 4 Web'),
+          qualityPreset,
+          assets: attachedAssets,
+        }),
+      });
+      const data = (await res.json()) as AiAssistSuggestion & { error?: string };
+      if (!res.ok || !data.suggestion) {
+        setAssistError(data.error || 'Asisten AI belum dapat merespons.');
+        return;
+      }
+      setAssistResult(data);
+    } catch {
+      setAssistError('Koneksi ke Asisten AI gagal. Coba lagi.');
+    } finally {
+      setAssistLoading(false);
+    }
+  };
+
+  const applyAssistToBrief = () => {
+    if (!assistResult) return;
+    const { suggestion } = assistResult;
+    const existing = form.features.split('\n').map((s: string) => s.trim()).filter(Boolean);
+    const additions = [
+      `Scene hierarchy: ${suggestion.sceneNodes.slice(0, 4).join(' -> ')}`,
+      `Aset prosedural: ${suggestion.assetMetadata.slice(0, 3).join(', ')}`,
+    ];
+    const merged = Array.from(new Set([...existing, ...additions])).join('\n');
+    setForm((prev: typeof DEFAULT_FORM) => ({
+      ...prev,
+      goal: suggestion.prototypeHook || prev.goal,
+      features: merged,
+    }));
+    showToast('Saran Scene & Asset diterapkan ke Brief.');
   };
 
   const toggleItem = (field: 'devices' | 'quality' | 'capabilities', val: string) => {
@@ -114,6 +205,23 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
     const capabilityBrief = selectedCapabilities.length
       ? selectedCapabilities.map((capability) => `- ${capability.label} [${capability.status}]\n  - Fungsi: ${capability.summary}\n  - Bukti repository: ${capability.evidence.join(', ')}\n  - Aktivasi/batas: ${capability.activation}`).join('\n')
       : '- Tidak ada modul opsional dipilih; gunakan alur browser dasar dan jangan mengaktifkan integrasi tambahan.';
+
+    const attachedAssetsBrief = attachedAssets.length
+      ? attachedAssets
+          .map((asset) => {
+            const extras = [
+              asset.width && asset.height ? `${asset.width}x${asset.height}px` : '',
+              asset.role === 'spritesheet' ? `grid=${asset.cols || 4}x${asset.rows || 1}` : '',
+              asset.atlasFrames?.length ? `frames=${asset.atlasFrames.length}` : '',
+              asset.modelInfo ? `meshes=${asset.modelInfo.meshCount}, anims=${asset.modelInfo.animationCount}` : '',
+              asset.midiInfo ? `bpm=${asset.midiInfo.bpm}, notes=${asset.midiInfo.noteCount}` : '',
+            ]
+              .filter(Boolean)
+              .join(', ');
+            return `- ${asset.name} [id=${asset.id} · role=${asset.role} · format=${asset.format} · res://${asset.godotPath}]${extras ? ` (${extras})` : ''}`;
+          })
+          .join('\n')
+      : '- Belum ada file aset dilampirkan; gunakan rendering prosedural Canvas/WebGL dan Web Audio synth.';
 
     return `# ${form.project || 'QEngine Browser Game'} — Browser Game Engineering Brief
 
@@ -152,6 +260,10 @@ ${bullets(features)}
 - Arah visual dan interaksi: ${form.design}
 - Batasan: ${form.constraints || 'Tidak ada batasan tambahan yang dinyatakan.'}
 
+## 3.1 Attached Game Assets & Runtime Contract
+${attachedAssetsBrief}
+- Gunakan \`window.QEngineAssets\` (\`drawSprite\`, \`getImage\`, \`playAudio\`, \`playMidi\`) dalam HTML5 Canvas/WebGL dan path \`res://assets/...\` pada proyek Godot 4 jika aset di atas terlampir.
+
 ## 4. Quality Attributes
 ${bullets(form.quality)}
 - Performance: tetapkan target frame time, ukuran bundle/aset, penggunaan memori, dan strategi fallback berdasarkan perangkat target.
@@ -184,7 +296,7 @@ ${form.detail}
 
 ## 7. Final Report
 Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptance criteria, perintah dan hasil tes, risiko tersisa, deployment status, serta next steps. Jangan menyatakan selesai bila gate penting belum terpenuhi.`;
-  }, [form]);
+  }, [form, attachedAssets]);
 
   const wordCount = generatedPrompt.trim().split(/\s+/).length;
 
@@ -357,6 +469,119 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
           </div>
         </div>
 
+        {/* Multi-Format Game Assets Section */}
+        <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label className="block text-xs font-semibold">Aset Game Terlampir ({attachedAssets.length}/8)</label>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Sprite, Spritesheet, Atlas (.json/.atlas/.tpsheet), 3D (.glb/.gltf/.fbx), Audio (.ogg/.webm/.mp3/.aac/.wav) &amp; MIDI (.mid/.midi).
+              </p>
+            </div>
+            {onAddAssetFiles && (
+              <label className="min-h-[40px] px-3 rounded-lg bg-[#a4f36c] text-[#09121e] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                <Paperclip className="w-3.5 h-3.5" />
+                <span>Tambah Aset</span>
+                <input
+                  type="file"
+                  multiple
+                  aria-label="Tambah aset game di Prompt Studio"
+                  accept={ACCEPTED_ASSET_ACCEPT_ATTR}
+                  onChange={(e) => {
+                    void onAddAssetFiles(e.target.files);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
+            )}
+          </div>
+
+          {attachedAssets.length > 0 && (
+            <div className="space-y-2">
+              {attachedAssets.map((asset) => {
+                const isRasterOrVector = asset.format === 'png' || asset.format === 'webp' || asset.format === 'svg';
+                return (
+                  <div
+                    key={asset.id}
+                    className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-2.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold truncate">{asset.name}</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {asset.summary} · res://{asset.godotPath}
+                        </div>
+                      </div>
+                      {onRemoveAsset && (
+                        <button
+                          type="button"
+                          onClick={() => onRemoveAsset(asset.id)}
+                          aria-label={`Hapus ${asset.name}`}
+                          className="min-h-[34px] min-w-[34px] grid place-items-center rounded-lg text-slate-400 hover:text-rose-500 shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    {isRasterOrVector && onUpdateAsset && (
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateAsset(asset.id, {
+                              role: asset.role === 'spritesheet' ? 'sprite' : 'spritesheet',
+                              cols: asset.cols || 4,
+                              rows: asset.rows || 1,
+                            })
+                          }
+                          className="min-h-[32px] px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] font-semibold"
+                        >
+                          Mode: {asset.role === 'spritesheet' ? 'Spritesheet' : 'Sprite Tunggal'}
+                        </button>
+                        {asset.role === 'spritesheet' && (
+                          <div className="flex items-center gap-1.5">
+                            <label className="inline-flex items-center gap-1">
+                              <span className="text-slate-500">Cols</span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={32}
+                                value={asset.cols || 4}
+                                onChange={(e) =>
+                                  onUpdateAsset(asset.id, {
+                                    cols: Math.max(1, Math.min(32, Number(e.target.value) || 1)),
+                                  })
+                                }
+                                className="w-12 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] px-1.5 py-1 text-center font-mono"
+                              />
+                            </label>
+                            <label className="inline-flex items-center gap-1">
+                              <span className="text-slate-500">Rows</span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={32}
+                                value={asset.rows || 1}
+                                onChange={(e) =>
+                                  onUpdateAsset(asset.id, {
+                                    rows: Math.max(1, Math.min(32, Number(e.target.value) || 1)),
+                                  })
+                                }
+                                className="w-12 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] px-1.5 py-1 text-center font-mono"
+                              />
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         <div>
           <label className="block text-xs font-semibold mb-1.5">Fokus Kualitas</label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -409,9 +634,72 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
           </button>
         </div>
 
+        {/* Module C: Gemini AI Development Assistant (Prompt-to-Scene & Asset Metadata) */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-[#a4f36c]" />
+              <span>Asisten AI Gemini</span>
+            </span>
+            <button
+              type="button"
+              disabled={assistLoading}
+              onClick={() => void handleAiAssist()}
+              className="min-h-[34px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] text-[11px] font-bold inline-flex items-center gap-1.5 hover:border-[#a4f36c] disabled:opacity-50"
+            >
+              {assistLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+              <span>{assistLoading ? 'Menganalisis...' : 'Rancang Scene & Aset'}</span>
+            </button>
+          </div>
+          {assistError && <p className="text-[11px] text-rose-500">{assistError}</p>}
+          {assistResult && (
+            <div className="space-y-2 text-[11px]">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                <span>Mode: <span className="font-mono">{assistResult.mode}</span></span>
+                <span className="font-bold text-emerald-600 dark:text-[#a4f36c]">
+                  Skor Konsep {assistResult.concept.qualityScore}% ({assistResult.suggestion.recommendedDimension})
+                </span>
+              </div>
+              <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
+                {assistResult.suggestion.prototypeHook}
+              </p>
+              <div className="space-y-1">
+                <div className="font-semibold text-slate-500">Node Scene:</div>
+                <div className="font-mono text-[10px] text-sky-600 dark:text-sky-300">
+                  {assistResult.suggestion.sceneNodes.join(' → ')}
+                </div>
+              </div>
+              <div className="space-y-1">
+                <div className="font-semibold text-slate-500">Metadata Aset:</div>
+                <div className="text-[10px] text-slate-600 dark:text-slate-300">
+                  {assistResult.suggestion.assetMetadata.join(' · ')}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={applyAssistToBrief}
+                className="min-h-[34px] px-3 rounded-lg bg-[#a4f36c]/20 text-emerald-800 dark:text-[#a4f36c] font-bold inline-flex items-center gap-1"
+              >
+                <Check className="w-3 h-3" />
+                <span>Terapkan ke Fitur Inti</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={useSearchGrounding}
+            onChange={(e) => setUseSearchGrounding(e.target.checked)}
+            className="accent-[#a4f36c]"
+          />
+          <span>Aktifkan Google Search Grounding saat generate (opsional)</span>
+        </label>
+
         <button
           type="button"
-          onClick={() => onSendToGenerator(generatedPrompt)}
+          onClick={() => onSendToGenerator(generatedPrompt, { useSearchGrounding, assets: attachedAssets })}
           className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#a4f36c] text-[#09121e] px-4 py-2.5 text-sm font-bold hover:opacity-90 transition-opacity"
         >
           <Play className="w-4 h-4" />

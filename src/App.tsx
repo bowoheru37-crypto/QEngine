@@ -7,19 +7,33 @@ import {
   Loader2,
   Menu,
   MoreVertical,
+  Paperclip,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import { PROMPT_PRESETS } from './data/promptPresets';
 import { preparePlayableHtml } from './lib/playableHtml';
 import type {
   AgentProgressStep,
+  BundledGameAsset,
   CloudGameDoc,
   GeneratedGame,
   GodotEcosystemStats,
 } from './types/game';
+import type { ConsoleLogEntry, UniversalGameDnaDocument } from './lib/workspaceAdapter';
+import type { UserEngineSettings } from './lib/engineArchitecture';
 
 type ScreenView = 'home' | 'generating' | 'workspace';
-type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot';
+type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot' | 'ide' | 'assets' | 'workflow' | 'quality' | 'engine';
+
+const DEFAULT_ENGINE_SETTINGS_LOCAL: UserEngineSettings = {
+  qualityPreset: 'low-entry-android',
+  reducedMotion: false,
+  colorBlindMode: 'none',
+  highContrast: false,
+  targetFps: 60,
+  telemetryOptIn: true,
+};
 
 const StudioDrawer = React.lazy(() => import('./components/StudioDrawer').then((module) => ({ default: module.StudioDrawer })));
 const ProofGallery = React.lazy(() => import('./components/ProofGallery').then((module) => ({ default: module.ProofGallery })));
@@ -27,6 +41,11 @@ const ProofGallery = React.lazy(() => import('./components/ProofGallery').then((
 const PromptStudioView = React.lazy(() => import('./components/PromptStudioView').then((module) => ({ default: module.PromptStudioView })));
 const ArcadeView = React.lazy(() => import('./components/ArcadeView').then((module) => ({ default: module.ArcadeView })));
 const GodotExplorerView = React.lazy(() => import('./components/GodotExplorerView').then((module) => ({ default: module.GodotExplorerView })));
+const WebIdeView = React.lazy(() => import('./components/WebIdeView').then((module) => ({ default: module.WebIdeView })));
+const AssetStudioView = React.lazy(() => import('./components/AssetStudioView').then((module) => ({ default: module.AssetStudioView })));
+const WorkflowEditorView = React.lazy(() => import('./components/WorkflowEditorView').then((module) => ({ default: module.WorkflowEditorView })));
+const QualityCenterView = React.lazy(() => import('./components/QualityCenterView').then((module) => ({ default: module.QualityCenterView })));
+const EngineArchitectureView = React.lazy(() => import('./components/EngineArchitectureView').then((module) => ({ default: module.EngineArchitectureView })));
 
 export function App() {
   const [dark, setDark] = useState(true);
@@ -37,9 +56,10 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [proofOpen, setProofOpen] = useState(false);
 
-  // Screen 1: Single Prompt
+  // Screen 1: Single Prompt + Multi-Format Attached Game Assets
   const [prompt, setPrompt] = useState('');
   const [submittedPrompt, setSubmittedPrompt] = useState('');
+  const [attachedAssets, setAttachedAssets] = useState<BundledGameAsset[]>([]);
 
   // Screen 2: Minimal Loading Progress
   const [agentSteps, setAgentSteps] = useState<AgentProgressStep[]>([]);
@@ -66,15 +86,25 @@ export function App() {
   const [refineText, setRefineText] = useState('');
   const [refining, setRefining] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [consoleLogs, setConsoleLogs] = useState<ConsoleLogEntry[]>([]);
+  const [customDna, setCustomDna] = useState<UniversalGameDnaDocument | undefined>(undefined);
+  const lastScoreSyncRef = useRef<{ gameId: string; score: number; at: number }>({
+    gameId: '',
+    score: -1,
+    at: 0,
+  });
 
   // Optional audio announcer inside More drawer
   const [ttsLoading, setTtsLoading] = useState(false);
   const [ttsAudioUrl, setTtsAudioUrl] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsCacheRef = useRef<Map<string, string>>(new Map());
 
-  // Background Auth & Saved Games (inside drawer only)
+  // Background Auth & Saved Games (lazy-loaded after idle or when drawer/cloud tabs open)
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const authBootedRef = useRef(false);
+  const authUnsubscribeRef = useRef<(() => void) | null>(null);
   const [myGames, setMyGames] = useState<CloudGameDoc[]>([]);
   const [publicGames, setPublicGames] = useState<CloudGameDoc[]>([]);
   const [savingCloud, setSavingCloud] = useState(false);
@@ -88,9 +118,112 @@ export function App() {
     }
   });
 
+  const [engineSettings, setEngineSettings] = useState<UserEngineSettings>(() => {
+    try {
+      const raw = localStorage.getItem('qengine-engine-settings');
+      if (!raw) return DEFAULT_ENGINE_SETTINGS_LOCAL;
+      const parsed = JSON.parse(raw) as Partial<UserEngineSettings>;
+      return {
+        ...DEFAULT_ENGINE_SETTINGS_LOCAL,
+        ...parsed,
+      };
+    } catch {
+      return DEFAULT_ENGINE_SETTINGS_LOCAL;
+    }
+  });
+
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const notify = useCallback((type: 'ok' | 'err', text: string) => {
     setStatusMsg({ type, text });
+  }, []);
+
+  const handleAttachAssetFiles = useCallback(async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    try {
+      const { MAX_ATTACHED_ASSETS, parseBrowserAssetFile } = await import('./lib/gameAssets');
+      const incoming = Array.from(fileList);
+      const parsedBatch: BundledGameAsset[] = [];
+      const errors: string[] = [];
+
+      for (let i = 0; i < incoming.length; i += 1) {
+        try {
+          const parsed = await parseBrowserAssetFile(incoming[i], attachedAssets.length + parsedBatch.length);
+          parsedBatch.push(parsed);
+        } catch (err) {
+          errors.push(err instanceof Error ? err.message : `Gagal membaca ${incoming[i].name}`);
+        }
+      }
+
+      if (parsedBatch.length > 0) {
+        setAttachedAssets((prev) => {
+          const merged = [...prev];
+          for (const item of parsedBatch) {
+            if (merged.length >= MAX_ATTACHED_ASSETS) break;
+            const existingIdx = merged.findIndex((x) => x.name === item.name);
+            if (existingIdx >= 0) merged[existingIdx] = item;
+            else merged.push(item);
+          }
+          return merged.slice(0, MAX_ATTACHED_ASSETS);
+        });
+        notify('ok', `${parsedBatch.length} aset siap dipakai generator.`);
+      }
+      if (errors.length > 0) {
+        notify('err', errors[0]);
+      }
+    } catch (err) {
+      notify('err', err instanceof Error ? err.message : 'Gagal memuat parser aset.');
+    }
+  }, [attachedAssets.length, notify]);
+
+  const handleAppendSampleAsset = useCallback((asset: BundledGameAsset) => {
+    setAttachedAssets((prev) => {
+      const existingIdx = prev.findIndex((x) => x.name === asset.name);
+      if (existingIdx >= 0) {
+        const next = [...prev];
+        next[existingIdx] = asset;
+        return next;
+      }
+      if (prev.length >= 8) return [...prev.slice(1), asset];
+      return [...prev, asset];
+    });
+  }, []);
+
+  const handleUpdateAttachedAsset = useCallback((id: string, patch: Partial<BundledGameAsset>) => {
+    setAttachedAssets((prev) =>
+      prev.map((asset) => {
+        if (asset.id !== id) return asset;
+        const next = { ...asset, ...patch };
+        if (next.role === 'spritesheet' && (next.format === 'png' || next.format === 'webp' || next.format === 'svg')) {
+          const cols = next.cols || 4;
+          const rows = next.rows || 1;
+          next.cols = cols;
+          next.rows = rows;
+          next.summary = `Spritesheet ${next.format.toUpperCase()} ${next.width || '?'}×${next.height || '?'}px (${cols}×${rows})`;
+        } else if (next.role === 'sprite' && (next.format === 'png' || next.format === 'webp' || next.format === 'svg')) {
+          next.summary = `Sprite ${next.format.toUpperCase()} ${next.width || '?'}×${next.height || '?'}px`;
+        }
+        return next;
+      })
+    );
+  }, []);
+
+  const handleRemoveAttachedAsset = useCallback((id: string) => {
+    setAttachedAssets((prev) => prev.filter((asset) => asset.id !== id));
+  }, []);
+
+  const appendConsoleLog = useCallback((entry: Omit<ConsoleLogEntry, 'id' | 'timestamp'>) => {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const ss = String(now.getSeconds()).padStart(2, '0');
+    setConsoleLogs((prev) => [
+      ...prev.slice(-79),
+      {
+        ...entry,
+        id: `${now.getTime()}-${Math.random().toString(36).slice(2, 7)}`,
+        timestamp: `${hh}:${mm}:${ss}`,
+      },
+    ]);
   }, []);
 
   useEffect(() => {
@@ -98,25 +231,68 @@ export function App() {
   }, [dark]);
 
   useEffect(() => {
-    if (!menuOpen && activeTab !== 'arcade') return;
-    let mounted = true;
-    let unsubscribe: (() => void) | undefined;
-    void Promise.all([import('firebase/auth'), import('./firebase')])
-      .then(([authModule, firebaseModule]) => {
-        if (!mounted) return;
-        unsubscribe = authModule.onAuthStateChanged(firebaseModule.auth, (currentUser) => {
-          setUser(currentUser);
-          setAuthReady(true);
-        });
-      })
-      .catch(() => {
-        if (mounted) setAuthReady(true);
-      });
+    const root = document.documentElement;
+    root.classList.toggle('qengine-reduced-motion', Boolean(engineSettings.reducedMotion));
+    root.classList.toggle('qengine-high-contrast', Boolean(engineSettings.highContrast));
+    root.classList.remove('qengine-cb-protanopia', 'qengine-cb-deuteranopia', 'qengine-cb-tritanopia');
+    if (engineSettings.colorBlindMode !== 'none') {
+      root.classList.add(`qengine-cb-${engineSettings.colorBlindMode}`);
+    }
+    try {
+      localStorage.setItem('qengine-engine-settings', JSON.stringify(engineSettings));
+    } catch {
+      // ignore storage quota
+    }
+  }, [engineSettings]);
+
+  useEffect(() => {
     return () => {
-      mounted = false;
-      unsubscribe?.();
+      authUnsubscribeRef.current?.();
+      authUnsubscribeRef.current = null;
     };
-  }, [menuOpen, activeTab]);
+  }, []);
+
+  useEffect(() => {
+    if (authBootedRef.current) return;
+    let cancelled = false;
+    let timerId: ReturnType<typeof globalThis.setTimeout> | undefined;
+    let idleId: number | undefined;
+
+    const startAuth = () => {
+      if (cancelled || authBootedRef.current) return;
+      authBootedRef.current = true;
+      void Promise.all([import('firebase/auth'), import('./firebase')])
+        .then(([authModule, firebaseModule]) => {
+          if (cancelled) return;
+          authUnsubscribeRef.current = authModule.onAuthStateChanged(firebaseModule.auth, (currentUser) => {
+            setUser(currentUser);
+            setAuthReady(true);
+          });
+        })
+        .catch(() => {
+          if (!cancelled) setAuthReady(true);
+        });
+    };
+
+    const needsImmediateAuth =
+      menuOpen || activeTab === 'arcade' || activeTab === 'engine' || view === 'workspace';
+
+    if (needsImmediateAuth) {
+      startAuth();
+    } else if (typeof globalThis.requestIdleCallback === 'function') {
+      idleId = globalThis.requestIdleCallback(() => startAuth(), { timeout: 600 });
+    } else {
+      timerId = globalThis.setTimeout(startAuth, 600);
+    }
+
+    return () => {
+      cancelled = true;
+      if (idleId !== undefined && typeof globalThis.cancelIdleCallback === 'function') {
+        globalThis.cancelIdleCallback(idleId);
+      }
+      if (timerId !== undefined) globalThis.clearTimeout(timerId);
+    };
+  }, [menuOpen, activeTab, view]);
 
   const refreshSavedGames = useCallback(async () => {
     try {
@@ -124,12 +300,14 @@ export function App() {
         import('./firebase'),
         import('./lib/gameRepository'),
       ]);
+      const pubPromise = repository.fetchPublicArcadeGames();
       if (!firebaseModule.auth.currentUser) {
         setMyGames([]);
+        setPublicGames(await pubPromise);
         return;
       }
       const [pub, mine] = await Promise.all([
-        repository.fetchPublicArcadeGames(),
+        pubPromise,
         repository.fetchMyCloudGames(),
       ]);
       setPublicGames(pub);
@@ -140,7 +318,15 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (authReady && user?.uid) void refreshSavedGames();
+    if (authReady && user?.uid) {
+      void refreshSavedGames();
+      void import('./lib/gameRepository')
+        .then(({ loadUserEngineSettings }) => loadUserEngineSettings())
+        .then((cloudSettings) => {
+          if (cloudSettings) setEngineSettings(cloudSettings);
+        })
+        .catch(() => {});
+    }
   }, [authReady, user?.uid, refreshSavedGames]);
 
   useEffect(() => {
@@ -182,17 +368,52 @@ export function App() {
 
   useEffect(() => {
     const onMsg = (ev: MessageEvent) => {
-      if (ev.source !== iframeRef.current?.contentWindow) return;
-      const data = ev.data as { type?: string; message?: string; score?: number } | null;
+      if (iframeRef.current?.contentWindow && ev.source !== iframeRef.current.contentWindow) return;
+      if (!iframeRef.current?.contentWindow && ev.source !== window) {
+        // Also allow logs from nested preview iframe inside Web IDE when activeTab === 'ide'
+        if (activeTab !== 'ide') return;
+      }
+      const data = ev.data as { type?: string; level?: string; message?: string; score?: number } | null;
       if (data?.type === 'qengine-runtime-error' && data.message) {
+        appendConsoleLog({ level: 'error', source: 'iframe', message: data.message.slice(0, 220) });
         notify('err', `Error runtime game: ${data.message.slice(0, 120)}`);
+        if (engineSettings.telemetryOptIn) {
+          void fetch('/api/engine/telemetry', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              kind: 'runtime-error',
+              preset: engineSettings.qualityPreset,
+              source: 'iframe',
+              message: data.message.slice(0, 200),
+            }),
+          }).catch(() => {});
+        }
+      } else if (data?.type === 'qengine-runtime-log' && data.message) {
+        const level = data.level === 'error' ? 'error' : data.level === 'warn' ? 'warn' : 'info';
+        appendConsoleLog({ level, source: 'iframe', message: data.message.slice(0, 220) });
       } else if (data?.type === 'qengine-score' && typeof data.score === 'number' && Number.isFinite(data.score)) {
-        setGameScore(Math.max(0, Math.min(1_000_000_000, Math.floor(data.score))));
+        const cleanScore = Math.max(0, Math.min(1_000_000_000, Math.floor(data.score)));
+        setGameScore(cleanScore);
+        const gameId = activeGame.id;
+        if (gameId && !gameId.startsWith('starter-') && user?.emailVerified && cleanScore > 0) {
+          const prev = lastScoreSyncRef.current;
+          const now = Date.now();
+          const changedGame = prev.gameId !== gameId;
+          const elapsedOk = now - prev.at >= 8000;
+          const milestoneOk = cleanScore - prev.score >= 50;
+          if (changedGame || (cleanScore > prev.score && (elapsedOk || milestoneOk))) {
+            lastScoreSyncRef.current = { gameId, score: cleanScore, at: now };
+            void import('./lib/gameRepository')
+              .then(({ submitGameScore }) => submitGameScore(gameId, cleanScore))
+              .catch(() => {});
+          }
+        }
       }
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
-  }, [notify]);
+  }, [notify, appendConsoleLog, activeTab, activeGame.id, user?.emailVerified, engineSettings.telemetryOptIn, engineSettings.qualityPreset]);
 
   const safeHtmlGame = useMemo(() => preparePlayableHtml(activeGame.htmlGame), [activeGame.htmlGame]);
 
@@ -218,7 +439,10 @@ export function App() {
     });
   };
 
-  const handleGenerate = async (overridePrompt?: string) => {
+  const handleGenerate = async (
+    overridePrompt?: string,
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] }
+  ) => {
     const promptToUse = (overridePrompt ?? prompt).trim();
     if (promptToUse.length < 3 || isGenerating) {
       if (promptToUse.length < 3) {
@@ -227,6 +451,7 @@ export function App() {
       return;
     }
 
+    const assetsToUse = options?.assets ?? attachedAssets;
     setActiveTab('generator');
     setSubmittedPrompt(promptToUse);
     setGameScore(0);
@@ -237,7 +462,7 @@ export function App() {
     setView('generating');
 
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 110000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 190000);
 
     try {
       const res = await fetch('/api/games/generate-stream', {
@@ -249,7 +474,9 @@ export function App() {
           targetPlatform: 'Browser (desktop + mobile web; responsive 320px+, Canvas/WebGL)',
           includeGodot: /Include Godot project bundle: yes/i.test(promptToUse) || (!/Include Godot project bundle: no/i.test(promptToUse) && /\bGodot(?:\s*4)?\b/i.test(promptToUse)),
           visualStyle: 'Crisp Geometric Arcade',
-          useSearchGrounding: false,
+          useSearchGrounding: Boolean(options?.useSearchGrounding),
+          qualityPreset: engineSettings.qualityPreset,
+          assets: assetsToUse,
         }),
       });
 
@@ -287,9 +514,11 @@ export function App() {
           if (!payload?.game?.htmlGame) throw new Error('Respons game tidak lengkap.');
           const generated: GeneratedGame = {
             ...payload.game,
+            bundledAssets: payload.game.bundledAssets ?? assetsToUse,
             promptUsed: promptToUse,
           };
           setActiveGame(generated);
+          setCustomDna(undefined);
           setIframeKey((k) => k + 1);
           persistLocalDraft(generated);
           completed = true;
@@ -336,17 +565,19 @@ export function App() {
     }
   };
 
-  const handleRefine = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (refineText.trim().length < 2 || refining) return;
+  const executeRefine = async (instruction: string) => {
+    if (instruction.trim().length < 2 || refining) return;
     setRefining(true);
     setStatusMsg(null);
+    const assetsToUse = attachedAssets.length ? attachedAssets : activeGame.bundledAssets || [];
     try {
       const res = await fetch('/api/games/refine', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          instruction: refineText.trim(),
+          instruction: instruction.trim().slice(0, 1200),
+          qualityPreset: engineSettings.qualityPreset,
+          assets: assetsToUse,
           currentGame: {
             title: activeGame.title,
             htmlGame: activeGame.htmlGame,
@@ -366,6 +597,7 @@ export function App() {
       };
       if (!res.ok || !data.htmlGame) {
         notify('err', data.error || 'Gagal memperbarui game.');
+        appendConsoleLog({ level: 'error', source: 'ai', message: data.error || 'AI refine gagal.' });
         return;
       }
       const updated: GeneratedGame = {
@@ -375,11 +607,13 @@ export function App() {
         htmlGame: data.htmlGame,
         godotMainScene: data.godotMainScene || activeGame.godotMainScene,
         godotMainScript: data.godotMainScript || activeGame.godotMainScript,
+        bundledAssets: assetsToUse.length ? assetsToUse : activeGame.bundledAssets,
       };
       setActiveGame(updated);
       setRefineText('');
       setIframeKey((k) => k + 1);
       persistLocalDraft(updated);
+      appendConsoleLog({ level: 'info', source: 'ai', message: data.changeNotes || 'Game diperbarui oleh AI.' });
       notify('ok', data.changeNotes || 'Game diperbarui.');
     } catch {
       notify('err', 'Gagal memperbarui game.');
@@ -388,8 +622,37 @@ export function App() {
     }
   };
 
+  const handleRefine = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeRefine(refineText);
+  };
+
+  const loadStarterIntoState = async (enterWorkspace: boolean) => {
+    try {
+      const { STARTER_GAME } = await import('./data/starterGame');
+      setActiveGame(STARTER_GAME);
+      setCustomDna(undefined);
+      setGameScore(0);
+      setIframeKey((k) => k + 1);
+      if (enterWorkspace) setView('workspace');
+    } catch {
+      notify('err', 'Game starter gagal dimuat. Silakan coba lagi.');
+    }
+  };
+
   const handleGenerateTts = async () => {
     const line = activeGame.announcerLine || `Selamat bermain ${activeGame.title}!`;
+    const cacheKey = `Fenrir:${line.trim().slice(0, 260)}`;
+    const cachedUrl = ttsCacheRef.current.get(cacheKey);
+    if (cachedUrl) {
+      setTtsAudioUrl(cachedUrl);
+      if (audioRef.current) {
+        audioRef.current.src = cachedUrl;
+        void audioRef.current.play().catch(() => {});
+      }
+      return;
+    }
+
     setTtsLoading(true);
     try {
       const res = await fetch('/api/games/tts', {
@@ -403,6 +666,11 @@ export function App() {
         return;
       }
       const url = `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`;
+      if (ttsCacheRef.current.size >= 6) {
+        const oldest = ttsCacheRef.current.keys().next().value;
+        if (oldest !== undefined) ttsCacheRef.current.delete(oldest);
+      }
+      ttsCacheRef.current.set(cacheKey, url);
       setTtsAudioUrl(url);
       if (audioRef.current) {
         audioRef.current.src = url;
@@ -456,6 +724,17 @@ export function App() {
       notify('ok', 'Game dihapus.');
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'Gagal menghapus.');
+    }
+  };
+
+  const handleToggleVisibility = async (id: string, nextPublic: boolean) => {
+    try {
+      const { updateCloudGameVisibility } = await import('./lib/gameRepository');
+      await updateCloudGameVisibility(id, nextPublic);
+      await refreshSavedGames();
+      notify('ok', nextPublic ? 'Game dipublikasikan ke Community Arcade.' : 'Game diubah menjadi Privat.');
+    } catch (err) {
+      notify('err', err instanceof Error ? err.message : 'Gagal mengubah visibilitas.');
     }
   };
 
@@ -592,6 +871,11 @@ export_filter="all_resources"
           {([
             ['generator', 'Generator'],
             ['prompt', 'Prompt Studio'],
+            ['ide', 'Web IDE'],
+            ['assets', 'Asset Studio'],
+            ['workflow', 'Workflow'],
+            ['quality', 'Quality Center'],
+            ['engine', 'Engine Core'],
             ['arcade', 'Arcade'],
             ['godot', 'Godot Explorer'],
           ] as const).map(([tab, label]) => (
@@ -655,16 +939,67 @@ export_filter="all_resources"
                 className="w-full resize-none bg-transparent text-base leading-relaxed focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
 
-              <div className="flex items-center justify-end">
+              <div className="flex items-center justify-between gap-2">
+                <label className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[#a4f36c] text-slate-700 dark:text-slate-200">
+                  <Paperclip className="w-3.5 h-3.5 shrink-0" />
+                  <span>{attachedAssets.length > 0 ? `Aset (${attachedAssets.length}/8)` : 'Lampirkan Aset'}</span>
+                  <input
+                    type="file"
+                    multiple
+                    aria-label="Lampirkan file aset game"
+                    accept=".png,.webp,.svg,.json,.atlas,.tpsheet,.glb,.gltf,.fbx,.ogg,.webm,.mp3,.aac,.mid,.midi,.wav"
+                    onChange={(e) => {
+                      void handleAttachAssetFiles(e.target.files);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+                </label>
                 <button
                   type="submit"
                   disabled={prompt.trim().length < 3}
-                  className="min-h-[44px] px-5 rounded-xl bg-[#a4f36c] text-[#09121e] font-bold text-sm inline-flex items-center gap-2 hover:opacity-90 disabled:opacity-40 transition-opacity"
+                  className="min-h-[44px] px-5 rounded-xl bg-[#a4f36c] text-[#09121e] font-bold text-sm inline-flex items-center gap-2 hover:opacity-90 disabled:opacity-40 transition-opacity shrink-0"
                 >
                   <span>Buat Game</span>
                   <ArrowUp className="w-4 h-4" />
                 </button>
               </div>
+
+              {attachedAssets.length > 0 && (
+                <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>Sprite, Atlas, 3D, Audio &amp; MIDI siap disematkan</span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('assets')}
+                      className="font-semibold text-emerald-700 dark:text-[#a4f36c] hover:underline"
+                    >
+                      Inspeksi di Asset Studio
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {attachedAssets.map((asset) => (
+                      <div
+                        key={asset.id}
+                        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] px-2.5 py-1.5 flex items-center justify-between gap-2 min-w-0"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-semibold truncate">{asset.name}</div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{asset.summary}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAttachedAsset(asset.id)}
+                          aria-label={`Hapus ${asset.name}`}
+                          className="min-h-[34px] min-w-[34px] grid place-items-center rounded-md text-slate-400 hover:text-rose-500 shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </form>
 
             <div className="flex items-center justify-center gap-2">
@@ -688,11 +1023,18 @@ export_filter="all_resources"
           <div className="mx-auto w-full max-w-6xl">
             <React.Suspense fallback={<div role="status" className="py-12 text-center text-sm text-slate-500">Memuat modul studio...</div>}>
             {activeTab === 'prompt' && (
-              <PromptStudioView onSendToGenerator={(text) => {
-                setPrompt(text);
-                setActiveTab('generator');
-                void handleGenerate(text);
-              }} />
+              <PromptStudioView
+                qualityPreset={engineSettings.qualityPreset}
+                attachedAssets={attachedAssets}
+                onAddAssetFiles={handleAttachAssetFiles}
+                onRemoveAsset={handleRemoveAttachedAsset}
+                onUpdateAsset={handleUpdateAttachedAsset}
+                onSendToGenerator={(text, options) => {
+                  setPrompt(text);
+                  setActiveTab('generator');
+                  void handleGenerate(text, options);
+                }}
+              />
             )}
             {activeTab === 'arcade' && (
               <ArcadeView
@@ -703,11 +1045,14 @@ export_filter="all_resources"
                 isSignedIn={Boolean(user)}
                 onPlayGame={(game) => {
                   setActiveGame(game);
+                  setCustomDna(undefined);
                   setGameScore(0);
                   setIframeKey((key) => key + 1);
                   setView('workspace');
                 }}
                 onDeleteCloudGame={(id) => { void handleDeleteCloud(id); }}
+                onToggleVisibility={handleToggleVisibility}
+                onRefresh={refreshSavedGames}
                 onSignIn={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch(() => notify('err', 'Login Google gagal.')); }}
               />
             )}
@@ -720,6 +1065,90 @@ export_filter="all_resources"
                   setActiveTab('generator');
                   void handleGenerate(text);
                 }}
+              />
+            )}
+            {activeTab === 'ide' && (
+              <WebIdeView
+                activeGame={activeGame}
+                customDna={customDna}
+                consoleLogs={consoleLogs}
+                onClearLogs={() => setConsoleLogs([])}
+                onAddLog={appendConsoleLog}
+                onUpdateGame={(updated) => {
+                  setActiveGame(updated);
+                  setIframeKey((k) => k + 1);
+                }}
+                onLoadStarter={() => loadStarterIntoState(false)}
+                onAiDebugFix={executeRefine}
+                refining={refining}
+              />
+            )}
+            {activeTab === 'assets' && (
+              <AssetStudioView
+                activeGame={activeGame}
+                onLoadStarter={() => loadStarterIntoState(false)}
+                onNotify={notify}
+                attachedAssets={attachedAssets}
+                onAddAssetFiles={handleAttachAssetFiles}
+                onAppendAsset={handleAppendSampleAsset}
+                onRemoveAsset={handleRemoveAttachedAsset}
+                onUpdateAsset={handleUpdateAttachedAsset}
+                onUseAssetsInGenerator={() => setActiveTab('generator')}
+              />
+            )}
+            {activeTab === 'workflow' && (
+              <WorkflowEditorView
+                activeGame={activeGame}
+                dna={customDna}
+                onChangeDna={setCustomDna}
+                onNotify={notify}
+                onSendPrototypePrompt={(text) => {
+                  setPrompt(text);
+                  setActiveTab('generator');
+                  void handleGenerate(text);
+                }}
+              />
+            )}
+            {activeTab === 'quality' && (
+              <QualityCenterView
+                activeGame={activeGame}
+                dna={customDna}
+              />
+            )}
+            {activeTab === 'engine' && (
+              <EngineArchitectureView
+                settings={engineSettings}
+                onUpdateSettings={setEngineSettings}
+                isSignedIn={Boolean(user)}
+                onSignIn={() => {
+                  void import('./firebase')
+                    .then(({ signInWithGoogle }) => signInWithGoogle())
+                    .catch(() => notify('err', 'Login Google gagal.'));
+                }}
+                onSyncCloudSettings={async () => {
+                  try {
+                    const { saveUserEngineSettings } = await import('./lib/gameRepository');
+                    await saveUserEngineSettings(engineSettings);
+                    notify('ok', 'Profil QEngine disimpan ke Cloud Firestore.');
+                  } catch (err) {
+                    notify('err', err instanceof Error ? err.message : 'Gagal menyinkronkan profil QEngine.');
+                  }
+                }}
+                onLoadCloudSettings={async () => {
+                  try {
+                    const { loadUserEngineSettings } = await import('./lib/gameRepository');
+                    const loaded = await loadUserEngineSettings();
+                    if (loaded) {
+                      setEngineSettings(loaded);
+                      notify('ok', 'Profil QEngine dimuat dari Cloud Firestore.');
+                    } else {
+                      notify('ok', 'Belum ada profil tersimpan di Cloud.');
+                    }
+                  } catch (err) {
+                    notify('err', err instanceof Error ? err.message : 'Gagal memuat profil dari Cloud.');
+                  }
+                }}
+                onNotify={notify}
               />
             )}
             </React.Suspense>
@@ -834,10 +1263,7 @@ export_filter="all_resources"
             onSaveCloud={() => { void handleSaveCloud(); }}
             onLoadStarter={async () => {
               setMenuOpen(false);
-              try {
-                const { STARTER_GAME } = await import('./data/starterGame');
-                setActiveGame(STARTER_GAME); setIframeKey((k) => k + 1); setView('workspace');
-              } catch { notify('err', 'Game starter gagal dimuat. Silakan coba lagi.'); }
+              await loadStarterIntoState(true);
             }}
             onPlaySaved={(game) => { setActiveGame(game); setIframeKey((k) => k + 1); setView('workspace'); setMenuOpen(false); }}
             onDeleteCloud={(id) => { void handleDeleteCloud(id); }}

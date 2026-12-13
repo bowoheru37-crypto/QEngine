@@ -38,11 +38,45 @@ const SANDBOX_SHIM_SCRIPT = `<script>
   installMemoryStorage('localStorage');
   installMemoryStorage('sessionStorage');
 
+  function postLog(level, msg) {
+    try {
+      window.parent.postMessage({
+        type: 'qengine-runtime-log',
+        level: level,
+        message: String(msg || '').slice(0, 400)
+      }, '*');
+    } catch (_) {}
+  }
+
+  ['log', 'info', 'warn', 'error'].forEach(function (method) {
+    try {
+      var orig = console[method];
+      console[method] = function () {
+        var text = Array.prototype.slice.call(arguments).map(function (a) {
+          return typeof a === 'object' ? JSON.stringify(a) : String(a);
+        }).join(' ');
+        postLog(method === 'warn' ? 'warn' : method === 'error' ? 'error' : 'info', text);
+        if (typeof orig === 'function') return orig.apply(console, arguments);
+      };
+    } catch (_) {}
+  });
+
   window.addEventListener('error', function (ev) {
+    var message = ev && ev.message ? String(ev.message) : 'Runtime error';
     try {
       window.parent.postMessage({
         type: 'qengine-runtime-error',
-        message: ev && ev.message ? String(ev.message) : 'Runtime error'
+        message: message
+      }, '*');
+    } catch (_) {}
+  });
+
+  window.addEventListener('unhandledrejection', function (ev) {
+    var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'Unhandled promise rejection';
+    try {
+      window.parent.postMessage({
+        type: 'qengine-runtime-error',
+        message: String(reason)
       }, '*');
     } catch (_) {}
   });

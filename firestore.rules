@@ -184,5 +184,49 @@ service cloud.firestore {
           && existing().playerId == request.auth.uid;
       }
     }
+
+    function isValidUserEngineSettings(data) {
+      return data.keys().hasAll([
+          'qualityPreset', 'reducedMotion', 'colorBlindMode',
+          'highContrast', 'targetFps', 'telemetryOptIn', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'qualityPreset', 'reducedMotion', 'colorBlindMode',
+          'highContrast', 'targetFps', 'telemetryOptIn', 'updatedAt'
+        ])
+        && data.qualityPreset in ['low-entry-android', 'mid-mobile', 'desktop-ultra']
+        && data.reducedMotion is bool
+        && data.colorBlindMode in ['none', 'protanopia', 'deuteranopia', 'tritanopia']
+        && data.highContrast is bool
+        && data.targetFps in [30, 60]
+        && data.telemetryOptIn is bool
+        && data.updatedAt is timestamp;
+    }
+
+    match /userSettings/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserEngineSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserEngineSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'qualityPreset', 'reducedMotion', 'colorBlindMode',
+          'highContrast', 'targetFps', 'telemetryOptIn', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid;
+    }
   }
 }

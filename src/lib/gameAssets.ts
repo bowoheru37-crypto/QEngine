@@ -1,0 +1,765 @@
+import type {
+  BundledGameAsset,
+  GameAssetAtlasFrame,
+  GameAssetFormat,
+  GameAssetMidiSummary,
+  GameAssetModelSummary,
+  GameAssetRole,
+  MidiNoteTuple,
+} from '../types/game';
+
+export const ACCEPTED_ASSET_EXTENSIONS = [
+  '.png',
+  '.webp',
+  '.svg',
+  '.json',
+  '.atlas',
+  '.tpsheet',
+  '.glb',
+  '.gltf',
+  '.fbx',
+  '.ogg',
+  '.webm',
+  '.mp3',
+  '.aac',
+  '.mid',
+  '.midi',
+  '.wav',
+] as const;
+
+export const ACCEPTED_ASSET_ACCEPT_ATTR = ACCEPTED_ASSET_EXTENSIONS.join(',');
+export const MAX_SINGLE_ASSET_BYTES = 350 * 1024;
+export const MAX_ATTACHED_ASSETS = 8;
+
+const MIME_BY_FORMAT: Record<GameAssetFormat, string> = {
+  png: 'image/png',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  'atlas-json': 'application/json',
+  'atlas-txt': 'text/plain',
+  glb: 'model/gltf-binary',
+  gltf: 'model/gltf+json',
+  fbx: 'application/octet-stream',
+  ogg: 'audio/ogg',
+  webm: 'audio/webm',
+  mp3: 'audio/mpeg',
+  aac: 'audio/aac',
+  midi: 'audio/midi',
+  wav: 'audio/wav',
+};
+
+export function sanitizeAssetFileName(raw: string): string {
+  const base = raw.split(/[/\\]/).pop() || 'asset';
+  return base.replace(/[^a-zA-Z0-9._\-]/g, '_').slice(0, 80) || 'asset';
+}
+
+export function buildAssetId(name: string, index = 0): string {
+  const stem = name
+    .replace(/\.[^.]+$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+  return `${stem || 'asset'}_${index + 1}`.slice(0, 48);
+}
+
+export function detectFormatAndRole(fileName: string): {
+  format: GameAssetFormat;
+  role: GameAssetRole;
+  godotFolder: 'sprites' | 'models' | 'audio';
+} | null {
+  const lower = fileName.trim().toLowerCase();
+  const ext = lower.includes('.') ? lower.slice(lower.lastIndexOf('.')) : '';
+  const isSheetHint = /(?:sheet|spritesheet|tileset|strip|walk|run|anim|atlas)/i.test(lower);
+
+  switch (ext) {
+    case '.png':
+      return { format: 'png', role: isSheetHint ? 'spritesheet' : 'sprite', godotFolder: 'sprites' };
+    case '.webp':
+      return { format: 'webp', role: isSheetHint ? 'spritesheet' : 'sprite', godotFolder: 'sprites' };
+    case '.svg':
+      return { format: 'svg', role: isSheetHint ? 'spritesheet' : 'sprite', godotFolder: 'sprites' };
+    case '.json':
+    case '.tpsheet':
+      return { format: 'atlas-json', role: 'atlas', godotFolder: 'sprites' };
+    case '.atlas':
+      return { format: 'atlas-txt', role: 'atlas', godotFolder: 'sprites' };
+    case '.glb':
+      return { format: 'glb', role: 'model-3d', godotFolder: 'models' };
+    case '.gltf':
+      return { format: 'gltf', role: 'model-3d', godotFolder: 'models' };
+    case '.fbx':
+      return { format: 'fbx', role: 'model-3d', godotFolder: 'models' };
+    case '.ogg':
+      return { format: 'ogg', role: 'audio', godotFolder: 'audio' };
+    case '.webm':
+      return { format: 'webm', role: 'audio', godotFolder: 'audio' };
+    case '.mp3':
+      return { format: 'mp3', role: 'audio', godotFolder: 'audio' };
+    case '.aac':
+      return { format: 'aac', role: 'audio', godotFolder: 'audio' };
+    case '.mid':
+    case '.midi':
+      return { format: 'midi', role: 'midi', godotFolder: 'audio' };
+    case '.wav':
+      return { format: 'wav', role: 'audio', godotFolder: 'audio' };
+    default:
+      return null;
+  }
+}
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(bytes).toString('base64');
+  }
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+export function base64ToBytes(base64: string): Uint8Array {
+  if (typeof Buffer !== 'undefined') {
+    return new Uint8Array(Buffer.from(base64, 'base64'));
+  }
+  const binary = atob(base64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    out[i] = binary.charCodeAt(i);
+  }
+  return out;
+}
+
+export function dataUrlToBytes(dataUrl: string): Uint8Array | null {
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx === -1) return null;
+  const header = dataUrl.slice(0, commaIdx);
+  const body = dataUrl.slice(commaIdx + 1);
+  if (header.includes(';base64')) {
+    return base64ToBytes(body);
+  }
+  return new TextEncoder().encode(decodeURIComponent(body));
+}
+
+export function parseImageDimensionsFromBytes(
+  bytes: Uint8Array,
+  format: 'png' | 'webp' | 'svg'
+): { width: number; height: number } | null {
+  if (format === 'png') {
+    if (
+      bytes.byteLength >= 24 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47
+    ) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const width = view.getUint32(16, false);
+      const height = view.getUint32(20, false);
+      if (width > 0 && height > 0) return { width, height };
+    }
+    return null;
+  }
+
+  if (format === 'webp') {
+    if (
+      bytes.byteLength >= 30 &&
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
+    ) {
+      const chunk = String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]);
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      if (chunk === 'VP8 ' && bytes.byteLength >= 30) {
+        const width = view.getUint16(26, true) & 0x3fff;
+        const height = view.getUint16(28, true) & 0x3fff;
+        if (width > 0 && height > 0) return { width, height };
+      } else if (chunk === 'VP8L' && bytes.byteLength >= 25) {
+        const b = view.getUint32(21, true);
+        const width = (b & 0x3fff) + 1;
+        const height = ((b >> 14) & 0x3fff) + 1;
+        return { width, height };
+      } else if (chunk === 'VP8X' && bytes.byteLength >= 30) {
+        const width = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16));
+        const height = 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16));
+        return { width, height };
+      }
+    }
+    return null;
+  }
+
+  const text = new TextDecoder().decode(bytes.subarray(0, 4096));
+  const vb = text.match(/\bviewBox\s*=\s*["'][\s,]*[\d.-]+[\s,]+[\d.-]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+  if (vb) {
+    const width = Math.round(Number(vb[1]));
+    const height = Math.round(Number(vb[2]));
+    if (width > 0 && height > 0) return { width, height };
+  }
+  const wAttr = text.match(/\bwidth\s*=\s*["'](\d+)/i);
+  const hAttr = text.match(/\bheight\s*=\s*["'](\d+)/i);
+  if (wAttr && hAttr) {
+    const width = Number(wAttr[1]);
+    const height = Number(hAttr[1]);
+    if (width > 0 && height > 0) return { width, height };
+  }
+  return null;
+}
+
+export function parseSpriteAtlasFrames(text: string): GameAssetAtlasFrame[] {
+  const frames: GameAssetAtlasFrame[] = [];
+  const trimmed = (text || '').trim();
+  if (!trimmed) return frames;
+
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      const json = JSON.parse(trimmed) as Record<string, unknown> | unknown[];
+      if (Array.isArray(json)) {
+        json.forEach((item, idx) => {
+          const rec = item as Record<string, unknown>;
+          const f = (rec.frame as Record<string, unknown> | undefined) || rec;
+          const x = Number(f.x);
+          const y = Number(f.y);
+          const w = Number(f.w ?? f.width);
+          const h = Number(f.h ?? f.height);
+          if (Number.isFinite(x) && Number.isFinite(y) && w > 0 && h > 0) {
+            frames.push({
+              name: String(rec.filename || rec.name || `frame_${idx}`).slice(0, 48),
+              x,
+              y,
+              w,
+              h,
+            });
+          }
+        });
+        return frames.slice(0, 64);
+      }
+
+      // TexturePacker / Phaser hash or array
+      const rawFrames = json.frames;
+      if (Array.isArray(rawFrames)) {
+        rawFrames.forEach((item, idx) => {
+          const rec = item as Record<string, unknown>;
+          const f = (rec.frame as Record<string, unknown> | undefined) || rec;
+          const x = Number(f.x);
+          const y = Number(f.y);
+          const w = Number(f.w ?? f.width);
+          const h = Number(f.h ?? f.height);
+          if (Number.isFinite(x) && Number.isFinite(y) && w > 0 && h > 0) {
+            frames.push({
+              name: String(rec.filename || rec.name || `frame_${idx}`).slice(0, 48),
+              x,
+              y,
+              w,
+              h,
+            });
+          }
+        });
+      } else if (rawFrames && typeof rawFrames === 'object') {
+        for (const [key, val] of Object.entries(rawFrames as Record<string, unknown>)) {
+          const rec = val as Record<string, unknown>;
+          const f = (rec.frame as Record<string, unknown> | undefined) || rec;
+          const x = Number(f.x);
+          const y = Number(f.y);
+          const w = Number(f.w ?? f.width);
+          const h = Number(f.h ?? f.height);
+          if (Number.isFinite(x) && Number.isFinite(y) && w > 0 && h > 0) {
+            frames.push({ name: key.slice(0, 48), x, y, w, h });
+          }
+          if (frames.length >= 64) break;
+        }
+      } else if (Array.isArray(json.textures)) {
+        // Godot .tpsheet
+        for (const tex of json.textures as Array<Record<string, unknown>>) {
+          const sprites = Array.isArray(tex.sprites) ? (tex.sprites as Array<Record<string, unknown>>) : [];
+          for (const sp of sprites) {
+            const region = (sp.region as Record<string, unknown> | undefined) || sp;
+            const x = Number(region.x);
+            const y = Number(region.y);
+            const w = Number(region.w ?? region.width);
+            const h = Number(region.h ?? region.height);
+            if (Number.isFinite(x) && Number.isFinite(y) && w > 0 && h > 0) {
+              frames.push({
+                name: String(sp.filename || sp.name || `sprite_${frames.length}`).slice(0, 48),
+                x,
+                y,
+                w,
+                h,
+              });
+            }
+            if (frames.length >= 64) break;
+          }
+        }
+      }
+      return frames.slice(0, 64);
+    } catch {
+      return [];
+    }
+  }
+
+  // LibGDX / Spine text .atlas
+  const lines = trimmed.split(/\r?\n/);
+  let currentName = '';
+  let curX = NaN;
+  let curY = NaN;
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (!rawLine.startsWith(' ') && !rawLine.startsWith('\t') && !line.includes(':')) {
+      currentName = line;
+      curX = NaN;
+      curY = NaN;
+      continue;
+    }
+    const xyMatch = line.match(/^(?:xy|bounds)\s*:\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*(\d+)\s*,\s*(\d+))?/i);
+    if (xyMatch && currentName) {
+      curX = Number(xyMatch[1]);
+      curY = Number(xyMatch[2]);
+      if (xyMatch[3] && xyMatch[4]) {
+        frames.push({
+          name: currentName.slice(0, 48),
+          x: curX,
+          y: curY,
+          w: Number(xyMatch[3]),
+          h: Number(xyMatch[4]),
+        });
+        currentName = '';
+      }
+      continue;
+    }
+    const sizeMatch = line.match(/^size\s*:\s*(\d+)\s*,\s*(\d+)/i);
+    if (sizeMatch && currentName && Number.isFinite(curX) && Number.isFinite(curY)) {
+      frames.push({
+        name: currentName.slice(0, 48),
+        x: curX,
+        y: curY,
+        w: Number(sizeMatch[1]),
+        h: Number(sizeMatch[2]),
+      });
+      currentName = '';
+    }
+    if (frames.length >= 64) break;
+  }
+
+  return frames;
+}
+
+export function parse3DModelSummary(bytes: Uint8Array, format: 'glb' | 'gltf' | 'fbx'): GameAssetModelSummary {
+  const warnings: string[] = [];
+
+  if (format === 'glb' || format === 'gltf') {
+    let jsonPayload: Record<string, unknown> | null = null;
+    let versionStr = '2.0';
+    if (format === 'gltf') {
+      try {
+        jsonPayload = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+      } catch {
+        warnings.push('JSON .gltf tidak valid.');
+      }
+    } else if (
+      bytes.byteLength >= 20 &&
+      bytes[0] === 0x67 &&
+      bytes[1] === 0x6c &&
+      bytes[2] === 0x54 &&
+      bytes[3] === 0x46
+    ) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      versionStr = String(view.getUint32(4, true));
+      const chunkLen = view.getUint32(12, true);
+      const chunkType = view.getUint32(16, true);
+      if (chunkType === 0x4e4f534a && 20 + chunkLen <= bytes.byteLength) {
+        try {
+          jsonPayload = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + chunkLen))) as Record<string, unknown>;
+        } catch {
+          warnings.push('Chunk JSON GLB tidak dapat dibaca.');
+        }
+      } else {
+        warnings.push('Header chunk JSON GLB tidak standar.');
+      }
+    } else {
+      warnings.push('Magic bytes "glTF" tidak ditemukan pada berkas biner.');
+    }
+
+    const meshes = Array.isArray(jsonPayload?.meshes) ? (jsonPayload.meshes as Array<{ name?: string }>) : [];
+    const materials = Array.isArray(jsonPayload?.materials) ? (jsonPayload.materials as Array<{ name?: string }>) : [];
+    const nodes = Array.isArray(jsonPayload?.nodes) ? (jsonPayload.nodes as Array<{ name?: string }>) : [];
+    const animations = Array.isArray(jsonPayload?.animations) ? jsonPayload.animations : [];
+
+    return {
+      format: format === 'glb' ? 'GLB' : 'glTF',
+      version: versionStr,
+      meshCount: meshes.length,
+      materialCount: materials.length,
+      animationCount: animations.length,
+      nodeNames: nodes.map((n, i) => n.name || `Node_${i}`).slice(0, 12),
+      materialNames: materials.map((m, i) => m.name || `Material_${i}`).slice(0, 12),
+      warnings,
+    };
+  }
+
+  // FBX Binary ("Kaydara FBX binary  \x00") vs ASCII FBX
+  const headerPrefix = String.fromCharCode(...bytes.subarray(0, Math.min(20, bytes.byteLength)));
+  if (headerPrefix.startsWith('Kaydara FBX binary')) {
+    const version =
+      bytes.byteLength >= 27
+        ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(23, true)
+        : 0;
+    const asciiScan = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(bytes.byteLength, 256_000)));
+    const modelMatches = Array.from(asciiScan.matchAll(/([A-Za-z0-9_.\-]{2,36})\x00\x01(?:Model|Geometry)/g)).map((m) => m[1]);
+    const matMatches = Array.from(asciiScan.matchAll(/([A-Za-z0-9_.\-]{2,36})\x00\x01Material/g)).map((m) => m[1]);
+    const animMatches = Array.from(asciiScan.matchAll(/([A-Za-z0-9_.\-]{2,36})\x00\x01AnimStack/g)).map((m) => m[1]);
+    return {
+      format: 'FBX',
+      version: version ? `${(version / 1000).toFixed(1)} Binary` : 'Binary',
+      meshCount: Math.max(modelMatches.length, (asciiScan.match(/Geometry::/g) || []).length),
+      materialCount: Math.max(matMatches.length, (asciiScan.match(/Material::/g) || []).length),
+      animationCount: animMatches.length,
+      nodeNames: [...new Set(modelMatches)].slice(0, 12),
+      materialNames: [...new Set(matMatches)].slice(0, 12),
+      warnings,
+    };
+  }
+
+  const fbxText = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.byteLength, 300_000)));
+  if (!fbxText.includes('FBX') && !fbxText.includes('Model:') && !fbxText.includes('Objects:')) {
+    warnings.push('Header Kaydara FBX atau blok Objects ASCII tidak terdeteksi.');
+  }
+  const fbxVer = fbxText.match(/;\s*FBX\s+([\d.]+)/i)?.[1] || 'ASCII';
+  const nodeNames = Array.from(fbxText.matchAll(/"Model::([^"]+)"/g)).map((m) => m[1]);
+  const geoCount = (fbxText.match(/"Geometry::/g) || []).length;
+  const materialNames = Array.from(fbxText.matchAll(/"Material::([^"]+)"/g)).map((m) => m[1]);
+  const animNames = Array.from(fbxText.matchAll(/"AnimStack::([^"]+)"/g)).map((m) => m[1]);
+
+  return {
+    format: 'FBX',
+    version: fbxVer,
+    meshCount: Math.max(geoCount, nodeNames.length),
+    materialCount: materialNames.length,
+    animationCount: animNames.length,
+    nodeNames: [...new Set(nodeNames)].slice(0, 12),
+    materialNames: [...new Set(materialNames)].slice(0, 12),
+    warnings,
+  };
+}
+
+export function parseMidiSmf(bytes: Uint8Array): GameAssetMidiSummary | null {
+  if (
+    bytes.byteLength < 14 ||
+    bytes[0] !== 0x4d ||
+    bytes[1] !== 0x54 ||
+    bytes[2] !== 0x68 ||
+    bytes[3] !== 0x64
+  ) {
+    return null;
+  }
+
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const headerLen = view.getUint32(4, false);
+  const format = view.getUint16(8, false);
+  const trackCount = view.getUint16(10, false);
+  const division = view.getUint16(12, false);
+  const ticksPerQuarterNote = division & 0x8000 ? 480 : Math.max(24, division);
+
+  let offset = 8 + headerLen;
+  const trackNames: string[] = [];
+  const tempoChanges: Array<{ tick: number; usPerBeat: number }> = [{ tick: 0, usPerBeat: 500000 }];
+  const rawNotes: Array<{ startTick: number; endTick: number; note: number; velocity: number }> = [];
+
+  while (offset + 8 <= bytes.byteLength) {
+    const tag = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+    const chunkLen = view.getUint32(offset + 4, false);
+    const trackStart = offset + 8;
+    const trackEnd = Math.min(bytes.byteLength, trackStart + chunkLen);
+    offset = trackStart + chunkLen;
+    if (tag !== 'MTrk') continue;
+
+    let pos = trackStart;
+    let tick = 0;
+    let runningStatus = 0;
+    const activeNotes = new Map<string, { startTick: number; velocity: number }>();
+
+    const readVarLen = (): number => {
+      let val = 0;
+      for (let i = 0; i < 4 && pos < trackEnd; i += 1) {
+        const b = bytes[pos++];
+        val = (val << 7) | (b & 0x7f);
+        if ((b & 0x80) === 0) break;
+      }
+      return val;
+    };
+
+    while (pos < trackEnd) {
+      const delta = readVarLen();
+      tick += delta;
+      if (pos >= trackEnd) break;
+
+      let status = bytes[pos];
+      if (status < 0x80) {
+        status = runningStatus;
+      } else {
+        pos += 1;
+        if (status < 0xf0) runningStatus = status;
+      }
+
+      if (status === 0xff) {
+        if (pos >= trackEnd) break;
+        const metaType = bytes[pos++];
+        const len = readVarLen();
+        const dataEnd = Math.min(trackEnd, pos + len);
+        if (metaType === 0x03 && len > 0) {
+          const name = new TextDecoder().decode(bytes.subarray(pos, dataEnd)).trim();
+          if (name) trackNames.push(name.slice(0, 48));
+        } else if (metaType === 0x51 && dataEnd - pos === 3) {
+          const us = (bytes[pos] << 16) | (bytes[pos + 1] << 8) | bytes[pos + 2];
+          if (us > 0) tempoChanges.push({ tick, usPerBeat: us });
+        }
+        pos = dataEnd;
+        if (metaType === 0x2f) break;
+      } else if (status === 0xf0 || status === 0xf7) {
+        const len = readVarLen();
+        pos = Math.min(trackEnd, pos + len);
+      } else {
+        const msgType = status & 0xf0;
+        const ch = status & 0x0f;
+        if (msgType === 0xc0 || msgType === 0xd0) {
+          pos = Math.min(trackEnd, pos + 1);
+        } else if (msgType >= 0x80 && msgType <= 0xe0) {
+          if (pos + 1 >= trackEnd) break;
+          const d1 = bytes[pos++];
+          const d2 = bytes[pos++];
+          if (msgType === 0x90 && d2 > 0) {
+            activeNotes.set(`${ch}:${d1}`, { startTick: tick, velocity: d2 });
+          } else if (msgType === 0x80 || (msgType === 0x90 && d2 === 0)) {
+            const k = `${ch}:${d1}`;
+            const opened = activeNotes.get(k);
+            if (opened) {
+              rawNotes.push({
+                startTick: opened.startTick,
+                endTick: Math.max(opened.startTick + 1, tick),
+                note: d1,
+                velocity: opened.velocity,
+              });
+              activeNotes.delete(k);
+            }
+          }
+        } else {
+          break;
+        }
+      }
+    }
+
+    // Close trailing notes at track end
+    for (const [k, opened] of activeNotes.entries()) {
+      const note = Number(k.split(':')[1] || 60);
+      rawNotes.push({
+        startTick: opened.startTick,
+        endTick: Math.max(opened.startTick + ticksPerQuarterNote / 2, tick),
+        note,
+        velocity: opened.velocity,
+      });
+    }
+  }
+
+  tempoChanges.sort((a, b) => a.tick - b.tick);
+  const tickToSec = (targetTick: number): number => {
+    let sec = 0;
+    let lastTick = 0;
+    let usPerBeat = 500000;
+    for (const tc of tempoChanges) {
+      if (tc.tick >= targetTick) break;
+      sec += ((tc.tick - lastTick) / ticksPerQuarterNote) * (usPerBeat / 1_000_000);
+      lastTick = tc.tick;
+      usPerBeat = tc.usPerBeat;
+    }
+    sec += ((targetTick - lastTick) / ticksPerQuarterNote) * (usPerBeat / 1_000_000);
+    return sec;
+  };
+
+  rawNotes.sort((a, b) => a.startTick - b.startTick);
+  const events: MidiNoteTuple[] = rawNotes.slice(0, 256).map((n) => {
+    const startSec = Number(tickToSec(n.startTick).toFixed(3));
+    const endSec = tickToSec(n.endTick);
+    const durSec = Number(Math.max(0.05, Math.min(4.0, endSec - startSec)).toFixed(3));
+    const vel = Number(Math.max(0.1, Math.min(1, n.velocity / 127)).toFixed(2));
+    return [startSec, n.note, durSec, vel];
+  });
+
+  const minNote = rawNotes.length ? Math.min(...rawNotes.map((n) => n.note)) : 60;
+  const maxNote = rawNotes.length ? Math.max(...rawNotes.map((n) => n.note)) : 60;
+  const lastEndSec = events.length
+    ? Math.max(...events.map((e) => e[0] + e[2]))
+    : 0;
+  const firstTempo = tempoChanges[tempoChanges.length - 1]?.usPerBeat ?? 500000;
+
+  return {
+    format,
+    trackCount,
+    ticksPerQuarterNote,
+    bpm: Math.round(60_000_000 / firstTempo),
+    noteCount: rawNotes.length,
+    durationSec: Number(lastEndSec.toFixed(2)),
+    trackNames: [...new Set(trackNames)].slice(0, 6),
+    noteRange: [minNote, maxNote],
+    events,
+  };
+}
+
+export function inspectAudioDurationHeader(bytes: Uint8Array, format: GameAssetFormat): number | undefined {
+  if (
+    format === 'wav' &&
+    bytes.byteLength >= 44 &&
+    String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === 'RIFF' &&
+    String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]) === 'WAVE'
+  ) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const byteRate = view.getUint32(28, true);
+    const dataSize = Math.max(0, bytes.byteLength - 44);
+    if (byteRate > 0) return Number((dataSize / byteRate).toFixed(2));
+  }
+  return undefined;
+}
+
+export function parseBundledGameAssetBytes(
+  fileNameRaw: string,
+  bytes: Uint8Array,
+  index = 0
+): BundledGameAsset {
+  const safeName = sanitizeAssetFileName(fileNameRaw);
+  const detected = detectFormatAndRole(safeName);
+  if (!detected) {
+    throw new Error(`Format aset "${safeName}" belum didukung.`);
+  }
+  if (bytes.byteLength === 0) {
+    throw new Error(`File "${safeName}" kosong.`);
+  }
+  if (bytes.byteLength > MAX_SINGLE_ASSET_BYTES) {
+    throw new Error(
+      `Ukuran "${safeName}" (${Math.round(bytes.byteLength / 1024)} KB) melebihi batas mobile ${Math.round(MAX_SINGLE_ASSET_BYTES / 1024)} KB.`
+    );
+  }
+
+  const { format, role, godotFolder } = detected;
+  const mimeType = MIME_BY_FORMAT[format];
+  const base64 = bytesToBase64(bytes);
+  const dataUrl = `data:${mimeType};base64,${base64}`;
+  const id = buildAssetId(safeName, index);
+  const godotPath = `assets/${godotFolder}/${safeName}`;
+
+  const asset: BundledGameAsset = {
+    id,
+    name: safeName,
+    role,
+    format,
+    mimeType,
+    byteLength: bytes.byteLength,
+    dataUrl,
+    godotPath,
+    summary: `${format.toUpperCase()} (${(bytes.byteLength / 1024).toFixed(1)} KB)`,
+  };
+
+  if (format === 'png' || format === 'webp' || format === 'svg') {
+    const dims = parseImageDimensionsFromBytes(bytes, format);
+    if (dims) {
+      asset.width = dims.width;
+      asset.height = dims.height;
+      asset.summary = `${role === 'spritesheet' ? 'Spritesheet' : 'Sprite'} ${format.toUpperCase()} ${dims.width}×${dims.height}px`;
+    }
+    if (role === 'spritesheet') {
+      asset.cols = 4;
+      asset.rows = 1;
+    }
+  } else if (format === 'atlas-json' || format === 'atlas-txt') {
+    const text = new TextDecoder().decode(bytes);
+    const frames = parseSpriteAtlasFrames(text);
+    asset.atlasFrames = frames;
+    asset.summary = `Atlas ${frames.length} frame (${(bytes.byteLength / 1024).toFixed(1)} KB)`;
+  } else if (format === 'glb' || format === 'gltf' || format === 'fbx') {
+    const modelInfo = parse3DModelSummary(bytes, format);
+    asset.modelInfo = modelInfo;
+    asset.summary = `${modelInfo.format} · ${modelInfo.meshCount} mesh · ${modelInfo.materialCount} mat · ${modelInfo.animationCount} anim`;
+  } else if (format === 'midi') {
+    const midiInfo = parseMidiSmf(bytes);
+    if (midiInfo) {
+      asset.midiInfo = midiInfo;
+      asset.durationSec = midiInfo.durationSec;
+      asset.summary = `MIDI ${midiInfo.bpm} BPM · ${midiInfo.noteCount} nada · ${midiInfo.durationSec}s`;
+    } else {
+      asset.summary = `MIDI SMF (${(bytes.byteLength / 1024).toFixed(1)} KB)`;
+    }
+  } else {
+    const dur = inspectAudioDurationHeader(bytes, format);
+    if (dur !== undefined) asset.durationSec = dur;
+    asset.summary = `Audio ${format.toUpperCase()}${dur ? ` · ${dur}s` : ''} (${(bytes.byteLength / 1024).toFixed(1)} KB)`;
+  }
+
+  return asset;
+}
+
+export async function parseBrowserAssetFile(file: File, index = 0): Promise<BundledGameAsset> {
+  const buf = await file.arrayBuffer();
+  return parseBundledGameAssetBytes(file.name, new Uint8Array(buf), index);
+}
+
+/** Synthesizes a valid minimal 1-track chiptune SMF MIDI binary for immediate testing in Asset Studio. */
+export function buildSampleMidiBuffer(): Uint8Array {
+  // Tempo 135 BPM (~444444 us/beat), 4 arcade arpeggio notes in MThd + MTrk
+  const events: number[] = [
+    0x00, 0xff, 0x51, 0x03, 0x06, 0xc8, 0x1c,
+    0x00, 0x90, 60, 100, 0x60, 0x80, 60, 0,
+    0x00, 0x90, 64, 104, 0x60, 0x80, 64, 0,
+    0x00, 0x90, 67, 110, 0x60, 0x80, 67, 0,
+    0x00, 0x90, 72, 118, 0x78, 0x80, 72, 0,
+    0x00, 0xff, 0x2f, 0x00,
+  ];
+  const mtrkLen = events.length;
+  const out = new Uint8Array(14 + 8 + mtrkLen);
+  out.set([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0], 0);
+  out.set([0x4d, 0x54, 0x72, 0x6b, (mtrkLen >>> 24) & 0xff, (mtrkLen >>> 16) & 0xff, (mtrkLen >>> 8) & 0xff, mtrkLen & 0xff], 14);
+  out.set(events, 22);
+  return out;
+}
+
+/** Generates a lightweight playable Web Audio preview handle for parsed MIDI events (zero external libs). */
+export function playMidiEventsWithWebAudio(events: MidiNoteTuple[]): { stop: () => void } {
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx || !events.length) return { stop: () => {} };
+  const ctx = new AudioCtx();
+  const base = ctx.currentTime + 0.04;
+  const activeOscs: OscillatorNode[] = [];
+
+  for (const [startSec, midiNote, durSec, vel] of events.slice(0, 128)) {
+    const freq = 440 * Math.pow(2, (midiNote - 69) / 12);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = midiNote < 52 ? 'triangle' : 'square';
+    osc.frequency.setValueAtTime(freq, base + startSec);
+    const t0 = base + startSec;
+    const t1 = t0 + Math.max(0.05, durSec);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(Math.min(0.18, vel * 0.16), t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t1);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t1 + 0.02);
+    activeOscs.push(osc);
+  }
+
+  return {
+    stop: () => {
+      for (const osc of activeOscs) {
+        try {
+          osc.stop();
+        } catch {
+          // ignore already stopped oscillators
+        }
+      }
+      void ctx.close().catch(() => {});
+    },
+  };
+}

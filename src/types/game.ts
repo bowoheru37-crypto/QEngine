@@ -33,6 +33,84 @@ export interface AgentProgressStep {
   sources?: GroundingSource[];
 }
 
+export type GameAssetRole =
+  | 'sprite'
+  | 'spritesheet'
+  | 'atlas'
+  | 'model-3d'
+  | 'audio'
+  | 'midi';
+
+export type GameAssetFormat =
+  | 'png'
+  | 'webp'
+  | 'svg'
+  | 'atlas-json'
+  | 'atlas-txt'
+  | 'glb'
+  | 'gltf'
+  | 'fbx'
+  | 'ogg'
+  | 'webm'
+  | 'mp3'
+  | 'aac'
+  | 'midi'
+  | 'wav';
+
+export interface GameAssetAtlasFrame {
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface GameAssetModelSummary {
+  format: 'GLB' | 'glTF' | 'FBX';
+  version?: string;
+  meshCount: number;
+  materialCount: number;
+  animationCount: number;
+  nodeNames: string[];
+  materialNames: string[];
+  warnings: string[];
+}
+
+/** [startSec, midiNote, durationSec, velocity0to1] */
+export type MidiNoteTuple = [number, number, number, number];
+
+export interface GameAssetMidiSummary {
+  format: number;
+  trackCount: number;
+  ticksPerQuarterNote: number;
+  bpm: number;
+  noteCount: number;
+  durationSec: number;
+  trackNames: string[];
+  noteRange: [number, number];
+  events: MidiNoteTuple[];
+}
+
+export interface BundledGameAsset {
+  id: string;
+  name: string;
+  role: GameAssetRole;
+  format: GameAssetFormat;
+  mimeType: string;
+  byteLength: number;
+  dataUrl: string;
+  godotPath: string;
+  summary: string;
+  width?: number;
+  height?: number;
+  cols?: number;
+  rows?: number;
+  atlasFrames?: GameAssetAtlasFrame[];
+  modelInfo?: GameAssetModelSummary;
+  midiInfo?: GameAssetMidiSummary;
+  durationSec?: number;
+}
+
 export interface GeneratedGame {
   id?: string;
   title: string;
@@ -42,6 +120,7 @@ export interface GeneratedGame {
   controls: string[];
   announcerLine: string;
   assetManifest?: string[];
+  bundledAssets?: BundledGameAsset[];
   htmlGame: string;
   godotProject: string;
   godotMainScene: string;
