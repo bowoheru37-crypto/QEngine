@@ -290,7 +290,7 @@ test('parseBundledGameAssetBytes rejects extension/content mismatches and accept
   const validSvg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1z"/></svg>');
   const validAsciiFbx = new TextEncoder().encode('; FBX 7.4.0 project file\nObjects: {}');
   const validBinaryFbx = new Uint8Array(64);
-  validBinaryFbx.set(new TextEncoder().encode('Kaydara FBX Binary  \\x00\\x1a\\x00'), 0);
+  validBinaryFbx.set(new TextEncoder().encode('Kaydara FBX Binary  \x00\x1a\x00'), 0);
   new DataView(validBinaryFbx.buffer).setUint32(23, 7400, true);
   const invalidBinaryFbx = validBinaryFbx.slice();
   invalidBinaryFbx[21] = 0x00;
