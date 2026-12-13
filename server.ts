@@ -254,6 +254,12 @@ function rateLimit(scope: string, limit: number, windowMs: number) {
 }
 function mapGeminiError(err: unknown): { status: number; message: string } {
   const msg = err instanceof Error ? err.message : String(err);
+  if (msg === 'OPENAI_API_KEY_MISSING' || msg === 'AI_PROVIDER_NOT_CONFIGURED') {
+    return { status: 503, message: 'Belum ada provider AI yang dikonfigurasi. Tambahkan OPENAI_API_KEY atau GEMINI_API_KEY pada server secrets.' };
+  }
+  if (msg === 'AI_PROVIDER_INVALID') {
+    return { status: 500, message: 'Konfigurasi AI_PROVIDER tidak valid. Gunakan auto, openai, atau gemini.' };
+  }
   if (msg === 'GEMINI_API_KEY_MISSING') {
     return {
       status: 503,
@@ -354,7 +360,7 @@ async function runGameGenerationPipeline(
       label: `Mengindeks ${stats.totalFiles} file engine/godot/ dengan Gemini Embeddings`,
       detail: 'Memetakan renderer, core math, input, audio, animation, dan export...',
     });
-    const indexed = await matchGodotSubsystems(input.prompt, ai, 6, pipelineSignal);
+    const indexed = await matchGodotSubsystems(input.prompt, ai!, 6, pipelineSignal);
     throwIfAborted(pipelineSignal);
     subsystems = indexed.subsystems;
     embeddingMethod = indexed.method;
@@ -641,6 +647,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
 
     const streamPromise = (async () => {
       throwIfAborted(activeSignal);
+      if (!ai) throw new Error('GEMINI_API_KEY_MISSING');
       const stream = await ai.models.generateContentStream({
         model: 'gemini-4-hydrogen',
         contents: generationPrompt,
@@ -809,6 +816,7 @@ app.get('/api/health', (_req, res) => {
     godotAvailable: stats.available,
     godotFiles: stats.totalFiles,
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    generationProviders: getGenerationProviderStatus(),
   });
 });
 
