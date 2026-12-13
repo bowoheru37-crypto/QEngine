@@ -1,6 +1,6 @@
 # MungilEngine Integration Contract
 
-**Status:** first opt-in QEngine-owned planning slice and generation lifecycle hardening implemented; full upstream MungilEngine runtime integration is not claimed.
+**Status:** one user-authored MungilEngine concept-analysis module and its regression tests have been adapted into QEngine's server boundary; planning remains opt-in and disabled by default. Generation lifecycle hardening is implemented. Full upstream MungilEngine runtime integration is not claimed.
 **Target:** QEngine root React/Express web application.
 **Upstream:** https://github.com/bowoheru37-crypto/MungilEngine (main).
 **Scope:** browser/web only. Native Android, desktop, APK/AAB and native engine builds remain out of scope.
@@ -105,7 +105,7 @@ The implementation now includes a bounded, opt-in QEngine planning adapter backe
 
 ## Stage 2 — QEngine-owned headless adapter contract
 
-A standalone, versioned adapter contract is defined in [MUNGIL_ENGINE_ADAPTER_CONTRACT.md](MUNGIL_ENGINE_ADAPTER_CONTRACT.md). The contract remains the design boundary; the runtime slice is an independently authored QEngine helper, not imported Mungil code. It is opt-in, disabled by default, and adds no route or UI. QEngine remains the sole generator and playable HTML validator. Rights/provenance review is still required before any upstream source adoption.
+A standalone, versioned adapter contract is defined in [MUNGIL_ENGINE_ADAPTER_CONTRACT.md](MUNGIL_ENGINE_ADAPTER_CONTRACT.md). The current runtime slice adapts one user-authored MungilEngine concept-analysis module into QEngine's server boundary, replacing its bytecode checksum dependency with Node SHA-256. It is opt-in, disabled by default, and adds no route or UI. QEngine remains the sole generator and playable HTML validator. Broader source, dependency, asset or runtime adoption remains subject to separate rights/provenance and compatibility review.
 
 ## Exact-head CI verification — documentation-only state
 
