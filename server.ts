@@ -124,7 +124,7 @@ async function isValidPublicHttpUrl(raw: string): Promise<boolean> {
   try {
     if (typeof raw !== 'string' || raw.length > 2048) return false;
     const parsed = new URL(raw);
-    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) return false;
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password || parsed.port) return false;
 
     const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
     if (!host) return false;
@@ -150,7 +150,7 @@ type RateLimitBucket = { count: number; resetAt: number };
 const rateLimitBuckets = new Map<string, RateLimitBucket>();
 let rateLimitChecks = 0;
 
-async function consumeSharedRateLimit(key: string, limit: number, windowMs: number): Promise<{ count: number; resetSeconds: number }> {
+async function consumeSharedRateLimit(key: string, windowMs: number): Promise<{ count: number; resetSeconds: number }> {
   if (!redisRestUrl || !redisRestToken) throw new Error('SHARED_RATE_LIMIT_NOT_CONFIGURED');
   const script = [
     "local count = redis.call('INCR', KEYS[1])",
@@ -190,7 +190,6 @@ function rateLimit(scope: string, limit: number, windowMs: number) {
       try {
         const shared = await consumeSharedRateLimit(
           `qengine:rate-limit:${scope}:${encodeURIComponent(clientIp)}`,
-          limit,
           windowMs
         );
         count = shared.count;
