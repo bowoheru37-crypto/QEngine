@@ -163,6 +163,12 @@ export interface InterfaceProfile {
     remappableInput?: boolean; captions?: boolean; colorIndependentSignals?: boolean;
     focusNavigation?: boolean; screenReaderLabels?: boolean;
   };
+  layout?: {
+    responsive?: boolean;
+    safeAreaInsets?: boolean;
+    minTapTargetPx?: number;
+    breakpoints?: number[];
+  };
 }
 export interface RuntimeTarget {
   platform: 'web' | 'pwa' | 'desktop' | 'mobile' | 'console' | 'unspecified';
