@@ -28,6 +28,7 @@ function iconFor(asset: QEngineAssetRecord) {
 export function AssetWorkspace({ projectId, onClose, initialManifest, onManifestChange }: AssetWorkspaceProps) {
   const safeProjectId = useMemo(() => projectId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || 'local-project', [projectId]);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const zipInputRef = useRef<HTMLInputElement | null>(null);
   const [assets, setAssets] = useState<QEngineAssetRecord[]>([]);
   const [selected, setSelected] = useState<QEngineAssetRecord | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -112,6 +113,47 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
     if (failures.length) setError(failures.slice(0, 4).join('\n') + (failures.length > 4 ? '\nDan ' + (failures.length - 4) + ' file lain gagal.' : ''));
     setBusy(false);
   }, [busy, makeManifest, onManifestChange, refresh, safeProjectId]);
+
+  const exportBundle = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { exportAssetBundle } = await import('../lib/assetBundle');
+      const manifest = makeManifest(assets);
+      const blob = await exportAssetBundle(safeProjectId, manifest);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'qengine-assets-' + safeProjectId + '.zip';
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus('Project asset bundle berhasil diekspor.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Ekspor project gagal.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const importBundle = async (file: File) => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setStatus('Memeriksa project bundle...');
+    try {
+      const { importAssetBundle } = await import('../lib/assetBundle');
+      const manifest = await importAssetBundle(file, safeProjectId);
+      const records = await refresh();
+      onManifestChange?.({ ...manifest, assets: records });
+      setStatus(records.length + ' aset berhasil diimpor dari project ZIP.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Impor project ZIP gagal.');
+    } finally {
+      setBusy(false);
+      if (zipInputRef.current) zipInputRef.current.value = '';
+    }
+  };
 
   const previewAsset = async (asset: QEngineAssetRecord) => {
     setError('');
@@ -198,9 +240,21 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
               onChange={onFileChange}
               className="sr-only"
             />
-            <button type="button" disabled={busy || loading} onClick={() => inputRef.current?.click()} className="mt-3 min-h-[44px] px-4 rounded-lg bg-[#a4f36c] text-[#09121e] text-sm font-bold disabled:opacity-50">
-              {busy ? 'Memproses...' : 'Pilih File'}
-            </button>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <button type="button" disabled={busy || loading} onClick={() => inputRef.current?.click()} className="min-h-[44px] px-4 rounded-lg bg-[#a4f36c] text-[#09121e] text-sm font-bold disabled:opacity-50">
+                {busy ? 'Memproses...' : 'Pilih File'}
+              </button>
+              <button type="button" disabled={busy || loading} onClick={() => zipInputRef.current?.click()} className="min-h-[44px] px-4 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-semibold disabled:opacity-50">
+                Import Project ZIP
+              </button>
+              <button type="button" disabled={busy || loading || assets.length === 0} onClick={() => void exportBundle()} className="min-h-[44px] px-4 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-semibold disabled:opacity-50">
+                Export Project ZIP
+              </button>
+            </div>
+            <input ref={zipInputRef} type="file" accept=".zip,application/zip" onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              if (file) void importBundle(file);
+            }} className="sr-only" />
           </div>
 
           {status && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{status}</p>}
