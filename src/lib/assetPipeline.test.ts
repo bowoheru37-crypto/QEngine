@@ -1,0 +1,89 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { validateImportedAsset, MAX_ASSET_FILE_BYTES, createAssetManifest } from './assetPipeline.ts';
+
+function file(name: string, bytes: number[]) {
+  const blob = new Blob([new Uint8Array(bytes)]);
+  return Object.assign(blob, { name });
+}
+
+describe('QEngine asset import validation', () => {
+  it('accepts PNG and computes a SHA-256 checksum', async () => {
+    const result = await validateImportedAsset(file('sprite.png', [0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00]));
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.asset.kind, 'image');
+    assert.equal(result.asset.format, 'png');
+    assert.equal(result.asset.preview.available, true);
+    assert.equal(result.asset.sha256.length, 64);
+  });
+
+  it('accepts animated GIF as image preview content', async () => {
+    const result = await validateImportedAsset(file('loop.gif', [...new TextEncoder().encode('GIF89a'), 1, 0, 1, 0, 0]));
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.asset.format, 'gif');
+    assert.equal(result.asset.preview.mode, 'image');
+  });
+
+  it('rejects an extension/signature mismatch', async () => {
+    const result = await validateImportedAsset(file('fake.png', [...new TextEncoder().encode('MZ')]));
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.code, 'ASSET_SIGNATURE_MISMATCH');
+  });
+
+  it('accepts GLB v2 signature but does not claim a renderer exists', async () => {
+    const bytes = [0x67,0x6c,0x54,0x46, 2,0,0,0, 20,0,0,0, 0,0,0,0, 0,0,0,0];
+    const result = await validateImportedAsset(file('model.glb', bytes));
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.asset.kind, 'model-3d');
+    assert.equal(result.asset.validation, 'partial');
+    assert.equal(result.asset.preview.available, false);
+  });
+
+  it('blocks remote GLTF resources', async () => {
+    const gltf = JSON.stringify({ asset: { version: '2.0' }, scenes: [], nodes: [], buffers: [{ uri: 'https://evil.example/buffer.bin' }] });
+    const result = await validateImportedAsset(file('model.gltf', [...new TextEncoder().encode(gltf)]));
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.code, 'GLTF_UNSAFE_URI');
+  });
+
+  it('rejects SVG script, event handlers and external references', async () => {
+    const cases = [
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+      '<svg onload="alert(1)"></svg>',
+      '<svg><image href="https://evil.example/a.png"/></svg>',
+    ];
+    for (const markup of cases) {
+      const result = await validateImportedAsset(file('unsafe.svg', [...new TextEncoder().encode(markup)]));
+      assert.equal(result.ok, false);
+    }
+  });
+
+  it('accepts supported versioned scene JSON as structural preview only', async () => {
+    const json = JSON.stringify({ schemaVersion: 'qengine.scene/v1', id: 'scene-main', objects: [] });
+    const result = await validateImportedAsset(file('main.json', [...new TextEncoder().encode(json)]));
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.asset.kind, 'scene');
+    assert.equal(result.asset.preview.mode, 'json');
+    assert.match(result.asset.preview.reason || '', /bukan simulasi runtime/);
+  });
+
+  it('rejects unsupported executable formats and over-limit files', async () => {
+    const executable = await validateImportedAsset(file('payload.exe', [0x4d,0x5a,0x00]));
+    assert.equal(executable.ok, false);
+    const oversized = { name: 'large.png', size: MAX_ASSET_FILE_BYTES + 1, arrayBuffer: async () => new ArrayBuffer(0) };
+    const large = await validateImportedAsset(oversized);
+    assert.equal(large.ok, false);
+    if (!large.ok) assert.equal(large.code, 'ASSET_FILE_TOO_LARGE');
+  });
+
+  it('creates a versioned empty project manifest', () => {
+    const manifest = createAssetManifest('project_1');
+    assert.equal(manifest.schemaVersion, 'qengine.assets/v1');
+    assert.deepEqual(manifest.assets, []);
+    assert.deepEqual(manifest.references, []);
+  });
+});
