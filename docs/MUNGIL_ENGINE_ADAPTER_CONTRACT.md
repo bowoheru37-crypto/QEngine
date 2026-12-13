@@ -1,6 +1,6 @@
 # MungilEngine Headless Adapter Contract
 
-**Status:** QEngine-owned design contract; no upstream code is imported or executed.
+**Status:** QEngine-owned server contract; one user-authored MungilEngine concept-analysis module has been adapted for QEngine. No upstream runtime/compiler/provider or assets are imported or executed.
 **Target:** existing QEngine Express generation orchestration.
 **Version:** qengine.mungil-adapter/v1.
 **UI:** none. This contract must not create or require any new UI surface.
@@ -126,34 +126,33 @@ The envelope is an adapter boundary, not a replacement for GameSpec, EngineGener
 
 Fallback must not silently alter the prompt, target, user-selected options or provider cost policy. The existing QEngine path remains the source of truth for final user-visible success/failure.
 
-## 8. Release gates before implementation
+## 8. Rights, provenance and release gates
 
-1. Written confirmation of license/permission to use MungilEngine source and dependencies. The inspected upstream main root did not expose a LICENSE/LICENSE.md/COPYING file; no source/assets/binaries may be copied before this gate passes.
-2. Exact source and test review of the selected upstream capability, including all transitive imports and platform assumptions.
-3. Implement QEngine-owned TypeScript types and pure validators with malformed-input, size, cycle, timeout, fallback and prompt-preservation tests.
-4. Add a server-only adapter behind a disabled-by-default feature flag. Do not change React components or existing route response shape.
-5. Verify current QEngine build/lint/E2E and desktop/mobile visual regression. Verify adapter-on, adapter-off and adapter-failure paths.
-6. Only then consider a narrowly scoped upstream runtime dependency or vendored source, with license notices and dependency/security review.
+1. The adapted `src/engine/conceptIntelligence.ts` source and its relevant tests were reviewed. Their visible commit history is authored by the user's GitHub account, and the user previously confirmed permission to adapt code they own. This is limited to code the user holds rights to; it is not blanket clearance for third-party contributions, dependencies or assets.
+2. The inspected MungilEngine main root did not expose LICENSE/LICENSE.md/COPYING. Do not reuse other upstream source, dependencies, assets or binaries until their rights/provenance are established.
+3. QEngine adapts only the pure concept-analysis module. Its checksum dependency on Mungil `bytecode.ts` was replaced with Node SHA-256; no bytecode/runtime dependency is imported.
+4. Keep the server-side adapter behind a disabled-by-default feature flag. Do not change React components, UI or existing route response shape.
+5. Verify build/lint/E2E, desktop/mobile, resource bounds, fallback and cancellation at the exact PR head.
+6. Any broader compiler/runtime/provider/source or asset adoption requires separate rights, compatibility, dependency and security review.
 
-**Current decision:** the safe boundary is implemented as an independently authored, opt-in QEngine planning helper. Importing, vendoring, or executing upstream MungilEngine code remains blocked until rights/provenance and exact source/test review are satisfied. This PR does not claim full MungilEngine runtime integration.
-
+**Current decision:** one user-authored concept-analysis module has been adapted for QEngine's server-side planning boundary. This is not full MungilEngine runtime integration; no Mungil compiler, bytecode/runtime, provider execution, asset pipeline, binary or UI is imported.
 
 ## Runtime implementation and verification note — 13 December 2026
 
-QEngine contains an independently authored implementation at `server/mungilPlanningAdapter.ts`. It normalizes Unicode/whitespace, extracts a deliberately small set of genre/mechanic signals, reports explicit constraint conflicts, and fingerprints the original prompt with SHA-256. Its hints are advisory, limited to 2,400 characters and are never treated as task execution, generated assets or playable output.
+QEngine adapts the user-authored `src/engine/conceptIntelligence.ts` module into `server/conceptIntelligence.ts`, with its relevant regression tests adapted into `server/conceptIntelligence.test.ts`. The deterministic heuristic analyzes game/character/hybrid/unknown intent, genres, mechanics, visual styles, platform mentions, dimensions, offline/FPS constraints, conflicts, ambiguities, missing information, completeness and quality scores. The upstream bytecode checksum dependency is replaced with Node SHA-256; no Mungil bytecode/runtime dependency is imported. The adapted module is server-only.
 
-The integration is opt-in through `QENGINE_MUNGIL_PLANNING_ENABLED=true` and remains disabled by default. It runs only for browser requests with one explicit 2D dimension. QEngine currently has no separate 2.5D generation mode, so 2.5D, 3D, unspecified/conflicting dimensions, Godot requests, disabled configuration and malformed input receive no planning hints and continue through QEngine's existing generation path.
+The bounded adapter in `server/mungilPlanningAdapter.ts` emits advisory hints only if all conditions hold: feature flag enabled, browser-only request, prompt within the 4,000-codepoint analyzer limit without truncation, game/hybrid intent, exactly one explicit 2D dimension, and no detected conflicts. 2.5D (no separate QEngine execution mode), 3D, unspecified/ambiguous dimensions, unknown or character-only intent, truncated prompts, conflicting constraints, Godot requests and disabled/malformed requests receive no hints and continue through QEngine's existing generation path. The original prompt, selected target platform, UI, route response and HTML validation remain authoritative.
 
-The adapter does not import or vendor MungilEngine source. It does not execute production tasks, call generation providers, generate assets, or validate playable output. QEngine continues to own generation, HTML acceptance, preview, refinement and export.
+The feature flag `QENGINE_MUNGIL_PLANNING_ENABLED` remains false by default. Hints are advisory and capped at 2,400 characters. Heuristic completeness/quality scores are not model confidence scores, validation scores or correctness guarantees. The adapter does not execute task graphs, call providers, generate assets or validate playable output.
 
-Request lifecycle hardening was added in `server/requestLifecycle.ts` and `server.ts`:
-- A pipeline deadline bounds the generation workflow to 180 seconds.
-- Each streamed generation attempt has a 75-second deadline; timeout aborts the SDK's client-side stream.
-- Client response disconnects propagate cancellation through generation, optional web research, and Godot embedding calls.
-- Retry backoff is abort-aware; no subsequent retry starts after the request has been cancelled.
-- The retry schedule remains bounded to two retries (1.5 seconds and 3 seconds) for transient failures only.
-- Node tests cover eligible/ineligible dimensions, feature-flag and Godot bypass, malformed-input fallback, transient/non-transient retries, cancellation during backoff and deadline normalization.
+Request lifecycle hardening is implemented in `server/requestLifecycle.ts` and `server.ts`:
+- A pipeline deadline bounds generation to 180 seconds.
+- Each streamed generation attempt has a 75-second deadline; timeout aborts the SDK client-side stream.
+- Client disconnects propagate cancellation through generation, optional research and Godot embedding calls.
+- Local waits race abort signals; retry backoff is abort-aware and no subsequent retry starts after cancellation.
+- Transient generation failures are retried at most twice (1.5 seconds and 3 seconds); non-transient failures are not retried.
+- Tests cover concept analysis, eligibility/fallback, retries, deadline normalization, pending-operation abort and response-close cancellation.
 
-The Google Gen AI SDK documents `abortSignal` on generation and embedding configs as client-side cancellation. It does not guarantee that provider-side processing or billing stops after a client abort. This limitation remains explicit; request cancellation primarily releases local HTTP/stream resources and prevents further local retry work.
+The Google Gen AI SDK's `abortSignal` is client-side cancellation. It does not guarantee that provider-side processing or billing stops after a client abort. No stronger claim is made.
 
-No QEngine UI, CSS, navigation, route response schema, dependency version or lockfile changes were made. No upstream source/assets/binaries were copied. CI must pass on the final PR head; no deployment or production-readiness claim is made here.
+No QEngine UI, CSS, navigation, route response schema, dependency version or lockfile was changed. No Mungil compiler, bytecode/runtime, provider execution, asset pipeline, binary or UI was imported. One user-authored concept-analysis module and its tests were adapted as described above. Broader reuse remains subject to rights/provenance review. CI results, live generation and deployment are separate release gates; no production readiness is implied here.
