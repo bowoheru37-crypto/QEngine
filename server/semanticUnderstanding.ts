@@ -152,3 +152,25 @@ export function validateSemanticAnalysisResult(value: unknown): boolean {
   } else if (result.embedding !== undefined || result.semanticMode === 'hybrid' || result.semanticMode !== result.analyzer.mode) return false;
   return true;
 }
+
+
+/** Bind analysis to the exact DNA source, rejecting stale/cross-prompt embeddings. */
+export function applySemanticAnalysisToDNA(
+  dna: UniversalGameDNA,
+  result: SemanticAnalysisResult
+): UniversalGameDNA {
+  if (!validateSemanticAnalysisResult(result)) throw new TypeError('INVALID_SEMANTIC_ANALYSIS_RESULT');
+  if (dna.provenance.sourceChecksum !== result.sourceChecksum) throw new Error('SEMANTIC_SOURCE_CHECKSUM_MISMATCH');
+  const { semanticRepresentation: _previousEmbedding, ...provenanceWithoutEmbedding } = dna.provenance;
+  const provenance: UniversalGameDNA['provenance'] = {
+    ...provenanceWithoutEmbedding,
+    analyzer: { ...result.analyzer },
+    ...(result.embeddingStatus === 'available' && result.embedding
+      ? { semanticRepresentation: { ...result.embedding, vector: [...result.embedding.vector] } }
+      : {}),
+  };
+  const next: UniversalGameDNA = { ...dna, provenance };
+  const validation = validateUniversalGameDNA(next);
+  if (!validation.valid) throw new Error(`SEMANTIC_DNA_INVALID:${validation.issues.map((issue) => issue.path).join(',')}`);
+  return next;
+}
