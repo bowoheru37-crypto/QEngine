@@ -505,3 +505,14 @@ Apply these standards pragmatically:
 - UI/source changes: none. No Mungil runtime integration, remote service connection, deployment or UI modification is claimed.
 - Blockers: confirm source-use rights/license; perform a focused source/test comparison for one Mungil capability against QEngine's current canonical owner; define a versioned adapter contract before runtime wiring.
 - Next: select the smallest web capability that improves the existing QEngine prompt-to-playable-game flow, then implement it behind the existing UI and verify exact-head build/lint/E2E plus visual regression.
+
+### 2026-12-13 — MungilEngine Stage 1 capability and canonical-owner audit
+
+- Audited QEngine's active root web application: `src/App.tsx`, `src/components/PromptStudioView.tsx`, `server.ts`, browser generation/refinement/TTS routes and HTML artifact validation. QEngine remains the UI, browser generation and playable HTML execution owner.
+- Mapped MungilEngine's ConceptIntelligence, AdaptiveGamePlan, versioned provider-neutral generation contract, GameProductionCompiler, canonical asset contract/live bridge, and multi-agent/provider/media subsystems to their current QEngine counterparts.
+- Confirmed the production compiler is a planning/task-graph component; its source explicitly does not own asset bytes, provider execution, scene runtime or simulation. Its focused tests validate task graph and canonical binding behavior, not a complete provider-to-playable workflow.
+- Upstream `docs/ROADMAP_AND_STATUS.md` reports release HOLD; external art/audio/model asset nodes and arbitrary 3D blueprint event execution remain incomplete. Upstream Issue #382 remains open for provider execution, byte-level artifact acceptance, repair and end-to-end playable verification.
+- Dependency baselines differ materially; no package manifest or lockfile merge is justified. Native Android/Kotlin, C99/WASM and desktop remain outside the current web/PWA phase.
+- Rights gate remains blocking: no root LICENSE/LICENSE.md/COPYING was found on the inspected MungilEngine main branch. No upstream code, assets or binaries were copied or vendored.
+- Recommended first slice is a deterministic, bounded, server-side planning/normalization adapter only; QEngine's existing browser generator remains the execution and playable-HTML owner. This is a candidate pending rights clearance, exact source/test review, schema, capability mapping and fallback/security tests.
+- No QEngine UI/source/dependency/runtime changes; no tests/build/E2E/visual regression run. This stage is an evidence-based architecture mapping only.
