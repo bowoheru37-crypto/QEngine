@@ -30,10 +30,33 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    function isValidModulePath(modulePath) {
+      return modulePath is string
+        && modulePath.size() > 13
+        && modulePath.size() <= 160
+        && modulePath.matches('engine/godot/.+')
+        && !modulePath.matches('.*\\.\\..*');
+    }
+
     function isValidModuleList(mods) {
       return mods is list
         && mods.size() <= 16
-        && (mods.size() == 0 || (mods[0] is string && mods[0].size() <= 160));
+        && (mods.size() <= 0 || isValidModulePath(mods[0]))
+        && (mods.size() <= 1 || isValidModulePath(mods[1]))
+        && (mods.size() <= 2 || isValidModulePath(mods[2]))
+        && (mods.size() <= 3 || isValidModulePath(mods[3]))
+        && (mods.size() <= 4 || isValidModulePath(mods[4]))
+        && (mods.size() <= 5 || isValidModulePath(mods[5]))
+        && (mods.size() <= 6 || isValidModulePath(mods[6]))
+        && (mods.size() <= 7 || isValidModulePath(mods[7]))
+        && (mods.size() <= 8 || isValidModulePath(mods[8]))
+        && (mods.size() <= 9 || isValidModulePath(mods[9]))
+        && (mods.size() <= 10 || isValidModulePath(mods[10]))
+        && (mods.size() <= 11 || isValidModulePath(mods[11]))
+        && (mods.size() <= 12 || isValidModulePath(mods[12]))
+        && (mods.size() <= 13 || isValidModulePath(mods[13]))
+        && (mods.size() <= 14 || isValidModulePath(mods[14]))
+        && (mods.size() <= 15 || isValidModulePath(mods[15]));
     }
 
     function isValidGameProject(data) {
