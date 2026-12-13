@@ -16,6 +16,23 @@ test('classifies a mixed game and character concept without inventing missing da
   assert.ok(result.qualityScore <= result.completenessScore);
 });
 
+
+test('records exact normalized source spans and scoped lexical evidence confidence', () => {
+  const result = analyzeConceptPrompt('Create a ｐｌａｔｆｏｒｍｅｒ and another PLATFORMER for web');
+  const signal = result.signals.genre.find((item) => item.id === 'platformer');
+  assert.ok(signal);
+  assert.deepEqual(signal.matchedTerms, ['platformer']);
+  assert.equal(signal.sourceSpans.length, 2);
+  for (const span of signal.sourceSpans) {
+    assert.equal(span.sourceField, 'normalizedPrompt');
+    assert.equal(span.offsetUnit, 'utf16-code-unit');
+    assert.equal(result.normalizedPrompt.slice(span.start, span.end), span.text);
+    assert.equal(span.matchedTerm, 'platformer');
+  }
+  assert.equal(signal.evidenceConfidence.score, 1);
+  assert.equal(signal.evidenceConfidence.method, 'literal-token-boundary-match');
+  assert.equal(signal.evidenceConfidence.scope, 'lexical-detection-only');
+});
 test('Android platform naming does not create a false humanoid-character signal', () => {
   const result = analyzeConceptPrompt('Build an action RPG for Android with offline support');
   assert.equal(result.intent, 'game');

@@ -15,10 +15,24 @@ export const MAX_CONCEPT_PROMPT_LENGTH = 4000;
 export type ConceptIntent = 'game' | 'character' | 'hybrid' | 'unknown';
 export type ConceptDimension = '2D' | '2.5D' | '3D';
 
+export interface ConceptSourceSpan {
+  sourceField: 'normalizedPrompt';
+  offsetUnit: 'utf16-code-unit';
+  start: number;
+  end: number;
+  text: string;
+  matchedTerm: string;
+}
 export interface ConceptSignal {
   id: string;
   label: string;
   matchedTerms: string[];
+  sourceSpans: ConceptSourceSpan[];
+  evidenceConfidence: {
+    score: 1;
+    method: 'literal-token-boundary-match';
+    scope: 'lexical-detection-only';
+  };
 }
 
 export interface ConceptConstraints {
@@ -122,14 +136,41 @@ const PLATFORM_TERMS: Array<{ term: string; platform: string }> = [
 
 function matchSignals(prompt: string, entries: LexiconEntry[]): ConceptSignal[] {
   return entries.flatMap((entry) => {
-    const matchedTerms = entry.terms.filter((term) => {
-      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'iu').test(prompt);
+    const matches = entry.terms.flatMap((term) => {
+      const escaped = term.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&');
+      const matcher = new RegExp(`(^|[^\\p{L}\\p{N}])(${escaped})(?=$|[^\\p{L}\\p{N}])`, 'giu');
+      return [...prompt.matchAll(matcher)].map((match) => {
+        const prefix = match[1] ?? '';
+        const text = match[2] ?? '';
+        const start = (match.index ?? 0) + prefix.length;
+        return {
+          term,
+          span: {
+            sourceField: 'normalizedPrompt' as const,
+            offsetUnit: 'utf16-code-unit' as const,
+            start,
+            end: start + text.length,
+            text,
+            matchedTerm: term,
+          },
+        };
+      });
     });
-    return matchedTerms.length > 0 ? [{ id: entry.id, label: entry.label, matchedTerms }] : [];
+    if (matches.length === 0) return [];
+    return [{
+      id: entry.id,
+      label: entry.label,
+      matchedTerms: unique(matches.map((match) => match.term)),
+      sourceSpans: matches.map((match) => match.span).sort((left, right) => left.start - right.start),
+      // Confidence is for literal term detection only, not inferred intent.
+      evidenceConfidence: {
+        score: 1 as const,
+        method: 'literal-token-boundary-match' as const,
+        scope: 'lexical-detection-only' as const,
+      },
+    }];
   });
 }
-
 function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
 }
