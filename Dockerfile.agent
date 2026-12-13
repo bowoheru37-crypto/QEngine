@@ -1,0 +1,16 @@
+FROM oven/bun:1 AS runtime
+WORKDIR /app
+
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+
+COPY --chown=bun:bun server.ts ./server.ts
+COPY --chown=bun:bun server ./server
+COPY --chown=bun:bun engine/godot ./engine/godot
+
+ENV NODE_ENV=production
+ENV REQUIRE_SHARED_RATE_LIMIT=false
+EXPOSE 3000
+
+USER bun
+CMD ["bun", "server.ts"]
