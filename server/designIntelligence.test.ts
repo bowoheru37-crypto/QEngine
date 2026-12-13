@@ -132,7 +132,18 @@ test('exports deterministic image and audio prompts strictly from authored Game 
     ambience: ['wind through tall grass'],
     soundEffects: ['soft lantern chime'],
     spatialAudio: 'positional',
+    vfx: [{ id: 'lantern-glow', weight: 1 }],
     synchronizationEvents: ['lantern-lit'],
+    events: [{
+      id: 'lantern-lit',
+      trigger: 'world.lantern.activated',
+      cues: [
+        { channel: 'camera', action: 'gentle-focus', durationMs: 500 },
+        { channel: 'vfx', action: 'glow-pulse', intensity: 0.7, durationMs: 700 },
+        { channel: 'music', action: 'add-chime-layer', durationMs: 900 },
+        { channel: 'sound-effect', action: 'soft-lantern-chime' },
+      ],
+    }],
   };
   const first = composeDesignPromptExports(dna);
   const second = composeDesignPromptExports(dna);
