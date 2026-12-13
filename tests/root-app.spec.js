@@ -334,9 +334,9 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   await page.route("**/api/games/generate-stream", async route => {
     submitted.push(route.request().postDataJSON());
     const body = [
-      'event: progress\\ndata: {"id":"indexing","status":"done","label":"Fixture modules indexed"}',
-      'event: complete\\ndata: ' + JSON.stringify({ game: fixture })
-    ].join("\\n\\n") + "\\n\\n";
+      'event: progress\ndata: {"id":"indexing","status":"done","label":"Fixture modules indexed"}',
+      'event: complete\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\n\n") + "\n\n";
     await route.fulfill({
       status: 200,
       contentType: "text/event-stream",
