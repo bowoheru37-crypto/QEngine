@@ -648,3 +648,16 @@ Apply these standards pragmatically:
 - A focused migration test exposed a real mismatch: the legacy mechanic lexicon recognized combat-related actions but did not recognize the literal terms `combat`, `pertarungan` or `battle` as the combat mechanic signal.
 - Corrected the existing heuristic lexicon to recognize those explicit terms. This preserves the honest heuristic analyzer model and improves Indonesian/English prompt coverage without claiming semantic embedding capability.
 - The failing assertion was retained as a regression test in the legacy-to-DNA migration suite. Re-run the full test command and all required workflows on the latest commit before accepting the correction.
+
+
+### 2026-12-13 — P3 latent variation foundation (#23)
+
+- Added `server/latentVariation.ts` with a versioned feature-space variation contract.
+- Added compositional interpolation for genre/mood weights, feature axes, player-agency/challenge values and supported camera parameters. Interpolation requires matching DNA schema/version, identity and source checksum; the base concept remains the identity/provenance owner.
+- Added seeded, bounded perturbation for experience axes, weighted tags, art style, audio-visual mood/VFX and selected camera/experience controls. A seed is recorded in provenance for repeatability.
+- Hard Concept Locks are checked against their declared source values and restored after interpolation/variation. Unsafe prototype-related path segments are rejected.
+- Added `assessVariation` for structural validity, lock preservation, changed-feature count, and normalized feature-space diversity/fidelity proxies. These diagnostics are explicitly not human semantic or gameplay-quality scores.
+- Added `server/latentVariation.test.ts` for deterministic seeds, interpolation, bounds, selected paths, hard locks, assessment and incompatible concept rejection; included it in `test:planning-adapter`.
+- Updated the Mungil 2.0 roadmap to accurately record P2's analyzer/embedding injection boundary and P3's implemented foundation. A production embedding provider, embedding-space interpolation, evolutionary candidate lineage and empirical gameplay/human evaluation remain open.
+- CI baseline note: an earlier PR-head build failure was traced to missing imports for the DNA validator in `server/semanticUnderstanding.ts`; the import correction was committed on the same program branch. The subsequent exact-head validation must finish before this work is treated as accepted.
+- Scope unchanged: no hosting/deployment, production secrets/server setup, native Android/desktop builds or APK/AAB work.
