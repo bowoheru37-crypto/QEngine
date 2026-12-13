@@ -115,6 +115,70 @@ async function mockExternalServices(page) {
   await page.route("https://securetoken.googleapis.com/**", route => route.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
 }
 
+test("Universal Game DNA agent generation returns a browser-playable sanitized artifact", async ({ page, request }) => {
+  const externalRequests = [];
+  page.on("request", requestEvent => {
+    const url = requestEvent.url();
+    if (url.startsWith("http://") || url.startsWith("https://")) {
+      if (!url.startsWith("http://127.0.0.1:3000/")) externalRequests.push(url);
+    }
+  });
+
+  const gameDNA = {
+    schema: "qengine.universal-game-dna/v1",
+    version: 1,
+    identity: {
+      id: "playwright-universal-dna-fixture",
+      name: "Universal DNA Browser Fixture",
+      summary: "QENGINE_E2E_DNA_GENERATION",
+      pillars: ["responsive", "self-contained"],
+      locks: []
+    },
+    experience: {
+      genres: [{ id: "adventure", weight: 1 }],
+      moods: [{ id: "curious", weight: 1 }],
+      axes: [{ id: "exploration", value: 0.7, min: -1, max: 1 }]
+    },
+    world: { setting: "A small browser test arena", themes: ["discovery"], spatialScale: "level" },
+    camera: { view: "third-person", projection: "perspective", fov: 70 },
+    art: { style: [{ id: "clean-vector", weight: 1 }] },
+    audioVisual: {},
+    characters: [],
+    gameplay: { mechanics: [] },
+    ai: [],
+    interface: {},
+    runtime: { platform: "web", dimension: "2D", capabilities: [] },
+    provenance: {
+      source: "user",
+      sourceChecksum: "e2e-universal-game-dna-source-checksum",
+      analyzer: { id: "qengine-e2e-fixture", version: "1", mode: "manual" }
+    }
+  };
+
+  const response = await request.post("/api/agent/generate", {
+    headers: { authorization: "Bearer qengine-playwright-test-token-0123456789" },
+    data: { gameDNA, confirmReview: true }
+  });
+  expect(response.status()).toBe(200);
+  const payload = await response.json();
+  expect(payload.ok).toBe(true);
+  expect(payload.validation.valid).toBe(true);
+  expect(payload.game.title).toBe("Universal DNA Browser Fixture");
+  expect(payload.game.htmlGame).toContain("QENGINE_E2E_DNA_GENERATION");
+  expect(payload.game.htmlGame).toContain('id="collect"');
+
+  await page.setContent('<iframe id="generated-game" title="Generated game" sandbox="allow-scripts"></iframe>');
+  await page.locator("#generated-game").evaluate((frame, html) => { frame.srcdoc = html; }, payload.game.htmlGame);
+  const generatedGame = page.frameLocator("#generated-game");
+  await expect(generatedGame.getByRole("button", { name: "Start" })).toBeVisible();
+  await generatedGame.getByRole("button", { name: "Start" }).click();
+  await expect(generatedGame.locator("body")).toHaveAttribute("data-started", "true");
+  await expect(generatedGame.locator("#score")).toHaveText("0");
+  await generatedGame.getByRole("button", { name: "Collect" }).click();
+  await expect(generatedGame.locator("#score")).toHaveText("1");
+  expect(externalRequests).toEqual([]);
+});
+
 test("root React app generates a 3D fixture, receives keyboard/touch score and exports the Godot ZIP", async ({ page }) => {
   const consoleErrors = [];
   const pageErrors = [];
