@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compileMungil, inspectMungilBytecode, runMungilBytecode } from '../src/lib/mungilToolchain';
+import { compileMungil, disassembleMungilBytecode, inspectMungilBytecode, runMungilBytecode } from '../src/lib/mungilToolchain';
 
 test('compiles arithmetic with precedence and runs verified bytecode', () => {
   const result = compileMungil('fn main() -> f64 { return 2 + 3 * 4; }');
@@ -73,4 +73,25 @@ test('rejects hostile but checksum-valid bytecode before unsafe VM execution', (
 test('enforces VM stack limits on checksum-valid bytecode', () => {
   const payload = [...Array.from({ length: 65 }, () => constantInstruction(1)).flat(), 0xff];
   assert.throws(() => runMungilBytecode(bytecodeWithPayload(payload)), /Batas stack terlampaui/);
+});
+
+
+test('disassembles only structurally valid bytecode with deterministic instruction offsets', () => {
+  const bytecode = compileMungil('return (2 + 3) * -4;').bytecode;
+  assert.deepEqual(disassembleMungilBytecode(bytecode), [
+    '000  CONST_F64 2',
+    '001  CONST_F64 3',
+    '002  ADD_F64',
+    '003  CONST_F64 4',
+    '004  NEG_F64',
+    '005  MUL_F64',
+    '006  HALT',
+  ]);
+  assert.throws(() => disassembleMungilBytecode(bytecodeWithPayload([0x10, 0xff])), /Stack underflow/);
+});
+
+test('rejects bytecode whose encoded input exceeds the bounded decoder budget', () => {
+  const oversized = new Uint8Array(16 + 256 * 9 + 2);
+  oversized.set([0x4d, 0x47, 0x42, 0x31]);
+  assert.throws(() => runMungilBytecode(oversized), /Magic bytecode/);
 });
