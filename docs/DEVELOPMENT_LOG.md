@@ -593,3 +593,16 @@ Apply these standards pragmatically:
 - The first E2E attempt exposed a test-fixture-only SSE escaping defect; the mock event delimiters were corrected and the exact final PR head passed all checks. PR #19 was squash-merged into `main` as `3d836c52ca16362c36697db7ad04ef62865c43c8`.
 - Final CI evidence on PR head `dcf20e9d4a6700a7bf03076af82eaa14c89a87d2`: Validate QEngine Web, QEngine Web E2E, and Secret Scanning all passed. Production build/typecheck/lint, deterministic planner tests, Docker production smoke test, legacy PWA tests (38), root React E2E tests (8), Godot 4.8 headless validation, and Lighthouse thresholds passed. Lighthouse: Performance 94, Accessibility 100, Best Practices 100, SEO 100; LCP 2558 ms, CLS 0.004, TBT 0 ms.
 - No hosting, deployment migration, production provider configuration, or native Android/desktop build was performed.
+
+
+## 2026-12-13 — Mungil Engine 2.0 program planning and single-branch setup
+
+- Audited the current public QEngine repository metadata and active `main` tree before planning. Confirmed `main` is the default branch, current root React/Express web app is the primary product surface, the static `apps/qengine-prompt-studio/` app remains a retained legacy Pages target, and existing Mungil adapter/integration contracts explicitly limit current implementation to a user-authored concept-analysis adaptation rather than a full upstream runtime.
+- Confirmed no open repository issues or open PRs at planning time. Reviewed recent PR history; PR #19 is already merged. Historical branches exist in the repository, but this program does not reuse or modify them.
+- Created the single program branch `feat/mungil-engine-2-universal-game-intelligence` from `main`.
+- Created the implementation roadmap `docs/MUNGIL_ENGINE_2_UNIVERSAL_GAME_INTELLIGENCE_ROADMAP.md`, defining architecture, nine dependency-ordered phases, scope boundaries, evidence-based validation and final merge gates.
+- Created tracking issues #20–#28 for baseline/rights audit, Universal Game DNA, semantic analysis, latent variation, design intelligence, character/animation/physics, gameplay/AI/world simulation, HUD/UI/input/accessibility, and hybrid generation/agent workflow/quality gates.
+- Operating rule: all work and commits remain on the one program branch; one draft PR is used for the entire program; no issue-specific branches or PRs; `main` remains unchanged until all in-scope acceptance criteria and final CI gates pass.
+- Scope exclusions preserved: no hosting/deployment, production server configuration/secrets, native Android/desktop, APK/AAB or unverified upstream Mungil runtime/compiler/assets. Focus remains on QEngine web game generation and Prompt Studio while preserving existing UI and behavior.
+- Initial planning commit: `a8b1ab6e4d6b6acca44d17f0d16caf0a552a6f36` (roadmap file on the program branch).
+- Verification at this planning step: repository metadata, branch inventory, root tree, relevant docs/source and open issue/PR state inspected. Full implementation tests have not yet been run because this step adds planning artifacts only.
