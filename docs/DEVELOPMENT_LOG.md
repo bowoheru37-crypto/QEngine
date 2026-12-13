@@ -878,3 +878,14 @@ Apply these standards pragmatically:
 - Added a session handoff rule: finish each batch with current branch/head, last completed task, pending/running CI, blockers, exact next task and commands/tests to resume. No task is considered complete solely because it was attempted.
 - Current checkpoint: branch `feat/mungil-engine-2-universal-game-intelligence`; PR #29; issues #20–#28 remain open pending their original acceptance criteria. Latest inspected head before this protocol update: `602a609d8e669cfcfd3ee59a1405cd2dbbbeafff`. At inspection, Secret scanning passed; Prompt Studio static checks passed; Validate QEngine Web, QEngine Agent API Container and QEngine Web E2E were still running. Recheck their final conclusions on the new documentation head.
 - Next action: resume from the newest branch head, poll the exact-head CI to completion, then select the highest-priority unmet acceptance item from #20–#28. Do not restart the roadmap or reimplement completed foundations.
+
+
+### 2026-12-13 — P2 source evidence and exact-head validation
+
+- Extended `ConceptSignal` with exact matched source spans into `normalizedPrompt`; each span identifies its source field, UTF-16 code-unit offsets, matched text and lexicon term.
+- Added a scoped evidence-confidence field: score 1.0 means only that a literal token-boundary match was detected. It is not a probability of semantic correctness or intent classification.
+- Added regression coverage for multiple occurrences and NFKC-normalized full-width text.
+- Gemini provider adapter and design prompt exports were also included in the same exact-head validation.
+- Exact code head `d3a95f074fb685b0a7fc37b67ee283c7218c2435` passed **145/145** deterministic tests and all five CI check-runs: Validate QEngine Web (`49100752762`), QEngine Web E2E (`49100752795`), QEngine Agent API Container (`49100752790`), Secret scanning (`49100752781`), including Prompt Studio static checks.
+- E2E covered secured mock-provider planning/generation, Chromium Start/Collect gameplay, PWA/mobile/offline behavior, Godot headless validation, Lighthouse and Web Vitals.
+- No live Gemini credentials were used; real provider smoke remains owner-configured. PR #29 remains draft, unmerged and on the single working branch.
