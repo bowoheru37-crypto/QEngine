@@ -418,3 +418,41 @@ test("Asset Workspace imports, previews, exports and restores a safe SVG project
   await expect(page.getByText("icon.svg")).toBeVisible();
   await expect(page.getByText("1 aset berhasil diimpor dari project ZIP.")).toBeVisible();
 });
+
+test("Asset Workspace rejects project ZIP manifests with path traversal", async ({ page }) => {
+  await mockExternalServices(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Menu lainnya" }).click();
+  await page.getByRole("button", { name: "Asset Workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Asset Workspace" })).toBeVisible();
+
+  const zip = new JSZip();
+  zip.file("qengine.assets.json", JSON.stringify({
+    schemaVersion: "qengine.assets/v1",
+    projectId: "project-test",
+    updatedAt: "2026-12-13T00:00:00.000Z",
+    references: [],
+    assets: [{
+      id: "asset_12345678-1234-1234-1234-123456789012",
+      name: "escape.png",
+      path: "assets/../escape.png",
+      kind: "image",
+      format: "png",
+      mimeType: "image/png",
+      sizeBytes: 8,
+      sha256: "0".repeat(64),
+      importedAt: "2026-12-13T00:00:00.000Z",
+      source: "project-import",
+      validation: "validated",
+      preview: { available: true, mode: "image" },
+      dependencies: []
+    }]
+  }));
+  const zipBuffer = await zip.generateAsync({ type: "nodebuffer" });
+  await page.locator('input[type="file"]').nth(1).setInputFiles({
+    name: "unsafe-project.zip",
+    mimeType: "application/zip",
+    buffer: zipBuffer
+  });
+  await expect(page.getByRole("alert")).toContainText("ASSET_BUNDLE_PATH_INVALID");
+});
