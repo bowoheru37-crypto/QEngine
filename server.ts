@@ -15,7 +15,7 @@ import {
   getTtsClient,
 } from './server/geminiClient.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
-import { throwIfAborted, withTransientRetry } from './server/requestLifecycle.ts';
+import { throwIfAborted, withAbortSignal, withTransientRetry } from './server/requestLifecycle.ts';
 import {
   getGodotEcosystemStats,
   matchGodotSubsystems,
@@ -672,7 +672,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
     });
 
     try {
-      return await Promise.race([streamPromise, timeoutPromise]);
+      return await withAbortSignal(Promise.race([streamPromise, timeoutPromise]), activeSignal);
     } finally {
       if (timeoutHandle) clearTimeout(timeoutHandle);
       activeSignal?.removeEventListener('abort', abortFromPipeline);
