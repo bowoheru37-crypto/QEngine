@@ -17,6 +17,7 @@ import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapt
 import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isOpenAIConfigured } from './server/aiProvider.ts';
 import { extractAgentBearerToken, isValidAgentBearerToken } from './server/agentAuth.ts';
 import { sanitizeHtmlGame } from './server/gameArtifact.ts';
+import { orchestrateUniversalGame } from './server/universalGameOrchestrator.ts';
 import { bindResponseAbort, throwIfAborted, withAbortSignal, withTransientRetry } from './server/requestLifecycle.ts';
 import {
   getGodotEcosystemStats,
@@ -60,6 +61,7 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
 
 const MAX_GENERATION_PROMPT_CHARS = 12_000;
+const UNIVERSAL_DNA_ENABLED = process.env.QENGINE_UNIVERSAL_DNA_ENABLED === 'true';
 
 function isPublicIPv4(address: string): boolean {
   const octets = address.split('.').map(Number);
@@ -849,17 +851,53 @@ app.get('/api/agent/health', rateLimit('agent-health', 30, 10 * 60 * 1000), requ
   });
 });
 
+app.post('/api/agent/plan', rateLimit('agent-plan', 12, 10 * 60 * 1000), requireAgentAuth, (req, res) => {
+  if (!UNIVERSAL_DNA_ENABLED) {
+    res.status(404).json({ error: 'UNIVERSAL_DNA_DISABLED', message: 'Universal Game DNA orchestration is disabled on this server.' });
+    return;
+  }
+  const body = req.body as Record<string, unknown>;
+  const plan = orchestrateUniversalGame(body.gameDNA);
+  res.status(plan.canGenerate ? 200 : 422).json({ ok: plan.canGenerate, plan });
+});
+
 app.post('/api/agent/generate', rateLimit('agent-generate', 4, 10 * 60 * 1000), requireAgentAuth, async (req, res) => {
   const requestAbort = bindResponseAbort(res);
   try {
     const body = req.body as Record<string, unknown>;
-    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-    const targetPlatform = typeof body.targetPlatform === 'string'
+    const hasGameDNA = Object.prototype.hasOwnProperty.call(body, 'gameDNA');
+    let prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    let targetPlatform = typeof body.targetPlatform === 'string'
       ? body.targetPlatform.trim().slice(0, 80)
       : 'Android mobile browser + desktop browser';
-    const visualStyle = typeof body.visualStyle === 'string'
+    let visualStyle = typeof body.visualStyle === 'string'
       ? body.visualStyle.trim().slice(0, 120)
       : 'Responsive, readable, mobile-first game art direction';
+    let planning: ReturnType<typeof orchestrateUniversalGame> | null = null;
+
+    if (hasGameDNA) {
+      if (!UNIVERSAL_DNA_ENABLED) {
+        res.status(404).json({ error: 'UNIVERSAL_DNA_DISABLED', message: 'Universal Game DNA generation is disabled on this server.' });
+        return;
+      }
+      if (prompt) {
+        res.status(400).json({ error: 'AMBIGUOUS_GENERATION_INPUT', message: 'Send either prompt or gameDNA, not both.' });
+        return;
+      }
+      planning = orchestrateUniversalGame(body.gameDNA);
+      if (!planning.canGenerate || !planning.generationPrompt) {
+        res.status(422).json({ error: 'UNIVERSAL_DNA_QUALITY_GATE_BLOCKED', planning });
+        return;
+      }
+      if (planning.requiresHumanReview && body.confirmReview !== true) {
+        res.status(409).json({ error: 'UNIVERSAL_DNA_REVIEW_REQUIRED', message: 'Review the plan warnings and resend with confirmReview=true to continue.', planning });
+        return;
+      }
+      prompt = planning.generationPrompt;
+      targetPlatform = 'Browser (web/PWA; follow the validated Universal Game DNA runtime declaration)';
+      visualStyle = 'Follow the authored art direction in the validated Universal Game DNA.';
+    }
+
     if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
       res.status(400).json({ error: 'Prompt game harus antara 3 hingga 12000 karakter.' });
       return;
@@ -900,6 +938,7 @@ app.post('/api/agent/generate', rateLimit('agent-generate', 4, 10 * 60 * 1000), 
         playableOn: ['Android Chrome', 'iOS Safari (compatibility dependent)', 'Desktop browsers'],
         note: 'Save htmlGame as index.html and open it in a modern browser, or import it into the QEngine game workspace.',
       },
+      ...(planning ? { planning: { status: planning.status, sourceChecksum: planning.sourceChecksum, gates: planning.gates, diagnostics: planning.diagnostics } } : {}),
     });
   } catch (err) {
     if (!requestAbort.signal.aborted && !res.destroyed && !res.writableEnded) {
@@ -910,7 +949,6 @@ app.post('/api/agent/generate', rateLimit('agent-generate', 4, 10 * 60 * 1000), 
     requestAbort.dispose();
   }
 });
-
 app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
   const requestAbort = bindResponseAbort(res);
   try {
