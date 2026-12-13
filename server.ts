@@ -34,7 +34,8 @@ if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 
 }
 if (trustProxyHops > 0) app.set('trust proxy', trustProxyHops);
 
-const redisRestUrl = process.env.UPSTASH_REDIS_REST_URL?.replace(/\\/$/, '');
+const rawRedisRestUrl = process.env.UPSTASH_REDIS_REST_URL;
+const redisRestUrl = rawRedisRestUrl?.endsWith('/') ? rawRedisRestUrl.slice(0, -1) : rawRedisRestUrl;
 const redisRestToken = process.env.UPSTASH_REDIS_REST_TOKEN;
 if (Boolean(redisRestUrl) !== Boolean(redisRestToken)) {
   throw new Error('UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN must be configured together.');
@@ -156,7 +157,7 @@ async function consumeSharedRateLimit(key: string, limit: number, windowMs: numb
     "if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end",
     "local ttl = redis.call('PTTL', KEYS[1])",
     "return {count, ttl}"
-  ].join("\\n");
+  ].join(String.fromCharCode(10));
   const response = await fetch(redisRestUrl, {
     method: 'POST',
     headers: {
