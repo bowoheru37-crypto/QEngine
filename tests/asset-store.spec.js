@@ -211,3 +211,49 @@ test("honors an already-aborted import signal without writing data", async ({ pa
   const totals = await page.evaluate(() => window.qengineAssetStore.getStoredAssetTotals("project_abort"));
   expect(totals).toEqual({ count: 0, sizeBytes: 0 });
 });
+
+test("aborts when the signal changes state while the transaction listener is attached", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const api = window.qengineAssetStore;
+    const bytes = new Uint8Array([5, 6, 7, 8]);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const sha256 = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
+    const assetId = "asset_abort-race-0001";
+    const asset = {
+      id: assetId,
+      name: "race.png",
+      path: "assets/image/" + assetId + ".png",
+      kind: "image",
+      format: "png",
+      mimeType: "image/png",
+      sizeBytes: bytes.byteLength,
+      sha256,
+      importedAt: new Date().toISOString(),
+      source: "user-import",
+      validation: "validated",
+      preview: { available: true, mode: "image" },
+      dependencies: []
+    };
+
+    let aborted = false;
+    const signal = {
+      get aborted() { return aborted; },
+      addEventListener(type) {
+        if (type === "abort") aborted = true;
+      },
+      removeEventListener() {}
+    };
+
+    try {
+      await api.saveStoredAsset("project_abort_race", asset, new Blob([bytes], { type: "image/png" }), { signal });
+      return { error: "NO_ERROR" };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) };
+    }
+  });
+
+  expect(result.error).toBe("ASSET_STORAGE_ABORTED");
+  const totals = await page.evaluate(() => window.qengineAssetStore.getStoredAssetTotals("project_abort_race"));
+  expect(totals).toEqual({ count: 0, sizeBytes: 0 });
+});
+
