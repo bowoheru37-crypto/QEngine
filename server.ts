@@ -338,7 +338,7 @@ async function runGameGenerationPipeline(
   const ai = getAiClient();
   let subsystems: Awaited<ReturnType<typeof matchGodotSubsystems>>['subsystems'] = [];
   let embeddingMethod = 'not used (browser-only generation)';
-  let dimension: '2D' | '3D' = /\\b3d\\b/i.test(input.prompt) ? '3D' : '2D';
+  let dimension: '2D' | '3D' = /\b3d\b/i.test(input.prompt) ? '3D' : '2D';
   let matchedFiles: string[] = [];
   let sourceExcerpts = '';
 
@@ -359,10 +359,10 @@ async function runGameGenerationPipeline(
       .slice(0, 3)
       .map((file) => {
         const snippet = readGodotSourceSnippet(file);
-        return snippet ? `// ${snippet.path}\\n${snippet.content.slice(0, 700)}` : '';
+        return snippet ? `// ${snippet.path}\n${snippet.content.slice(0, 700)}` : '';
       })
       .filter(Boolean)
-      .join('\\n\\n');
+      .join('\n\n');
     onProgress?.({
       id: 'indexing',
       status: 'done',
@@ -443,7 +443,7 @@ async function runGameGenerationPipeline(
         researchDetail =
           groundingSources.length > 0
             ? `Riset selesai (${groundingSources.length} sumber terverifikasi)`
-            : 'Riset mekanik & optimasi mobile selesai';
+            : input.includeGodot ? 'Riset mekanik & optimasi Godot Web selesai' : 'Riset mekanik & optimasi browser game selesai';
       } catch (groundErr) {
         const errMsg = groundErr instanceof Error ? groundErr.message : String(groundErr);
         if (/RESOURCE_EXHAUSTED|429/i.test(errMsg)) {
@@ -527,12 +527,12 @@ STRICT RULES FOR htmlGame (LOW-ENTRY MOBILE PORTRAIT OPTIMIZED — e.g. itel A70
     `TARGET PLATFORM: ${input.targetPlatform}`,
     `VISUAL DIRECTION: ${input.visualStyle}`,
     `DIMENSION: ${dimension}`,
-    input.includeGodot ? `MATCHED LOCAL engine/godot/ SUBSYSTEMS (indexed via ${embeddingMethod}):\\n${godotContextBlock}` : '',
-    input.includeGodot && sourceExcerpts ? `\\nVERIFIED engine/godot/ SOURCE EXCERPTS:\\n${sourceExcerpts}` : '',
-    researchNotes ? `\\nWEB RESEARCH GROUNDING NOTES:\\n${researchNotes}` : '',
+    input.includeGodot ? `MATCHED LOCAL engine/godot/ SUBSYSTEMS (indexed via ${embeddingMethod}):\n${godotContextBlock}` : '',
+    input.includeGodot && sourceExcerpts ? `\nVERIFIED engine/godot/ SOURCE EXCERPTS:\n${sourceExcerpts}` : '',
+    researchNotes ? `\nWEB RESEARCH GROUNDING NOTES:\n${researchNotes}` : '',
   ]
     .filter(Boolean)
-    .join('\\n');
+    .join('\n');
 
   function buildGodotProjectConfig(gameTitle: string): string {
     const safeTitle = (gameTitle || 'QEngine Game').replace(/"/g, "'");
@@ -636,7 +636,8 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
             onProgress?.({
               id: 'generating',
               status: 'active',
-              label: input.includeGodot\n              ? `Merakit aset ${dimension} & kode Godot 4 (${Math.round(acc.length / 1024)} KB)...`\n              : `Merakit game browser ${dimension} (${Math.round(acc.length / 1024)} KB)...`,
+              label: input.includeGodot
+              ? `Merakit aset ${dimension} & kode Godot 4 (${Math.round(acc.length / 1024)} KB)...`\n              : `Merakit game browser ${dimension} (${Math.round(acc.length / 1024)} KB)...`,
             });
           }
         }
@@ -828,11 +829,12 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
   const targetPlatform =
     typeof body.targetPlatform === 'string'
       ? body.targetPlatform.trim().slice(0, 80)
-      : 'Low-Entry Android (itel A70) & Web';
+      : 'Browser (desktop + mobile web)';
   const visualStyle =
     typeof body.visualStyle === 'string'
       ? body.visualStyle.trim().slice(0, 120)
       : 'Crisp Geometric Arcade';
+  const includeGodot = body.includeGodot === true;
   const useSearchGrounding = body.useSearchGrounding === true;
   const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
 
