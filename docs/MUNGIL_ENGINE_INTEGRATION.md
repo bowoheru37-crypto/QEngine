@@ -1,6 +1,6 @@
 # MungilEngine Integration Contract
 
-**Status:** architecture decision and safe integration boundary; runtime integration is not yet enabled.
+**Status:** first opt-in QEngine-owned planning slice and generation lifecycle hardening implemented; full upstream MungilEngine runtime integration is not claimed.
 **Target:** QEngine root React/Express web application.
 **Upstream:** https://github.com/bowoheru37-crypto/MungilEngine (main).
 **Scope:** browser/web only. Native Android, desktop, APK/AAB and native engine builds remain out of scope.
@@ -60,7 +60,7 @@ These overlapping product surfaces and domain owners make wholesale repository m
 
 ## Current disposition
 
-This change records the UI-preservation rule and integration contract only. It does not yet vendor Mungil code, connect to the Mungil deployment, alter QEngine UI, or claim runtime integration. Source adoption is blocked pending rights confirmation and a focused subsystem comparison against current QEngine main.
+The implementation now includes an independently authored, opt-in QEngine browser-planning helper behind the existing server generation workflow. It does not vendor Mungil source, connect to the Mungil deployment, alter QEngine UI or claim execution of Mungil production tasks. QEngine remains the sole generator and playable-HTML acceptance owner. Upstream source adoption remains blocked pending rights/provenance confirmation and exact source/test review; the current QEngine-owned adapter is a narrow, deterministic planning aid rather than a port of the Mungil runtime.
 
 ## Stage 1 — capability inventory and canonical-owner mapping (13 December 2026)
 
@@ -105,7 +105,7 @@ This change records the UI-preservation rule and integration contract only. It d
 
 ## Stage 2 — QEngine-owned headless adapter contract
 
-A standalone, versioned adapter contract is defined in [MUNGIL_ENGINE_ADAPTER_CONTRACT.md](MUNGIL_ENGINE_ADAPTER_CONTRACT.md). It is a design artifact only: no upstream code is imported, no feature flag or route is added, and the current UI/runtime remains unchanged. The first capability set is limited to concept analysis, adaptive browser planning and planning-only task graphs. QEngine remains the sole generator and playable HTML validator. The contract specifies strict schemas, provenance, size/deadline bounds, output validation, fail-safe fallback and security restrictions. Implementation remains blocked on rights clearance and exact upstream source/test review.
+A standalone, versioned adapter contract is defined in [MUNGIL_ENGINE_ADAPTER_CONTRACT.md](MUNGIL_ENGINE_ADAPTER_CONTRACT.md). The contract remains the design boundary; the runtime slice is an independently authored QEngine helper, not imported Mungil code. It is opt-in, disabled by default, and adds no route or UI. QEngine remains the sole generator and playable HTML validator. Rights/provenance review is still required before any upstream source adoption.
 
 ## Exact-head CI verification — documentation-only state
 
@@ -117,13 +117,31 @@ A standalone, versioned adapter contract is defined in [MUNGIL_ENGINE_ADAPTER_CO
 
 ## Stage 3 — first bounded runtime slice (13 December 2026)
 
-**Implemented in QEngine-owned code; opt-in and not yet CI-verified.**
+**Implemented in QEngine-owned code; opt-in and disabled by default.**
 
-- Added `server/mungilPlanningAdapter.ts`, a deterministic, offline, bounded browser-game planning helper. It normalizes Unicode/whitespace, detects a deliberately small set of genre/mechanic signals, reports conflicting dimensions and online/offline constraints, and produces a SHA-256 prompt fingerprint.
-- The implementation is independently authored in QEngine. No Mungil source files, assets, binaries, dependencies, lockfiles, or Studio UI were copied or vendored. Upstream source was used only as architectural reference during the capability review.
-- Wired the helper into the existing server generation prompt only when `QENGINE_MUNGIL_PLANNING_ENABLED=true` and the request is browser-only. The default is disabled; Godot generation is unaffected.
-- The user's original prompt, target platform, and QEngine generation/output validation remain authoritative. Hints are advisory, bounded to 2,400 characters, and explicitly state that planning is not task execution, asset generation, or playable output.
-- Added focused Node test coverage in `server/mungilPlanningAdapter.test.ts`, a `test:planning-adapter` package script, and a CI step in `.github/workflows/validate-qengine.yml`.
-- No React component, CSS, navigation, route response schema, dependency version, or lockfile was changed.
+- Added `server/mungilPlanningAdapter.ts`, a deterministic, offline, bounded browser-game planning helper. It normalizes Unicode/whitespace, detects a deliberately small set of genre/mechanic signals, reports conflicting constraints and records a SHA-256 fingerprint of the exact source prompt.
+- The helper produces hints only for browser prompts with exactly one explicit supported dimension: 2D or 2.5D. It skips 3D, unspecified and conflicting dimensions rather than making unsupported assumptions.
+- The helper is independently authored in QEngine. No Mungil source files, assets, binaries, dependencies, lockfiles or Studio UI were copied or vendored.
+- The existing server generation path consumes only bounded advisory text when `QENGINE_MUNGIL_PLANNING_ENABLED=true`. The flag defaults to false. The user's original prompt, target platform, visual direction and QEngine output validation remain authoritative.
+- Disabled, malformed, Godot, unsupported-dimension and ambiguous requests preserve the established QEngine generation path. No route response, React component, CSS or navigation changes were made.
+- Added Node tests for deterministic output, normalization, keyword boundaries, size limits, eligibility, feature-flag bypass, Godot bypass and fail-open behavior.
+- No dependency version or lockfile was changed.
 
-**Still pending:** run the new exact-head CI workflow; inspect test results; add integration tests for adapter-on/off/failure and prompt/target preservation; verify the existing browser generation E2E and desktop/mobile visual regression; review timeout/cancellation behavior; and only then consider enabling the feature flag in any environment. This is a partial Stage 3 implementation, not completion or production readiness.
+## Stage 4 — request lifecycle and regression verification (13 December 2026)
+
+- Added `server/requestLifecycle.ts` to isolate transient retry, abort-aware backoff and abort-reason normalization.
+- Added `server/requestLifecycle.test.ts` covering bounded retries, non-transient failure behavior, cancellation during backoff, already-aborted requests and timeout normalization.
+- The generation pipeline now has a 180-second overall deadline and each streamed generation attempt has a 75-second deadline. Timeout aborts the SDK client-side stream rather than merely rejecting a Promise race.
+- Client disconnects propagate through the existing non-streaming and SSE endpoints to generation, optional web research, and Godot embedding calls. Retry backoff stops when the request is cancelled.
+- The Godot source index accepts an optional signal for its two embedding calls; existing callers remain compatible because the argument is optional.
+- The Google Gen AI SDK's documented abort behavior is client-side only; it does not promise provider-side processing or billing cancellation. No stronger claim is made.
+- All current CI gates must pass on the final PR head. The browser E2E suite checks desktop/mobile, offline behavior, exported Godot fixture validation and Lighthouse thresholds; it does not by itself prove a live production Gemini generation.
+- Visual identity, layout, navigation, route response schema, dependency versions and lockfiles remain unchanged.
+
+## Remaining acceptance and release gates
+
+- Verify every workflow on the exact final PR head, including Docker build/smoke, browser E2E, Lighthouse and Secret Scanning.
+- Keep `QENGINE_MUNGIL_PLANNING_ENABLED=false` until an authorized environment has a deliberate enablement decision and monitoring.
+- Do not call this full MungilEngine runtime integration: no upstream planner/compiler/provider/runtime code has been adopted, no task graph is executed and no asset bytes are generated by this helper.
+- Obtain appropriate rights/provenance clearance before copying or vendoring any MungilEngine source, assets or binaries. Same-account repository ownership is not blanket clearance for third-party contributions or dependencies.
+- Deployment, live Gemini generation verification and production observation remain separate release gates; they are not implied by CI success.
