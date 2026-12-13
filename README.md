@@ -50,6 +50,10 @@ Every VITE_* value is included in the browser build and is **public client confi
 
 PORT defaults to 3000 locally and is read from the host environment when provided. The server defaults TRUST_PROXY_HOPS to 0. Set it only to the exact number of trusted reverse-proxy hops for the selected host; do not trust arbitrary forwarded headers. When horizontally scaling, configure both UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN and keep REQUIRE_SHARED_RATE_LIMIT=true; the production startup guard prevents silently relying on process-local counters.
 
+## Mungil Language and WebAssembly Workbench
+
+The experimental **Mungil Language** tab provides a browser-local v0.1 arithmetic compiler, versioned MGB1 bytecode, a bounded deterministic VM, and a WebAssembly MVP emitter. It supports source/bytecode import, WASM validation, numeric preview, and `.mungil` / `.mbc` / `.wasm` export. This is a language/toolchain foundation, not yet a full game scripting runtime, physics engine, asset importer, or native SDK. See [Mungil Language and WebAssembly Toolchain](docs/MUNGIL_LANGUAGE_WASM_TOOLCHAIN.md) for the binary format, safety limits and staged roadmap.
+
 ## ChatGPT ↔ QEngine integration
 
 QEngine can call OpenAI directly through the Responses API using `OPENAI_API_KEY`. The secured `/api/agent/*` endpoints provide a generic REST bridge for external clients.
