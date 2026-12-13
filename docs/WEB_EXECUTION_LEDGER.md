@@ -8,7 +8,7 @@
 **Only active web integration PR:** [#46](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
 **Latest application/test exact-head CI checkpoint:** `693bb0d30d7dfcd4fd16cb3b47f12fa040cc85e5`  
 **Latest completed application/test CI evidence:** `693bb0d30d7dfcd4fd16cb3b47f12fa040cc85e5`  
-**Latest fully verified PR documentation tip:** `9c3f1efeb1dbe709d24a971d7d5adce3f7ce122f` (all four required workflows passed).  
+**Latest fully verified PR documentation tip before this ledger update:** `92ddb142c4aa7210998611ca90360b997cc53fc5` (all four required workflows passed).  
 **PR #37:** CLOSED without merge; historical branch retained for audit.
 
 ## 1. Non-negotiable branch policy
@@ -367,3 +367,17 @@ Lighthouse artifact: `qengine-lighthouse-report`, artifact ID `16703509273`, fro
 - Lighthouse artifact `16703074226`, retained until 2026-12-27.
 - At that checkpoint PR #46 was open, non-draft, mergeable, 53 commits ahead / 0 behind `main`, 22 changed files. No merge or production deployment was performed.
 - This ledger-only correction creates a new PR head. Re-run all four mandatory workflows on the resulting exact SHA before any release decision.
+
+
+## 20. Final documentation status correction — 2026-12-14
+
+The four mandatory workflows for ledger/documentation head `92ddb142c4aa7210998611ca90360b997cc53fc5` completed successfully on that exact SHA:
+
+- Validate QEngine Web: `49180885187` — PASS.
+- QEngine Web E2E: `49180885173` — PASS.
+- QEngine Agent API Container: `49180885171` — PASS.
+- Secret scanning: `49180885214` — PASS.
+
+This includes the dedicated IndexedDB suite, legacy PWA, root desktop/mobile/game/offline E2E, Godot Web headless validation and three Lighthouse audits with threshold enforcement. Lighthouse artifact: `16704187393`.
+
+At that verified checkpoint PR #46 was open, unmerged, mergeable, 54 commits ahead and 0 behind `main`. The subsequent ledger-only correction creates a new tip and triggers a fresh full CI cycle. The new tip must be verified before any release decision. No merge or production deployment is claimed.
