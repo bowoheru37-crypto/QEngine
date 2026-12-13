@@ -88,6 +88,27 @@ test('variation assessment reports feature-space diversity, fidelity and validit
   assert.deepEqual(assessment.diagnostics, []);
 });
 
+
+test('variation assessment includes every perturbed camera, experience, music and VFX feature', () => {
+  const base = fixture();
+  base.audioVisual.music = { mood: [{ id: 'calm', weight: 0.25 }] };
+  base.audioVisual.vfx = [{ id: 'spark', weight: 0.4 }];
+  const candidate = structuredClone(base);
+  candidate.camera.fov = 82;
+  candidate.camera.smoothing = 0.45;
+  candidate.experience.playerAgency = 0.65;
+  candidate.experience.challenge = 0.55;
+  candidate.audioVisual.music!.mood![0]!.weight = 0.75;
+  candidate.audioVisual.vfx![0]!.weight = 0.9;
+
+  const assessment = assessVariation(base, candidate);
+  assert.equal(assessment.validDNA, true);
+  assert.equal(assessment.changedFeatureCount, 6);
+  assert.ok(assessment.diversityScore > 0);
+  assert.ok(assessment.featureFidelityScore < 100);
+  assert.deepEqual(assessment.diagnostics, []);
+});
+
 test('rejects incompatible concepts and out-of-bounds controls', () => {
   const base = fixture();
   const other = fixture();

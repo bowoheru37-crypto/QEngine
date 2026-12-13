@@ -263,6 +263,22 @@ export function assessVariation(base: UniversalGameDNA, candidate: UniversalGame
   compareTags(base.experience.moods, candidate.experience.moods);
   compareAxes(base.experience.axes, candidate.experience.axes);
   compareTags(base.art.style, candidate.art.style);
+  compareTags(base.audioVisual.music?.mood ?? [], candidate.audioVisual.music?.mood ?? []);
+  compareTags(base.audioVisual.vfx ?? [], candidate.audioVisual.vfx ?? []);
+
+  // Include every scalar field that varyUniversalGameDNA can perturb. Treat an
+  // absent optional value as zero so dropped/added values cannot disappear
+  // from the diagnostic merely because one side omitted the property.
+  for (const key of ['playerAgency', 'challenge'] as const) {
+    const left = base.experience[key];
+    const right = candidate.experience[key];
+    if (left !== undefined || right !== undefined) compare(left ?? 0, right ?? 0);
+  }
+  for (const key of ['fov', 'smoothing', 'lookAhead', 'shakeIntensity'] as const) {
+    const left = base.camera[key];
+    const right = candidate.camera[key];
+    if (left !== undefined || right !== undefined) compare(left ?? 0, right ?? 0);
+  }
   const diversity = comparedFeatures ? totalDistance / comparedFeatures : 0;
   const hardLocksPreserved = base.identity.locks.filter((lock) => lock.strength === 'hard')
     .every((lock) => isDeepStrictEqual(readPath(candidate, lock.path), lock.value));
