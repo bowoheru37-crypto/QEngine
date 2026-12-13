@@ -10,3 +10,13 @@ test('accepts only the exact configured bearer token of sufficient length', () =
   assert.equal(isValidAgentBearerToken(secret, 'short'), false);
   assert.equal(isValidAgentBearerToken('', secret), false);
 });
+
+test('extracts bearer credentials using HTTP whitespace and case-insensitive scheme', async () => {
+  const { extractAgentBearerToken } = await import('./agentAuth.ts');
+  assert.equal(extractAgentBearerToken('Bearer abc123'), 'abc123');
+  assert.equal(extractAgentBearerToken('bearer   abc123'), 'abc123');
+  assert.equal(extractAgentBearerToken('BEARER\tabc123'), 'abc123');
+  assert.equal(extractAgentBearerToken(undefined), '');
+  assert.equal(extractAgentBearerToken('Basic abc123'), '');
+  assert.equal(extractAgentBearerToken('Bearer '), '');
+});
