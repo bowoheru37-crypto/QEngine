@@ -6,7 +6,8 @@
 **Current main:** `70129c3572738895812a901c0da77ff7310c8c0d`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
 **Only active web integration PR:** [#46](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
-**PR head / exact tested SHA:** `7f4907b85e834f0af637c0e3783b7f43fe2579e5`  
+**Current PR head:** `7f767945698f6c334f09754dcc4d31703bc5f294`  
+**Latest verified exact-head SHA before this ledger update:** `7f767945698f6c334f09754dcc4d31703bc5f294`  
 **PR #37:** CLOSED without merge; historical branch retained for audit.
 
 ## 1. Non-negotiable branch policy
@@ -70,7 +71,7 @@ Statuses: `ACCEPTED` means the defined slice passed its evidence; `IN PROGRESS` 
 
 Preserve two separate capabilities:
 1. Mainline generator attachments / Asset Studio: `src/lib/gameAssets.ts`, `server/assetPipeline.ts`, lazy Asset Studio UI.
-2. General project asset library candidate: `src/lib/assetPipeline.ts`, `src/lib/assetStore.ts`, `src/lib/assetBundle.ts`, `src/components/AssetWorkspace.tsx`, `src/types/assets.ts`.
+2. General project asset library: the historical candidate paths `src/lib/assetPipeline.ts`, `src/lib/assetStore.ts`, `src/lib/assetBundle.ts`, `src/components/AssetWorkspace.tsx`, and `src/types/assets.ts` are NOT present on `main` or `integration/asset-workspace-mainline` at the audited baseline. Do not treat the retired `dev/asset-pipeline` / `integration/ready-for-main` implementation as integrated. Recover selectively only after inspecting its exact commits/diffs and reconciling against current main.
 
 They are complementary, not duplicate implementations. Do not merge quotas or replace one with the other. The world-document validator added by PR #46 is the canonical schema authority for scene/map/level data.
 
@@ -117,3 +118,48 @@ At clearance:
 ## 8. Deferred scope
 
 Until W0–W7 web production acceptance is complete, defer native Godot/Android/iOS/desktop, ARM64/native assembly, broader Mungil compiler/bytecode/WASM expansion and other non-web initiatives. Reuse the mature web contracts later rather than building parallel systems now.
+
+
+## 9. Fresh execution checkpoint — 2026-12-14
+
+**Audited repository:** `bowoheru37-crypto/QEngine`  
+**Main:** `70129c3572738895812a901c0da77ff7310c8c0d`  
+**Single web branch / PR:** `integration/asset-workspace-mainline` / [#46](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
+**Audited branch head before this documentation commit:** `7f767945698f6c334f09754dcc4d31703bc5f294`.
+
+### Exact-head workflow evidence at 7f767
+
+All four latest PR workflow runs completed successfully on the same SHA:
+- Validate QEngine Web: `49162688800` — success.
+- QEngine Agent API Container: `49162688778` — success.
+- Secret scanning: `49162688776` — success.
+- QEngine Web E2E: `49162688764` — success.
+
+Older cancelled runs on prior SHAs are superseded by these successful exact-head runs. This is CI evidence for the current foundation only, not a production acceptance claim.
+
+### Source-level reconciliation
+
+The live branch was checked directly. `src/lib/gameAssets.ts` and `server/assetPipeline.ts` exist on both main and the integration branch and implement generator-attachment ingestion. `src/App.tsx` and `package.json` also exist on both. The following general-purpose project asset workspace files do not exist on either audited ref: `src/lib/assetPipeline.ts`, `src/lib/assetStore.ts`, `src/lib/assetBundle.ts`, `src/components/AssetWorkspace.tsx`, and `src/types/assets.ts`.
+
+Therefore the old issue #36 narrative describing a typed persistent asset library, IndexedDB store, Asset Workspace and ZIP asset bundle on the retired integration line is historical evidence only; it is not current mainline functionality. Do not count it as shipped or repeat it as an accepted capability. The current PR #46 diff is limited to the world-document contract foundation and governance/build wiring. Its scene/map/level schema validation is not a visual editor, media preview, renderer or physics runtime.
+
+### Corrected clearance
+
+- W0 governance / single-branch control: ACCEPTED.
+- W2-A canonical world-document contracts: ACCEPTED foundation slice.
+- Generator attachment ingestion: PRESENT on main and integration; bounded attachment workflow only, not a project asset library.
+- Persistent project asset registry/storage, workspace UI, general import/export and per-format previews: NOT PRESENT on audited mainline.
+- GLB/glTF/FBX loading/rendering and dependency packaging: NOT PRESENT / NOT ACCEPTED.
+- ZIP archive validation/cancellation, SVG parser-grade sanitization, IndexedDB quota/concurrency/object URL lifecycle: NOT ACCEPTED on audited mainline.
+- Issue #36, W1–W7, and production readiness: OPEN.
+
+### Immediate work order
+
+1. Recover the retired asset-pipeline work as evidence, not as a branch merge: inspect commits `3ceffca7a2d3f78beebdae44d956e72147568555` and `a6dd635d014aa28da2d03fc3a51c2c371557fd05`, compare each changed file against current main, and port only non-conflicting, testable pieces to this branch.
+2. First establish the typed asset/project contracts and storage invariants; test size/count limits, content signatures, checksum, IndexedDB quota, concurrent writes, cancellation and deterministic export/import round trips before adding UI.
+3. Add secure ZIP/SVG handling and adversarial fixtures; do not depend on ZIP library private fields as a security boundary.
+4. Add lazy real decoders/previews only for formats with maintained dependencies and real fixtures. Explicitly distinguish parsed, previewable, convertible and unsupported.
+5. Wire the workspace to existing app navigation without replacing generator attachments, saved games, Godot ZIP export, or offline behavior. Add desktop/mobile journeys and budgets.
+6. Keep Mungil compiler/bytecode/WASM expansion and native/engine breadth deferred until the web production gates are accepted. Preserve existing MGB1 v0.1 code and tests; do not imply a broad toolchain or runtime already exists.
+
+Any change after this checkpoint creates a new head and invalidates the exact-head evidence above. Re-run the required workflows after the documentation commit and record their new SHA/run IDs before promoting any status.
