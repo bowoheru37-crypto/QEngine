@@ -262,7 +262,7 @@ test('parseBundledGameAssetBytes rejects extension/content mismatches and accept
   new DataView(invalidGlb.buffer, invalidGlb.byteOffset, invalidGlb.byteLength).setUint32(4, 1, true);
 
   const validBinaryFbx = new Uint8Array(64);
-  validBinaryFbx.set(new TextEncoder().encode('Kaydara FBX Binary  \\x00\\x1a\\x00'), 0);
+  validBinaryFbx.set(new TextEncoder().encode('Kaydara FBX Binary  \x00\x1a\x00'), 0);
   new DataView(validBinaryFbx.buffer).setUint32(23, 7400, true);
   const invalidBinaryFbx = validBinaryFbx.slice();
   invalidBinaryFbx[21] = 0x00;
