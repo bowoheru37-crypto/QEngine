@@ -1,8 +1,11 @@
-# QEngine MCP and headless API deployment
+# QEngine MCP and headless API — optional future deployment reference
+
+> **Not part of the current delivery.** No hosting target has been selected or provisioned. Do not follow these steps unless the repository owner later explicitly chooses Render or another host. This document is retained as a technical reference only.
+
 
 **Purpose:** connect ChatGPT to the QEngine game-generation backend through a secured, stateless Streamable HTTP MCP bridge. This deployment is separate from the QEngine browser UI and does not require Firebase browser credentials.
 
-## Render services
+## Optional Render example (not approved or executed)
 
 Use two Render Web Services in the same workspace and region. Select the **Free** compute plan for both during integration testing. Do not upgrade automatically.
 
