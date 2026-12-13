@@ -1,5 +1,5 @@
 import React from 'react';
-import { Archive, CloudUpload, Download, Film, Gamepad2, LogOut, Maximize2, Moon, Sun, Trash2, User, Volume2, X } from 'lucide-react';
+import { Archive, CloudUpload, Download, Film, FolderOpen, Gamepad2, LogOut, Maximize2, Moon, Sun, Trash2, User, Volume2, X } from 'lucide-react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { GeneratedGame } from '../types/game';
 
@@ -10,7 +10,7 @@ export interface StudioDrawerProps {
   onClose: () => void; onFullscreen: () => void; onDownloadGodot: () => void; onDownloadHtml: () => void;
   onGenerateTts: () => void; onSaveCloud: () => void; onLoadStarter: () => void;
   onPlaySaved: (game: GeneratedGame) => void; onDeleteCloud: (id: string) => void;
-  onShowProof: () => void; onToggleTheme: () => void; onLogin: () => void; onLogout: () => void;
+  onShowProof: () => void; onShowAssets: () => void; onToggleTheme: () => void; onLogin: () => void; onLogout: () => void;
 }
 
 export function StudioDrawer(props: StudioDrawerProps) {
@@ -46,6 +46,7 @@ export function StudioDrawer(props: StudioDrawerProps) {
           </div>
         </div>
         <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+          <button type="button" onClick={props.onShowAssets} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><FolderOpen className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" /><span>Asset Workspace</span></button>
           <button type="button" onClick={props.onShowProof} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><Film className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" /><span>Bukti Uji 3D &amp; Video</span></button>
           <button type="button" onClick={props.onToggleTheme} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">{dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}<span>{dark ? 'Mode Terang' : 'Mode Gelap'}</span></button>
           {user ? (
