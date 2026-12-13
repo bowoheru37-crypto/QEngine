@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QEngine Asset Store Test Harness</title>
+</head>
+<body>
+  <main>
+    <h1>QEngine Asset Store Test Harness</h1>
+    <p id="ready">Loading asset storage module…</p>
+  </main>
+  <script type="module">
+    import * as assetStore from '../src/lib/assetStore.ts';
+    window.qengineAssetStore = assetStore;
+    document.querySelector('#ready').textContent = 'ready';
+    document.documentElement.dataset.ready = 'true';
+  </script>
+</body>
+</html>
