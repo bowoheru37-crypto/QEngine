@@ -314,3 +314,16 @@ See `docs/WEB_EXECUTION_LEDGER.md` section 16 for exact changed paths, SHA and e
 - All four exact-head workflows passed: Validate `49177888265`, Web E2E `49177888302`, Agent API Container `49177888263`, Secret scanning `49177888294`.
 - Issue #36 remains open. Next dependency-ordered batch: project-scoped IndexedDB storage with transaction-safe quotas, compound keys, consistency, cross-tab concurrency and recovery tests. Do not wire the UI until the storage contract has reliable tests.
 - This checkpoint proves only the recorded slices, not Web production readiness. Documentation changes after this head require fresh exact-head verification.
+
+
+### Latest application/test checkpoint — standard FBX header correction — 2026-12-14
+
+The full change and exact evidence are in `docs/WEB_EXECUTION_LEDGER.md` section 17.
+
+- Code/test SHA: `48cb0125f952744dc7fff0b6903c35c39c87b2ec`.
+- The game-asset parser and upload signature guard now recognize the canonical 21-byte binary FBX magic and validate the following marker/version header.
+- Regression tests verify standard binary FBX acceptance and invalid marker rejection; the interim fixture-order compile failure was repaired before the green final SHA.
+- All four exact-head workflows passed: Validate `49178592581`, Web E2E `49178592527`, API Container `49178592629`, Secret scanning `49178592586`.
+- This does not add full FBX parsing, geometry rendering, conversion or a general project asset library.
+- Issue #36 remains open. Next dependency-ordered work remains IndexedDB project storage with real transaction/quota/concurrency tests, followed by secure ZIP and parser-grade SVG, then lazy media/model preview and complete asset journeys.
+- This documentation sync creates a new tip requiring fresh exact-head CI.
