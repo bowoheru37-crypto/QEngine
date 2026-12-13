@@ -92,7 +92,8 @@ The envelope is an adapter boundary, not a replacement for GameSpec, EngineGener
 ## 4. Capability and target policy
 
 - The browser target is fixed by QEngine's validated request; adapter output cannot change it.
-- Only 2D/2.5D planning is eligible in the first slice. A 3D request must remain on QEngine's current supported path or be reported unsupported; never imply that a 3D graph is playable.
+- Planning hints are eligible only when the prompt explicitly identifies exactly one supported dimension: 2D or 2.5D. An explicit 3D dimension, an unspecified dimension, or conflicting dimension markers cause the adapter to return no hints; QEngine continues with its existing browser-generation path unchanged.
+- This eligibility gate is intentionally conservative: it does not reinterpret the user's target, infer a missing dimension, or claim support for Mungil's broader 3D/runtime capabilities.
 - A planning task is not an executed task. Do not report an asset as generated, imported, validated or playable because it appears in a task graph.
 - Only capabilities explicitly enabled by server configuration and backed by exact-version tests may run.
 - If the adapter is absent, incompatible, disabled or fails validation, QEngine's existing generation flow continues unchanged.
@@ -134,11 +135,25 @@ Fallback must not silently alter the prompt, target, user-selected options or pr
 5. Verify current QEngine build/lint/E2E and desktop/mobile visual regression. Verify adapter-on, adapter-off and adapter-failure paths.
 6. Only then consider a narrowly scoped upstream runtime dependency or vendored source, with license notices and dependency/security review.
 
-**Current decision:** design accepted as a safe boundary; runtime implementation remains blocked by rights clearance and exact upstream source/test review.
+**Current decision:** the safe boundary is implemented as an independently authored, opt-in QEngine planning helper. Importing, vendoring, or executing upstream MungilEngine code remains blocked until rights/provenance and exact source/test review are satisfied. This PR does not claim full MungilEngine runtime integration.
 
 
-## Runtime implementation note — 13 December 2026
+## Runtime implementation and verification note — 13 December 2026
 
-QEngine now contains an independently authored implementation of the first bounded planning slice at `server/mungilPlanningAdapter.ts`. It implements deterministic signal extraction, explicit ambiguity reporting, prompt fingerprinting, prompt bounds and a bounded advisory text output. It is invoked only for browser generation when `QENGINE_MUNGIL_PLANNING_ENABLED=true`; the flag is disabled by default. Godot requests and all requests with the flag absent retain the previous generation path.
+QEngine contains an independently authored implementation at `server/mungilPlanningAdapter.ts`. It normalizes Unicode/whitespace, extracts a deliberately small set of genre/mechanic signals, reports explicit constraint conflicts, and fingerprints the original prompt with SHA-256. Its hints are advisory, limited to 2,400 characters and are never treated as task execution, generated assets or playable output.
 
-The helper does not import or vendor MungilEngine source. It is not an upstream runtime adapter and does not execute production tasks, call providers, generate assets, or validate playable output. QEngine continues to own all generation and artifact acceptance. The focused test suite is registered in `package.json` and the QEngine validation workflow; exact-head CI and runtime regression evidence are pending.
+The integration is opt-in through `QENGINE_MUNGIL_PLANNING_ENABLED=true` and remains disabled by default. It runs only for browser requests with one explicit supported dimension (2D or 2.5D). Godot requests, 3D requests, unspecified/conflicting dimensions, disabled configuration and malformed input receive no planning hints and continue through QEngine's existing generation path.
+
+The adapter does not import or vendor MungilEngine source. It does not execute production tasks, call generation providers, generate assets, or validate playable output. QEngine continues to own generation, HTML acceptance, preview, refinement and export.
+
+Request lifecycle hardening was added in `server/requestLifecycle.ts` and `server.ts`:
+- A pipeline deadline bounds the generation workflow to 180 seconds.
+- Each streamed generation attempt has a 75-second deadline; timeout aborts the SDK's client-side stream.
+- Client response disconnects propagate cancellation through generation, optional web research, and Godot embedding calls.
+- Retry backoff is abort-aware; no subsequent retry starts after the request has been cancelled.
+- The retry schedule remains bounded to two retries (1.5 seconds and 3 seconds) for transient failures only.
+- Node tests cover eligible/ineligible dimensions, feature-flag and Godot bypass, malformed-input fallback, transient/non-transient retries, cancellation during backoff and deadline normalization.
+
+The Google Gen AI SDK documents `abortSignal` on generation and embedding configs as client-side cancellation. It does not guarantee that provider-side processing or billing stops after a client abort. This limitation remains explicit; request cancellation primarily releases local HTTP/stream resources and prevents further local retry work.
+
+No QEngine UI, CSS, navigation, route response schema, dependency version or lockfile changes were made. No upstream source/assets/binaries were copied. CI must pass on the final PR head; no deployment or production-readiness claim is made here.
