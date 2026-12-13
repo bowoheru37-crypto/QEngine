@@ -54,8 +54,8 @@ describe('QEngine asset import validation', () => {
   });
 
   it('recognizes FBX binary signature without claiming preview support', async () => {
-    const header = 'Kaydara FBX Binary  \\0\\x1a\\0';
-    const result = await validateImportedAsset(file('model.fbx', [...new TextEncoder().encode(header)]));
+    const header = [...new TextEncoder().encode('Kaydara FBX Binary  '), 0, 0x1a, 0];
+    const result = await validateImportedAsset(file('model.fbx', header));
     assert.equal(result.ok, true);
     if (!result.ok) return;
     assert.equal(result.asset.format, 'fbx');
