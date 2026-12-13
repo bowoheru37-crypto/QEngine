@@ -1,0 +1,38 @@
+name: QEngine MCP Bridge
+
+on:
+  push:
+    branches: [feat/mungil-engine-headless-integration]
+    paths:
+      - "services/qengine-mcp/**"
+      - ".github/workflows/qengine-mcp.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/qengine-mcp/**"
+      - ".github/workflows/qengine-mcp.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mcp-bridge:
+    name: MCP bridge install and security tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/qengine-mcp/package.json
+      - name: Install pinned MCP dependencies
+        working-directory: services/qengine-mcp
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Run MCP security tests
+        working-directory: services/qengine-mcp
+        run: npm test
+      - name: Verify server entry syntax
+        working-directory: services/qengine-mcp
+        run: node --check src/server.mjs
