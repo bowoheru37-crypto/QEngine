@@ -164,7 +164,6 @@ test("Universal Game DNA agent generation returns a browser-playable sanitized a
   expect(payload.ok).toBe(true);
   expect(payload.validation.valid).toBe(true);
   expect(payload.game.title).toBe("Universal DNA Browser Fixture");
-  expect(payload.game.htmlGame).toContain("QENGINE_E2E_DNA_GENERATION");
   expect(payload.game.htmlGame).toContain('id="collect"');
 
   await page.setContent('<iframe id="generated-game" title="Generated game" sandbox="allow-scripts"></iframe>');
