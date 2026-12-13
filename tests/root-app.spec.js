@@ -508,7 +508,7 @@ test("Mungil workbench compiles, previews, imports and exports source, bytecode 
   expect(sourceDownload.suggestedFilename()).toBe("main.mungil");
   const sourcePath = await sourceDownload.path();
   expect(sourcePath).toBeTruthy();
-  await page.locator('input[type="file"]').setInputFiles(sourcePath);
+  await page.locator('input[type="file"]').setInputFiles({ name: sourceDownload.suggestedFilename(), mimeType: 'text/plain', buffer: await readFile(sourcePath) });
   await expect(page.getByRole("status")).toContainText("Import source berhasil");
 
   const bytecodeDownloadPromise = page.waitForEvent("download");
@@ -517,7 +517,7 @@ test("Mungil workbench compiles, previews, imports and exports source, bytecode 
   expect(bytecodeDownload.suggestedFilename()).toBe("main.mbc");
   const bytecodePath = await bytecodeDownload.path();
   expect(bytecodePath).toBeTruthy();
-  await page.locator('input[type="file"]').setInputFiles(bytecodePath);
+  await page.locator('input[type="file"]').setInputFiles({ name: bytecodeDownload.suggestedFilename(), mimeType: 'application/octet-stream', buffer: await readFile(bytecodePath) });
   await expect(page.getByRole("status")).toContainText("Import bytecode tervalidasi");
 
   await page.getByRole("button", { name: "Compile & Run" }).click();
@@ -527,6 +527,6 @@ test("Mungil workbench compiles, previews, imports and exports source, bytecode 
   expect(wasmDownload.suggestedFilename()).toBe("main.wasm");
   const wasmPath = await wasmDownload.path();
   expect(wasmPath).toBeTruthy();
-  await page.locator('input[type="file"]').setInputFiles(wasmPath);
+  await page.locator('input[type="file"]').setInputFiles({ name: wasmDownload.suggestedFilename(), mimeType: 'application/wasm', buffer: await readFile(wasmPath) });
   await expect(page.getByRole("status")).toContainText("Modul WASM berhasil divalidasi");
 });
