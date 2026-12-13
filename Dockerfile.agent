@@ -6,6 +6,9 @@ RUN bun install --frozen-lockfile
 
 COPY --chown=bun:bun server.ts ./server.ts
 COPY --chown=bun:bun server ./server
+# The agent API imports the same shared asset and engine modules as the web server.
+COPY --chown=bun:bun src/lib ./src/lib
+COPY --chown=bun:bun src/types ./src/types
 COPY --chown=bun:bun engine/godot ./engine/godot
 
 ENV NODE_ENV=production

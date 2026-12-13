@@ -46,3 +46,11 @@ Use one long-lived branch per work category. Do not create temporary branches fo
 - PR #29 remains a draft legacy workstream. Its own acceptance audit records P0 rights clearance and P2–P8 runtime/provider evidence as incomplete. Do not merge it wholesale or treat its CI pass as proof those features are complete. Extract only independently complete, non-conflicting work with evidence.
 - The final integration PR has not yet been opened. Open it only after the remaining category batches are complete and the integration branch passes exact-head CI.
 
+## External editor synchronization (Google AI Studio and similar tools)
+
+- Treat every external-editor push as an unreviewed source change, not as an accepted release. Do not push directly to `main` or the integration branch from an external editor.
+- Synchronize external-editor work into the matching permanent category branch, then inspect the full commit/file diff against current `main` and the last verified category checkpoint.
+- Before promotion, verify package manifest/lockfile consistency, imports for generated or applet configuration files, secret handling, server runtime dependencies copied into Docker images, and all affected test/workflow paths.
+- Reconcile overlapping files with the current `main` baseline before merging; never merge an old category or integration branch wholesale when it is behind or diverged.
+- If an external push has already broken `main`, a narrowly scoped emergency hotfix PR directly to `main` is permitted only to restore a known-good build/runtime contract. It must still pass all required workflows on the exact final PR head. Record the exception in the development log, then rebase the permanent category and integration branches onto the repaired `main`.
+- A green build alone is insufficient: browser/mobile E2E, production Docker/API smoke tests, secret scanning, and measured Lighthouse thresholds remain mandatory. Any code or test change invalidates prior exact-head CI evidence.
