@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { throwIfAborted, withTransientRetry } from './requestLifecycle.ts';
+import { throwIfAborted, withAbortSignal, withTransientRetry } from './requestLifecycle.ts';
 
 test('transient failures retry within the configured bounded schedule', async () => {
   let calls = 0;
@@ -61,4 +61,18 @@ test('an already-aborted signal prevents the operation from starting', async () 
     /CLIENT_DISCONNECTED/
   );
   assert.equal(calls, 0);
+});
+
+
+test('an in-flight operation stops being awaited immediately after abort', async () => {
+  const controller = new AbortController();
+  let settled = false;
+  const neverSettlingOperation = new Promise<string>(() => {});
+  const pending = withAbortSignal(neverSettlingOperation, controller.signal).finally(() => {
+    settled = true;
+  });
+
+  controller.abort(new Error('CLIENT_DISCONNECTED'));
+  await assert.rejects(pending, /CLIENT_DISCONNECTED/);
+  assert.equal(settled, true);
 });
