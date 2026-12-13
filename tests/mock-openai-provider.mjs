@@ -10,7 +10,7 @@ globalThis.fetch = async (input, init = {}) => {
       headers: { 'content-type': 'application/json' },
     });
   }
-  const htmlGame = '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Universal DNA Browser Fixture</title></head><body><main><h1>Universal DNA Browser Fixture</h1><p>Score: <output id="score">0</output></p><button id="start" type="button">Start</button><button id="collect" type="button">Collect</button></main><script>let score = 0; document.getElementById("start").addEventListener("click", () => { document.body.dataset.started = "true"; }); document.getElementById("collect").addEventListener("click", () => { score += 1; document.getElementById("score").textContent = String(score); });</script></body></html>';
+  const htmlGame = '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Universal DNA Browser Fixture</title></head><body><main><h1>Universal DNA Browser Fixture</h1><canvas id="game" width="360" height="640"></canvas><p>Score: <output id="score">0</output></p><button id="start" type="button">Start</button><button id="collect" type="button">Collect</button></main><script>let score = 0; document.getElementById("start").addEventListener("click", () => { document.body.dataset.started = "true"; }); document.getElementById("collect").addEventListener("click", () => { score += 1; document.getElementById("score").textContent = String(score); });</script></body></html>';
   const game = {
     title: 'Universal DNA Browser Fixture',
     dimension: '2D',
