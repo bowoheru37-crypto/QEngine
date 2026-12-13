@@ -2,6 +2,8 @@ import {
   validateUniversalGameDNA,
   type ArtDirection,
   type AudioVisualProfile,
+  type CrossModalEvent,
+  type PresentationChannel,
   type CameraProfile,
   type FeatureAxis,
   type UniversalGameDNA,
@@ -52,6 +54,8 @@ export interface DesignCoherenceMetrics {
   audioMoodOverlap: number | null;
   cameraCompleteness: number;
   artDirectionCompleteness: number;
+  crossModalEventCount: number;
+  unresolvedCrossModalCueCount: number;
 }
 export interface DesignCoherenceReport {
   validDNA: boolean;
@@ -70,6 +74,23 @@ function formatPromptTags(tags: WeightedTag[]): string {
     .map((tag) => `${cleanPromptValue(tag.id)} (${(tag.weight * 100).toFixed(1)}%)`)
     .join(', ');
 }
+function formatCrossModalEvents(
+  events: CrossModalEvent[] | undefined,
+  allowedChannels: readonly PresentationChannel[]
+): string | undefined {
+  const lines = (events ?? []).flatMap((event) => {
+    const cues = event.cues.filter((cue) => allowedChannels.includes(cue.channel)).map((cue) => {
+      const details = [
+        cue.intensity === undefined ? '' : `intensity ${cue.intensity}`,
+        cue.durationMs === undefined ? '' : `${cue.durationMs} ms`,
+      ].filter(Boolean);
+      return `${cue.channel}: ${cue.action}${details.length ? ` (${details.join(', ')})` : ''}`;
+    });
+    return cues.length ? [`${event.id} on ${event.trigger}: ${cues.join('; ')}`] : [];
+  });
+  return lines.length ? lines.join(' | ') : undefined;
+}
+
 function createAssetPromptExport(
   kind: 'image' | 'audio',
   dna: UniversalGameDNA,
@@ -145,6 +166,7 @@ export function composeDesignPromptExports(dna: UniversalGameDNA): DesignPromptE
     { path: 'art.consistencyNotes', label: 'Style consistency', value: dna.art.consistencyNotes?.join('; ') },
     { path: 'characters', label: 'Character visual direction', value: characters.join(' | ') },
     { path: 'audioVisual.vfx', label: 'Visual effects', value: dna.audioVisual.vfx ? formatPromptTags(dna.audioVisual.vfx) : undefined },
+    { path: 'audioVisual.events', label: 'Synchronized visual cues', value: formatCrossModalEvents(dna.audioVisual.events, ['camera', 'vfx', 'lighting']) },
     { path: 'runtime.dimension', label: 'Target dimension', value: dna.runtime.dimension === 'unspecified' ? undefined : dna.runtime.dimension },
   ];
   const audioEntries = [
@@ -160,6 +182,7 @@ export function composeDesignPromptExports(dna: UniversalGameDNA): DesignPromptE
       ? [dna.audioVisual.voice.enabled ? 'enabled' : 'disabled', dna.audioVisual.voice.style, dna.audioVisual.voice.localization?.join(', ')].filter(Boolean).join('; ') : undefined },
     { path: 'audioVisual.spatialAudio', label: 'Spatial audio', value: dna.audioVisual.spatialAudio },
     { path: 'audioVisual.synchronizationEvents', label: 'Audio-visual synchronization events', value: dna.audioVisual.synchronizationEvents?.join(', ') },
+    { path: 'audioVisual.events', label: 'Synchronized audio cues', value: formatCrossModalEvents(dna.audioVisual.events, ['music', 'ambience', 'sound-effect', 'voice']) },
   ];
   return {
     schemaVersion: DESIGN_PROMPT_EXPORT_SCHEMA,
@@ -242,6 +265,8 @@ export function evaluateDesignCoherence(dna: UniversalGameDNA): DesignCoherenceR
         audioMoodOverlap: null,
         cameraCompleteness: 0,
         artDirectionCompleteness: 0,
+        crossModalEventCount: 0,
+        unresolvedCrossModalCueCount: 0,
       },
       diagnostics,
     };
@@ -273,6 +298,31 @@ export function evaluateDesignCoherence(dna: UniversalGameDNA): DesignCoherenceR
     message: 'No art style is locked; downstream generation may explore multiple coherent directions.',
   });
 
+  const crossModalEvents = dna.audioVisual.events ?? [];
+  let unresolvedCrossModalCueCount = 0;
+  const hasChannelSource = (channel: PresentationChannel): boolean => {
+    switch (channel) {
+      case 'camera': return camera.view !== 'unspecified' || camera.projection !== 'unspecified';
+      case 'music': return Boolean(dna.audioVisual.music);
+      case 'ambience': return Boolean(dna.audioVisual.ambience?.length);
+      case 'sound-effect': return Boolean(dna.audioVisual.soundEffects?.length);
+      case 'voice': return dna.audioVisual.voice?.enabled === true;
+      case 'vfx': return Boolean(dna.audioVisual.vfx?.length);
+      case 'lighting': return Boolean(dna.art.lighting?.length);
+    }
+  };
+  crossModalEvents.forEach((event, eventIndex) => event.cues.forEach((cue, cueIndex) => {
+    if (!hasChannelSource(cue.channel)) {
+      unresolvedCrossModalCueCount += 1;
+      diagnostics.push({
+        severity: 'warning',
+        code: 'design.cross_modal_source_missing',
+        path: `audioVisual.events[${eventIndex}].cues[${cueIndex}]`,
+        message: `The ${cue.channel} cue has no corresponding authored source declaration; add the source or mark the cue as intentionally external.`,
+      });
+    }
+  }));
+
   const cameraFields = [camera.view, camera.projection, camera.follow, camera.collisionAvoidance, camera.occlusionHandling];
   const cameraCompleteness = cameraFields.filter((value) => value !== undefined && value !== 'unspecified').length / cameraFields.length;
   const artFields = [dna.art.style.length > 0, (dna.art.rendering?.length ?? 0) > 0, (dna.art.palette?.length ?? 0) > 0, (dna.art.lighting?.length ?? 0) > 0, (dna.art.materials?.length ?? 0) > 0];
@@ -286,6 +336,8 @@ export function evaluateDesignCoherence(dna: UniversalGameDNA): DesignCoherenceR
       audioMoodOverlap,
       cameraCompleteness: Number(cameraCompleteness.toFixed(4)),
       artDirectionCompleteness: Number(artDirectionCompleteness.toFixed(4)),
+      crossModalEventCount: crossModalEvents.length,
+      unresolvedCrossModalCueCount,
     },
     diagnostics,
   };

@@ -53,6 +53,16 @@ test('preserves free-form art direction and audio-visual metadata', () => {
     voice: { enabled: false },
     spatialAudio: 'positional',
     vfx: [{ id: 'bioluminescent-particles', weight: 0.7 }],
+    events: [{
+      id: 'lantern-lit',
+      trigger: 'world.lantern.activated',
+      cues: [
+        { channel: 'camera', action: 'gentle-focus', durationMs: 500 },
+        { channel: 'vfx', action: 'glow-pulse', intensity: 0.7, durationMs: 700 },
+        { channel: 'music', action: 'add-chime-layer', durationMs: 900 },
+        { channel: 'sound-effect', action: 'soft-lantern-chime' },
+      ],
+    }],
   };
   const design = composeDesignIntent(dna);
   assert.deepEqual(design.art.palette, ['deep-teal', 'warm-amber']);
@@ -134,12 +144,71 @@ test('exports deterministic image and audio prompts strictly from authored Game 
   assert.match(first.image.prompt ?? '', /floating archipelago at dusk/);
   assert.match(first.audio.prompt ?? '', /soft lantern chime/);
   assert.match(first.audio.prompt ?? '', /wonder/);
+  assert.match(first.image.prompt ?? '', /glow-pulse/);
+  assert.match(first.audio.prompt ?? '', /add-chime-layer/);
+  assert.ok(first.image.sourcePaths.includes('audioVisual.events'));
+  assert.ok(first.audio.sourcePaths.includes('audioVisual.events'));
   assert.ok(first.image.sourcePaths.includes('art.style'));
   assert.ok(first.audio.sourcePaths.includes('audioVisual.soundEffects'));
   assert.equal(first.artifactGenerated, false);
   assert.equal(first.image.providerCapability, 'not-evaluated');
   assert.equal(first.audio.providerCapability, 'not-evaluated');
   assert.ok(first.image.warnings.some((warning) => warning.includes('no provider was called')));
+});
+
+test('validates typed cross-modal events and reports unresolved channel sources', () => {
+  const dna = createEmptyUniversalGameDNA('design-events-1', 'Cross-modal', 'checksum');
+  dna.camera = { view: 'third-person', projection: 'perspective', fov: 65 };
+  dna.art.lighting = ['warm-rim-light'];
+  dna.audioVisual.music = { mood: [{ id: 'wonder', weight: 1 }] };
+  dna.audioVisual.vfx = [{ id: 'glow', weight: 1 }];
+  dna.audioVisual.soundEffects = ['soft-impact'];
+  dna.audioVisual.events = [{
+    id: 'impact',
+    trigger: 'player.hit',
+    cues: [
+      { channel: 'camera', action: 'short-shake', intensity: 0.3, durationMs: 250 },
+      { channel: 'music', action: 'brief-tension-layer', durationMs: 500 },
+      { channel: 'vfx', action: 'impact-flash', intensity: 0.6 },
+      { channel: 'lighting', action: 'damage-pulse', durationMs: 200 },
+      { channel: 'sound-effect', action: 'impact-soft' },
+    ],
+  }];
+  const report = evaluateDesignCoherence(dna);
+  assert.equal(report.metrics.crossModalEventCount, 1);
+  assert.equal(report.metrics.unresolvedCrossModalCueCount, 0);
+  assert.equal(report.diagnostics.some((item) => item.code === 'design.cross_modal_source_missing'), false);
+  assert.deepEqual(composeDesignIntent(dna).audioVisual.events, dna.audioVisual.events);
+});
+
+test('warns when cross-modal event cues lack corresponding authored channel sources', () => {
+  const dna = createEmptyUniversalGameDNA('design-events-2', 'Incomplete cues', 'checksum');
+  dna.audioVisual.events = [{
+    id: 'unresolved',
+    trigger: 'boss.spawned',
+    cues: [
+      { channel: 'vfx', action: 'boss-flash' },
+      { channel: 'sound-effect', action: 'boss-roar' },
+      { channel: 'camera', action: 'boss-zoom' },
+    ],
+  }];
+  const report = evaluateDesignCoherence(dna);
+  assert.equal(report.metrics.crossModalEventCount, 1);
+  assert.equal(report.metrics.unresolvedCrossModalCueCount, 3);
+  assert.equal(report.diagnostics.filter((item) => item.code === 'design.cross_modal_source_missing').length, 3);
+});
+
+test('rejects malformed cross-modal event cue contracts', () => {
+  const dna = createEmptyUniversalGameDNA('design-events-3', 'Invalid cues', 'checksum');
+  dna.audioVisual.events = [{
+    id: 'invalid',
+    trigger: 'player.hit',
+    cues: [{ channel: 'vfx', action: 'flash', intensity: 2, durationMs: 90_000 }],
+  }];
+  const report = evaluateDesignCoherence(dna);
+  assert.equal(report.validDNA, false);
+  assert.ok(report.diagnostics.some((item) => item.path === 'audioVisual.events[0].cues[0].intensity'));
+  assert.ok(report.diagnostics.some((item) => item.path === 'audioVisual.events[0].cues[0].durationMs'));
 });
 
 test('does not invent image or audio prompts when source material is unspecified', () => {

@@ -62,6 +62,18 @@ export interface ArtDirection {
   visualHierarchy?: string[];
   consistencyNotes?: string[];
 }
+export type PresentationChannel = 'camera' | 'music' | 'ambience' | 'sound-effect' | 'voice' | 'vfx' | 'lighting';
+export interface PresentationCue {
+  channel: PresentationChannel;
+  action: string;
+  intensity?: number;
+  durationMs?: number;
+}
+export interface CrossModalEvent {
+  id: string;
+  trigger: string;
+  cues: PresentationCue[];
+}
 export interface AudioVisualProfile {
   music?: { mood?: WeightedTag[]; adaptiveLayers?: boolean; references?: string[] };
   ambience?: string[];
@@ -70,6 +82,8 @@ export interface AudioVisualProfile {
   spatialAudio?: 'none' | 'stereo' | 'positional' | 'binaural';
   vfx?: WeightedTag[];
   synchronizationEvents?: string[];
+  /** Typed cross-modal cue contract; descriptive until a runtime adapter executes it. */
+  events?: CrossModalEvent[];
 }
 export interface MovementProfile {
   modes: MovementMode[];
@@ -324,6 +338,36 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
     }
   }
   if (!isRecord(value.audioVisual)) add('audioVisual', 'audioVisual.required', 'Audio-visual profile is required.');
+  else if (value.audioVisual.events !== undefined) {
+    if (!Array.isArray(value.audioVisual.events)) {
+      add('audioVisual.events', 'audioVisual.events.required', 'Cross-modal events must be an array.');
+    } else {
+      const events = value.audioVisual.events as unknown[];
+      if (events.length > 64) add('audioVisual.events', 'audioVisual.events.limit', 'At most 64 cross-modal events are allowed.');
+      if (!uniqueIds(events)) add('audioVisual.events', 'audioVisual.event.ids.invalid', 'Cross-modal event ids must be unique and non-empty.');
+      const channels = ['camera', 'music', 'ambience', 'sound-effect', 'voice', 'vfx', 'lighting'];
+      events.forEach((event, eventIndex) => {
+        const path = `audioVisual.events[${eventIndex}]`;
+        if (!isRecord(event) || !isNonEmptyString(event.id) || !isNonEmptyString(event.trigger) || event.trigger.length > 160 || !Array.isArray(event.cues) || event.cues.length === 0 || event.cues.length > 16) {
+          add(path, 'audioVisual.event.invalid', 'Each event requires an id, bounded trigger and 1–16 cues.');
+          return;
+        }
+        event.cues.forEach((cue, cueIndex) => {
+          const cuePath = `${path}.cues[${cueIndex}]`;
+          if (!isRecord(cue) || !channels.includes(String(cue.channel)) || !isNonEmptyString(cue.action) || cue.action.length > 160) {
+            add(cuePath, 'audioVisual.cue.invalid', 'Each cue requires a supported channel and bounded action.');
+            return;
+          }
+          if (cue.intensity !== undefined && (!isFiniteNumber(cue.intensity) || cue.intensity < 0 || cue.intensity > 1)) {
+            add(`${cuePath}.intensity`, 'number.range', 'Cue intensity must be between 0 and 1.');
+          }
+          if (cue.durationMs !== undefined && (!Number.isInteger(cue.durationMs) || cue.durationMs < 0 || cue.durationMs > 60_000)) {
+            add(`${cuePath}.durationMs`, 'number.range', 'Cue duration must be an integer between 0 and 60000 milliseconds.');
+          }
+        });
+      });
+    }
+  }
 
   if (!Array.isArray(value.characters)) add('characters', 'array.required', 'Characters must be an array.');
   else value.characters.forEach((character, index) => {

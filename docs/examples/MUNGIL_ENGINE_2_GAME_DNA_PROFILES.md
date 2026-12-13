@@ -34,3 +34,26 @@ Use `serializeUniversalGameDNA` after validation when a stable byte representati
 for snapshots, cache keys or reproducibility checks. Object keys are sorted recursively; arrays
 retain authored order because list positions can be referenced by Concept Locks. A source-prompt
 checksum is not a checksum of the complete DNA document.
+
+
+## Cross-modal presentation event
+
+A typed event may synchronize declared camera, music, ambience, sound-effect, voice, VFX and lighting cues:
+
+```ts
+audioVisual.events = [{
+  id: 'boss-intro',
+  trigger: 'boss.spawned',
+  cues: [
+    { channel: 'camera', action: 'focus-boss', durationMs: 450 },
+    { channel: 'music', action: 'transition-to-boss-layer', durationMs: 1200 },
+    { channel: 'vfx', action: 'entry-flash', intensity: 0.65, durationMs: 700 },
+    { channel: 'sound-effect', action: 'boss-arrival' },
+  ],
+}];
+```
+
+The DNA validator bounds event/cue counts, ids, actions, intensity and duration. Design coherence warns
+when a cue has no corresponding authored source declaration. Prompt exports split visual and audio
+cues by channel. This remains a descriptive contract: a browser/Godot runtime adapter must still
+subscribe to the trigger and execute each cue before this is a playable synchronization feature.
