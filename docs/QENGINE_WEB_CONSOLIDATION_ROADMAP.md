@@ -276,3 +276,10 @@ The mature web project is the reference architecture: reuse its auth, APIs, proj
 - Do not merge PR #37 wholesale. Its older App and StudioDrawer are based on a prior product state; transplant asset-specific modules into a fresh branch from current main and wire them into current components with narrow edits. Preserve mainline auth, tabs, generator attachments, Asset Studio and Google AI Studio fixes.
 - Issue #36 remains open. Asset ingestion/workspace/ZIP/world-document capabilities are partial; GLB/glTF/FBX rendering, dependency resolution, robust ZIP cancellation/rollback, adversarial SVG/archive tests, broad Playwright coverage and exact-head CI remain outstanding.
 - Next W0/W2 batch: create file-level integration decision matrix, reconcile only safe asset files, and establish exact-head focused + full CI evidence. Do not mark any criterion ACCEPTED without test/evidence.
+
+### Post-audit documentation release — 2026-12-14
+
+- PR #44 (current web-first audit, integration status and issue #36 acceptance gaps) was squash-merged to `main`: `66c77674dd2a6bd46e0671e46705d3484f97015a`.
+- Current main baseline is now `66c77674dd2a6bd46e0671e46705d3484f97015a`; this is a documentation-only merge after the previously recorded PR #43 baseline.
+- No push-triggered workflows were returned for this documentation-only merge; no application test or deployment is claimed from this commit.
+- PR #37 remains open/draft at `0f0294262f9e53d4ac19a4d4c8491afcf1018851`; compare now reports 86 ahead / 6 behind, 24 changed paths, merge base `2e911f7402cf060fef4313582c91eee4264b97ec`, and `mergeable=false`. Keep it out of main until a fresh-main selective integration and exact-head acceptance are complete.
