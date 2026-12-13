@@ -15,7 +15,7 @@ import {
 } from './server/geminiClient.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
 import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isOpenAIConfigured } from './server/aiProvider.ts';
-import { isValidAgentBearerToken } from './server/agentAuth.ts';
+import { extractAgentBearerToken, isValidAgentBearerToken } from './server/agentAuth.ts';
 import { sanitizeHtmlGame } from './server/gameArtifact.ts';
 import { bindResponseAbort, throwIfAborted, withAbortSignal, withTransientRetry } from './server/requestLifecycle.ts';
 import {
@@ -219,7 +219,7 @@ function requireAgentAuth(req: Request, res: Response, next: NextFunction): void
     res.status(503).json({ error: 'AGENT_API_NOT_CONFIGURED', message: 'QEngine Agent REST API belum dikonfigurasi pada server.' });
     return;
   }
-  const supplied = req.header('authorization')?.match(/^Bearer\\s+(.+)$/i)?.[1] || '';
+  const supplied = extractAgentBearerToken(req.header('authorization'));
   if (!isValidAgentBearerToken(supplied, expected)) {
     res.status(401).json({ error: 'UNAUTHORIZED', message: 'Bearer token QEngine tidak valid.' });
     return;
