@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileAudio, FileImage, FileJson, FileVideo, FolderOpen, Loader2, Trash2, Upload, X } from 'lucide-react';
-import type { QEngineAssetRecord } from '../types/assets';
-import { validateImportedAsset } from '../lib/assetPipeline';
+import type { QEngineAssetManifestV1, QEngineAssetRecord } from '../types/assets';
+import { createAssetManifest, validateImportedAsset } from '../lib/assetPipeline';
 import { deleteStoredAsset, getStoredAsset, getStoredAssetTotals, listStoredAssets, saveStoredAsset } from '../lib/assetStore';
 
 interface AssetWorkspaceProps {
   projectId: string;
   onClose: () => void;
+  initialManifest?: QEngineAssetManifestV1 | string[];
+  onManifestChange?: (manifest: QEngineAssetManifestV1) => void;
 }
 
 function formatBytes(value: number): string {
@@ -23,7 +25,7 @@ function iconFor(asset: QEngineAssetRecord) {
   return <FolderOpen className="w-4 h-4" />;
 }
 
-export function AssetWorkspace({ projectId, onClose }: AssetWorkspaceProps) {
+export function AssetWorkspace({ projectId, onClose, initialManifest, onManifestChange }: AssetWorkspaceProps) {
   const safeProjectId = useMemo(() => projectId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || 'local-project', [projectId]);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [assets, setAssets] = useState<QEngineAssetRecord[]>([]);
@@ -44,7 +46,22 @@ export function AssetWorkspace({ projectId, onClose }: AssetWorkspaceProps) {
     ]);
     setAssets(records);
     setTotalBytes(totals.sizeBytes);
+    return records;
   }, [safeProjectId]);
+
+  const makeManifest = useCallback((records: QEngineAssetRecord[]): QEngineAssetManifestV1 => {
+    const base = Array.isArray(initialManifest)
+      ? createAssetManifest(safeProjectId, initialManifest)
+      : initialManifest || createAssetManifest(safeProjectId);
+    return {
+      ...base,
+      schemaVersion: 'qengine.assets/v1',
+      projectId: safeProjectId,
+      updatedAt: new Date().toISOString(),
+      assets: records,
+      references: (base.references || []).filter((reference) => records.some((asset) => asset.id === reference.assetId)),
+    };
+  }, [initialManifest, safeProjectId]);
 
   useEffect(() => {
     let mounted = true;
@@ -86,13 +103,15 @@ export function AssetWorkspace({ projectId, onClose }: AssetWorkspaceProps) {
       }
     }
 
-    await refresh().catch((reason: unknown) => {
+    const records = await refresh().catch((reason: unknown) => {
       failures.push(reason instanceof Error ? reason.message : 'Gagal memuat daftar aset.');
+      return [];
     });
+    onManifestChange?.(makeManifest(records));
     setStatus(imported + ' aset berhasil diimpor.');
     if (failures.length) setError(failures.slice(0, 4).join('\n') + (failures.length > 4 ? '\nDan ' + (failures.length - 4) + ' file lain gagal.' : ''));
     setBusy(false);
-  }, [busy, refresh, safeProjectId]);
+  }, [busy, makeManifest, onManifestChange, refresh, safeProjectId]);
 
   const previewAsset = async (asset: QEngineAssetRecord) => {
     setError('');
@@ -133,7 +152,8 @@ export function AssetWorkspace({ projectId, onClose }: AssetWorkspaceProps) {
       setPreviewUrl(null);
       setPreviewText('');
     }
-    await refresh();
+    const records = await refresh();
+    onManifestChange?.(makeManifest(records));
     setStatus('Aset ' + asset.name + ' dihapus dari penyimpanan lokal.');
   };
 
