@@ -56,9 +56,9 @@ test('keyword detection respects token boundaries', () => {
 });
 
 
-test('planning hints are limited to explicit supported 2D and 2.5D browser requests', () => {
+test('planning hints are limited to explicit 2D browser requests', () => {
   const supported2D = createBrowserPlanningResult('Buat platformer 2D dengan dash dan lompat.');
-  const supported25D = createBrowserPlanningResult('Buat puzzle 2.5D dengan eksplorasi.');
+  const unsupported25D = createBrowserPlanningResult('Buat puzzle 2.5D dengan eksplorasi.');
   const unsupported3D = createBrowserPlanningResult('Buat shooter 3D dengan combat.');
   const unspecified = createBrowserPlanningResult('Buat game platformer dengan dash.');
   const ambiguous = createBrowserPlanningResult('Buat game 2D dan 3D dengan combat.');
@@ -66,8 +66,9 @@ test('planning hints are limited to explicit supported 2D and 2.5D browser reque
   assert.equal(supported2D.eligible, true);
   assert.equal(supported2D.eligibilityReason, 'supported-dimension');
   assert.ok(supported2D.guidance.length > 0);
-  assert.equal(supported25D.eligible, true);
-  assert.ok(supported25D.guidance.length > 0);
+  assert.equal(unsupported25D.eligible, false);
+  assert.equal(unsupported25D.eligibilityReason, 'unsupported-2d5d');
+  assert.equal(unsupported25D.guidance, '');
 
   assert.equal(unsupported3D.eligible, false);
   assert.equal(unsupported3D.eligibilityReason, 'unsupported-3d');
