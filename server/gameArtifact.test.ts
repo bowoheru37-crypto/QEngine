@@ -13,7 +13,7 @@ test('accepts a self-contained HTML5 game with inline CSS and JavaScript', () =>
 });
 
 test('unwraps a complete HTML document returned inside a Markdown fence', () => {
-  assert.equal(sanitizeHtmlGame('\\`\\`\\`html\\n' + validGame + '\\n\\`\\`\\`'), validGame);
+  assert.equal(sanitizeHtmlGame("```html\n" + validGame + "\n```"), validGame);
 });
 
 test('rejects incomplete documents and documents without executable game logic', () => {
