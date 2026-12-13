@@ -303,3 +303,14 @@ Use `docs/WEB_EXECUTION_LEDGER.md` as the sole detailed work-clearance register;
 - Issue #36 remains open. Do not import the retired asset branch wholesale: ZIP CRC/private metadata use, regex-only SVG sanitization, missing store/bundle tests, ZIP cancellation gap and absent real model renderer are unresolved.
 - Next sequence: canonical storage invariants and tests; bounded archive importer/exporter with rollback and cancellation; parser-grade SVG sanitizer; lazy real media/model preview; full desktop/mobile user journeys; production operations and W0–W7 sign-off.
 - This documentation update invalidates the preceding exact-head CI evidence for release purposes; rerun required workflows on the new branch head.
+
+
+### Latest verified Web code batch — 2026-12-14
+
+See `docs/WEB_EXECUTION_LEDGER.md` section 16 for exact changed paths, SHA and evidence. Current verified application/test head: `f179d365ba9855e237e0bf946067b0a2b6c655b1`.
+
+- Scene/level asset reference validation uses precomputed Sets and includes high-cardinality regression coverage.
+- Existing attachment parsing now rejects extension/signature mismatches for its supported formats; this is not full decoding or SVG sanitization.
+- All four exact-head workflows passed: Validate `49177888265`, Web E2E `49177888302`, Agent API Container `49177888263`, Secret scanning `49177888294`.
+- Issue #36 remains open. Next dependency-ordered batch: project-scoped IndexedDB storage with transaction-safe quotas, compound keys, consistency, cross-tab concurrency and recovery tests. Do not wire the UI until the storage contract has reliable tests.
+- This checkpoint proves only the recorded slices, not Web production readiness. Documentation changes after this head require fresh exact-head verification.
