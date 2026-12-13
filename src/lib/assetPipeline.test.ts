@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateImportedAsset, MAX_ASSET_FILE_BYTES, createAssetManifest, assertAssetManifestCloudSafe } from './assetPipeline.ts';
+import { validateAssetBundleManifest } from './assetBundle.ts';
 
 function file(name: string, bytes: number[]) {
   const blob = new Blob([new Uint8Array(bytes)]);
@@ -170,5 +171,70 @@ describe('QEngine asset import validation', () => {
     assert.equal(manifest.schemaVersion, 'qengine.assets/v1');
     assert.deepEqual(manifest.assets, []);
     assert.deepEqual(manifest.references, []);
+  });
+});
+
+
+describe('QEngine asset bundle manifest validation', () => {
+  const validAsset = () => ({
+    id: 'asset_12345678-1234-1234-1234-123456789012',
+    name: 'sprite.png',
+    path: 'assets/image/asset_12345678-1234-1234-1234-123456789012.png',
+    kind: 'image',
+    format: 'png',
+    mimeType: 'image/png',
+    sizeBytes: 8,
+    sha256: 'a'.repeat(64),
+    importedAt: '2026-12-13T00:00:00.000Z',
+    source: 'project-import',
+    validation: 'validated',
+    preview: { available: true, mode: 'image' },
+    dependencies: [],
+  });
+  const validManifest = () => ({
+    schemaVersion: 'qengine.assets/v1',
+    projectId: 'project_test',
+    updatedAt: '2026-12-13T00:00:00.000Z',
+    assets: [validAsset()],
+    references: [{ assetId: 'asset_12345678-1234-1234-1234-123456789012', ownerType: 'scene', ownerId: 'scene_main', role: 'texture' }],
+  });
+
+  it('accepts a complete valid manifest with bounded references', () => {
+    const manifest = validateAssetBundleManifest(validManifest());
+    assert.equal(manifest.assets.length, 1);
+    assert.equal(manifest.references.length, 1);
+  });
+
+  it('rejects invalid format, kind, size, checksum and preview metadata', () => {
+    const mutations = [
+      (asset: any) => { asset.format = 'exe'; },
+      (asset: any) => { asset.kind = 'script'; },
+      (asset: any) => { asset.sizeBytes = MAX_ASSET_FILE_BYTES + 1; },
+      (asset: any) => { asset.sha256 = 'not-a-checksum'; },
+      (asset: any) => { asset.preview.available = 'yes'; },
+      (asset: any) => { asset.preview.mode = 'html'; },
+      (asset: any) => { asset.validation = 'trusted'; },
+      (asset: any) => { asset.dependencies = ['https://evil.example/payload.bin']; },
+      (asset: any) => { asset.dependencies = ['textures/%2e%2e/private.bin']; },
+    ];
+    for (const mutate of mutations) {
+      const manifest = validManifest();
+      mutate(manifest.assets[0]);
+      assert.throws(() => validateAssetBundleManifest(manifest));
+    }
+  });
+
+  it('rejects malformed references, duplicate IDs and oversized metadata', () => {
+    const badReference = validManifest();
+    badReference.references[0].ownerId = '../outside';
+    assert.throws(() => validateAssetBundleManifest(badReference), /ASSET_BUNDLE_REFERENCE_INVALID/);
+
+    const duplicate = validManifest();
+    duplicate.assets.push({ ...duplicate.assets[0] });
+    assert.throws(() => validateAssetBundleManifest(duplicate), /ASSET_BUNDLE_DUPLICATE/);
+
+    const tooLarge = validManifest();
+    tooLarge.assets[0].name = 'x'.repeat(121);
+    assert.throws(() => validateAssetBundleManifest(tooLarge), /ASSET_BUNDLE_ASSET_INVALID/);
   });
 });
