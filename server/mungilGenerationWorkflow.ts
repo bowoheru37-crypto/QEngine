@@ -85,20 +85,20 @@ function evaluateRuntimeCapabilities(dna: UniversalGameDNA, available?: string[]
   const availableSet = new Set(available);
   const required = declared.filter((item) => item.status === 'required');
   const missingRequired = required.filter((item) => !availableSet.has(item.id));
-  const unsupportedRequired = required.filter((item) => item.status === 'unsupported');
+  const unsupported = declared.filter((item) => item.status === 'unsupported');
   const preferredMissing = declared.filter((item) => item.status === 'preferred' && !availableSet.has(item.id));
   const noFallback = preferredMissing.filter((item) => !item.fallback?.trim());
   const details = [
     ...missingRequired.map((item) => `Required capability unavailable: ${item.id}.`),
-    ...unsupportedRequired.map((item) => `Required capability explicitly unsupported: ${item.id}.`),
+    ...unsupported.map((item) => `Capability is declared unsupported by this target: ${item.id}.`),
     ...preferredMissing.map((item) => `Preferred capability unavailable: ${item.id}.`),
     ...noFallback.map((item) => `Preferred capability has no declared fallback: ${item.id}.`),
   ];
-  if (missingRequired.length || unsupportedRequired.length) return gate(
+  if (missingRequired.length) return gate(
     'runtime-capabilities', true, 'failed',
     'One or more required runtime capabilities are unavailable.', details
   );
-  if (preferredMissing.length) return gate(
+  if (preferredMissing.length || unsupported.length) return gate(
     'runtime-capabilities', false, 'warning',
     'Preferred runtime capabilities are unavailable; inspect explicit fallbacks.', details
   );
@@ -170,7 +170,7 @@ export function runMungilGenerationWorkflow(
     gameplayGate.status = gameplayGate.status === 'failed' ? 'failed' : 'warning';
     gameplayGate.details.push(`Core-loop completeness: ${Math.round(gameplayCompleteness * 100)}%.`);
   }
-  const interfaceGate = gateFromDiagnostics('interface-accessibility', false, interfaceReport.diagnostics, 'HUD, UI surfaces, input mappings and accessibility declarations were analyzed.');
+  const interfaceGate = gateFromDiagnostics('interface-accessibility', true, interfaceReport.diagnostics, 'HUD, UI surfaces, input mappings and accessibility declarations were analyzed.');
   if (interfaceReport.metrics.responsiveReady === false || interfaceReport.metrics.accessibilityCoverage < 1) {
     if (interfaceGate.status === 'passed') interfaceGate.status = 'warning';
     interfaceGate.details.push('Responsive layout or one or more accessibility capabilities are not fully declared.');
@@ -178,7 +178,7 @@ export function runMungilGenerationWorkflow(
   const capabilityGate = evaluateRuntimeCapabilities(dna, options.availableCapabilities);
   const qualityGates = [schemaGate, runtimeGate, designGate, characterGate, gameplayGate, interfaceGate, capabilityGate];
   const blocked = qualityGates.some((item) => item.required && item.status === 'failed');
-  const hasWarnings = qualityGates.some((item) => item.status === 'warning' || item.status === 'not-evaluated');
+  const hasWarnings = qualityGates.some((item) => item.status === 'warning' || item.status === 'not-evaluated' || (item.status === 'failed' && !item.required));
   const status: WorkflowStatus = blocked ? 'blocked' : hasWarnings ? 'ready-with-warnings' : 'ready';
 
   const tasks: WorkflowTask[] = [
