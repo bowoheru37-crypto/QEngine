@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateImportedAsset, MAX_ASSET_FILE_BYTES, MAX_PROJECT_ASSET_COUNT, limitAssetImportBatch, findDuplicateAssetByChecksum, createAssetManifest, assertAssetManifestCloudSafe } from './assetPipeline.ts';
+import { validateImportedAsset, MAX_ASSET_FILE_BYTES, MAX_PROJECT_ASSET_COUNT, limitAssetImportBatch, findDuplicateAssetByChecksum, hasProjectAssetCapacity, createAssetManifest, assertAssetManifestCloudSafe } from './assetPipeline.ts';
 import { assertAssetBundleArchiveSize, MAX_ASSET_BUNDLE_ARCHIVE_BYTES, validateAssetBundleManifest } from './assetBundle.ts';
 
 function file(name: string, bytes: number[]) {
