@@ -106,3 +106,10 @@ This change records the UI-preservation rule and integration contract only. It d
 ## Stage 2 — QEngine-owned headless adapter contract
 
 A standalone, versioned adapter contract is defined in [MUNGIL_ENGINE_ADAPTER_CONTRACT.md](MUNGIL_ENGINE_ADAPTER_CONTRACT.md). It is a design artifact only: no upstream code is imported, no feature flag or route is added, and the current UI/runtime remains unchanged. The first capability set is limited to concept analysis, adaptive browser planning and planning-only task graphs. QEngine remains the sole generator and playable HTML validator. The contract specifies strict schemas, provenance, size/deadline bounds, output validation, fail-safe fallback and security restrictions. Implementation remains blocked on rights clearance and exact upstream source/test review.
+
+## Exact-head CI verification — documentation-only state
+
+- PR head checked: `dc612a3267a01f96142a401d109f3d92ddccdadb`.
+- GitHub Actions workflows completed successfully: **Validate QEngine Web**, **Secret scanning**, and **QEngine Web E2E**.
+- This is evidence that the current documentation-only PR head passed those repository workflows. It is not runtime adapter verification, and no adapter source code has been added.
+- The MungilEngine repository and QEngine repository are both owned by the same GitHub account and the connected account has repository admin permissions. This is useful ownership/access context, but it does not itself establish copyright provenance or a license for every source file, third-party contribution, dependency, or asset. The upstream license/rights gate therefore remains explicit until the applicable rights are confirmed.
