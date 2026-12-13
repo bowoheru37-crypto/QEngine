@@ -102,3 +102,7 @@ This change records the UI-preservation rule and integration contract only. It d
 **Do not integrate yet:** Mungil Studio/UI, its full runtime/asset registry, media provider execution, Android/Kotlin, C99/WASM, desktop packaging, or any dependency/lockfile wholesale.
 
 **Validation status:** source/document inspection only. No source integration or tests/build/E2E/visual regression were run in this stage.
+
+## Stage 2 — QEngine-owned headless adapter contract
+
+A standalone, versioned adapter contract is defined in [MUNGIL_ENGINE_ADAPTER_CONTRACT.md](MUNGIL_ENGINE_ADAPTER_CONTRACT.md). It is a design artifact only: no upstream code is imported, no feature flag or route is added, and the current UI/runtime remains unchanged. The first capability set is limited to concept analysis, adaptive browser planning and planning-only task graphs. QEngine remains the sole generator and playable HTML validator. The contract specifies strict schemas, provenance, size/deadline bounds, output validation, fail-safe fallback and security restrictions. Implementation remains blocked on rights clearance and exact upstream source/test review.
