@@ -17,7 +17,10 @@ export function isAllowedHost(headerHost, configuredHost) {
   if (typeof headerHost !== 'string' || !headerHost.trim()) return false;
   if (typeof configuredHost !== 'string' || !configuredHost.trim()) return false;
 
-  const normalize = (value) => value.trim().toLowerCase().replace(/\\.$/, '');
+  const normalize = (value) => {
+    const normalized = value.trim().toLowerCase();
+    return normalized.endsWith('.') ? normalized.slice(0, -1) : normalized;
+  };
   return normalize(headerHost) === normalize(configuredHost);
 }
 
@@ -27,15 +30,17 @@ export function isValidOriginHeader(origin) {
 
   try {
     const parsed = new URL(origin);
+    const normalizedOrigin = origin.endsWith('/') ? origin.slice(0, -1) : origin;
     return (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
-      parsed.origin === origin.replace(/\\/$/, '');
+      parsed.origin === normalizedOrigin;
   } catch {
     return false;
   }
 }
 
 export function readRequiredConfig(env = process.env) {
-  const apiBaseUrl = (env.QENGINE_API_BASE_URL || '').trim().replace(/\\/$/, '');
+  const rawApiBaseUrl = (env.QENGINE_API_BASE_URL || '').trim();
+  const apiBaseUrl = rawApiBaseUrl.endsWith('/') ? rawApiBaseUrl.slice(0, -1) : rawApiBaseUrl;
   const upstreamToken = (env.QENGINE_AGENT_API_KEY || '').trim();
   const mcpToken = (env.QENGINE_MCP_API_KEY || '').trim();
   const allowedHost = (env.MCP_ALLOWED_HOST || env.RENDER_EXTERNAL_HOSTNAME || '').trim().toLowerCase();
