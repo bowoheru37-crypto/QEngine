@@ -354,7 +354,7 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   const preview = page.locator("pre").first();
   await expect(preview).toContainText("server/mungilPlanningAdapter.ts");
   await expect(preview).toContainText("QENGINE_MUNGIL_PLANNING_ENABLED=true");
-  await expect(preview).toContainText("disabled by default");
+  await expect(preview).toContainText("Disabled by default");
 
   await page.getByRole("button", { name: /Generate Playable Game dari Brief Ini/ }).click();
   await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
