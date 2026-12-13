@@ -36,7 +36,6 @@ service cloud.firestore {
         && modulePath.size() <= 160
         && modulePath.matches('engine/godot/.+')
         && !modulePath.matches('.*\\.\\..*');
-        && !modulePath.matches('.*\\\\.\\\\..*');
     }
 
     function isValidModuleList(mods) {
@@ -188,7 +187,6 @@ service cloud.firestore {
   }
 }
 )
-        && !modulePath.matches('.*\\\\.\\\\..*');
     }
 
     function isValidModuleList(mods) {
