@@ -113,6 +113,28 @@ export interface MechanicNode {
   parameters?: Record<string, JsonValue>;
 }
 export interface MechanicEdge { from: string; to: string; event?: string; }
+export interface WorldSimulationSystem {
+  id: string;
+  kind: 'weather' | 'day-night' | 'ecosystem' | 'economy' | 'quest' | 'hazard' | 'custom';
+  update: 'event' | 'tick' | 'on-demand';
+  enabled: boolean;
+  priority?: number;
+  dependencies?: string[];
+  stateKeys?: string[];
+}
+export interface WorldSimulationProfile {
+  mode: 'static' | 'rule-based' | 'event-driven' | 'continuous' | 'hybrid' | 'unspecified';
+  timeModel?: 'real-time' | 'turn-based' | 'tick-based' | 'paused' | 'hybrid';
+  tickRateHz?: number;
+  determinism?: 'strict' | 'best-effort' | 'not-required';
+  systems?: WorldSimulationSystem[];
+}
+export interface GameWorldProfile {
+  setting?: string;
+  themes?: string[];
+  spatialScale?: 'room' | 'level' | 'region' | 'open-world' | 'abstract';
+  simulation?: WorldSimulationProfile;
+}
 export interface GameplayProfile {
   coreLoop?: string[];
   goals?: string[];
@@ -161,7 +183,7 @@ export interface UniversalGameDNA {
     playerAgency?: number;
     challenge?: number;
   };
-  world: { setting?: string; themes?: string[]; spatialScale?: 'room' | 'level' | 'region' | 'open-world' | 'abstract'; };
+  world: GameWorldProfile;
   camera: CameraProfile;
   art: ArtDirection;
   audioVisual: AudioVisualProfile;
@@ -232,6 +254,29 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   }
 
   if (!isRecord(value.world)) add('world', 'world.required', 'World profile is required.');
+  else if (value.world.simulation !== undefined) {
+    const simulation = value.world.simulation;
+    if (!isRecord(simulation) || !['static', 'rule-based', 'event-driven', 'continuous', 'hybrid', 'unspecified'].includes(String(simulation.mode))) {
+      add('world.simulation.mode', 'world.simulation.mode.invalid', 'A supported world simulation mode is required.');
+    } else {
+      if (simulation.tickRateHz !== undefined && (!isFiniteNumber(simulation.tickRateHz) || simulation.tickRateHz <= 0 || simulation.tickRateHz > 1000)) add('world.simulation.tickRateHz', 'number.range', 'Tick rate must be in the range (0, 1000].');
+      if (simulation.systems !== undefined && !Array.isArray(simulation.systems)) add('world.simulation.systems', 'array.required', 'World systems must be an array.');
+      else if (Array.isArray(simulation.systems)) {
+        const systems = simulation.systems as unknown[];
+        if (!uniqueIds(systems)) add('world.simulation.systems', 'world.system.ids.invalid', 'World system ids must be unique and non-empty.');
+        const systemIds = new Set(systems.filter(isRecord).map((system) => String(system.id)));
+        systems.forEach((system, index) => {
+          if (!isRecord(system) || !['weather', 'day-night', 'ecosystem', 'economy', 'quest', 'hazard', 'custom'].includes(String(system.kind)) || !['event', 'tick', 'on-demand'].includes(String(system.update)) || typeof system.enabled !== 'boolean') {
+            add(`world.simulation.systems[${index}]`, 'world.system.invalid', 'World systems require a supported kind/update mode and enabled flag.');
+          }
+          if (isRecord(system) && Array.isArray(system.dependencies)) system.dependencies.forEach((dependency) => {
+            if (!systemIds.has(String(dependency))) add(`world.simulation.systems[${index}].dependencies`, 'world.system.dependency.invalid', 'System dependencies must reference declared systems.');
+          });
+          if (isRecord(system) && system.priority !== undefined && (!isFiniteNumber(system.priority) || system.priority < 0)) add(`world.simulation.systems[${index}].priority`, 'number.range', 'System priority must be finite and non-negative.');
+        });
+      }
+    }
+  }
   if (!isRecord(value.art) || !Array.isArray(value.art.style)) add('art.style', 'art.required', 'Art direction must include a style array.');
   if (!isRecord(value.audioVisual)) add('audioVisual', 'audioVisual.required', 'Audio-visual profile is required.');
 
