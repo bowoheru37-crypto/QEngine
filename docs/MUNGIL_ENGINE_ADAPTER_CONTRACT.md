@@ -102,7 +102,7 @@ The envelope is an adapter boundary, not a replacement for GameSpec, EngineGener
 
 - Server-owned timeout and output-size ceiling; abort work on timeout or client disconnect when the implementation supports cancellation.
 - Bounded graph nodes, dependencies, diagnostics and total serialized bytes.
-- No unbounded retries. Planning failure is non-fatal and falls back to the existing QEngine generator; transient retry, if later enabled, must be capped and included in the total deadline.
+- The planning helper makes no provider/network calls and does not retry. The existing generation workflow permits at most two retries for transient generation failures (1.5 s and 3 s backoff); non-transient failures are not retried. Backoff is abort-aware and included in the 180-second pipeline deadline.
 - Do not log raw prompts, credentials, provider payloads or user content by default. Log request ID, capability, version, elapsed time, status and bounded error code only.
 - The adapter must be deterministic for the same prompt/options/version where its upstream capability promises determinism; include a prompt checksum and version provenance.
 
