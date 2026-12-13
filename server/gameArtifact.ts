@@ -1,9 +1,9 @@
 import vm from 'node:vm';
 
 const MAX_GAME_HTML_CHARS = 1_500_000;
-const URL_ATTRIBUTE_PATTERN = /\\b(src|href|poster|data|action|formaction|xlink:href|manifest|background)\\s*=\\s*(["'])(.*?)\\2/gi;
-const CSS_URL_PATTERN = /\\burl\\(\\s*(["']?)(.*?)\\1\\s*\\)/gi;
-const NETWORK_API_PATTERN = /\\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts)\\b|\\bnavigator\\s*\\.\\s*sendBeacon\\b|\\bnavigator\\s*\\.\\s*serviceWorker\\b/i;
+const URL_ATTRIBUTE_PATTERN = /\b(src|href|poster|data|action|formaction|xlink:href|manifest|background)\s*=\s*(["'])(.*?)\2/gi;
+const CSS_URL_PATTERN = /\burl\(\s*(["']?)(.*?)\1\s*\)/gi;
+const NETWORK_API_PATTERN = /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts)\b|\bnavigator\s*\.\s*sendBeacon\b|\bnavigator\s*\.\s*serviceWorker\b/i;
 
 function isAllowedInlineReference(attribute: string, value: string): boolean {
   const normalized = value.trim();
@@ -24,25 +24,25 @@ export function sanitizeHtmlGame(raw: string): string {
   }
 
   const trimmed = raw.trim();
-  const fenced = trimmed.match(/^```(?:html)?\\s*\\n([\\s\\S]*?)\\n```$/i);
+  const fenced = trimmed.match(/^```(?:html)?\s*\n([\s\S]*?)\n```$/i);
   const cleaned = fenced ? fenced[1].trim() : trimmed;
 
   if (
     !/^<!doctype html>/i.test(cleaned)
-    || !/<html[\\s>]/i.test(cleaned)
-    || !/<\\/html>/i.test(cleaned)
-    || !/<body[\\s>]/i.test(cleaned)
+    || !/<html[\s>]/i.test(cleaned)
+    || !/<\/html>/i.test(cleaned)
+    || !/<body[\s>]/i.test(cleaned)
   ) {
     throw new Error('GENERATED_HTML_INVALID');
   }
 
   if (
-    /<link\\b[^>]*\\brel\\s*=\\s*["']?stylesheet/i.test(cleaned)
-    || /<(?:iframe|object|embed|base)\\b/i.test(cleaned)
-    || /<meta\\b[^>]*\\bhttp-equiv\\s*=\\s*["']?refresh/i.test(cleaned)
-    || /\\bsrcset\\s*=/i.test(cleaned)
-    || /\\bping\\s*=/i.test(cleaned)
-    || /@import\\b/i.test(cleaned)
+    /<link\b[^>]*\brel\s*=\s*["']?stylesheet/i.test(cleaned)
+    || /<(?:iframe|object|embed|base)\b/i.test(cleaned)
+    || /<meta\b[^>]*\bhttp-equiv\s*=\s*["']?refresh/i.test(cleaned)
+    || /\bsrcset\s*=/i.test(cleaned)
+    || /\bping\s*=/i.test(cleaned)
+    || /@import\b/i.test(cleaned)
     || NETWORK_API_PATTERN.test(cleaned)
   ) {
     throw new Error('GENERATED_HTML_EXTERNAL_DEPENDENCY');
@@ -65,7 +65,7 @@ export function sanitizeHtmlGame(raw: string): string {
     }
   }
 
-  const scriptRegex = /<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi;
+  const scriptRegex = /<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi;
   let scriptMatch: RegExpExecArray | null;
   let scriptCount = 0;
   while ((scriptMatch = scriptRegex.exec(cleaned)) !== null) {
