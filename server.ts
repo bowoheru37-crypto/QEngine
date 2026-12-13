@@ -53,6 +53,8 @@ const referenceUrlAllowedHosts = new Set(
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
 
+const MAX_GENERATION_PROMPT_CHARS = 12_000;
+
 function sanitizeHtmlGame(raw: string): string {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/^```(?:html)?\s*\n([\s\S]*?)\n```$/i);
@@ -774,8 +776,8 @@ app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async 
     const useSearchGrounding = body.useSearchGrounding === true;
     const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
 
-    if (prompt.length < 3 || prompt.length > 2000) {
-      res.status(400).json({ error: 'Prompt game harus diisi (3 hingga 2000 karakter).' });
+    if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
+      res.status(400).json({ error: `Prompt game harus diisi (3 hingga ${MAX_GENERATION_PROMPT_CHARS} karakter).` });
       return;
     }
     if (referenceUrl && !(await isValidPublicHttpUrl(referenceUrl))) {
@@ -811,8 +813,8 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
   const useSearchGrounding = body.useSearchGrounding === true;
   const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
 
-  if (prompt.length < 3 || prompt.length > 2000) {
-    res.status(400).json({ error: 'Prompt game harus diisi (3 hingga 2000 karakter).' });
+  if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
+    res.status(400).json({ error: `Prompt game harus diisi (3 hingga ${MAX_GENERATION_PROMPT_CHARS} karakter).` });
     return;
   }
   if (referenceUrl && !(await isValidPublicHttpUrl(referenceUrl))) {
