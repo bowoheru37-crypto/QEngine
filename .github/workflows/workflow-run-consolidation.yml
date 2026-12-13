@@ -1,0 +1,197 @@
+name: Workflow Run Consolidation
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only create the consolidation report; do not delete runs"
+        required: true
+        type: boolean
+        default: true
+  schedule:
+    - cron: "23 2 * * 0"
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: workflow-run-consolidation
+  cancel-in-progress: false
+
+jobs:
+  inventory:
+    name: Inventory and consolidate run history
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      candidate_count: ${{ steps.inventory.outputs.candidate_count }}
+    steps:
+      - name: Build per-workflow retention inventory
+        id: inventory
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const keep = 500;
+            const currentRunId = context.runId;
+            const workflows = await github.paginate(
+              github.rest.actions.listRepoWorkflows,
+              { owner: context.repo.owner, repo: context.repo.repo, per_page: 100 }
+            );
+
+            const report = {
+              schemaVersion: 1,
+              generatedAt: new Date().toISOString(),
+              repository: `${context.repo.owner}/${context.repo.repo}`,
+              retention: { completedRunsPerWorkflow: keep },
+              workflows: [],
+              deleteCandidates: []
+            };
+
+            for (const workflow of workflows.filter(w => w.state === 'active')) {
+              const runs = await github.paginate(
+                github.rest.actions.listWorkflowRuns,
+                {
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  workflow_id: workflow.id,
+                  per_page: 100
+                },
+                response => response.data.workflow_runs
+              );
+
+              const completed = runs
+                .filter(run => run.status === 'completed')
+                .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+
+              const retained = completed.slice(0, keep);
+              const candidates = completed.slice(keep)
+                .filter(run => String(run.id) !== String(currentRunId));
+
+              report.workflows.push({
+                id: workflow.id,
+                name: workflow.name,
+                path: workflow.path,
+                totalRuns: runs.length,
+                completedRuns: completed.length,
+                retainedRuns: retained.length,
+                deletionCandidates: candidates.length
+              });
+
+              report.deleteCandidates.push(...candidates.map(run => ({
+                id: run.id,
+                workflowId: workflow.id,
+                workflowName: workflow.name,
+                name: run.name,
+                createdAt: run.created_at,
+                updatedAt: run.updated_at,
+                event: run.event,
+                status: run.status,
+                conclusion: run.conclusion,
+                headBranch: run.head_branch,
+                headSha: run.head_sha,
+                htmlUrl: run.html_url
+              })));
+            }
+
+            report.deleteCandidates.sort((a, b) =>
+              Date.parse(a.createdAt) - Date.parse(b.createdAt)
+            );
+            fs.mkdirSync('run-consolidation', { recursive: true });
+            fs.writeFileSync(
+              'run-consolidation/report.json',
+              JSON.stringify(report, null, 2) + '\n'
+            );
+            fs.writeFileSync(
+              'run-consolidation/summary.md',
+              [
+                '# Workflow run consolidation',
+                '',
+                `Generated: ${report.generatedAt}`,
+                `Retention: latest ${keep} completed runs per active workflow`,
+                `Workflows scanned: ${report.workflows.length}`,
+                `Deletion candidates: ${report.deleteCandidates.length}`,
+                '',
+                '| Workflow | Total | Completed | Retained | Candidates |',
+                '|---|---:|---:|---:|---:|',
+                ...report.workflows.map(w =>
+                  `| ${w.name.replace(/\\|/g, '\\\\|')} | ${w.totalRuns} | ${w.completedRuns} | ${w.retainedRuns} | ${w.deletionCandidates} |`
+                ),
+                '',
+                'The JSON report is uploaded before the deletion job can start.'
+              ].join('\n') + '\n'
+            );
+            core.setOutput('candidate_count', report.deleteCandidates.length);
+            core.info(`Inventoried ${report.workflows.length} workflows; ${report.deleteCandidates.length} eligible old runs.`);
+
+      - name: Upload immutable consolidation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: workflow-run-consolidation-${{ github.run_id }}
+          path: run-consolidation/
+          if-no-files-found: error
+          retention-days: 90
+
+  cleanup:
+    name: Delete runs only after report is archived
+    needs: inventory
+    if: ${{ needs.inventory.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Download completed consolidation report
+        uses: actions/download-artifact@v4
+        with:
+          name: workflow-run-consolidation-${{ github.run_id }}
+          path: run-consolidation/
+
+      - name: Validate report and delete eligible old runs
+        uses: actions/github-script@v7
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        with:
+          script: |
+            const fs = require('fs');
+            const report = JSON.parse(
+              fs.readFileSync('run-consolidation/report.json', 'utf8')
+            );
+            if (report.schemaVersion !== 1 ||
+                report.repository !== `${context.repo.owner}/${context.repo.repo}` ||
+                report.retention?.completedRunsPerWorkflow !== 500 ||
+                !Array.isArray(report.deleteCandidates)) {
+              core.setFailed('Consolidation report validation failed; refusing to delete runs.');
+              return;
+            }
+
+            if (process.env.DRY_RUN === 'true') {
+              core.notice(`Dry run: ${report.deleteCandidates.length} runs would be deleted. No runs were deleted.`);
+              return;
+            }
+
+            let deleted = 0;
+            let failed = 0;
+            for (const run of report.deleteCandidates) {
+              if (!Number.isInteger(run.id) ||
+                  run.status !== 'completed' ||
+                  !Number.isInteger(run.workflowId) ||
+                  run.id === context.runId) {
+                core.warning(`Skipping invalid/protected candidate: ${JSON.stringify(run)}`);
+                failed++;
+                continue;
+              }
+              try {
+                await github.rest.actions.deleteWorkflowRun({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  run_id: run.id
+                });
+                deleted++;
+                core.info(`Deleted run ${run.id} (${run.workflowName})`);
+              } catch (error) {
+                failed++;
+                core.warning(`Could not delete run ${run.id}: ${error.message}`);
+              }
+            }
+            core.notice(`Cleanup finished: ${deleted} deleted, ${failed} skipped/failed. The pre-deletion report remains available as an artifact.`);
+            if (failed > 0) core.setFailed(`${failed} run(s) could not be deleted; inspect the report and logs.`);
