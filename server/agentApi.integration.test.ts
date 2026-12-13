@@ -154,6 +154,15 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
     assert.equal(planPayload.plan.canGenerate, true);
     assert.equal(planPayload.plan.status, 'needs-review');
     assert.match(planPayload.plan.generationPrompt, /QENGINE UNIVERSAL GAME GENERATION BRIEF/);
+    const blockedDNA = createEmptyUniversalGameDNA('blocked-plan', 'Unsupported native target', 'blocked-checksum');
+    blockedDNA.runtime.platform = 'desktop';
+    const blockedPlan = await fetch(`${baseUrl}/api/agent/plan`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ gameDNA: blockedDNA }),
+    });
+    assert.equal(blockedPlan.status, 422);
+
 
 
     const invalidPrompt = await fetch(`${baseUrl}/api/agent/generate`, {
@@ -210,6 +219,13 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
       body: JSON.stringify({ gameDNA }),
     });
     assert.equal(reviewRequired.status, 409, 'review warnings require explicit confirmation');
+    const ambiguousInput = await fetch(`${baseUrl}/api/agent/generate`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt: 'Do not use both inputs', gameDNA }),
+    });
+    assert.equal(ambiguousInput.status, 400);
+
 
     const generatedFromDNA = await fetch(`${baseUrl}/api/agent/generate`, {
       method: 'POST',
