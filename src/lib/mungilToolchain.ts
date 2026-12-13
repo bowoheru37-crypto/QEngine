@@ -53,7 +53,7 @@ function tokenize(source: string): Token[] {
       tokens.push({ kind: 'identifier', value: source.slice(start, i), offset: start });
       continue;
     }
-    if ('+-*/(){};'.includes(ch)) {
+    if (source.slice(i, i + 2) === '->') {\n      tokens.push({ kind: 'symbol', value: '->', offset: i }); i += 2; continue;\n    }\n    if ('+-*/(){};'.includes(ch)) {
       tokens.push({ kind: 'symbol', value: ch, offset: i++ });
       continue;
     }
