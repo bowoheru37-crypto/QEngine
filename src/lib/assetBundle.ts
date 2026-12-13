@@ -22,12 +22,12 @@ const ASSET_ID_PATTERN = /^asset_[a-z0-9-]{8,80}$/i;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
 
 function isSafeDependencyUri(uri: string): boolean {
-  if (!uri || uri.length > 512 || /[\\u0000-\\u001f\\u007f\\\\]/.test(uri) || uri.startsWith('/')) return false;
-  if (/^(?:[a-z][a-z0-9+.-]*:|\\/\\/)/i.test(uri)) return false;
+  if (!uri || uri.length > 512 || /[\u0000-\u001f\u007f\\]/.test(uri) || uri.startsWith('/')) return false;
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(uri)) return false;
   try {
     const decoded = decodeURIComponent(uri);
     if (decoded !== uri && /%(?:2e|2f|5c|25)/i.test(uri)) return false;
-    return !decoded.split('/').some((part) => part === '..' || part === '.') && !decoded.includes('\\\\');
+    return !decoded.split('/').some((part) => part === '..' || part === '.') && !decoded.includes('\\');
   } catch {
     return false;
   }
