@@ -29,7 +29,7 @@ export function sanitizeHtmlGame(raw: string): string {
     || !/<html[\s>]/i.test(cleaned)
     || !/<\/html>/i.test(cleaned)
     || !/<body[\s>]/i.test(cleaned)
-    || !/<meta\b[^>]*name\s*=\s*["']viewport["'][^>]*content\s*=\s*["'][^"']*width\s*=\s*device-width/i.test(cleaned)
+    || !/<meta\b(?=[^>]*\bname\s*=\s*["']viewport["'])(?=[^>]*\bcontent\s*=\s*["'][^"']*width\s*=\s*device-width)[^>]*>/i.test(cleaned)
   ) {
     throw new Error('GENERATED_HTML_INVALID');
   }
