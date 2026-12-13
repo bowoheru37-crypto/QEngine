@@ -104,6 +104,7 @@ export function App() {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const authBootedRef = useRef(false);
+  const authStartPromiseRef = useRef<Promise<void> | null>(null);
   const authUnsubscribeRef = useRef<(() => void) | null>(null);
   const [myGames, setMyGames] = useState<CloudGameDoc[]>([]);
   const [publicGames, setPublicGames] = useState<CloudGameDoc[]>([]);
@@ -254,44 +255,26 @@ export function App() {
 
   useEffect(() => {
     if (authBootedRef.current) return;
-    let cancelled = false;
-    let timerId: ReturnType<typeof globalThis.setTimeout> | undefined;
-    let idleId: number | undefined;
-
-    const startAuth = () => {
-      if (cancelled || authBootedRef.current) return;
-      authBootedRef.current = true;
-      void Promise.all([import('firebase/auth'), import('./firebase')])
-        .then(([authModule, firebaseModule]) => {
-          if (cancelled) return;
-          authUnsubscribeRef.current = authModule.onAuthStateChanged(firebaseModule.auth, (currentUser) => {
-            setUser(currentUser);
-            setAuthReady(true);
-          });
-        })
-        .catch(() => {
-          if (!cancelled) setAuthReady(true);
-        });
-    };
 
     const needsImmediateAuth =
       menuOpen || activeTab === 'arcade' || activeTab === 'engine' || view === 'workspace';
+    if (!needsImmediateAuth || authStartPromiseRef.current) return;
 
-    if (needsImmediateAuth) {
-      startAuth();
-    } else if (typeof globalThis.requestIdleCallback === 'function') {
-      idleId = globalThis.requestIdleCallback(() => startAuth(), { timeout: 600 });
-    } else {
-      timerId = globalThis.setTimeout(startAuth, 600);
-    }
-
-    return () => {
-      cancelled = true;
-      if (idleId !== undefined && typeof globalThis.cancelIdleCallback === 'function') {
-        globalThis.cancelIdleCallback(idleId);
-      }
-      if (timerId !== undefined) globalThis.clearTimeout(timerId);
-    };
+    // Keep the large Firebase SDK off the initial home-screen path. Start it only
+    // after an explicit account/cloud interaction or when a cloud-backed view opens.
+    authStartPromiseRef.current = Promise.all([import('firebase/auth'), import('./firebase')])
+      .then(([authModule, firebaseModule]) => {
+        if (authBootedRef.current) return;
+        authUnsubscribeRef.current = authModule.onAuthStateChanged(firebaseModule.auth, (currentUser) => {
+          setUser(currentUser);
+          setAuthReady(true);
+        });
+        authBootedRef.current = true;
+      })
+      .catch(() => {
+        authBootedRef.current = true;
+        setAuthReady(true);
+      });
   }, [menuOpen, activeTab, view]);
 
   const refreshSavedGames = useCallback(async () => {
