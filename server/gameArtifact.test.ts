@@ -19,6 +19,12 @@ test('unwraps a complete HTML document returned inside a Markdown fence', () => 
   assert.equal(sanitizeHtmlGame(fence + 'html\n' + validGame + '\n' + fence), validGame);
 });
 
+test('accepts viewport metadata regardless of attribute order and enforces artifact size', () => {
+  const reordered = validGame.replace('name="viewport" content="width=device-width, initial-scale=1"', 'content="width=device-width, initial-scale=1" name="viewport"');
+  assert.equal(sanitizeHtmlGame(reordered), reordered);
+  assert.throws(() => sanitizeHtmlGame('x'.repeat(1_500_001)), /GENERATED_HTML_TOO_LARGE/);
+});
+
 test('rejects incomplete documents and documents without executable game logic', () => {
   assert.throws(() => sanitizeHtmlGame('<html><body><script>start()</script></body></html>'), /GENERATED_HTML_INVALID/);
   assert.throws(() => sanitizeHtmlGame('<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body>missing script</body></html>'), /GENERATED_HTML_INVALID/);
