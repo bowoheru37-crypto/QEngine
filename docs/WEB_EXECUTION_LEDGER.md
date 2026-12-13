@@ -6,8 +6,8 @@
 **Current main:** `70129c3572738895812a901c0da77ff7310c8c0d`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
 **Only active web integration PR:** [#46](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
-**Last exact-head CI checkpoint:** `17a309636e43c596abd01a59b42eede6e8142a70`  
-**Exact-head CI evidence for the asset-manifest contract batch:** `17a309636e43c596abd01a59b42eede6e8142a70`  
+**Last exact-head CI checkpoint with completed workflows:** `13d7610bc838d8f4b875764f5deb688e3135e67e`  
+**Latest completed application-code CI evidence:** `13d7610bc838d8f4b875764f5deb688e3135e67e`  
 **PR #37:** CLOSED without merge; historical branch retained for audit.
 
 ## 1. Non-negotiable branch policy
@@ -22,7 +22,7 @@
 
 ## 2. Verified branch and CI state
 
-At the last fully verified exact-head checkpoint, PR #46 was open, non-draft and mergeable, with 12 commits ahead / 0 behind `main` and 13 changed paths. That checkpoint SHA was `17a309636e43c596abd01a59b42eede6e8142a70`. Subsequent commits must be revalidated against their own exact SHA.
+At the last completed application-code CI checkpoint, PR #46 was open, non-draft and mergeable, with 18 commits ahead / 0 behind `main`, 14 changed paths and SHA `13d7610bc838d8f4b875764f5deb688e3135e67e`. The later documentation-only synchronization is at `d148f9d9f83bdaf09968ee627d50d195a25c85c5`; its four required workflows are currently running. Revalidate the final head before release.
 
 All four workflows and all five check-runs completed successfully on SHA `17a309636e43c596abd01a59b42eede6e8142a70`:
 | Check | Workflow run | Result |
@@ -178,7 +178,7 @@ The UI now labels the canvas as a procedural demo and states that imported model
 - Fix on the single active branch: exported `MAX_MAP_TOTAL_TILE_CELLS = 4_000_000`; the validator now accounts for aggregate tile cells and rejects totals above the cap with `MAP_TOTAL_TILE_LIMIT`. The aggregate check runs before scanning/cloning each layer's tile values, limiting avoidable work on rejected documents.
 - Regression coverage: `src/lib/worldDocuments.test.ts` constructs two individually dimension-valid layers whose combined tile count exceeds the aggregate cap and asserts rejection.
 - Implementation commits: `42caf0d4862707ee1dfdc8ba35f7d5a28eb16ae2` (guard), `962eac613fdf8594c86ad638fd6a2e10374dd789` (early rejection), `a954d5a82caceb321afcfa82aad1e85dc06560e6` (regression test).
-- Status at ledger update: IMPLEMENTED; exact-head CI and runtime test evidence are pending. Do not mark ACCEPTED until the latest SHA's complete required workflows pass. Existing scene/map/level foundation remains accepted only to its prior documented scope; issue #36 and Web production readiness remain OPEN.
+- Status: ACCEPTED for this narrow aggregate-allocation guard at exact SHA `13d7610bc838d8f4b875764f5deb688e3135e67e`; all four exact-head workflows passed. This does not imply a visual editor, renderer, physics runtime, or completion of issue #36. Issue #36 and Web production readiness remain OPEN.
 
 
 ## 13. Exact-head CI and retired asset-pipeline candidate audit — 2026-12-14
@@ -226,3 +226,12 @@ The branch was inspected as historical evidence only. No candidate file was merg
 Do not cherry-pick or merge the retired branch wholesale. Build the project-asset feature in tested slices on this branch: canonical storage/manifest invariants; bounded archive ingestion with documented public APIs; parser-grade SVG handling; then lazy preview UI. Preserve generator attachments (`gameAssets.ts`, `server/assetPipeline.ts`), saved games, Godot ZIP export and PWA behavior.
 
 Issue #36 remains OPEN. General project asset library/upload, IndexedDB quota/concurrency/recovery tests, safe ZIP import/export/CRC/decompression/rollback/cancellation, parser-grade SVG sanitization, real media/model preview and dependency resolution, complete desktop/mobile asset journeys, and production provider/hosting verification are not accepted. Do not close issue #36, merge PR #46, or declare production readiness from foundation CI alone.
+
+
+## 14. Documentation synchronization head — 2026-12-14
+
+- Documentation updates were committed only to this active branch and PR #46; no application source or tests changed in this batch.
+- Current branch head: `d148f9d9f83bdaf09968ee627d50d195a25c85c5`; PR #46 is 22 commits ahead / 0 behind `main`, 14 changed paths.
+- The prior application-code exact-head evidence remains the four successful workflows on `13d7610bc838d8f4b875764f5deb688e3135e67e`.
+- Fresh workflow runs on the documentation head are running: Validate `49177257090`, Web E2E `49177257051`, Secret scanning `49177257031`, API container `49177257055`. Do not call them passed until terminal success is observed.
+- PR #46 remains open and mergeable at the latest refresh. Do not merge; issue #36 and W0–W7 release acceptance remain open.
