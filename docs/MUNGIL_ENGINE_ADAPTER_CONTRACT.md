@@ -135,3 +135,10 @@ Fallback must not silently alter the prompt, target, user-selected options or pr
 6. Only then consider a narrowly scoped upstream runtime dependency or vendored source, with license notices and dependency/security review.
 
 **Current decision:** design accepted as a safe boundary; runtime implementation remains blocked by rights clearance and exact upstream source/test review.
+
+
+## Runtime implementation note — 13 December 2026
+
+QEngine now contains an independently authored implementation of the first bounded planning slice at `server/mungilPlanningAdapter.ts`. It implements deterministic signal extraction, explicit ambiguity reporting, prompt fingerprinting, prompt bounds and a bounded advisory text output. It is invoked only for browser generation when `QENGINE_MUNGIL_PLANNING_ENABLED=true`; the flag is disabled by default. Godot requests and all requests with the flag absent retain the previous generation path.
+
+The helper does not import or vendor MungilEngine source. It is not an upstream runtime adapter and does not execute production tasks, call providers, generate assets, or validate playable output. QEngine continues to own all generation and artifact acceptance. The focused test suite is registered in `package.json` and the QEngine validation workflow; exact-head CI and runtime regression evidence are pending.
