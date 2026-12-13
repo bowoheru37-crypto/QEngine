@@ -109,4 +109,7 @@ test('every Godot module entry must be a bounded engine path without traversal',
   await assertFails(setDoc(doc(aliceDb, 'games', 'wrong-root-module'), gameData('alice', false, [
     'outside/repository/file.h'
   ])));
+  await assertFails(setDoc(doc(aliceDb, 'games', 'too-many-modules'), gameData('alice', false,
+    Array.from({ length: 17 }, (_, index) => validModules[index % validModules.length])
+  )));
 });
