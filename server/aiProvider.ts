@@ -59,6 +59,10 @@ export async function generateOpenAIStructuredJson(options: {
   if (!apiKey) throw new Error('OPENAI_API_KEY_MISSING');
 
   const schema = toJsonSchema(options.responseSchema);
+  const configuredMaxTokens = Number(process.env.OPENAI_MAX_OUTPUT_TOKENS || 24000);
+  const maxOutputTokens = Number.isInteger(configuredMaxTokens) && configuredMaxTokens >= 1024 && configuredMaxTokens <= 64000
+    ? configuredMaxTokens
+    : 24000;
   const response = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: {
@@ -77,7 +81,7 @@ export async function generateOpenAIStructuredJson(options: {
           schema,
         },
       },
-      max_output_tokens: Number(process.env.OPENAI_MAX_OUTPUT_TOKENS || 24000),
+      max_output_tokens: maxOutputTokens,
     }),
     signal: options.signal,
   });
