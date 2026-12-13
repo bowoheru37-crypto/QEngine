@@ -10,8 +10,6 @@ import {
 
 const config = readRequiredConfig();
 const MAX_MCP_BODY_BYTES = 4 * 1024 * 1024;
-const MAX_UPSTREAM_RESPONSE_BYTES = 2 * 1024 * 1024;
-const UPSTREAM_TIMEOUT_MS = 120_000;
 
 const mcpHandler = createQEngineMcpHandler(config);
 
@@ -57,13 +55,18 @@ const httpServer = createServer(async (req, res) => {
     const forwardedProtocol = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
     const isLocalHost = config.allowedHost.startsWith('localhost') || config.allowedHost.startsWith('127.0.0.1');
     const protocol = forwardedProtocol === 'https' || !isLocalHost ? 'https' : 'http';
+    const forwardedHeaders = new Headers(req.headers);
+    for (const header of ['authorization', 'host', 'connection', 'content-length', 'transfer-encoding']) {
+      forwardedHeaders.delete(header);
+    }
     const request = new Request(`${protocol}://${config.allowedHost}${req.url || '/mcp'}`, {
       method: req.method,
-      headers: req.headers,
+      headers: forwardedHeaders,
       ...(body?.length ? { body } : {}),
     });
     const response = await mcpHandler.fetch(request, {
-      authInfo: { token: config.mcpToken, clientId: 'qengine-chatgpt', scopes: [] },
+      // The real bearer is verified above; never pass it deeper into the SDK.
+      authInfo: { token: 'verified-bearer', clientId: 'qengine-chatgpt', scopes: [] },
     });
 
     res.statusCode = response.status;
