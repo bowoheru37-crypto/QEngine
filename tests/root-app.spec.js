@@ -273,12 +273,14 @@ test("Prompt Studio hands the complete browser-game engineering brief to the gen
   await page.getByLabel("Nama Proyek").fill("Complete Brief Regression");
   await page.getByLabel("Tujuan Aplikasi / Game").fill("Browser game with a deterministic touch-first loop");
   await page.getByLabel("URL Repository (Opsional)").fill("https://github.com/example/browser-game");
+  await page.getByLabel("Konteks Repository (Opsional)").fill("Existing React/Vite app; preserve current API contracts.");
   await page.getByLabel("Fitur Inti (satu per baris)").fill("Touch controls\nKeyboard controls\nOffline recovery");
   await page.getByRole("button", { name: "Generate Playable Game dari Brief Ini" }).click();
 
   await expect.poll(() => generationPayload?.prompt || "").toContain("Complete Brief Regression");
   expect(generationPayload.prompt).toContain("Repository & Architecture Context");
   expect(generationPayload.prompt).toContain("https://github.com/example/browser-game");
+  expect(generationPayload.prompt).toContain("Existing React/Vite app; preserve current API contracts.");
   expect(generationPayload.prompt).toContain("Touch controls");
   expect(generationPayload.prompt).toContain("Keyboard controls");
   expect(generationPayload.prompt).toContain("Quality Attributes");
