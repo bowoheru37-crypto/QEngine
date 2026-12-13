@@ -306,12 +306,17 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
     disconnected.end(JSON.stringify({
       prompt: 'QENGINE_TEST_HANG Buat game platformer 2D dengan dash dan lompat.',
     }));
-    await waitFor(() => readEvents(captureFile).length > beforeDisconnect);
+    await waitFor(
+      () => readEvents(captureFile).some((event) => event.kind === 'request' &&
+        JSON.stringify(event.body ?? {}).includes('QENGINE_TEST_HANG')),
+      10_000,
+      'Mock provider did not receive the disconnect test prompt'
+    );
     disconnected.destroy();
     await waitFor(
       () => readEvents(captureFile).some((event) => event.kind === 'abort'),
-      5_000,
-      'Client disconnect did not abort the in-flight provider request'
+      10_000,
+      'Client disconnect did not abort the in-flight provider request. Events: ' + JSON.stringify(readEvents(captureFile))
     );
   } catch (error) {
     throw new Error(`${error instanceof Error ? error.message : String(error)}\nQEngine server output:\n${childOutput}`);
