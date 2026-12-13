@@ -722,3 +722,18 @@ Apply these standards pragmatically:
 - Added bounded AI planning-budget and persistent-memory checks, provider-assisted fallback warnings, and runtime negotiation for provider-assisted and persistent-memory capabilities. Missing required capabilities are unsupported; partial is permitted only with an explicitly declared preferred/optional fallback.
 - Added `server/gameplayIntelligence.test.ts` for valid cyclic loops, dangling references, disconnected mechanics, incomplete core loops/world, AI budget/memory bounds, runtime fallback negotiation and non-mutating analysis. Included the suite in `test:planning-adapter`.
 - This is deterministic analysis and contract validation, not a live behavior-tree/GOAP/utility-AI executor, physics/world simulator, or neural world model. Real gameplay loop generation and playable browser validation remain open.
+
+
+### 2026-12-13 — P6 world simulation contracts and dependency analysis
+
+- Extended Universal Game DNA with optional, versioned world simulation metadata: simulation mode, time model, tick rate, determinism, and typed weather/day-night/ecosystem/economy/quest/hazard/custom systems with update mode, priority, dependencies and state keys.
+- Added schema validation for simulation modes, bounded tick rates, unique system IDs, valid system/update declarations, dependency references and finite priorities.
+- Extended gameplay analysis to report world-system counts, enabled systems and dependency cycles; tick-driven systems without an explicit tick rate and static worlds with continuous/event updates produce diagnostics.
+- Added regression fixtures for valid dependency graphs, tick-rate omissions, cyclic dependencies, missing references and invalid tick rates.
+
+### 2026-12-13 — P7 interface, input and accessibility analysis foundation (#27)
+
+- Added responsive layout metadata to InterfaceProfile: breakpoints, safe-area handling and minimum tap target size.
+- Added `server/interfaceIntelligence.ts` to analyze HUD and UI surfaces, unique action maps, multi-device bindings/collisions, responsive breakpoints, mobile safe-area/tap-target guidance, accessibility coverage and caption requirements for voice content.
+- Added tests for responsive accessible layouts, duplicate IDs/actions, input collisions, mobile tap targets/safe areas, breakpoint validation, accessibility gaps and unspecified UI choices. Included in `test:planning-adapter`.
+- This is analysis/contract validation, not a rendered adaptive UI, focus-management implementation, assistive-technology audit or connected runtime input mapper. Browser accessibility evidence and runtime integration remain open.
