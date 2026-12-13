@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
   analyzeConceptPrompt,
-  MAX_CONCEPT_PROMPT_LENGTH,
   type ConceptAnalysis,
 } from './conceptIntelligence.ts';
 
@@ -33,7 +32,8 @@ export interface SemanticAnalysisResult {
   sourceChecksum: string;
   sourceLength: number;
   concept: ConceptAnalysis;
-  semanticMode: 'heuristic' | 'hybrid';
+  analyzer: { id: string; version: string; mode: 'heuristic' | 'learned' | 'manual' };
+  semanticMode: 'heuristic' | 'learned' | 'hybrid';
   embeddingStatus: 'not-configured' | 'available' | 'failed';
   embedding?: EmbeddingVector;
   warnings: string[];
@@ -95,7 +95,8 @@ export async function analyzeSemanticPrompt(
       sourceChecksum: checksum,
       sourceLength: rawPrompt.length,
       concept,
-      semanticMode: 'heuristic',
+      analyzer: { id: analyzer.analyzerId, version: analyzer.analyzerVersion, mode: analyzer.mode },
+      semanticMode: analyzer.mode === 'learned' ? 'learned' : 'heuristic',
       embeddingStatus: 'not-configured',
       warnings,
     };
@@ -115,6 +116,7 @@ export async function analyzeSemanticPrompt(
       sourceChecksum: checksum,
       sourceLength: rawPrompt.length,
       concept,
+      analyzer: { id: analyzer.analyzerId, version: analyzer.analyzerVersion, mode: analyzer.mode },
       semanticMode: 'hybrid',
       embeddingStatus: 'available',
       embedding,
@@ -129,7 +131,8 @@ export async function analyzeSemanticPrompt(
       sourceChecksum: checksum,
       sourceLength: rawPrompt.length,
       concept,
-      semanticMode: 'heuristic',
+      analyzer: { id: analyzer.analyzerId, version: analyzer.analyzerVersion, mode: analyzer.mode },
+      semanticMode: analyzer.mode === 'learned' ? 'learned' : 'heuristic',
       embeddingStatus: 'failed',
       warnings,
     };
@@ -141,10 +144,11 @@ export function validateSemanticAnalysisResult(value: unknown): boolean {
   const result = value as Partial<SemanticAnalysisResult>;
   if (result.schemaVersion !== SEMANTIC_ANALYSIS_SCHEMA || typeof result.sourceChecksum !== 'string' || !/^[a-f0-9]{64}$/.test(result.sourceChecksum)) return false;
   if (!Number.isInteger(result.sourceLength) || (result.sourceLength as number) < 3 || !result.concept) return false;
-  if (!['heuristic', 'hybrid'].includes(String(result.semanticMode))) return false;
+  if (!['heuristic', 'learned', 'hybrid'].includes(String(result.semanticMode))) return false;
+  if (!result.analyzer || typeof result.analyzer.id !== 'string' || !result.analyzer.id || typeof result.analyzer.version !== 'string' || !result.analyzer.version || !['heuristic', 'learned', 'manual'].includes(result.analyzer.mode)) return false;
   if (!['not-configured', 'available', 'failed'].includes(String(result.embeddingStatus))) return false;
   if (result.embeddingStatus === 'available') {
     if (!result.embedding || validateEmbedding(result.embedding, result.embedding.provider, result.sourceChecksum).length > 0 || result.semanticMode !== 'hybrid') return false;
-  } else if (result.embedding !== undefined || result.semanticMode !== 'heuristic') return false;
+  } else if (result.embedding !== undefined || result.semanticMode === 'hybrid' || (result.analyzer.mode === 'learned' ? result.semanticMode !== 'learned' : result.semanticMode !== 'heuristic')) return false;
   return true;
 }
