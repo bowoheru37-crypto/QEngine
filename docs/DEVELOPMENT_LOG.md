@@ -530,3 +530,12 @@ Apply these standards pragmatically:
 - Rechecked PR #17 exact head `dc612a3267a01f96142a401d109f3d92ddccdadb`: GitHub Actions reports success for Validate QEngine Web, Secret scanning and QEngine Web E2E. These workflows validate the documentation-only state, not a runtime adapter.
 - Confirmed both repositories are owned by the same GitHub account and the connected account has admin permissions. This access/ownership context does not automatically establish rights for all third-party contributions, dependencies or assets; source adoption remains gated on explicit rights/provenance review.
 - No application source, UI, dependency or runtime changes were made. No source/assets/binaries were copied. PR #17 remains Draft; Stage 3 is not started.
+
+
+## 2026-12-13 — Mungil planning adapter, first runtime slice
+
+- Added an independently authored, deterministic QEngine server-side browser-planning helper with bounded prompt handling, genre/mechanic signal extraction, explicit constraint conflicts, and SHA-256 prompt provenance.
+- Integrated it into the existing browser generation prompt behind `QENGINE_MUNGIL_PLANNING_ENABLED=true`; disabled by default. It does not alter QEngine's UI, route response, selected platform, Godot path, or HTML acceptance.
+- Added focused Node regression tests and registered them in the QEngine validation workflow.
+- No upstream Mungil source/assets/binaries or third-party dependencies were copied or vendored. The helper is an original QEngine implementation informed by the documented capability review.
+- Exact-head CI has not yet reported results. Adapter-on/off/failure integration coverage, generation E2E, visual regression, and release review remain pending.
