@@ -29,4 +29,4 @@ Copy `.env.example` to `.env.local` (or `.env`) and populate the Firebase variab
 - Run `bun run build` with valid local Firebase configuration.
 - Confirm no credentials are present in tracked files or Git history using Gitleaks.
 - Confirm the deployed browser bundle contains only the intended Firebase public configuration and no server-side credentials.
-- Test sign-in, sign-out, owner-only game access, public game reads, and score writes against the Firebase Emulator Suite and then the production project.
+- Run the automated Firestore Rules Emulator suite with `./tests/node_modules/.bin/firebase emulators:exec --only firestore --project demo-qengine-firestore-rules "node --test tests/firestore.rules.spec.js"`. It covers default-deny, verified-owner writes, private/public reads, score ownership, and every Godot module path entry. Then test sign-in, sign-out, and production behavior against the real Firebase project.
