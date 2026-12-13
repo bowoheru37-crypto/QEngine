@@ -92,8 +92,8 @@ The envelope is an adapter boundary, not a replacement for GameSpec, EngineGener
 ## 4. Capability and target policy
 
 - The browser target is fixed by QEngine's validated request; adapter output cannot change it.
-- Planning hints are eligible only when the prompt explicitly identifies exactly one supported dimension: 2D or 2.5D. An explicit 3D dimension, an unspecified dimension, or conflicting dimension markers cause the adapter to return no hints; QEngine continues with its existing browser-generation path unchanged.
-- This eligibility gate is intentionally conservative: it does not reinterpret the user's target, infer a missing dimension, or claim support for Mungil's broader 3D/runtime capabilities.
+- Planning hints are eligible only when the prompt explicitly identifies exactly one 2D dimension. QEngine's canonical browser generation pipeline currently distinguishes 2D and 3D, but has no separate 2.5D execution mode; explicit 2.5D, 3D, unspecified or conflicting dimension markers therefore return no hints.
+- This eligibility gate is intentionally conservative: it does not reinterpret the user's target, infer a missing dimension, or claim support for Mungil's broader 2.5D/3D runtime capabilities.
 - A planning task is not an executed task. Do not report an asset as generated, imported, validated or playable because it appears in a task graph.
 - Only capabilities explicitly enabled by server configuration and backed by exact-version tests may run.
 - If the adapter is absent, incompatible, disabled or fails validation, QEngine's existing generation flow continues unchanged.
@@ -142,7 +142,7 @@ Fallback must not silently alter the prompt, target, user-selected options or pr
 
 QEngine contains an independently authored implementation at `server/mungilPlanningAdapter.ts`. It normalizes Unicode/whitespace, extracts a deliberately small set of genre/mechanic signals, reports explicit constraint conflicts, and fingerprints the original prompt with SHA-256. Its hints are advisory, limited to 2,400 characters and are never treated as task execution, generated assets or playable output.
 
-The integration is opt-in through `QENGINE_MUNGIL_PLANNING_ENABLED=true` and remains disabled by default. It runs only for browser requests with one explicit supported dimension (2D or 2.5D). Godot requests, 3D requests, unspecified/conflicting dimensions, disabled configuration and malformed input receive no planning hints and continue through QEngine's existing generation path.
+The integration is opt-in through `QENGINE_MUNGIL_PLANNING_ENABLED=true` and remains disabled by default. It runs only for browser requests with one explicit 2D dimension. QEngine currently has no separate 2.5D generation mode, so 2.5D, 3D, unspecified/conflicting dimensions, Godot requests, disabled configuration and malformed input receive no planning hints and continue through QEngine's existing generation path.
 
 The adapter does not import or vendor MungilEngine source. It does not execute production tasks, call generation providers, generate assets, or validate playable output. QEngine continues to own generation, HTML acceptance, preview, refinement and export.
 
