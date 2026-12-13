@@ -4,6 +4,14 @@ import { createAssetManifest, validateImportedAsset, MAX_ASSET_FILE_BYTES, MAX_P
 import { deleteStoredAsset, getStoredAsset, listStoredAssets, saveStoredAsset } from './assetStore';
 
 const MANIFEST_PATH = 'qengine.assets.json';
+// ZIP framing and the bounded manifest need room beyond the raw asset payload.
+export const MAX_ASSET_BUNDLE_ARCHIVE_BYTES = MAX_PROJECT_ASSET_BYTES + 2 * 1024 * 1024;
+
+export function assertAssetBundleArchiveSize(size: number): void {
+  if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_ASSET_BUNDLE_ARCHIVE_BYTES) {
+    throw new Error('ASSET_BUNDLE_SIZE_INVALID');
+  }
+}
 
 function isSafeAssetPath(path: string, asset: QEngineAssetRecord): boolean {
   const expected = 'assets/' + asset.kind + '/' + asset.id + '.' + asset.format;
@@ -135,21 +143,22 @@ export async function exportAssetBundle(projectId: string, baseManifest?: QEngin
     zip.file(asset.path, stored.blob, { date: fixedDate });
   }
 
-  return zip.generateAsync({
+  const archive = await zip.generateAsync({
     type: 'blob',
     compression: 'DEFLATE',
     compressionOptions: { level: 6 },
     mimeType: 'application/zip',
   });
+  assertAssetBundleArchiveSize(archive.size);
+  return archive;
 }
 
 export async function importAssetBundle(
   archiveBlob: Blob,
   targetProjectId: string,
 ): Promise<QEngineAssetManifestV1> {
-  if (!archiveBlob || archiveBlob.size <= 0 || archiveBlob.size > MAX_PROJECT_ASSET_BYTES) {
-    throw new Error('ASSET_BUNDLE_SIZE_INVALID');
-  }
+  if (!archiveBlob) throw new Error('ASSET_BUNDLE_SIZE_INVALID');
+  assertAssetBundleArchiveSize(archiveBlob.size);
 
   const zip = await JSZip.loadAsync(archiveBlob, { checkCRC32: false });
   const allEntries = Object.values(zip.files);
