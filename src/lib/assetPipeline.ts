@@ -55,8 +55,18 @@ const EXTENSION_FORMAT: Record<string, QEngineAssetFormat> = {
   glb: 'glb', gltf: 'gltf', fbx: 'fbx', json: 'json',
 };
 
-function bytesToAscii(bytes: Uint8Array, start = 0, end = bytes.length): string {
-  return Array.from(bytes.slice(start, end), (byte) => String.fromCharCode(byte)).join('');
+const ASSET_SIGNATURE_SCAN_BYTES = 4096;
+const MAX_GLTF_DEPENDENCIES = 256;
+const MAX_GLTF_DEPENDENCY_URI_LENGTH = 512;
+
+function bytesToAscii(
+  bytes: Uint8Array,
+  start = 0,
+  end = Math.min(bytes.length, start + ASSET_SIGNATURE_SCAN_BYTES),
+): string {
+  // Only signatures and the short ASCII FBX header are inspected. Avoid
+  // allocating one string/array entry per byte for large (up to 50 MB) assets.
+  return String.fromCharCode(...bytes.subarray(start, Math.min(end, bytes.length)));
 }
 
 function hasPrefix(bytes: Uint8Array, values: number[]): boolean {
@@ -140,10 +150,20 @@ function validateGltf(value: any): string[] {
   if (!value || value.asset?.version !== '2.0' || !Array.isArray(value.scenes) || !Array.isArray(value.nodes)) {
     throw new Error('GLTF_SCHEMA_INVALID');
   }
-  const dependencies = [
-    ...(Array.isArray(value.buffers) ? value.buffers : []),
-    ...(Array.isArray(value.images) ? value.images : []),
-  ].map((item) => item?.uri).filter((uri): uri is string => typeof uri === 'string' && !uri.startsWith('data:'));
+  const buffers = Array.isArray(value.buffers) ? value.buffers : [];
+  const images = Array.isArray(value.images) ? value.images : [];
+  if (buffers.length + images.length > MAX_GLTF_DEPENDENCIES) {
+    throw new Error('GLTF_DEPENDENCY_LIMIT');
+  }
+  const dependencies: string[] = [];
+  for (const item of [...buffers, ...images]) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('GLTF_SCHEMA_INVALID');
+    if (item.uri === undefined) continue;
+    if (typeof item.uri !== 'string' || item.uri.length === 0) throw new Error('GLTF_SCHEMA_INVALID');
+    if (item.uri.startsWith('data:')) continue;
+    if (item.uri.length > MAX_GLTF_DEPENDENCY_URI_LENGTH) throw new Error('GLTF_UNSAFE_URI');
+    dependencies.push(item.uri);
+  }
   for (const uri of dependencies) {
     // URL parsers and downstream loaders may normalize encoded dot segments
     // and separators. Reject ambiguous encodings before any resource is loaded.
@@ -318,6 +338,7 @@ export async function validateImportedAsset(
       SVG_EXTERNAL_REFERENCE: 'SVG berisi referensi eksternal yang tidak diizinkan.',
       SVG_EXTERNAL_STYLE: 'SVG berisi CSS eksternal yang tidak diizinkan.',
       GLTF_SCHEMA_INVALID: 'Struktur GLTF 2.0 tidak valid.',
+      GLTF_DEPENDENCY_LIMIT: 'GLTF memiliki lebih dari 256 referensi buffer/gambar.',
       GLTF_UNSAFE_URI: 'GLTF berisi URI eksternal atau jalur yang tidak aman.',
       PROJECT_JSON_INVALID: 'File JSON project tidak valid.',
       PROJECT_ID_INVALID: 'ID scene/map/level/project tidak valid.',
