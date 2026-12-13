@@ -12,6 +12,8 @@ export interface BrowserPlanningResult {
   promptChecksum: string;
   promptLength: number;
   dimension: PlanningDimension;
+  eligible: boolean;
+  eligibilityReason: 'supported-dimension' | 'dimension-unspecified' | 'unsupported-3d' | 'ambiguous-dimension';
   genres: string[];
   mechanics: string[];
   constraints: string[];
@@ -69,6 +71,15 @@ export function createBrowserPlanningResult(rawPrompt: string): BrowserPlanningR
     new RegExp(`(^|[^\\p{L}\\p{N}])${dimension.replace('.', '\\.')}([^\\p{L}\\p{N}]|$)`, 'iu').test(normalized)
   );
   const dimension: PlanningDimension = dimensions.length === 1 ? dimensions[0] : 'unspecified';
+  const eligible = dimensions.length === 1 && (dimensions[0] === '2D' || dimensions[0] === '2.5D');
+  const eligibilityReason: BrowserPlanningResult['eligibilityReason'] =
+    dimensions.length > 1
+      ? 'ambiguous-dimension'
+      : dimensions[0] === '3D'
+        ? 'unsupported-3d'
+        : dimensions.length === 0
+          ? 'dimension-unspecified'
+          : 'supported-dimension';
   const constraints: string[] = [];
   const ambiguities: string[] = [];
 
@@ -83,17 +94,19 @@ export function createBrowserPlanningResult(rawPrompt: string): BrowserPlanningR
   if (genres.length === 0) ambiguities.push('genre is not explicit; do not invent one.');
   if (mechanics.length === 0) ambiguities.push('core mechanic is not explicit; do not invent one.');
 
-  const guidance = [
-    'QENGINE INTERNAL PLANNING HINTS (advisory only; user prompt remains authoritative):',
-    `- Detected genre signals: ${genres.join(', ') || 'none'}.`,
-    `- Detected gameplay mechanics: ${mechanics.join(', ') || 'none'}.`,
-    `- Explicit dimension signals: ${dimensions.join(', ') || 'none'}.`,
-    `- Constraints: ${constraints.join(', ') || 'none detected'}.`,
-    ...ambiguities.map((item) => `- Ambiguity: ${item}`),
-    '- Do not change the selected target platform, infer missing requirements, or add unsupported capabilities.',
-    '- This is planning metadata only: it does not represent executed tasks, generated assets, validated files, or a playable artifact.',
-    '- QEngine remains responsible for generation, output validation, preview, refinement, and export.',
-  ].join('\n').slice(0, MAX_HINT_CHARS);
+  const guidance = eligible
+    ? [
+        'QENGINE INTERNAL PLANNING HINTS (advisory only; user prompt remains authoritative):',
+        `- Detected genre signals: ${genres.join(', ') || 'none'}.`,
+        `- Detected gameplay mechanics: ${mechanics.join(', ') || 'none'}.`,
+        `- Explicit dimension signals: ${dimensions.join(', ') || 'none'}.`,
+        `- Constraints: ${constraints.join(', ') || 'none detected'}.`,
+        ...ambiguities.map((item) => `- Ambiguity: ${item}`),
+        '- Do not change the selected target platform, infer missing requirements, or add unsupported capabilities.',
+        '- This is planning metadata only: it does not represent executed tasks, generated assets, validated files, or a playable artifact.',
+        '- QEngine remains responsible for generation, output validation, preview, refinement, and export.',
+      ].join('\\n').slice(0, MAX_HINT_CHARS)
+    : '';
 
   return {
     schemaVersion: QENGINE_PLANNING_SCHEMA,
@@ -101,10 +114,31 @@ export function createBrowserPlanningResult(rawPrompt: string): BrowserPlanningR
     promptChecksum: createHash('sha256').update(rawPrompt, 'utf8').digest('hex'),
     promptLength: rawPrompt.length,
     dimension,
+    eligible,
+    eligibilityReason,
     genres,
     mechanics,
     constraints,
     ambiguities,
     guidance,
   };
+}
+
+
+/**
+ * Returns optional advisory text for the existing QEngine browser generation path.
+ * Unsupported dimensions, disabled configuration, Godot requests and malformed input
+ * must never block or alter the canonical QEngine generation workflow.
+ */
+export function getOptionalBrowserPlanningGuidance(
+  rawPrompt: string,
+  options: { enabled: boolean; includeGodot: boolean }
+): string | null {
+  if (!options.enabled || options.includeGodot) return null;
+  try {
+    const result = createBrowserPlanningResult(rawPrompt);
+    return result.eligible && result.guidance ? result.guidance : null;
+  } catch {
+    return null;
+  }
 }
