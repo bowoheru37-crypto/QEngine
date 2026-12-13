@@ -11,6 +11,20 @@ export const MAX_ASSET_FILE_BYTES = 50 * 1024 * 1024;
 export const MAX_PROJECT_ASSET_BYTES = 200 * 1024 * 1024;
 export const MAX_PROJECT_ASSET_COUNT = 200;
 
+export function limitAssetImportBatch<T>(
+  files: readonly T[],
+  remainingSlots: number,
+): { accepted: T[]; rejected: number } {
+  if (!Number.isSafeInteger(remainingSlots) || remainingSlots < 0) {
+    throw new Error('ASSET_IMPORT_CAPACITY_INVALID');
+  }
+  const acceptedCount = Math.min(files.length, remainingSlots);
+  return {
+    accepted: files.slice(0, acceptedCount),
+    rejected: files.length - acceptedCount,
+  };
+}
+
 export interface AssetFileLike {
   name: string;
   type?: string;
