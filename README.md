@@ -13,7 +13,7 @@ The root application exposes Generator, Prompt Studio, Arcade and Godot Explorer
 
 ## Capabilities
 
-- Generate and refine browser-playable 2D/3D game prototypes using a server-side Gemini integration.
+- Generate and refine browser-playable 2D/3D game prototypes through a server-side multi-provider AI router (OpenAI Responses API and Gemini), with configurable primary provider and automatic fallback.
 - Provide progress events and an in-browser game workspace with keyboard/touch input and score messaging restricted to the active game iframe.
 - Browse the indexed Godot source ecosystem and package a Godot 4 Web project, including an allow-listed set of complete source files, a manifest, shaders, scripts and export preset.
 - Use local game drafts and optional Firebase authentication/cloud saves.
@@ -35,11 +35,11 @@ The root application is served locally at http://localhost:3000. The server hono
 
 ### Environment configuration
 
-- GEMINI_API_KEY: server-only Gemini credential. Never prefix it with VITE_, commit it, or expose it to browser code.
+- GEMINI_API_KEY: server-only Gemini credential for generation fallback, research grounding, Godot embeddings and TTS. Never prefix it with VITE_, commit it, or expose it to browser code.\n- OPENAI_API_KEY: optional server-only OpenAI API credential for structured game generation. This is an API Platform key, separate from a ChatGPT subscription.\n- AI_PROVIDER: `auto` (default; Gemini first, OpenAI fallback), `openai`, or `gemini`.\n- OPENAI_MODEL: optional OpenAI model override; defaults to `gpt-6.2-sol`.\n- OPENAI_MAX_OUTPUT_TOKENS: optional output-token ceiling; defaults to `24000`.
 - VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID: required Firebase web-app configuration.
 - VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, and VITE_FIREBASE_DATABASE_ID: optional/feature-dependent Firebase configuration.
 
-Every VITE_* value is included in the browser build and is **public client configuration**, not secret storage. Restrict the Firebase browser API key by exact HTTP referrers and allowed APIs in Google Cloud Console. Keep Admin SDK/service-account credentials and Gemini keys server-side. See [Firebase and credential security](docs/SECURITY_FIREBASE.md).
+Every VITE_* value is included in the browser build and is **public client configuration**, not secret storage. Restrict the Firebase browser API key by exact HTTP referrers and allowed APIs in Google Cloud Console. Keep Admin SDK/service-account credentials and all AI provider keys server-side. See [Firebase and credential security](docs/SECURITY_FIREBASE.md).
 
 PORT defaults to 3000 locally and is read from the host environment when provided. The server defaults TRUST_PROXY_HOPS to 0. Set it only to the exact number of trusted reverse-proxy hops for the selected host; do not trust arbitrary forwarded headers. API rate limits are currently process-local and need a shared store or edge/WAF enforcement before horizontally scaled public production.
 
@@ -70,7 +70,7 @@ The workflow also checks a generated Godot fixture with the Godot 4.8 stable hea
 ## Repository layout
 
 - src/, index.html, vite.config.ts — primary React/Vite application source.
-- server.ts, server/ — Express API, Gemini integration, Godot source index and API security controls.
+- server.ts, server/ — Express API, provider-neutral generation orchestration, OpenAI/Gemini adapters, Godot source index and API security controls.
 - public/ — root PWA assets, manifest, offline page, icons and service worker.
 - apps/qengine-prompt-studio/ — retained static Pages app during migration.
 - engine/godot/ — source snapshot used for source inspection and allow-listed Web project bundles; it is not a built editor or export-template installation.
