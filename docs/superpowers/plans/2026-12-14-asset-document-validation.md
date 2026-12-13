@@ -70,7 +70,9 @@
 **Files:** `.github/workflows/validate-qengine.yml`, `package.json`, `src/App.tsx`, `docs/DEVELOPMENT_LOG.md`, `docs/INTEGRATION_GOVERNANCE.md`, plus any overlapping files discovered during the merge.
 
 - [ ] Compare exact branch heads and preserve all 75 asset-pipeline commits.
-- [ ] Bring the three mainline commits into the permanent branch without force-push; resolve conflicts by retaining the hotfix behavior and the asset feature behavior.
+- [ ] Preserve mainline `gameAssets.ts` / `server/assetPipeline.ts` / `AssetStudioView` as the generator attachment and Gemini/Godot bundled-asset subsystem; preserve branch `assetPipeline.ts` / `assetStore.ts` / `assetBundle.ts` / `AssetWorkspace` as the general persistent project asset library. Integrate both in the existing Assets experience without conflating their 350 KiB × 8 generator limits with the 50 MiB / 200 MiB workspace limits.
+- [ ] Reconcile mainline's 35 changed paths since baseline `2e911f7402cf060fef4313582c91eee4264b97ec`; nine paths overlap the asset branch. Preserve the Google AI Studio Asset Studio/Gemini/Godot behavior while retaining the new project workspace. Do not choose one side wholesale.
+- [ ] Bring the mainline commits into the permanent branch without force-push; resolve conflicts by retaining the hotfix behavior and the asset feature behavior.
 - [ ] Verify package lock, lazy Firebase startup, production Docker copies, workflow thresholds, and documentation.
 - [ ] Run all required workflows on the reconciled exact head.
 
