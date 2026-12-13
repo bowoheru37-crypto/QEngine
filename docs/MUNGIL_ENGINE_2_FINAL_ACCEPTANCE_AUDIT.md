@@ -35,7 +35,7 @@ CI validation before they can be considered accepted.
 |---|---|---|---|
 | #20 P0 baseline, provenance and rights | Existing QEngine owners and adapter boundaries documented; no unverified upstream runtime/assets imported; web CI and E2E evidence recorded. | Complete capability inventory with owners/dependencies/test evidence; full rights clearance for any third-party reuse; baseline audit across all requested areas. | Partial; rights gate remains external/unverified. |
 | #21 P1 Universal Game DNA | Versioned TypeScript contract, structural/graph validation, provenance, Concept Locks, legacy migration, four dimension/genre fixtures, canonical deterministic serialization, bounded feature-axis/tag validation and field-level weighted-tag diagnostics. | Consumer integration and deterministic serialization review across all real consumers; broader schema completeness and unknown-field policy. | Foundation implemented; partial. |
-| #22 P2 semantic understanding | Deterministic offline heuristic, provider-neutral interfaces, bounded inputs, cancellation and mock adapter/fallback tests; heuristic provenance is explicit. | Production embedding provider adapter and real provider smoke; source-span confidence/ambiguity model; multilingual/conflict/empty-input/provider-failure acceptance evidence. | Foundation implemented; partial/provider-dependent. |
+| #22 P2 semantic understanding | Deterministic offline heuristic, provider-neutral interfaces, bounded inputs, cancellation, multilingual/conflict/empty-input/provider-failure tests, and an official-SDK Gemini embedding adapter with normalization/checksum/abort/fail-closed tests. | Live Gemini provider smoke with owner-configured credentials; calibrated source-span confidence/ambiguity model; production provider quality evaluation. | Foundation implemented; partial/provider-dependent. |
 | #23 P3 latent variation | Seeded bounded feature perturbation/interpolation, vector compatibility checks, hard-lock protection and regression-tested diversity/fidelity diagnostics covering every perturbed experience, art, music, VFX and camera feature; camera distances are range-normalized. | Cross-provider embedding alignment; richer candidate lineage/search; semantic/structural/visual/mechanical fidelity and diversity evaluation; near-duplicate rejection evidence. | Foundation implemented; partial. |
 | #24 P4 design intelligence | Compositional genre/mood/world/camera/art/audio-visual contract, deterministic coherence diagnostics, and provider-neutral image/audio prompt export from explicit DNA fields with unsupported-target disclosure. | Cross-modal event contracts; actual provider execution, generated asset quality and runtime integration remain unverified. | Foundation implemented; partial. |
 | #25 P5 character/physics | Hierarchical state/movement/animation contract validation, reachability/cycle checks, physics bounds and capability/fallback diagnostics. | Actual animation and physics runtime; event consistency in a live runtime; pause/resume, collision and device-input runtime tests; performance/fixed-step evidence. | Analysis foundation only; partial. |
@@ -71,3 +71,14 @@ paths, returns no prompt when relevant source material is absent, exposes target
 explicitly declared unsupported, and always marks provider capability as not evaluated. It
 never calls an asset provider and always sets `artifactGenerated: false`. Exact-new-head CI is
 required before this follow-up is accepted.
+
+
+## Follow-up implementation — Gemini embedding adapter
+
+Added `server/geminiEmbeddingProvider.ts` using the repository's existing `@google/genai`
+dependency and the documented `models.embedContent` interface with
+`gemini-embedding-001`. The adapter uses a configurable, bounded output dimension (default 768),
+normalizes vectors locally, binds each vector to the input source checksum, supports request
+cancellation, and returns generic errors without exposing provider response details. The test
+suite injects a fake SDK client and never contacts a live endpoint or stores credentials.
+A real provider smoke test remains open because it requires owner-controlled API configuration.

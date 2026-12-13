@@ -856,3 +856,12 @@ Apply these standards pragmatically:
 - Explicitly unsupported target capabilities are disclosed. Provider capability remains not evaluated; no provider call, generated asset, or runtime integration is claimed.
 - Added tests for deterministic exports, missing source material, unsupported capability disclosures, and invalid DNA rejection.
 - Changes are on the existing Mungil program branch and require exact-head CI before acceptance.
+
+
+### 2026-12-13 — Gemini embedding provider adapter
+
+- Added a server-only Gemini embedding adapter using the existing `@google/genai` dependency and the SDK's `models.embedContent` method.
+- Default model is `gemini-embedding-001`; output dimensionality is bounded to 128–3072 (default 768) and vectors are normalized before they enter the provider-neutral contract.
+- Source checksum is attached to every embedding. Abort signals, invalid/zero vectors, missing credentials and provider exceptions fail closed with non-sensitive errors.
+- Added mock SDK tests for request shape, vector normalization, source provenance, semantic-analyzer integration, cancellation and generic failure handling.
+- No live API key was read or stored, and no live provider request was made. Owner-configured real provider smoke remains a release gate.
