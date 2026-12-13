@@ -766,3 +766,18 @@ The canonical world-document validator now enforces a 4,000,000-cell aggregate c
 - Issue #36 remains OPEN. No merge or production deployment performed.
 - Next action: implement/test a project-scoped IndexedDB storage contract with compound keys, transaction-safe quota enforcement and explicit QuotaExceeded/cross-tab behavior before workspace UI wiring.
 - Documentation synchronization after this entry creates a new head; verify fresh CI on that final documentation head.
+
+
+### 2026-12-14 — Standard binary FBX header compatibility fix
+
+- Scope: QEngine Web attachment ingestion and metadata parsing; same branch `integration/asset-workspace-mainline`, PR #46.
+- Finding: both the content-signature gate and model-summary parser checked a lowercase/non-canonical FBX binary magic prefix. Standard binary FBX uses the 21-byte `Kaydara FBX Binary  \\0` magic followed by marker bytes `0x1A 0x00` and a little-endian version at offset 23.
+- Fix: use the exact 21-byte magic and validate marker bytes before accepting binary FBX; share the format expectation in parser and upload validation.
+- Tests: updated the binary FBX parser fixture to canonical capitalization; added a positive binary FBX attachment fixture and a negative fixture with invalid marker bytes.
+- Intermediate failure transparently tracked: commit `4cc94bc3cc38fb4a9c9b66cab88399d4bb5e5550` failed TypeScript build because `invalidBinaryFbx` was referenced before declaration. Moved the fixture before its consumer and corrected the byte escape sequence. Final head below is green.
+- Final application/test SHA: `48cb0125f952744dc7fff0b6903c35c39c87b2ec`.
+- Exact-head CI: Validate `49178592581` PASS; Web E2E `49178592527` PASS; API Container `49178592629` PASS; Secret Scanning `49178592586` PASS.
+- E2E included desktop/mobile Chromium, PWA and game/offline journeys, shared Redis rate limit, Godot Web headless validation and three Lighthouse audits/thresholds. Artifact `16702819863`.
+- Scope remains deliberately bounded: no full FBX binary parser, 3D geometry renderer, format conversion or lossless round trip is claimed.
+- Issue #36 and W0–W7 production acceptance remain open; no merge or production deployment performed.
+- Next priority remains a tested project-scoped IndexedDB store contract with compound keys, transaction-safe count/byte limits, quota failure handling, metadata/blob integrity and cross-tab concurrency tests before workspace UI integration.
