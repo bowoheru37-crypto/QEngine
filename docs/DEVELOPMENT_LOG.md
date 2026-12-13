@@ -474,7 +474,18 @@ Apply these standards pragmatically:
 - Findings: the Prompt Studio handoff previously sent only project, goal and features, silently dropping repository URL/context, technology, target devices, design and quality priorities. Its defaults and technology options also emphasized native/mobile stacks outside the current phase.
 - Changes in PR #16: browser-first defaults; self-contained Canvas 2D / vanilla WebGL JavaScript stack choices aligned with installed dependencies; optional Godot Web technology choice; complete structured engineering brief; editable repository context; migration of saved native-stack selections; semantic labels associated with inputs; explicit Godot export intent; separate browser-only response schema and generation path that skips Godot embeddings/source indexing unless requested; browser-only refinement with its own response schema; Godot ZIP export disabled when no Godot artifacts exist; browser target defaults in both API routes; complete self-contained HTML document and inline-script validation; 12,000-character prompt limit; robust SSE chunk/CRLF/final-frame parsing; deterministic Playwright regression coverage.
 - Files changed: `src/components/PromptStudioView.tsx`, `src/App.tsx`, `server.ts`, `tests/root-app.spec.js`, `docs/QENGINE_WEB_CONSOLIDATION_ROADMAP.md`, and this handoff log.
-- Commit/PR: https://github.com/bowoheru37-crypto/QEngine/pull/16 (open; not merged at log creation).
-- Validation: GitHub Actions validation, secret scanning and E2E were triggered on the PR head. Final outcomes must be checked against the latest PR head before merge; no local test run or live AI generation is claimed.
+- Commit/PR: https://github.com/bowoheru37-crypto/QEngine/pull/16; squash-merged to `main` as `b088d38e8d2984dc8d782ec1f89910559bf26b23`.
+- PR-head validation before merge: all four checks passed (Chromium desktop/mobile E2E, Prompt Studio static checks, root React production build/PWA checks, and repository/commit-history secret scan). No live AI/provider call is claimed.
 - Remaining broader algorithm work: strengthen browser runtime/gameplay semantic validation; add real provider cancellation on SSE disconnect and coordinated request deadlines; validate optional Godot 2D/3D bundles and ZIP round-trip; verify mobile/desktop runtime behavior and performance; reconcile the roadmap's authoritative commit/branch references.
 - Scope guardrail: do not remove `apps/qengine-prompt-studio/`, engine source, source archives, licenses or historical assets until reference and migration evidence supports retirement.
+
+
+### 2026-12-13 — PR #16 merged and post-merge validation
+
+- Scope: finish the approved browser-first Prompt Studio orchestration work and integrate it into `main`.
+- PR #16: squash-merged successfully; merge commit `b088d38e8d2984dc8d782ec1f89910559bf26b23`.
+- Pre-merge checks on the exact PR head `7811ff5e425f2c6981a37b703218038cf97716cf`: all four required checks passed — Chromium desktop/mobile E2E, Prompt Studio static checks, root React production build/PWA checks, and repository/commit-history secret scan. No PR review comments were present.
+- Post-merge main checks: static checks passed; secret scan and Chromium desktop/mobile E2E were still in progress at the last poll; production build/PWA check was queued. Recheck exact merge-commit checks before declaring post-merge validation complete.
+- Open PR inventory after merge: none.
+- Deployment: not triggered or claimed. Existing hosting and production-secret blockers remain unchanged.
+- Next: verify all post-merge checks; then continue runtime/gameplay semantic validation and coordinated generation cancellation/deadlines. Do not start native Android/desktop work or destructive cleanup.
