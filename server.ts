@@ -216,7 +216,7 @@ function rateLimit(scope: string, limit: number, windowMs: number) {
 function requireAgentAuth(req: Request, res: Response, next: NextFunction): void {
   const expected = process.env.QENGINE_AGENT_API_KEY || '';
   if (expected.length < 32) {
-    res.status(503).json({ error: 'AGENT_API_NOT_CONFIGURED', message: 'QEngine ChatGPT Actions API belum dikonfigurasi pada server.' });
+    res.status(503).json({ error: 'AGENT_API_NOT_CONFIGURED', message: 'QEngine Agent REST API belum dikonfigurasi pada server.' });
     return;
   }
   const supplied = req.header('authorization')?.match(/^Bearer\\s+(.+)$/i)?.[1] || '';
@@ -248,7 +248,7 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
       message: 'Output proyek Godot 4 belum memenuhi kontrak 3D (scene, shader, atau 16 modul). Silakan coba generate ulang.',
     };
   }
-  if (msg === 'GENERATED_HTML_INVALID') {
+  if (msg === 'GENERATED_HTML_INVALID' || msg === 'GENERATED_HTML_EXTERNAL_DEPENDENCY' || msg === 'GENERATED_HTML_TOO_LARGE') {
     return {
       status: 502,
       message: 'Output game HTML5 tidak valid dari model. Silakan coba generate ulang dengan prompt yang lebih jelas.',
@@ -843,7 +843,7 @@ app.post('/api/godot/modules', rateLimit('godot-modules', 30, 10 * 60 * 1000), (
 app.get('/api/agent/health', rateLimit('agent-health', 30, 10 * 60 * 1000), requireAgentAuth, (_req, res) => {
   res.json({
     ok: true,
-    service: 'QEngine ChatGPT Actions bridge',
+    service: 'QEngine Agent REST API',
     providers: getGenerationProviderStatus(),
     browserGameGeneration: true,
   });
@@ -882,6 +882,18 @@ app.post('/api/agent/generate', rateLimit('agent-generate', 4, 10 * 60 * 1000), 
         summary: result.game.summary,
         controls: result.game.controls,
         htmlGame: result.game.htmlGame,
+      },
+      validation: {
+        valid: true,
+        level: 'static-preflight',
+        checks: [
+          'complete HTML document',
+          'mobile viewport metadata',
+          'inline JavaScript syntax',
+          'no external asset or stylesheet dependencies',
+          'no active network API dependencies',
+        ],
+        note: 'Static preflight does not replace browser runtime, gameplay, or physical Android device testing.',
       },
       delivery: {
         format: 'self-contained-html5',
