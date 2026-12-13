@@ -1,0 +1,137 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createEmptyUniversalGameDNA,
+  validateUniversalGameDNA,
+  UNIVERSAL_GAME_DNA_SCHEMA,
+  serializeUniversalGameDNA,
+} from './universalGameDNA.ts';
+
+test('creates a genre-neutral canonical DNA document that passes validation', () => {
+  const dna = createEmptyUniversalGameDNA('game-1', 'Untitled concept', 'sha256:source');
+  assert.equal(dna.schema, UNIVERSAL_GAME_DNA_SCHEMA);
+  assert.deepEqual(dna.experience.genres, []);
+  assert.deepEqual(dna.experience.moods, []);
+  assert.equal(dna.provenance.analyzer.mode, 'manual');
+  assert.deepEqual(validateUniversalGameDNA(dna), { valid: true, issues: [] });
+});
+
+test('rejects unknown schema versions and incomplete identity', () => {
+  const dna = createEmptyUniversalGameDNA('game-1', 'Test', 'checksum');
+  const result = validateUniversalGameDNA({ ...dna, schema: 'other/schema', version: 99, identity: { ...dna.identity, id: '' } });
+  assert.equal(result.valid, false);
+  assert.ok(result.issues.some((issue) => issue.code === 'schema.unsupported'));
+  assert.ok(result.issues.some((issue) => issue.code === 'version.unsupported'));
+  assert.ok(result.issues.some((issue) => issue.path === 'identity.id'));
+});
+
+test('validates bounded feature weights and normalized experience axes', () => {
+  const dna = createEmptyUniversalGameDNA('game-1', 'Test', 'checksum');
+  dna.experience.genres = [{ id: 'hybrid-genre', weight: 0.7 }];
+  dna.experience.moods = [{ id: 'wonder', weight: 1.2 }];
+  dna.experience.axes = [{ id: 'tension', value: -1.5 }];
+  const result = validateUniversalGameDNA(dna);
+  assert.equal(result.valid, false);
+  assert.ok(result.issues.some((issue) => issue.path === 'experience.moods[0].weight'));
+  assert.ok(result.issues.some((issue) => issue.path === 'experience.axes[0].value'));
+});
+
+test('validates camera bounds and zoom range ordering', () => {
+  const dna = createEmptyUniversalGameDNA('game-1', 'Test', 'checksum');
+  dna.camera = { view: 'first-person', projection: 'perspective', fov: 180, zoomRange: [4, 2] };
+  const result = validateUniversalGameDNA(dna);
+  assert.ok(result.issues.some((issue) => issue.path === 'camera.fov'));
+  assert.ok(result.issues.some((issue) => issue.path === 'camera.zoomRange'));
+});
+
+test('checks character state transition references and duplicate ids', () => {
+  const dna = createEmptyUniversalGameDNA('game-1', 'Test', 'checksum');
+  dna.characters = [{
+    id: 'hero',
+    states: [{ id: 'idle', layer: 'locomotion', initial: true }, { id: 'run', layer: 'locomotion' }],
+    stateTransitions: [{ from: 'idle', to: 'missing', event: 'move' }],
+  }];
+  const result = validateUniversalGameDNA(dna);
+  assert.ok(result.issues.some((issue) => issue.code === 'state.reference.invalid'));
+  dna.characters[0]!.states = [{ id: 'idle', layer: 'locomotion' }, { id: 'idle', layer: 'action' }];
+  assert.ok(validateUniversalGameDNA(dna).issues.some((issue) => issue.code === 'state.ids.invalid'));
+});
+
+test('checks gameplay graph edges against declared mechanics', () => {
+  const dna = createEmptyUniversalGameDNA('game-1', 'Test', 'checksum');
+  dna.gameplay.mechanics = [{ id: 'move', type: 'movement' }, { id: 'combat', type: 'combat' }];
+  dna.gameplay.mechanicEdges = [{ from: 'move', to: 'unknown', event: 'entered' }];
+  const result = validateUniversalGameDNA(dna);
+  assert.ok(result.issues.some((issue) => issue.code === 'mechanic.reference.invalid'));
+});
+
+test('requires honest provenance and verifies embedding dimensions when present', () => {
+  const dna = createEmptyUniversalGameDNA('game-1', 'Test', 'checksum');
+  dna.provenance.semanticRepresentation = {
+    provider: 'test-provider', model: 'test-model', dimensions: 3,
+    vector: [0.1, 0.2], normalized: true, sourceChecksum: 'checksum',
+  };
+  const result = validateUniversalGameDNA(dna);
+  assert.ok(result.issues.some((issue) => issue.code === 'embedding.invalid'));
+  dna.provenance.analyzer.mode = 'learned';
+  assert.equal(validateUniversalGameDNA(dna).valid, false);
+});
+
+test('rejects non-object input and invalid factory arguments', () => {
+  assert.equal(validateUniversalGameDNA(null).valid, false);
+  assert.throws(() => createEmptyUniversalGameDNA('', 'Test', 'checksum'), /DNA_ID_NAME_AND_CHECKSUM_REQUIRED/);
+});
+
+
+test('canonical serialization is key-order independent, preserves array order and does not mutate DNA', () => {
+  const dna = createEmptyUniversalGameDNA('canonical-1', 'Canonical', 'source-checksum');
+  dna.experience.genres = [{ id: 'platformer', weight: 0.75 }, { id: 'puzzle', weight: 0.25 }];
+  dna.experience.axes = [{ id: 'tension', value: 0.2, min: -1, max: 1 }];
+  const before = JSON.stringify(dna);
+  const reordered = Object.fromEntries(Object.entries(dna).reverse()) as typeof dna;
+  reordered.identity = Object.fromEntries(Object.entries(dna.identity).reverse()) as typeof dna.identity;
+  assert.equal(serializeUniversalGameDNA(dna), serializeUniversalGameDNA(reordered));
+  assert.equal(JSON.stringify(dna), before);
+  const reorderedArray = structuredClone(dna);
+  reorderedArray.experience.genres.reverse();
+  assert.notEqual(serializeUniversalGameDNA(dna), serializeUniversalGameDNA(reorderedArray));
+});
+
+test('rejects duplicate weighted tags, missing weights and feature axes outside declared bounds', () => {
+  const dna = createEmptyUniversalGameDNA('validation-1', 'Validation', 'checksum');
+  dna.experience.genres = [{ id: 'action', weight: 0.5 }, { id: 'action', weight: 0.5 }];
+  dna.experience.moods = [{ id: 'tense' } as never];
+  dna.experience.axes = [{ id: 'tension', value: 0.8, min: -0.2, max: 0.5 }];
+  const result = validateUniversalGameDNA(dna);
+  assert.ok(result.issues.some((issue) => issue.code === 'tag.ids.invalid'));
+  assert.ok(result.issues.some((issue) => issue.path === 'experience.moods[0].weight' && issue.code === 'number.range'));
+  assert.ok(result.issues.some((issue) => issue.code === 'axis.value.out_of_bounds'));
+});
+
+test('accepts representative pure 2D, 2.5D, 3D and hybrid-genre Game DNA profiles', () => {
+  const profiles = [
+    { id: 'pure-2d', dimension: '2D' as const, view: 'side-view' as const, projection: 'orthographic' as const, genres: [{ id: 'platformer', weight: 1 }] },
+    { id: '2-5d', dimension: '2.5D' as const, view: 'side-view' as const, projection: 'perspective' as const, genres: [{ id: 'adventure', weight: 1 }] },
+    { id: 'pure-3d', dimension: '3D' as const, view: 'third-person' as const, projection: 'perspective' as const, genres: [{ id: 'action-rpg', weight: 1 }] },
+    { id: 'hybrid-genre', dimension: 'mixed' as const, view: 'hybrid' as const, projection: 'hybrid' as const, genres: [{ id: 'action-rpg', weight: 0.6 }, { id: 'puzzle', weight: 0.4 }] },
+  ];
+  for (const profile of profiles) {
+    const dna = createEmptyUniversalGameDNA(profile.id, profile.id, 'fixture-checksum');
+    dna.runtime.platform = 'web';
+    dna.runtime.dimension = profile.dimension;
+    dna.camera = { view: profile.view, projection: profile.projection };
+    dna.experience.genres = profile.genres;
+    assert.deepEqual(validateUniversalGameDNA(dna), { valid: true, issues: [] }, profile.id);
+  }
+});
+
+test('canonical serializer rejects non-finite values and circular unknown metadata', () => {
+  const dna = createEmptyUniversalGameDNA('canonical-2', 'Unsafe metadata', 'checksum');
+  (dna as unknown as Record<string, unknown>).extension = { value: Number.NaN };
+  assert.throws(() => serializeUniversalGameDNA(dna), /DNA_SERIALIZATION_NON_FINITE_NUMBER/);
+  const circular = createEmptyUniversalGameDNA('canonical-3', 'Circular metadata', 'checksum');
+  const extension: Record<string, unknown> = {};
+  extension.self = extension;
+  (circular as unknown as Record<string, unknown>).extension = extension;
+  assert.throws(() => serializeUniversalGameDNA(circular), /DNA_SERIALIZATION_CIRCULAR_REFERENCE/);
+});
