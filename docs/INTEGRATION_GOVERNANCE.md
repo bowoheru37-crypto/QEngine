@@ -54,3 +54,15 @@ Use one long-lived branch per work category. Do not create temporary branches fo
 - Reconcile overlapping files with the current `main` baseline before merging; never merge an old category or integration branch wholesale when it is behind or diverged.
 - If an external push has already broken `main`, a narrowly scoped emergency hotfix PR directly to `main` is permitted only to restore a known-good build/runtime contract. It must still pass all required workflows on the exact final PR head. Record the exception in the development log, then rebase the permanent category and integration branches onto the repaired `main`.
 - A green build alone is insufficient: browser/mobile E2E, production Docker/API smoke tests, secret scanning, and measured Lighthouse thresholds remain mandatory. Any code or test change invalidates prior exact-head CI evidence.
+
+
+## Web-only scope lock and no-repeat execution policy (owner decision, 2026-12-14)
+
+- Until QEngine web production Definition of Done is accepted, web/PWA/API/product UX, assets, security, quality, hosting and operations are the only active development scope.
+- Native Android/iOS/desktop, native Godot engine builds, APK/AAB, ARM64 assembly/native binary toolchains and unrelated engine expansion are deferred. Do not create parallel implementation branches or PRs for them during the web release effort.
+- Godot Web/browser-facing features remain eligible only when they are an agreed part of the web product acceptance criteria.
+- Before starting a task, read `docs/QENGINE_WEB_CONSOLIDATION_ROADMAP.md`, `docs/DEVELOPMENT_LOG.md`, this governance file, the related issue checklist and current branch/PR state. Search for existing implementations and tests before writing code.
+- Reuse one canonical implementation in the active root app. Do not fork behavior into `apps/qengine-prompt-studio/`; it remains a fallback until explicit migration/retirement acceptance.
+- Every issue must have observable acceptance criteria and evidence links. Use `NOT STARTED`, `IN PROGRESS`, `BLOCKED`, `IMPLEMENTED`, `TESTED`, `ACCEPTED`; only `ACCEPTED` means done. Record exact SHA, test names, workflow IDs, failures and owner actions.
+- Close each batch by synchronizing issue checklist, PR, roadmap and development log. Preserve failed/superseded attempts. A new code commit invalidates previous exact-head CI evidence.
+- The later native/platform roadmap may be re-baselined only after W0–W7 web production sign-off. Reuse the web project's mature APIs, schemas, auth, asset contracts, design system, provider boundaries, security controls and test fixtures rather than rebuilding them.
