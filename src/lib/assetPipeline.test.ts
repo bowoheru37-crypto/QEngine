@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateImportedAsset, MAX_ASSET_FILE_BYTES, createAssetManifest, assertAssetManifestCloudSafe } from './assetPipeline.ts';
-import { validateAssetBundleManifest } from './assetBundle.ts';
+import { assertAssetBundleArchiveSize, MAX_ASSET_BUNDLE_ARCHIVE_BYTES, validateAssetBundleManifest } from './assetBundle.ts';
 
 function file(name: string, bytes: number[]) {
   const blob = new Blob([new Uint8Array(bytes)]);
@@ -195,6 +195,15 @@ describe('QEngine asset import validation', () => {
   });
 });
 
+
+describe('QEngine asset bundle archive size limits', () => {
+  it('allows bounded ZIP framing overhead and rejects oversized containers', () => {
+    assert.ok(MAX_ASSET_BUNDLE_ARCHIVE_BYTES > 200 * 1024 * 1024);
+    assert.doesNotThrow(() => assertAssetBundleArchiveSize(MAX_ASSET_BUNDLE_ARCHIVE_BYTES));
+    assert.throws(() => assertAssetBundleArchiveSize(MAX_ASSET_BUNDLE_ARCHIVE_BYTES + 1), /ASSET_BUNDLE_SIZE_INVALID/);
+    assert.throws(() => assertAssetBundleArchiveSize(0), /ASSET_BUNDLE_SIZE_INVALID/);
+  });
+});
 
 describe('QEngine asset bundle manifest validation', () => {
   const validAsset = () => ({
