@@ -1,5 +1,4 @@
 import express from 'express';
-import { timingSafeEqual } from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import vm from 'node:vm';
@@ -17,6 +16,7 @@ import {
 } from './server/geminiClient.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
 import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isOpenAIConfigured } from './server/aiProvider.ts';
+import { isValidAgentBearerToken } from './server/agentAuth.ts';
 import { bindResponseAbort, throwIfAborted, withAbortSignal, withTransientRetry } from './server/requestLifecycle.ts';
 import {
   getGodotEcosystemStats,
@@ -260,9 +260,7 @@ function requireAgentAuth(req: Request, res: Response, next: NextFunction): void
     return;
   }
   const supplied = req.header('authorization')?.match(/^Bearer\\s+(.+)$/i)?.[1] || '';
-  const expectedBytes = Buffer.from(expected, 'utf8');
-  const suppliedBytes = Buffer.from(supplied, 'utf8');
-  if (suppliedBytes.length !== expectedBytes.length || !timingSafeEqual(suppliedBytes, expectedBytes)) {
+  if (!isValidAgentBearerToken(supplied, expected)) {
     res.status(401).json({ error: 'UNAUTHORIZED', message: 'Bearer token QEngine tidak valid.' });
     return;
   }
