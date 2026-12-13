@@ -324,8 +324,21 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   if (!isRecord(value.interface)) add('interface', 'interface.required', 'Interface profile is required.');
   if (!isRecord(value.runtime)) add('runtime', 'runtime.required', 'Runtime target is required.');
   else {
+    if (!['web', 'pwa', 'desktop', 'mobile', 'console', 'unspecified'].includes(String(value.runtime.platform))) add('runtime.platform', 'runtime.platform.invalid', 'Unsupported runtime platform.');
+    if (!['2D', '2.5D', '3D', 'mixed', 'unspecified'].includes(String(value.runtime.dimension))) add('runtime.dimension', 'runtime.dimension.invalid', 'Unsupported runtime dimension.');
     if (!Array.isArray(value.runtime.capabilities)) add('runtime.capabilities', 'array.required', 'Runtime capabilities must be declared as an array.');
-    if (isRecord(value.runtime.performance) && value.runtime.performance.targetFps !== undefined && (!isFiniteNumber(value.runtime.performance.targetFps) || value.runtime.performance.targetFps <= 0 || value.runtime.performance.targetFps > 1000)) add('runtime.performance.targetFps', 'number.range', 'Target FPS must be in the range (0, 1000].');
+    else {
+      const capabilities = value.runtime.capabilities as unknown[];
+      if (!uniqueIds(capabilities)) add('runtime.capabilities', 'runtime.capabilities.ids.invalid', 'Runtime capability ids must be unique and non-empty.');
+      capabilities.forEach((capability, index) => {
+        if (!isRecord(capability) || !['required', 'preferred', 'optional', 'unsupported'].includes(String(capability.status))) add(`runtime.capabilities[${index}]`, 'runtime.capability.invalid', 'Each capability requires an id and supported status.');
+        if (isRecord(capability) && capability.fallback !== undefined && !isNonEmptyString(capability.fallback)) add(`runtime.capabilities[${index}].fallback`, 'runtime.capability.fallback.invalid', 'Capability fallback must be a non-empty string when supplied.');
+      });
+    }
+    if (isRecord(value.runtime.performance)) {
+      if (value.runtime.performance.targetFps !== undefined && (!isFiniteNumber(value.runtime.performance.targetFps) || value.runtime.performance.targetFps <= 0 || value.runtime.performance.targetFps > 1000)) add('runtime.performance.targetFps', 'number.range', 'Target FPS must be in the range (0, 1000].');
+      if (value.runtime.performance.maxInitialBundleKb !== undefined && (!isFiniteNumber(value.runtime.performance.maxInitialBundleKb) || value.runtime.performance.maxInitialBundleKb <= 0)) add('runtime.performance.maxInitialBundleKb', 'number.range', 'Initial bundle budget must be a positive finite number.');
+    }
   }
 
   const provenance = value.provenance;
