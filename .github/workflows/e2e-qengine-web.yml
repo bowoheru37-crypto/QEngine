@@ -10,6 +10,7 @@ on:
       - "server.ts"
       - "server/**"
       - "docs/MUNGIL_LANGUAGE_WASM_TOOLCHAIN.md"
+      - "docs/DEVELOPMENT_LOG.md"
       - "bun.lock"
       - "playwright.root.config.cjs"
       - "tests/**"
