@@ -73,6 +73,24 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
           signal?.addEventListener('abort', abort, { once: true });
         });
       }
+      if (String(body.input || '').includes('QENGINE_TEST_GENERATE_OK')) {
+        const htmlGame = '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><canvas id="game"></canvas><script>document.body.dataset.ready = "true";</script></body></html>';
+        const game = {
+          title: 'Mock Browser Game',
+          dimension: '2D',
+          genre: 'adventure',
+          summary: 'A self-contained test game.',
+          controls: ['Arrow keys'],
+          announcerLine: 'Ready to play.',
+          assetManifest: [],
+          htmlGame,
+          engineeringPrompt: 'Use a single canvas.',
+        };
+        return new Response(JSON.stringify({
+          status: 'completed',
+          output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(game) }] }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
       return new Response(JSON.stringify({ error: { message: 'mock provider unauthorized' } }), {
         status: 401,
         headers: { 'content-type': 'application/json' },
@@ -240,6 +258,26 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
     assert.match(dnaRequest.body.input, /QENGINE UNIVERSAL GAME GENERATION BRIEF/);
     assert.match(dnaRequest.body.input, /DNA browser game/);
 
+    const playableDNA = createEmptyUniversalGameDNA('agent-game-success', 'Mock success game', 'success-checksum');
+    playableDNA.runtime.platform = 'web';
+    playableDNA.identity.summary = 'QENGINE_TEST_GENERATE_OK';
+    const successfulGeneration = await fetch(`${baseUrl}/api/agent/generate`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ gameDNA: playableDNA, confirmReview: true }),
+    });
+    assert.equal(successfulGeneration.status, 200);
+    const successfulPayload = await successfulGeneration.json() as {
+      ok: boolean;
+      game: { title: string; htmlGame: string };
+      validation: { valid: boolean; level: string };
+      planning: { status: string };
+    };
+    assert.equal(successfulPayload.ok, true);
+    assert.equal(successfulPayload.game.title, 'Mock Browser Game');
+    assert.match(successfulPayload.game.htmlGame, /<canvas id="game">/);
+    assert.equal(successfulPayload.validation.valid, true);
+    assert.equal(successfulPayload.validation.level, 'static-preflight');
 
     const beforeDisconnect = readEvents(captureFile).length;
     const disconnected = httpRequest(`${baseUrl}/api/games/generate`, {
