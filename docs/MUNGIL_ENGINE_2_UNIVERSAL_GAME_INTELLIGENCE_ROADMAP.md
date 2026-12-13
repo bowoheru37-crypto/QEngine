@@ -16,6 +16,22 @@ The system must not grow a handcrafted grammar for every genre or visual categor
 
 QEngine remains the product and execution owner. Mungil capabilities are integrated headlessly through existing QEngine workflows and contracts. Preserve the current QEngine UI and canonical generation flow unless a separately reviewed compatibility change is required.
 
+## Implementation progress snapshot — 2026-12-13
+
+| Phase | Current status | Evidence / remaining gate |
+|---|---|---|
+| P0 — Baseline and rights | **Partial** | Root web/API architecture, existing heuristic analyzer, adapter boundaries and CI commands audited. Upstream MungilEngine root license/permission remains unverified; no upstream code/assets imported. |
+| P1 — Canonical Game DNA | **Foundation implemented** | `server/universalGameDNA.ts` and focused tests define a versioned compositional contract and structural/graph/provenance validation. Migration policy, legacy compatibility fixtures and wider consumer integration remain. |
+| P2 — Semantic understanding | Not started | Analyzer/provider-neutral embedding contract and provider adapter tests remain. Existing lexicon analyzer stays labeled heuristic. |
+| P3 — Latent variation | Not started | Seeded interpolation, controlled perturbation, fidelity and diversity evaluation remain. |
+| P4 — Design intelligence | Not started | Genre/mood/camera/art/audio-visual composition and fixtures remain. |
+| P5 — Character and physics | Contract foundation only | DNA types exist; executable state validation, animation/runtime adapters and physics evidence remain. |
+| P6 — Gameplay and world intelligence | Contract foundation only | Mechanics/AI/world fields exist; executable graph evaluation and playable-loop evidence remain. |
+| P7 — Interface and input | Contract foundation only | HUD/UI/input/accessibility descriptors exist; responsive runtime integration and accessibility tests remain. |
+| P8 — Generation and release | Not started | Generation orchestration, artifact integration and real playable browser acceptance remain. |
+
+The status above is intentionally conservative. A schema field is not an implemented runtime feature; a green build is not proof of a playable game. CI results must be tied to the exact current PR head.
+
 ## 2. Non-negotiable engineering principles
 
 1. **No per-genre grammar explosion.** New genres should be expressible through compositional features, mechanics and constraints rather than a growing list of hard-coded visual grammars.
