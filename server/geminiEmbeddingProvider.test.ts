@@ -64,7 +64,9 @@ test('integrates with the provider-neutral semantic analyzer as a learned embedd
 
 test('fails closed for missing credentials, invalid dimensions, empty input and malformed vectors', async () => {
   assert.throws(() => createGeminiEmbeddingProvider({ apiKey: '' }), /GEMINI_API_KEY_MISSING/);
-  assert.throws(() => createGeminiEmbeddingProvider({ client: fakeClient(async () => ({})).client, outputDimensionality: 16 }), /GEMINI_EMBEDDING_DIMENSIONS_OUT_OF_BOUNDS/);
+  assert.throws(() => createGeminiEmbeddingProvider({ client: fakeClient(async () => ({})).client, outputDimensionality: 0 }), /GEMINI_EMBEDDING_DIMENSIONS_OUT_OF_BOUNDS/);
+  assert.throws(() => createGeminiEmbeddingProvider({ client: fakeClient(async () => ({})).client, outputDimensionality: 3073 }), /GEMINI_EMBEDDING_DIMENSIONS_OUT_OF_BOUNDS/);
+  assert.doesNotThrow(() => createGeminiEmbeddingProvider({ client: fakeClient(async () => ({})).client, outputDimensionality: 10 }));
   const empty = createGeminiEmbeddingProvider({ client: fakeClient(async () => ({ embeddings: [{ values: [0, 0] }] })).client });
   await assert.rejects(empty.embed({ text: 'valid input', sourceChecksum: 'checksum' }), /GEMINI_EMBEDDING_FAILED/);
   const absent = createGeminiEmbeddingProvider({ client: fakeClient(async () => ({})).client });

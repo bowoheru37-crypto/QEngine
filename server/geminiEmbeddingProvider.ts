@@ -3,6 +3,7 @@ import type { EmbeddingProviderAdapter, EmbeddingVector } from './semanticUnders
 
 export const GEMINI_EMBEDDING_DEFAULT_MODEL = 'gemini-embedding-001' as const;
 export const GEMINI_EMBEDDING_DEFAULT_DIMENSIONS = 768;
+export const GEMINI_EMBEDDING_MIN_DIMENSIONS = 1;
 export const GEMINI_EMBEDDING_MAX_DIMENSIONS = 3072;
 
 interface GeminiEmbedContentResponse {
@@ -50,7 +51,7 @@ export function createGeminiEmbeddingProvider(
 
   if (!options.client && !apiKey) throw new Error('GEMINI_API_KEY_MISSING');
   if (!model.trim() || model.length > 128) throw new TypeError('GEMINI_EMBEDDING_MODEL_INVALID');
-  if (!Number.isInteger(outputDimensionality) || outputDimensionality < 128 || outputDimensionality > GEMINI_EMBEDDING_MAX_DIMENSIONS) {
+  if (!Number.isInteger(outputDimensionality) || outputDimensionality < GEMINI_EMBEDDING_MIN_DIMENSIONS || outputDimensionality > GEMINI_EMBEDDING_MAX_DIMENSIONS) {
     throw new RangeError('GEMINI_EMBEDDING_DIMENSIONS_OUT_OF_BOUNDS');
   }
 
