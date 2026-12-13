@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateImportedAsset, MAX_ASSET_FILE_BYTES, createAssetManifest } from './assetPipeline.ts';
+import { validateImportedAsset, MAX_ASSET_FILE_BYTES, createAssetManifest, assertAssetManifestCloudSafe } from './assetPipeline.ts';
 
 function file(name: string, bytes: number[]) {
   const blob = new Blob([new Uint8Array(bytes)]);
@@ -101,6 +101,7 @@ describe('QEngine asset import validation', () => {
       '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
       '<svg onload="alert(1)"></svg>',
       '<svg><image href="https://evil.example/a.png"/></svg>',
+      '<svg><image href="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="/></svg>',
     ];
     for (const markup of cases) {
       const result = await validateImportedAsset(file('unsafe.svg', [...new TextEncoder().encode(markup)]));
@@ -125,6 +126,27 @@ describe('QEngine asset import validation', () => {
     const large = await validateImportedAsset(oversized);
     assert.equal(large.ok, false);
     if (!large.ok) assert.equal(large.code, 'ASSET_FILE_TOO_LARGE');
+  });
+
+  it('marks GLTF with relative resources as partial without loading external URLs', async () => {
+    const gltf = JSON.stringify({ asset: { version: '2.0' }, scenes: [], nodes: [], buffers: [{ uri: 'mesh.bin' }] });
+    const result = await validateImportedAsset(file('model.gltf', [...new TextEncoder().encode(gltf)]));
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.asset.validation, 'partial');
+    assert.deepEqual(result.asset.dependencies, ['mesh.bin']);
+  });
+
+  it('bounds cloud manifest metadata before Firestore persistence', () => {
+    assert.throws(() => assertAssetManifestCloudSafe(Array.from({ length: 201 }, () => 'legacy')), /ASSET_MANIFEST_LIMIT/);
+    const manifest = createAssetManifest('project_1');
+    manifest.references = Array.from({ length: 1000 }, () => ({
+      assetId: 'asset_reference',
+      ownerType: 'scene' as const,
+      ownerId: 'x'.repeat(128),
+      role: 'y'.repeat(120),
+    }));
+    assert.throws(() => assertAssetManifestCloudSafe(manifest), /ASSET_MANIFEST_CLOUD_SIZE_LIMIT/);
   });
 
   it('creates a versioned empty project manifest', () => {
