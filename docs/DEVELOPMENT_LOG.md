@@ -763,3 +763,18 @@ Apply these standards pragmatically:
   - Secret scanning — run `49096210300`.
   - Prompt Studio static checks — success on the exact head.
 - All five check-runs on this exact code head concluded `success`. DNA-driven mock-provider generation is covered through the HTTP API and static artifact sanitizer; an actual browser E2E that opens and plays the generated DNA artifact remains a final P8 gate.
+
+
+### 2026-12-13 — P8 mock-provider artifact acceptance and exact-head validation
+
+- Extended the secured DNA agent API integration test to exercise a successful mock-provider response containing a self-contained browser HTML artifact; the route returns the artifact only after the existing static sanitizer accepts it.
+- Added the complementary unsafe fixture: generated HTML attempting an external network request is rejected with a gateway error and is not returned as a game artifact.
+- Kept the production agent-generation rate limit unchanged. Test requests use distinct forwarded client addresses only inside the isolated test server so each route scenario is independent.
+- Canonical Concept Lock equality now compares recursively canonicalized JSON values, avoiding false mismatches caused only by object-key order.
+- Exact code head `8cfcd7725366a397892bb8c800716ae0354a7015` passed the four workflow runs / five required CI jobs:
+  - `Validate QEngine Web` — run `49096210360` (root build/typecheck, lint, full planning/intelligence/orchestration suite, PORT smoke and Docker image smoke).
+  - `QEngine Agent API Container` — run `49096210334` (headless production API container and secured agent API smoke).
+  - `QEngine Web E2E` — run `49096210318` (desktop/mobile/browser game/offline PWA tests, existing Godot headless validation and Lighthouse/Web Vitals thresholds).
+  - `Secret scanning` — run `49096210300`.
+  - Prompt Studio static checks passed as a job within `Validate QEngine Web`.
+- The mock provider test proves the HTTP-to-sanitizer path, not live model-provider reliability, actual browser execution/playability of a DNA-generated game, or real-device accessibility/performance. Those remain release gates.
