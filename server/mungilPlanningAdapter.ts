@@ -63,7 +63,7 @@ export function createBrowserPlanningResult(rawPrompt: string): BrowserPlanningR
   const genres = matches(normalized, GENRES);
   const mechanics = matches(normalized, MECHANICS);
   const dimensions = (['2D', '2.5D', '3D'] as const).filter((dimension) =>
-    new RegExp(`(^|[^\\p{L}\\p{N}])${dimension.replace('.', '\\\\.')}([^\\p{L}\\p{N}]|$)`, 'iu').test(normalized)
+    new RegExp(`(^|[^\\p{L}\\p{N}])${dimension.replace('.', '\\.')}([^\\p{L}\\p{N}]|$)`, 'iu').test(normalized)
   );
   const dimension: PlanningDimension = dimensions.length === 1 ? dimensions[0] : 'unspecified';
   const constraints: string[] = [];
