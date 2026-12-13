@@ -105,7 +105,7 @@ export function createBrowserPlanningResult(rawPrompt: string): BrowserPlanningR
         '- Do not change the selected target platform, infer missing requirements, or add unsupported capabilities.',
         '- This is planning metadata only: it does not represent executed tasks, generated assets, validated files, or a playable artifact.',
         '- QEngine remains responsible for generation, output validation, preview, refinement, and export.',
-      ].join('\\n').slice(0, MAX_HINT_CHARS)
+      ].join('\n').slice(0, MAX_HINT_CHARS)
     : '';
 
   return {
