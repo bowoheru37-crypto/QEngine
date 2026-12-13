@@ -603,3 +603,12 @@ Apply these standards pragmatically:
 - Squash-merged PR #32 into the integration branch only: merge commit `657d646d2a532eec7f14a9ab101ade07eb9f62ad`. It has not been promoted to `main`.
 - PR #29 remains draft and unmerged. Its acceptance audit explicitly marks P0 rights clearance and several P2–P8 provider/runtime gates partial or open. Its broad branch overlaps already extracted work; do not merge wholesale. Continue by extracting only complete, independently validated category batches.
 - Added `docs/INTEGRATION_GOVERNANCE.md` as the canonical branch, promotion, acceptance-evidence and anti-duplication policy. The final integration PR is intentionally not opened until the category work that qualifies for release has been collected and the exact integration head passes all required checks.
+
+## 2026-12-13 — Web runtime startup payload split (issue #34)
+
+- Rebased the permanent category branches and `integration/ready-for-main` onto the newly merged `main` release commit `5f273278a00f44ed250d642bff2bee1682fd2690`; no category branch was discarded.
+- Removed the eager `STARTER_GAME` import from the root React entry path. The large starter HTML/game payload is now loaded with a dynamic import only after the user selects **Orbital Core Defender**.
+- Moved the four small prompt presets to `src/data/promptPresets.ts`, so the initial generator retains its preset controls without importing the starter-game payload.
+- Added a Playwright regression test that checks the starter chunk is not requested on initial navigation and is requested only after explicit selection; it also verifies the starter game iframe boots.
+- This is a measured optimization hypothesis pending CI bundle and Lighthouse evidence. Do not mark issue #34 acceptance targets complete until the exact-head build, browser tests and repeated Lighthouse runs demonstrate the required deltas.
+- Current optimization commit: `6fe5479ad61f36276849bc37990eab2300ba8055`.
