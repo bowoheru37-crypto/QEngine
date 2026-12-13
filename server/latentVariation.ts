@@ -38,6 +38,7 @@ function assertVariationOptions(options: VariationOptions): void {
   }
 }
 function assertCompatibleConcepts(base: UniversalGameDNA, target: UniversalGameDNA): void {
+  if (!validateUniversalGameDNA(base).valid || !validateUniversalGameDNA(target).valid) throw new TypeError('DNA_INPUT_INVALID');
   if (base.schema !== target.schema || base.version !== target.version) throw new TypeError('DNA_SCHEMA_MISMATCH');
   if (base.identity.id !== target.identity.id) throw new TypeError('DNA_IDENTITY_MISMATCH');
   if (base.provenance.sourceChecksum !== target.provenance.sourceChecksum) throw new TypeError('DNA_SOURCE_MISMATCH');
@@ -45,15 +46,17 @@ function assertCompatibleConcepts(base: UniversalGameDNA, target: UniversalGameD
 function interpolateTags(left: WeightedTag[], right: WeightedTag[], amount: number): WeightedTag[] {
   const a = new Map(left.map((tag) => [tag.id, tag.weight]));
   const b = new Map(right.map((tag) => [tag.id, tag.weight]));
-  return [...new Set([...a.keys(), ...b.keys()])].sort().map((id) => ({
+  const ids = [...a.keys(), ...[...b.keys()].filter((id) => !a.has(id)).sort()];
+  return ids.map((id) => ({
     id,
     weight: clamp(lerp(a.get(id) ?? 0, b.get(id) ?? 0, amount), 0, 1),
-  })).filter((tag) => tag.weight > 0);
+  })).filter((tag) => tag.weight > 0 || a.has(tag.id));
 }
 function interpolateAxes(left: FeatureAxis[], right: FeatureAxis[], amount: number): FeatureAxis[] {
   const a = new Map(left.map((axis) => [axis.id, axis]));
   const b = new Map(right.map((axis) => [axis.id, axis]));
-  return [...new Set([...a.keys(), ...b.keys()])].sort().map((id) => {
+  const ids = [...a.keys(), ...[...b.keys()].filter((id) => !a.has(id)).sort()];
+  return ids.map((id) => {
     const from = a.get(id);
     const to = b.get(id);
     const min = from?.min ?? to?.min ?? -1;
@@ -65,7 +68,7 @@ function interpolateAxes(left: FeatureAxis[], right: FeatureAxis[], amount: numb
       ...(from?.min !== undefined || to?.min !== undefined ? { min } : {}),
       ...(from?.max !== undefined || to?.max !== undefined ? { max } : {}),
     };
-  }).filter((axis) => amount > 0 || a.has(axis.id));
+  });
 }
 function blendOptionalNumber(left: number | undefined, right: number | undefined, amount: number): number | undefined {
   return left !== undefined && right !== undefined ? lerp(left, right, amount) : left;
