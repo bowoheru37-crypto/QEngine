@@ -60,7 +60,7 @@ These overlapping product surfaces and domain owners make wholesale repository m
 
 ## Current disposition
 
-The implementation now includes an independently authored, opt-in QEngine browser-planning helper behind the existing server generation workflow. It does not vendor Mungil source, connect to the Mungil deployment, alter QEngine UI or claim execution of Mungil production tasks. QEngine remains the sole generator and playable-HTML acceptance owner. Upstream source adoption remains blocked pending rights/provenance confirmation and exact source/test review; the current QEngine-owned adapter is a narrow, deterministic planning aid rather than a port of the Mungil runtime.
+The implementation now includes a bounded, opt-in QEngine planning adapter backed by an adaptation of one user-authored MungilEngine concept-analysis module. It does not connect to the Mungil deployment, alter QEngine UI or execute Mungil production tasks. QEngine remains the sole generator and playable-HTML acceptance owner. No Mungil compiler, bytecode/runtime, provider execution, asset pipeline, binary or UI has been adopted. The inspected upstream root does not expose LICENSE/LICENSE.md/COPYING; third-party contributions, dependencies and assets therefore remain subject to separate rights/provenance review.
 
 ## Stage 1 — capability inventory and canonical-owner mapping (13 December 2026)
 
@@ -115,17 +115,17 @@ A standalone, versioned adapter contract is defined in [MUNGIL_ENGINE_ADAPTER_CO
 - The MungilEngine repository and QEngine repository are both owned by the same GitHub account and the connected account has repository admin permissions. This is useful ownership/access context, but it does not itself establish copyright provenance or a license for every source file, third-party contribution, dependency, or asset. The upstream license/rights gate therefore remains explicit until the applicable rights are confirmed.
  
 
-## Stage 3 — first bounded runtime slice (13 December 2026)
+## Stage 3 — concept intelligence and bounded planning integration (13 December 2026)
 
-**Implemented in QEngine-owned code; opt-in and disabled by default.**
+**Implemented in the existing QEngine server workflow; opt-in and disabled by default.**
 
-- Added `server/mungilPlanningAdapter.ts`, a deterministic, offline, bounded browser-game planning helper. It normalizes Unicode/whitespace, detects a deliberately small set of genre/mechanic signals, reports conflicting constraints and records a SHA-256 fingerprint of the exact source prompt.
-- The helper produces hints only for browser prompts with exactly one explicit 2D dimension. It skips 2.5D (QEngine has no separate 2.5D execution mode), 3D, unspecified and conflicting dimensions rather than making unsupported assumptions.
-- The helper is independently authored in QEngine. No Mungil source files, assets, binaries, dependencies, lockfiles or Studio UI were copied or vendored.
-- The existing server generation path consumes only bounded advisory text when `QENGINE_MUNGIL_PLANNING_ENABLED=true`. The flag defaults to false. The user's original prompt, target platform, visual direction and QEngine output validation remain authoritative.
-- Disabled, malformed, Godot, unsupported-dimension and ambiguous requests preserve the established QEngine generation path. No route response, React component, CSS or navigation changes were made.
-- Added Node tests for deterministic output, normalization, keyword boundaries, size limits, eligibility, feature-flag bypass, Godot bypass and fail-open behavior.
-- No dependency version or lockfile was changed.
+- Adapted the user-authored MungilEngine `src/engine/conceptIntelligence.ts` into `server/conceptIntelligence.ts`, with its relevant regression tests adapted into `server/conceptIntelligence.test.ts`.
+- The deterministic analyzer covers game/character/hybrid/unknown intent, genre, mechanics, visual styles, platform mentions, dimensions, offline/FPS constraints, conflicts, ambiguities, missing information, completeness and quality scores.
+- Replaced the original checksum dependency on Mungil `bytecode.ts` with Node SHA-256; no bytecode VM, runtime, compiler, provider, asset pipeline, UI or binary is imported.
+- The planning adapter emits hints only for browser prompts within the analyzer's 4,000-codepoint limit, not truncated, with game/hybrid intent, exactly one explicit 2D dimension and no detected conflicts. 2.5D (no separate QEngine execution mode), 3D, unspecified/ambiguous dimensions, unknown or character-only intent, truncated prompts, conflicting constraints, Godot requests and disabled/malformed requests retain QEngine's existing generation path.
+- The feature flag `QENGINE_MUNGIL_PLANNING_ENABLED` remains false by default. Hints are capped at 2,400 characters, advisory only, and never represent generated assets, executed tasks or playable output.
+- Source provenance: visible commits for the adapted concept module and its tests are authored by the user's GitHub account, and the user previously confirmed permission to adapt code they own. The inspected upstream root did not expose LICENSE/LICENSE.md/COPYING; no third-party contributions, dependencies or assets were adopted.
+- The original prompt, selected target, QEngine output validation and existing UI remain authoritative. No React component, CSS, navigation, route response schema, dependency version or lockfile was changed.
 
 ## Stage 4 — request lifecycle and regression verification (13 December 2026)
 
