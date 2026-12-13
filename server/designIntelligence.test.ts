@@ -93,3 +93,12 @@ test('rejects invalid DNA rather than silently composing a malformed design brie
   assert.throws(() => composeDesignIntent(dna), /DESIGN_DNA_INVALID/);
   assert.equal(evaluateDesignCoherence(dna).validDNA, false);
 });
+
+
+test('coherence evaluator returns diagnostics instead of throwing for malformed DNA', () => {
+  const dna = createEmptyUniversalGameDNA('design-8', 'Malformed', 'checksum');
+  const malformed = { ...dna, camera: undefined } as never;
+  const report = evaluateDesignCoherence(malformed);
+  assert.equal(report.validDNA, false);
+  assert.ok(report.diagnostics.some((item) => item.path === 'camera'));
+});
