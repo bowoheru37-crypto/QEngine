@@ -812,3 +812,11 @@ Apply these standards pragmatically:
 - Exact head `0987682f1030e67d8a4b75caff07a6801db5b88f` passed all five required checks: Validate QEngine Web (`49097401557`), QEngine Web E2E (`49097401507`), QEngine Agent API Container (`49097401517`), Secret scanning (`49097401547`) and Prompt Studio static checks.
 - E2E verified the real secured DNA planning/generation routes, static HTML preflight, Chromium Start/Collect gameplay, legacy PWA/root React mobile/offline behavior, Godot 4 headless validation, Lighthouse and Web Vitals thresholds.
 - The merge gate remains the exact latest branch head after all remaining documentation/review changes; no merge was performed.
+
+
+### 2026-12-13 — Workflow history retention safety hardening
+
+- Reviewed `.github/workflows/workflow-run-consolidation.yml` and found that the earlier `workflow_run` trigger could delete old completed runs automatically. Changed all automatic push, schedule and workflow-completion triggers to inventory/archive only.
+- The inventory now includes active workflows only. The cleanup job is skipped unless the event is an explicit `workflow_dispatch` with `dry_run=false`; the default manual input remains `true`.
+- The pre-deletion inventory artifact is still archived before any manual deletion. README now documents the 500-completed-runs-per-active-workflow retention and warns that deleting a run removes its logs/artifacts.
+- No historical workflow runs were deleted as part of this change.
