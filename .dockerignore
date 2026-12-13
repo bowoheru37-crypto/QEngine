@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+**/node_modules
+tests
+apps
+docs
+artifacts
+test-results
+playwright-report
+root-playwright-report
+*.zip
+*.log
+.DS_Store
