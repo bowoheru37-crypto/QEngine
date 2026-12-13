@@ -143,8 +143,8 @@ function selected(path: string, paths?: string[]): boolean {
   return paths.some((item) => {
     const normalizedItem = normalize(item);
     return normalizedPath === normalizedItem ||
-      normalizedPath.startsWith(\`\${normalizedItem}.\`) ||
-      normalizedItem.startsWith(\`\${normalizedPath}.\`);
+      normalizedPath.startsWith(normalizedItem + '.') ||
+      normalizedItem.startsWith(normalizedPath + '.');
   });
 }
 
