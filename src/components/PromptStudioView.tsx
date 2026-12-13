@@ -139,6 +139,10 @@ ${bullets(form.quality)}
 8. Review: diff, regresi, lisensi, rahasia, data migration, offline, dan deployment/rollback.
 9. Handoff: catat file, keputusan, perintah tes, hasil aktual, risiko, dan langkah berikutnya.
 
+## 5.1 Engine Export Mode
+- Include Godot project bundle: ${form.stack.startsWith('Godot 4 Web') ? 'yes' : 'no'}
+- Keep the browser HTML5 game as the primary playable deliverable in every mode.
+
 ## 6. Deliverables & Acceptance Criteria
 ${form.detail}
 - Game dapat dimulai, dimainkan, dijeda, diulang, dan diakhiri tanpa error runtime.
