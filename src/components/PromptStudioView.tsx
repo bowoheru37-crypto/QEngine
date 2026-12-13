@@ -27,7 +27,7 @@ const QUALITY_OPTIONS = [
 const DEFAULT_FORM = {
   project: 'QEngine Browser Game',
   goal: 'Game berbasis browser yang cepat, responsif, dan dapat dimainkan dengan kontrol sentuh maupun keyboard/mouse.',
-  stack: 'Web (HTML5 Canvas / WebGL + TypeScript)',
+  stack: 'HTML5 Canvas 2D / Vanilla WebGL 3D (JavaScript)',
   appType: 'Game Browser',
   audience: 'Pemain kasual & mobile gamer',
   features:
@@ -53,7 +53,17 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
         if (restored.goal === 'Game 2D/3D berbasis browser yang cepat, responsif, dan dapat dimainkan dengan kontrol sentuh maupun keyboard/mouse.') {
           restored.goal = DEFAULT_FORM.goal;
         }
-        if (['Godot Engine 4.8 (GDScript) + Web HTML5', 'Flutter (Dart)', 'React Native (TypeScript)', 'Native Android (Kotlin + Jetpack Compose)'].includes(restored.stack)) {
+        if ([
+          'Godot Engine 4.8 (GDScript) + Web HTML5',
+          'Web (HTML5 Canvas / WebGL + TypeScript)',
+          'Web PWA (HTML5 Canvas / WebGL + TypeScript)',
+          'Phaser (TypeScript)',
+          'Three.js (WebGL / 3D)',
+          'Babylon.js (WebGL / WebGPU)',
+          'Flutter (Dart)',
+          'React Native (TypeScript)',
+          'Native Android (Kotlin + Jetpack Compose)',
+        ].includes(restored.stack)) {
           restored.stack = DEFAULT_FORM.stack;
         }
         return restored;
@@ -102,6 +112,7 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
 - Bangun pengalaman game browser-first; jangan memulai pekerjaan native Android/desktop.
 - Inspeksi repository dan bukti aktual sebelum mengubah kode. Jangan mengarang file, API, dependensi, fitur, atau hasil pengujian.
 - Utamakan reuse dan integrasi dengan arsitektur yang ada; hindari implementasi paralel dan dependensi baru tanpa alasan.
+- Pilih hanya teknologi yang sudah tersedia di repository atau API browser native. Jangan mengklaim Phaser/Three.js/Babylon.js atau menambah library eksternal yang tidak terpasang.
 - Pisahkan fakta, asumsi, risiko, keputusan, dan hal yang belum diverifikasi.
 
 ## 1. Repository & Architecture Context
@@ -224,11 +235,8 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
               onChange={(e) => setForm({ ...form, stack: e.target.value })}
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
             >
-              <option>Web (HTML5 Canvas / WebGL + TypeScript)</option>
-              <option>Web PWA (HTML5 Canvas / WebGL + TypeScript)</option>
-              <option>Phaser (TypeScript)</option>
-              <option>Three.js (WebGL / 3D)</option>
-              <option>Babylon.js (WebGL / WebGPU)</option>
+              <option>HTML5 Canvas 2D / Vanilla WebGL 3D (JavaScript)</option>
+              <option>PWA (HTML5 Canvas / WebGL + Vanilla JavaScript)</option>
               <option>Godot 4 Web (opsional, hanya bila sesuai kebutuhan)</option>
             </select>
           </div>
