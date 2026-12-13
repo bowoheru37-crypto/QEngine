@@ -874,7 +874,6 @@ app.get('/api/agent/health', requireAgentAuth, (_req, res) => {
     service: 'QEngine ChatGPT Actions bridge',
     providers: getGenerationProviderStatus(),
     browserGameGeneration: true,
-    refinement: true,
   });
 });
 
