@@ -257,9 +257,9 @@ test("Prompt Studio hands the complete browser-game engineering brief to the gen
   await page.route("**/api/games/generate-stream", async route => {
     generationPayload = route.request().postDataJSON();
     const body = [
-      'event: progress\\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
-      'event: complete\\ndata: ' + JSON.stringify({ game: fixture })
-    ].join("\\n\\n") + "\\n\\n";
+      'event: progress\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\n\n") + "\n\n";
     await route.fulfill({
       status: 200,
       contentType: "text/event-stream",
@@ -273,7 +273,7 @@ test("Prompt Studio hands the complete browser-game engineering brief to the gen
   await page.getByLabel("Nama Proyek").fill("Complete Brief Regression");
   await page.getByLabel("Tujuan Aplikasi / Game").fill("Browser game with a deterministic touch-first loop");
   await page.getByLabel("URL Repository (Opsional)").fill("https://github.com/example/browser-game");
-  await page.getByLabel("Fitur Inti (satu per baris)").fill("Touch controls\\nKeyboard controls\\nOffline recovery");
+  await page.getByLabel("Fitur Inti (satu per baris)").fill("Touch controls\nKeyboard controls\nOffline recovery");
   await page.getByRole("button", { name: "Generate Playable Game dari Brief Ini" }).click();
 
   await expect.poll(() => generationPayload?.prompt || "").toContain("Complete Brief Regression");
