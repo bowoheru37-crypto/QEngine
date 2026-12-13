@@ -418,7 +418,7 @@ async function runGameGenerationPipeline(
           .filter(Boolean)
           .join('\n');
 
-        const researchRes = await ai.models.generateContent({
+        const researchRes = await withAbortSignal(ai.models.generateContent({
           model: 'gemini-4-hydrogen',
           contents: researchPrompt,
           config: {
@@ -426,7 +426,7 @@ async function runGameGenerationPipeline(
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             abortSignal: pipelineSignal,
           },
-        });
+        }), pipelineSignal);
 
         throwIfAborted(pipelineSignal);
         researchNotes = (researchRes.text || '').trim();
