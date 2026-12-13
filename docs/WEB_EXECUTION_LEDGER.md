@@ -170,3 +170,12 @@ Any change after this checkpoint creates a new head and invalidates the exact-he
 The imported GLB/glTF/FBX code path reads a subset of file metadata through `parseGlbOrGltfInfo`; it does not load imported geometry into the canvas. The canvas uses a hard-coded procedural octahedron mesh. The former viewport heading and “mobile budget validation” success message overstated this behavior.
 
 The UI now labels the canvas as a procedural demo and states that imported model geometry is not rendered. A warning-free metadata parse is explicitly not presented as complete geometry, buffer, dependency, or performance-budget validation. This is a capability-truthfulness/UI correction only; real GLB/glTF rendering remains OPEN.
+
+
+## 12. Aggregate world-map allocation hardening — 2026-12-14
+
+- Audit finding: the world-map validator bounded each layer to the map's maximum dimensions and bounded layer count separately, but did not bound the sum of tile cells across layers. A document with many individually valid maximum-size layers could therefore trigger excessive validation, cloning and memory allocation.
+- Fix on the single active branch: exported `MAX_MAP_TOTAL_TILE_CELLS = 4_000_000`; the validator now accounts for aggregate tile cells and rejects totals above the cap with `MAP_TOTAL_TILE_LIMIT`. The aggregate check runs before scanning/cloning each layer's tile values, limiting avoidable work on rejected documents.
+- Regression coverage: `src/lib/worldDocuments.test.ts` constructs two individually dimension-valid layers whose combined tile count exceeds the aggregate cap and asserts rejection.
+- Implementation commits: `42caf0d4862707ee1dfdc8ba35f7d5a28eb16ae2` (guard), `962eac613fdf8594c86ad638fd6a2e10374dd789` (early rejection), `a954d5a82caceb321afcfa82aad1e85dc06560e6` (regression test).
+- Status at ledger update: IMPLEMENTED; exact-head CI and runtime test evidence are pending. Do not mark ACCEPTED until the latest SHA's complete required workflows pass. Existing scene/map/level foundation remains accepted only to its prior documented scope; issue #36 and Web production readiness remain OPEN.
