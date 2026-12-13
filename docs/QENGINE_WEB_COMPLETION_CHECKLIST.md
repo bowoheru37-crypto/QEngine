@@ -202,3 +202,15 @@ Never infer completion from code presence, a historical green workflow, a branch
 - Current main baseline is now `66c77674dd2a6bd46e0671e46705d3484f97015a`; this is a documentation-only merge after the previously recorded PR #43 baseline.
 - No push-triggered workflows were returned for this documentation-only merge; no application test or deployment is claimed from this commit.
 - PR #37 remains open/draft at `0f0294262f9e53d4ac19a4d4c8491afcf1018851`; compare now reports 86 ahead / 6 behind, 24 changed paths, merge base `2e911f7402cf060fef4313582c91eee4264b97ec`, and `mergeable=false`. Keep it out of main until a fresh-main selective integration and exact-head acceptance are complete.
+
+
+## Current authoritative execution state — 2026-12-14
+
+Read `docs/WEB_EXECUTION_LEDGER.md` first; it is the canonical live status register and supersedes historical branch snapshots in this checklist.
+
+- One active web branch: `integration/asset-workspace-mainline`.
+- One active web PR: #46, exact tested head `7f4907b85e834f0af637c0e3783b7f43fe2579e5`.
+- Exact-head CI: all five checks passed (runs `49161755720`, `49161755740`, `49161755721`, `49161755746`).
+- PR #37 is closed without merge and must not be reopened for duplicate work.
+- Accepted slice: canonical world-document contracts and CI wiring. This does not close issue #36 or signify production readiness.
+- All subsequent web code, tests and documentation changes must remain on the same active branch/PR until the owner-authorized final release.
