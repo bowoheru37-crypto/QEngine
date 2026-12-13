@@ -9,6 +9,7 @@ const MAGIC = [0x4d, 0x47, 0x42, 0x31]; // MGB1
 const MAX_SOURCE_BYTES = 16_384;
 const MAX_INSTRUCTIONS = 256;
 const MAX_STACK = 64;
+const MAX_PARSE_DEPTH = 64;
 
 type Token = { kind: 'number' | 'identifier' | 'symbol' | 'eof'; value: string; offset: number };
 type Expr =
@@ -71,7 +72,22 @@ function tokenize(source: string): Token[] {
 
 class Parser {
   private index = 0;
+  private nodes = 0;
+  private nesting = 0;
   constructor(private readonly tokens: Token[]) {}
+  private create<T extends Expr>(node: T): T {
+    this.nodes++;
+    if (this.nodes > MAX_INSTRUCTIONS) throw new Error(`Batas kompleksitas AST (${MAX_INSTRUCTIONS} node) terlampaui.`);
+    return node;
+  }
+  private nested<T>(parse: () => T): T {
+    this.nesting++;
+    if (this.nesting > MAX_PARSE_DEPTH) {
+      this.nesting--;
+      throw new Error(`Kedalaman ekspresi melebihi batas ${MAX_PARSE_DEPTH}.`);
+    }
+    try { return parse(); } finally { this.nesting--; }
+  }
   private peek() { return this.tokens[this.index]; }
   private take(value?: string): Token {
     const token = this.peek();
@@ -84,7 +100,7 @@ class Parser {
     let node = this.multiplicative();
     while (this.peek().value === '+' || this.peek().value === '-') {
       const op = this.take().value as '+' | '-';
-      node = { kind: 'binary', op, left: node, right: this.multiplicative() };
+      node = this.create({ kind: 'binary', op, left: node, right: this.multiplicative() });
     }
     return node;
   }
@@ -92,20 +108,20 @@ class Parser {
     let node = this.unary();
     while (this.peek().value === '*' || this.peek().value === '/') {
       const op = this.take().value as '*' | '/';
-      node = { kind: 'binary', op, left: node, right: this.unary() };
+      node = this.create({ kind: 'binary', op, left: node, right: this.unary() });
     }
     return node;
   }
   private unary(): Expr {
-    if (this.peek().value === '-') { this.take('-'); return { kind: 'unary', op: '-', value: this.unary() }; }
+    if (this.peek().value === '-') { this.take('-'); return this.create({ kind: 'unary', op: '-', value: this.nested(() => this.unary()) }); }
     return this.primary();
   }
   private primary(): Expr {
     const token = this.peek();
     if (token.value === '(') {
-      this.take('('); const value = this.expression(); this.take(')'); return value;
+      return this.nested(() => { this.take('('); const value = this.expression(); this.take(')'); return value; });
     }
-    if (token.kind === 'number') { this.take(); return { kind: 'number', value: Number(token.value) }; }
+    if (token.kind === 'number') { this.take(); return this.create({ kind: 'number', value: Number(token.value) }); }
     throw new Error(`Ekspresi angka tidak valid pada posisi ${token.offset}.`);
   }
   parse(): Expr {
