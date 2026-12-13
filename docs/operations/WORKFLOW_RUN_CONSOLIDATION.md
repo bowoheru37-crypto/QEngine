@@ -9,14 +9,18 @@
 - The inventory JSON and Markdown summary must be uploaded successfully as a 90-day artifact **before** the cleanup job is allowed to start.
 - The currently executing consolidation run is protected from deletion.
 - Active and disabled workflows are inventoried independently. Disabled workflows' historical runs remain subject to the same 500-completed-run retention rule.
-- Scheduled executions are always dry-run only. Deletion requires an explicit manual dispatch with `dry_run=false`.
+- Every completed workflow run automatically triggers a repository-wide retention check. Queued, pending, and in-progress runs do not trigger the check and are never counted as completed history.
+- When any workflow completes and its completed-run history exceeds 500, the inventory retains the latest 500 completed runs for that workflow and marks older completed runs as deletion candidates.
+- The consolidation workflow excludes its own completion event to prevent recursive triggering.
+- Automatic completion-triggered cleanup archives the report first, then deletes eligible completed runs. Push/schedule runs and manual dispatch remain dry-run by default; manual deletion still requires `dry_run=false`.
 
 ## Execution
 
-The `Workflow Run Consolidation` workflow runs weekly and can also be started manually.
+The `Workflow Run Consolidation` workflow is triggered by every completed workflow run, runs weekly as a safety audit, and can also be started manually. GitHub requires a `workflow_run`-triggered workflow definition to exist on the repository's default branch; therefore event-driven automation becomes active after this PR is merged into `main`.
 
 - Manual run with `dry_run=true` (default): creates and archives the report, but deletes nothing.
 - Manual run with `dry_run=false`: archives the report first, then deletes completed runs beyond the latest 500 for all inventoried workflows, including disabled workflows.
+- Automatically triggered run (`workflow_run: completed`): inventories all workflows, archives the report, then deletes only completed runs older than the latest 500 for each workflow. The triggering workflow run is included in completed history where applicable; the consolidation workflow's own completion is ignored.
 - Scheduled run: archives the report and produces a dry-run candidate report; it never deletes runs.
 
 If inventory generation or artifact upload fails, the cleanup job does not run. The cleanup job validates the report schema, repository identity, and retention value before issuing any deletion request. Individual deletion failures are surfaced in the job result and logs.
