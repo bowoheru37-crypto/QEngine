@@ -645,3 +645,15 @@ Apply these standards pragmatically:
 - Lighthouse run 49115325282: Performance 100, Accessibility 100, Best Practices 100, SEO 100; LCP 1,370 ms, CLS 0.0037, TBT 0 ms; unused JavaScript 22,363 bytes. This is an 84.4% reduction from the 143,445-byte baseline and exceeds the 50% unused-JS target.
 - The E2E suite and headless Godot export validation passed on this exact head. One Lighthouse run is not sufficient for final acceptance.
 - CI now runs three separate production Lighthouse audits, retains each HTML/JSON report, writes a median summary, and enforces performance median >=90, individual performance >=85, LCP <=2,500 ms, CLS <=0.05, TBT <=150 ms, category scores >=95, and unused-JS median <=71,722 bytes.
+
+### Final acceptance — three independent production Lighthouse runs
+
+- Exact release candidate before this log-only checkpoint: `bfd0b716c9d8b560ed36600ed6d5196427e85d52`.
+- Workflow run: `49115598005`; Lighthouse artifact: `16676997423`. All three independent Lighthouse HTML/JSON reports and `lighthouse-summary.json` were retained.
+- Performance scores: **100 / 100 / 100** (median 100). Accessibility, Best Practices and SEO: **100 / 100 / 100** in every run.
+- LCP: **1,526 / 1,518 / 1,519 ms** (median 1,519 ms; all below 2,500 ms).
+- CLS: **0.00368 / 0.00308 / 0.00368** (all below 0.05). TBT: **0 / 0 / 0 ms** (all below 150 ms).
+- Unused JavaScript: **22,363 bytes in all three runs**, down from 143,445 bytes (84.41% reduction; acceptance requires >=50%).
+- Initial entry bundle: **54,643 bytes** (about 54.60 kB; 20.07 kB gzip). Bundle-source guard confirms Preact runtime and no React/ReactDOM runtime in the initial entry; non-critical features remain lazy-loaded.
+- Exact-head workflows all passed: Secret scanning, Validate QEngine Web, QEngine Agent API Container, and QEngine Web E2E. PWA, desktop/mobile, game/offline, starter lazy-load regression, Godot ZIP export and headless Godot checks passed.
+- All measurable acceptance criteria for issue #34 are satisfied. Preserve the three individual Lighthouse reports and summary as the before/after evidence.
