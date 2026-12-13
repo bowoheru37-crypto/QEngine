@@ -851,6 +851,8 @@ export_filter="all_resources"
                   </button>
                   <button
                     type="button"
+                    disabled={!activeGame.godotProject || !activeGame.godotMainScene || !activeGame.godotMainScript}
+                    title={!activeGame.godotProject ? 'Pilih Godot 4 Web sebagai target ekspor untuk membuat paket Godot.' : 'Unduh proyek Godot 4 Web'}
                     onClick={() => {
                       void import('./lib/godotZip')
                         .then(({ downloadGodotZip }) => downloadGodotZip(activeGame))
@@ -858,7 +860,7 @@ export_filter="all_resources"
                         .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Paket Godot belum valid.'));
                       setMenuOpen(false);
                     }}
-                    className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Archive className="w-4 h-4" />
                     <span>Unduh Proyek Godot 4 (.zip)</span>
