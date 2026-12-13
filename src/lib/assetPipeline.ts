@@ -211,9 +211,11 @@ export async function validateImportedAsset(
     if (!detected || detected !== expected) throw new Error('ASSET_SIGNATURE_MISMATCH');
 
     if (detected === 'glb') {
-      const version = new DataView(buffer).getUint32(4, true);
-      const declaredLength = new DataView(buffer).getUint32(8, true);
-      if (bytes.length < 20 || version !== 2 || declaredLength !== bytes.length) throw new Error('GLB_HEADER_INVALID');
+      if (bytes.length < 20) throw new Error('GLB_HEADER_INVALID');
+      const view = new DataView(buffer);
+      const version = view.getUint32(4, true);
+      const declaredLength = view.getUint32(8, true);
+      if (version !== 2 || declaredLength !== bytes.length) throw new Error('GLB_HEADER_INVALID');
     }
 
     let kind = classify(detected);
