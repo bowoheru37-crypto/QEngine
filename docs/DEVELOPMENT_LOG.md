@@ -672,3 +672,17 @@ Apply these standards pragmatically:
 - The permanent category/integration branches are behind `main` by two commits; the asset/integration branches also have overlapping changes across `App.tsx`, `ArcadeView.tsx`, `gameRepository.ts`, `game.ts`, workflow, package and documentation paths. Do not merge the stale integration batch wholesale. Rebase and resolve these overlaps on the governed integration path before release.
 
 - On the subsequent PR head `749572b4d9827b883d91da3c9a063ac5132a7603`, all browser/game/offline E2E passed and the three-run Lighthouse gate recovered: Performance 99/99/99; Accessibility/Best Practices/SEO 100 in all runs; LCP 1,676/1,674/1,834 ms (median 1,676 ms); CLS 0.0041/0.0032/0.0041; TBT 0 ms; unused JS 29,474 bytes (79.45% below baseline). The separate agent container workflow exposed the missing `src/lib` / `src/types` copy in `Dockerfile.agent`; both images are now repaired and all four required workflows are being rerun on the new final head.
+
+
+### 2026-12-14 — Owner scope lock: web project to production first
+
+- Scope decision: the project owner explicitly narrowed all active development to completing the QEngine web project through production readiness. No parallel Android/iOS/desktop native apps, native Godot engine compilation, APK/AAB, ARM64 assembly, native binary toolchain or unrelated engine work.
+- Canonical active product remains root `src/` + `server.ts`/`server/` + root `public/` and web build/test/deploy configuration. `apps/qengine-prompt-studio/` remains a fallback only until parity and retirement gates are met; do not create a second maintained product implementation.
+- Godot Web features remain in scope only as browser-facing product capabilities already required by the web app. Native engine work is deferred.
+- Updated `docs/QENGINE_WEB_CONSOLIDATION_ROADMAP.md` with authoritative W0–W7 sequential production phases, a web Definition of Done, status vocabulary, evidence requirements, anti-duplication protocol and post-release follow-on roadmap. This update supersedes ambiguous older wording about concurrent platform work; historical checkpoints remain intact.
+- Work-clearance rule: before every task, read the roadmap, development log, integration governance, relevant issue checklist and exact branch/PR state; inspect existing code/tests; define acceptance criteria; reuse one canonical implementation; record per-criterion evidence; update issue, PR, roadmap and log together. Only ACCEPTED criteria count as complete.
+- Release policy: implementation, tests, exact-SHA CI, security, accessibility, performance, real browser/live integration, production hosting, operational readiness and rollback evidence are all required as applicable. A green CI run or draft PR alone is not production sign-off.
+- Non-web items are documented as post-web workstreams and are not current blockers unless a concrete web acceptance criterion depends on them.
+- Files updated in this documentation batch: `docs/QENGINE_WEB_CONSOLIDATION_ROADMAP.md`, `docs/DEVELOPMENT_LOG.md`, `docs/INTEGRATION_GOVERNANCE.md`.
+- Branch: `docs/web-first-production-roadmap` (based on current `main`). No application source, workflow, deployment, or engine code changed. No tests or deployment were run because this is a documentation/policy change.
+- Next: review and merge this documentation PR; then execute W0 web-only inventory and reconcile all open web issues into one acceptance dashboard without reimplementing completed work.
