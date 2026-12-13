@@ -34,3 +34,18 @@ test('unmatched terms are not invented', () => {
   assert.deepEqual(result.mechanics, []);
   assert.equal(result.ambiguities.length, 2);
 });
+
+
+test('normalization rejects whitespace-only input and handles compatibility characters', () => {
+  assert.throws(() => createBrowserPlanningResult('    '), /PROMPT_OUT_OF_BOUNDS/);
+  const result = createBrowserPlanningResult('ｐｌａｔｆｏｒｍｅｒ ２Ｄ dash');
+  assert.equal(result.dimension, '2D');
+  assert.deepEqual(result.genres, ['platformer']);
+  assert.deepEqual(result.mechanics, ['movement']);
+});
+
+test('keyword detection respects token boundaries', () => {
+  const result = createBrowserPlanningResult('Buat game remove item untuk browser.');
+  assert.deepEqual(result.mechanics, ['inventory']);
+  assert.equal(result.genres.includes('action-rpg'), false);
+});
