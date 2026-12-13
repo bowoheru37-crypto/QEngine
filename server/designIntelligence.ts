@@ -63,7 +63,7 @@ const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 function cleanPromptValue(value: string): string {
-  return value.trim().replace(/\\s+/g, ' ');
+  return value.trim().replace(/\s+/g, ' ');
 }
 function formatPromptTags(tags: WeightedTag[]): string {
   return normalizeTags(tags)
@@ -101,7 +101,7 @@ function createAssetPromptExport(
   return {
     kind,
     status: hasPrimaryMaterial ? 'prepared' : 'insufficient-source-material',
-    prompt: hasPrimaryMaterial ? lines.join('\\n') : null,
+    prompt: hasPrimaryMaterial ? lines.join('\n') : null,
     sourcePaths,
     providerCapability: 'not-evaluated',
     targetCapabilityStatus: unsupportedTargetCapabilities.length > 0 ? 'declared-unsupported' : 'not-declared',

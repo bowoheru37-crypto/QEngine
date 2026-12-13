@@ -130,6 +130,7 @@ test('exports deterministic image and audio prompts strictly from authored Game 
   assert.equal(first.schemaVersion, DESIGN_PROMPT_EXPORT_SCHEMA);
   assert.equal(first.image.status, 'prepared');
   assert.match(first.image.prompt ?? '', /hand-painted/);
+  assert.ok((first.image.prompt ?? '').includes('\n'), 'prompt fields must be separated by real newlines');
   assert.match(first.image.prompt ?? '', /floating archipelago at dusk/);
   assert.match(first.audio.prompt ?? '', /soft lantern chime/);
   assert.match(first.audio.prompt ?? '', /wonder/);
