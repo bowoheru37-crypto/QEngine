@@ -781,3 +781,19 @@ The canonical world-document validator now enforces a 4,000,000-cell aggregate c
 - Scope remains deliberately bounded: no full FBX binary parser, 3D geometry renderer, format conversion or lossless round trip is claimed.
 - Issue #36 and W0–W7 production acceptance remain open; no merge or production deployment performed.
 - Next priority remains a tested project-scoped IndexedDB store contract with compound keys, transaction-safe count/byte limits, quota failure handling, metadata/blob integrity and cross-tab concurrency tests before workspace UI integration.
+
+
+### 2026-12-14 — Project-scoped IndexedDB asset-store foundation and abort-race correction
+
+- Scope: QEngine Web only; existing single branch `integration/asset-workspace-mainline` and PR #46.
+- Application/test SHA: `693bb0d30d7dfcd4fd16cb3b47f12fa040cc85e5`.
+- Added `src/lib/assetStore.ts`: IndexedDB database `qengine-project-assets`, compound key `[projectId, assetId]`, project index, atomic metadata+Blob writes, manifest validation, actual SHA-256 verification, per-file/project count/project aggregate byte limits and read/list/totals/delete/clear helpers.
+- Capacity is checked while the `readwrite` transaction is active, so writes from separate tabs use IndexedDB transaction serialization rather than a racy preflight check.
+- Mapped `QuotaExceededError` and supported AbortSignal cancellation. A final review found a race where abort could occur after preflight but before abort listener registration. Fixed by checking `signal.aborted` immediately after the listener is attached and before cursor/write operations.
+- Added `tests/asset-store-harness.html`, `playwright.asset-store.config.cjs`, `tests/asset-store.spec.js`, and a dedicated E2E workflow step. Browser coverage verifies project isolation, bytes/metadata, checksum/MIME/size rejection, delete/clear, 200-of-201 cross-tab count enforcement, already-aborted and registration-race cancellation.
+- Initial run `49179463200` surfaced runner overlap: generic legacy PWA runner also picked up the new asset-store test file, whose harness is served by a different Vite server. Corrected by adding `asset-store.spec.js` to `testIgnore` in `playwright.config.cjs`; no tests were disabled or thresholds weakened.
+- Final exact-head SHA `693bb0d30d7dfcd4fd16cb3b47f12fa040cc85e5` passed all four workflows: Validate `49180189187`, Web E2E `49180189104`, API Container `49180189107`, Secret Scanning `49180189112`.
+- E2E included dedicated IndexedDB suite, legacy PWA, root app desktop/mobile game/offline journeys, Godot Web headless export and three Lighthouse audits/thresholds.
+- Lighthouse lab medians: Performance 99, Accessibility 100, Best Practices 100, SEO 100; LCP 1,678 ms, CLS 0.0032, TBT 0 ms; unused JS reduction 79.45%. Artifact `16703509273`, retained to 2026-12-27.
+- Status: storage foundation TESTED, not full feature accepted. Actual QuotaExceeded failure under constrained browser quota remains untested; UI integration, secure ZIP, parser-grade SVG, media decoding/model preview/dependency resolution and full asset journeys remain open. Issue #36 remains OPEN; no merge/deployment.
+- Next implementation slice: wire the tested store into a project-aware Asset Workspace with upload/list/preview/download/delete, keeping the generator attachment system distinct, then add quota-exhaustion and failure-recovery tests before ZIP work.
