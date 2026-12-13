@@ -14,37 +14,96 @@ function isSafeAssetPath(path: string, asset: QEngineAssetRecord): boolean {
     && path.split('/').every((part) => part.length > 0 && part !== '.');
 }
 
-function validateManifestShape(value: unknown): QEngineAssetManifestV1 {
-  if (!value || typeof value !== 'object') throw new Error('ASSET_BUNDLE_MANIFEST_INVALID');
+const ASSET_KINDS = new Set(['image', 'audio', 'video', 'model-3d', 'scene', 'map', 'level', 'project']);
+const ASSET_FORMATS = new Set(['png', 'jpeg', 'webp', 'gif', 'svg', 'mp3', 'wav', 'ogg', 'mp4', 'webm', 'glb', 'gltf', 'fbx', 'json']);
+const PREVIEW_MODES = new Set(['image', 'audio', 'video', 'json', '3d', 'none']);
+const ASSET_SOURCES = new Set(['user-import', 'project-import', 'generated']);
+const ASSET_ID_PATTERN = /^asset_[a-z0-9-]{8,80}$/i;
+const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
+
+function isSafeDependencyUri(uri: string): boolean {
+  if (!uri || uri.length > 512 || /[\\u0000-\\u001f\\u007f\\\\]/.test(uri) || uri.startsWith('/')) return false;
+  if (/^(?:[a-z][a-z0-9+.-]*:|\\/\\/)/i.test(uri)) return false;
+  try {
+    const decoded = decodeURIComponent(uri);
+    if (decoded !== uri && /%(?:2e|2f|5c|25)/i.test(uri)) return false;
+    return !decoded.split('/').some((part) => part === '..' || part === '.') && !decoded.includes('\\\\');
+  } catch {
+    return false;
+  }
+}
+
+export function validateAssetBundleManifest(value: unknown): QEngineAssetManifestV1 {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('ASSET_BUNDLE_MANIFEST_INVALID');
   const manifest = value as Partial<QEngineAssetManifestV1>;
   if (manifest.schemaVersion !== 'qengine.assets/v1'
     || typeof manifest.projectId !== 'string'
     || !/^[a-zA-Z0-9_-]{1,80}$/.test(manifest.projectId)
+    || typeof manifest.updatedAt !== 'string'
+    || manifest.updatedAt.length > 40
+    || !Number.isFinite(Date.parse(manifest.updatedAt))
     || !Array.isArray(manifest.assets)
-    || !Array.isArray(manifest.references)) {
+    || !Array.isArray(manifest.references)
+    || manifest.references.length > 1000) {
     throw new Error('ASSET_BUNDLE_MANIFEST_INVALID');
   }
   if (manifest.assets.length > MAX_PROJECT_ASSET_COUNT) throw new Error('ASSET_PROJECT_COUNT_LIMIT');
   const ids = new Set<string>();
   const paths = new Set<string>();
   for (const asset of manifest.assets) {
-    if (!asset || typeof asset.id !== 'string' || !/^asset_[a-z0-9-]{8,80}$/i.test(asset.id)) {
+    if (!asset || typeof asset !== 'object' || !ASSET_ID_PATTERN.test(String(asset.id || ''))) {
       throw new Error('ASSET_BUNDLE_ASSET_ID_INVALID');
     }
-    if (ids.has(asset.id) || paths.has(asset.path)) throw new Error('ASSET_BUNDLE_DUPLICATE');
-    if (typeof asset.name !== 'string' || typeof asset.path !== 'string' || !isSafeAssetPath(asset.path, asset)) {
-      throw new Error('ASSET_BUNDLE_PATH_INVALID');
+    if (ids.has(asset.id) || (typeof asset.path === 'string' && paths.has(asset.path))) {
+      throw new Error('ASSET_BUNDLE_DUPLICATE');
     }
+    if (typeof asset.name !== 'string' || !asset.name.trim() || asset.name.length > 120
+      || typeof asset.path !== 'string'
+      || typeof asset.kind !== 'string' || !ASSET_KINDS.has(asset.kind)
+      || typeof asset.format !== 'string' || !ASSET_FORMATS.has(asset.format)
+      || !isSafeAssetPath(asset.path, asset)
+      || !Number.isSafeInteger(asset.sizeBytes) || asset.sizeBytes <= 0 || asset.sizeBytes > MAX_ASSET_FILE_BYTES
+      || typeof asset.sha256 !== 'string' || !SHA256_PATTERN.test(asset.sha256)
+      || typeof asset.importedAt !== 'string' || asset.importedAt.length > 40 || !Number.isFinite(Date.parse(asset.importedAt))
+      || typeof asset.source !== 'string' || !ASSET_SOURCES.has(asset.source)
+      || !['validated', 'partial'].includes(asset.validation)
+      || !asset.preview || typeof asset.preview !== 'object'
+      || typeof asset.preview.available !== 'boolean'
+      || typeof asset.preview.mode !== 'string' || !PREVIEW_MODES.has(asset.preview.mode)
+      || (asset.preview.reason !== undefined && (typeof asset.preview.reason !== 'string' || asset.preview.reason.length > 240))
+      || !Array.isArray(asset.dependencies) || asset.dependencies.length > 256
+      || asset.dependencies.some((dependency) => typeof dependency !== 'string' || !isSafeDependencyUri(dependency))) {
+      throw new Error('ASSET_BUNDLE_ASSET_INVALID');
+    }
+    const expectedKind = asset.format === 'json'
+      ? ['scene', 'map', 'level', 'project'].includes(asset.kind)
+      : asset.format === 'glb' || asset.format === 'gltf' || asset.format === 'fbx'
+        ? asset.kind === 'model-3d'
+        : ['png', 'jpeg', 'webp', 'gif', 'svg'].includes(asset.format)
+          ? asset.kind === 'image'
+          : ['mp3', 'wav', 'ogg'].includes(asset.format)
+            ? asset.kind === 'audio'
+            : asset.kind === 'video';
+    if (!expectedKind) throw new Error('ASSET_BUNDLE_ASSET_INVALID');
     ids.add(asset.id);
     paths.add(asset.path);
   }
-  if (manifest.legacyEntries && (!Array.isArray(manifest.legacyEntries) || manifest.legacyEntries.length > 200)) {
+  if (manifest.legacyEntries !== undefined
+    && (!Array.isArray(manifest.legacyEntries)
+      || manifest.legacyEntries.length > 200
+      || manifest.legacyEntries.some((entry) => typeof entry !== 'string' || entry.length > 240))) {
     throw new Error('ASSET_BUNDLE_MANIFEST_INVALID');
   }
   for (const reference of manifest.references) {
-    if (!reference || !ids.has(reference.assetId) || !['game', 'scene', 'map', 'level'].includes(reference.ownerType) || typeof reference.ownerId !== 'string' || reference.ownerId.length > 128 || typeof reference.role !== 'string' || reference.role.length > 120) {
+    if (!reference || typeof reference !== 'object' || !ids.has(reference.assetId)
+      || !['game', 'scene', 'map', 'level'].includes(reference.ownerType)
+      || typeof reference.ownerId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(reference.ownerId)
+      || typeof reference.role !== 'string' || !/^[a-zA-Z0-9_.:-]{1,120}$/.test(reference.role)) {
       throw new Error('ASSET_BUNDLE_REFERENCE_INVALID');
     }
+  }
+  if (new TextEncoder().encode(JSON.stringify(manifest)).byteLength > 1024 * 1024) {
+    throw new Error('ASSET_BUNDLE_MANIFEST_SIZE_INVALID');
   }
   return manifest as QEngineAssetManifestV1;
 }
