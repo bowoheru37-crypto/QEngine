@@ -432,7 +432,7 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
 test("Universal Game DNA agent plan generates a browser artifact that runs in Chromium", async ({ page, request }) => {
   const token = "qengine-playwright-test-token-0123456789";
   const gameDNA = {
-    schema: "qengine.universal-game-dna",
+    schema: "qengine.universal-game-dna/v1",
     version: 1,
     identity: {
       id: "dna-browser-e2e",
