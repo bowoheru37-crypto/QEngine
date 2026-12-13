@@ -950,3 +950,17 @@ Apply these standards pragmatically:
 - Deployment/browser verification: not applicable to this automation-only change; existing live deployment status is unchanged.
 - Blockers: verify exact-head web validation, agent API container, web E2E and secret scanning. Keep PR #29 draft and do not merge while original acceptance gates remain open.
 - Next: inspect exact-head CI, then resume the highest-priority outstanding acceptance work without repeating completed foundations.
+
+
+### 2026-12-13 — Mungil Language v0.1, MGB1 bytecode and WebAssembly workbench
+
+- Added `src/lib/mungilToolchain.ts`: bounded tokenizer and recursive-descent arithmetic parser, finite f64 AST, deterministic MGB1 bytecode encoder/decoder, version/flags/length/checksum validation, and bounded stack VM. No eval, dynamic imports, host calls, memory or I/O are used.
+- Added minimal WebAssembly MVP emitter exporting `run() -> f64`; generated module uses f64 constants and arithmetic opcodes only.
+- Added `src/components/MungilWorkbenchView.tsx` and lazy-loaded the new Mungil Language tab from `src/App.tsx`. The browser-local workbench edits source, compiles/runs bytecode, imports `.mungil` / `.mbc`, validates `.wasm` without instantiating imported modules, previews numeric results, and exports source/bytecode/WASM.
+- Added `server/mungilToolchain.test.ts` to `test:planning-adapter`. Tests cover arithmetic precedence, VM execution, generated WASM execution, invalid source, division by zero and bytecode corruption.
+- Added `docs/MUNGIL_LANGUAGE_WASM_TOOLCHAIN.md` and README entry. Opened tracking issue #30 for the staged language/compiler/runtime/asset ecosystem roadmap and added this work to consolidated PR #29.
+- Scope is explicitly experimental v0.1 numeric DSL only. No variables, loops, functions beyond main, scene/physics/graphics APIs, arbitrary WASM execution, GLB/glTF/FBX/GIF importers, CAD/EDA, multiplayer or native SDK is claimed yet. Those are separately gated milestones.
+- Security: source size capped at 16 KiB; import size 64 KiB; 256 instructions; stack depth 64; bytecode version, flags, exact payload length, FNV-1a corruption checksum, finite operands, opcode allow-list and HALT/trailing-byte validation. FNV-1a is not cryptographic authentication. Imported WASM is compile-validated only and never instantiated by the workbench.
+- Commits: toolchain `d1c9fabb9f4da3d7e0fcbe7a3d1cb16af5fa2714`; tokenizer correction `d17e968c12daec011c87e08cbbc3bb987f921968`; workbench `d7f6377b1e02e43684b35a1165446b6390225f78`; app integration `1335ee7e007f010cf09ac519d505a05d14b62ffb`; test script `f074b5a3a7ced00eacd63a5906e1f2f3e9526932`; test import fix `05d541b3b3d31761062bf63e5d46f61761a81f98`; toolchain spec `7073aa429ab794592c471996b478982f7e4aac4c`; README `c320f10d080a11272c404556fa86f30ed23bed12`.
+- Validation: local tool execution is not available through this repository connector; exact-head GitHub CI is the required validation source. Do not mark this batch passed until all exact-head workflows complete successfully.
+- Next: run exact-head CI, fix type/test/runtime failures, then expand grammar/typed IR and secure WASM runtime design. Keep PR #29 draft and all acceptance issues open until verified.
