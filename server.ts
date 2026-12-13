@@ -1,7 +1,6 @@
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import path from 'path';
-import vm from 'node:vm';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { fileURLToPath } from 'url';
@@ -17,6 +16,7 @@ import {
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
 import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isOpenAIConfigured } from './server/aiProvider.ts';
 import { isValidAgentBearerToken } from './server/agentAuth.ts';
+import { sanitizeHtmlGame } from './server/gameArtifact.ts';
 import { bindResponseAbort, throwIfAborted, withAbortSignal, withTransientRetry } from './server/requestLifecycle.ts';
 import {
   getGodotEcosystemStats,
@@ -60,46 +60,6 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
 
 const MAX_GENERATION_PROMPT_CHARS = 12_000;
-
-function sanitizeHtmlGame(raw: string): string {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/^```(?:html)?\s*\n([\s\S]*?)\n```$/i);
-  const cleaned = fenced ? fenced[1].trim() : trimmed;
-  if (
-    !/^<!doctype html>/i.test(cleaned)
-    || !/<html[\s>]/i.test(cleaned)
-    || !/<\/html>/i.test(cleaned)
-    || !/<body[\s>]/i.test(cleaned)
-  ) {
-    throw new Error('GENERATED_HTML_INVALID');
-  }
-
-  // Browser games must be self-contained; do not allow executable or stylesheet dependencies from remote hosts.
-  if (
-    /<script\b[^>]*\bsrc\s*=/i.test(cleaned)
-    || /<link\b[^>]*\brel\s*=\s*["']?stylesheet/i.test(cleaned)
-    || /@import\s+(?:url\s*\()?\s*["']?https?:/i.test(cleaned)
-    || /\bimport\s*\(\s*["']https?:/i.test(cleaned)
-  ) {
-    throw new Error('GENERATED_HTML_EXTERNAL_DEPENDENCY');
-  }
-
-  const scriptRegex = /<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi;
-  let match: RegExpExecArray | null;
-  let scriptCount = 0;
-  while ((match = scriptRegex.exec(cleaned)) !== null) {
-    const code = match[1].trim();
-    if (!code) continue;
-    scriptCount++;
-    try {
-      new vm.Script(code);
-    } catch {
-      throw new Error('GENERATED_HTML_INVALID');
-    }
-  }
-  if (scriptCount === 0) throw new Error('GENERATED_HTML_INVALID');
-  return cleaned;
-}
 
 function isPublicIPv4(address: string): boolean {
   const octets = address.split('.').map(Number);
