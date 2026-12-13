@@ -8,7 +8,7 @@ QEngine owns the generation contract and validation. Providers return structured
 
 | `AI_PROVIDER` | Browser game generation/refinement | Fallback |
 |---|---|---|
-| `auto` (default) | Gemini first when configured; otherwise OpenAI | OpenAI is tried after Gemini generation/refinement failure when its key is configured |
+| `auto` (default) | OpenAI first when configured; otherwise Gemini | Gemini is tried after OpenAI generation/refinement failure when its key is configured |
 | `openai` | OpenAI Responses API | No silent provider switch |
 | `gemini` | Gemini | No silent provider switch |
 
