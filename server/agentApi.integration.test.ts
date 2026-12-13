@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { request as httpRequest } from 'node:http';
+import { createEmptyUniversalGameDNA } from './universalGameDNA.ts';
 
 const REPO_ROOT = process.cwd();
 const TOKEN = 'qengine-integration-test-token-0123456789';
@@ -93,6 +94,7 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
       OPENAI_API_KEY: 'qengine-test-only-not-a-real-key',
       QENGINE_AGENT_API_KEY: TOKEN,
       QENGINE_MUNGIL_PLANNING_ENABLED: 'true',
+      QENGINE_UNIVERSAL_DNA_ENABLED: 'true',
       QENGINE_TEST_PROVIDER_CAPTURE: captureFile,
       REQUIRE_SHARED_RATE_LIMIT: 'false',
     },
@@ -132,6 +134,27 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
     });
     assert.equal(authorized.status, 200);
     assert.equal((await authorized.json()).service, 'QEngine Agent REST API');
+    const unauthenticatedPlan = await fetch(`${baseUrl}/api/agent/plan`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ gameDNA: {} }),
+    });
+    assert.equal(unauthenticatedPlan.status, 401);
+
+    const planDNA = createEmptyUniversalGameDNA('agent-plan', 'Agent plan', 'agent-plan-checksum');
+    planDNA.runtime.platform = 'pwa';
+    const planned = await fetch(`${baseUrl}/api/agent/plan`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ gameDNA: planDNA }),
+    });
+    assert.equal(planned.status, 200);
+    const planPayload = await planned.json() as { ok: boolean; plan: { status: string; canGenerate: boolean; generationPrompt: string } };
+    assert.equal(planPayload.ok, true);
+    assert.equal(planPayload.plan.canGenerate, true);
+    assert.equal(planPayload.plan.status, 'needs-review');
+    assert.match(planPayload.plan.generationPrompt, /QENGINE UNIVERSAL GAME GENERATION BRIEF/);
+
 
     const invalidPrompt = await fetch(`${baseUrl}/api/agent/generate`, {
       method: 'POST',
@@ -179,6 +202,28 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
       body: { input: string };
     };
     assert.match(agentRequest.body.input, /QENGINE INTERNAL CONCEPT ANALYSIS/);
+    const gameDNA = createEmptyUniversalGameDNA('agent-game', 'DNA browser game', 'agent-game-checksum');
+    gameDNA.runtime.platform = 'web';
+    const reviewRequired = await fetch(`${baseUrl}/api/agent/generate`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ gameDNA }),
+    });
+    assert.equal(reviewRequired.status, 409, 'review warnings require explicit confirmation');
+
+    const generatedFromDNA = await fetch(`${baseUrl}/api/agent/generate`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ gameDNA, confirmReview: true }),
+    });
+    assert.equal(generatedFromDNA.status, 403);
+    await waitFor(() => readEvents(captureFile).filter((event) => event.kind === 'request').length >= 4);
+    const dnaRequest = readEvents(captureFile).filter((event) => event.kind === 'request')[3] as {
+      body: { input: string };
+    };
+    assert.match(dnaRequest.body.input, /QENGINE UNIVERSAL GAME GENERATION BRIEF/);
+    assert.match(dnaRequest.body.input, /DNA browser game/);
+
 
     const beforeDisconnect = readEvents(captureFile).length;
     const disconnected = httpRequest(`${baseUrl}/api/games/generate`, {
