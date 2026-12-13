@@ -6,8 +6,8 @@
 **Current main:** `70129c3572738895812a901c0da77ff7310c8c0d`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
 **Only active web integration PR:** [#46](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
-**Current PR head:** `e94fedb3edcf563537bcbed38c7be9c87b95ff04`  
-**Latest verified exact-head SHA before this implementation batch:** `e94fedb3edcf563537bcbed38c7be9c87b95ff04`  
+**Last exact-head CI checkpoint:** `17a309636e43c596abd01a59b42eede6e8142a70`  
+**Exact-head CI evidence for the asset-manifest contract batch:** `17a309636e43c596abd01a59b42eede6e8142a70`  
 **PR #37:** CLOSED without merge; historical branch retained for audit.
 
 ## 1. Non-negotiable branch policy
@@ -22,29 +22,17 @@
 
 ## 2. Verified branch and CI state
 
-PR #46 is open, non-draft, mergeable, 11 commits ahead and 0 behind its recorded base. Current PR head before this batch: `e94fedb3edcf563537bcbed38c7be9c87b95ff04`.
+At the last fully verified exact-head checkpoint, PR #46 was open, non-draft and mergeable, with 12 commits ahead / 0 behind `main` and 13 changed paths. That checkpoint SHA was `17a309636e43c596abd01a59b42eede6e8142a70`. Subsequent commits must be revalidated against their own exact SHA.
 
-Its current diff against main contains 10 files:
-- `.github/workflows/validate-qengine.yml`
-- `package.json`
-- `src/lib/worldDocuments.ts`
-- `src/lib/worldDocuments.test.ts`
-- `docs/DEVELOPMENT_LOG.md`
-- `docs/INTEGRATION_GOVERNANCE.md`
-- `docs/QENGINE_WEB_COMPLETION_CHECKLIST.md`
-- `docs/QENGINE_WEB_CONSOLIDATION_ROADMAP.md`
-- `docs/WEB_EXECUTION_LEDGER.md`
-- `docs/WORLD_DOCUMENT_CONTRACTS.md`
-
-Exact-head CI for `e94fedb3edcf563537bcbed38c7be9c87b95ff04` — all four workflows and all five check-runs completed successfully:
+All four workflows and all five check-runs completed successfully on SHA `17a309636e43c596abd01a59b42eede6e8142a70`:
 | Check | Workflow run | Result |
 |---|---:|---|
-| Root build/typecheck, PWA, lint, planning adapter, world-document tests and Docker smoke | `49173782953` | PASS |
-| Chromium desktop/mobile E2E and Lighthouse checks | `49173782956` | PASS |
-| Headless API container | `49173782955` | PASS |
-| Secret scanning | `49173782986` | PASS |
+| Root build/typecheck, PWA, lint, planning adapter, world docs, asset manifest tests and production Docker/PORT smoke | `49174681749` | PASS |
+| Chromium desktop/mobile E2E, Godot headless export and three Lighthouse audits/thresholds | `49174681682` | PASS |
+| Headless API container | `49174681689` | PASS |
+| Secret scanning | `49174681674` | PASS |
 
-The exact SHA passed the full current workflow suite. This is a foundation CI checkpoint only; it does not prove issue #36 acceptance, dependency-alert clearance, production hosting, or production readiness.
+Five check-runs attached to that SHA completed successfully. This proves the tested foundation only; it does not prove issue #36 acceptance, dependency-alert clearance, production hosting, or production readiness.
 
 ## 3. Work clearance register
 
@@ -173,5 +161,12 @@ Any change after this checkpoint creates a new head and invalidates the exact-he
 - Live re-audit confirmed that `AssetStudioView`, `src/lib/gameAssets.ts`, and `server/assetPipeline.ts` are the existing generator/game-attachment path. They must remain intact; the project asset library is a separate capability and must not duplicate or replace that path.
 - The retired `dev/asset-pipeline` candidate is not safe to promote wholesale. Its `assetBundle.ts` relies on JSZip private `_data.uncompressedSize` fields and disables CRC checking during import; treat that as unaccepted until replaced with documented bounded-entry/decompression checks and adversarial fixtures.
 - New batch scope: introduce `qengine.assets/v1` typed manifest contracts, strict allow-listed runtime validation, size/count/reference/path/MIME/checksum/dimension/duration/dependency validation, legacy `string[]` migration and deterministic serialization. No binary storage, upload UI, ZIP import/export or 3D renderer is claimed by this batch.
-- Added focused contract tests and wired them into the root validation workflow. Clearance remains pending until the new commit's exact-head CI completes successfully.
+- Added focused contract tests and wired them into the root validation workflow. ACCEPTED for this limited metadata-contract slice at exact SHA `17a309636e43c596abd01a59b42eede6e8142a70`; CI runs `49174681749`, `49174681682`, `49174681674`, and `49174681689` all passed.
 - Security basis: OWASP recommends allow-listed file types, layered validation, safe filenames and size controls; signatures alone are not sufficient. JSZip documents path sanitization in newer versions, but it does not establish an application-specific expansion budget.
+
+
+## 11. Asset Studio capability-label correction — 2026-12-14
+
+The imported GLB/glTF/FBX code path reads a subset of file metadata through `parseGlbOrGltfInfo`; it does not load imported geometry into the canvas. The canvas uses a hard-coded procedural octahedron mesh. The former viewport heading and “mobile budget validation” success message overstated this behavior.
+
+The UI now labels the canvas as a procedural demo and states that imported model geometry is not rendered. A warning-free metadata parse is explicitly not presented as complete geometry, buffer, dependency, or performance-budget validation. This is a capability-truthfulness/UI correction only; real GLB/glTF rendering remains OPEN.

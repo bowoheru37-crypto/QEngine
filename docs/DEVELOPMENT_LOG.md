@@ -723,3 +723,10 @@ The active mainline already contains `AssetStudioView` and `gameAssets.ts` for b
 The retired asset-pipeline candidate is not accepted for direct merge: its ZIP import depends on JSZip private entry metadata (`_data.uncompressedSize`) and sets `checkCRC32: false`. Treat ZIP expansion accounting, CRC/integrity checks, rollback atomicity, and SVG parser-grade sanitization as open security gates. Do not advertise ZIP-bundle import or GLB/glTF/FBX preview as production capabilities until independently tested.
 
 The current work batch establishes the versioned `qengine.assets/v1` metadata contract and runtime validation first. It retains legacy `assetManifest: string[]` entries without fabricating binary asset records. Storage, importer UI, binary checksums, ZIP round trips, and real model rendering remain separate acceptance stages.
+
+
+## 2026-12-14 — Exact-head asset contract acceptance and Asset Studio clarity correction
+
+The asset-manifest metadata contract batch passed exact-head CI on `17a309636e43c596abd01a59b42eede6e8142a70`: Validate QEngine Web `49174681749`, QEngine Web E2E `49174681682`, Secret scanning `49174681674`, and QEngine Agent API Container `49174681689` all succeeded. The root validation job ran and passed the new `test:asset-manifest` test; E2E included desktop/mobile browser flows, Godot headless validation and three Lighthouse audits/threshold enforcement.
+
+Asset Studio's 3D canvas is a hard-coded procedural demo rather than an imported-model renderer. Its prior heading and “GLB mobile budget validation” success copy were corrected to communicate that model import currently reads only some metadata. Real GLB/glTF/FBX geometry loading/rendering remains incomplete. This UI refinement requires fresh exact-head CI on its resulting commit.
