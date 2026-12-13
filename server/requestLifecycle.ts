@@ -56,3 +56,38 @@ export async function withTransientRetry<T>(
 
   throw lastErr;
 }
+
+
+/**
+ * Stops awaiting an operation immediately when its owning request is aborted.
+ * The operation should also receive the same signal so its underlying I/O can cancel.
+ */
+export function withAbortSignal<T>(operation: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return operation;
+  if (signal.aborted) {
+    try {
+      throwIfAborted(signal);
+    } catch (err) {
+      return Promise.reject(err);
+    }
+  }
+
+  return new Promise<T>((resolve, reject) => {
+    const cleanup = () => signal.removeEventListener('abort', onAbort);
+    const onAbort = () => {
+      cleanup();
+      try {
+        throwIfAborted(signal);
+      } catch (err) {
+        reject(err);
+      }
+    };
+
+    signal.addEventListener('abort', onAbort, { once: true });
+    operation.then(
+      (value) => { cleanup(); resolve(value); },
+      (err) => { cleanup(); reject(err); }
+    );
+    if (signal.aborted) onAbort();
+  });
+}
