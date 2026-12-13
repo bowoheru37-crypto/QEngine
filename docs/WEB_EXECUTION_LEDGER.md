@@ -8,6 +8,7 @@
 **Only active web integration PR:** [#46](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
 **Latest application/test exact-head CI checkpoint:** `693bb0d30d7dfcd4fd16cb3b47f12fa040cc85e5`  
 **Latest completed application/test CI evidence:** `693bb0d30d7dfcd4fd16cb3b47f12fa040cc85e5`  
+**Latest fully verified PR documentation tip:** `9c3f1efeb1dbe709d24a971d7d5adce3f7ce122f` (all four required workflows passed).  
 **PR #37:** CLOSED without merge; historical branch retained for audit.
 
 ## 1. Non-negotiable branch policy
@@ -352,4 +353,17 @@ Lighthouse artifact: `qengine-lighthouse-report`, artifact ID `16703509273`, fro
 - Asset Workspace UI/navigation is not yet wired to this store; the current mainline generator attachment path remains separate and unchanged.
 - Secure ZIP CRC/decompression/path traversal/rollback/cancellation, parser-grade SVG sanitization, real media decoder validation, glTF dependency resolution, real GLB/glTF/FBX geometry preview, full asset upload/download/import/export user journeys, production hosting/provider validation and W0–W7 sign-off remain OPEN.
 - Issue #36 remains OPEN. No merge to `main` and no production-readiness claim.
-- This documentation sync will create a new PR head; all four exact-head workflows must pass again on the final docs tip.
+- Documentation tip `9c3f1efeb1dbe709d24a971d7d5adce3f7ce122f` was revalidated with all four required exact-head workflows: Validate `49180569550`, Web E2E `49180569525`, Agent API Container `49180569516`, Secret scanning `49180569520`. Any later commit requires fresh exact-head CI.
+
+
+## 19. Documentation-tip exact-head revalidation — 2026-12-14
+
+- Documentation tip `9c3f1efeb1dbe709d24a971d7d5adce3f7ce122f` was the PR #46 head when the four mandatory workflows were checked.
+- Validate QEngine Web `49180569550`: PASS.
+- QEngine Web E2E `49180569525`: PASS.
+- QEngine Agent API Container `49180569516`: PASS.
+- Secret scanning `49180569520`: PASS.
+- The E2E run included the IndexedDB asset-store tests, legacy PWA, root desktop/mobile game/offline journeys, Godot Web headless validation and Lighthouse three-run threshold checks.
+- Lighthouse artifact `16703074226`, retained until 2026-12-27.
+- At that checkpoint PR #46 was open, non-draft, mergeable, 53 commits ahead / 0 behind `main`, 22 changed files. No merge or production deployment was performed.
+- This ledger-only correction creates a new PR head. Re-run all four mandatory workflows on the resulting exact SHA before any release decision.
