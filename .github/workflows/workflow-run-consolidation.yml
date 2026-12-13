@@ -32,7 +32,7 @@ jobs:
     name: Inventory and consolidate run history
     # workflow_run fires for every completed workflow; ignore this workflow's
     # own completion to prevent recursive self-triggering.
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.name != 'Workflow Run Consolidation' }}
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.workflow_id != 452143918 }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
