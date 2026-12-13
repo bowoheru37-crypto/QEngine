@@ -15,7 +15,7 @@
 The `Workflow Run Consolidation` workflow runs weekly and can also be started manually.
 
 - Manual run with `dry_run=true` (default): creates and archives the report, but deletes nothing.
-- Manual run with `dry_run=false`: archives the report first, then deletes completed runs beyond the latest 500 for each active workflow.
+- Manual run with `dry_run=false`: archives the report first, then deletes completed runs beyond the latest 500 for every workflow, including disabled workflows.
 - Scheduled run: archives the report first, then performs cleanup.
 
 If inventory generation or artifact upload fails, the cleanup job does not run. The cleanup job validates the report schema, repository identity, and retention value before issuing any deletion request. Individual deletion failures are surfaced in the job result and logs.
