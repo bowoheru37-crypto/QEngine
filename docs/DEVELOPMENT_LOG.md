@@ -456,3 +456,12 @@ Apply these standards pragmatically:
 - Added firebase.json emulator configuration and tests/firestore.rules.spec.js using @firebase/rules-unit-testing 6 with Firebase SDK 13. Coverage includes default-deny, verified/unverified users, owner-only private game writes, public reads, score ownership, and malicious/non-string/wrong-root module entries.
 - Added a dedicated GitHub Actions workflow with Java 21 and Node 24.12 for the Firestore Emulator Suite. The test uses a demo project and no production credentials.
 - Production Firebase key rotation/restriction, authorized domains, live auth verification and any enabled Storage rules still require owner-side project access.
+
+### 2026-12-13 — P5 merged and main revalidated
+
+- PR #11 merged as 20bc65d627914712a23f587ce3e991cb08a6c02a. Shared Redis rate limiting uses an atomic Lua counter; configured Redis outages fail closed. Production reference URLs require exact host allowlisting.
+- PR #12 merged as c9481bd6116c68d6d05b94679a2b043bf59007ec. Added production Bun Docker image, .dockerignore, Render free Singapore staging Blueprint (auto-sync off) and deployment runbook. Docker container health and Godot source tree passed CI.
+- Render Blueprint exs-dcf0qtt6e07s73b5rl7g is registered, but its first plan returned need_payment_info. No Render web service or Key Value resource was provisioned or approved.
+- PR #13 was closed as superseded; PR #14 merged as 7f9f11d7d1563fb6d66d1f76ca8d1fa718c07ba0. Firestore rules now validate every Godot module entry and the Emulator suite passes 4/4.
+- Main post-merge CI on 7f9f11d7d1563fb6d66d1f76ca8d1fa718c07ba0 passed: Validate 49061257222, Secret scan 49061257266, Firebase Rules 49061257250 and E2E 49061257271. Browser coverage: 38 legacy + 6 root tests; Godot 4.8 headless passed; Lighthouse 94/100/100/100; LCP 2556 ms, CLS 0.004, TBT 0 ms.
+- Production release remains blocked by owner-managed Firebase key restriction/rotation and authorized domains, live Gemini key/cost budget, Upstash credentials, Render billing/plan approval, real-device verification and a controlled SSRF-safe URL fetch strategy. P6 legacy cleanup remains deferred until production parity and rollback are proven.
