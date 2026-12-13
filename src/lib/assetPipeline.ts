@@ -1,3 +1,4 @@
+import { validateWorldDocument } from './worldDocuments';
 import type {
   QEngineAssetFormat,
   QEngineAssetKind,
@@ -258,11 +259,14 @@ function parseGlbDependencies(buffer: ArrayBuffer): string[] {
 function validateStructuredJson(value: any): { kind: QEngineAssetKind; id: string } {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('PROJECT_JSON_INVALID');
   const schema = value.schemaVersion;
+  if (schema === 'qengine.scene/v1' || schema === 'qengine.map/v1' || schema === 'qengine.level/v1') {
+    const validated = validateWorldDocument(value);
+    const kind: QEngineAssetKind = schema === 'qengine.scene/v1' ? 'scene'
+      : schema === 'qengine.map/v1' ? 'map' : 'level';
+    return { kind, id: validated.id };
+  }
   const id = typeof value.id === 'string' ? value.id : '';
   if (!id || id.length > 128) throw new Error('PROJECT_ID_INVALID');
-  if (schema === 'qengine.scene/v1' && Array.isArray(value.objects)) return { kind: 'scene', id };
-  if (schema === 'qengine.map/v1' && (Array.isArray(value.tiles) || Array.isArray(value.layers))) return { kind: 'map', id };
-  if (schema === 'qengine.level/v1' && (Array.isArray(value.entities) || Array.isArray(value.layers))) return { kind: 'level', id };
   if (schema === 'qengine.project/v1' && Array.isArray(value.assets)) return { kind: 'project', id };
   throw new Error('PROJECT_SCHEMA_UNSUPPORTED');
 }
