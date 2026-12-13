@@ -551,3 +551,10 @@ Apply these standards pragmatically:
 - The Gen AI SDK documents abort signals as client-side request cancellation; provider-side processing/billing may continue. This optimization is not described as a guarantee of billing cancellation.
 - Planning and request lifecycle regression tests are registered in the existing CI test script. No UI, route response schema, dependency version, lockfile or upstream Mungil source was changed.
 - Next release gate: verify all CI workflows at the final PR head; keep the feature flag disabled until live Gemini behavior, authorization and monitoring are explicitly validated.
+
+
+### 2026-12-13 — planner capability narrowed to the canonical browser renderer
+
+- Cross-checked the browser generation pipeline's canonical dimension handling (`2D`/`3D`) against the planner's dimension detection.
+- Removed 2.5D from planner eligibility because QEngine has no distinct 2.5D generation mode. 2.5D prompts now bypass planning hints and use the established QEngine generator path without reinterpretation.
+- Added a regression assertion for the explicit 2.5D fallback. No user interface or output contract changed.
