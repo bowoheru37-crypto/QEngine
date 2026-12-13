@@ -22,7 +22,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { PROMPT_PRESETS, STARTER_GAME } from './data/starterGame';
+import { PROMPT_PRESETS } from './data/promptPresets';
 import { preparePlayableHtml } from './lib/playableHtml';
 import type {
   AgentProgressStep,
@@ -56,7 +56,21 @@ export function App() {
   const [isGenerating, setIsGenerating] = useState(false);
 
   // Screen 3: Play Game + Quick Follow-up Refine
-  const [activeGame, setActiveGame] = useState<GeneratedGame>(STARTER_GAME);
+  const [activeGame, setActiveGame] = useState<GeneratedGame>({
+    title: '',
+    genre: '',
+    summary: '',
+    controls: [],
+    announcerLine: '',
+    htmlGame: '',
+    godotProject: '',
+    godotMainScene: '',
+    godotMainScript: '',
+    godotExportPreset: '',
+    engineeringPrompt: '',
+    godotModules: [],
+    promptUsed: '',
+  });
   const [iframeKey, setIframeKey] = useState(1);
   const [gameScore, setGameScore] = useState(0);
   const [refineText, setRefineText] = useState('');
@@ -906,16 +920,21 @@ export_filter="all_resources"
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setActiveGame(STARTER_GAME);
-                    setIframeKey((k) => k + 1);
-                    setView('workspace');
+                  onClick={async () => {
                     setMenuOpen(false);
+                    try {
+                      const { STARTER_GAME } = await import('./data/starterGame');
+                      setActiveGame(STARTER_GAME);
+                      setIframeKey((k) => k + 1);
+                      setView('workspace');
+                    } catch {
+                      notify('err', 'Game starter gagal dimuat. Silakan coba lagi.');
+                    }
                   }}
                   className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-2.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 text-left"
                 >
                   <Gamepad2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-[#a4f36c]" />
-                  <span className="truncate">{STARTER_GAME.title}</span>
+                  <span className="truncate">Orbital Core Defender</span>
                 </button>
 
                 {savedPlayList.slice(0, 6).map((item) => (
