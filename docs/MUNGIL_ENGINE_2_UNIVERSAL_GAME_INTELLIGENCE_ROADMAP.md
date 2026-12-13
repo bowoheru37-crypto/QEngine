@@ -244,3 +244,61 @@ The repository already contains older historical branches. This program does not
 - [QEngine web consolidation roadmap](QENGINE_WEB_CONSOLIDATION_ROADMAP.md)
 - [Web Game Prompt Studio](WEB_GAME_PROMPT_STUDIO.md)
 - [Development log](DEVELOPMENT_LOG.md)
+
+
+## 10. Persistent development continuity, change control and handoff protocol
+
+This section is mandatory for every future work session and contributor. Its purpose is to preserve accumulated work, reduce repeated discovery, improve targeting and make every completion claim traceable.
+
+### 10.1 Source of truth
+
+| Record | Owns | Update rule |
+|---|---|---|
+| This roadmap | Phase order, dependencies, scope, exit gates and deferred work | Update when sequencing, scope or phase disposition changes |
+| Issues #20–#28 | Issue-specific acceptance criteria, evidence, blockers and next tasks | Update the affected issue in the same work batch; never close before acceptance and merge |
+| PR #29 | Consolidated delivery summary, changed scope, CI/merge gate and handoff | Keep synchronized with material implementation and validation changes |
+| `docs/DEVELOPMENT_LOG.md` | Chronological record of decisions, changes, tests, exact SHAs and next checkpoint | Append a dated entry after each meaningful work batch; do not erase historical results |
+| `docs/MUNGIL_ENGINE_2_FINAL_ACCEPTANCE_AUDIT.md` | Evidence-based issue disposition and release decision | Update when evidence or acceptance disposition changes; preserve prior-head context |
+| CI/workflow artifacts | Machine-generated test, security, performance and retention evidence | Cite exact run, commit SHA, job and artifact; never infer a pass from an in-progress run |
+
+If records disagree, repository state and exact test evidence determine facts; reconcile all affected records in the same batch. Do not create competing status documents without a clear owner and link.
+
+### 10.2 Mandatory session-start procedure
+
+1. Read this roadmap, the last relevant development-log entry and the final acceptance audit before changing code.
+2. Inspect the current branch HEAD and compare it with `main`; verify that the branch is still `feat/mungil-engine-2-universal-game-intelligence` and PR #29 remains the sole program PR.
+3. Refresh open issues #20–#28, PR comments/reviews, unresolved review threads, current CI runs and relevant workflow artifacts.
+4. Read the specific files/tests named by the last checkpoint. Reuse the verified inventory and prior decisions; do not repeat repository-wide discovery without a concrete reason.
+5. Identify the highest-priority unmet acceptance criterion and its dependencies. State what is already complete, what is partial, what is blocked and what evidence is missing.
+
+### 10.3 Mandatory work-batch procedure
+
+1. Work in small, coherent, reviewable batches on the one program branch. No issue/phase branches and no additional PRs.
+2. Before editing, record the target issue/acceptance criterion, affected components, expected behavior, compatibility/security risks and test plan.
+3. Inspect existing implementation and tests first; extend or repair them rather than duplicating existing capabilities.
+4. Run the narrowest relevant tests first, then broader regression/CI checks when the batch is stable. Record exact commands, outcomes and unavailable tests honestly.
+5. Commit with issue references and a descriptive conventional message. Never rewrite shared branch history.
+6. Update every affected issue, PR summary/checklist, roadmap status/dependency, development log and acceptance audit. Preserve previous decisions and test results as dated history.
+7. End with a resumable handoff: branch, exact HEAD, completed tasks, files/commits, test evidence, pending CI, blockers, next issue/criterion and next concrete action.
+
+### 10.4 Required evidence record
+
+Each meaningful log entry must include: timestamp/date; issue IDs; objective; implementation or investigation performed; paths/components affected; decisions and rationale; dependencies/risks; tests/commands actually executed; exact commit SHA; workflow run IDs and per-job conclusions; artifact or review links; status (pass/fail/partial/not-run/unsupported); remaining acceptance gaps; and next checkpoint. Never fabricate a test, result, link, run ID or completion state.
+
+### 10.5 Status and history rules
+
+- Use explicit states: **not started**, **in progress**, **blocked**, **partial**, **verified**, **accepted**, **deferred** or **unsupported**. “Verified” requires evidence; “accepted” requires all issue gates.
+- Keep acceptance checkboxes unchanged until evidence meets them. A partial foundation does not satisfy a runtime criterion.
+- Treat CI as belonging to an exact commit SHA. A green run on an older SHA does not validate a newer documentation or code head.
+- Preserve failed and superseded runs as historical evidence; record the corrective commit and successful rerun separately.
+- Do not close issues until acceptance criteria are met and the consolidated PR is merged. Do not mark PR #29 ready or merge while release gates remain open.
+- Re-run only what changed or what a required exact-head gate demands. Avoid repeating expensive tests without a reason, but never skip required final validation.
+- Hosting/deployment, production server configuration/secrets and native Android/desktop builds remain out of scope.
+
+### 10.6 Current handoff checkpoint — 2026-12-13
+
+- Program branch: `feat/mungil-engine-2-universal-game-intelligence`; integration target: `main`; consolidated PR: #29 (draft).
+- Tracking issues: #20–#28, all still open; no acceptance criteria are declared complete solely by this process update.
+- Last inspected code head before adding this protocol: `602a609d8e669cfcfd3ee59a1405cd2dbbbeafff`.
+- At the last CI inspection: Secret scanning passed; Prompt Studio static checks passed; Validate QEngine Web, QEngine Agent API Container and QEngine Web E2E were still in progress. Their final results must be rechecked against the new documentation commit.
+- Immediate next action: inspect latest branch HEAD and exact-head workflow conclusions, update this log/audit/PR with final results, then resume the highest-priority unmet acceptance criterion from issue #20 onward. Continue from existing code and evidence; do not restart completed phases.
