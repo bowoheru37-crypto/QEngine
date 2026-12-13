@@ -853,48 +853,52 @@ app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async 
 });
 
 app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
-  const body = req.body as Record<string, unknown>;
-  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-  const targetPlatform =
-    typeof body.targetPlatform === 'string'
-      ? body.targetPlatform.trim().slice(0, 80)
-      : 'Browser (desktop + mobile web)';
-  const visualStyle =
-    typeof body.visualStyle === 'string'
-      ? body.visualStyle.trim().slice(0, 120)
-      : 'Crisp Geometric Arcade';
-  const includeGodot = body.includeGodot === true;
-  const useSearchGrounding = body.useSearchGrounding === true;
-  const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
-
-  if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
-    res.status(400).json({ error: `Prompt game harus diisi (3 hingga ${MAX_GENERATION_PROMPT_CHARS} karakter).` });
-    return;
-  }
-  if (referenceUrl && !(await isValidPublicHttpUrl(referenceUrl))) {
-    res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
-    return;
-  }
-
   const requestAbort = bindResponseAbort(res);
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache, no-transform');
-  res.setHeader('Connection', 'keep-alive');
-  res.flushHeaders();
-
-  const sendEvent = (event: string, data: unknown) => {
-    if (!requestAbort.signal.aborted && !res.writableEnded && !res.destroyed) {
-      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-    }
-  };
-
-  const heartbeat = setInterval(() => {
-    if (!requestAbort.signal.aborted && !res.writableEnded && !res.destroyed) {
-      res.write(': ping\n\n');
-    }
-  }, 3000);
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
 
   try {
+    const body = req.body as Record<string, unknown>;
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    const targetPlatform =
+      typeof body.targetPlatform === 'string'
+        ? body.targetPlatform.trim().slice(0, 80)
+        : 'Browser (desktop + mobile web)';
+    const visualStyle =
+      typeof body.visualStyle === 'string'
+        ? body.visualStyle.trim().slice(0, 120)
+        : 'Crisp Geometric Arcade';
+    const includeGodot = body.includeGodot === true;
+    const useSearchGrounding = body.useSearchGrounding === true;
+    const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
+
+    if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
+      res.status(400).json({ error: `Prompt game harus diisi (3 hingga ${MAX_GENERATION_PROMPT_CHARS} karakter).` });
+      return;
+    }
+    if (requestAbort.signal.aborted) return;
+    if (referenceUrl && !(await withAbortSignal(isValidPublicHttpUrl(referenceUrl), requestAbort.signal))) {
+      res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
+      return;
+    }
+    throwIfAborted(requestAbort.signal);
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+
+    const sendEvent = (event: string, data: unknown) => {
+      if (!requestAbort.signal.aborted && !res.writableEnded && !res.destroyed) {
+        res.write(`event: ${event}\\ndata: ${JSON.stringify(data)}\\n\\n`);
+      }
+    };
+
+    heartbeat = setInterval(() => {
+      if (!requestAbort.signal.aborted && !res.writableEnded && !res.destroyed) {
+        res.write(': ping\\n\\n');
+      }
+    }, 3000);
+
     const result = await runGameGenerationPipeline(
       {
         prompt,
@@ -911,14 +915,18 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
   } catch (err) {
     if (!requestAbort.signal.aborted && !res.destroyed && !res.writableEnded) {
       const mapped = mapGeminiError(err);
-      sendEvent('error', { status: mapped.status, error: mapped.message });
+      if (res.headersSent) {
+        res.write(`event: error\\ndata: ${JSON.stringify({ status: mapped.status, error: mapped.message })}\\n\\n`);
+      } else {
+        res.status(mapped.status).json({ error: mapped.message });
+      }
     }
   } finally {
-    clearInterval(heartbeat);
-    if (!res.writableEnded && !res.destroyed) res.end();
+    if (heartbeat) clearInterval(heartbeat);
+    if (!res.writableEnded && !res.destroyed && res.headersSent) res.end();
     requestAbort.dispose();
   }
-});
+});;
 
 app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (req, res) => {
   try {
