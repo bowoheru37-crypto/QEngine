@@ -1,4 +1,5 @@
 import express from 'express';
+import { timingSafeEqual } from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import vm from 'node:vm';
@@ -252,6 +253,22 @@ function rateLimit(scope: string, limit: number, windowMs: number) {
     next();
   };
 }
+function requireAgentAuth(req: Request, res: Response, next: NextFunction): void {
+  const expected = process.env.QENGINE_AGENT_API_KEY || '';
+  if (expected.length < 32) {
+    res.status(503).json({ error: 'AGENT_API_NOT_CONFIGURED', message: 'QEngine ChatGPT Actions API belum dikonfigurasi pada server.' });
+    return;
+  }
+  const supplied = req.header('authorization')?.match(/^Bearer\\s+(.+)$/i)?.[1] || '';
+  const expectedBytes = Buffer.from(expected, 'utf8');
+  const suppliedBytes = Buffer.from(supplied, 'utf8');
+  if (suppliedBytes.length !== expectedBytes.length || !timingSafeEqual(suppliedBytes, expectedBytes)) {
+    res.status(401).json({ error: 'UNAUTHORIZED', message: 'Bearer token QEngine tidak valid.' });
+    return;
+  }
+  next();
+}
+
 function mapGeminiError(err: unknown): { status: number; message: string } {
   const msg = err instanceof Error ? err.message : String(err);
   if (msg === 'OPENAI_API_KEY_MISSING' || msg === 'AI_PROVIDER_NOT_CONFIGURED') {
@@ -849,6 +866,66 @@ app.post('/api/godot/modules', rateLimit('godot-modules', 30, 10 * 60 * 1000), (
     return;
   }
   res.json({ files });
+});
+
+app.get('/api/agent/health', requireAgentAuth, (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'QEngine ChatGPT Actions bridge',
+    providers: getGenerationProviderStatus(),
+    browserGameGeneration: true,
+    refinement: true,
+  });
+});
+
+app.post('/api/agent/generate', requireAgentAuth, rateLimit('agent-generate', 4, 10 * 60 * 1000), async (req, res) => {
+  const requestAbort = bindResponseAbort(res);
+  try {
+    const body = req.body as Record<string, unknown>;
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    const targetPlatform = typeof body.targetPlatform === 'string'
+      ? body.targetPlatform.trim().slice(0, 80)
+      : 'Android mobile browser + desktop browser';
+    const visualStyle = typeof body.visualStyle === 'string'
+      ? body.visualStyle.trim().slice(0, 120)
+      : 'Responsive, readable, mobile-first game art direction';
+    if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
+      res.status(400).json({ error: 'Prompt game harus antara 3 hingga 12000 karakter.' });
+      return;
+    }
+    const result = await runGameGenerationPipeline({
+      prompt,
+      targetPlatform,
+      includeGodot: false,
+      visualStyle,
+      useSearchGrounding: false,
+      referenceUrl: '',
+    }, undefined, requestAbort.signal);
+    if (requestAbort.signal.aborted || res.destroyed) return;
+    res.json({
+      ok: true,
+      game: {
+        title: result.game.title,
+        dimension: result.game.dimension,
+        genre: result.game.genre,
+        summary: result.game.summary,
+        controls: result.game.controls,
+        htmlGame: result.game.htmlGame,
+      },
+      delivery: {
+        format: 'self-contained-html5',
+        playableOn: ['Android Chrome', 'iOS Safari (compatibility dependent)', 'Desktop browsers'],
+        note: 'Save htmlGame as index.html and open it in a modern browser, or import it into the QEngine game workspace.',
+      },
+    });
+  } catch (err) {
+    if (!requestAbort.signal.aborted && !res.destroyed && !res.writableEnded) {
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  } finally {
+    requestAbort.dispose();
+  }
 });
 
 app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
