@@ -106,3 +106,24 @@ this is not a probability that the inferred game intent is correct.
 Exact code head `d3a95f074fb685b0a7fc37b67ee283c7218c2435` passed **145/145 deterministic tests**
 and all five CI checks, including Chromium desktop/mobile E2E, PWA, Godot headless validation,
 Lighthouse and Web Vitals. Live Gemini smoke and calibrated semantic confidence remain open.
+
+
+## Exact-head validation — 2026-12-13
+
+**Validated source head:** `fa6114ee16c86a49d737ce2a2e1476f03b8664ed` (branch feat/mungil-engine-2-universal-game-intelligence, PR #29).
+
+| Check | Run | Result |
+|---|---:|---|
+| Secret scanning | 49101389512 | Pass |
+| Prompt Studio static checks | 49101389534 | Pass |
+| Root React production build, typecheck, PWA and Docker smoke | 49101389534 | Pass |
+| Headless Agent API container and authenticated health | 49101389509 | Pass |
+| Chromium desktop/mobile E2E, PWA, game/offline, Godot headless and Lighthouse | 49101389526 | Pass |
+
+The deterministic planning/intelligence test command reported **148 passed, 0 failed**. Lighthouse measured Performance 92, Accessibility 100, Best Practices 100 and SEO 100; Web Vitals were LCP 2,718 ms, CLS 0.004 and TBT 0 ms. The Lighthouse artifact is available from run 49101389526 as artifact ID 16670634260.
+
+The latest P2 source-evidence validation rejects tampered spans, mismatched matched text/token boundaries and altered lexical-confidence metadata. The Gemini adapter output dimensionality is bounded to its documented range. These changes were validated with deterministic injected/mock provider tests only; no live Gemini request or owner credential was used.
+
+**Disposition remains partial.** P0 rights clearance is still unverified. P2 live provider smoke and calibrated semantic quality remain outstanding. P3 near-duplicate rejection, candidate lineage and empirical fidelity/diversity evaluation remain outstanding. P4 actual provider asset generation/runtime integration remains outstanding. P5–P7 require runtime implementation and evidence beyond static contracts. P8 still needs owner-authorized live-provider/game-quality and fuller project artifact handoff. No hosting/deployment or native Android/desktop deliverable is in scope. PR #29 stays draft; issues #20–#28 stay open.
+
+Non-blocking CI warnings observed: Docker BuildKit flagged Firebase client configuration ARG/ENV names as possible sensitive-data patterns; GitHub Actions emitted Node.js 20 and transitive punycode deprecation warnings. These did not fail checks and should be reviewed separately without misclassifying public Firebase client configuration as a server secret.

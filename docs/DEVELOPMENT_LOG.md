@@ -889,3 +889,16 @@ Apply these standards pragmatically:
 - Exact code head `d3a95f074fb685b0a7fc37b67ee283c7218c2435` passed **145/145** deterministic tests and all five CI check-runs: Validate QEngine Web (`49100752762`), QEngine Web E2E (`49100752795`), QEngine Agent API Container (`49100752790`), Secret scanning (`49100752781`), including Prompt Studio static checks.
 - E2E covered secured mock-provider planning/generation, Chromium Start/Collect gameplay, PWA/mobile/offline behavior, Godot headless validation, Lighthouse and Web Vitals.
 - No live Gemini credentials were used; real provider smoke remains owner-configured. PR #29 remains draft, unmerged and on the single working branch.
+
+
+### 2026-12-13 — P2 semantic evidence integrity and exact-head validation
+
+- Hardened semantic source-evidence validation against tampered source spans, incorrect token boundaries and altered confidence metadata. Added regression tests for span offsets, matched text, token boundaries and evidence-confidence scope.
+- Corrected Gemini embedding output-dimension bounds to match the documented provider adapter range; the SDK remains injectable for deterministic tests. No live Gemini credential or provider request was used.
+- Exact source head: `fa6114ee16c86a49d737ce2a2e1476f03b8664ed`.
+- Deterministic planning/intelligence suite: **148 passed, 0 failed** (bun run test:planning-adapter).
+- Exact-head CI: Validate QEngine Web `49101389534` passed (Prompt Studio static checks; root React production build, typecheck, PWA/security/script checks, deterministic planning tests and Docker build/health); QEngine Agent API Container `49101389509` passed (headless production container, public health and authenticated agent health); QEngine Web E2E `49101389526` passed (legacy PWA, mobile/game/offline Chromium workflows, Godot 4 headless validation, Lighthouse and Web Vitals thresholds); Secret scanning `49101389512` passed. All five commit check-runs completed successfully.
+- Lighthouse report: Performance 92, Accessibility 100, Best Practices 100, SEO 100; LCP 2,718 ms, CLS 0.004, TBT 0 ms. Artifact: qengine-lighthouse-report (ID `16670634260`, 14-day retention).
+- Non-blocking CI observations: Docker BuildKit reports Firebase client configuration ARG/ENV names as potential sensitive-data patterns; inspect only if those values are ever treated as secrets (client Firebase configuration is not a substitute for server credentials). GitHub Actions also reports Node.js 20 action deprecation and a transitive punycode deprecation. No test or build failed from these warnings.
+- PR #29 remains draft and unmerged; issues #20–#28 remain open. No rights clearance, live-provider request, full physics/AI/world runtime, assistive-technology audit or production deployment is claimed.
+- Next: continue P0 repository rights/capability evidence, then P3 candidate lineage/near-duplicate rejection and runtime evidence gates; preserve the single branch and single PR.
