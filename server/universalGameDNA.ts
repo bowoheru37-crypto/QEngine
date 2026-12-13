@@ -361,7 +361,7 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
           if (cue.intensity !== undefined && (!isFiniteNumber(cue.intensity) || cue.intensity < 0 || cue.intensity > 1)) {
             add(`${cuePath}.intensity`, 'number.range', 'Cue intensity must be between 0 and 1.');
           }
-          if (cue.durationMs !== undefined && (!Number.isInteger(cue.durationMs) || cue.durationMs < 0 || cue.durationMs > 60_000)) {
+          if (cue.durationMs !== undefined && (!isFiniteNumber(cue.durationMs) || !Number.isInteger(cue.durationMs) || cue.durationMs < 0 || cue.durationMs > 60_000)) {
             add(`${cuePath}.durationMs`, 'number.range', 'Cue duration must be an integer between 0 and 60000 milliseconds.');
           }
         });
