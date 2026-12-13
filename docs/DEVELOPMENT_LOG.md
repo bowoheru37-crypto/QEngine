@@ -661,3 +661,6 @@ Apply these standards pragmatically:
 - Updated the Mungil 2.0 roadmap to accurately record P2's analyzer/embedding injection boundary and P3's implemented foundation. A production embedding provider, embedding-space interpolation, evolutionary candidate lineage and empirical gameplay/human evaluation remain open.
 - CI baseline note: an earlier PR-head build failure was traced to missing imports for the DNA validator in `server/semanticUnderstanding.ts`; the import correction was committed on the same program branch. The subsequent exact-head validation must finish before this work is treated as accepted.
 - Scope unchanged: no hosting/deployment, production secrets/server setup, native Android/desktop builds or APK/AAB work.
+
+
+- P3 follow-up: interpolation now also blends embeddings only when provider, model, model version and dimensions match. Declared normalized vectors are renormalized after interpolation; zero-magnitude results and incompatible embedding spaces fail explicitly. Regression tests cover compatible normalized vectors and cross-provider rejection. Cross-provider projection/alignment is intentionally not fabricated.
