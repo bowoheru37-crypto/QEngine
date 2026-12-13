@@ -45,6 +45,8 @@ const ID = /^[a-zA-Z0-9_-]{1,128}$/;
 const NAME_LIMIT = 160;
 const MAX_NODES = 20_000;
 const MAX_ASSETS = 10_000;
+// Bound aggregate tile allocations across every layer, not just each layer independently.
+export const MAX_MAP_TOTAL_TILE_CELLS = 4_000_000;
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -136,6 +138,7 @@ export function validateMapDocument(value: unknown): QEngineMapDocumentV1 {
   }
   if (!Array.isArray(value.layers) || value.layers.length > 256) throw new Error('MAP_LAYERS_INVALID');
   const ids = new Set<string>();
+  let totalTileCells = 0;
   const layers = value.layers.map((candidate) => {
     if (!record(candidate)) throw new Error('MAP_LAYER_INVALID');
     assertId(candidate.id, 'MAP_LAYER_ID_INVALID');
@@ -148,6 +151,10 @@ export function validateMapDocument(value: unknown): QEngineMapDocumentV1 {
     if (!Array.isArray(candidate.tiles) || candidate.tiles.length !== (value.width as number) * (value.height as number)
       || candidate.tiles.some((tile) => !Number.isSafeInteger(tile) || tile < -1 || tile > 0x7fffffff)) {
       throw new Error('MAP_TILES_INVALID');
+    }
+    totalTileCells += candidate.tiles.length;
+    if (!Number.isSafeInteger(totalTileCells) || totalTileCells > MAX_MAP_TOTAL_TILE_CELLS) {
+      throw new Error('MAP_TOTAL_TILE_LIMIT');
     }
     return { id: candidate.id, name: candidate.name, visible: candidate.visible, opacity: candidate.opacity, tiles: [...candidate.tiles] };
   });
