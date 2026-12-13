@@ -278,7 +278,7 @@ export async function validateImportedAsset(
   }
 }
 
-export function createAssetManifest(projectId: string): QEngineAssetManifestV1 {
+export function createAssetManifest(projectId: string, legacyEntries: string[] = []): QEngineAssetManifestV1 {
   const safeProjectId = projectId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
   if (!safeProjectId) throw new Error('PROJECT_ID_INVALID');
   return {
@@ -287,5 +287,6 @@ export function createAssetManifest(projectId: string): QEngineAssetManifestV1 {
     updatedAt: new Date().toISOString(),
     assets: [],
     references: [],
+    legacyEntries: legacyEntries.slice(0, 200).map((entry) => entry.slice(0, 240)),
   };
 }
