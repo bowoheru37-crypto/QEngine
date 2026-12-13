@@ -113,3 +113,17 @@ A standalone, versioned adapter contract is defined in [MUNGIL_ENGINE_ADAPTER_CO
 - GitHub Actions workflows completed successfully: **Validate QEngine Web**, **Secret scanning**, and **QEngine Web E2E**.
 - This is evidence that the current documentation-only PR head passed those repository workflows. It is not runtime adapter verification, and no adapter source code has been added.
 - The MungilEngine repository and QEngine repository are both owned by the same GitHub account and the connected account has repository admin permissions. This is useful ownership/access context, but it does not itself establish copyright provenance or a license for every source file, third-party contribution, dependency, or asset. The upstream license/rights gate therefore remains explicit until the applicable rights are confirmed.
+ 
+
+## Stage 3 — first bounded runtime slice (13 December 2026)
+
+**Implemented in QEngine-owned code; opt-in and not yet CI-verified.**
+
+- Added `server/mungilPlanningAdapter.ts`, a deterministic, offline, bounded browser-game planning helper. It normalizes Unicode/whitespace, detects a deliberately small set of genre/mechanic signals, reports conflicting dimensions and online/offline constraints, and produces a SHA-256 prompt fingerprint.
+- The implementation is independently authored in QEngine. No Mungil source files, assets, binaries, dependencies, lockfiles, or Studio UI were copied or vendored. Upstream source was used only as architectural reference during the capability review.
+- Wired the helper into the existing server generation prompt only when `QENGINE_MUNGIL_PLANNING_ENABLED=true` and the request is browser-only. The default is disabled; Godot generation is unaffected.
+- The user's original prompt, target platform, and QEngine generation/output validation remain authoritative. Hints are advisory, bounded to 2,400 characters, and explicitly state that planning is not task execution, asset generation, or playable output.
+- Added focused Node test coverage in `server/mungilPlanningAdapter.test.ts`, a `test:planning-adapter` package script, and a CI step in `.github/workflows/validate-qengine.yml`.
+- No React component, CSS, navigation, route response schema, dependency version, or lockfile was changed.
+
+**Still pending:** run the new exact-head CI workflow; inspect test results; add integration tests for adapter-on/off/failure and prompt/target preservation; verify the existing browser generation E2E and desktop/mobile visual regression; review timeout/cancellation behavior; and only then consider enabling the feature flag in any environment. This is a partial Stage 3 implementation, not completion or production readiness.
