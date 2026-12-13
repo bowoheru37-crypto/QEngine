@@ -108,8 +108,8 @@ jobs:
         run: bun run build
       - name: Lint security rules and validate repository scripts
         run: bun run lint
-      - name: Test deterministic planning adapter
-        run: bun run test:planning-adapter
+      - name: Test planning adapter and safe asset import contracts
+        run: bun run test:planning-adapter && bun run test:asset-pipeline
       - name: Smoke-test platform PORT in production mode
         run: |
           set -euo pipefail
