@@ -97,3 +97,31 @@ test('rejects incompatible concepts and out-of-bounds controls', () => {
   assert.throws(() => varyUniversalGameDNA(base, { seed: -1 }), /VARIATION_SEED_OUT_OF_BOUNDS/);
   assert.throws(() => varyUniversalGameDNA(base, { seed: 1, strength: 2 }), /VARIATION_STRENGTH_OUT_OF_BOUNDS/);
 });
+
+test('interpolation preserves base array order so indexed Concept Locks stay attached', () => {
+  const base = fixture();
+  base.experience.axes = [
+    { id: 'locked-axis', value: 0.25 },
+    { id: 'tension', value: -0.5, min: -1, max: 1 },
+  ];
+  base.experience.genres = [
+    { id: 'platformer', weight: 1 },
+    { id: 'puzzle', weight: 0.2 },
+  ];
+  base.identity.locks.push({
+    id: 'locked-axis-value', path: 'experience.axes[0].value', value: 0.25, strength: 'hard',
+  });
+  const target = fixture();
+  target.experience.axes = [
+    { id: 'tension', value: 0.5, min: -1, max: 1 },
+    { id: 'locked-axis', value: -0.8 },
+  ];
+  target.experience.genres = [
+    { id: 'puzzle', weight: 0.9 },
+    { id: 'platformer', weight: 0.1 },
+  ];
+  const result = interpolateUniversalGameDNA(base, target, 0.75);
+  assert.equal(result.experience.axes[0]?.id, 'locked-axis');
+  assert.equal(result.experience.axes[0]?.value, 0.25);
+  assert.deepEqual(result.experience.genres.map((tag) => tag.id), ['platformer', 'puzzle']);
+});
