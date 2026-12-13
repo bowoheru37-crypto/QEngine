@@ -18,7 +18,7 @@ function openDatabase(): Promise<IDBDatabase> {
   if (typeof indexedDB === 'undefined') return Promise.reject(new Error('ASSET_STORAGE_UNAVAILABLE'));
   if (databasePromise) return databasePromise;
 
-  databasePromise = new Promise((resolve, reject) => {
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
     request.onupgradeneeded = () => {
       const database = request.result;
@@ -40,7 +40,8 @@ function openDatabase(): Promise<IDBDatabase> {
     databasePromise = null;
     throw error;
   });
-  return databasePromise;
+  databasePromise = opening;
+  return opening;
 }
 
 function requestValue<T>(request: IDBRequest<T>): Promise<T> {
