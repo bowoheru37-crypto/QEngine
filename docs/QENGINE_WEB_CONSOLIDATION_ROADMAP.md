@@ -327,3 +327,17 @@ The full change and exact evidence are in `docs/WEB_EXECUTION_LEDGER.md` section
 - This does not add full FBX parsing, geometry rendering, conversion or a general project asset library.
 - Issue #36 remains open. Next dependency-ordered work remains IndexedDB project storage with real transaction/quota/concurrency tests, followed by secure ZIP and parser-grade SVG, then lazy media/model preview and complete asset journeys.
 - This documentation sync creates a new tip requiring fresh exact-head CI.
+
+
+### Latest verified Web storage batch — 2026-12-14
+
+See `docs/WEB_EXECUTION_LEDGER.md` section 18 for exact paths, tests, failures corrected and evidence. Application/test SHA: `693bb0d30d7dfcd4fd16cb3b47f12fa040cc85e5`.
+
+- Project-scoped IndexedDB store uses compound project/asset key, atomic metadata and Blob persistence, canonical manifest validation, actual SHA-256 verification, transaction-bound project count/byte ceilings, quota error mapping and AbortSignal cancellation.
+- Browser tests cover namespace separation, integrity/limits, delete/clear, 201 concurrent writes across two tabs versus a 200-asset cap, and abort behavior including the listener-registration race.
+- Legacy PWA runner was isolated from the dedicated asset-store harness after the first combined run exposed overlap. Final exact-head CI passed.
+- All four workflows passed: Validate `49180189187`, Web E2E `49180189104`, API Container `49180189107`, Secret Scanning `49180189112`.
+- Three Lighthouse lab audits passed thresholds with median Performance 99, Accessibility/Best Practices/SEO 100; LCP 1,678 ms, CLS 0.0032, TBT 0 ms and unused JavaScript reduction 79.45%.
+- Status: storage foundation TESTED only. The actual storage quota-exhaustion recovery, UI wiring, secure archive handling, parser-grade SVG sanitization, real media/model preview/dependency resolution and complete asset journeys remain open.
+- Next: integrate store into a project-aware Asset Workspace while preserving generator attachments; prove quota exhaustion/recovery and full upload/preview/download/delete journeys before secure ZIP and format previews.
+- This documentation sync creates a new tip and requires fresh exact-head CI.
