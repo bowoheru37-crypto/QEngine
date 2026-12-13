@@ -21,7 +21,7 @@ QEngine remains the product and execution owner. Mungil capabilities are integra
 | Phase | Current status | Evidence / remaining gate |
 |---|---|---|
 | P0 — Baseline and rights | **Partial** | Root web/API architecture, existing heuristic analyzer, adapter boundaries and CI commands audited. Upstream MungilEngine root license/permission remains unverified; no upstream code/assets imported. |
-| P1 — Canonical Game DNA | **Foundation implemented** | `server/universalGameDNA.ts` and focused tests define a versioned compositional contract and structural/graph/provenance validation. Migration policy, legacy compatibility fixtures and wider consumer integration remain. |
+| P1 — Canonical Game DNA | **Foundation implemented** | `server/universalGameDNA.ts`, structural/graph/provenance validation, and a tested migration bridge from the existing QEngine `ConceptAnalysis` v1.0 contract. Wider consumer integration and additional compatibility fixtures remain. |
 | P2 — Semantic understanding | Not started | Analyzer/provider-neutral embedding contract and provider adapter tests remain. Existing lexicon analyzer stays labeled heuristic. |
 | P3 — Latent variation | Not started | Seeded interpolation, controlled perturbation, fidelity and diversity evaluation remain. |
 | P4 — Design intelligence | Not started | Genre/mood/camera/art/audio-visual composition and fixtures remain. |
