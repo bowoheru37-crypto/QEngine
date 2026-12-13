@@ -9,7 +9,6 @@ function toJsonSchema(source: Record<string, unknown>): JsonSchema {
     const properties = Object.fromEntries(
       Object.entries(rawProperties).map(([key, value]) => [key, toJsonSchema(value)])
     );
-    const required = Array.isArray(source.required) ? source.required.filter((item): item is string => typeof item === 'string') : [];
     return {
       type: 'object',
       properties,
