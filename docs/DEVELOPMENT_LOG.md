@@ -440,3 +440,11 @@ Apply these standards pragmatically:
 - Production Gemini URL-context now rejects all reference URLs unless the exact normalized hostname is present in REFERENCE_URL_ALLOWED_HOSTS. IP-literal hosts are rejected, and public DNS resolution must still return only globally routable addresses. This reduces exposure but does not pin Gemini provider-side DNS; keep the allowlist short/trusted or disable URL-context until a controlled fetch proxy is available.
 - Added a CI integration test that starts two independent QEngine server processes against a mocked Redis REST endpoint, alternates 8 allowed generation requests between instances, then verifies the ninth request is rejected with HTTP 429. Added production unapproved-host rejection to root E2E.
 - Production is still not deployable until the owner provisions real Upstash credentials, a trusted reference hostname allowlist, Firebase/Gemini configuration and an Express-capable host. No live production credentials were added to the repository.
+
+### 2026-12-13 — Firebase Firestore rules validation
+
+- Audited firestore.rules and found isValidModuleList only validated the first list element. Replaced it with per-index validation for all 16 permitted entries; every module must be a bounded engine/godot path, contain only allowed path characters, and reject consecutive-dot traversal.
+- Added maxItems=16 and the engine path prefix to the Firebase data blueprint schema.
+- Added firebase.json Firestore emulator configuration and tests/firestore.rules.spec.js using @firebase/rules-unit-testing. Coverage includes default-deny, verified/unverified users, owner-only private game writes, public reads, score ownership, and malicious/non-string/wrong-root module entries.
+- Added a dedicated GitHub Actions workflow with Java 21 and Firebase Emulator Suite. The test uses a demo project and no production credentials.
+- Production Firebase key rotation/restriction, authorized domains, live auth verification and any enabled Storage rules still require owner-side project access.
