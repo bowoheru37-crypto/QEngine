@@ -157,3 +157,18 @@ test('rejects interpolation across incompatible embedding spaces', () => {
   };
   assert.throws(() => interpolateUniversalGameDNA(base, target, 0.5), /SEMANTIC_EMBEDDING_SPACE_MISMATCH/);
 });
+
+test('interpolation endpoints preserve the base shape and do not add target-only axes at zero', () => {
+  const base = fixture();
+  base.experience.axes = [{ id: 'base-axis', value: 0.4 }, { id: 'locked-axis', value: -0.2 }];
+  base.identity.locks.push({
+    id: 'second-axis-lock', path: 'experience.axes[1].value', value: -0.2, strength: 'hard',
+  });
+  const target = fixture();
+  target.experience.axes = [{ id: 'target-axis', value: 0.8 }, { id: 'locked-axis', value: 0.6 }];
+  const start = interpolateUniversalGameDNA(base, target, 0);
+  const finish = interpolateUniversalGameDNA(base, target, 1);
+  assert.deepEqual(start.experience.axes.map((axis) => axis.id), ['base-axis', 'locked-axis']);
+  assert.equal(finish.experience.axes[1]?.id, 'locked-axis');
+  assert.equal(finish.experience.axes[1]?.value, -0.2);
+});
