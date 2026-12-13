@@ -75,3 +75,10 @@ Use one long-lived branch per work category. Do not create temporary branches fo
 - PR #43 post-merge validation completed successfully (Validate QEngine Web run `49161109001`, Secret scanning run `49161109003`). This validates that documentation merge baseline, not the integration branch or production release.
 - Do not replace current mainline App/Auth/Asset Studio/generator attachment code with older integration snapshots. Preserve the two distinct asset subsystems. Reconcile the asset-specific modules through a fresh branch based on current main and narrowly adapt App/StudioDrawer integration.
 - Issue #36 stays open until all acceptance criteria, including 3D rendering/dependency handling, archive cancellation and adversarial security coverage, browser journeys and exact-head CI, are evidenced.
+
+### Post-audit documentation release — 2026-12-14
+
+- PR #44 (current web-first audit, integration status and issue #36 acceptance gaps) was squash-merged to `main`: `66c77674dd2a6bd46e0671e46705d3484f97015a`.
+- Current main baseline is now `66c77674dd2a6bd46e0671e46705d3484f97015a`; this is a documentation-only merge after the previously recorded PR #43 baseline.
+- No push-triggered workflows were returned for this documentation-only merge; no application test or deployment is claimed from this commit.
+- PR #37 remains open/draft at `0f0294262f9e53d4ac19a4d4c8491afcf1018851`; compare now reports 86 ahead / 6 behind, 24 changed paths, merge base `2e911f7402cf060fef4313582c91eee4264b97ec`, and `mergeable=false`. Keep it out of main until a fresh-main selective integration and exact-head acceptance are complete.
