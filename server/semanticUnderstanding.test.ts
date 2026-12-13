@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  analyzeSemanticPrompt,
+  DeterministicConceptAnalyzer,
+  SEMANTIC_ANALYSIS_SCHEMA,
+  validateSemanticAnalysisResult,
+  type EmbeddingProviderAdapter,
+} from './semanticUnderstanding.ts';
+
+const prompt = 'Buat game platformer 2D dengan dash dan eksplorasi.';
+
+function embeddingProvider(overrides: Record<string, unknown> = {}): EmbeddingProviderAdapter {
+  return {
+    providerId: 'test-embeddings',
+    async embed(input) {
+      return {
+        provider: 'test-embeddings',
+        model: 'fixture-model',
+        dimensions: 3,
+        vector: [0.1, 0.2, 0.3],
+        normalized: false,
+        sourceChecksum: input.sourceChecksum,
+        ...overrides,
+      };
+    },
+  };
+}
+
+test('offline semantic analysis is deterministic and explicitly heuristic', async () => {
+  const first = await analyzeSemanticPrompt(prompt);
+  const second = await analyzeSemanticPrompt(prompt);
+  assert.deepEqual(first, second);
+  assert.equal(first.schemaVersion, SEMANTIC_ANALYSIS_SCHEMA);
+  assert.equal(first.semanticMode, 'heuristic');
+  assert.equal(first.embeddingStatus, 'not-configured');
+  assert.equal(first.analyzer.mode, 'heuristic');
+  assert.equal(first.embedding, undefined);
+  assert.equal(validateSemanticAnalysisResult(first), true);
+});
+
+test('optional embedding adapter receives normalized text and returns hybrid provenance', async () => {
+  let received = '';
+  const provider: EmbeddingProviderAdapter = {
+    providerId: 'test-embeddings',
+    async embed(input) {
+      received = input.text;
+      return {
+        provider: this.providerId, model: 'fixture-model', dimensions: 2,
+        vector: [0.25, 0.75], normalized: true, sourceChecksum: input.sourceChecksum,
+      };
+    },
+  };
+  const result = await analyzeSemanticPrompt('  ｐｌａｔｆｏｒｍｅｒ   ２Ｄ dash  ', { embeddingProvider: provider });
+  assert.equal(received, 'platformer 2D dash');
+  assert.equal(result.semanticMode, 'hybrid');
+  assert.equal(result.embeddingStatus, 'available');
+  assert.equal(result.embedding?.dimensions, 2);
+  assert.equal(result.analyzer.mode, 'heuristic');
+  assert.equal(validateSemanticAnalysisResult(result), true);
+});
+
+test('invalid optional embeddings fall back to heuristic analysis with a warning', async () => {
+  const result = await analyzeSemanticPrompt(prompt, {
+    embeddingProvider: embeddingProvider({ dimensions: 4, vector: [1, 2, Number.NaN] }),
+  });
+  assert.equal(result.embeddingStatus, 'failed');
+  assert.equal(result.semanticMode, 'heuristic');
+  assert.equal(result.embedding, undefined);
+  assert.ok(result.warnings.some((warning) => warning.includes('heuristic analysis was retained')));
+  assert.equal(validateSemanticAnalysisResult(result), true);
+});
+
+test('required embeddings fail closed when unavailable or invalid', async () => {
+  await assert.rejects(
+    analyzeSemanticPrompt(prompt, { embeddingPolicy: 'required' }),
+    /SEMANTIC_EMBEDDING_REQUIRED/
+  );
+  await assert.rejects(
+    analyzeSemanticPrompt(prompt, { embeddingProvider: embeddingProvider({ sourceChecksum: 'wrong' }), embeddingPolicy: 'required' }),
+    /SEMANTIC_EMBEDDING_FAILED/
+  );
+});
+
+test('embedding metadata must match provider, checksum and vector dimensions', async () => {
+  const result = await analyzeSemanticPrompt(prompt, {
+    embeddingProvider: embeddingProvider({ provider: 'other-provider', sourceChecksum: 'wrong', vector: [0.1] }),
+  });
+  assert.equal(result.embeddingStatus, 'failed');
+  assert.equal(validateSemanticAnalysisResult(result), true);
+});
+
+test('custom learned analyzers retain their explicit provenance without claiming embeddings', async () => {
+  const base = new DeterministicConceptAnalyzer();
+  const analyzer = {
+    analyzerId: 'server-llm-analyzer',
+    analyzerVersion: '2026-12',
+    mode: 'learned' as const,
+    analyze: (input: string) => base.analyze(input),
+  };
+  const result = await analyzeSemanticPrompt(prompt, { analyzer });
+  assert.equal(result.semanticMode, 'learned');
+  assert.equal(result.embeddingStatus, 'not-configured');
+  assert.equal(result.analyzer.id, 'server-llm-analyzer');
+  assert.equal(validateSemanticAnalysisResult(result), true);
+});
+
+test('prompt bounds and cancellation are enforced before provider work', async () => {
+  await assert.rejects(analyzeSemanticPrompt('x'), /PROMPT_OUT_OF_BOUNDS/);
+  await assert.rejects(analyzeSemanticPrompt('x'.repeat(12_001)), /PROMPT_OUT_OF_BOUNDS/);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(analyzeSemanticPrompt(prompt, { signal: controller.signal }), /SEMANTIC_ANALYSIS_ABORTED/);
+});
+
+test('semantic result validator rejects inconsistent embedding status', async () => {
+  const result = await analyzeSemanticPrompt(prompt);
+  assert.equal(validateSemanticAnalysisResult({ ...result, semanticMode: 'hybrid' }), false);
+  assert.equal(validateSemanticAnalysisResult({ ...result, sourceChecksum: 'not-a-checksum' }), false);
+});
