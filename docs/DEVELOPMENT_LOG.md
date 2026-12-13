@@ -671,3 +671,7 @@ Apply these standards pragmatically:
 - Verification: source and test changes are committed, but no exact-head workflow result has yet been observed for this Mungil branch head. Do not mark CI acceptance complete until the new pull-request workflows finish successfully.
 - Scope remains experimental v0.1. Variables/scopes/functions/modules, typed IR, optimizer, debugger, capability-based WASM runtime with fuel/memory/cancellation limits, game/physics/render APIs and format-specific asset adapters remain open acceptance work. No arbitrary imported WASM execution is enabled.
 - Next: confirm CI runs on PR #38 against integration, inspect every job and fix failures without weakening checks; then continue typed IR and capability-limited WASM runtime design.
+
+
+- CI follow-up: added `dev/mungil-language` to push triggers for `validate-qengine.yml`, `e2e-qengine-web.yml`, and `secret-scan.yml` so category-branch commits are eligible for exact-head checks. Commits: `be5b20a3a9d7d8f0d246bc0744242f7f75441d29`, `d518410e0a86f40291338337a63fc1482ce85fa3`, `5c3188b74b567d294f0912aa634b37d78bff81b1`.
+- Workflow definitions are active, but GitHub's workflow-run and check-run APIs returned no records for the current head `5c3188b74b567d294f0912aa634b37d78bff81b1` at the checkpoint. No local execution was performed. This remains an explicit CI blocker; do not infer success from active workflow configuration.
