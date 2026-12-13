@@ -283,3 +283,10 @@ The mature web project is the reference architecture: reuse its auth, APIs, proj
 - Current main baseline is now `66c77674dd2a6bd46e0671e46705d3484f97015a`; this is a documentation-only merge after the previously recorded PR #43 baseline.
 - No push-triggered workflows were returned for this documentation-only merge; no application test or deployment is claimed from this commit.
 - PR #37 remains open/draft at `0f0294262f9e53d4ac19a4d4c8491afcf1018851`; compare now reports 86 ahead / 6 behind, 24 changed paths, merge base `2e911f7402cf060fef4313582c91eee4264b97ec`, and `mergeable=false`. Keep it out of main until a fresh-main selective integration and exact-head acceptance are complete.
+
+
+## Current execution authority — 2026-12-14
+
+The canonical live work register is `docs/WEB_EXECUTION_LEDGER.md`. Earlier checkpoint appendices are historical; do not use their old branch names, main SHAs, or PR #37 open-state as current instructions.
+
+Current state: main `70129c3572738895812a901c0da77ff7310c8c0d`; one active branch `integration/asset-workspace-mainline`; one active PR #46 at exact tested SHA `7f4907b85e834f0af637c0e3783b7f43fe2579e5`. All five exact-head checks passed. PR #37 is closed without merge. The world-document contract foundation is accepted as a bounded slice; W1–W7 and issue #36 remain in progress/not accepted as detailed in the ledger.
