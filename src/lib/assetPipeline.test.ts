@@ -128,6 +128,22 @@ describe('QEngine asset import validation', () => {
     if (!large.ok) assert.equal(large.code, 'ASSET_FILE_TOO_LARGE');
   });
 
+  it('rejects encoded traversal, encoded separators and malformed GLTF resource URIs', async () => {
+    const unsafeUris = [
+      'textures/%2e%2e/private.bin',
+      'textures%2f..%2fprivate.bin',
+      'textures/%252e%252e/private.bin',
+      'textures/%E0%A4%A.bin',
+      'textures\\\\..\\\\private.bin',
+    ];
+    for (const uri of unsafeUris) {
+      const gltf = JSON.stringify({ asset: { version: '2.0' }, scenes: [], nodes: [], buffers: [{ uri }] });
+      const result = await validateImportedAsset(file('model.gltf', [...new TextEncoder().encode(gltf)]));
+      assert.equal(result.ok, false, uri);
+      if (!result.ok) assert.equal(result.code, 'GLTF_UNSAFE_URI', uri);
+    }
+  });
+
   it('marks GLTF with relative resources as partial without loading external URLs', async () => {
     const gltf = JSON.stringify({ asset: { version: '2.0' }, scenes: [], nodes: [], buffers: [{ uri: 'mesh.bin' }] });
     const result = await validateImportedAsset(file('model.gltf', [...new TextEncoder().encode(gltf)]));
