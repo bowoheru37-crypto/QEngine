@@ -854,9 +854,6 @@ export_filter="all_resources"
         </React.Suspense>
       )}
     </div>
-        </div>
-      )}
-    </div>
   );
 }
 
