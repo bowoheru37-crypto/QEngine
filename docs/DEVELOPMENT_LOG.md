@@ -641,3 +641,10 @@ Apply these standards pragmatically:
 - Unknown genres, platform targets, camera, mood, physics, audio and AI remain unspecified rather than being invented. Conflicts, ambiguity, truncation, mixed dimensions and non-web targets produce explicit warnings.
 - Added `server/universalGameDNAMigrations.test.ts` for valid mapping, genre-neutral fallback, conflict preservation and unsupported/incomplete legacy inputs.
 - Added migration tests to the CI test command. This completes the first migration path for the currently observed QEngine legacy concept analyzer; it does not claim compatibility with uninspected external MungilEngine schemas.
+
+
+### 2026-12-13 — CI-discovered analyzer/migration mismatch and correction
+
+- A focused migration test exposed a real mismatch: the legacy mechanic lexicon recognized combat-related actions but did not recognize the literal terms `combat`, `pertarungan` or `battle` as the combat mechanic signal.
+- Corrected the existing heuristic lexicon to recognize those explicit terms. This preserves the honest heuristic analyzer model and improves Indonesian/English prompt coverage without claiming semantic embedding capability.
+- The failing assertion was retained as a regression test in the legacy-to-DNA migration suite. Re-run the full test command and all required workflows on the latest commit before accepting the correction.
