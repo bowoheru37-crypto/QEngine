@@ -50,4 +50,17 @@ test('required config rejects missing secrets and non-HTTPS remote backends', ()
   assert.equal(config.apiBaseUrl, 'https://qengine.example');
   assert.equal(config.allowedHost, 'mcp.example');
   assert.equal(config.port, 10000);
+  assert.throws(() => readRequiredConfig({
+    QENGINE_API_BASE_URL: 'https://qengine.example/api',
+    QENGINE_AGENT_API_KEY: token,
+    QENGINE_MCP_API_KEY: token,
+    MCP_ALLOWED_HOST: 'mcp.example',
+  }), /origin without credentials, paths/);
+  assert.throws(() => readRequiredConfig({
+    QENGINE_API_BASE_URL: 'https://qengine.example',
+    QENGINE_AGENT_API_KEY: token,
+    QENGINE_MCP_API_KEY: token,
+    MCP_ALLOWED_HOST: 'mcp.example',
+    PORT: '99999',
+  }), /PORT must be an integer/);
 });
