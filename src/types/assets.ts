@@ -38,4 +38,5 @@ export interface QEngineAssetManifestV1 {
   updatedAt: string;
   assets: QEngineAssetRecord[];
   references: QEngineAssetReference[];
+  legacyEntries?: string[];
 }
