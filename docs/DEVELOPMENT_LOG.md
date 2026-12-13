@@ -636,3 +636,12 @@ Apply these standards pragmatically:
 - Began a controlled runtime experiment on the same permanent branch: add Preact 10.29.8, alias React compatibility imports to preact/compat and preact/jsx-runtime, and use Preact's render entry point. Existing React type packages remain for TypeScript compatibility; Firebase, game repository, Godot ZIP, and feature modules remain separately loaded.
 - Added an exact-head bundle guard that requires Preact in the entry bundle, rejects React/ReactDOM runtime modules from that bundle, and verifies secondary feature modules remain split.
 - This runtime swap is experimental until production build, PWA, desktop/mobile, game, offline, accessibility and Godot tests pass. Revert the runtime experiment if any behavioral or compatibility regression appears; do not merge on bundle size alone.
+
+### Preact runtime experiment — first full pass
+
+- Preact 10.29.8 compatibility runtime is now used for the browser root. React source imports resolve to Preact compatibility modules; React/ReactDOM are absent from the initial entry bundle. Type packages remain for compile-time JSX compatibility.
+- Exact head a0001b201dd70d50cc67a69804f9dda1d89efdbe passed Secret scanning, Validate QEngine Web, QEngine Agent API Container, and QEngine Web E2E. The first Preact attempt exposed a TypeScript JSX incompatibility for the Preact StrictMode wrapper; the wrapper was removed (StrictMode is a development-only no-op in this production entry), then the corrected head passed.
+- Production entry JS is now 54.60 kB (20.07 kB gzip), down from the previous 251.01 kB (79.34 kB gzip) and baseline 279.85 kB. The Preact source-map report confirms the entry contains Preact, with no React or ReactDOM runtime.
+- Lighthouse run 49115325282: Performance 100, Accessibility 100, Best Practices 100, SEO 100; LCP 1,370 ms, CLS 0.0037, TBT 0 ms; unused JavaScript 22,363 bytes. This is an 84.4% reduction from the 143,445-byte baseline and exceeds the 50% unused-JS target.
+- The E2E suite and headless Godot export validation passed on this exact head. One Lighthouse run is not sufficient for final acceptance.
+- CI now runs three separate production Lighthouse audits, retains each HTML/JSON report, writes a median summary, and enforces performance median >=90, individual performance >=85, LCP <=2,500 ms, CLS <=0.05, TBT <=150 ms, category scores >=95, and unused-JS median <=71,722 bytes.
