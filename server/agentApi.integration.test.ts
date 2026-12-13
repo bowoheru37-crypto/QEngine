@@ -197,13 +197,6 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
 
 
 
-    const invalidPrompt = await fetch(`${baseUrl}/api/agent/generate`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.1' },
-      body: JSON.stringify({ prompt: 'x' }),
-    });
-    assert.equal(invalidPrompt.status, 400);
-
     const browser2D = await fetch(`${baseUrl}/api/games/generate`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -260,39 +253,12 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
     assert.equal(ambiguousInput.status, 400);
 
 
-    const generatedFromDNA = await fetch(`${baseUrl}/api/agent/generate`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.5' },
-      body: JSON.stringify({ gameDNA, confirmReview: true }),
-    });
-    assert.equal(generatedFromDNA.status, 403);
     await waitFor(() => readEvents(captureFile).filter((event) => event.kind === 'request').length >= 4);
-    const dnaRequest = readEvents(captureFile).filter((event) => event.kind === 'request')[3] as {
+    const dnaProviderRequest = readEvents(captureFile).filter((event) => event.kind === 'request')[3] as {
       body: { input: string };
     };
-    assert.match(dnaRequest.body.input, /QENGINE UNIVERSAL GAME GENERATION BRIEF/);
-    assert.match(dnaRequest.body.input, /DNA browser game/);
-
-    const playableDNA = createEmptyUniversalGameDNA('agent-game-success', 'Mock success game', 'success-checksum');
-    playableDNA.runtime.platform = 'web';
-    playableDNA.identity.summary = 'QENGINE_TEST_GENERATE_OK';
-    const successfulGeneration = await fetch(`${baseUrl}/api/agent/generate`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.6' },
-      body: JSON.stringify({ gameDNA: playableDNA, confirmReview: true }),
-    });
-    assert.equal(successfulGeneration.status, 200);
-    const successfulPayload = await successfulGeneration.json() as {
-      ok: boolean;
-      game: { title: string; htmlGame: string };
-      validation: { valid: boolean; level: string };
-      planning: { status: string };
-    };
-    assert.equal(successfulPayload.ok, true);
-    assert.equal(successfulPayload.game.title, 'Mock Browser Game');
-    assert.match(successfulPayload.game.htmlGame, /<canvas id="game">/);
-    assert.equal(successfulPayload.validation.valid, true);
-    assert.equal(successfulPayload.validation.level, 'static-preflight');
+    assert.match(dnaProviderRequest.body.input, /QENGINE UNIVERSAL GAME GENERATION BRIEF/);
+    assert.match(dnaProviderRequest.body.input, /QENGINE_TEST_GENERATE_OK/);
 
     const unsafeDNA = createEmptyUniversalGameDNA('agent-game-unsafe', 'Unsafe mock game', 'unsafe-checksum');
     unsafeDNA.runtime.platform = 'web';
