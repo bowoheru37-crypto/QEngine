@@ -1,12 +1,27 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateImportedAsset, MAX_ASSET_FILE_BYTES, createAssetManifest, assertAssetManifestCloudSafe } from './assetPipeline.ts';
+import { validateImportedAsset, MAX_ASSET_FILE_BYTES, MAX_PROJECT_ASSET_COUNT, limitAssetImportBatch, createAssetManifest, assertAssetManifestCloudSafe } from './assetPipeline.ts';
 import { assertAssetBundleArchiveSize, MAX_ASSET_BUNDLE_ARCHIVE_BYTES, validateAssetBundleManifest } from './assetBundle.ts';
 
 function file(name: string, bytes: number[]) {
   const blob = new Blob([new Uint8Array(bytes)]);
   return Object.assign(blob, { name });
 }
+
+describe('QEngine asset import batch limits', () => {
+  it('bounds selected files to remaining project slots', () => {
+    const files = Array.from({ length: MAX_PROJECT_ASSET_COUNT + 20 }, (_, index) => index);
+    const result = limitAssetImportBatch(files, MAX_PROJECT_ASSET_COUNT - 3);
+    assert.equal(result.accepted.length, MAX_PROJECT_ASSET_COUNT - 3);
+    assert.equal(result.rejected, 23);
+    assert.deepEqual(limitAssetImportBatch(files, 0), { accepted: [], rejected: files.length });
+  });
+
+  it('rejects invalid remaining capacity', () => {
+    assert.throws(() => limitAssetImportBatch([], -1), /ASSET_IMPORT_CAPACITY_INVALID/);
+    assert.throws(() => limitAssetImportBatch([], 1.5), /ASSET_IMPORT_CAPACITY_INVALID/);
+  });
+});
 
 describe('QEngine asset import validation', () => {
   it('accepts PNG and computes a SHA-256 checksum', async () => {
