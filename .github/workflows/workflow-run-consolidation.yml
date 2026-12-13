@@ -6,6 +6,9 @@ on:
       - feat/mungil-engine-2-universal-game-intelligence
     paths:
       - .github/workflows/workflow-run-consolidation.yml
+  workflow_run:
+    types:
+      - completed
   workflow_dispatch:
     inputs:
       dry_run:
@@ -27,6 +30,9 @@ concurrency:
 jobs:
   inventory:
     name: Inventory and consolidate run history
+    # workflow_run fires for every completed workflow; ignore this workflow's
+    # own completion to prevent recursive self-triggering.
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.name != 'Workflow Run Consolidation' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -159,7 +165,10 @@ jobs:
       - name: Validate report and delete eligible old runs
         uses: actions/github-script@v7
         env:
-          DRY_RUN: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}
+          # workflow_run is the automatic threshold-enforcement path: after
+          # the report is archived, eligible completed runs may be deleted.
+          # Push/schedule and the default manual dispatch remain non-destructive.
+          DRY_RUN: ${{ github.event_name != 'workflow_run' && (github.event_name != 'workflow_dispatch' || inputs.dry_run) }}
         with:
           script: |
             const fs = require('fs');
