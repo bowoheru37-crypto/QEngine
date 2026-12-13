@@ -168,14 +168,66 @@ describe('QEngine asset import validation', () => {
     }
   });
 
-  it('accepts supported versioned scene JSON as structural preview only', async () => {
-    const json = JSON.stringify({ schemaVersion: 'qengine.scene/v1', id: 'scene-main', objects: [] });
-    const result = await validateImportedAsset(file('main.json', [...new TextEncoder().encode(json)]));
-    assert.equal(result.ok, true);
-    if (!result.ok) return;
-    assert.equal(result.asset.kind, 'scene');
-    assert.equal(result.asset.preview.mode, 'json');
-    assert.match(result.asset.preview.reason || '', /bukan simulasi runtime/);
+  it('accepts canonical scene, map and level documents as structural previews', async () => {
+    const documents = [
+      {
+        name: 'main-scene.json',
+        kind: 'scene',
+        value: { schemaVersion: 'qengine.scene/v1', id: 'scene-main', name: 'Main', assetIds: [], nodes: [] },
+      },
+      {
+        name: 'main-map.json',
+        kind: 'map',
+        value: { schemaVersion: 'qengine.map/v1', id: 'map-main', name: 'Main', width: 1, height: 1, tileSize: 16, assetIds: [], layers: [{ id: 'ground', name: 'Ground', visible: true, opacity: 1, tiles: [0] }] },
+      },
+      {
+        name: 'main-level.json',
+        kind: 'level',
+        value: { schemaVersion: 'qengine.level/v1', id: 'level-main', name: 'Main', assetIds: [], entities: [] },
+      },
+    ];
+    for (const document of documents) {
+      const result = await validateImportedAsset(file(document.name, [...new TextEncoder().encode(JSON.stringify(document.value))]));
+      assert.equal(result.ok, true, document.name);
+      if (!result.ok) continue;
+      assert.equal(result.asset.kind, document.kind);
+      assert.equal(result.asset.preview.mode, 'json');
+      assert.match(result.asset.preview.reason || '', /bukan simulasi runtime/);
+    }
+  });
+
+  it('rejects malformed scene, map and level documents using canonical validators', async () => {
+    const documents = [
+      {
+        name: 'bad-scene.json',
+        expectedCode: 'SCENE_POSITION_INVALID',
+        value: {
+          schemaVersion: 'qengine.scene/v1', id: 'scene-bad', name: 'Bad Scene', assetIds: [],
+          nodes: [{ id: 'root', name: 'Root', type: 'node', position: [null, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], visible: true }],
+        },
+      },
+      {
+        name: 'bad-map.json',
+        expectedCode: 'MAP_TILES_INVALID',
+        value: {
+          schemaVersion: 'qengine.map/v1', id: 'map-bad', name: 'Bad Map', width: 2, height: 2, tileSize: 16, assetIds: [],
+          layers: [{ id: 'ground', name: 'Ground', visible: true, opacity: 1, tiles: [0] }],
+        },
+      },
+      {
+        name: 'bad-level.json',
+        expectedCode: 'LEVEL_ASSET_MISSING',
+        value: {
+          schemaVersion: 'qengine.level/v1', id: 'level-bad', name: 'Bad Level', assetIds: [],
+          entities: [{ id: 'player', type: 'character.player', x: 0, y: 0, rotation: 0, assetId: 'missing-asset' }],
+        },
+      },
+    ];
+    for (const document of documents) {
+      const result = await validateImportedAsset(file(document.name, [...new TextEncoder().encode(JSON.stringify(document.value))]));
+      assert.equal(result.ok, false, document.name);
+      if (!result.ok) assert.equal(result.code, document.expectedCode, document.name);
+    }
   });
 
   it('rejects unsupported executable formats and over-limit files', async () => {
