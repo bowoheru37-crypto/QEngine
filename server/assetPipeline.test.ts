@@ -179,7 +179,7 @@ Objects:  {
   assert.equal(fbxSummary.materialCount, 1);
   assert.equal(fbxSummary.animationCount, 1);
 
-  const binFbxPrefix = new TextEncoder().encode('Kaydara FBX binary  \x00\x1a\x00');
+  const binFbxPrefix = new TextEncoder().encode('Kaydara FBX Binary  \x00\x1a\x00');
   const binFbxBuf = new Uint8Array(64);
   binFbxBuf.set(binFbxPrefix, 0);
   new DataView(binFbxBuf.buffer).setUint32(23, 7400, true);
@@ -270,6 +270,7 @@ test('parseBundledGameAssetBytes rejects extension/content mismatches and accept
     ['spoof.glb', invalidGlb],
     ['spoof.gltf', new TextEncoder().encode(JSON.stringify({ asset: { version: '1.0' } }))],
     ['spoof.fbx', new TextEncoder().encode('not an FBX document')],
+    ['bad-header.fbx', invalidBinaryFbx],
     ['spoof.ogg', new TextEncoder().encode('NOgg')],
     ['spoof.webm', new Uint8Array([0, 0, 0, 0])],
     ['spoof.mp3', new Uint8Array([0, 0, 0, 0])],
@@ -288,6 +289,11 @@ test('parseBundledGameAssetBytes rejects extension/content mismatches and accept
 
   const validSvg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1z"/></svg>');
   const validAsciiFbx = new TextEncoder().encode('; FBX 7.4.0 project file\nObjects: {}');
+  const validBinaryFbx = new Uint8Array(64);
+  validBinaryFbx.set(new TextEncoder().encode('Kaydara FBX Binary  \\x00\\x1a\\x00'), 0);
+  new DataView(validBinaryFbx.buffer).setUint32(23, 7400, true);
+  const invalidBinaryFbx = validBinaryFbx.slice();
+  invalidBinaryFbx[21] = 0x00;
   const validAtlasJson = new TextEncoder().encode(JSON.stringify({ frames: {} }));
   const validAtlasText = new TextEncoder().encode('hero.png\nsize: 16,16\nidle_0\n  xy: 0, 0\n  size: 16, 16');
 
@@ -298,6 +304,7 @@ test('parseBundledGameAssetBytes rejects extension/content mismatches and accept
   assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.atlas', validAtlasText));
   assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.glb', makeMinimalGlb()));
   assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.fbx', validAsciiFbx));
+  assert.doesNotThrow(() => parseBundledGameAssetBytes('valid-binary.fbx', validBinaryFbx));
   assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.mid', buildSampleMidiBuffer()));
   assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.wav', makeMinimalWav()));
 });
