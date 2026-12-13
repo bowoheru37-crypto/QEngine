@@ -15,7 +15,7 @@ import {
   getTtsClient,
 } from './server/geminiClient.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
-import { throwIfAborted, withAbortSignal, withTransientRetry } from './server/requestLifecycle.ts';
+import { bindResponseAbort, throwIfAborted, withAbortSignal, withTransientRetry } from './server/requestLifecycle.ts';
 import {
   getGodotEcosystemStats,
   matchGodotSubsystems,
@@ -806,18 +806,6 @@ app.post('/api/godot/modules', rateLimit('godot-modules', 30, 10 * 60 * 1000), (
   }
   res.json({ files });
 });
-
-function bindResponseAbort(res: Response): { signal: AbortSignal; dispose: () => void } {
-  const controller = new AbortController();
-  const onClose = () => {
-    if (!res.writableEnded) controller.abort(new Error('CLIENT_DISCONNECTED'));
-  };
-  res.on('close', onClose);
-  return {
-    signal: controller.signal,
-    dispose: () => res.off('close', onClose),
-  };
-}
 
 app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
   const requestAbort = bindResponseAbort(res);
