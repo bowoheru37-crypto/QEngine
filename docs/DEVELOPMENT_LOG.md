@@ -714,3 +714,10 @@ Apply these standards pragmatically:
 - Preserved: project count/size limits, per-file validation, checksum verification, manifest refresh and existing ZIP import/export behavior. No binary cloud storage or arbitrary WASM execution was enabled.
 - Validation status: GitHub Actions must pass on the exact consolidated head before this change is considered verified. No local build/test result is claimed.
 - Remaining issue #36 gates: actual GLB/glTF/FBX rendering/loading; safe packaged relative glTF dependency resolution; real-file decode validation; scene/map/level authoring and runtime binding; duplicate-content policy; cancellable ZIP import; expanded Playwright coverage for cancellation, delete/download and malformed real-world assets; exact-head CI and Lighthouse evidence.
+
+### 2026-12-13 — Fix file-picker import regression
+
+- Commit: `e3366a4103d325321bca12a51056c061e3865cfd` on `dev/asset-pipeline`; fast-forwarded to `integration/ready-for-main`.
+- Root cause: the file picker handler passed the browser's live `FileList` into an asynchronous importer, then immediately cleared `input.value`. Clearing the input empties the live `FileList` before the importer resumes after its first storage await, so zero files were processed.
+- Fix: snapshot the selected files with `Array.from(...)` before clearing the input; pass the stable array to the importer. This preserves safe reset/reselection behavior and does not weaken validation.
+- Regression evidence: the existing Playwright SVG import/preview/export/re-import test exercises this exact path. Exact-head CI is required before marking the regression resolved; no local test result is claimed.
