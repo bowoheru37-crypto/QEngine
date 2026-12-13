@@ -9,14 +9,14 @@ This audit separates delivered contract/analysis foundations from runtime capabi
 
 ## Exact-head CI evidence
 
-Head audited: `dc81cffbfe8fdac3c9d42f8b4bf79db7b069738a`
+Head audited: `d3a95f074fb685b0a7fc37b67ee283c7218c2435`
 
 | Check | Run | Result |
 |---|---:|---|
-| Secret scanning | 49099897544 | Pass |
-| Validate QEngine Web (Prompt Studio static checks; root React production build/PWA checks and 134 deterministic tests) | 49099897557 | Pass |
-| QEngine Agent API Container smoke test | 49099897605 | Pass |
-| QEngine Web E2E (Chromium desktop/mobile, PWA, Godot headless validation, Lighthouse and Web Vitals) | 49099897535 | Pass |
+| Secret scanning | 49100752781 | Pass |
+| Validate QEngine Web (Prompt Studio static checks; root React production build/PWA checks and 145 deterministic tests) | 49100752762 | Pass |
+| QEngine Agent API Container smoke test | 49100752790 | Pass |
+| QEngine Web E2E (Chromium desktop/mobile, PWA, Godot headless validation, Lighthouse and Web Vitals) | 49100752795 | Pass |
 
 The E2E run verifies the secured mock-provider DNA plan/generate path, sanitized self-contained HTML in Chromium, and Start/Collect score progression. It does not establish live-provider quality, real physics/AI simulation, broad physical-device/assistive-technology coverage, or production deployment. All five required check-runs, including Prompt Studio static checks, completed successfully on this exact head.
 
@@ -35,7 +35,7 @@ CI validation before they can be considered accepted.
 |---|---|---|---|
 | #20 P0 baseline, provenance and rights | Existing QEngine owners and adapter boundaries documented; no unverified upstream runtime/assets imported; web CI and E2E evidence recorded. | Complete capability inventory with owners/dependencies/test evidence; full rights clearance for any third-party reuse; baseline audit across all requested areas. | Partial; rights gate remains external/unverified. |
 | #21 P1 Universal Game DNA | Versioned TypeScript contract, structural/graph validation, provenance, Concept Locks, legacy migration, four dimension/genre fixtures, canonical deterministic serialization, bounded feature-axis/tag validation and field-level weighted-tag diagnostics. | Consumer integration and deterministic serialization review across all real consumers; broader schema completeness and unknown-field policy. | Foundation implemented; partial. |
-| #22 P2 semantic understanding | Deterministic offline heuristic, provider-neutral interfaces, bounded inputs, cancellation, multilingual/conflict/empty-input/provider-failure tests, and an official-SDK Gemini embedding adapter with normalization/checksum/abort/fail-closed tests. | Live Gemini provider smoke with owner-configured credentials; calibrated source-span confidence/ambiguity model; production provider quality evaluation. | Foundation implemented; partial/provider-dependent. |
+| #22 P2 semantic understanding | Deterministic offline heuristic, provider-neutral interfaces, bounded inputs, cancellation, multilingual/conflict/empty-input/provider-failure tests, official-SDK Gemini embedding adapter, normalized vector/checksum/cancellation tests, and exact source spans in normalized prompt text with explicitly scoped lexical-detection confidence. | Live Gemini provider smoke with owner-configured credentials; calibrated semantic confidence and broader source-span coverage for inferred constraints; production provider quality evaluation. | Foundation implemented; partial/provider-dependent. |
 | #23 P3 latent variation | Seeded bounded feature perturbation/interpolation, vector compatibility checks, hard-lock protection and regression-tested diversity/fidelity diagnostics covering every perturbed experience, art, music, VFX and camera feature; camera distances are range-normalized. | Cross-provider embedding alignment; richer candidate lineage/search; semantic/structural/visual/mechanical fidelity and diversity evaluation; near-duplicate rejection evidence. | Foundation implemented; partial. |
 | #24 P4 design intelligence | Compositional genre/mood/world/camera/art/audio-visual contract, deterministic coherence diagnostics, and provider-neutral image/audio prompt export from explicit DNA fields with unsupported-target disclosure. | Cross-modal event contracts; actual provider execution, generated asset quality and runtime integration remain unverified. | Foundation implemented; partial. |
 | #25 P5 character/physics | Hierarchical state/movement/animation contract validation, reachability/cycle checks, physics bounds and capability/fallback diagnostics. | Actual animation and physics runtime; event consistency in a live runtime; pause/resume, collision and device-input runtime tests; performance/fixed-step evidence. | Analysis foundation only; partial. |
@@ -93,3 +93,16 @@ A real provider smoke test remains open because it requires owner-controlled API
 - Documentation commits establishing this protocol: development log 3e4934fb840e317605cdf62b763e6ccc836bf788; roadmap 0b63a964f771c1d5feb59c259816417287d8e6a3. The roadmap update became the current branch head when this audit entry was prepared.
 - Exact-head CI on 0b63a964f771c1d5feb59c259816417287d8e6a3 was still running at inspection: Secret scanning passed (49100600917); Validate QEngine Web (49100600947) and QEngine Agent API Container (49100600990) were in progress; QEngine Web E2E (49100600965) was pending. No overall exact-head CI pass is claimed.
 - No implementation acceptance state changed in this documentation batch. Issues #20–#28 remain open/partial; PR #29 remains draft. The next session must inspect the newest branch HEAD and completed CI, then resume the highest-priority unmet criterion beginning with #20 without repeating completed foundations.
+
+
+## Follow-up implementation — source evidence and scoped heuristic confidence
+
+The deterministic concept analyzer now attaches exact match spans to each lexical signal. Offsets
+are explicitly relative to `normalizedPrompt` and measured in UTF-16 code units, so normalization
+cannot be mistaken for offsets into the raw source string. Each signal carries a confidence value
+of 1.0 only for literal token-boundary detection, with the scope and method named explicitly;
+this is not a probability that the inferred game intent is correct.
+
+Exact code head `d3a95f074fb685b0a7fc37b67ee283c7218c2435` passed **145/145 deterministic tests**
+and all five CI checks, including Chromium desktop/mobile E2E, PWA, Godot headless validation,
+Lighthouse and Web Vitals. Live Gemini smoke and calibrated semantic confidence remain open.
