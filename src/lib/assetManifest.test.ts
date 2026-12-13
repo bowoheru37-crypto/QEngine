@@ -1,0 +1,130 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  MAX_ASSET_FILE_BYTES,
+  MAX_PROJECT_ASSET_BYTES,
+  migrateLegacyAssetManifest,
+  serializeAssetManifest,
+  validateAssetManifest,
+} from './assetManifest.ts';
+
+const asset = (overrides: Record<string, unknown> = {}) => ({
+  id: 'asset_12345678-1234-1234-1234-123456789012',
+  name: 'sprite.png',
+  path: 'assets/image/asset_12345678-1234-1234-1234-123456789012.png',
+  kind: 'image',
+  format: 'png',
+  mimeType: 'image/png',
+  sizeBytes: 8,
+  sha256: 'a'.repeat(64),
+  importedAt: '2026-12-14T00:00:00.000Z',
+  source: 'user-import',
+  validation: 'validated',
+  preview: { available: true, mode: 'image' },
+  dependencies: [],
+  ...overrides,
+});
+
+const manifest = (overrides: Record<string, unknown> = {}) => ({
+  schemaVersion: 'qengine.assets/v1',
+  projectId: 'project_main',
+  updatedAt: '2026-12-14T00:00:00.000Z',
+  assets: [asset()],
+  references: [{
+    assetId: 'asset_12345678-1234-1234-1234-123456789012',
+    ownerType: 'scene',
+    ownerId: 'scene_main',
+    role: 'albedo',
+  }],
+  ...overrides,
+});
+
+describe('QEngine versioned asset manifest', () => {
+  it('migrates legacy string-array manifests without inventing binary records', () => {
+    const migrated = migrateLegacyAssetManifest('project_main', ['player.png', 'music.ogg'], '2026-12-14T00:00:00.000Z');
+    assert.equal(migrated.schemaVersion, 'qengine.assets/v1');
+    assert.deepEqual(migrated.assets, []);
+    assert.deepEqual(migrated.references, []);
+    assert.deepEqual(migrated.legacyEntries, ['player.png', 'music.ogg']);
+  });
+
+  it('rejects invalid project IDs instead of silently colliding after sanitization', () => {
+    assert.throws(() => migrateLegacyAssetManifest('../project'), /ASSET_MANIFEST_INVALID/);
+  });
+
+  it('accepts a typed manifest with a valid reference', () => {
+    const validated = validateAssetManifest(manifest());
+    assert.equal(validated.assets[0].mimeType, 'image/png');
+    assert.equal(validated.references[0].assetId, validated.assets[0].id);
+  });
+
+  it('rejects unknown keys to keep the cloud/archive contract bounded', () => {
+    assert.throws(() => validateAssetManifest({ ...manifest(), arbitraryPayload: 'unexpected' }), /ASSET_MANIFEST_UNKNOWN_FIELD/);
+    assert.throws(() => validateAssetManifest({ ...manifest(), assets: [asset({ execute: true })] }), /ASSET_RECORD_UNKNOWN_FIELD/);
+  });
+
+  it('rejects duplicate stable IDs and paths', () => {
+    const duplicate = asset();
+    assert.throws(() => validateAssetManifest(manifest({ assets: [duplicate, { ...duplicate }] })), /ASSET_DUPLICATE/);
+  });
+
+  it('rejects MIME/format confusion and non-canonical paths', () => {
+    assert.throws(() => validateAssetManifest(manifest({ assets: [asset({ mimeType: 'text/html' })] })), /ASSET_MIME_MISMATCH/);
+    assert.throws(() => validateAssetManifest(manifest({ assets: [asset({ path: 'assets/image/../../payload.png' })] })), /ASSET_PATH_INVALID/);
+  });
+
+  it('rejects bad hashes, timestamps, and out-of-range metadata', () => {
+    assert.throws(() => validateAssetManifest(manifest({ assets: [asset({ sha256: 'bad' })] })), /ASSET_CHECKSUM_INVALID/);
+    assert.throws(() => validateAssetManifest(manifest({ assets: [asset({ importedAt: 'not-a-date' })] })), /ASSET_TIMESTAMP_INVALID/);
+    assert.throws(() => validateAssetManifest(manifest({ assets: [asset({ width: 0, height: 12 })] })), /ASSET_DIMENSIONS_INVALID/);
+    assert.throws(() => validateAssetManifest(manifest({ assets: [asset({ durationMs: -1 })] })), /ASSET_DURATION_INVALID/);
+  });
+
+  it('rejects unresolved, malformed, or duplicate references', () => {
+    assert.throws(() => validateAssetManifest(manifest({ references: [{ assetId: 'missing', ownerType: 'scene', ownerId: 'scene_main', role: 'mesh' }] })), /ASSET_REFERENCE_INVALID/);
+    const reference = manifest().references[0];
+    assert.throws(() => validateAssetManifest(manifest({ references: [reference, { ...reference }] })), /ASSET_REFERENCE_DUPLICATE/);
+  });
+
+  it('rejects remote, traversal, encoded-separator and malformed dependencies', () => {
+    const unsafe = [
+      'https://example.invalid/data.bin',
+      '../secret.bin',
+      'textures/%2e%2e/private.bin',
+      'textures%2f..%2fprivate.bin',
+      'textures\\private.bin',
+      '%E0%A4%A.bin',
+    ];
+    for (const dependency of unsafe) {
+      assert.throws(() => validateAssetManifest(manifest({ assets: [asset({ dependencies: [dependency] })] })), /ASSET_DEPENDENCY_INVALID/, dependency);
+    }
+  });
+
+  it('enforces per-file and aggregate project storage limits', () => {
+    assert.ok(MAX_PROJECT_ASSET_BYTES > MAX_ASSET_FILE_BYTES);
+    assert.throws(() => validateAssetManifest(manifest({ assets: [asset({ sizeBytes: MAX_ASSET_FILE_BYTES + 1 })] })), /ASSET_SIZE_INVALID/);
+    const large = [
+      asset({ id: 'asset_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', path: 'assets/image/asset_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.png', sizeBytes: MAX_ASSET_FILE_BYTES }),
+      asset({ id: 'asset_bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', path: 'assets/image/asset_bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.png', sizeBytes: MAX_ASSET_FILE_BYTES }),
+      asset({ id: 'asset_cccccccc-cccc-cccc-cccc-cccccccccccc', path: 'assets/image/asset_cccccccc-cccc-cccc-cccc-cccccccccccc.png', sizeBytes: MAX_ASSET_FILE_BYTES }),
+      asset({ id: 'asset_dddddddd-dddd-dddd-dddd-dddddddddddd', path: 'assets/image/asset_dddddddd-dddd-dddd-dddd-dddddddddddd.png', sizeBytes: MAX_ASSET_FILE_BYTES }),
+      asset({ id: 'asset_eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', path: 'assets/image/asset_eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee.png', sizeBytes: MAX_ASSET_FILE_BYTES }),
+    ];
+    assert.throws(() => validateAssetManifest(manifest({ assets: large, references: [] })), /ASSET_PROJECT_SIZE_LIMIT/);
+  });
+
+  it('serializes manifests deterministically regardless of record ordering', () => {
+    const first = asset();
+    const second = asset({
+      id: 'asset_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      name: 'second.png',
+      path: 'assets/image/asset_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.png',
+      sha256: 'b'.repeat(64),
+    });
+    const refA = manifest().references[0];
+    const refB = { assetId: second.id, ownerType: 'game', ownerId: 'game_main', role: 'sprite' };
+    const left = manifest({ assets: [first, second], references: [refB, refA] });
+    const right = manifest({ assets: [second, first], references: [refA, refB] });
+    assert.equal(serializeAssetManifest(left), serializeAssetManifest(right));
+  });
+});

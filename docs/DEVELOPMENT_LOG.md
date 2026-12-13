@@ -714,3 +714,12 @@ Apply these standards pragmatically:
 ## Authoritative correction — 2026-12-14
 
 The live branch/PR/status authority is now `docs/WEB_EXECUTION_LEDGER.md`. Earlier snapshots below are preserved as historical records, not current branch instructions. Current main is `70129c3572738895812a901c0da77ff7310c8c0d`; the only active web branch/PR is `integration/asset-workspace-mainline` / PR #46, exact tested head `7f4907b85e834f0af637c0e3783b7f43fe2579e5`. PR #37 is CLOSED without merge. All five exact-head checks for PR #46 passed (runs `49161755720`, `49161755740`, `49161755721`, `49161755746`). This acceptance covers the world-document contract foundation only; issue #36 and production readiness remain open.
+
+
+## 2026-12-14 — Asset workspace mainline re-audit
+
+The active mainline already contains `AssetStudioView` and `gameAssets.ts` for bounded game-generator attachments. This path is distinct from a persistent per-project asset registry. Preserve it and extend it only through an adapter rather than introducing a competing attachment pipeline.
+
+The retired asset-pipeline candidate is not accepted for direct merge: its ZIP import depends on JSZip private entry metadata (`_data.uncompressedSize`) and sets `checkCRC32: false`. Treat ZIP expansion accounting, CRC/integrity checks, rollback atomicity, and SVG parser-grade sanitization as open security gates. Do not advertise ZIP-bundle import or GLB/glTF/FBX preview as production capabilities until independently tested.
+
+The current work batch establishes the versioned `qengine.assets/v1` metadata contract and runtime validation first. It retains legacy `assetManifest: string[]` entries without fabricating binary asset records. Storage, importer UI, binary checksums, ZIP round trips, and real model rendering remain separate acceptance stages.

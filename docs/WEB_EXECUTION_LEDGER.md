@@ -6,8 +6,8 @@
 **Current main:** `70129c3572738895812a901c0da77ff7310c8c0d`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
 **Only active web integration PR:** [#46](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
-**Current PR head:** `7f767945698f6c334f09754dcc4d31703bc5f294`  
-**Latest verified exact-head SHA before this ledger update:** `7f767945698f6c334f09754dcc4d31703bc5f294`  
+**Current PR head:** `e94fedb3edcf563537bcbed38c7be9c87b95ff04`  
+**Latest verified exact-head SHA before this implementation batch:** `e94fedb3edcf563537bcbed38c7be9c87b95ff04`  
 **PR #37:** CLOSED without merge; historical branch retained for audit.
 
 ## 1. Non-negotiable branch policy
@@ -22,26 +22,29 @@
 
 ## 2. Verified branch and CI state
 
-PR #46 is open, non-draft, mergeable, 5 commits ahead and 0 behind its recorded base. It changes only:
+PR #46 is open, non-draft, mergeable, 11 commits ahead and 0 behind its recorded base. Current PR head before this batch: `e94fedb3edcf563537bcbed38c7be9c87b95ff04`.
+
+Its current diff against main contains 10 files:
 - `.github/workflows/validate-qengine.yml`
 - `package.json`
 - `src/lib/worldDocuments.ts`
 - `src/lib/worldDocuments.test.ts`
+- `docs/DEVELOPMENT_LOG.md`
+- `docs/INTEGRATION_GOVERNANCE.md`
+- `docs/QENGINE_WEB_COMPLETION_CHECKLIST.md`
+- `docs/QENGINE_WEB_CONSOLIDATION_ROADMAP.md`
+- `docs/WEB_EXECUTION_LEDGER.md`
 - `docs/WORLD_DOCUMENT_CONTRACTS.md`
 
-Exact-head CI for `7f4907b85e834f0af637c0e3783b7f43fe2579e5` — all five checks completed successfully:
-
+Exact-head CI for `e94fedb3edcf563537bcbed38c7be9c87b95ff04` — all four workflows and all five check-runs completed successfully:
 | Check | Workflow run | Result |
 |---|---:|---|
-| Root React production build and PWA checks | `49161755720` | PASS |
-| Prompt Studio static checks | `49161755720` | PASS |
-| Build and smoke-test headless QEngine API | `49161755740` | PASS |
-| Repository and commit-history secret scan | `49161755721` | PASS |
-| Chromium desktop/mobile E2E, three Lighthouse runs and thresholds | `49161755746` | PASS |
+| Root build/typecheck, PWA, lint, planning adapter, world-document tests and Docker smoke | `49173782953` | PASS |
+| Chromium desktop/mobile E2E and Lighthouse checks | `49173782956` | PASS |
+| Headless API container | `49173782955` | PASS |
+| Secret scanning | `49173782986` | PASS |
 
-The root job also passed build/typecheck, lint/security-rules validation, deterministic planning adapter tests, the dedicated `test:world-documents` step and production Docker build/smoke test. The browser job passed Chromium installation, browser E2E, three Lighthouse audits and the enforced thresholds.
-
-**Scope of this acceptance:** canonical scene/map/level data contracts and their CI wiring are accepted as an isolated foundation slice. This does not close issue #36 and does not mean QEngine Web is production-ready.
+The exact SHA passed the full current workflow suite. This is a foundation CI checkpoint only; it does not prove issue #36 acceptance, dependency-alert clearance, production hosting, or production readiness.
 
 ## 3. Work clearance register
 
@@ -163,3 +166,12 @@ Therefore the old issue #36 narrative describing a typed persistent asset librar
 6. Keep Mungil compiler/bytecode/WASM expansion and native/engine breadth deferred until the web production gates are accepted. Preserve existing MGB1 v0.1 code and tests; do not imply a broad toolchain or runtime already exists.
 
 Any change after this checkpoint creates a new head and invalidates the exact-head evidence above. Re-run the required workflows after the documentation commit and record their new SHA/run IDs before promoting any status.
+
+
+## 10. Asset contract implementation batch — 2026-12-14
+
+- Live re-audit confirmed that `AssetStudioView`, `src/lib/gameAssets.ts`, and `server/assetPipeline.ts` are the existing generator/game-attachment path. They must remain intact; the project asset library is a separate capability and must not duplicate or replace that path.
+- The retired `dev/asset-pipeline` candidate is not safe to promote wholesale. Its `assetBundle.ts` relies on JSZip private `_data.uncompressedSize` fields and disables CRC checking during import; treat that as unaccepted until replaced with documented bounded-entry/decompression checks and adversarial fixtures.
+- New batch scope: introduce `qengine.assets/v1` typed manifest contracts, strict allow-listed runtime validation, size/count/reference/path/MIME/checksum/dimension/duration/dependency validation, legacy `string[]` migration and deterministic serialization. No binary storage, upload UI, ZIP import/export or 3D renderer is claimed by this batch.
+- Added focused contract tests and wired them into the root validation workflow. Clearance remains pending until the new commit's exact-head CI completes successfully.
+- Security basis: OWASP recommends allow-listed file types, layered validation, safe filenames and size controls; signatures alone are not sufficient. JSZip documents path sanitization in newer versions, but it does not establish an application-specific expansion budget.
