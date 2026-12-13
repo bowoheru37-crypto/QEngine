@@ -39,6 +39,10 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
   const [dragging, setDragging] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const missingMetadata = Array.isArray(initialManifest)
+    ? []
+    : (initialManifest?.assets || []).filter((asset) => !assets.some((localAsset) => localAsset.id === asset.id));
+  const legacyEntries = Array.isArray(initialManifest) ? initialManifest : (initialManifest?.legacyEntries || []);
 
   const refresh = useCallback(async () => {
     const [records, totals] = await Promise.all([
@@ -231,7 +235,7 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
           >
             <Upload className="w-7 h-7 mx-auto mb-2 text-emerald-600 dark:text-[#a4f36c]" />
             <p className="font-semibold text-sm">Upload / Import aset ke project</p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Tarik file ke area ini atau pilih dari perangkat. Maksimal 50 MB per file, 200 MB dan 200 aset per project.</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Tarik file ke area ini atau pilih dari perangkat. Maksimal 50 MB per file, 200 MB dan 200 aset per project. File biner tetap lokal; ekspor ZIP untuk memindahkannya ke perangkat lain.</p>
             <input
               ref={inputRef}
               type="file"
@@ -268,7 +272,7 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
               </div>
               {loading ? (
                 <div className="py-8 flex items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" />Memuat aset...</div>
-              ) : assets.length === 0 ? (
+              ) : assets.length === 0 && missingMetadata.length === 0 && legacyEntries.length === 0 ? (
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-6 text-center text-sm text-slate-500">Belum ada aset. Mulai dengan mengimpor file.</div>
               ) : (
                 <ul className="space-y-2">
@@ -284,6 +288,19 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
                     </li>
                   ))}
                 </ul>
+              )}
+              {missingMetadata.length > 0 && (
+                <div className="rounded-lg border border-amber-300 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/20 p-3 space-y-1">
+                  <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">Metadata aset dari Cloud, file biner belum ada di perangkat ini.</p>
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300">Gunakan Import Project ZIP untuk memulihkan file dan preview.</p>
+                  {missingMetadata.slice(0, 6).map((asset) => <p key={asset.id} className="text-[11px] text-amber-800 dark:text-amber-200 truncate">{asset.name} · {asset.format.toUpperCase()}</p>)}
+                </div>
+              )}
+              {legacyEntries.length > 0 && (
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3">
+                  <p className="text-xs font-semibold">Manifest lama (kompatibilitas)</p>
+                  {legacyEntries.slice(0, 8).map((entry, index) => <p key={index} className="text-[11px] text-slate-500 truncate">{entry}</p>)}
+                </div>
               )}
             </section>
 
