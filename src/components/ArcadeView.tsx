@@ -23,6 +23,7 @@ function toGeneratedGame(doc: CloudGameDoc): GeneratedGame {
     summary: doc.summary,
     controls: [],
     announcerLine: doc.announcerLine || '',
+    assetManifest: doc.assetManifest || [],
     htmlGame: doc.htmlGame,
     godotProject: doc.godotProject,
     godotMainScene: doc.godotMainScene,
