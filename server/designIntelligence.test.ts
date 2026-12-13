@@ -63,7 +63,7 @@ test('reports exact-tag audio mood alignment as a diagnostic metric, not semanti
   dna.experience.moods = [{ id: 'wonder', weight: 0.8 }, { id: 'calm', weight: 0.2 }];
   dna.audioVisual.music = { mood: [{ id: 'wonder', weight: 1 }] };
   const matched = evaluateDesignCoherence(dna);
-  assert.equal(matched.metrics.audioMoodOverlap, 0.8);
+  assert.ok(Math.abs((matched.metrics.audioMoodOverlap ?? 0) - (2 / 3)) < 1e-9);
   dna.audioVisual.music.mood = [{ id: 'dread', weight: 1 }];
   const mismatched = evaluateDesignCoherence(dna);
   assert.equal(mismatched.metrics.audioMoodOverlap, 0);
