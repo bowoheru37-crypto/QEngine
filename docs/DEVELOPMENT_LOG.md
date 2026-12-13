@@ -814,12 +814,13 @@ Apply these standards pragmatically:
 - The merge gate remains the exact latest branch head after all remaining documentation/review changes; no merge was performed.
 
 
-### 2026-12-13 — Workflow history retention safety hardening
+### 2026-12-13 — Workflow history retention safety hardening and final policy
 
-- Reviewed `.github/workflows/workflow-run-consolidation.yml` and found that the earlier `workflow_run` trigger could delete old completed runs automatically. Changed all automatic push, schedule and workflow-completion triggers to inventory/archive only.
-- The inventory now includes active workflows only. The cleanup job is skipped unless the event is an explicit `workflow_dispatch` with `dry_run=false`; the default manual input remains `true`.
-- The pre-deletion inventory artifact is still archived before any manual deletion. README now documents the 500-completed-runs-per-active-workflow retention and warns that deleting a run removes its logs/artifacts.
-- No historical workflow runs were deleted as part of this change.
+- The final workflow retains the latest 500 **completed** runs independently for every workflow ID, including disabled workflows. Queued and in-progress runs are excluded from both retention counts and deletion candidates.
+- Every explicitly listed workflow completion triggers a repository-wide inventory. The JSON/Markdown report must be archived as a 90-day artifact before cleanup can begin; the currently executing consolidation run is protected.
+- Completion-triggered cleanup is automatic after successful report archival. Push, scheduled and default manual runs are report-only; manual deletion requires an explicit `dry_run=false` dispatch.
+- The explicit `workflow_run.workflows` names match the eight workflow files currently in `.github/workflows/`; keep the list synchronized when adding or renaming workflows.
+- GitHub activates `workflow_run` only when this workflow definition exists on the default branch, so event-driven retention starts after PR #29 is merged into `main`. No historical runs were deleted during this implementation session.
 
 
 ## 2026-12-13 — Mungil Engine 2.0 final acceptance audit
@@ -834,3 +835,15 @@ Apply these standards pragmatically:
 - Workflow retention: automatic completion cleanup is wired in the workflow definition and archives the report before cleanup; GitHub will not activate `workflow_run` until the workflow exists on default branch `main`. No history was deleted.
 - Merge decision: not ready to merge under the full original issue acceptance criteria. Keep PR #29 draft and preserve the single-branch/single-PR policy.
 - Follow-up: run all required CI again on the new documentation head; close issues only when their actual acceptance gates are met.
+
+
+### 2026-12-13 — Latent variation diagnostics, DNA validation and exact-head CI
+
+- Updated `server/latentVariation.ts` so `assessVariation` includes all dimensions modified by seeded variation: genres, moods, feature axes, art style, audio mood, VFX, player agency, challenge and camera parameters. Camera dimensions are normalized by their declared supported ranges before contributing to diversity/fidelity diagnostics.
+- Added a regression test proving the assessment detects six simultaneous changes across camera, experience, music and VFX.
+- Tightened `server/universalGameDNA.ts` weighted-tag validation to report precise `.id` and `.weight` paths rather than only the containing array entry.
+- Exact code head `dc81cffbfe8fdac3c9d42f8b4bf79db7b069738a` passed the complete deterministic planning/intelligence suite: **134 passed, 0 failed**.
+- Exact-head CI passed: Validate QEngine Web (`49099897557`), QEngine Web E2E (`49099897535`), QEngine Agent API Container (`49099897605`), Secret scanning (`49099897544`), including Prompt Studio static checks.
+- Browser E2E included the secured mock-provider DNA plan/generate flow, generated HTML Start/Collect interaction, legacy PWA and root React mobile/offline tests, Godot 4 headless project validation, Lighthouse and Web Vitals thresholds.
+- No live-provider credentials, hosting, production server configuration, native Android/desktop builds, or third-party upstream MungilEngine assets were added. P0 rights, production-provider, runtime simulation, assistive-technology and broader physical-device acceptance gates remain open.
+- PR #29 remains draft and unmerged; all work stays on the single program branch.
