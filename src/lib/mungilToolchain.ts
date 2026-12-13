@@ -203,7 +203,8 @@ function readBytecode(bytes: Uint8Array): Instruction[] {
       if (offset + 8 > payload.length) throw new Error('Operand konstanta terpotong.');
       const value = new DataView(payload.buffer, payload.byteOffset + offset, 8).getFloat64(0, true);
       if (!Number.isFinite(value)) throw new Error('Konstanta bytecode bukan finite.');
-      instructions.push({ op, value }); offset += 8;
+      instructions.push({ op, value });
+      offset += 8;
       stackDepth++;
     } else if ([0x10, 0x11, 0x12, 0x13, 0x14].includes(op)) {
       if (op === 0x14) {
@@ -213,9 +214,10 @@ function readBytecode(bytes: Uint8Array): Instruction[] {
         stackDepth--;
       }
       instructions.push({ op });
+    } else {
+      throw new Error(`Opcode tidak dikenal: 0x${op.toString(16)}.`);
     }
     if (stackDepth > MAX_STACK) throw new Error('Batas stack terlampaui.');
-    else throw new Error(`Opcode tidak dikenal: 0x${op.toString(16)}.`);
     if (instructions.length > MAX_INSTRUCTIONS) throw new Error('Batas instruksi terlampaui.');
   }
   if (!ended || offset !== payload.length) throw new Error('Terminator bytecode hilang atau ada data tambahan.');
@@ -282,14 +284,17 @@ export function compileMungil(source: string): MungilCompileResult {
 
 /** Human-readable, deterministic disassembly of validated MGB1 instructions. */
 export function disassembleMungilBytecode(bytes: Uint8Array): string[] {
-  return readBytecode(bytes).map((item, index) => {
+  const instructions = readBytecode(bytes);
+  const lines = instructions.map((item, index) => {
     if (item.op === 0x01) return `${String(index).padStart(3, '0')}  CONST_F64 ${String(item.value)}`;
     const names: Record<number, string> = {
       0x10: 'ADD_F64', 0x11: 'SUB_F64', 0x12: 'MUL_F64',
       0x13: 'DIV_F64', 0x14: 'NEG_F64',
     };
     return `${String(index).padStart(3, '0')}  ${names[item.op]}`;
-  }).concat(`${String(readBytecode(bytes).length).padStart(3, '0')}  HALT`);
+  });
+  lines.push(`${String(instructions.length).padStart(3, '0')}  HALT`);
+  return lines;
 }
 
 export function inspectMungilBytecode(bytes: Uint8Array): { instructionCount: number; result: number } {
