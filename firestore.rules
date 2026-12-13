@@ -32,9 +32,9 @@ service cloud.firestore {
 
     function isValidModulePath(modulePath) {
       return modulePath is string
-        && modulePath.size() >= 1
+        && modulePath.size() > 13
         && modulePath.size() <= 160
-        && modulePath.matches('^engine/godot/')
+        && modulePath.matches('engine/godot/.+')
         && !modulePath.matches('.*\\.\\..*');
         && !modulePath.matches('.*\\\\.\\\\..*');
     }
