@@ -85,35 +85,66 @@ jobs:
           "$GODOT_BIN" --headless --path artifacts/godot4-fixture --quit-after 10 2>&1 | tee artifacts/godot4-runtime.log
           if grep -E '^(ERROR|SCRIPT ERROR):' artifacts/godot4-runtime.log; then exit 1; fi
 
-      - name: Run Lighthouse audit on root React app
+      - name: Run three Lighthouse audits on root React app
         id: lighthouse-audit
         if: always() && steps.install-test-deps.outcome == 'success'
         run: |
           mkdir -p artifacts
           NODE_ENV=production bun server.ts >/tmp/qengine-root-server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health >/dev/null && break; sleep 1; done
-          CHROME_PATH="$(find ~/.cache/ms-playwright -type f -name chrome | head -n 1)" ./tests/node_modules/.bin/lighthouse http://127.0.0.1:3000 --chrome-flags="--headless --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path=./artifacts/lighthouse
-      - name: Enforce Lighthouse and Web Vitals thresholds
+          CHROME_PATH="$(find ~/.cache/ms-playwright -type f -name chrome | head -n 1)"
+          for run in 1 2 3; do
+            "$CHROME_PATH" --version
+            CHROME_PATH="$CHROME_PATH" ./tests/node_modules/.bin/lighthouse http://127.0.0.1:3000 --chrome-flags="--headless --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path="./artifacts/lighthouse-run-$run"
+          done
+      - name: Enforce three-run Lighthouse and Web Vitals thresholds
         if: always() && steps.lighthouse-audit.outcome == 'success'
         run: |
           python - <<'PY'
-          import json
+          import json, statistics
           from pathlib import Path
-          report = json.loads(Path("artifacts/lighthouse.report.json").read_text())
-          scores = {name: report["categories"][name]["score"] for name in ("performance", "accessibility", "best-practices", "seo")}
-          print("Lighthouse scores:", {name: round(score * 100) for name, score in scores.items()})
-          assert scores["performance"] >= 0.85, "Performance score below 85"
-          assert scores["accessibility"] >= 0.95, "Accessibility score below 95"
-          assert scores["best-practices"] >= 0.95, "Best Practices score below 95"
-          assert scores["seo"] >= 0.95, "SEO score below 95"
-          audits = report["audits"]
-          lcp = audits["largest-contentful-paint"]["numericValue"]
-          cls = audits["cumulative-layout-shift"]["numericValue"]
-          tbt = audits["total-blocking-time"]["numericValue"]
-          print(f"Web Vitals: LCP={lcp:.0f}ms CLS={cls:.3f} TBT={tbt:.0f}ms")
-          assert lcp <= 3500, "LCP exceeds 3.5 seconds"
-          assert cls <= 0.1, "CLS exceeds 0.1"
-          assert tbt <= 200, "TBT exceeds 200ms"
+
+          reports = [json.loads(Path(f"artifacts/lighthouse-run-{run}.report.json").read_text()) for run in (1, 2, 3)]
+          categories = ("performance", "accessibility", "best-practices", "seo")
+          scores = {name: [report["categories"][name]["score"] * 100 for report in reports] for name in categories}
+          audits = [report["audits"] for report in reports]
+          lcp = [item["largest-contentful-paint"]["numericValue"] for item in audits]
+          cls = [item["cumulative-layout-shift"]["numericValue"] for item in audits]
+          tbt = [item["total-blocking-time"]["numericValue"] for item in audits]
+          unused = []
+          for item in audits:
+            entries = item["unused-javascript"].get("details", {}).get("items", [])
+            unused.append(max((entry.get("wastedBytes", 0) for entry in entries), default=0))
+
+          medians = {
+            "performance": statistics.median(scores["performance"]),
+            "lcp_ms": statistics.median(lcp),
+            "cls": statistics.median(cls),
+            "tbt_ms": statistics.median(tbt),
+            "unused_js_bytes": statistics.median(unused),
+          }
+          summary = {
+            "runs": 3,
+            "scores": scores,
+            "lcp_ms": lcp,
+            "cls": cls,
+            "tbt_ms": tbt,
+            "unused_js_bytes": unused,
+            "medians": medians,
+            "unused_js_baseline_bytes": 143445,
+            "unused_js_reduction_percent": round((1 - medians["unused_js_bytes"] / 143445) * 100, 2),
+          }
+          Path("artifacts/lighthouse-summary.json").write_text(json.dumps(summary, indent=2))
+          print(json.dumps(summary, indent=2))
+
+          assert medians["performance"] >= 90, "Median Performance score below 90"
+          assert min(scores["performance"]) >= 85, "An individual Performance score fell below 85"
+          for name in ("accessibility", "best-practices", "seo"):
+            assert min(scores[name]) >= 95, f"{name} score fell below 95 in at least one run"
+          assert medians["lcp_ms"] <= 2500 and max(lcp) <= 3000, "LCP median or outlier threshold exceeded"
+          assert max(cls) <= 0.05, "CLS exceeds 0.05 in at least one run"
+          assert max(tbt) <= 150, "TBT exceeds 150ms in at least one run"
+          assert medians["unused_js_bytes"] <= 71722, "Unused JavaScript reduction is below 50%"
           PY
 
       - name: Upload Lighthouse report
