@@ -1,7 +1,7 @@
 import vm from 'node:vm';
 
 const MAX_GAME_HTML_CHARS = 1_500_000;
-const URL_ATTRIBUTE_PATTERN = /\b(src|href|poster|data|action|formaction|xlink:href|manifest|background)\s*=\s*(["'])(.*?)\2/gi;
+const URL_ATTRIBUTE_PATTERN = /\b(src|href|poster|data|action|formaction|xlink:href|manifest|background)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
 const CSS_URL_PATTERN = /\burl\(\s*(["']?)(.*?)\1\s*\)/gi;
 const NETWORK_API_PATTERN = /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts)\b|\bnavigator\s*\.\s*sendBeacon\b|\bnavigator\s*\.\s*serviceWorker\b/i;
 
