@@ -1,3 +1,5 @@
+import type { QEngineAssetManifestV1 } from './assets';
+
 export interface GodotSubsystem {
   id: string;
   name: string;
@@ -41,7 +43,7 @@ export interface GeneratedGame {
   summary: string;
   controls: string[];
   announcerLine: string;
-  assetManifest?: string[];
+  assetManifest?: QEngineAssetManifestV1 | string[];
   htmlGame: string;
   godotProject: string;
   godotMainScene: string;
@@ -75,6 +77,7 @@ export interface CloudGameDoc {
   dimension?: '2D' | '3D';
   godotModules: string[];
   announcerLine: string;
+  assetManifest?: QEngineAssetManifestV1 | string[];
   isPublic: boolean;
 }
 
