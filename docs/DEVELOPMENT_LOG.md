@@ -820,3 +820,17 @@ Apply these standards pragmatically:
 - The inventory now includes active workflows only. The cleanup job is skipped unless the event is an explicit `workflow_dispatch` with `dry_run=false`; the default manual input remains `true`.
 - The pre-deletion inventory artifact is still archived before any manual deletion. README now documents the 500-completed-runs-per-active-workflow retention and warns that deleting a run removes its logs/artifacts.
 - No historical workflow runs were deleted as part of this change.
+
+
+## 2026-12-13 — Mungil Engine 2.0 final acceptance audit
+
+- Scope: audit tracked issues #20–#28 against repository evidence and exact-head CI; no hosting/deployment work.
+- Branch/PR: `feat/mungil-engine-2-universal-game-intelligence`, PR #29 (kept draft).
+- Exact head audited before this documentation-only commit: `0ec544dda4061402b49bc44780bb1ffdae702753`.
+- CI verified: Secret scanning run `49098146053`; Validate QEngine Web `49098146003` (Prompt Studio static checks and root React production build/PWA); QEngine Agent API Container `49098146015`; QEngine Web E2E `49098146066` (Chromium desktop/mobile). All completed successfully.
+- Job-level verification: each listed job completed successfully with no failed steps.
+- Added `docs/MUNGIL_ENGINE_2_FINAL_ACCEPTANCE_AUDIT.md`, mapping each issue to delivered evidence, remaining gates and disposition.
+- Findings: P1–P8 are implementation/analysis foundations with explicit remaining gates; P0 rights clearance remains partial/unverified. Mock-provider browser interaction is verified, but no live-provider quality, real physics/AI/world simulation, broad assistive-technology/device evidence or production deployment is claimed.
+- Workflow retention: automatic completion cleanup is wired in the workflow definition and archives the report before cleanup; GitHub will not activate `workflow_run` until the workflow exists on default branch `main`. No history was deleted.
+- Merge decision: not ready to merge under the full original issue acceptance criteria. Keep PR #29 draft and preserve the single-branch/single-PR policy.
+- Follow-up: run all required CI again on the new documentation head; close issues only when their actual acceptance gates are met.
