@@ -184,15 +184,19 @@ function assessRuntimePhysics(
   const available = new Set(availableCapabilities);
   const missing = [...required].filter((capability) => !available.has(capability));
   const fallbacks: CharacterRuntimeAssessment['fallbacks'] = [];
-  for (const capability of missing) {
+  const unhandledMissing = missing.filter((capability) => {
     const declaration = runtime.capabilities.find((item) => item.id === capability);
-    if (declaration?.fallback) fallbacks.push({ capability, description: declaration.fallback });
-  }
+    const fallbackAllowed = Boolean(declaration?.fallback) &&
+      (declaration?.status === 'preferred' || declaration?.status === 'optional') &&
+      !(capability === 'physics.deterministic' && profile.determinism === 'strict');
+    if (fallbackAllowed) fallbacks.push({ capability, description: declaration!.fallback! });
+    return !fallbackAllowed;
+  });
   const explicitlyUnsupported = [...required].some((capability) =>
     runtime.capabilities.some((item) => item.id === capability && item.status === 'unsupported')
   );
   return {
-    status: explicitlyUnsupported || missing.length === required.size && required.size > 0
+    status: explicitlyUnsupported || unhandledMissing.length > 0
       ? 'unsupported'
       : missing.length > 0 ? 'partial' : 'supported',
     requiredCapabilities: [...required].sort(),
