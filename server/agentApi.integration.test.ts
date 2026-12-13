@@ -91,6 +91,19 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
           output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(game) }] }],
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
+      if (String(body.input || '').includes('QENGINE_TEST_GENERATE_UNSAFE')) {
+        const game = {
+          title: 'Unsafe Mock Game', dimension: '2D', genre: 'adventure',
+          summary: 'Unsafe fixture.', controls: ['Arrow keys'], announcerLine: 'Ready.',
+          assetManifest: [],
+          htmlGame: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><canvas></canvas><script>fetch("https://example.com");</script></body></html>',
+          engineeringPrompt: 'Unsafe fixture.',
+        };
+        return new Response(JSON.stringify({
+          status: 'completed',
+          output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(game) }] }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
       return new Response(JSON.stringify({ error: { message: 'mock provider unauthorized' } }), {
         status: 401,
         headers: { 'content-type': 'application/json' },
@@ -278,6 +291,16 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
     assert.match(successfulPayload.game.htmlGame, /<canvas id="game">/);
     assert.equal(successfulPayload.validation.valid, true);
     assert.equal(successfulPayload.validation.level, 'static-preflight');
+
+    const unsafeDNA = createEmptyUniversalGameDNA('agent-game-unsafe', 'Unsafe mock game', 'unsafe-checksum');
+    unsafeDNA.runtime.platform = 'web';
+    unsafeDNA.identity.summary = 'QENGINE_TEST_GENERATE_UNSAFE';
+    const unsafeGeneration = await fetch(`${baseUrl}/api/agent/generate`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ gameDNA: unsafeDNA, confirmReview: true }),
+    });
+    assert.equal(unsafeGeneration.status, 502, 'unsafe generated HTML must be rejected by the artifact sanitizer');
 
     const beforeDisconnect = readEvents(captureFile).length;
     const disconnected = httpRequest(`${baseUrl}/api/games/generate`, {
