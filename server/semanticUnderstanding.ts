@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   analyzeConceptPrompt,
+  CONCEPT_SCHEMA_VERSION,
   type ConceptAnalysis,
 } from './conceptIntelligence.ts';
 
@@ -81,6 +82,7 @@ export async function analyzeSemanticPrompt(
   if (options.signal?.aborted) throw new Error('SEMANTIC_ANALYSIS_ABORTED');
 
   const analyzer = options.analyzer ?? new DeterministicConceptAnalyzer();
+  if (!analyzer.analyzerId.trim() || !analyzer.analyzerVersion.trim()) throw new TypeError('CONCEPT_ANALYZER_METADATA_REQUIRED');
   const checksum = sha256(rawPrompt);
   const concept = analyzer.analyze(rawPrompt);
   const warnings: string[] = [];
@@ -143,7 +145,9 @@ export function validateSemanticAnalysisResult(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
   const result = value as Partial<SemanticAnalysisResult>;
   if (result.schemaVersion !== SEMANTIC_ANALYSIS_SCHEMA || typeof result.sourceChecksum !== 'string' || !/^[a-f0-9]{64}$/.test(result.sourceChecksum)) return false;
-  if (!Number.isInteger(result.sourceLength) || (result.sourceLength as number) < 3 || !result.concept) return false;
+  if (!Number.isInteger(result.sourceLength) || (result.sourceLength as number) < 3 || (result.sourceLength as number) > MAX_SEMANTIC_PROMPT_LENGTH || !result.concept) return false;
+  if (result.concept.schemaVersion !== CONCEPT_SCHEMA_VERSION || typeof result.concept.checksum !== 'string' || !/^[a-f0-9]{64}$/.test(result.concept.checksum)) return false;
+  if (!Array.isArray(result.warnings) || result.warnings.some((warning) => typeof warning !== 'string')) return false;
   if (!['heuristic', 'learned', 'manual', 'hybrid'].includes(String(result.semanticMode))) return false;
   if (!result.analyzer || typeof result.analyzer.id !== 'string' || !result.analyzer.id || typeof result.analyzer.version !== 'string' || !result.analyzer.version || !['heuristic', 'learned', 'manual'].includes(result.analyzer.mode)) return false;
   if (!['not-configured', 'available', 'failed'].includes(String(result.embeddingStatus))) return false;
