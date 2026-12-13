@@ -440,3 +440,11 @@ Apply these standards pragmatically:
 - Production Gemini URL-context now rejects all reference URLs unless the exact normalized hostname is present in REFERENCE_URL_ALLOWED_HOSTS. IP-literal hosts are rejected, and public DNS resolution must still return only globally routable addresses. This reduces exposure but does not pin Gemini provider-side DNS; keep the allowlist short/trusted or disable URL-context until a controlled fetch proxy is available.
 - Added a CI integration test that starts two independent QEngine server processes against a mocked Redis REST endpoint, alternates 8 allowed generation requests between instances, then verifies the ninth request is rejected with HTTP 429. Added production unapproved-host rejection to root E2E.
 - Production is still not deployable until the owner provisions real Upstash credentials, a trusted reference hostname allowlist, Firebase/Gemini configuration and an Express-capable host. No live production credentials were added to the repository.
+
+### 2026-12-13 — Render Docker staging preparation
+
+- Added a multi-stage Bun Dockerfile. The build stage compiles the root React PWA with public VITE_FIREBASE_* build arguments; the runtime stage includes Express, built assets, and the required 81 MB engine/godot source tree. Gemini and Upstash credentials are runtime-only and are not Docker build args.
+- Added .dockerignore to exclude Git history, tests, docs, the legacy static app, node_modules, artifacts and the large repository ZIP from the build context while preserving the engine source required at runtime.
+- Added render.yaml for a free Singapore staging web service with autoDeployTrigger=off and /api/health health checks. All Firebase/Gemini/Upstash values are manual; no secrets or service provisioning are included.
+- Added docs/DEPLOYMENT_RENDER.md with the staging sequence, environment variable contract, trusted proxy caveat, Firebase key restriction requirement, and explicit instruction not to promote free staging as production.
+- Added CI Docker build and container health smoke test. No Render resources have been created or approved; the connected workspace currently has no web services or Key Value stores.
