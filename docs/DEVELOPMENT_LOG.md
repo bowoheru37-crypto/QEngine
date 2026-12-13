@@ -695,3 +695,13 @@ Apply these standards pragmatically:
 - Commits: `9110635541d0158610d02e1033d587860c4afeac` (validator), `f0295bb674ab01a6caacd7844e61b3fc3693f13e` (tests).
 - Validation: exact-head commit `963632bf8c4cc5877f73e957a322d9363fa3f67c` passed all four required workflows: Secret scanning (`49119771504`), QEngine Agent API Container (`49119771533`), Validate QEngine Web (`49119771522`), and QEngine Web E2E (`49119771472`). The validation workflow completed build/typecheck, lint, and `test:asset-pipeline`; E2E completed desktop/mobile browser tests and three Lighthouse audits. No local test result is claimed.
 - Remaining: GLB/GLTF/FBX renderer and loader integration, packaged relative dependency resolution, scene/map/level authoring/runtime binding, full browser matrix, exact-head CI and performance evidence. Cloud binary storage remains out of scope unless explicitly approved.
+
+
+### Asset import performance and GLTF metadata bounds — 2026-12-13
+
+- Commit: `e4d008911239d6aa9ef6c07140fbae5a905dac45` on `integration/ready-for-main`; permanent `dev/asset-pipeline` was fast-forwarded to the same implementation head.
+- Performance: binary signature detection now inspects only the first 4 KiB and uses a bounded, no-copy byte view instead of converting the full asset (up to 50 MB) into an ASCII string.
+- Validation: GLTF buffer/image references are capped at 256 entries, each external URI is capped at 512 characters, and malformed dependency metadata is rejected before a loader can resolve it.
+- Regression tests: import of an 8 MiB PNG, and rejection of GLTF with 257 buffer/image dependencies.
+- Exact-head CI on `e4d008911239d6aa9ef6c07140fbae5a905dac45`: Validate QEngine Web `49132303837` — success; QEngine Web E2E `49132303844` — success; QEngine Agent API Container `49132303834` — success; Secret scanning `49132303903` — success. E2E included Chromium desktop/mobile coverage, offline checks, Godot headless validation and three Lighthouse audits.
+- Scope remains partial: no GLB/glTF/FBX renderer/loaders, packaged external-resource resolver, scene/map/level editor/runtime binding, cloud binary upload, or full Mungil/game runtime is claimed by this batch. Keep issue #36 open and PR #37 draft until the remaining acceptance criteria are implemented and tested.
