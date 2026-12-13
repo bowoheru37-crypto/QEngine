@@ -937,3 +937,16 @@ Apply these standards pragmatically:
 - Lighthouse: Performance 93, Accessibility 100, Best Practices 100, SEO 100; LCP 2,708 ms, CLS 0.004, TBT 0 ms; artifact ID `16671164659`.
 - CI diagnostics were retained: first event-contract run found an un-narrowed durationMs value; next run found a test fixture missing the event payload. Both were corrected; the final exact head passed.
 - Runtime execution of event triggers/cues and actual provider-generated image/audio assets remain future acceptance gates. No runtime capability is claimed.
+
+
+### 2026-12-13 — Workflow retention safety correction
+
+- Scope: QEngine web/repository automation safety; no native Android/desktop work.
+- Audit finding: the workflow-run consolidation inventory correctly archived a report, but its cleanup job condition also allowed automatic `workflow_run` executions to delete old completed runs. This contradicted the README's report-only description for automatic triggers and the intended requirement that deletion be explicitly authorized.
+- Fix: cleanup now runs only for `workflow_dispatch` when `dry_run=false`. Push, schedule and `workflow_run` events remain inventory/report-only; their reports are archived without deleting Actions history. Manual dispatch defaults to dry-run.
+- Documentation: corrected README wording to state that the inventory includes active and disabled workflows.
+- Files changed: `.github/workflows/workflow-run-consolidation.yml`, `README.md`, and this log.
+- Validation: change committed to the existing single working branch; exact-head CI must run and be inspected before this fix is considered validated. No Actions history was deleted by this correction.
+- Deployment/browser verification: not applicable to this automation-only change; existing live deployment status is unchanged.
+- Blockers: verify exact-head web validation, agent API container, web E2E and secret scanning. Keep PR #29 draft and do not merge while original acceptance gates remain open.
+- Next: inspect exact-head CI, then resume the highest-priority outstanding acceptance work without repeating completed foundations.
