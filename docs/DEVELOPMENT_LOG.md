@@ -606,3 +606,29 @@ Apply these standards pragmatically:
 - Scope exclusions preserved: no hosting/deployment, production server configuration/secrets, native Android/desktop, APK/AAB or unverified upstream Mungil runtime/compiler/assets. Focus remains on QEngine web game generation and Prompt Studio while preserving existing UI and behavior.
 - Initial planning commit: `a8b1ab6e4d6b6acca44d17f0d16caf0a552a6f36` (roadmap file on the program branch).
 - Verification at this planning step: repository metadata, branch inventory, root tree, relevant docs/source and open issue/PR state inspected. Full implementation tests have not yet been run because this step adds planning artifacts only.
+
+
+### 2026-12-13 — Mungil 2.0 P0 audit and P1 Universal Game DNA foundation
+
+- Scope: continue on the single Mungil 2.0 branch and PR; browser-first QEngine only.
+- Repository baseline:
+  - Root application is Vite/React 19 with TypeScript 7, Express 5 API, Gemini provider integration, optional Firebase saves, and a retained static Prompt Studio fallback.
+  - Existing test entry point is `bun run test:planning-adapter`; root validation workflow also runs build, lint, API smoke, Docker smoke, browser E2E and Lighthouse checks.
+  - Existing `server/conceptIntelligence.ts` is a deterministic, offline heuristic lexicon analyzer with explicit checksums, ambiguity/conflict reporting and bounded input. It is not a learned embedding model and its lexicon coverage is intentionally limited.
+  - Existing `server/mungilPlanningAdapter.ts` is an opt-in advisory adapter; current eligibility is restricted to the 2D browser path. It does not generate assets or playable games.
+- Rights/provenance:
+  - Existing integration research records that upstream MungilEngine main had no discoverable root LICENSE/LICENSE.md/COPYING at the time of inspection. This is not legal clearance. No upstream runtime/compiler/source/assets/dependencies were imported in this phase.
+  - Keep the current QEngine-owned adapter isolated. Obtain explicit written permission/license evidence before copying or redistributing upstream implementation or assets.
+- Implemented in this phase:
+  - Added `server/universalGameDNA.ts`: versioned, provider/runtime-neutral contract for identity and concept locks, compositional genres/moods/experience axes, world, camera, art, audio-visual, characters, hierarchical state/movement/animation/physics, mechanics graph, AI, HUD/UI/input/accessibility, runtime capabilities and provenance/optional embedding metadata.
+  - Added structural and cross-reference validation for schema versions, bounds, duplicate IDs, state transitions, mechanics graph edges, runtime declarations, honest analyzer provenance and embedding dimensions.
+  - Added a genre-neutral empty DNA factory; no genre is silently selected.
+  - Added `server/universalGameDNA.test.ts` with contract, invalid-input, numeric-bound, camera, state graph, mechanic graph and provenance/embedding fixtures.
+- CI evidence:
+  - Planning-only head `0b7e48795386bf9c0cbd942f7abf36a4236c0137`: Validate QEngine Web, QEngine Web E2E and Secret scanning all completed successfully.
+  - Implementation head at this log update: new validation, E2E, API container and secret-scan workflows were triggered. The initial secret-scan run failed at Gitleaks; this log does not assume a cause. Root build/typecheck and API container checks were still running when first inspected. Confirm exact-head outcomes before claiming success.
+- Not completed:
+  - P0 rights confirmation remains open; no legal conclusion is made.
+  - P1 migration/backward-compatibility policy and fixtures remain to be completed.
+  - P2 semantic analyzer/provider adapter, P3 latent operations, P4-P8 capabilities and actual playable evidence remain future work.
+- Next actions: inspect exact-head CI results; fix any type/test/build regressions; complete P1 migrations/fixtures; document and triage Gitleaks findings from the actual job log without suppressing real secrets.
