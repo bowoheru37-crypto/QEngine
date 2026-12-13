@@ -83,15 +83,20 @@
         },
         "dimension": {
           "type": "string",
-          "enum": ["2D", "3D"]
+          "enum": [
+            "2D",
+            "3D"
+          ]
         },
         "godotModules": {
           "type": "array",
           "description": "Matched engine/godot subsystem paths (max 16).",
           "items": {
             "type": "string",
-            "maxLength": 160
-          }
+            "maxLength": 160,
+            "pattern": "^engine/godot/[A-Za-z0-9_./-]+$"
+          },
+          "maxItems": 16
         },
         "announcerLine": {
           "type": "string",
