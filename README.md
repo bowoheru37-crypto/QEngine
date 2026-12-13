@@ -74,6 +74,12 @@ CI runs the legacy static-PWA suite and the root React/API/PWA suite separately.
 
 The workflow also checks a generated Godot fixture with the Godot 4.8 stable headless runtime and runs Lighthouse thresholds for Performance, Accessibility, Best Practices and SEO. Lighthouse scores are lab results, not field Core Web Vitals.
 
+## Workflow history retention
+
+- `.github/workflows/workflow-run-consolidation.yml` inventories only active workflows and archives a report of completed runs, retaining the newest 500 per workflow.
+- Push, scheduled and `workflow_run` triggers are report-only. The cleanup job is skipped for every automatic trigger.
+- Historical runs can be deleted only through an explicit manual dispatch with `dry_run=false`; the inventory report is archived before deletion. Review the report first because deleting a workflow run also removes its associated logs/artifacts.
+
 ## Deployment status and migration guardrails
 
 - GitHub Pages still publishes apps/qengine-prompt-studio/. Keep this workflow and directory until a full-stack host serves the root React app and Express API successfully.
