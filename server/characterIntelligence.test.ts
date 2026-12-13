@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEmptyUniversalGameDNA } from './universalGameDNA.ts';
 import { analyzeCharacterProfile, analyzeCharactersForRuntime } from './characterIntelligence.ts';
-import type { CharacterProfile } from './universalGameDNA.ts';
+import type { CharacterProfile, RuntimeTarget } from './universalGameDNA.ts';
 
 function characterFixture(): CharacterProfile {
   return {
@@ -50,7 +50,7 @@ function characterFixture(): CharacterProfile {
   };
 }
 
-const runtime = {
+const runtime: RuntimeTarget = {
   platform: 'web',
   dimension: '3D',
   capabilities: [
