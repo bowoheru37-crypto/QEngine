@@ -25,7 +25,7 @@ If inventory generation or artifact upload fails, the cleanup job does not run. 
 
 Download the `workflow-run-consolidation-<run-id>` artifact before investigating a cleanup. Deleting a GitHub Actions run is irreversible through this workflow and also removes the run's associated logs and artifacts. The archived JSON report is therefore the audit record of what was eligible and what was targeted.
 
-The retention policy is intentionally conservative: scheduled runs never delete; manual deletion is explicit, excludes disabled workflows and active runs, and retains 500 completed runs **for every active workflow**, rather than 500 runs for the repository as a whole.
+The retention policy is intentionally conservative: scheduled runs never delete; manual deletion is explicit, excludes queued/in-progress runs and the current consolidation run, and retains 500 completed runs **for every workflow**, rather than 500 runs for the repository as a whole.
 
 ## Required repository permissions
 
