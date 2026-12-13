@@ -59,7 +59,7 @@ export function createBrowserPlanningResult(rawPrompt: string): BrowserPlanningR
     throw new RangeError('PROMPT_OUT_OF_BOUNDS');
   }
 
-  const normalized = rawPrompt.normalize('NFKC').replace(/\\s+/g, ' ').trim();
+  const normalized = rawPrompt.normalize('NFKC').replace(/\s+/g, ' ').trim();
   const genres = matches(normalized, GENRES);
   const mechanics = matches(normalized, MECHANICS);
   const dimensions = (['2D', '2.5D', '3D'] as const).filter((dimension) =>
@@ -69,8 +69,8 @@ export function createBrowserPlanningResult(rawPrompt: string): BrowserPlanningR
   const constraints: string[] = [];
   const ambiguities: string[] = [];
 
-  if (/\\b(offline|tanpa internet|tanpa koneksi)\\b/i.test(normalized)) constraints.push('offline');
-  if (/\\b(online only|wajib online|always online)\\b/i.test(normalized)) constraints.push('online-only');
+  if (/\b(offline|tanpa internet|tanpa koneksi)\b/i.test(normalized)) constraints.push('offline');
+  if (/\b(online only|wajib online|always online)\b/i.test(normalized)) constraints.push('online-only');
   if (constraints.includes('offline') && constraints.includes('online-only')) {
     ambiguities.push('offline and online-only requirements conflict; preserve the original request and do not guess.');
   }
@@ -90,7 +90,7 @@ export function createBrowserPlanningResult(rawPrompt: string): BrowserPlanningR
     '- Do not change the selected target platform, infer missing requirements, or add unsupported capabilities.',
     '- This is planning metadata only: it does not represent executed tasks, generated assets, validated files, or a playable artifact.',
     '- QEngine remains responsible for generation, output validation, preview, refinement, and export.',
-  ].join('\\n').slice(0, MAX_HINT_CHARS);
+  ].join('\n').slice(0, MAX_HINT_CHARS);
 
   return {
     schemaVersion: QENGINE_PLANNING_SCHEMA,
