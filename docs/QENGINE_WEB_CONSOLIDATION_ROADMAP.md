@@ -1,8 +1,8 @@
 # QEngine Web Consolidation Roadmap
 
-**Status:** P0–P4 implementation and automated acceptance are merged to main (latest verified code commit 7f9f11d7d1563fb6d66d1f76ca8d1fa718c07ba0; latest main documentation head 7cf50903650f6dbe3834745ca79aece36d07a248). P5 security controls, Docker packaging and Firebase emulator coverage are implemented; production hosting and owner-controlled credentials remain open. P6 is intentionally deferred until the production migration is verified.
-**Active branch:** `fix/prompt-studio-brief-orchestration` (PR #16; pending CI/review)
-**Primary application:** root Vite/React application, with `src/` as the only maintained web application source.
+**Status:** P0–P5 repository implementation and automated acceptance are merged to main through PR #17 (merge commit `d2668347459678c0f99c8464ddb7d959d1ed338e`). The current follow-up adds a source-grounded capability registry and deterministic Prompt Studio orchestration; it is not yet merged. Hosting/deployment and owner-managed production provider configuration remain outside the current work scope. Native Android/desktop builds remain deferred.
+**Active branch:** `feat/prompt-studio-capability-orchestrator` (Prompt Studio follow-up; validation pending)
+**Primary application:** root Vite/React application, with `src/` as the maintained web application source; `apps/qengine-prompt-studio/` remains a legacy static PWA pending explicit parity and retirement gates.
 
 ## Product and architecture decisions
 
@@ -79,12 +79,13 @@
 
 > This section is authoritative. Older timestamped checkpoints below are retained for project history and may describe intermediate states that have since been superseded.
 
-### Current follow-up — PR #16 (Prompt Studio orchestration)
+### Prompt Studio capability-orchestration follow-up
 
-- Prompt Studio now compiles a browser-first engineering brief and passes the entire brief to the generator, including repository context, target devices, technology and quality priorities.
-- The legacy native technology defaults/options are replaced by browser game stacks; Godot Web remains optional and native builds remain deferred.
-- Editable repository context and a deterministic Playwright handoff regression test are included.
-- PR #16 is not merged; validate the latest head and merge only after required CI checks pass.
+- The current follow-up branch introduces `src/data/promptCapabilities.ts`, a deterministic registry of repository-owned browser game, artifact preflight, provider routing, local draft, PWA, optional Firebase, opt-in concept-planning, and optional Godot Web capabilities.
+- The React Prompt Studio lets the user select which existing capability modules belong in the generated engineering brief. Each selected module carries evidence paths, status, and activation/boundary notes.
+- The workflow remains honest about boundaries: a repository URL is not an automatic repository scan; capability source code does not prove secrets, configuration, permissions, deployment, or runtime availability; provider secrets remain server-side.
+- A Playwright regression test verifies selected capability evidence is included in the brief handed to the existing game-generation API.
+- This follow-up is not merged until its CI checks and review pass.
 
 ### P0–P4 — implementation and automated validation complete
 
