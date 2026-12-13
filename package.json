@@ -24,6 +24,7 @@
     "firebase": "^13.5.0",
     "jszip": "^3.10.2",
     "lucide-react": "^1.91.0",
+    "preact": "10.29.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
