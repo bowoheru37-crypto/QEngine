@@ -6,6 +6,7 @@ interface PromptStudioViewProps {
 }
 
 const DEVICES = [
+  'Desktop browser (Windows/macOS/Linux)',
   'Android smartphone',
   'iPhone / iOS',
   'Android tablet',
@@ -38,7 +39,7 @@ const DEFAULT_FORM = {
   repositoryUrl: '',
   repoContext: 'Audit repository berdasarkan bukti. Aplikasi utama berada di src/ (React/Vite) dengan API Express di server.ts. Gunakan ulang modul, skema, tes, dan workflow yang sudah ada. Godot Web hanya jalur opsional bila kebutuhan membenarkannya; native Android/desktop ditunda.',
   detail: 'Lengkap dan implementable: arsitektur browser-first, struktur folder, kode inti, acceptance criteria, pengujian otomatis/manual, optimasi, aksesibilitas, keamanan, deployment, rollback, dan handoff.',
-  devices: ['Android smartphone', 'Progressive Web App'],
+  devices: ['Desktop browser (Windows/macOS/Linux)', 'Android smartphone', 'Progressive Web App'],
   quality: ['Performance & battery', 'Security & privacy', 'Accessibility', 'Testing & CI/CD'],
 };
 
