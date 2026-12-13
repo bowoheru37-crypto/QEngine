@@ -179,3 +179,50 @@ The UI now labels the canvas as a procedural demo and states that imported model
 - Regression coverage: `src/lib/worldDocuments.test.ts` constructs two individually dimension-valid layers whose combined tile count exceeds the aggregate cap and asserts rejection.
 - Implementation commits: `42caf0d4862707ee1dfdc8ba35f7d5a28eb16ae2` (guard), `962eac613fdf8594c86ad638fd6a2e10374dd789` (early rejection), `a954d5a82caceb321afcfa82aad1e85dc06560e6` (regression test).
 - Status at ledger update: IMPLEMENTED; exact-head CI and runtime test evidence are pending. Do not mark ACCEPTED until the latest SHA's complete required workflows pass. Existing scene/map/level foundation remains accepted only to its prior documented scope; issue #36 and Web production readiness remain OPEN.
+
+
+## 13. Exact-head CI and retired asset-pipeline candidate audit — 2026-12-14
+
+**Current verified head:** `13d7610bc838d8f4b875764f5deb688e3135e67e`  
+**Main baseline:** `70129c3572738895812a901c0da77ff7310c8c0d`  
+**Branch / PR:** `integration/asset-workspace-mainline` / PR #46  
+**Compare:** 18 commits ahead, 0 behind; 14 changed paths.
+
+### Exact-head workflow evidence
+All four workflows completed successfully on this same exact SHA:
+- Validate QEngine Web: `49175722128` — root production build/typecheck, PWA, lint, planning adapter, world-document tests, asset-manifest tests, PORT/Docker smoke and Prompt Studio static checks.
+- QEngine Web E2E: `49175722175` — Chromium desktop/mobile E2E, root mobile/game/offline journeys, Redis shared-rate-limit check, Godot headless export, three Lighthouse audits and enforced thresholds.
+- QEngine Agent API Container: `49175722199` — production API container build and secured health/API smoke.
+- Secret scanning: `49175722146` — repository and commit-history credential scan.
+Every reported job and required step completed successfully. This is exact-head automated CI evidence, not live production deployment, physical-device certification, or issue #36 acceptance.
+
+### Aggregate map validation clearance
+- `src/lib/worldDocuments.ts` exports `MAX_MAP_TOTAL_TILE_CELLS = 4_000_000` and rejects aggregate layer cells above the cap before scanning/copying the over-limit layer.
+- `src/lib/worldDocuments.test.ts` covers two individually dimension-valid layers whose combined cells exceed the cap.
+- The test is included in the root validation workflow and passed on the exact head above.
+- ACCEPTED for this narrow validator-hardening criterion only.
+
+### Retired `dev/asset-pipeline` candidate — file-level decision
+The branch was inspected as historical evidence only. No candidate file was merged or copied into the active branch.
+
+| Candidate file | Observed blob SHA | Decision |
+|---|---|---|
+| `src/types/assets.ts` | `26bd3f0032ffec49cbed90e37d6ce7abdc25be0d` | Reuse schema ideas only after reconciling IDs, references and project ownership |
+| `src/lib/assetPipeline.ts` | `06ea79a9be2617ca60e611aa5332d5b93c636eaf` | Adapt selectively; regex SVG sanitizer is not a security boundary |
+| `src/lib/assetStore.ts` | `599a30248fbaf8bdd4ebaa5ad7ae787022a6cb80` | Hold pending quota/error, metadata/blob integrity, concurrency and lifecycle tests |
+| `src/lib/assetBundle.ts` | `f69eb0a1f2ff41778dcf4cb1ae22c5bac61544b9` | Reject current ZIP importer pending redesign |
+| `src/components/AssetWorkspace.tsx` | `3638b3df1aab22f52d26ca3602eb4625bf1b91c1` | UI candidate only; reconcile navigation, project identity, accessibility and object URL lifecycle |
+| `src/lib/assetPipeline.test.ts` | `450d7d9986f9cdfa3003f1f98885d65fc3231353` | Reuse relevant fixtures after adaptation; does not provide store/bundle integration coverage |
+
+### Rejection reasons and unproven behavior
+1. ZIP import sets `checkCRC32: false` and reads private JSZip `_data.uncompressedSize`; neither is an acceptable archive-security or decompression-budget boundary.
+2. No `assetStore.test.ts` or `assetBundle.test.ts` exists on the inspected candidate. IndexedDB quota failures, concurrent/cross-tab writes, metadata/blob consistency, archive rollback and adversarial ZIP cases lack direct evidence.
+3. SVG validation is regex-based, not parser-grade sanitization.
+4. Preview modes are image/audio/video/JSON; GLB/glTF/FBX have no real model renderer. Metadata parsing or a procedural demo is not geometry preview.
+5. Per-file cancellation is cooperative; ZIP import cancellation is absent.
+6. Store-level quota recovery and project consistency lack a recorded test suite.
+
+### Porting rule and remaining issue #36 gates
+Do not cherry-pick or merge the retired branch wholesale. Build the project-asset feature in tested slices on this branch: canonical storage/manifest invariants; bounded archive ingestion with documented public APIs; parser-grade SVG handling; then lazy preview UI. Preserve generator attachments (`gameAssets.ts`, `server/assetPipeline.ts`), saved games, Godot ZIP export and PWA behavior.
+
+Issue #36 remains OPEN. General project asset library/upload, IndexedDB quota/concurrency/recovery tests, safe ZIP import/export/CRC/decompression/rollback/cancellation, parser-grade SVG sanitization, real media/model preview and dependency resolution, complete desktop/mobile asset journeys, and production provider/hosting verification are not accepted. Do not close issue #36, merge PR #46, or declare production readiness from foundation CI alone.
