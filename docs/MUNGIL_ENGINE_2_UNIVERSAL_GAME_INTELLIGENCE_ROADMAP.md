@@ -32,6 +32,8 @@ QEngine remains the product and execution owner. Mungil capabilities are integra
 
 The status above is intentionally conservative. A schema field is not an implemented runtime feature; a green build is not proof of a playable game. CI results must be tied to the exact current PR head.
 
+**Latest verified P3 foundation head:** `efda0f135916f82b018361aaa63e7510a8d40802` passed all five checks: Validate QEngine Web (`49094118554`), QEngine Web E2E (`49094118539`), QEngine Agent API Container (`49094118527`), Secret scanning (`49094118590`), and Prompt Studio static checks. The E2E workflow also completed legacy PWA tests, root React mobile/game/offline tests, Godot 4 headless validation, Lighthouse audit and Web Vitals thresholds. Documentation commits after this code head require fresh exact-head checks before merge.
+
 ## 2. Non-negotiable engineering principles
 
 1. **No per-genre grammar explosion.** New genres should be expressible through compositional features, mechanics and constraints rather than a growing list of hard-coded visual grammars.
