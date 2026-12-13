@@ -120,7 +120,7 @@ A standalone, versioned adapter contract is defined in [MUNGIL_ENGINE_ADAPTER_CO
 **Implemented in QEngine-owned code; opt-in and disabled by default.**
 
 - Added `server/mungilPlanningAdapter.ts`, a deterministic, offline, bounded browser-game planning helper. It normalizes Unicode/whitespace, detects a deliberately small set of genre/mechanic signals, reports conflicting constraints and records a SHA-256 fingerprint of the exact source prompt.
-- The helper produces hints only for browser prompts with exactly one explicit supported dimension: 2D or 2.5D. It skips 3D, unspecified and conflicting dimensions rather than making unsupported assumptions.
+- The helper produces hints only for browser prompts with exactly one explicit 2D dimension. It skips 2.5D (QEngine has no separate 2.5D execution mode), 3D, unspecified and conflicting dimensions rather than making unsupported assumptions.
 - The helper is independently authored in QEngine. No Mungil source files, assets, binaries, dependencies, lockfiles or Studio UI were copied or vendored.
 - The existing server generation path consumes only bounded advisory text when `QENGINE_MUNGIL_PLANNING_ENABLED=true`. The flag defaults to false. The user's original prompt, target platform, visual direction and QEngine output validation remain authoritative.
 - Disabled, malformed, Godot, unsupported-dimension and ambiguous requests preserve the established QEngine generation path. No route response, React component, CSS or navigation changes were made.
