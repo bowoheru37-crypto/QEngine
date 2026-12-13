@@ -68,7 +68,7 @@ function interpolateAxes(left: FeatureAxis[], right: FeatureAxis[], amount: numb
       ...(from?.min !== undefined || to?.min !== undefined ? { min } : {}),
       ...(from?.max !== undefined || to?.max !== undefined ? { max } : {}),
     };
-  });
+  }).filter((axis) => a.has(axis.id) || (amount > 0 && axis.value !== 0));
 }
 
 function interpolateSemanticRepresentation(
