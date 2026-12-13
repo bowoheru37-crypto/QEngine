@@ -9,11 +9,11 @@
 
 QEngine remains the sole owner of the user prompt, user-visible workflow, generation execution, playable HTML artifact, preview, refinement and export. The adapter is an optional planning capability invoked by the existing server workflow before the current generator. It must not become a second product, provider router, asset registry, game runtime or generator.
 
-The first supported capability set is deliberately narrow:
+The contract describes a staged capability boundary, not a claim that all stages exist in the current runtime.
 
-- concept_analysis: structured intent/provenance hints.
-- adaptive_plan: bounded web-target gameplay/platform/performance proposal.
-- production_task_graph: planning metadata only; no provider dispatch or asset execution.
+- Implemented now: `concept_analysis` as bounded intent/provenance hints.
+- Reserved for later stages: `adaptive_plan` and `production_task_graph`, subject to compatibility, rights, resource, validation and execution ownership review.
+- No current code executes a task graph, dispatches providers or generates external assets.
 
 The adapter must not return executable code, HTML, scripts, arbitrary URLs, provider credentials, binary assets or instructions that can grant tools/permissions. It cannot override an explicit user target or policy.
 
