@@ -1,0 +1,185 @@
+# QEngine Web Completion Checklist
+
+**Snapshot date:** 2026-12-14  
+**Repository:** `bowoheru37-crypto/QEngine`  
+**Active scope:** QEngine root web application through production readiness  
+**Current phase:** W0 — baseline and traceability (initial inventory; evidence reconciliation remains in progress)  
+**Source of truth:** `main`; do not treat a branch or draft PR as accepted until its exact head is verified.
+
+## 1. Owner decision and scope lock
+
+Until W0–W7 are accepted, active implementation is restricted to the browser/web product: root application, browser runtime, Prompt Studio, editor/workspace, assets, APIs, persistence, provider integration, PWA, security, accessibility, performance, CI, hosting, deployment and operations.
+
+Deferred and not current implementation targets:
+- Native Android/iOS/desktop applications and APK/AAB.
+- Native Godot engine/editor compilation and native runners.
+- ARM64 assembly, native binary toolchains and unrelated engine expansion.
+- Full Mungil language/compiler/runtime expansion and native engine integrations, except an already-existing browser capability that is explicitly required by a web acceptance criterion.
+
+Do not create parallel product implementations. The maintained product source is root `src/`, `server.ts`, `server/`, `public/` and root build/test/deploy configuration. Preserve `apps/qengine-prompt-studio/` as a fallback until parity and retirement gates are demonstrated. Do not delete archives or engine source without reference and rights evidence.
+
+## 2. Status vocabulary
+
+| Status | Meaning |
+|---|---|
+| NOT STARTED | No implementation/evidence yet |
+| IN PROGRESS | Active work with a defined next step |
+| BLOCKED | Cannot safely proceed until a named dependency is resolved |
+| IMPLEMENTED | Code exists; acceptance is not yet proven |
+| TESTED | Required tests passed on the exact recorded commit |
+| ACCEPTED | Every applicable criterion has evidence and owner/release acceptance |
+
+Only **ACCEPTED** counts as complete. Unknown, stale, historical, or branch-only evidence must not be promoted to current acceptance.
+
+## 3. W0 — repository and issue inventory
+
+### Repository baseline observed
+
+- Default branch: `main`.
+- Main commit after PR #42: `e21b696a0829778f37313ff05725ee3274e5c896`.
+- PR #42, documentation-only web-first scope/governance update, was squash-merged successfully. Its exact head `302ddc00f3dda1ee5582f1eb715001f113a8ac1f` had four successful checks: root production build/PWA, Chromium desktop/mobile E2E, Prompt Studio static checks and repository/commit-history secret scanning.
+- Root application is Vite + Preact-compatible React surface, with Express server/API, Firebase integration and Gemini/provider integration.
+- Root package scripts include `build`, `lint` and `test:planning-adapter`. Browser suites/configuration and GitHub Actions workflows are present.
+- Primary web source areas found: `src/App.tsx`, `src/components/`, `src/lib/`, `src/data/`, `src/types/`, `server.ts`, `server/`, `tests/`, `.github/workflows/`.
+- Important existing capabilities/files include `PromptStudioView.tsx`, `ArcadeView.tsx`, `AssetStudioView.tsx`, `WebIdeView.tsx`, `WorkflowEditorView.tsx`, `QualityCenterView.tsx`, `src/lib/gameAssets.ts`, `src/lib/godotZip.ts`, `src/lib/workspaceAdapter.ts`, `server/assetPipeline.ts` and their related tests.
+- This is an inventory of repository paths, not proof every screen or API is reachable, correct, secure or production-ready.
+
+### Open GitHub issue disposition
+
+| Issue | Subject | Web-first disposition | Status |
+|---|---|---|---|
+| #36 | Web asset upload/import/preview/workspace/export | Active web work; reconcile existing root asset attachment functionality with integration-branch asset workspace before implementing more | IN PROGRESS |
+| #20 | Mungil P0 audit, capabilities and rights | Defer Mungil expansion; retain rights/provenance findings as constraints if web code reuses external material | BLOCKED / DEFERRED |
+| #21 | Universal Game DNA schemas | Defer broad Mungil/game-intelligence expansion; reuse existing contracts only where a web acceptance criterion requires them | BLOCKED / DEFERRED |
+| #22 | Semantic prompt understanding/embedding adapters | Defer provider/model expansion; preserve current web prompt behavior and security boundaries | BLOCKED / DEFERRED |
+| #23 | Latent variation and Concept Lock | Defer engine/intelligence expansion | BLOCKED / DEFERRED |
+| #24 | Genre/mood/camera/art/audio design intelligence | Defer engine/intelligence expansion | BLOCKED / DEFERRED |
+| #25 | Character movement/animation/physics | Defer runtime/engine expansion | BLOCKED / DEFERRED |
+| #26 | Gameplay/AI/world/progression intelligence | Defer runtime/engine expansion | BLOCKED / DEFERRED |
+| #27 | HUD/input/accessibility game-design contracts | Defer engine-specific contracts; web app accessibility and responsive UX remain active under W1/W4 | BLOCKED / DEFERRED |
+| #28 | Hybrid generation/agent workflow/web-game artifacts | Defer broad Mungil generation work; only concrete existing web-product gaps may be promoted into web backlog after dependency review | BLOCKED / DEFERRED |
+| #30 | Mungil language/bytecode/WASM workbench and engine ecosystem | Defer compiler/runtime/toolchain expansion; do not use as a reason to start parallel engine work | BLOCKED / DEFERRED |
+
+Deferred does not mean deleted or closed. Preserve issue history and resume only after web production sign-off, unless a narrowly scoped web dependency is explicitly identified and approved.
+
+### Open PR disposition observed
+
+| PR | Subject | Disposition |
+|---|---|---|
+| #37 | Browser asset pipeline, base `main` | Draft; do not merge. Its integration head is 86 commits ahead and 4 behind `main` at this snapshot, with overlapping app, package, workflow, test and documentation paths. Reconcile deliberately before promotion. |
+| #38 | Mungil VM hostile-bytecode hardening | Draft; deferred with Mungil work. |
+| #29 | Universal Generative Game Intelligence | Draft legacy workstream; deferred. Do not merge wholesale. |
+
+PR #42 is merged and is no longer an open PR. Re-check live GitHub state before acting on any row above.
+
+## 4. Web work packages and acceptance checklist
+
+### W0 — baseline and traceability
+
+- [x] Record owner scope decision and web-only priority in repository governance (PR #42).
+- [x] Record sequential W0–W7 roadmap and acceptance vocabulary (PR #42).
+- [x] Inventory current default branch, primary source areas, root scripts and workflows.
+- [x] Enumerate open issues and classify web-active vs deferred work.
+- [x] Identify PR #37 integration divergence and overlapping paths; prohibit wholesale merge.
+- [ ] Read and reconcile all web-relevant issue bodies, comments, linked PRs and every acceptance checkbox.
+- [ ] Build a complete route/view/component-to-feature matrix from the actual root app navigation and imports.
+- [ ] Build an API-to-auth/rate-limit/validation/persistence/test matrix from server route registration.
+- [ ] Build a data ownership/schema/migration matrix for local, IndexedDB, Firebase/Firestore and server-owned data.
+- [ ] Map each web acceptance criterion to source paths, tests, exact commits, workflow runs and remaining gaps.
+- [ ] Record all open web-specific issues discovered beyond the current #36 inventory.
+- [ ] Establish one current exact-main baseline for build, typecheck, lint, unit/integration, browser E2E, security, Docker/API smoke, bundle and Lighthouse.
+- [ ] Publish the reconciled checklist and update roadmap/development log with evidence and next owner action.
+
+### W1 — product and UX completeness
+
+- [ ] Verify every primary route and view is reachable from the root application.
+- [ ] Verify loading, empty, error, success, cancellation and recovery states for every major workflow.
+- [ ] Verify editor/workspace, Prompt Studio, generator, Arcade, asset workspace and preview journeys end-to-end.
+- [ ] Verify mobile and desktop layouts, keyboard navigation, touch targets, focus, dialogs and navigation.
+- [ ] Ensure legacy static PWA is fallback-only and identify parity/retirement gaps without deleting it.
+
+### W2 — functional and data integrity
+
+- [ ] Verify all user-facing controls are wired to real behavior; remove inert or misleading affordances.
+- [ ] Verify API request/response schemas, validation, idempotency, cancellation, timeout and error contracts.
+- [ ] Verify local persistence, IndexedDB lifecycle/quota handling, Firebase authorization and server persistence boundaries.
+- [ ] Verify create/read/update/delete, autosave, restore, import/export and migration behavior.
+- [ ] Reconcile #36 asset pipeline with existing `gameAssets` / `server/assetPipeline` and draft PR #37; do not duplicate the two distinct asset concepts.
+- [ ] Verify file signatures, parsers, size/count/archive limits, checksums, normalized paths, SVG sanitization, external-resource policy and safe preview.
+- [ ] Verify project ZIP round-trip, missing/duplicate references, rollback, cancellation and malformed-file handling.
+- [ ] Verify all web-game export/preview flows and explicitly distinguish browser-playable output from native engine execution.
+
+### W3 — security and privacy
+
+- [ ] Review authentication and authorization on every protected API and data operation.
+- [ ] Verify server-only secrets and prevent secret leakage to browser bundles, logs, artifacts and error messages.
+- [ ] Verify rate limits, shared production limits, abuse controls, CORS, trusted proxy configuration and production PORT behavior.
+- [ ] Review SSRF and URL-context boundaries, DNS/private-address protections and provider fetch behavior.
+- [ ] Review upload/import/ZIP/asset preview paths against traversal, ZIP bombs, malicious SVG, malformed media, script execution and resource exhaustion.
+- [ ] Verify Firestore rules with emulator coverage and production Firebase configuration/referrer restrictions.
+- [ ] Review retention, deletion, consent, local data disclosure and backup/recovery expectations.
+
+### W4 — performance and accessibility
+
+- [ ] Run reproducible three-run Lighthouse on the exact release candidate; retain all results and median.
+- [ ] Verify Core Web Vitals targets and bundle-size budgets; lazy-load heavy editor/asset/preview features.
+- [ ] Verify 320 CSS px reflow, 200% zoom, keyboard-only operation, screen-reader labels/status, contrast and reduced motion.
+- [ ] Test memory and responsiveness on representative low-resource mobile browsers.
+- [ ] Verify object URL, worker, event-listener, subscription and IndexedDB cleanup/lifecycle.
+
+### W5 — reliability and release engineering
+
+- [ ] Require all applicable workflows on exact release SHA: build/typecheck/lint, unit/integration, browser desktop/mobile E2E, Firebase rules, Docker/API smoke and secret scanning.
+- [ ] Verify dependency lockfile consistency and reproducible clean install/build.
+- [ ] Verify workflow permissions, branch rules, artifact retention and safe cleanup behavior.
+- [ ] Verify structured logging, redaction, health/readiness checks, error boundaries and operational diagnostics.
+- [ ] Verify backup/restore, data recovery, rollback and incident response procedures.
+
+### W6 — production deployment and live acceptance
+
+- [ ] Confirm owner-approved hosting target supports the Express API and frontend topology.
+- [ ] Configure production domain, HTTPS, CORS, environment variables, Firebase, provider credentials and shared rate limiting.
+- [ ] Deploy the exact release SHA and verify health/readiness and critical user journeys against the live deployment.
+- [ ] Run live provider smoke only with explicit owner-approved credentials, quota and cost boundaries.
+- [ ] Verify monitoring, logs, alerting, backup, restore and rollback against production.
+
+### W7 — consolidation and retirement
+
+- [ ] Close or explicitly defer every web issue with acceptance evidence and owner disposition.
+- [ ] Retire legacy app/workflows only after feature parity, reference scan, migration and rollback gates pass.
+- [ ] Remove duplicate code only with repository-wide reference and test evidence.
+- [ ] Finalize README, architecture, operator/deployment, security, API, data and recovery documentation.
+- [ ] Record final release SHA, exact CI runs, live acceptance evidence and production sign-off.
+- [ ] Re-baseline deferred native/engine roadmap only after W0–W7 are accepted.
+
+## 5. Integration safety — current blocker
+
+The integration comparison at this snapshot reports:
+- `main`: `e21b696a0829778f37313ff05725ee3274e5c896`
+- `integration/ready-for-main`: `0f0294262f9e53d4ac19a4d4c8491afcf1018851`
+- 86 commits ahead, 4 behind; merge-base `2e911f7402cf060fef4313582c91eee4264b97ec`.
+- Overlapping paths include workflows, `docs/DEVELOPMENT_LOG.md`, `docs/INTEGRATION_GOVERNANCE.md`, `package.json`, bundle reporting, `src/App.tsx`, `ArcadeView.tsx`, `StudioDrawer.tsx`, `gameRepository.ts`, `types/game.ts` and root browser tests.
+- Integration-only asset additions include `AssetWorkspace.tsx`, `assetBundle.ts`, `assetPipeline.ts`, `assetStore.ts`, `worldDocuments.ts`, asset/world-document tests and `types/assets.ts`.
+
+**Do not force-push, merge the stale integration branch wholesale, or mark PR #37 accepted.** First inspect all main-only commits and full overlapping diffs, preserve mainline Google AI Studio reconciliation/security/runtime fixes, then rebase or otherwise reconcile the permanent branch with explicit per-file decisions. Run the required tests on the resulting exact head. Keep PR #37 draft until its own acceptance criteria are genuinely met.
+
+## 6. Anti-repeat work protocol
+
+For every task:
+1. Discover: read this checklist, roadmap, development log, governance, issue and current branch/PR/CI state.
+2. Identify: inspect existing implementation and tests; state the specific unmet criterion.
+3. Specify: define observable acceptance criteria and expected evidence.
+4. Implement: modify the canonical root web implementation; avoid parallel duplicates.
+5. Test: run targeted tests plus relevant regressions.
+6. Verify: record exact SHA, commands, test counts, workflow IDs/results, browser evidence and limitations.
+7. Close/handoff: update issue checklist, PR, this document, roadmap and development log together.
+
+Never infer completion from code presence, a historical green workflow, a branch being ahead, or a draft PR. Any new code commit invalidates earlier exact-head CI evidence.
+
+## 7. Next concrete execution batch
+
+1. Complete W0 route/component, API, data and workflow inventories from current `main`.
+2. Reconcile the web scope of #36 and PR #37 against mainline asset attachments and server APIs; produce a file-level conflict/resolution plan before changing code.
+3. Establish current exact-main validation baseline and identify only failures or gaps not already accepted.
+4. Implement the highest-priority, dependency-unblocked web gap; do not resume deferred Mungil/native work.
+5. Update this checklist, roadmap and development log with exact evidence before starting the next batch.
