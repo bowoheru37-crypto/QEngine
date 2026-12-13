@@ -287,5 +287,7 @@ test("Prompt Studio hands the complete browser-game engineering brief to the gen
   expect(generationPayload.prompt).toContain("Performance & battery");
   expect(generationPayload.prompt).toContain("browser-first");
   expect(generationPayload.prompt).toContain("native Android/desktop");
+  expect(generationPayload.prompt.length).toBeGreaterThan(2000);
+  expect(generationPayload.prompt.length).toBeLessThanOrEqual(12000);
   await expect(page.getByText("QEngine Deterministic 3D Fixture")).toBeVisible();
 });
