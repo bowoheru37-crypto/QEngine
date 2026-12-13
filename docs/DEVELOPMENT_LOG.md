@@ -735,3 +735,12 @@ Apply these standards pragmatically:
 - Branch sync: fast-forwarded `integration/ready-for-main` from the prior shared asset head to the regression-test commit; the asset release PR #37 remains draft.
 - Verification limitation: attempted a public shallow clone to run tests locally, but this execution environment could not resolve `github.com`. The GitHub Actions workflow-dispatch tool is not available, and no exact-head run was returned for the test commit. Do not claim the new tests pass or proceed to production-code implementation until a failing test run is observed.
 - Next: obtain a fresh CI run for the current PR head; verify the tests fail for the identified stale validator; then route scene/map/level JSON through `validateWorldDocument` and verify the complete asset/world test suites. Afterward reconcile the nine overlapping paths with mainline without dropping either asset subsystem.
+
+
+## 2026-12-14 — Canonical world-document import validation
+
+- Commit `3ceffca7a2d3f78beebdae44d956e72147568555` on `dev/asset-pipeline`, fast-forwarded to `integration/ready-for-main`.
+- `src/lib/assetPipeline.ts` now routes `qengine.scene/v1`, `qengine.map/v1`, and `qengine.level/v1` imports through the canonical `validateWorldDocument` contract. `qengine.project/v1` remains separately validated.
+- Preserved import limits, checksum generation, SVG/GLTF security checks, asset kinds and structural-preview semantics.
+- Exact-head GitHub status is pending; no workflow/check results were visible at the checkpoint. Do not claim test success. PR #37 remains draft and issue #36 remains open.
+- Remaining: verify exact-head tests/build/lint/E2E/security; continue GLB/glTF/FBX renderer and safe bundled dependency work, world authoring/runtime binding, ZIP cancellation, expanded browser coverage and reconciliation of the existing generator-attachment and general asset-library subsystems.
