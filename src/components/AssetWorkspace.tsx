@@ -199,7 +199,7 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
       setPreviewText('');
     }
     const records = await refresh();
-    onManifestChange?.(makeManifest(records));
+    onManifestChange?.(makeManifest(records, true));
     setStatus('Aset ' + asset.name + ' dihapus dari penyimpanan lokal.');
   };
 
