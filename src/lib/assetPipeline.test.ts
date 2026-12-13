@@ -19,6 +19,27 @@ describe('QEngine asset import validation', () => {
     assert.equal(result.asset.sha256.length, 64);
   });
 
+  it('imports large binary assets without converting their full payload to an ASCII string', async () => {
+    const bytes = new Uint8Array(8 * 1024 * 1024);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const largeFile = Object.assign(new Blob([bytes]), { name: 'large.png' });
+    const result = await validateImportedAsset(largeFile);
+    assert.equal(result.ok, true);
+    if (result.ok) assert.equal(result.asset.format, 'png');
+  });
+
+  it('bounds GLTF buffer and image dependency metadata', async () => {
+    const gltf = JSON.stringify({
+      asset: { version: '2.0' },
+      scenes: [],
+      nodes: [],
+      buffers: Array.from({ length: 257 }, (_, index) => ({ uri: 'buffer-' + index + '.bin' })),
+    });
+    const result = await validateImportedAsset(file('many-dependencies.gltf', [...new TextEncoder().encode(gltf)]));
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.code, 'GLTF_DEPENDENCY_LIMIT');
+  });
+
   it('accepts animated GIF as image preview content', async () => {
     const result = await validateImportedAsset(file('loop.gif', [...new TextEncoder().encode('GIF89a'), 1, 0, 1, 0, 0]));
     assert.equal(result.ok, true);
