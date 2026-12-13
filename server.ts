@@ -302,24 +302,55 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
   };
 }
 
+function throwIfAborted(signal?: AbortSignal): void {
+  if (!signal?.aborted) return;
+  const reason = signal.reason;
+  if (reason instanceof Error && reason.name === 'TimeoutError') {
+    throw new Error('DEADLINE_EXCEEDED');
+  }
+  if (reason instanceof Error) throw reason;
+  throw new Error('REQUEST_ABORTED');
+}
+
+function delayWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    throwIfAborted(signal);
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      try {
+        throwIfAborted(signal);
+      } catch (err) {
+        reject(err);
+      }
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 async function withTransientRetry<T>(
-  fn: () => Promise<T>,
-  onRetry?: (attempt: number) => void
+  fn: (signal?: AbortSignal) => Promise<T>,
+  onRetry?: (attempt: number) => void,
+  signal?: AbortSignal
 ): Promise<T> {
   const delays = [1500, 3000];
   let lastErr: unknown;
   for (let attempt = 0; attempt <= delays.length; attempt++) {
+    throwIfAborted(signal);
     try {
-      return await fn();
+      return await fn(signal);
     } catch (err) {
+      if (signal?.aborted) throwIfAborted(signal);
       lastErr = err;
       const msg = err instanceof Error ? err.message : String(err);
       const isTransient = /UNAVAILABLE|503|500|INTERNAL|ECONNRESET|ETIMEDOUT/i.test(msg);
-      if (!isTransient || attempt === delays.length) {
-        throw err;
-      }
+      if (!isTransient || attempt === delays.length) throw err;
       onRetry?.(attempt + 1);
-      await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+      await delayWithSignal(delays[attempt], signal);
     }
   }
   throw lastErr;
@@ -347,8 +378,14 @@ type ProgressCallback = (step: {
 
 async function runGameGenerationPipeline(
   input: GenerationInput,
-  onProgress?: ProgressCallback
+  onProgress?: ProgressCallback,
+  requestSignal?: AbortSignal
 ) {
+  const deadlineSignal = AbortSignal.timeout(180_000);
+  const pipelineSignal = requestSignal
+    ? AbortSignal.any([requestSignal, deadlineSignal])
+    : deadlineSignal;
+  throwIfAborted(pipelineSignal);
   const ai = getAiClient();
   let subsystems: Awaited<ReturnType<typeof matchGodotSubsystems>>['subsystems'] = [];
   let embeddingMethod = 'not used (browser-only generation)';
@@ -365,6 +402,7 @@ async function runGameGenerationPipeline(
       detail: 'Memetakan renderer, core math, input, audio, animation, dan export...',
     });
     const indexed = await matchGodotSubsystems(input.prompt, ai, 6);
+    throwIfAborted(pipelineSignal);
     subsystems = indexed.subsystems;
     embeddingMethod = indexed.method;
     dimension = indexed.dimension;
@@ -419,6 +457,7 @@ async function runGameGenerationPipeline(
       });
 
       try {
+        throwIfAborted(pipelineSignal);
         const tools: Array<Record<string, unknown>> = [];
         if (input.useSearchGrounding) tools.push({ googleSearch: {} });
         if (input.referenceUrl) tools.push({ urlContext: {} });
@@ -438,9 +477,11 @@ async function runGameGenerationPipeline(
           config: {
             tools,
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal: pipelineSignal,
           },
         });
 
+        throwIfAborted(pipelineSignal);
         researchNotes = (researchRes.text || '').trim();
         const chunks = researchRes.candidates?.[0]?.groundingMetadata?.groundingChunks;
         if (Array.isArray(chunks)) {
@@ -459,6 +500,7 @@ async function runGameGenerationPipeline(
             ? `Riset selesai (${groundingSources.length} sumber terverifikasi)`
             : input.includeGodot ? 'Riset mekanik & optimasi Godot Web selesai' : 'Riset mekanik & optimasi browser game selesai';
       } catch (groundErr) {
+        if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
         const errMsg = groundErr instanceof Error ? groundErr.message : String(groundErr);
         if (/RESOURCE_EXHAUSTED|429/i.test(errMsg)) {
           groundingCooldownUntil = Date.now() + 5 * 60_000;
@@ -635,8 +677,14 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
 `;
   }
 
-  const runSingleGenerationAttempt = async () => {
+  const runSingleGenerationAttempt = async (activeSignal?: AbortSignal) => {
+    const attemptController = new AbortController();
+    const abortFromPipeline = () => attemptController.abort(activeSignal?.reason);
+    if (activeSignal?.aborted) abortFromPipeline();
+    else activeSignal?.addEventListener('abort', abortFromPipeline, { once: true });
+
     const streamPromise = (async () => {
+      throwIfAborted(activeSignal);
       const stream = await ai.models.generateContentStream({
         model: 'gemini-4-hydrogen',
         contents: generationPrompt,
@@ -645,6 +693,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
           responseMimeType: 'application/json',
           responseSchema: input.includeGodot ? GAME_GENERATION_SCHEMA : BROWSER_GAME_GENERATION_SCHEMA,
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          abortSignal: attemptController.signal,
         },
       });
       let acc = '';
@@ -669,16 +718,21 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
 
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<string>((_, reject) => {
-      timeoutHandle = setTimeout(() => reject(new Error('DEADLINE_EXCEEDED')), 75000);
+      timeoutHandle = setTimeout(() => {
+        attemptController.abort(new Error('DEADLINE_EXCEEDED'));
+        reject(new Error('DEADLINE_EXCEEDED'));
+      }, 75000);
     });
 
     try {
       return await Promise.race([streamPromise, timeoutPromise]);
     } finally {
       if (timeoutHandle) clearTimeout(timeoutHandle);
+      activeSignal?.removeEventListener('abort', abortFromPipeline);
     }
   };
 
+  throwIfAborted(pipelineSignal);
   const rawText = await withTransientRetry(
     runSingleGenerationAttempt,
     (attempt) => {
@@ -687,9 +741,11 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
         status: 'active',
         label: `Mencoba ulang otomatis (antrean AI padat #${attempt})...`,
       });
-    }
+    },
+    pipelineSignal
   );
 
+  throwIfAborted(pipelineSignal);
   const parsed = JSON.parse(rawText) as {
     title: string;
     dimension?: string;
@@ -805,7 +861,20 @@ app.post('/api/godot/modules', rateLimit('godot-modules', 30, 10 * 60 * 1000), (
   res.json({ files });
 });
 
+function bindResponseAbort(res: Response): { signal: AbortSignal; dispose: () => void } {
+  const controller = new AbortController();
+  const onClose = () => {
+    if (!res.writableEnded) controller.abort(new Error('CLIENT_DISCONNECTED'));
+  };
+  res.on('close', onClose);
+  return {
+    signal: controller.signal,
+    dispose: () => res.off('close', onClose),
+  };
+}
+
 app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
+  const requestAbort = bindResponseAbort(res);
   try {
     const body = req.body as Record<string, unknown>;
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
@@ -837,11 +906,15 @@ app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async 
       visualStyle,
       useSearchGrounding,
       referenceUrl,
-    });
-    res.json(result);
+    }, undefined, requestAbort.signal);
+    if (!requestAbort.signal.aborted && !res.destroyed) res.json(result);
   } catch (err) {
-    const mapped = mapGeminiError(err);
-    res.status(mapped.status).json({ error: mapped.message });
+    if (!res.destroyed && !res.writableEnded) {
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  } finally {
+    requestAbort.dispose();
   }
 });
 
@@ -869,19 +942,20 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
     return;
   }
 
+  const requestAbort = bindResponseAbort(res);
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders();
 
   const sendEvent = (event: string, data: unknown) => {
-    if (!res.writableEnded) {
+    if (!requestAbort.signal.aborted && !res.writableEnded && !res.destroyed) {
       res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     }
   };
 
   const heartbeat = setInterval(() => {
-    if (!res.writableEnded) {
+    if (!requestAbort.signal.aborted && !res.writableEnded && !res.destroyed) {
       res.write(': ping\n\n');
     }
   }, 3000);
@@ -896,17 +970,19 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
         useSearchGrounding,
         referenceUrl,
       },
-      (step) => sendEvent('progress', step)
+      (step) => sendEvent('progress', step),
+      requestAbort.signal
     );
     sendEvent('complete', result);
   } catch (err) {
-    const mapped = mapGeminiError(err);
-    sendEvent('error', { status: mapped.status, error: mapped.message });
+    if (!requestAbort.signal.aborted && !res.destroyed && !res.writableEnded) {
+      const mapped = mapGeminiError(err);
+      sendEvent('error', { status: mapped.status, error: mapped.message });
+    }
   } finally {
     clearInterval(heartbeat);
-    if (!res.writableEnded) {
-      res.end();
-    }
+    if (!res.writableEnded && !res.destroyed) res.end();
+    requestAbort.dispose();
   }
 });
 
