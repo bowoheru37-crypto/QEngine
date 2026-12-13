@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url';
 import { ThinkingLevel } from '@google/genai';
 import {
   BROWSER_GAME_GENERATION_SCHEMA,
+  BROWSER_GAME_REFINE_SCHEMA,
   GAME_GENERATION_SCHEMA,
   GAME_REFINE_SCHEMA,
   getAiClient,
@@ -918,32 +919,34 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       res.status(400).json({ error: 'Instruksi modifikasi harus antara 2 hingga 1200 karakter.' });
       return;
     }
-    if (!currentGame?.htmlGame || !currentGame?.godotMainScript) {
+    if (!currentGame?.htmlGame) {
       res.status(400).json({ error: 'Data game aktif tidak lengkap untuk dimodifikasi.' });
       return;
     }
 
+    const includeGodot = Boolean(currentGame.godotMainScene?.trim() && currentGame.godotMainScript?.trim());
     const ai = getAiClient();
     const refinePrompt = [
-      'Apply this requested upgrade/fix to BOTH the playable HTML5 game and the Godot 4.x scene/script while keeping low-end Android (DPR<=1.5, >=44px touch buttons, object pooling) optimizations intact.',
+      includeGodot
+        ? 'Apply this requested upgrade/fix to BOTH the playable HTML5 game and the optional Godot 4.x project while preserving responsive desktop/mobile controls, accessibility and performance.'
+        : 'Apply this requested upgrade/fix to the playable HTML5 browser game only. Do not create Godot files or introduce external dependencies.',
       `MODIFICATION REQUEST: ${instruction}`,
       `CURRENT TITLE: ${currentGame.title || 'QEngine Game'}`,
       '',
-      `CURRENT HTML5 GAME:\n${currentGame.htmlGame.slice(0, 120000)}`,
-      '',
-      `CURRENT scenes/main.tscn:\n${(currentGame.godotMainScene || '').slice(0, 20000)}`,
-      '',
-      `CURRENT scripts/main.gd:\n${currentGame.godotMainScript.slice(0, 40000)}`,
-    ].join('\n');
+      `CURRENT HTML5 GAME:\\n${currentGame.htmlGame.slice(0, 120000)}`,
+      includeGodot ? `\\nCURRENT scenes/main.tscn:\\n${(currentGame.godotMainScene || '').slice(0, 20000)}` : '',
+      includeGodot ? `\\nCURRENT scripts/main.gd:\\n${(currentGame.godotMainScript || '').slice(0, 40000)}` : '',
+    ].filter(Boolean).join('\\n');
 
     const refineRes = await ai.models.generateContent({
       model: 'gemini-4-hydrogen',
       contents: refinePrompt,
       config: {
-        systemInstruction:
-          'You are QEngine Game Patch Engineer. Preserve working controls, DPR <= 1.5 scaling, Web Audio SFX, mobile touch controls (>=44px), and window.parent.postMessage score events while implementing the requested upgrade across both HTML5 and Godot 4.x.',
+        systemInstruction: includeGodot
+          ? 'You are QEngine Game Patch Engineer. Preserve working HTML5 controls, DPR <= 1.5 scaling, Web Audio SFX, responsive mobile touch and desktop input, and score events while updating the HTML5 and Godot Web project.'
+          : 'You are QEngine Browser Game Patch Engineer. Return only a complete, self-contained HTML5 game. Preserve working gameplay, responsive keyboard/touch controls, accessibility, performance, safe storage and QEngine score events.',
         responseMimeType: 'application/json',
-        responseSchema: GAME_REFINE_SCHEMA,
+        responseSchema: includeGodot ? GAME_REFINE_SCHEMA : BROWSER_GAME_REFINE_SCHEMA,
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       },
     });
@@ -953,8 +956,8 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       summary: string;
       changeNotes: string;
       htmlGame: string;
-      godotMainScene: string;
-      godotMainScript: string;
+      godotMainScene?: string;
+      godotMainScript?: string;
     };
 
     res.json({
@@ -962,8 +965,8 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       summary: (parsed.summary || '').slice(0, 1000),
       changeNotes: (parsed.changeNotes || 'Game updated.').slice(0, 400),
       htmlGame: sanitizeHtmlGame(parsed.htmlGame),
-      godotMainScene: parsed.godotMainScene,
-      godotMainScript: parsed.godotMainScript,
+      godotMainScene: parsed.godotMainScene || '',
+      godotMainScript: parsed.godotMainScript || '',
     });
   } catch (err) {
     const mapped = mapGeminiError(err);
