@@ -125,3 +125,35 @@ test('interpolation preserves base array order so indexed Concept Locks stay att
   assert.equal(result.experience.axes[0]?.value, 0.25);
   assert.deepEqual(result.experience.genres.map((tag) => tag.id), ['platformer', 'puzzle']);
 });
+
+test('interpolates compatible normalized embeddings in the same declared vector space', () => {
+  const base = fixture();
+  const target = fixture();
+  base.provenance.semanticRepresentation = {
+    provider: 'provider-a', model: 'embed-v1', dimensions: 2,
+    vector: [1, 0], normalized: true, sourceChecksum: 'source-checksum',
+  };
+  target.provenance.semanticRepresentation = {
+    provider: 'provider-a', model: 'embed-v1', dimensions: 2,
+    vector: [0, 1], normalized: true, sourceChecksum: 'source-checksum',
+  };
+  const result = interpolateUniversalGameDNA(base, target, 0.5);
+  const vector = result.provenance.semanticRepresentation?.vector ?? [];
+  assert.ok(Math.abs(vector[0]! - Math.SQRT1_2) < 1e-9);
+  assert.ok(Math.abs(vector[1]! - Math.SQRT1_2) < 1e-9);
+  assert.equal(result.provenance.semanticRepresentation?.normalized, true);
+});
+
+test('rejects interpolation across incompatible embedding spaces', () => {
+  const base = fixture();
+  const target = fixture();
+  base.provenance.semanticRepresentation = {
+    provider: 'provider-a', model: 'embed-v1', dimensions: 2,
+    vector: [1, 0], normalized: false, sourceChecksum: 'source-checksum',
+  };
+  target.provenance.semanticRepresentation = {
+    provider: 'provider-b', model: 'embed-v2', dimensions: 2,
+    vector: [0, 1], normalized: false, sourceChecksum: 'source-checksum',
+  };
+  assert.throws(() => interpolateUniversalGameDNA(base, target, 0.5), /SEMANTIC_EMBEDDING_SPACE_MISMATCH/);
+});
