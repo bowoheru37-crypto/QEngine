@@ -15,6 +15,7 @@ import {
   getTtsClient,
 } from './server/geminiClient.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
+import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isOpenAIConfigured } from './server/aiProvider.ts';
 import { bindResponseAbort, throwIfAborted, withAbortSignal, withTransientRetry } from './server/requestLifecycle.ts';
 import {
   getGodotEcosystemStats,
@@ -333,7 +334,12 @@ async function runGameGenerationPipeline(
     ? AbortSignal.any([requestSignal, deadlineSignal])
     : deadlineSignal;
   throwIfAborted(pipelineSignal);
-  const ai = getAiClient();
+  const providerMode = getGenerationProviderMode();
+  const ai = process.env.GEMINI_API_KEY?.trim() ? getAiClient() : null;
+  if (input.includeGodot && !ai) throw new Error('GEMINI_API_KEY_MISSING');
+  if (providerMode === 'gemini' && !ai) throw new Error('GEMINI_API_KEY_MISSING');
+  if (providerMode === 'openai' && !isOpenAIConfigured()) throw new Error('OPENAI_API_KEY_MISSING');
+  if (!ai && !isOpenAIConfigured()) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
   let subsystems: Awaited<ReturnType<typeof matchGodotSubsystems>>['subsystems'] = [];
   let embeddingMethod = 'not used (browser-only generation)';
   let dimension: '2D' | '3D' = /\b3d\b/i.test(input.prompt) ? '3D' : '2D';
@@ -384,7 +390,10 @@ async function runGameGenerationPipeline(
   if (input.useSearchGrounding || input.referenceUrl) {
     let researchDetail = input.includeGodot ? 'Riset mekanik & optimasi Godot Web selesai' : 'Riset mekanik & optimasi browser game selesai';
 
-    if (Date.now() < groundingCooldownUntil && !input.referenceUrl) {
+    if (!ai) {
+      researchDetail = 'Gemini tidak dikonfigurasi; melanjutkan tanpa Google Search Grounding dan tanpa menghambat generator OpenAI.';
+      onProgress?.({ id: 'researching', status: 'done', label: researchDetail, sources: [] });
+    } else if (Date.now() < groundingCooldownUntil && !input.referenceUrl) {
       researchDetail =
         input.includeGodot ? 'Google Search Grounding dalam jeda kuota (429); menggunakan indeks lokal engine/godot/.' : 'Google Search Grounding dalam jeda kuota (429); melanjutkan dengan panduan browser lokal.';
       onProgress?.({
@@ -680,16 +689,44 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
   };
 
   throwIfAborted(pipelineSignal);
-  const rawText = await withTransientRetry(runSingleGenerationAttempt, {
-    onRetry: (attempt) => {
+  const responseSchema = input.includeGodot ? GAME_GENERATION_SCHEMA : BROWSER_GAME_GENERATION_SCHEMA;
+  let rawText: string;
+  const generateWithOpenAI = () => generateOpenAIStructuredJson({
+    systemInstruction,
+    prompt: generationPrompt,
+    responseSchema: responseSchema as unknown as Record<string, unknown>,
+    signal: pipelineSignal,
+    schemaName: input.includeGodot ? 'qengine_godot_game' : 'qengine_browser_game',
+  });
+
+  if (providerMode === 'openai' || (!ai && isOpenAIConfigured())) {
+    onProgress?.({ id: 'generating', status: 'active', label: 'Menghasilkan game melalui OpenAI Responses API...' });
+    rawText = await generateWithOpenAI();
+  } else {
+    try {
+      if (!ai) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
+      rawText = await withTransientRetry(runSingleGenerationAttempt, {
+        onRetry: (attempt) => {
+          onProgress?.({
+            id: 'generating',
+            status: 'active',
+            label: `Mencoba ulang otomatis (antrean Gemini #${attempt})...`,
+          });
+        },
+        signal: pipelineSignal,
+      });
+    } catch (geminiError) {
+      if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
+      if (providerMode !== 'auto' || !isOpenAIConfigured()) throw geminiError;
       onProgress?.({
         id: 'generating',
         status: 'active',
-        label: `Mencoba ulang otomatis (antrean AI padat #${attempt})...`,
+        label: 'Gemini tidak tersedia; beralih otomatis ke OpenAI...',
+        detail: 'Mempertahankan prompt, kontrak output, dan validasi QEngine.',
       });
-    },
-    signal: pipelineSignal,
-  });
+      rawText = await generateWithOpenAI();
+    }
+  }
 
   throwIfAborted(pipelineSignal);
   const parsed = JSON.parse(rawText) as {
