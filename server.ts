@@ -15,6 +15,7 @@ import {
   getTtsClient,
 } from './server/geminiClient.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
+import { throwIfAborted, withTransientRetry } from './server/requestLifecycle.ts';
 import {
   getGodotEcosystemStats,
   matchGodotSubsystems,
@@ -300,60 +301,6 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
     status: 500,
     message: `Gagal memproses permintaan AI: ${msg.slice(0, 220)}`,
   };
-}
-
-function throwIfAborted(signal?: AbortSignal): void {
-  if (!signal?.aborted) return;
-  const reason = signal.reason;
-  if (reason instanceof Error && reason.name === 'TimeoutError') {
-    throw new Error('DEADLINE_EXCEEDED');
-  }
-  if (reason instanceof Error) throw reason;
-  throw new Error('REQUEST_ABORTED');
-}
-
-function delayWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    throwIfAborted(signal);
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', onAbort);
-      try {
-        throwIfAborted(signal);
-      } catch (err) {
-        reject(err);
-      }
-    };
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
-}
-
-async function withTransientRetry<T>(
-  fn: (signal?: AbortSignal) => Promise<T>,
-  onRetry?: (attempt: number) => void,
-  signal?: AbortSignal
-): Promise<T> {
-  const delays = [1500, 3000];
-  let lastErr: unknown;
-  for (let attempt = 0; attempt <= delays.length; attempt++) {
-    throwIfAborted(signal);
-    try {
-      return await fn(signal);
-    } catch (err) {
-      if (signal?.aborted) throwIfAborted(signal);
-      lastErr = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      const isTransient = /UNAVAILABLE|503|500|INTERNAL|ECONNRESET|ETIMEDOUT/i.test(msg);
-      if (!isTransient || attempt === delays.length) throw err;
-      onRetry?.(attempt + 1);
-      await delayWithSignal(delays[attempt], signal);
-    }
-  }
-  throw lastErr;
 }
 
 let groundingCooldownUntil = 0;
@@ -733,17 +680,16 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
   };
 
   throwIfAborted(pipelineSignal);
-  const rawText = await withTransientRetry(
-    runSingleGenerationAttempt,
-    (attempt) => {
+  const rawText = await withTransientRetry(runSingleGenerationAttempt, {
+    onRetry: (attempt) => {
       onProgress?.({
         id: 'generating',
         status: 'active',
         label: `Mencoba ulang otomatis (antrean AI padat #${attempt})...`,
       });
     },
-    pipelineSignal
-  );
+    signal: pipelineSignal,
+  });
 
   throwIfAborted(pipelineSignal);
   const parsed = JSON.parse(rawText) as {
