@@ -35,7 +35,12 @@ The root application is served locally at http://localhost:3000. The server hono
 
 ### Environment configuration
 
-- GEMINI_API_KEY: server-only Gemini credential for generation fallback, research grounding, Godot embeddings and TTS. Never prefix it with VITE_, commit it, or expose it to browser code.\n- OPENAI_API_KEY: optional server-only OpenAI API credential for structured game generation. This is an API Platform key, separate from a ChatGPT subscription.\n- AI_PROVIDER: `auto` (default; OpenAI first, Gemini fallback), `openai`, or `gemini`.\n- OPENAI_MODEL: optional OpenAI model override; defaults to `gpt-6.2-sol`.\n- OPENAI_MAX_OUTPUT_TOKENS: optional output-token ceiling; defaults to `24000`.\n- QENGINE_AGENT_API_KEY: optional bearer secret (minimum 32 characters) that exposes the secured `/api/agent/*` bridge for ChatGPT custom GPT Actions. Never expose it in frontend variables or commit it.
+- GEMINI_API_KEY: server-only Gemini credential for generation fallback, research grounding, Godot embeddings and TTS. Never prefix it with VITE_, commit it, or expose it to browser code.
+- OPENAI_API_KEY: optional server-only OpenAI API credential for structured game generation. This is an API Platform key, separate from a ChatGPT subscription.
+- AI_PROVIDER: `auto` (default; OpenAI first, Gemini fallback), `openai`, or `gemini`.
+- OPENAI_MODEL: optional OpenAI model override; defaults to `gpt-6.2-sol`.
+- OPENAI_MAX_OUTPUT_TOKENS: optional output-token ceiling; defaults to `24000`.
+- QENGINE_AGENT_API_KEY: optional bearer secret (minimum 32 characters) for the secured `/api/agent/*` REST bridge. It is not yet a ChatGPT plugin credential. Never expose it in frontend variables or commit it.
 - VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID: required Firebase web-app configuration.
 - VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, and VITE_FIREBASE_DATABASE_ID: optional/feature-dependent Firebase configuration.
 
@@ -43,7 +48,15 @@ Every VITE_* value is included in the browser build and is **public client confi
 
 PORT defaults to 3000 locally and is read from the host environment when provided. The server defaults TRUST_PROXY_HOPS to 0. Set it only to the exact number of trusted reverse-proxy hops for the selected host; do not trust arbitrary forwarded headers. API rate limits are currently process-local and need a shared store or edge/WAF enforcement before horizontally scaled public production.
 
-## ChatGPT ↔ QEngine integration\n\nQEngine can call OpenAI directly through the Responses API using `OPENAI_API_KEY`. Separately, ChatGPT can call the secured QEngine browser-game generation endpoint through a custom GPT Action. Configure `QENGINE_AGENT_API_KEY` on the server, deploy the full-stack React/Express application to an HTTPS host, then import `docs/QENGINE_CHATGPT_ACTIONS_OPENAPI.yaml` into the GPT Action editor and configure Bearer authentication with the same secret. Replace the OpenAPI server URL with the deployed QEngine origin. This is an API bridge, not a direct link to a ChatGPT subscription; OpenAI API usage is billed separately.\n\nThe ChatGPT Action currently generates self-contained browser HTML5 games. Godot subsystem embedding, Gemini Search Grounding, and Gemini TTS remain Gemini-specific capabilities; browser-only generation and refinement can use OpenAI.\n\n## Build, checks and tests
+## ChatGPT ↔ QEngine integration
+
+QEngine can call OpenAI directly through the Responses API using `OPENAI_API_KEY`. The secured `/api/agent/*` endpoints provide a generic REST bridge for external clients.
+
+A direct ChatGPT connection is **not yet complete**. Custom GPTs were retired on December 11, 2026, and new GPT creation is unavailable on personal ChatGPT accounts. The supported next step is a private ChatGPT plugin using a Streamable HTTP MCP endpoint hosted by QEngine. The MCP endpoint and public deployment have not yet been implemented; the OpenAPI file documents only the generic REST API, not a current ChatGPT Actions setup.
+
+See [AI Provider and ChatGPT Integration](docs/AI_PROVIDER_AND_CHATGPT_INTEGRATION.md) and [QEngine Agent REST OpenAPI](docs/QENGINE_CHATGPT_ACTIONS_OPENAPI.yaml).
+
+## Build, checks and tests
 
 ~~~bash
 bun run build
