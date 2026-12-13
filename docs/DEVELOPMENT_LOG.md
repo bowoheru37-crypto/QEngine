@@ -558,3 +558,14 @@ Apply these standards pragmatically:
 - Cross-checked the browser generation pipeline's canonical dimension handling (`2D`/`3D`) against the planner's dimension detection.
 - Removed 2.5D from planner eligibility because QEngine has no distinct 2.5D generation mode. 2.5D prompts now bypass planning hints and use the established QEngine generator path without reinterpretation.
 - Added a regression assertion for the explicit 2.5D fallback. No user interface or output contract changed.
+
+
+### 2026-12-13 — adapt user-authored concept intelligence into QEngine server planning
+
+- Adapted MungilEngine's user-authored `src/engine/conceptIntelligence.ts` and its concept regression suite into QEngine's `server/` boundary.
+- Replaced its Mungil bytecode checksum dependency with Node SHA-256; no bytecode, runtime, compiler, provider, asset pipeline, UI or binary was imported.
+- Replaced the narrow keyword-only planner mapping with structured analysis of game/character/hybrid intent, genres, mechanics, visual styles, platforms, dimensions, offline/FPS constraints, conflicts, missing information and heuristic completeness/quality scores.
+- Advisory hints now require the feature flag, browser request, an untruncated prompt within 4,000 codepoints, game/hybrid intent, exactly one explicit 2D dimension and no detected conflicts. 2.5D/3D/unknown/character-only/truncated/conflicting/Godot/malformed/disabled requests retain the established QEngine path.
+- The feature flag remains disabled by default; original user prompt and target remain canonical. Hints are bounded to 2,400 characters and never represent generated assets or executed tasks.
+- Provenance review: visible concept module commit history is authored by the user's GitHub account, and the user previously confirmed permission to adapt code they own. The inspected upstream root has no LICENSE/LICENSE.md/COPYING; no third-party source, dependencies or assets were adopted.
+- Registered the adapted concept regression suite in QEngine's existing planning CI script. Exact-head verification is required for this adaptation.
