@@ -1,0 +1,306 @@
+/**
+ * Universal Game DNA: QEngine-owned, versioned, compositional game specification.
+ *
+ * This contract is deliberately independent of any specific genre, renderer, provider,
+ * embedding model, or runtime. Optional capabilities stay explicit; this file validates
+ * data contracts and does not claim to execute a game or provide learned semantics.
+ */
+export const UNIVERSAL_GAME_DNA_SCHEMA = 'qengine.universal-game-dna/v1' as const;
+export const UNIVERSAL_GAME_DNA_VERSION = 1 as const;
+
+export type JsonScalar = string | number | boolean | null;
+export type JsonValue = JsonScalar | JsonValue[] | { [key: string]: JsonValue };
+export type CameraProjection = 'perspective' | 'orthographic' | 'hybrid' | 'unspecified';
+export type CameraView = 'first-person' | 'third-person' | 'top-down' | 'isometric' | 'side-view' | 'fixed' | 'free' | 'hybrid' | 'unspecified';
+export type MovementMode = 'grounded' | 'airborne' | 'climbing' | 'swimming' | 'flying' | 'sliding' | 'crouching' | 'combat' | 'interaction' | 'custom';
+export type RuntimeCapabilityStatus = 'required' | 'preferred' | 'optional' | 'unsupported';
+
+export interface ConceptLock {
+  id: string;
+  path: string;
+  value: JsonValue;
+  strength: 'hard' | 'soft';
+  reason?: string;
+}
+export interface WeightedTag { id: string; weight: number; }
+export interface FeatureAxis { id: string; value: number; min?: number; max?: number; }
+export interface SemanticRepresentation {
+  provider: string;
+  model: string;
+  modelVersion?: string;
+  dimensions: number;
+  vector: number[];
+  normalized: boolean;
+  sourceChecksum: string;
+}
+export interface Provenance {
+  source: 'user' | 'import' | 'agent' | 'template' | 'migration';
+  sourceChecksum: string;
+  createdAt?: string;
+  analyzer: { id: string; version: string; mode: 'heuristic' | 'learned' | 'manual' };
+  seed?: number;
+  semanticRepresentation?: SemanticRepresentation;
+}
+export interface CameraProfile {
+  view: CameraView;
+  projection: CameraProjection;
+  fov?: number;
+  follow?: 'none' | 'target' | 'spring' | 'rail' | 'scripted';
+  smoothing?: number;
+  lookAhead?: number;
+  collisionAvoidance?: boolean;
+  occlusionHandling?: boolean;
+  shakeIntensity?: number;
+  zoomRange?: [number, number];
+}
+export interface ArtDirection {
+  style: WeightedTag[];
+  rendering?: WeightedTag[];
+  palette?: string[];
+  lighting?: string[];
+  materials?: string[];
+  visualHierarchy?: string[];
+  consistencyNotes?: string[];
+}
+export interface AudioVisualProfile {
+  music?: { mood?: WeightedTag[]; adaptiveLayers?: boolean; references?: string[] };
+  ambience?: string[];
+  soundEffects?: string[];
+  voice?: { enabled: boolean; style?: string; localization?: string[] };
+  spatialAudio?: 'none' | 'stereo' | 'positional' | 'binaural';
+  vfx?: WeightedTag[];
+  synchronizationEvents?: string[];
+}
+export interface MovementProfile {
+  modes: MovementMode[];
+  parameters?: Record<string, number>;
+  transitionRules?: Array<{ from: MovementMode; to: MovementMode; guard?: string; priority?: number; interruptible?: boolean }>;
+}
+export interface CharacterState {
+  id: string;
+  layer: 'locomotion' | 'action' | 'condition' | 'equipment' | 'custom';
+  initial?: boolean;
+  tags?: string[];
+}
+export interface CharacterProfile {
+  id: string;
+  role?: string;
+  archetype?: string;
+  traits?: WeightedTag[];
+  movement?: MovementProfile;
+  states?: CharacterState[];
+  stateTransitions?: Array<{ from: string; to: string; event: string; guard?: string; priority?: number }>;
+  animation?: { rig?: string; style?: string; capabilities?: string[]; eventBindings?: Array<{ event: string; clip: string }> };
+  physics?: PhysicsProfile;
+}
+export interface PhysicsProfile {
+  mode: 'arcade' | 'kinematic' | 'rigid-body' | 'custom' | 'unspecified';
+  gravity?: number;
+  acceleration?: number;
+  friction?: number;
+  airControl?: number;
+  mass?: number;
+  collision?: 'AABB' | 'circle' | 'capsule' | 'mesh' | 'custom';
+  determinism?: 'strict' | 'best-effort' | 'not-required';
+  surfaceResponses?: Record<string, number>;
+}
+export interface MechanicNode {
+  id: string;
+  type: string;
+  inputs?: string[];
+  outputs?: string[];
+  parameters?: Record<string, JsonValue>;
+}
+export interface MechanicEdge { from: string; to: string; event?: string; }
+export interface GameplayProfile {
+  coreLoop?: string[];
+  goals?: string[];
+  feedback?: string[];
+  rewards?: string[];
+  failureRecovery?: string[];
+  mechanics: MechanicNode[];
+  mechanicEdges?: MechanicEdge[];
+  progression?: { tracks?: string[]; unlockRules?: string[]; difficultyCurve?: FeatureAxis[] };
+}
+export interface AIProfile {
+  id: string;
+  actor: 'enemy' | 'npc' | 'companion' | 'wildlife' | 'director' | 'world' | 'custom';
+  approach: 'fsm' | 'hfsm' | 'behavior-tree' | 'utility' | 'goap' | 'scripted' | 'provider-assisted';
+  perception?: string[];
+  memory?: { scope: 'none' | 'local' | 'session' | 'persistent'; capacity?: number };
+  planningBudgetMs?: number;
+  fallback?: string;
+}
+export interface InterfaceProfile {
+  hud?: Array<{ id: string; purpose: string; priority: number; context?: string; adaptive?: boolean }>;
+  surfaces?: Array<{ id: string; purpose: string; modal?: boolean }>;
+  input?: Array<{ action: string; devices: Array<'keyboard' | 'pointer' | 'touch' | 'gamepad' | 'virtual'>; bindings?: string[] }>;
+  accessibility?: {
+    reducedMotion?: boolean; highContrast?: boolean; scalableText?: boolean;
+    remappableInput?: boolean; captions?: boolean; colorIndependentSignals?: boolean;
+    focusNavigation?: boolean; screenReaderLabels?: boolean;
+  };
+}
+export interface RuntimeTarget {
+  platform: 'web' | 'pwa' | 'desktop' | 'mobile' | 'console' | 'unspecified';
+  dimension: '2D' | '2.5D' | '3D' | 'mixed' | 'unspecified';
+  renderer?: string;
+  capabilities: Array<{ id: string; status: RuntimeCapabilityStatus; fallback?: string }>;
+  performance?: { targetFps?: number; maxInitialBundleKb?: number; qualityPreset?: string };
+}
+export interface UniversalGameDNA {
+  schema: typeof UNIVERSAL_GAME_DNA_SCHEMA;
+  version: typeof UNIVERSAL_GAME_DNA_VERSION;
+  identity: { id: string; name: string; summary?: string; pillars: string[]; locks: ConceptLock[] };
+  experience: {
+    genres: WeightedTag[];
+    moods: WeightedTag[];
+    axes: FeatureAxis[];
+    pacing?: 'slow' | 'moderate' | 'fast' | 'variable';
+    playerAgency?: number;
+    challenge?: number;
+  };
+  world: { setting?: string; themes?: string[]; spatialScale?: 'room' | 'level' | 'region' | 'open-world' | 'abstract'; };
+  camera: CameraProfile;
+  art: ArtDirection;
+  audioVisual: AudioVisualProfile;
+  characters: CharacterProfile[];
+  gameplay: GameplayProfile;
+  ai: AIProfile[];
+  interface: InterfaceProfile;
+  runtime: RuntimeTarget;
+  provenance: Provenance;
+}
+
+export interface DNAValidationIssue { path: string; code: string; message: string; }
+export interface DNAValidationResult { valid: boolean; issues: DNAValidationIssue[]; }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+const uniqueIds = (items: unknown[]): boolean => {
+  const ids = items.map((item) => isRecord(item) ? item.id : undefined);
+  return ids.every(isNonEmptyString) && new Set(ids).size === ids.length;
+};
+
+/** Validate canonical structure, numeric bounds, identity, references and graph integrity. */
+export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
+  const issues: DNAValidationIssue[] = [];
+  const add = (path: string, code: string, message: string) => issues.push({ path, code, message });
+  if (!isRecord(value)) return { valid: false, issues: [{ path: '$', code: 'object.required', message: 'Game DNA must be an object.' }] };
+  if (value.schema !== UNIVERSAL_GAME_DNA_SCHEMA) add('schema', 'schema.unsupported', 'Unsupported Game DNA schema.');
+  if (value.version !== UNIVERSAL_GAME_DNA_VERSION) add('version', 'version.unsupported', 'Unsupported Game DNA version; migrate before use.');
+
+  const identity = value.identity;
+  if (!isRecord(identity)) add('identity', 'identity.required', 'Identity object is required.');
+  else {
+    for (const key of ['id', 'name'] as const) if (!isNonEmptyString(identity[key])) add(`identity.${key}`, 'string.required', 'A non-empty value is required.');
+    if (!Array.isArray(identity.pillars) || identity.pillars.some((item) => !isNonEmptyString(item))) add('identity.pillars', 'array.strings', 'Pillars must be an array of non-empty strings.');
+    if (!Array.isArray(identity.locks)) add('identity.locks', 'array.required', 'Concept locks must be an array.');
+    else identity.locks.forEach((lock, index) => {
+      if (!isRecord(lock) || !isNonEmptyString(lock.id) || !isNonEmptyString(lock.path) || !('value' in lock) || !['hard', 'soft'].includes(String(lock.strength))) {
+        add(`identity.locks[${index}]`, 'lock.invalid', 'Each lock needs id, path, value and hard/soft strength.');
+      }
+    });
+  }
+
+  const experience = value.experience;
+  if (!isRecord(experience)) add('experience', 'experience.required', 'Experience profile is required.');
+  else {
+    for (const key of ['genres', 'moods', 'axes'] as const) {
+      if (!Array.isArray(experience[key])) add(`experience.${key}`, 'array.required', 'Expected an array.');
+      else (experience[key] as unknown[]).forEach((entry, index) => {
+        if (!isRecord(entry) || !isNonEmptyString(entry.id)) add(`experience.${key}[${index}]`, 'tag.invalid', 'Feature entries require an id.');
+        if (isRecord(entry) && 'weight' in entry && (!isFiniteNumber(entry.weight) || entry.weight < 0 || entry.weight > 1)) add(`experience.${key}[${index}].weight`, 'number.range', 'Weight must be between 0 and 1.');
+        if (isRecord(entry) && 'value' in entry && (!isFiniteNumber(entry.value) || entry.value < -1 || entry.value > 1)) add(`experience.${key}[${index}].value`, 'number.range', 'Axis value must be between -1 and 1.');
+      });
+    }
+    for (const key of ['playerAgency', 'challenge'] as const) if (experience[key] !== undefined && (!isFiniteNumber(experience[key]) || experience[key] < 0 || experience[key] > 1)) add(`experience.${key}`, 'number.range', 'Expected a normalized value from 0 to 1.');
+  }
+
+  const camera = value.camera;
+  if (!isRecord(camera)) add('camera', 'camera.required', 'Camera profile is required.');
+  else {
+    if (!['first-person', 'third-person', 'top-down', 'isometric', 'side-view', 'fixed', 'free', 'hybrid', 'unspecified'].includes(String(camera.view))) add('camera.view', 'camera.view.invalid', 'Unsupported camera view.');
+    if (!['perspective', 'orthographic', 'hybrid', 'unspecified'].includes(String(camera.projection))) add('camera.projection.invalid', 'camera.projection.invalid', 'Unsupported camera projection.');
+    if (camera.fov !== undefined && (!isFiniteNumber(camera.fov) || camera.fov <= 0 || camera.fov >= 180)) add('camera.fov', 'number.range', 'FOV must be greater than 0 and less than 180 degrees.');
+    if (camera.zoomRange !== undefined && (!Array.isArray(camera.zoomRange) || camera.zoomRange.length !== 2 || !camera.zoomRange.every(isFiniteNumber) || camera.zoomRange[0] > camera.zoomRange[1])) add('camera.zoomRange', 'range.invalid', 'Zoom range must be an ordered pair of finite numbers.');
+  }
+
+  if (!isRecord(value.world)) add('world', 'world.required', 'World profile is required.');
+  if (!isRecord(value.art) || !Array.isArray(value.art.style)) add('art.style', 'art.required', 'Art direction must include a style array.');
+  if (!isRecord(value.audioVisual)) add('audioVisual', 'audioVisual.required', 'Audio-visual profile is required.');
+
+  if (!Array.isArray(value.characters)) add('characters', 'array.required', 'Characters must be an array.');
+  else value.characters.forEach((character, index) => {
+    const path = `characters[${index}]`;
+    if (!isRecord(character) || !isNonEmptyString(character.id)) add(path, 'character.invalid', 'Each character needs a stable id.');
+    else {
+      if (Array.isArray(character.states)) {
+        if (!uniqueIds(character.states)) add(`${path}.states`, 'state.ids.invalid', 'State ids must be unique and non-empty.');
+        const states = new Set(character.states.filter(isRecord).map((state) => String(state.id)));
+        if (Array.isArray(character.stateTransitions)) character.stateTransitions.forEach((transition, transitionIndex) => {
+          if (!isRecord(transition) || !states.has(String(transition.from)) || !states.has(String(transition.to))) add(`${path}.stateTransitions[${transitionIndex}]`, 'state.reference.invalid', 'Transitions must reference existing states.');
+        });
+      }
+      if (isRecord(character.movement) && Array.isArray(character.movement.modes)) {
+        const modes = character.movement.modes;
+        if (new Set(modes).size !== modes.length || modes.some((mode) => !['grounded', 'airborne', 'climbing', 'swimming', 'flying', 'sliding', 'crouching', 'combat', 'interaction', 'custom'].includes(String(mode)))) add(`${path}.movement.modes`, 'movement.modes.invalid', 'Movement modes must be unique supported values.');
+      }
+      if (isRecord(character.physics)) for (const [key, number] of Object.entries(character.physics)) {
+        if (['gravity', 'acceleration', 'friction', 'airControl', 'mass'].includes(key) && number !== undefined && !isFiniteNumber(number)) add(`${path}.physics.${key}`, 'number.finite', 'Physics values must be finite numbers.');
+      }
+    }
+  });
+
+  const gameplay = value.gameplay;
+  if (!isRecord(gameplay) || !Array.isArray(gameplay.mechanics)) add('gameplay.mechanics', 'mechanics.required', 'Gameplay requires a mechanics array.');
+  else {
+    const mechanics = gameplay.mechanics;
+    if (!uniqueIds(mechanics)) add('gameplay.mechanics', 'mechanic.ids.invalid', 'Mechanic ids must be unique and non-empty.');
+    const ids = new Set(mechanics.filter(isRecord).map((node) => String(node.id)));
+    if (Array.isArray(gameplay.mechanicEdges)) gameplay.mechanicEdges.forEach((edge, index) => {
+      if (!isRecord(edge) || !ids.has(String(edge.from)) || !ids.has(String(edge.to))) add(`gameplay.mechanicEdges[${index}]`, 'mechanic.reference.invalid', 'Mechanic edges must reference existing nodes.');
+    });
+  }
+
+  if (!Array.isArray(value.ai)) add('ai', 'array.required', 'AI profiles must be an array.');
+  else if (!uniqueIds(value.ai)) add('ai', 'ai.ids.invalid', 'AI profile ids must be unique and non-empty.');
+  if (!isRecord(value.interface)) add('interface', 'interface.required', 'Interface profile is required.');
+  if (!isRecord(value.runtime)) add('runtime', 'runtime.required', 'Runtime target is required.');
+  else {
+    if (!Array.isArray(value.runtime.capabilities)) add('runtime.capabilities', 'array.required', 'Runtime capabilities must be declared as an array.');
+    if (isRecord(value.runtime.performance) && value.runtime.performance.targetFps !== undefined && (!isFiniteNumber(value.runtime.performance.targetFps) || value.runtime.performance.targetFps <= 0 || value.runtime.performance.targetFps > 1000)) add('runtime.performance.targetFps', 'number.range', 'Target FPS must be in the range (0, 1000].');
+  }
+
+  const provenance = value.provenance;
+  if (!isRecord(provenance)) add('provenance', 'provenance.required', 'Provenance is required.');
+  else {
+    if (!isNonEmptyString(provenance.sourceChecksum)) add('provenance.sourceChecksum', 'checksum.required', 'Source checksum is required.');
+    if (!isRecord(provenance.analyzer) || !isNonEmptyString(provenance.analyzer.id) || !isNonEmptyString(provenance.analyzer.version) || !['heuristic', 'learned', 'manual'].includes(String(provenance.analyzer.mode))) add('provenance.analyzer', 'analyzer.invalid', 'Analyzer id, version and honest mode are required.');
+    const semantic = provenance.semanticRepresentation;
+    if (semantic !== undefined) {
+      if (!isRecord(semantic) || !isNonEmptyString(semantic.provider) || !isNonEmptyString(semantic.model) || !Number.isInteger(semantic.dimensions) || (semantic.dimensions as number) <= 0 || !Array.isArray(semantic.vector) || semantic.vector.length !== semantic.dimensions || !semantic.vector.every(isFiniteNumber) || !isNonEmptyString(semantic.sourceChecksum)) add('provenance.semanticRepresentation', 'embedding.invalid', 'Embedding metadata and vector dimensions must agree.');
+    }
+  }
+
+  return { valid: issues.length === 0, issues };
+}
+
+/** Minimal complete seed; it intentionally makes no assumptions about a game's genre. */
+export function createEmptyUniversalGameDNA(id: string, name: string, sourceChecksum: string): UniversalGameDNA {
+  if (!isNonEmptyString(id) || !isNonEmptyString(name) || !isNonEmptyString(sourceChecksum)) throw new TypeError('DNA_ID_NAME_AND_CHECKSUM_REQUIRED');
+  return {
+    schema: UNIVERSAL_GAME_DNA_SCHEMA, version: UNIVERSAL_GAME_DNA_VERSION,
+    identity: { id, name, pillars: [], locks: [] },
+    experience: { genres: [], moods: [], axes: [] },
+    world: {}, camera: { view: 'unspecified', projection: 'unspecified' },
+    art: { style: [] }, audioVisual: {}, characters: [],
+    gameplay: { mechanics: [] }, ai: [], interface: {},
+    runtime: { platform: 'unspecified', dimension: 'unspecified', capabilities: [] },
+    provenance: { source: 'user', sourceChecksum, analyzer: { id: 'qengine-manual', version: '1', mode: 'manual' } },
+  };
+}
