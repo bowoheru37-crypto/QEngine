@@ -185,6 +185,7 @@ Objects:  {
   new DataView(binFbxBuf.buffer).setUint32(23, 7400, true);
   const binSummary = parse3DModelSummary(binFbxBuf, 'fbx');
   assert.equal(binSummary.format, 'FBX');
+  assert.ok(binSummary.version, 'binary FBX parser should expose its version');
   assert.match(binSummary.version, /7\.4/);
 });
 
