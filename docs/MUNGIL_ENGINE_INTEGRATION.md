@@ -161,3 +161,15 @@ A standalone, versioned adapter contract is defined in [MUNGIL_ENGINE_ADAPTER_CO
 ## Universal Game Intelligence roadmap
 
 The staged Mungil Engine 2.0 program is governed by [Mungil Engine 2.0 — Universal Generative Game Intelligence](MUNGIL_ENGINE_2_UNIVERSAL_GAME_INTELLIGENCE_ROADMAP.md). It expands capabilities only through versioned contracts and evidence-backed implementation. The current concept-analysis adapter must not be described as a full Mungil runtime, neural embedding model or world model. All program work uses one working branch and one consolidated PR; see tracking issues #20–#28. Hosting, production server configuration and native Android/desktop builds remain out of scope.
+
+
+## P8 mock-provider artifact acceptance — 13 December 2026
+
+The secured DNA agent API now has a deterministic mock-provider integration path:
+
+- A valid mock response containing a self-contained HTML5 canvas game is accepted by the existing static HTML artifact sanitizer and returned with validation metadata.
+- A mock response whose inline script attempts external network access is rejected; unsafe HTML is not returned as a generated artifact.
+- The agent API remains opt-in behind `QENGINE_UNIVERSAL_DNA_ENABLED=false` by default, authenticated and rate-limited. Test-only forwarded client addresses isolate rate-limit fixtures; production rate limits are unchanged.
+- Exact code head `8cfcd7725366a397892bb8c800716ae0354a7015` passed the four workflow runs and five required CI jobs, including the root build/typecheck/lint/unit suite, API container smoke, browser desktop/mobile/game/offline E2E, Lighthouse/Web Vitals and secret scanning.
+
+This is evidence for the HTTP → provider-response → static-sanitizer path. It is not evidence of a live provider call, a browser executing and playing a DNA-generated artifact, or production/physical-device acceptance. Those remain explicit release gates.
