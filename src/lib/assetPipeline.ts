@@ -310,6 +310,26 @@ export async function validateImportedAsset(
   }
 }
 
+export function assertAssetManifestCloudSafe(manifest: QEngineAssetManifestV1 | string[]): void {
+  if (Array.isArray(manifest)) {
+    if (manifest.length > MAX_PROJECT_ASSET_COUNT || manifest.some((entry) => typeof entry !== 'string' || entry.length > 240)) {
+      throw new Error('ASSET_MANIFEST_LIMIT');
+    }
+  } else {
+    if (manifest.schemaVersion !== QENGINE_ASSET_SCHEMA
+      || !/^[a-zA-Z0-9_-]{1,80}$/.test(manifest.projectId)
+      || manifest.assets.length > MAX_PROJECT_ASSET_COUNT
+      || manifest.references.length > 1000
+      || (manifest.legacyEntries?.length || 0) > MAX_PROJECT_ASSET_COUNT) {
+      throw new Error('ASSET_MANIFEST_LIMIT');
+    }
+  }
+  const serialized = JSON.stringify(manifest);
+  if (new TextEncoder().encode(serialized).byteLength > 128 * 1024) {
+    throw new Error('ASSET_MANIFEST_CLOUD_SIZE_LIMIT');
+  }
+}
+
 export function createAssetManifest(projectId: string, legacyEntries: string[] = []): QEngineAssetManifestV1 {
   const safeProjectId = projectId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
   if (!safeProjectId) throw new Error('PROJECT_ID_INVALID');
