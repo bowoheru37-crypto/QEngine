@@ -36,3 +36,9 @@ Ensure files imported as QEngine scene, map, or level documents are accepted onl
 - Do not change the canonical world-document schemas in this slice.
 - Keep work on permanent branch `dev/asset-pipeline`; do not merge the 75-commit branch wholesale into `main`.
 - Exact-head CI and relevant asset/browser tests are required before promotion.
+
+## Mainline coexistence discovered during reconciliation
+
+The current mainline also contains `src/lib/gameAssets.ts`, `server/assetPipeline.ts`, and lazy `src/components/AssetStudioView.tsx`. These are the generator-facing attachment and Gemini/Godot bundled-asset path (including atlas/MIDI and compact prompt payloads); they are not a persistent general-purpose asset library. The category branch adds a separate project asset registry, IndexedDB blob storage, and ZIP transfer workspace. Preserve both responsibilities. Integrate the workspace into the existing Assets experience through a clear library/workspace surface rather than replacing the generator attachment pipeline.
+
+Mainline's attached-asset limit (350 KiB per item, 8 attachments) and workspace limits (50 MiB per file, 200 MiB per project, 200 records) serve different workloads; do not silently unify or relax these limits. Reuse low-level parsing only after compatibility and security tests establish a safe shared contract.
