@@ -106,6 +106,19 @@ export function evaluateDesignCoherence(dna: UniversalGameDNA): DesignCoherenceR
     path: issue.path,
     message: issue.message,
   }));
+  if (!validation.valid) {
+    return {
+      validDNA: false,
+      metrics: {
+        genreEntropy: 0,
+        moodEntropy: 0,
+        audioMoodOverlap: null,
+        cameraCompleteness: 0,
+        artDirectionCompleteness: 0,
+      },
+      diagnostics,
+    };
+  }
   const camera = dna.camera;
   const musicMood = dna.audioVisual.music?.mood ?? [];
   const audioMoodOverlap = dna.experience.moods.length > 0 && musicMood.length > 0
