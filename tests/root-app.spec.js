@@ -362,5 +362,5 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   expect(submitted[0].prompt).toContain("Selected repository capability modules");
   expect(submitted[0].prompt).toContain("server/mungilPlanningAdapter.ts");
   expect(submitted[0].prompt).toContain("QENGINE_MUNGIL_PLANNING_ENABLED=true");
-  expect(submitted[0].prompt).toContain("Do not assume");
+  expect(submitted[0].prompt).toContain("Jangan menganggap URL repository");
 });
