@@ -40,12 +40,16 @@ jobs:
             const fs = require('fs');
             const keep = 500;
             const currentRunId = context.runId;
+            // Octokit's paginate() returns the resource items directly.
+            // Do not provide a page mapper here: it can turn page objects into
+            // malformed nested results and break workflow enumeration.
             const workflows = await github.paginate(
               github.rest.actions.listRepoWorkflows,
-              { owner: context.repo.owner, repo: context.repo.repo, per_page: 100 },
-              response => response.data.workflows
+              { owner: context.repo.owner, repo: context.repo.repo, per_page: 100 }
             );
-            const activeWorkflows = workflows.filter(workflow => workflow.state === 'active');
+            const allWorkflows = workflows.filter(workflow =>
+              workflow && Number.isInteger(workflow.id) && workflow.path
+            );
 
             const report = {
               schemaVersion: 1,
@@ -56,7 +60,7 @@ jobs:
               deleteCandidates: []
             };
 
-            for (const workflow of activeWorkflows) {
+            for (const workflow of allWorkflows) {
               const runs = await github.paginate(
                 github.rest.actions.listWorkflowRuns,
                 {
@@ -64,8 +68,7 @@ jobs:
                   repo: context.repo.repo,
                   workflow_id: workflow.id,
                   per_page: 100
-                },
-                response => response.data.workflow_runs
+                }
               );
 
               const completed = runs
@@ -130,7 +133,7 @@ jobs:
               ].join('\n') + '\n'
             );
             core.setOutput('candidate_count', report.deleteCandidates.length);
-            core.info(`Inventoried ${report.workflows.length} active workflows; ${report.deleteCandidates.length} eligible old runs.`);
+            core.info(`Inventoried ${report.workflows.length} workflows (including disabled); ${report.deleteCandidates.length} eligible old runs.`);
 
       - name: Archive consolidation report
         uses: actions/upload-artifact@v4
