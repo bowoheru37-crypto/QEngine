@@ -804,3 +804,11 @@ Apply these standards pragmatically:
   - Secret scanning — run `49097139883`.
   - Prompt Studio static checks — success on the exact head.
 - This is deterministic mock-provider artifact acceptance, not live-model evaluation. Additional generated-game fixtures, live-provider smoke, broader physical-device/browser coverage, accessibility review and release/rollback evidence remain open.
+
+
+### 2026-12-13 — Final P8 documentation-head verification
+
+- Documentation now records the DNA-to-Chromium browser E2E, its test-only local mock provider and the remaining live-provider/device/release limitations.
+- Exact head `0987682f1030e67d8a4b75caff07a6801db5b88f` passed all five required checks: Validate QEngine Web (`49097401557`), QEngine Web E2E (`49097401507`), QEngine Agent API Container (`49097401517`), Secret scanning (`49097401547`) and Prompt Studio static checks.
+- E2E verified the real secured DNA planning/generation routes, static HTML preflight, Chromium Start/Collect gameplay, legacy PWA/root React mobile/offline behavior, Godot 4 headless validation, Lighthouse and Web Vitals thresholds.
+- The merge gate remains the exact latest branch head after all remaining documentation/review changes; no merge was performed.
