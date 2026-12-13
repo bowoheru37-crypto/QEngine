@@ -18,13 +18,13 @@ describe('QEngine world document contracts', () => {
     assert.equal(result.nodes[1].parentId, 'root');
   });
   it('rejects duplicate node IDs, missing parents, cycles and unresolved assets', () => {
-    const duplicate = scene(); duplicate.nodes.push({ ...duplicate.nodes[0] });
+    const duplicate: any = scene(); duplicate.nodes.push({ ...duplicate.nodes[0] });
     assert.throws(() => validateSceneDocument(duplicate), /SCENE_NODE_DUPLICATE/);
-    const missing = scene(); missing.nodes[1].parentId = 'unknown';
+    const missing: any = scene(); missing.nodes[1].parentId = 'unknown';
     assert.throws(() => validateSceneDocument(missing), /SCENE_PARENT_MISSING/);
-    const cycle = scene(); cycle.nodes[0].parentId = 'mesh';
+    const cycle: any = scene(); cycle.nodes[0].parentId = 'mesh';
     assert.throws(() => validateSceneDocument(cycle), /SCENE_PARENT_CYCLE/);
-    const asset = scene(); asset.nodes[1].assetId = 'missing';
+    const asset: any = scene(); asset.nodes[1].assetId = 'missing';
     assert.throws(() => validateSceneDocument(asset), /SCENE_ASSET_MISSING/);
   });
   it('validates bounded tile maps and exact layer dimensions', () => {
