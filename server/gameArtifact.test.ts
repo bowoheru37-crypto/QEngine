@@ -31,7 +31,8 @@ test('rejects remote executable, stylesheet, CSS and media dependencies', () => 
     validGame.replace('<main', '<img src="https://cdn.example/sprite.png"><main'),
     validGame.replace('<main', '<video poster="//cdn.example/poster.png"></video><main'),
     validGame.replace('<main', '<iframe src="https://example.com"></iframe><main'),
-    validGame.replace('<main', '<a href="https://example.com">External</a><main'),\n    validGame.replace('<main', '<img src=https://cdn.example/sprite.png><main'),\n    validGame.replace('<main', '<img src="javascript:alert(1)"><main'),\n    validGame.replace('<main', '<img srcset="https://cdn.example/1.png 1x"><main'),
+    validGame.replace('<main', '<a href="https://example.com">External</a><main'),
+    validGame.replace('<main', '<img src=https://cdn.example/sprite.png><main'),\n    validGame.replace('<main', '<img src="javascript:alert(1)"><main'),\n    validGame.replace('<main', '<img srcset="https://cdn.example/1.png 1x"><main'),
   ];
   for (const html of cases) {
     assert.throws(() => sanitizeHtmlGame(html), /GENERATED_HTML_EXTERNAL_DEPENDENCY/);
