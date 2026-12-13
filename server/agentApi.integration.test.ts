@@ -250,7 +250,7 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
       body: JSON.stringify({ gameDNA }),
     });
     assert.equal(reviewRequired.status, 409, 'review warnings require explicit confirmation');
-    const ambiguousInput = await fetch(`${baseUrl}/api/agent/generate`, {
+    const ambiguousInput = await fetch(`${baseUrl}/api/agent/plan`, {
       method: 'POST',
       headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
       body: JSON.stringify({ prompt: 'Do not use both inputs', gameDNA }),
