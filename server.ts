@@ -14,7 +14,7 @@ import {
   getAiClient,
   getTtsClient,
 } from './server/geminiClient.ts';
-import { createBrowserPlanningResult } from './server/mungilPlanningAdapter.ts';
+import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
 import {
   getGodotEcosystemStats,
   matchGodotSubsystems,
@@ -533,19 +533,14 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
   try { window.parent.postMessage({ type: 'qengine-score', score: Math.floor(score) }, '*'); } catch (e) {}
 - Game Over screen must display final score/stats and offer an instant "Play Again" button.`;
 
-  // Optional, deterministic planning hints. Disabled by default; never changes the user's target or prompt.
-  let planningResult: ReturnType<typeof createBrowserPlanningResult> | null = null;
-  if (!input.includeGodot && process.env.QENGINE_MUNGIL_PLANNING_ENABLED === 'true') {
-    try {
-      planningResult = createBrowserPlanningResult(input.prompt);
-    } catch {
-      // Planning is optional; a malformed/failed hint must never block QEngine generation.
-      planningResult = null;
-    }
-  }
+  // Optional, deterministic hints; only explicit 2D/2.5D browser requests are eligible.
+  const planningGuidance = getOptionalBrowserPlanningGuidance(input.prompt, {
+    enabled: process.env.QENGINE_MUNGIL_PLANNING_ENABLED === 'true',
+    includeGodot: input.includeGodot,
+  });
 
   const generationPrompt = [
-    planningResult?.guidance || '',
+    planningGuidance || '',
     input.includeGodot
       ? `Create a pro-grade ${dimension} playable HTML5 game and a complete optional Godot 4 Web project bundle.`
       : `Create a pro-grade ${dimension} browser game as a standalone playable HTML5 document only.`,
