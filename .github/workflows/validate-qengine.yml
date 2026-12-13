@@ -127,3 +127,24 @@ jobs:
           assert health.get("ok") is True, health
           print("Production server successfully honored PORT=4175.")
           PY
+      - name: Build and smoke-test production Docker image
+        run: |
+          set -euo pipefail
+          docker build -t qengine-web:ci .
+          docker run -d --name qengine-web-ci -e PORT=4176 -p 4176:4176 qengine-web:ci
+          trap 'docker rm -f qengine-web-ci >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4176/api/health >/tmp/qengine-docker-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          health = json.loads(Path("/tmp/qengine-docker-health.json").read_text())
+          assert health.get("ok") is True, health
+          assert health.get("godotAvailable") is True, health
+          assert health.get("godotFiles", 0) > 1000, health
+          print("Production Docker image served /api/health and loaded the Godot source tree.")
+          PY
