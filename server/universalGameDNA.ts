@@ -229,22 +229,47 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
     for (const key of ['id', 'name'] as const) if (!isNonEmptyString(identity[key])) add(`identity.${key}`, 'string.required', 'A non-empty value is required.');
     if (!Array.isArray(identity.pillars) || identity.pillars.some((item) => !isNonEmptyString(item))) add('identity.pillars', 'array.strings', 'Pillars must be an array of non-empty strings.');
     if (!Array.isArray(identity.locks)) add('identity.locks', 'array.required', 'Concept locks must be an array.');
-    else identity.locks.forEach((lock, index) => {
+    else {
+      if (!uniqueIds(identity.locks)) add('identity.locks', 'lock.ids.invalid', 'Concept lock ids must be unique and non-empty.');
+      identity.locks.forEach((lock, index) => {
       if (!isRecord(lock) || !isNonEmptyString(lock.id) || !isNonEmptyString(lock.path) || !('value' in lock) || !['hard', 'soft'].includes(String(lock.strength))) {
         add(`identity.locks[${index}]`, 'lock.invalid', 'Each lock needs id, path, value and hard/soft strength.');
       }
-    });
+      });
+    }
   }
 
   const experience = value.experience;
   if (!isRecord(experience)) add('experience', 'experience.required', 'Experience profile is required.');
   else {
-    for (const key of ['genres', 'moods', 'axes'] as const) {
+    for (const key of ['genres', 'moods'] as const) {
       if (!Array.isArray(experience[key])) add(`experience.${key}`, 'array.required', 'Expected an array.');
-      else (experience[key] as unknown[]).forEach((entry, index) => {
-        if (!isRecord(entry) || !isNonEmptyString(entry.id)) add(`experience.${key}[${index}]`, 'tag.invalid', 'Feature entries require an id.');
-        if (isRecord(entry) && 'weight' in entry && (!isFiniteNumber(entry.weight) || entry.weight < 0 || entry.weight > 1)) add(`experience.${key}[${index}].weight`, 'number.range', 'Weight must be between 0 and 1.');
-        if (isRecord(entry) && 'value' in entry && (!isFiniteNumber(entry.value) || entry.value < -1 || entry.value > 1)) add(`experience.${key}[${index}].value`, 'number.range', 'Axis value must be between -1 and 1.');
+      else {
+        const entries = experience[key] as unknown[];
+        if (!uniqueIds(entries)) add(`experience.${key}`, 'tag.ids.invalid', 'Tag ids must be unique and non-empty.');
+        entries.forEach((entry, index) => {
+          if (!isRecord(entry) || !isNonEmptyString(entry.id) || !isFiniteNumber(entry.weight) || entry.weight < 0 || entry.weight > 1) {
+            add(`experience.${key}[${index}]`, 'tag.invalid', 'Each tag requires a unique id and a finite weight between 0 and 1.');
+          }
+        });
+      }
+    }
+    if (!Array.isArray(experience.axes)) add('experience.axes', 'array.required', 'Expected an array.');
+    else {
+      const axes = experience.axes as unknown[];
+      if (!uniqueIds(axes)) add('experience.axes', 'axis.ids.invalid', 'Feature axis ids must be unique and non-empty.');
+      axes.forEach((entry, index) => {
+        if (!isRecord(entry) || !isNonEmptyString(entry.id) || !isFiniteNumber(entry.value)) {
+          add(`experience.axes[${index}]`, 'axis.invalid', 'Each feature axis requires an id and finite value.');
+          return;
+        }
+        if (entry.value < -1 || entry.value > 1) add(`experience.axes[${index}].value`, 'number.range', 'Axis value must be between -1 and 1.');
+        if (entry.min !== undefined && !isFiniteNumber(entry.min)) add(`experience.axes[${index}].min`, 'number.finite', 'Axis minimum must be finite.');
+        if (entry.max !== undefined && !isFiniteNumber(entry.max)) add(`experience.axes[${index}].max`, 'number.finite', 'Axis maximum must be finite.');
+        const min = entry.min === undefined ? -1 : entry.min;
+        const max = entry.max === undefined ? 1 : entry.max;
+        if (isFiniteNumber(min) && isFiniteNumber(max) && min >= max) add(`experience.axes[${index}]`, 'axis.bounds.invalid', 'Axis minimum must be lower than its maximum.');
+        else if (isFiniteNumber(min) && isFiniteNumber(max) && (entry.value < min || entry.value > max)) add(`experience.axes[${index}].value`, 'axis.value.out_of_bounds', 'Axis value must stay within its declared bounds.');
       });
     }
     for (const key of ['playerAgency', 'challenge'] as const) if (experience[key] !== undefined && (!isFiniteNumber(experience[key]) || experience[key] < 0 || experience[key] > 1)) add(`experience.${key}`, 'number.range', 'Expected a normalized value from 0 to 1.');
@@ -284,6 +309,17 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
     }
   }
   if (!isRecord(value.art) || !Array.isArray(value.art.style)) add('art.style', 'art.required', 'Art direction must include a style array.');
+  else {
+    if (!uniqueIds(value.art.style)) add('art.style', 'art.style.ids.invalid', 'Art style ids must be unique and non-empty.');
+    value.art.style.forEach((style, index) => {
+      if (!isRecord(style) || !isNonEmptyString(style.id) || !isFiniteNumber(style.weight) || style.weight < 0 || style.weight > 1) {
+        add(`art.style[${index}]`, 'art.style.invalid', 'Art styles require a unique id and a finite weight between 0 and 1.');
+      }
+    });
+    if (value.art.rendering !== undefined && (!Array.isArray(value.art.rendering) || !uniqueIds(value.art.rendering))) {
+      add('art.rendering', 'art.rendering.invalid', 'Rendering tags must be an array with unique, non-empty ids.');
+    }
+  }
   if (!isRecord(value.audioVisual)) add('audioVisual', 'audioVisual.required', 'Audio-visual profile is required.');
 
   if (!Array.isArray(value.characters)) add('characters', 'array.required', 'Characters must be an array.');
@@ -344,15 +380,68 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   const provenance = value.provenance;
   if (!isRecord(provenance)) add('provenance', 'provenance.required', 'Provenance is required.');
   else {
+    if (!['user', 'import', 'agent', 'template', 'migration'].includes(String(provenance.source))) add('provenance.source', 'source.invalid', 'Unsupported provenance source.');
     if (!isNonEmptyString(provenance.sourceChecksum)) add('provenance.sourceChecksum', 'checksum.required', 'Source checksum is required.');
     if (!isRecord(provenance.analyzer) || !isNonEmptyString(provenance.analyzer.id) || !isNonEmptyString(provenance.analyzer.version) || !['heuristic', 'learned', 'manual'].includes(String(provenance.analyzer.mode))) add('provenance.analyzer', 'analyzer.invalid', 'Analyzer id, version and honest mode are required.');
     const semantic = provenance.semanticRepresentation;
     if (semantic !== undefined) {
-      if (!isRecord(semantic) || !isNonEmptyString(semantic.provider) || !isNonEmptyString(semantic.model) || !Number.isInteger(semantic.dimensions) || (semantic.dimensions as number) <= 0 || !Array.isArray(semantic.vector) || semantic.vector.length !== semantic.dimensions || !semantic.vector.every(isFiniteNumber) || !isNonEmptyString(semantic.sourceChecksum)) add('provenance.semanticRepresentation', 'embedding.invalid', 'Embedding metadata and vector dimensions must agree.');
+      if (!isRecord(semantic) || !isNonEmptyString(semantic.provider) || !isNonEmptyString(semantic.model) ||
+        !Number.isInteger(semantic.dimensions) || (semantic.dimensions as number) <= 0 || (semantic.dimensions as number) > 8192 ||
+        !Array.isArray(semantic.vector) || semantic.vector.length !== semantic.dimensions ||
+        !semantic.vector.every(isFiniteNumber) || typeof semantic.normalized !== 'boolean' ||
+        !isNonEmptyString(semantic.sourceChecksum)) {
+        add('provenance.semanticRepresentation', 'embedding.invalid', 'Embedding metadata, normalization flag and bounded vector dimensions must agree.');
+      }
     }
   }
 
   return { valid: issues.length === 0, issues };
+}
+
+function canonicalizeJson(value: unknown, ancestors = new Set<object>()): JsonValue {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new TypeError('DNA_SERIALIZATION_NON_FINITE_NUMBER');
+    return value;
+  }
+  if (Array.isArray(value)) {
+    if (ancestors.has(value)) throw new TypeError('DNA_SERIALIZATION_CIRCULAR_REFERENCE');
+    ancestors.add(value);
+    try {
+      return value.map((entry) => canonicalizeJson(entry, ancestors));
+    } finally {
+      ancestors.delete(value);
+    }
+  }
+  if (isRecord(value)) {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) throw new TypeError('DNA_SERIALIZATION_NON_PLAIN_OBJECT');
+    if (ancestors.has(value)) throw new TypeError('DNA_SERIALIZATION_CIRCULAR_REFERENCE');
+    ancestors.add(value);
+    try {
+      const canonical: Record<string, JsonValue> = {};
+      for (const key of Object.keys(value).sort()) {
+        const entry = value[key];
+        if (entry === undefined) continue;
+        canonical[key] = canonicalizeJson(entry, ancestors);
+      }
+      return canonical;
+    } finally {
+      ancestors.delete(value);
+    }
+  }
+  throw new TypeError('DNA_SERIALIZATION_NON_JSON_VALUE');
+}
+
+/** Serialize validated Game DNA with stable object-key ordering and authored array ordering. */
+export function serializeUniversalGameDNA(value: unknown): string {
+  const validation = validateUniversalGameDNA(value);
+  if (!validation.valid) {
+    throw new TypeError(`DNA_SERIALIZATION_INVALID:${validation.issues.map((issue) => issue.path).join(',')}`);
+  }
+  const serialized = JSON.stringify(canonicalizeJson(value));
+  if (serialized === undefined) throw new TypeError('DNA_SERIALIZATION_FAILED');
+  return serialized;
 }
 
 /** Minimal complete seed; it intentionally makes no assumptions about a game's genre. */

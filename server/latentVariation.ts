@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   validateUniversalGameDNA,
   type FeatureAxis,
@@ -126,7 +127,7 @@ function writePath(root: unknown, path: string, value: unknown): void {
 function preserveHardLocks(base: UniversalGameDNA, candidate: UniversalGameDNA): void {
   for (const lock of base.identity.locks.filter((entry) => entry.strength === 'hard')) {
     const sourceValue = readPath(base, lock.path);
-    if (sourceValue === undefined || JSON.stringify(sourceValue) !== JSON.stringify(lock.value)) {
+    if (sourceValue === undefined || !isDeepStrictEqual(sourceValue, lock.value)) {
       throw new Error(`CONCEPT_LOCK_SOURCE_MISMATCH:${lock.id}`);
     }
     writePath(candidate, lock.path, lock.value);
@@ -138,7 +139,10 @@ function validateCandidate(candidate: UniversalGameDNA): void {
 }
 function selected(path: string, paths?: string[]): boolean {
   if (!paths?.length) return true;
-  const normalize = (value: string) => value.replaceAll('[', '.');
+  const normalize = (value: string) => value
+    .replace(/\[(\d+)\]/g, '.$1')
+    .replace(/\.+/g, '.')
+    .replace(/^\.|\.$/g, '');
   const normalizedPath = normalize(path);
   return paths.some((item) => {
     const normalizedItem = normalize(item);
@@ -192,6 +196,8 @@ function createRandom(seed: number): () => number {
 /** Apply bounded, seeded perturbations to supported numeric feature spaces only. */
 export function varyUniversalGameDNA(base: UniversalGameDNA, options: VariationOptions): UniversalGameDNA {
   assertVariationOptions(options);
+  const baseValidation = validateUniversalGameDNA(base);
+  if (!baseValidation.valid) throw new TypeError(`DNA_INPUT_INVALID:${baseValidation.issues.map((issue) => issue.path).join(',')}`);
   const strength = options.strength ?? 0.15;
   const random = createRandom(options.seed);
   const next = clone(base);
@@ -259,10 +265,12 @@ export function assessVariation(base: UniversalGameDNA, candidate: UniversalGame
   compareTags(base.art.style, candidate.art.style);
   const diversity = comparedFeatures ? totalDistance / comparedFeatures : 0;
   const hardLocksPreserved = base.identity.locks.filter((lock) => lock.strength === 'hard')
-    .every((lock) => JSON.stringify(readPath(candidate, lock.path)) === JSON.stringify(lock.value));
+    .every((lock) => isDeepStrictEqual(readPath(candidate, lock.path), lock.value));
   if (!hardLocksPreserved) diagnostics.push('One or more hard Concept Locks differ from their declared values.');
-  const validDNA = validateUniversalGameDNA(candidate).valid;
-  if (!validDNA) diagnostics.push('Candidate does not satisfy the Universal Game DNA validator.');
+  const validBaseDNA = validateUniversalGameDNA(base).valid;
+  const validDNA = validBaseDNA && validateUniversalGameDNA(candidate).valid;
+  if (!validBaseDNA) diagnostics.push('Base concept does not satisfy the Universal Game DNA validator.');
+  if (!validateUniversalGameDNA(candidate).valid) diagnostics.push('Candidate does not satisfy the Universal Game DNA validator.');
   if (base.identity.id !== candidate.identity.id || base.provenance.sourceChecksum !== candidate.provenance.sourceChecksum) {
     diagnostics.push('Candidate identity or source provenance differs from the base concept.');
   }

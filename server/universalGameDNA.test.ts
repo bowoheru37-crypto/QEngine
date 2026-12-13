@@ -4,6 +4,7 @@ import {
   createEmptyUniversalGameDNA,
   validateUniversalGameDNA,
   UNIVERSAL_GAME_DNA_SCHEMA,
+  serializeUniversalGameDNA,
 } from './universalGameDNA.ts';
 
 test('creates a genre-neutral canonical DNA document that passes validation', () => {
@@ -79,4 +80,58 @@ test('requires honest provenance and verifies embedding dimensions when present'
 test('rejects non-object input and invalid factory arguments', () => {
   assert.equal(validateUniversalGameDNA(null).valid, false);
   assert.throws(() => createEmptyUniversalGameDNA('', 'Test', 'checksum'), /DNA_ID_NAME_AND_CHECKSUM_REQUIRED/);
+});
+
+
+test('canonical serialization is key-order independent, preserves array order and does not mutate DNA', () => {
+  const dna = createEmptyUniversalGameDNA('canonical-1', 'Canonical', 'source-checksum');
+  dna.experience.genres = [{ id: 'platformer', weight: 0.75 }, { id: 'puzzle', weight: 0.25 }];
+  dna.experience.axes = [{ id: 'tension', value: 0.2, min: -1, max: 1 }];
+  const before = JSON.stringify(dna);
+  const reordered = Object.fromEntries(Object.entries(dna).reverse()) as typeof dna;
+  reordered.identity = Object.fromEntries(Object.entries(dna.identity).reverse()) as typeof dna.identity;
+  assert.equal(serializeUniversalGameDNA(dna), serializeUniversalGameDNA(reordered));
+  assert.equal(JSON.stringify(dna), before);
+  const reorderedArray = structuredClone(dna);
+  reorderedArray.experience.genres.reverse();
+  assert.notEqual(serializeUniversalGameDNA(dna), serializeUniversalGameDNA(reorderedArray));
+});
+
+test('rejects duplicate weighted tags, missing weights and feature axes outside declared bounds', () => {
+  const dna = createEmptyUniversalGameDNA('validation-1', 'Validation', 'checksum');
+  dna.experience.genres = [{ id: 'action', weight: 0.5 }, { id: 'action', weight: 0.5 }];
+  dna.experience.moods = [{ id: 'tense' } as never];
+  dna.experience.axes = [{ id: 'tension', value: 0.8, min: -0.2, max: 0.5 }];
+  const result = validateUniversalGameDNA(dna);
+  assert.ok(result.issues.some((issue) => issue.code === 'tag.ids.invalid'));
+  assert.ok(result.issues.some((issue) => issue.code === 'tag.invalid'));
+  assert.ok(result.issues.some((issue) => issue.code === 'axis.value.out_of_bounds'));
+});
+
+test('accepts representative pure 2D, 2.5D, 3D and hybrid-genre Game DNA profiles', () => {
+  const profiles = [
+    { id: 'pure-2d', dimension: '2D' as const, view: 'side-view' as const, projection: 'orthographic' as const, genres: [{ id: 'platformer', weight: 1 }] },
+    { id: '2-5d', dimension: '2.5D' as const, view: 'side-view' as const, projection: 'perspective' as const, genres: [{ id: 'adventure', weight: 1 }] },
+    { id: 'pure-3d', dimension: '3D' as const, view: 'third-person' as const, projection: 'perspective' as const, genres: [{ id: 'action-rpg', weight: 1 }] },
+    { id: 'hybrid-genre', dimension: 'mixed' as const, view: 'hybrid' as const, projection: 'hybrid' as const, genres: [{ id: 'action-rpg', weight: 0.6 }, { id: 'puzzle', weight: 0.4 }] },
+  ];
+  for (const profile of profiles) {
+    const dna = createEmptyUniversalGameDNA(profile.id, profile.id, 'fixture-checksum');
+    dna.runtime.platform = 'web';
+    dna.runtime.dimension = profile.dimension;
+    dna.camera = { view: profile.view, projection: profile.projection };
+    dna.experience.genres = profile.genres;
+    assert.deepEqual(validateUniversalGameDNA(dna), { valid: true, issues: [] }, profile.id);
+  }
+});
+
+test('canonical serializer rejects non-finite values and circular unknown metadata', () => {
+  const dna = createEmptyUniversalGameDNA('canonical-2', 'Unsafe metadata', 'checksum');
+  (dna as unknown as Record<string, unknown>).extension = { value: Number.NaN };
+  assert.throws(() => serializeUniversalGameDNA(dna), /DNA_SERIALIZATION_NON_FINITE_NUMBER/);
+  const circular = createEmptyUniversalGameDNA('canonical-3', 'Circular metadata', 'checksum');
+  const extension: Record<string, unknown> = {};
+  extension.self = extension;
+  (circular as unknown as Record<string, unknown>).extension = extension;
+  assert.throws(() => serializeUniversalGameDNA(circular), /DNA_SERIALIZATION_CIRCULAR_REFERENCE/);
 });

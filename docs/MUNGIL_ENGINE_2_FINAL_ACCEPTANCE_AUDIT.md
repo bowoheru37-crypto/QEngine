@@ -20,12 +20,21 @@ Head audited: `0ec544dda4061402b49bc44780bb1ffdae702753`
 
 The E2E run verifies the secured mock-provider DNA plan/generate path, sanitized self-contained HTML in Chromium, and Start/Collect score progression. It does not establish live-provider quality, real physics/AI simulation, broad device compatibility, or production deployment.
 
+## Latest verified baseline before this implementation commit
+
+The previous PR head `78b4a244544dd34028600afd46a5719a952c8001` completed all five required
+checks: Secret scanning (49098872642), Validate QEngine Web (49098872705), QEngine Agent API
+Container (49098872652), and QEngine Web E2E (49098872663). Job-level results included successful
+Prompt Studio static checks, root React production/PWA checks, API container smoke tests and
+Chromium desktop/mobile E2E. The source changes in the following commit require a new exact-head
+CI validation before they can be considered accepted.
+
 ## Issue acceptance matrix
 
 | Issue | Delivered evidence | Remaining acceptance gates | Disposition |
 |---|---|---|---|
 | #20 P0 baseline, provenance and rights | Existing QEngine owners and adapter boundaries documented; no unverified upstream runtime/assets imported; web CI and E2E evidence recorded. | Complete capability inventory with owners/dependencies/test evidence; full rights clearance for any third-party reuse; baseline audit across all requested areas. | Partial; rights gate remains external/unverified. |
-| #21 P1 Universal Game DNA | Versioned TypeScript contract, structural/graph validation, provenance, Concept Locks and legacy ConceptAnalysis migration tests. | Broader compatibility fixtures/examples for pure 2D, 2.5D, 3D and hybrid concepts; consumer integration and deterministic serialization coverage review. | Foundation implemented; partial. |
+| #21 P1 Universal Game DNA | Versioned TypeScript contract, structural/graph validation, provenance, Concept Locks, legacy migration, four dimension/genre fixtures, canonical deterministic serialization and bounded feature-axis/tag validation. | Consumer integration and deterministic serialization review across all real consumers; broader schema completeness and unknown-field policy. | Foundation implemented; partial. |
 | #22 P2 semantic understanding | Deterministic offline heuristic, provider-neutral interfaces, bounded inputs, cancellation and mock adapter/fallback tests; heuristic provenance is explicit. | Production embedding provider adapter and real provider smoke; source-span confidence/ambiguity model; multilingual/conflict/empty-input/provider-failure acceptance evidence. | Foundation implemented; partial/provider-dependent. |
 | #23 P3 latent variation | Seeded bounded feature perturbation/interpolation, vector compatibility checks, diagnostics and hard-lock protection tests. | Cross-provider embedding alignment; richer candidate lineage/search; semantic/structural/visual/mechanical fidelity and diversity evaluation; near-duplicate rejection evidence. | Foundation implemented; partial. |
 | #24 P4 design intelligence | Compositional genre/mood/world/camera/art/audio-visual contract and deterministic diagnostics with fixtures. | Cross-modal event contracts; provider image/audio prompt export and capability disclosure; provider asset generation and runtime integration. | Foundation implemented; partial. |

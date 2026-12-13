@@ -172,3 +172,19 @@ test('interpolation endpoints preserve the base shape and do not add target-only
   assert.equal(finish.experience.axes[1]?.id, 'locked-axis');
   assert.equal(finish.experience.axes[1]?.value, -0.2);
 });
+
+
+test('indexed bracket paths select only the requested feature for seeded variation', () => {
+  const base = fixture();
+  base.experience.axes.push({ id: 'agency', value: 0.25, min: -1, max: 1 });
+  const varied = varyUniversalGameDNA(base, { seed: 7, strength: 0.5, paths: ['experience.axes[0].value'] });
+  assert.notEqual(varied.experience.axes[0]!.value, base.experience.axes[0]!.value);
+  assert.equal(varied.experience.axes[1]!.value, base.experience.axes[1]!.value);
+  assert.deepEqual(varied.experience.genres, base.experience.genres);
+});
+
+test('variation rejects malformed base DNA before accessing feature arrays', () => {
+  const base = fixture();
+  base.identity.name = '';
+  assert.throws(() => varyUniversalGameDNA(base, { seed: 1 }), /DNA_INPUT_INVALID/);
+});

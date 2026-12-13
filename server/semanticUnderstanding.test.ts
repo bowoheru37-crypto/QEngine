@@ -147,3 +147,48 @@ test('heuristic fallback removes any stale embedding from DNA provenance', async
   assert.equal(enriched.provenance.semanticRepresentation, undefined);
   assert.equal(validateUniversalGameDNA(enriched).valid, true);
 });
+
+
+test('semantic analysis covers Indonesian and English prompts without changing heuristic provenance', async () => {
+  const indonesian = await analyzeSemanticPrompt('Buat game platformer 2D untuk Android dengan eksplorasi dan lompatan.');
+  const english = await analyzeSemanticPrompt('Create a 2D platformer for web with exploration and jumping.');
+  assert.equal(indonesian.concept.intent, 'game');
+  assert.ok(indonesian.concept.signals.genre.some((signal) => signal.id === 'platformer'));
+  assert.deepEqual(indonesian.concept.constraints.platforms, ['android']);
+  assert.equal(english.concept.intent, 'game');
+  assert.ok(english.concept.signals.genre.some((signal) => signal.id === 'platformer'));
+  assert.deepEqual(english.concept.constraints.platforms, ['web']);
+  assert.equal(indonesian.semanticMode, 'heuristic');
+  assert.equal(english.semanticMode, 'heuristic');
+  assert.equal(indonesian.embedding, undefined);
+  assert.equal(english.embedding, undefined);
+});
+
+test('semantic analysis preserves explicit ambiguity and contradictory constraints', async () => {
+  const ambiguous = await analyzeSemanticPrompt('An abstract concept without a known object');
+  const conflicting = await analyzeSemanticPrompt('Create a 2D and 3D online only game that must run offline');
+  assert.ok(ambiguous.concept.ambiguities.length > 0);
+  assert.ok(ambiguous.warnings.some((warning) => warning.includes('Ambiguous')));
+  assert.ok(conflicting.concept.conflicts.length > 0);
+  assert.ok(conflicting.warnings.some((warning) => warning.includes('Conflicting')));
+});
+
+test('empty and whitespace-only prompts are rejected before semantic analysis', async () => {
+  await assert.rejects(analyzeSemanticPrompt(''), /PROMPT_OUT_OF_BOUNDS/);
+  await assert.rejects(analyzeSemanticPrompt('   '), /PROMPT_OUT_OF_BOUNDS/);
+});
+
+test('thrown provider failures retain safe heuristic output or fail closed when required', async () => {
+  const failingProvider: EmbeddingProviderAdapter = {
+    providerId: 'offline-fixture',
+    async embed() { throw new Error('provider unavailable'); },
+  };
+  const optional = await analyzeSemanticPrompt(prompt, { embeddingProvider: failingProvider });
+  assert.equal(optional.embeddingStatus, 'failed');
+  assert.equal(optional.semanticMode, 'heuristic');
+  assert.ok(optional.warnings.some((warning) => warning.includes('heuristic analysis was retained')));
+  await assert.rejects(
+    analyzeSemanticPrompt(prompt, { embeddingProvider: failingProvider, embeddingPolicy: 'required' }),
+    /SEMANTIC_EMBEDDING_FAILED/
+  );
+});
