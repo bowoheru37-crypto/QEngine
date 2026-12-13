@@ -32,7 +32,7 @@ interface MungilAdapterRequestV1 {
   prompt: string;
   locale?: string;
   target: 'browser';
-  dimensionPreference?: '2D' | '2.5D';
+  dimensionPreference?: '2D';
   constraints: {
     maxDurationMs: number;
     maxNodes?: number;
@@ -65,7 +65,7 @@ interface MungilAdapterResponseV1 {
     compilerVersion?: string;
   };
   plan?: {
-    selectedDimension: '2D' | '2.5D';
+    selectedDimension: '2D';
     gameplayMode?: string;
     platform: 'browser';
     assumptions: string[];
