@@ -79,6 +79,7 @@ export interface MovementProfile {
 export interface CharacterState {
   id: string;
   layer: 'locomotion' | 'action' | 'condition' | 'equipment' | 'custom';
+  parentId?: string;
   initial?: boolean;
   tags?: string[];
 }
