@@ -35,7 +35,7 @@ CI validation before they can be considered accepted.
 |---|---|---|---|
 | #20 P0 baseline, provenance and rights | Existing QEngine owners and adapter boundaries documented; no unverified upstream runtime/assets imported; web CI and E2E evidence recorded. | Complete capability inventory with owners/dependencies/test evidence; full rights clearance for any third-party reuse; baseline audit across all requested areas. | Partial; rights gate remains external/unverified. |
 | #21 P1 Universal Game DNA | Versioned TypeScript contract, structural/graph validation, provenance, Concept Locks, legacy migration, four dimension/genre fixtures, canonical deterministic serialization, bounded feature-axis/tag validation and field-level weighted-tag diagnostics. | Consumer integration and deterministic serialization review across all real consumers; broader schema completeness and unknown-field policy. | Foundation implemented; partial. |
-| #22 P2 semantic understanding | Deterministic offline heuristic, provider-neutral interfaces, bounded inputs, cancellation, multilingual/conflict/empty-input/provider-failure tests, official-SDK Gemini embedding adapter, normalized vector/checksum/cancellation tests, and exact source spans in normalized prompt text with explicitly scoped lexical-detection confidence. | Live Gemini provider smoke with owner-configured credentials; calibrated semantic confidence and broader source-span coverage for inferred constraints; production provider quality evaluation. | Foundation implemented; partial/provider-dependent. |
+| #22 P2 semantic understanding | Deterministic offline heuristic, provider-neutral interfaces, bounded inputs, cancellation, multilingual/conflict/empty-input/provider-failure tests, official-SDK Gemini adapter, source spans with scoped lexical confidence, tamper-evident source checks and vector magnitude/normalization validation. | Live Gemini provider smoke with owner-configured credentials; calibrated semantic confidence and broader source-span coverage for inferred constraints; production provider quality evaluation. | Foundation implemented; partial/provider-dependent. |
 | #23 P3 latent variation | Seeded bounded feature perturbation/interpolation, vector compatibility checks, hard-lock protection and regression-tested diversity/fidelity diagnostics covering every perturbed experience, art, music, VFX and camera feature; camera distances are range-normalized. | Cross-provider embedding alignment; richer candidate lineage/search; semantic/structural/visual/mechanical fidelity and diversity evaluation; near-duplicate rejection evidence. | Foundation implemented; partial. |
 | #24 P4 design intelligence | Compositional genre/mood/world/camera/art/audio-visual contract, deterministic coherence diagnostics, and provider-neutral image/audio prompt export from explicit DNA fields with unsupported-target disclosure. | Cross-modal event contracts; actual provider execution, generated asset quality and runtime integration remain unverified. | Foundation implemented; partial. |
 | #25 P5 character/physics | Hierarchical state/movement/animation contract validation, reachability/cycle checks, physics bounds and capability/fallback diagnostics. | Actual animation and physics runtime; event consistency in a live runtime; pause/resume, collision and device-input runtime tests; performance/fixed-step evidence. | Analysis foundation only; partial. |
@@ -155,3 +155,22 @@ This inventory distinguishes logical code ownership from human maintainer assign
 - No wholesale upstream Mungil runtime/compiler/provider/asset code or dependency manifest was imported. No unverified Mungil assets or binaries were added.
 
 **P0 disposition: PARTIAL.** The capability/owner/dependency/test-evidence map is now recorded across this audit and `docs/MUNGIL_ENGINE_INTEGRATION.md`. Full acceptance still requires a rights/provenance decision for any further third-party reuse, a named human ownership/maintenance assignment where repository governance requires one, and any remaining baseline evidence not exercised by the current web-focused CI. Do not treat the QEngine root CC0 file as blanket clearance.
+
+
+## P2/P3 integrity hardening and exact-head validation — 2026-12-13
+
+**Validated source head:** `1577bc106066cfe26a9a4a52b5f03fbbd6d763b1`.
+
+P2 now rejects zero-magnitude vectors and false `normalized: true` claims (unit-norm tolerance 1e-3). Optional invalid providers retain heuristic analysis with a warning; required provider policy fails closed.
+
+P3 now exports deterministic `fingerprintVariation` and `selectDistinctVariations`. Candidate selection is bounded to 100, validates candidate DNA and hard Concept Locks, records parent identity/source checksum/seed, and rejects insufficient base diversity, exact duplicates and feature-space near duplicates. The default threshold is a configurable numeric/tag feature-space heuristic; it is not learned semantic similarity and has not been calibrated against human/gameplay evaluations.
+
+Exact-head CI passed:
+- Validate QEngine Web: `49102206863` (Prompt Studio static checks, root build/typecheck/PWA/security, 152-test planning suite and Docker smoke).
+- Agent API Container: `49102206877`.
+- Chromium desktop/mobile E2E: `49102206948` (38 legacy PWA tests, 10 root mobile/game/offline tests, Godot 4 headless validation, Lighthouse).
+- Secret scanning: `49102206892`.
+- Planning/intelligence tests: **152 passed, 0 failed**.
+- Lighthouse: Performance 87, Accessibility 100, Best Practices 100, SEO 100; LCP 3,156 ms, CLS 0.004, TBT 0 ms; artifact ID `16671367245`.
+
+**Disposition remains partial.** P2 live provider smoke/calibrated semantic quality remains open. P3 cross-provider embedding alignment and empirical semantic/structural/visual/mechanical fidelity/diversity evaluation remain open; the new duplicate filter is only a feature-space gate. P0 rights remains partial. PR #29 remains draft; issues #20–#28 remain open.
