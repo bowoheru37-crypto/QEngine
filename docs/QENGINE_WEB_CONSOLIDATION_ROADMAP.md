@@ -290,3 +290,16 @@ The mature web project is the reference architecture: reuse its auth, APIs, proj
 The canonical live work register is `docs/WEB_EXECUTION_LEDGER.md`. Earlier checkpoint appendices are historical; do not use their old branch names, main SHAs, or PR #37 open-state as current instructions.
 
 Current state: main `70129c3572738895812a901c0da77ff7310c8c0d`; one active branch `integration/asset-workspace-mainline`; one active PR #46 at exact tested SHA `7f4907b85e834f0af637c0e3783b7f43fe2579e5`. All five exact-head checks passed. PR #37 is closed without merge. The world-document contract foundation is accepted as a bounded slice; W1–W7 and issue #36 remain in progress/not accepted as detailed in the ledger.
+
+
+### Live execution reconciliation — 2026-12-14
+
+Use `docs/WEB_EXECUTION_LEDGER.md` as the sole detailed work-clearance register; older branch and PR snapshots in this roadmap are historical.
+
+- Active web branch/PR: `integration/asset-workspace-mainline` / PR #46.
+- Main baseline: `70129c3572738895812a901c0da77ff7310c8c0d`.
+- Audited head: `13d7610bc838d8f4b875764f5deb688e3135e67e`; 18 commits ahead, 0 behind; four exact-head CI workflows passed.
+- World-document aggregate map allocation guard is accepted for its bounded validator criterion only.
+- Issue #36 remains open. Do not import the retired asset branch wholesale: ZIP CRC/private metadata use, regex-only SVG sanitization, missing store/bundle tests, ZIP cancellation gap and absent real model renderer are unresolved.
+- Next sequence: canonical storage invariants and tests; bounded archive importer/exporter with rollback and cancellation; parser-grade SVG sanitizer; lazy real media/model preview; full desktop/mobile user journeys; production operations and W0–W7 sign-off.
+- This documentation update invalidates the preceding exact-head CI evidence for release purposes; rerun required workflows on the new branch head.
