@@ -224,8 +224,10 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
   };
 
   const onFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.currentTarget.files;
-    if (files) void importFiles(files);
+    // Snapshot the FileList before clearing the input. FileList is live and
+    // becomes empty when input.value is reset, while importFiles awaits storage.
+    const files = Array.from(event.currentTarget.files || []);
+    if (files.length > 0) void importFiles(files);
     event.currentTarget.value = '';
   };
 
