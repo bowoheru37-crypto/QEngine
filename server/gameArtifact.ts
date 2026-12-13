@@ -57,7 +57,7 @@ export function sanitizeHtmlGame(raw: string): string {
   let cssUrlMatch: RegExpExecArray | null;
   while ((cssUrlMatch = CSS_URL_PATTERN.exec(cleaned)) !== null) {
     const value = cssUrlMatch[2].trim();
-    if (value && !/^(?:data|blob):/i.test(value)) {
+    if (value && !/^(?:data|blob):/i.test(value) && !value.startsWith('#')) {
       throw new Error('GENERATED_HTML_EXTERNAL_DEPENDENCY');
     }
   }
