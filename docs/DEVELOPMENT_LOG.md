@@ -675,3 +675,16 @@ Apply these standards pragmatically:
 
 - CI follow-up: added `dev/mungil-language` to push triggers for `validate-qengine.yml`, `e2e-qengine-web.yml`, and `secret-scan.yml` so category-branch commits are eligible for exact-head checks. Commits: `be5b20a3a9d7d8f0d246bc0744242f7f75441d29`, `d518410e0a86f40291338337a63fc1482ce85fa3`, `5c3188b74b567d294f0912aa634b37d78bff81b1`.
 - Workflow definitions are active, but GitHub's workflow-run and check-run APIs returned no records for the current head `5c3188b74b567d294f0912aa634b37d78bff81b1` at the checkpoint. No local execution was performed. This remains an explicit CI blocker; do not infer success from active workflow configuration.
+
+
+### 2026-12-14 — Web-first audit, Mungil documentation correction and CI evidence
+
+- Latest verified compiler hardening batch before documentation corrections: `6dfcf715a904eeaa9170539b017ea1b51956d1af`.
+- Exact-head workflows on that commit all passed: Validate QEngine Web `49158886310`, Secret scanning `49158886151`, QEngine Web E2E `49158886185`.
+- E2E evidence: 38 legacy PWA tests + 9 root React desktop/mobile/game/offline tests passed; shared Redis rate-limit integration passed (8 allowed, 9th blocked); Godot 4.8 headless fixture passed. Three Lighthouse runs: Performance 100/100/100; Accessibility, Best Practices and SEO 100 in all runs; median LCP 1,518.6 ms, CLS 0.00308, TBT 0 ms; unused JS 22,363 bytes (84.41% below baseline). Artifact `16693879951`.
+- Corrected `docs/MUNGIL_LANGUAGE_WASM_TOOLCHAIN.md`: current main/integration contain the compiler/VM library but no workbench UI. The workbench exists on the large draft PR #29 branch with a focused Playwright test; it must be extracted/adapted, not duplicated or merged wholesale.
+- Updated issue #30 and #28 to distinguish shipped library foundation from the unmerged PR #29 workbench.
+- Mainline audit: main `13200e3725db4c6ddc6fec792238c7e0557db79e` has successful exact-head Validate, Secret scanning and Web E2E push workflows. The three commits not yet in integration contain the Google AI Studio fixes, Firebase rules/settings, Docker runtime source copies, and newer engine/asset APIs.
+- Integration reconciliation remains blocked for deliberate conflict work: integration is 86 commits ahead and 3 behind main at the merge base; 9 overlapping paths must be reconciled. PR #37 and PR #38 remain draft/unmergeable. No force-push, main merge, or branch-protection change was made.
+- Current Mungil feature branch remains 86 commits behind integration and has 13 unique commits. Its latest CI is being rerun after documentation-only updates; record the resulting exact-head run IDs before promoting.
+- Open scope remains: typed language/IR/optimizer/debugger, capability-limited WASM runtime, engine host ABI, web workbench promotion, asset renderer/loaders, world authoring/runtime binding, and security alert review. No arbitrary imported WASM execution or native Android/desktop target is claimed.
