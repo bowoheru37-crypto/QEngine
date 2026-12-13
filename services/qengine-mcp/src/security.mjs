@@ -1,0 +1,62 @@
+import { timingSafeEqual } from 'node:crypto';
+
+export function isValidBearerToken(headerValue, expectedToken) {
+  if (typeof headerValue !== 'string' || typeof expectedToken !== 'string' || expectedToken.length < 32) {
+    return false;
+  }
+
+  const match = /^Bearer ([A-Za-z0-9._~+/-]+=*)$/.exec(headerValue);
+  if (!match) return false;
+
+  const supplied = Buffer.from(match[1], 'utf8');
+  const expected = Buffer.from(expectedToken, 'utf8');
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
+
+export function isAllowedHost(headerHost, configuredHost) {
+  if (typeof headerHost !== 'string' || !headerHost.trim()) return false;
+  if (typeof configuredHost !== 'string' || !configuredHost.trim()) return false;
+
+  const normalize = (value) => value.trim().toLowerCase().replace(/\\.$/, '');
+  return normalize(headerHost) === normalize(configuredHost);
+}
+
+export function isValidOriginHeader(origin) {
+  if (origin === undefined) return true;
+  if (typeof origin !== 'string' || origin.length > 2048) return false;
+
+  try {
+    const parsed = new URL(origin);
+    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      parsed.origin === origin.replace(/\\/$/, '');
+  } catch {
+    return false;
+  }
+}
+
+export function readRequiredConfig(env = process.env) {
+  const apiBaseUrl = (env.QENGINE_API_BASE_URL || '').trim().replace(/\\/$/, '');
+  const upstreamToken = (env.QENGINE_AGENT_API_KEY || '').trim();
+  const mcpToken = (env.QENGINE_MCP_API_KEY || '').trim();
+  const allowedHost = (env.MCP_ALLOWED_HOST || env.RENDER_EXTERNAL_HOSTNAME || '').trim().toLowerCase();
+
+  if (!apiBaseUrl) throw new Error('QENGINE_API_BASE_URL is required.');
+  const parsed = new URL(apiBaseUrl);
+  if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+    throw new Error('QENGINE_API_BASE_URL must use HTTPS except for local development.');
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error('QENGINE_API_BASE_URL must not contain credentials, query parameters, or fragments.');
+  }
+  if (upstreamToken.length < 32) throw new Error('QENGINE_AGENT_API_KEY must contain at least 32 characters.');
+  if (mcpToken.length < 32) throw new Error('QENGINE_MCP_API_KEY must contain at least 32 characters.');
+  if (!allowedHost) throw new Error('MCP_ALLOWED_HOST or RENDER_EXTERNAL_HOSTNAME is required.');
+
+  return {
+    apiBaseUrl,
+    upstreamToken,
+    mcpToken,
+    allowedHost,
+    port: Number(env.PORT || 10000),
+  };
+}
