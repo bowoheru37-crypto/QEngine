@@ -60,12 +60,12 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
     globalThis.fetch = async (input, init = {}) => {
       if (String(input) !== 'https://api.openai.com/v1/responses') return originalFetch(input, init);
       const body = JSON.parse(String(init.body || '{}'));
-      appendFileSync(capture, JSON.stringify({ kind: 'request', body }) + '\n');
+      appendFileSync(capture, JSON.stringify({ kind: 'request', body }) + '\\n');
       if (String(body.input || '').includes('QENGINE_TEST_HANG')) {
         return await new Promise((resolve, reject) => {
           const signal = init.signal;
           const abort = () => {
-            appendFileSync(capture, JSON.stringify({ kind: 'abort' }) + '\n');
+            appendFileSync(capture, JSON.stringify({ kind: 'abort' }) + '\\n');
             reject(new Error('MOCK_PROVIDER_ABORTED'));
           };
           if (signal?.aborted) return abort();
