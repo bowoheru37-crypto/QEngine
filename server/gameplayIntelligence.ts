@@ -1,4 +1,4 @@
-import { validateUniversalGameDNA, type UniversalGameDNA } from './universalGameDNA.ts';
+import { validateUniversalGameDNA, type UniversalGameDNA, type WorldSimulationSystem } from './universalGameDNA.ts';
 
 export const GAMEPLAY_INTELLIGENCE_SCHEMA = 'qengine.gameplay-intelligence/v1' as const;
 export type GameplayDiagnosticSeverity = 'info' | 'warning' | 'error';
@@ -20,7 +20,7 @@ export interface GameplayWorldReport {
   valid: boolean;
   mechanics: { nodeCount: number; edgeCount: number; weakComponentCount: number; hasCycle: boolean };
   coreLoop: { completeness: number; missingElements: string[] };
-  world: { completeness: number; declaredElements: string[] };
+  world: { completeness: number; declaredElements: string[]; simulation: { mode: string | null; systemCount: number; enabledSystemCount: number; dependencyCycleCount: number } };
   ai: { profileCount: number; runtime: AIRuntimeAssessment[] };
   diagnostics: GameplayDiagnostic[];
 }
@@ -107,13 +107,56 @@ function analyzeCoreLoop(dna: UniversalGameDNA, diagnostics: GameplayDiagnostic[
   return { completeness: Number(((checks.length - missingElements.length) / checks.length).toFixed(4)), missingElements };
 }
 
+function countWorldDependencyCycles(systems: WorldSimulationSystem[]): number {
+  const ids = new Set(systems.map((system) => system.id));
+  const adjacency = new Map(systems.map((system) => [
+    system.id,
+    (system.dependencies ?? []).filter((dependency) => ids.has(dependency)),
+  ]));
+  const colors = new Map<string, 0 | 1 | 2>();
+  let cycles = 0;
+  const visit = (id: string) => {
+    colors.set(id, 1);
+    for (const next of adjacency.get(id) ?? []) {
+      const color = colors.get(next) ?? 0;
+      if (color === 1) cycles += 1;
+      else if (color === 0) visit(next);
+    }
+    colors.set(id, 2);
+  };
+  for (const id of ids) if ((colors.get(id) ?? 0) === 0) visit(id);
+  return cycles;
+}
+
 function analyzeWorld(dna: UniversalGameDNA, diagnostics: GameplayDiagnostic[]) {
   const declaredElements: string[] = [];
   if (dna.world.setting?.trim()) declaredElements.push('setting');
   if (dna.world.themes?.length) declaredElements.push('themes');
   if (dna.world.spatialScale) declaredElements.push('spatialScale');
   if (declaredElements.length === 0) add(diagnostics, 'info', 'world.unspecified', 'world', 'World profile remains intentionally unspecified.');
-  return { completeness: Number((declaredElements.length / 3).toFixed(4)), declaredElements };
+
+  const simulation = dna.world.simulation;
+  const systems = simulation?.systems ?? [];
+  const enabledSystems = systems.filter((system) => system.enabled);
+  const dependencyCycleCount = countWorldDependencyCycles(systems);
+  if (systems.length > 0 && simulation?.mode === 'unspecified') add(diagnostics, 'warning', 'world.simulation.mode.unspecified', 'world.simulation.mode', 'World systems are declared but simulation mode remains unspecified.');
+  if (simulation?.timeModel === 'tick-based' && simulation.tickRateHz === undefined && enabledSystems.some((system) => system.update === 'tick')) {
+    add(diagnostics, 'warning', 'world.simulation.tick_rate.missing', 'world.simulation.tickRateHz', 'Tick-driven world systems require an explicit tick rate.');
+  }
+  if (simulation?.mode === 'static' && enabledSystems.some((system) => system.update !== 'on-demand')) {
+    add(diagnostics, 'warning', 'world.simulation.static_updates', 'world.simulation.systems', 'Static simulation declares event/tick-updated systems.');
+  }
+  if (dependencyCycleCount > 0) add(diagnostics, 'error', 'world.simulation.dependency_cycle', 'world.simulation.systems', 'World-system dependencies must form an acyclic graph.');
+  return {
+    completeness: Number((declaredElements.length / 3).toFixed(4)),
+    declaredElements,
+    simulation: {
+      mode: simulation?.mode ?? null,
+      systemCount: systems.length,
+      enabledSystemCount: enabledSystems.length,
+      dependencyCycleCount,
+    },
+  };
 }
 
 function assessAIRuntime(
