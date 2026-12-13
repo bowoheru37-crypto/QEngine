@@ -80,7 +80,7 @@ The current tests compile and instantiate compiler-generated modules only. There
 
 ## Browser workbench status
 
-<badge>NOT IMPLEMENTED</badge>
+**Status: NOT IMPLEMENTED**
 
 The current root application does not expose a Mungil workbench. The following are planned acceptance criteria, not delivered capabilities:
 
