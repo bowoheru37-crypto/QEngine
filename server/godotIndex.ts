@@ -353,7 +353,8 @@ function lexicalScore(query: string, sub: GodotSubsystem, dimension: '3D' | '2D'
 export async function matchGodotSubsystems(
   prompt: string,
   ai?: GoogleGenAI | null,
-  topK = 6
+  topK = 6,
+  signal?: AbortSignal
 ): Promise<{
   subsystems: GodotSubsystem[];
   method: 'gemini-embedding-2' | 'lexical-index';
@@ -395,6 +396,7 @@ export async function matchGodotSubsystems(
         const res = await ai.models.embedContent({
           model: 'gemini-embedding-2',
           contents: docs,
+          config: { abortSignal: signal },
         });
         const map = new Map<string, number[]>();
         res.embeddings?.forEach((emb, idx) => {
@@ -411,6 +413,7 @@ export async function matchGodotSubsystems(
         const qRes = await ai.models.embedContent({
           model: 'gemini-embedding-2',
           contents: prompt,
+          config: { abortSignal: signal },
         });
         const qVec = qRes.embeddings?.[0]?.values;
         if (qVec) {
@@ -429,7 +432,8 @@ export async function matchGodotSubsystems(
           };
         }
       }
-    } catch {
+    } catch (err) {
+      if (signal?.aborted) throw err;
       embeddingCooldownUntil = Date.now() + 5 * 60_000;
     }
   }
