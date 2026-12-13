@@ -37,20 +37,28 @@ function validateManifestShape(value: unknown): QEngineAssetManifestV1 {
     ids.add(asset.id);
     paths.add(asset.path);
   }
+  if (manifest.legacyEntries && (!Array.isArray(manifest.legacyEntries) || manifest.legacyEntries.length > 200)) {
+    throw new Error('ASSET_BUNDLE_MANIFEST_INVALID');
+  }
   for (const reference of manifest.references) {
-    if (!reference || !ids.has(reference.assetId) || typeof reference.ownerId !== 'string' || typeof reference.role !== 'string') {
+    if (!reference || !ids.has(reference.assetId) || !['game', 'scene', 'map', 'level'].includes(reference.ownerType) || typeof reference.ownerId !== 'string' || reference.ownerId.length > 128 || typeof reference.role !== 'string' || reference.role.length > 120) {
       throw new Error('ASSET_BUNDLE_REFERENCE_INVALID');
     }
   }
   return manifest as QEngineAssetManifestV1;
 }
 
-export async function exportAssetBundle(projectId: string): Promise<Blob> {
+export async function exportAssetBundle(projectId: string, baseManifest?: QEngineAssetManifestV1): Promise<Blob> {
   const records = await listStoredAssets(projectId);
   if (records.length > MAX_PROJECT_ASSET_COUNT) throw new Error('ASSET_PROJECT_COUNT_LIMIT');
   const zip = new JSZip();
-  const manifest = createAssetManifest(projectId);
-  manifest.assets = records;
+  const manifest = {
+    ...(baseManifest || createAssetManifest(projectId)),
+    projectId,
+    schemaVersion: 'qengine.assets/v1' as const,
+    updatedAt: new Date().toISOString(),
+    assets: records,
+  };
   zip.file(MANIFEST_PATH, JSON.stringify(manifest, null, 2));
 
   let totalBytes = 0;
@@ -75,7 +83,7 @@ export async function exportAssetBundle(projectId: string): Promise<Blob> {
 export async function importAssetBundle(
   archiveBlob: Blob,
   targetProjectId: string,
-): Promise<QEngineAssetRecord[]> {
+): Promise<QEngineAssetManifestV1> {
   if (!archiveBlob || archiveBlob.size <= 0 || archiveBlob.size > MAX_PROJECT_ASSET_BYTES) {
     throw new Error('ASSET_BUNDLE_SIZE_INVALID');
   }
@@ -86,6 +94,10 @@ export async function importAssetBundle(
 
   const manifestEntry = zip.file(MANIFEST_PATH);
   if (!manifestEntry) throw new Error('ASSET_BUNDLE_MANIFEST_MISSING');
+  const manifestSize = (manifestEntry as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize;
+  if (!Number.isSafeInteger(manifestSize) || manifestSize! <= 0 || manifestSize! > 1024 * 1024) {
+    throw new Error('ASSET_BUNDLE_MANIFEST_SIZE_INVALID');
+  }
   const manifest = validateManifestShape(JSON.parse(await manifestEntry.async('string')));
   const expectedPaths = new Set([MANIFEST_PATH, ...manifest.assets.map((asset) => asset.path)]);
   if (entries.some((entry) => !expectedPaths.has(entry.name)) || expectedPaths.size !== entries.length) {
@@ -117,7 +129,7 @@ export async function importAssetBundle(
         arrayBuffer: () => blob.arrayBuffer(),
       }, { source: 'project-import' });
       if (!result.ok) throw new Error('ASSET_BUNDLE_FILE_INVALID:' + record.name + ':' + result.code);
-      if (result.asset.format !== record.format || result.asset.sha256 !== record.sha256) {
+      if (result.asset.format !== record.format || result.asset.kind !== record.kind || result.asset.sha256 !== record.sha256 || result.blob.size !== record.sizeBytes) {
         throw new Error('ASSET_BUNDLE_CHECKSUM_MISMATCH:' + record.name);
       }
 
@@ -133,7 +145,12 @@ export async function importAssetBundle(
       savedIds.push(asset.id);
       imported.push(asset);
     }
-    return imported;
+    return {
+      ...manifest,
+      projectId: targetProjectId,
+      updatedAt: new Date().toISOString(),
+      assets: imported,
+    };
   } catch (error) {
     await Promise.all(savedIds.map((id) => deleteStoredAsset(targetProjectId, id).catch(() => undefined)));
     throw error;
