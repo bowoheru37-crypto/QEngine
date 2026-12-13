@@ -664,3 +664,17 @@ Apply these standards pragmatically:
 
 
 - P3 follow-up: interpolation now also blends embeddings only when provider, model, model version and dimensions match. Declared normalized vectors are renormalized after interpolation; zero-magnitude results and incompatible embedding spaces fail explicitly. Regression tests cover compatible normalized vectors and cross-provider rejection. Cross-provider projection/alignment is intentionally not fabricated.
+
+
+### 2026-12-13 — P3 CI regression closure and exact-head verification
+
+- CI found that the optional feature-path filter did not normalize bracket-index syntax, so selecting `experience.axes` failed to perturb `experience.axes[0].value`. Corrected the path normalization and retained a focused regression test.
+- Interpolation endpoint handling was hardened: target-only axes are not introduced at progress zero, while base-axis ordering and indexed hard-lock paths remain stable through interpolation.
+- Exact-head commit `efda0f135916f82b018361aaa63e7510a8d40802` passed all five required checks:
+  - Validate QEngine Web — run `49094118554` (production build/typecheck, lint, deterministic planning/contract suite, PORT smoke test and production Docker image).
+  - QEngine Web E2E — run `49094118539` (legacy PWA browser tests, root React mobile/game/offline E2E, shared Redis multi-instance check, Godot 4 headless project validation, Lighthouse audit and Web Vitals thresholds).
+  - QEngine Agent API Container — run `49094118527`.
+  - Secret scanning — run `49094118590`.
+  - Prompt Studio static checks — completed successfully within Validate QEngine Web.
+- All five commit check-runs on the exact head concluded `success`. The Lighthouse report artifact `qengine-lighthouse-report` was uploaded. This is automated CI evidence; it does not replace provider-backed semantic evaluation, manual device testing or empirical game-quality evaluation.
+- P3 remains a foundation milestone, not final issue closure: cross-provider embedding alignment, candidate lineage/evolutionary search and empirical human/gameplay fidelity evaluation remain open.
