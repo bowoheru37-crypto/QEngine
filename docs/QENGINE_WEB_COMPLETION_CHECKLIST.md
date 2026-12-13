@@ -253,3 +253,18 @@ The current exact-head evidence and scope boundaries are recorded in `docs/WEB_E
 - Intermediate test-order failure was fixed before the final green SHA; only final SHA evidence is counted.
 - Issue #36 remains OPEN. IndexedDB project storage, secure ZIP handling, parser-grade SVG sanitization, actual 3D geometry preview/dependency resolution, full asset-specific journeys and production operations remain incomplete.
 - The docs-only commit following this code checkpoint requires fresh exact-head CI before release decisions.
+
+
+## Latest asset-storage checkpoint — 2026-12-14
+
+The authoritative current evidence is recorded in `docs/WEB_EXECUTION_LEDGER.md`, section 18.
+
+- Exact application/test SHA: `693bb0d30d7dfcd4fd16cb3b47f12fa040cc85e5` (49 commits ahead / 0 behind main; 22 changed paths).
+- Implemented project-scoped IndexedDB storage using compound `[projectId, assetId]` keys, atomic metadata/Blob writes, manifest validation, real SHA-256 byte verification, count/byte/file limits checked inside the write transaction, quota error mapping and AbortSignal cancellation.
+- Dedicated Chromium tests passed for project isolation, byte/metadata consistency, invalid checksum/MIME/size rejection, delete/clear, 201 cross-tab writes against a 200-asset cap, pre-aborted signals and an abort-listener race.
+- Fixed test-runner isolation so the new storage suite runs only in its dedicated Vite harness and does not get swept into the legacy static PWA suite.
+- Exact-head workflows all passed: Validate `49180189187`, Web E2E `49180189104`, API Container `49180189107`, Secret Scanning `49180189112`.
+- Three Lighthouse lab runs passed all thresholds; median Performance 99, Accessibility/Best Practices/SEO 100; median LCP 1,678 ms, CLS 0.0032, TBT 0 ms, unused JavaScript reduction 79.45%.
+- Storage status: TESTED, not full acceptance. Actual disk QuotaExceeded behavior/recovery, Asset Workspace UI integration, secure ZIP, parser-grade SVG sanitization, real media/model preview and full asset workflow E2E remain open.
+- Issue #36 remains OPEN; no merge to main and no production-readiness claim.
+- Documentation updates after this code SHA require a new exact-head workflow run.
