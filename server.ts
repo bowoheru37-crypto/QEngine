@@ -876,9 +876,16 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
       return;
     }
     if (requestAbort.signal.aborted) return;
-    if (referenceUrl && !(await withAbortSignal(isValidPublicHttpUrl(referenceUrl), requestAbort.signal))) {
-      res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
-      return;
+    if (referenceUrl) {
+      const validReferenceUrl = await withAbortSignal(
+        isValidPublicHttpUrl(referenceUrl),
+        requestAbort.signal
+      );
+      if (requestAbort.signal.aborted) return;
+      if (!validReferenceUrl) {
+        res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
+        return;
+      }
     }
     throwIfAborted(requestAbort.signal);
 
