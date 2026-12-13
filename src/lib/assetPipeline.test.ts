@@ -42,6 +42,23 @@ describe('QEngine asset import validation', () => {
     assert.equal(result.asset.preview.available, false);
   });
 
+  it('recognizes supported JPEG, WebP, audio and video signatures', async () => {
+    const fixtures: Array<[string, number[], string]> = [
+      ['photo.jpg', [0xff, 0xd8, 0xff, 0x00], 'jpeg'],
+      ['texture.webp', [...new TextEncoder().encode('RIFF'), 0, 0, 0, 0, ...new TextEncoder().encode('WEBP')], 'webp'],
+      ['voice.mp3', [...new TextEncoder().encode('ID3'), 0, 0, 0], 'mp3'],
+      ['voice.wav', [...new TextEncoder().encode('RIFF'), 0, 0, 0, 0, ...new TextEncoder().encode('WAVE')], 'wav'],
+      ['voice.ogg', [...new TextEncoder().encode('OggS'), 0], 'ogg'],
+      ['clip.mp4', [0, 0, 0, 16, ...new TextEncoder().encode('ftyp'), 0, 0, 0, 0], 'mp4'],
+      ['clip.webm', [0x1a, 0x45, 0xdf, 0xa3, 0x00], 'webm'],
+    ];
+    for (const [name, bytes, format] of fixtures) {
+      const result = await validateImportedAsset(file(name, bytes));
+      assert.equal(result.ok, true, name);
+      if (result.ok) assert.equal(result.asset.format, format);
+    }
+  });
+
   it('accepts a safe SVG and rejects an invalid GLB header', async () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h10v10z"/></svg>';
     const safe = await validateImportedAsset(file('icon.svg', [...new TextEncoder().encode(svg)]));
