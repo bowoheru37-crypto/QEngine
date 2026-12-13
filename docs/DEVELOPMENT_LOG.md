@@ -789,3 +789,18 @@ Apply these standards pragmatically:
   - QEngine Web E2E — `49096481218` (legacy PWA, root React mobile/game/offline browser E2E, existing Godot headless validation, Lighthouse and Web Vitals thresholds).
   - Secret scanning — `49096481307`.
 - The PR remains draft and unmerged. Green CI validates the current repository slice; it does not close P0 rights clearance, production embedding provider verification, empirical latent-quality study, real character/physics/UI runtime integration, or browser execution/playability of a DNA-generated artifact.
+
+
+### 2026-12-13 — P8 DNA-generated browser artifact E2E
+
+- Added `tests/mock-openai-provider.mjs`, a deterministic local-only provider fixture used by the root production-mode Playwright server. It intercepts only the OpenAI Responses endpoint and returns a self-contained HTML5 game for a test marker; it never contacts a live AI provider.
+- Updated `playwright.root.config.cjs` to enable the opt-in DNA agent routes with a test-only bearer token and the local mock provider preload for the isolated E2E server. This configuration is test-only and does not alter deployment settings.
+- Added a Chromium test in `tests/root-app.spec.js` that submits Universal Game DNA to the real authenticated `/api/agent/plan` and `/api/agent/generate` endpoints, checks the quality plan and static HTML preflight, opens the returned HTML in Chromium at the 360×740 mobile viewport, starts the game and verifies the Collect action increments the score.
+- The first E2E attempt found a JavaScript quote-escaping syntax error in the HTML assertion; corrected the assertion and aligned the fixture with the canonical DNA schema identifier. The final browser test passed.
+- Exact head `09fd31fb343aea667bc399763fb38a42eca7a54c` passed all five checks:
+  - Validate QEngine Web — run `49097139853`.
+  - QEngine Web E2E — run `49097139888` (legacy PWA, root React mobile/game/offline, DNA API-to-Chromium artifact gameplay, Godot 4 headless, Lighthouse and Web Vitals).
+  - QEngine Agent API Container — run `49097139843`.
+  - Secret scanning — run `49097139883`.
+  - Prompt Studio static checks — success on the exact head.
+- This is deterministic mock-provider artifact acceptance, not live-model evaluation. Additional generated-game fixtures, live-provider smoke, broader physical-device/browser coverage, accessibility review and release/rollback evidence remain open.
