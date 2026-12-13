@@ -9,6 +9,7 @@ const MAGIC = [0x4d, 0x47, 0x42, 0x31]; // MGB1
 const MAX_SOURCE_BYTES = 16_384;
 const MAX_INSTRUCTIONS = 256;
 const MAX_STACK = 64;
+const MAX_BYTECODE_BYTES = 16 + MAX_INSTRUCTIONS * 9 + 1;
 const MAX_PARSE_DEPTH = 64;
 
 type Token = { kind: 'number' | 'identifier' | 'symbol' | 'eof'; value: string; offset: number };
@@ -185,7 +186,7 @@ function encodeBytecode(instructions: Instruction[]): Uint8Array {
   return result;
 }
 function readBytecode(bytes: Uint8Array): Instruction[] {
-  if (bytes.length < 17 || MAGIC.some((v, i) => bytes[i] !== v)) throw new Error('Magic bytecode MGB1 tidak valid.');
+  if (!(bytes instanceof Uint8Array) || bytes.length < 17 || bytes.length > MAX_BYTECODE_BYTES || MAGIC.some((v, i) => bytes[i] !== v)) throw new Error('Magic bytecode MGB1 tidak valid.');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint16(4, true) !== MUNGIL_BYTECODE_VERSION) throw new Error('Versi bytecode tidak didukung.');
   if (view.getUint16(6, true) !== 0) throw new Error('Flag bytecode tidak dikenal.');
@@ -194,7 +195,7 @@ function readBytecode(bytes: Uint8Array): Instruction[] {
   const payload = bytes.subarray(16);
   if (fnv1a(payload) !== view.getUint32(12, true)) throw new Error('Checksum bytecode tidak cocok.');
   const instructions: Instruction[] = [];
-  let offset = 0, ended = false;
+  let offset = 0, ended = false, stackDepth = 0;
   while (offset < payload.length) {
     const op = payload[offset++];
     if (op === 0xff) { ended = true; break; }
@@ -203,11 +204,22 @@ function readBytecode(bytes: Uint8Array): Instruction[] {
       const value = new DataView(payload.buffer, payload.byteOffset + offset, 8).getFloat64(0, true);
       if (!Number.isFinite(value)) throw new Error('Konstanta bytecode bukan finite.');
       instructions.push({ op, value }); offset += 8;
-    } else if ([0x10, 0x11, 0x12, 0x13, 0x14].includes(op)) instructions.push({ op });
+      stackDepth++;
+    } else if ([0x10, 0x11, 0x12, 0x13, 0x14].includes(op)) {
+      if (op === 0x14) {
+        if (stackDepth < 1) throw new Error('Stack underflow.');
+      } else {
+        if (stackDepth < 2) throw new Error('Stack underflow.');
+        stackDepth--;
+      }
+      instructions.push({ op });
+    }
+    if (stackDepth > MAX_STACK) throw new Error('Batas stack terlampaui.');
     else throw new Error(`Opcode tidak dikenal: 0x${op.toString(16)}.`);
     if (instructions.length > MAX_INSTRUCTIONS) throw new Error('Batas instruksi terlampaui.');
   }
   if (!ended || offset !== payload.length) throw new Error('Terminator bytecode hilang atau ada data tambahan.');
+  if (stackDepth !== 1) throw new Error('Bytecode harus menghasilkan tepat satu nilai.');
   return instructions;
 }
 
@@ -266,6 +278,18 @@ export function compileMungil(source: string): MungilCompileResult {
   if (instructions.length > MAX_INSTRUCTIONS) throw new Error('Program melebihi 256 instruksi.');
   const bytecode = encodeBytecode(instructions);
   return { languageVersion: MUNGIL_LANGUAGE_VERSION, bytecodeVersion: MUNGIL_BYTECODE_VERSION, instructionCount: instructions.length, bytecode, wasm: encodeWasm(ast), result: evaluate(ast) };
+}
+
+/** Human-readable, deterministic disassembly of validated MGB1 instructions. */
+export function disassembleMungilBytecode(bytes: Uint8Array): string[] {
+  return readBytecode(bytes).map((item, index) => {
+    if (item.op === 0x01) return `${String(index).padStart(3, '0')}  CONST_F64 ${String(item.value)}`;
+    const names: Record<number, string> = {
+      0x10: 'ADD_F64', 0x11: 'SUB_F64', 0x12: 'MUL_F64',
+      0x13: 'DIV_F64', 0x14: 'NEG_F64',
+    };
+    return `${String(index).padStart(3, '0')}  ${names[item.op]}`;
+  }).concat(`${String(readBytecode(bytes).length).padStart(3, '0')}  HALT`);
 }
 
 export function inspectMungilBytecode(bytes: Uint8Array): { instructionCount: number; result: number } {
