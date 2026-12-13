@@ -87,7 +87,7 @@ export function validateSceneDocument(value: unknown): QEngineSceneDocumentV1 {
     if (node.parentId !== undefined) assertId(node.parentId, 'SCENE_PARENT_INVALID');
     if (node.assetId !== undefined) {
       assertId(node.assetId, 'SCENE_ASSET_REFERENCE_INVALID');
-      if (!value.assetIds.includes(node.assetId)) throw new Error('SCENE_ASSET_MISSING');
+      if (!(value.assetIds as string[]).includes(node.assetId)) throw new Error('SCENE_ASSET_MISSING');
     }
     assertVector(node.position, 'SCENE_POSITION_INVALID');
     assertVector(node.rotation, 'SCENE_ROTATION_INVALID');
@@ -172,7 +172,7 @@ export function validateLevelDocument(value: unknown): QEngineLevelDocumentV1 {
     }
     if (candidate.assetId !== undefined) {
       assertId(candidate.assetId, 'LEVEL_ASSET_REFERENCE_INVALID');
-      if (!value.assetIds.includes(candidate.assetId)) throw new Error('LEVEL_ASSET_MISSING');
+      if (!(value.assetIds as string[]).includes(candidate.assetId)) throw new Error('LEVEL_ASSET_MISSING');
     }
     return { id: candidate.id, type: candidate.type, x: candidate.x as number, y: candidate.y as number, rotation: candidate.rotation as number, ...(candidate.assetId === undefined ? {} : { assetId: candidate.assetId }) };
   });
