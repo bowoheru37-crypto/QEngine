@@ -828,10 +828,18 @@ app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async 
       res.status(400).json({ error: `Prompt game harus diisi (3 hingga ${MAX_GENERATION_PROMPT_CHARS} karakter).` });
       return;
     }
-    if (referenceUrl && !(await isValidPublicHttpUrl(referenceUrl))) {
-      res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
-      return;
+    if (referenceUrl) {
+      const validReferenceUrl = await withAbortSignal(
+        isValidPublicHttpUrl(referenceUrl),
+        requestAbort.signal
+      );
+      if (requestAbort.signal.aborted) return;
+      if (!validReferenceUrl) {
+        res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
+        return;
+      }
     }
+    throwIfAborted(requestAbort.signal);
 
     const result = await runGameGenerationPipeline({
       prompt,
