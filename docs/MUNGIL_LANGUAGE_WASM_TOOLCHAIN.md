@@ -1,7 +1,7 @@
 # Mungil Language and WebAssembly Toolchain
 
-**Status:** experimental browser-first v0.1 slice, implemented on the consolidated QEngine Mungil branch.  
-**Scope:** safe numeric expression language, deterministic bytecode VM, WebAssembly MVP emitter, browser workbench, local import/export and preview.
+**Status:** experimental browser-first v0.1 compiler/VM library slice.  
+**Scope:** safe numeric expression language, deterministic bytecode VM, and minimal WebAssembly MVP emitter. A browser workbench UI is not present in the current root application and is not included in this delivered slice.
 
 ## Architecture
 
@@ -21,7 +21,7 @@ checksum/version validator          WebAssembly.compile validation
 bounded stack VM → deterministic numeric result
 ```
 
-The compiler is implemented in `src/lib/mungilToolchain.ts`; the browser workbench is `src/components/MungilWorkbenchView.tsx`. The workbench is a lazy-loaded QEngine navigation tab and does not replace the existing game generator, HTML runtime, or Godot integration.
+The compiler is implemented in `src/lib/mungilToolchain.ts` and is covered by `server/mungilToolchain.test.ts`. The current repository tree has no `src/components/MungilWorkbenchView.tsx`, no Mungil navigation route in `src/App.tsx`, and no browser UI for local source editing/import/export/preview. The toolchain is a library foundation only; it does not replace or alter the existing game generator, HTML runtime, or Godot integration.
 
 ## Language v0.1
 
@@ -68,7 +68,7 @@ Opcode set:
 | `0x14` | NEG_F64 | none | Negate top value |
 | `0xff` | HALT | none | End program |
 
-The decoder rejects unknown versions/flags/opcodes, invalid lengths, truncated operands, non-finite constants, checksum mismatches, trailing bytes, excessive instruction count, stack underflow and non-finite results. Limits: source 16 KiB, 256 AST nodes/instructions, 64 levels of parser nesting and 64 stack values. These parser limits reject deeply nested or oversized expressions before recursive bytecode generation/evaluation. Imported files are capped at 64 KiB in the workbench.
+The decoder rejects unknown versions/flags/opcodes, invalid lengths, truncated operands, non-finite constants, checksum mismatches, trailing bytes, excessive instruction count, stack underflow and non-finite results. Limits: source 16 KiB, 256 AST nodes/instructions, 64 levels of parser nesting and 64 stack values. These parser and bytecode limits reject deeply nested or oversized expressions before recursive bytecode generation/evaluation. A browser file-import size policy is not yet implemented because the workbench UI is not yet present.
 
 FNV-1a is an integrity check against accidental corruption, not a cryptographic authenticity signature.
 
@@ -76,20 +76,24 @@ FNV-1a is an integrity check against accidental corruption, not a cryptographic 
 
 The compiler emits a minimal WebAssembly MVP module exporting a no-argument `run() -> f64` function. It maps the expression AST to f64 constants and arithmetic operators. No imports, linear memory, tables, start function, host bindings or dynamic code loading are emitted.
 
-The workbench validates imported `.wasm` modules with `WebAssembly.compile` but deliberately does not instantiate or execute arbitrary imported modules. Generated modules can be downloaded for controlled external use. This avoids treating untrusted WASM as safe merely because it parses.
+The current tests compile and instantiate compiler-generated modules only. There is no imported-WASM browser flow; arbitrary imported WASM is not instantiated or executed. A future importer must validate module size and policy, and must not treat successful parsing as proof that untrusted WASM is safe.
 
-## Workbench capabilities
+## Browser workbench status
+
+<badge>NOT IMPLEMENTED</badge>
+
+The current root application does not expose a Mungil workbench. The following are planned acceptance criteria, not delivered capabilities:
 
 - Edit and compile `.mungil` source locally in the browser.
 - Execute compiler-produced MGB1 bytecode in the bounded VM.
-- Import `.mungil` source and `.mbc` bytecode; validate imported `.wasm`.
-- Preview the deterministic numeric result and compiler diagnostics.
+- Import `.mungil` source and `.mbc` bytecode; validate imported `.wasm` under a strict policy.
+- Preview deterministic results and compiler diagnostics.
 - Export source `.mungil`, binary `.mbc`, and WebAssembly `.wasm`.
-- No source upload to a server is required by this workbench.
+- Keep source local by default; no server upload without an explicit, separately reviewed workflow.
 
 ## Verification
 
-The dedicated test suite `server/mungilToolchain.test.ts` covers arithmetic precedence, bytecode execution, WASM compilation/instantiation of compiler-generated output, malformed source, unsupported identifiers, division by zero and bytecode corruption. The suite is included in `bun run test:planning-adapter`.
+The dedicated test suite `server/mungilToolchain.test.ts` covers arithmetic precedence, bytecode execution, WASM compilation/instantiation of compiler-generated output, malformed source, unsupported identifiers, division by zero and bytecode corruption. The suite is included in `bun run test:planning-adapter`. There is currently no browser-workbench UI test because the UI has not been implemented.
 
 ## Roadmap to a complete language and engine ecosystem
 
