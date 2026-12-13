@@ -214,3 +214,16 @@ Read `docs/WEB_EXECUTION_LEDGER.md` first; it is the canonical live status regis
 - PR #37 is closed without merge and must not be reopened for duplicate work.
 - Accepted slice: canonical world-document contracts and CI wiring. This does not close issue #36 or signify production readiness.
 - All subsequent web code, tests and documentation changes must remain on the same active branch/PR until the owner-authorized final release.
+
+
+## Live reconciliation note — 2026-12-14 (supersedes stale snapshot rows above)
+
+The older repository/PR rows in this checklist are historical snapshots, not current execution authority. The canonical current register is `docs/WEB_EXECUTION_LEDGER.md`.
+
+- Current main: `70129c3572738895812a901c0da77ff7310c8c0d`.
+- Only active Web branch/PR: `integration/asset-workspace-mainline` / [PR #46](https://github.com/bowoheru37-crypto/QEngine/pull/46).
+- Audited PR head: `13d7610bc838d8f4b875764f5deb688e3135e67e`, 18 ahead / 0 behind, 14 changed paths.
+- Exact-head automated CI: Validate QEngine Web `49175722128`, Web E2E `49175722175`, Agent API Container `49175722199`, Secret scanning `49175722146` — all success on the same SHA.
+- Issue #36 remains OPEN. The retired `dev/asset-pipeline` branch is not integrated. Its ZIP importer (CRC disabled/private JSZip metadata), regex-only SVG sanitizer, missing IndexedDB/bundle tests, absent ZIP cancellation and lack of real 3D preview prevent wholesale promotion.
+- The world-document aggregate map-cell guard is accepted only as a narrow exact-head-tested criterion. No general project asset library, production asset pipeline or production readiness is claimed.
+- This documentation update creates a new head and requires fresh exact-head CI before release decisions.
