@@ -36,6 +36,8 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
   const [totalBytes, setTotalBytes] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [canCancelImport, setCanCancelImport] = useState(false);
+  const importAbortRef = useRef<AbortController | null>(null);
   const [dragging, setDragging] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -86,6 +88,9 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
   const importFiles = useCallback(async (incoming: FileList | File[]) => {
     if (busy || incoming.length === 0) return;
     setBusy(true);
+    const controller = new AbortController();
+    importAbortRef.current = controller;
+    setCanCancelImport(true);
     setError('');
     setStatus('Memeriksa kapasitas project...');
     let imported = 0;
@@ -99,10 +104,12 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
       }
 
       for (let index = 0; index < batch.accepted.length; index += 1) {
+        if (controller.signal.aborted) break;
         const file = batch.accepted[index];
         setStatus('Memproses ' + (index + 1) + '/' + batch.accepted.length + ': ' + file.name);
         try {
           const result = await validateImportedAsset(file);
+          if (controller.signal.aborted) break;
           if (!result.ok) {
             failures.push(file.name + ': ' + result.message);
             continue;
@@ -116,13 +123,17 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
 
       const records = await refresh();
       onManifestChange?.(makeManifest(records, true));
-      setStatus(imported + ' aset berhasil diimpor.');
+      setStatus(controller.signal.aborted
+        ? 'Import dibatalkan. ' + imported + ' aset yang selesai diproses tetap tersimpan.'
+        : imported + ' aset berhasil diimpor.');
       if (failures.length) {
         setError(failures.slice(0, 4).join('\n') + (failures.length > 4 ? '\nDan ' + (failures.length - 4) + ' file lain gagal.' : ''));
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Gagal memproses batch impor.');
     } finally {
+      if (importAbortRef.current === controller) importAbortRef.current = null;
+      setCanCancelImport(false);
       setBusy(false);
     }
   }, [busy, makeManifest, onManifestChange, refresh, safeProjectId]);
@@ -257,6 +268,7 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
               <button type="button" disabled={busy || loading} onClick={() => inputRef.current?.click()} className="min-h-[44px] px-4 rounded-lg bg-[#a4f36c] text-[#09121e] text-sm font-bold disabled:opacity-50">
                 {busy ? 'Memproses...' : 'Pilih File'}
               </button>
+              {canCancelImport && <button type="button" onClick={() => { importAbortRef.current?.abort(); setStatus('Menghentikan import setelah file yang sedang divalidasi selesai...'); }} className="min-h-[44px] px-4 rounded-lg border border-rose-300 text-rose-700 dark:text-rose-300 text-sm font-semibold">Batalkan Import</button>}
               <button type="button" disabled={busy || loading} onClick={() => zipInputRef.current?.click()} className="min-h-[44px] px-4 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-semibold disabled:opacity-50">
                 Import Project ZIP
               </button>
