@@ -368,7 +368,7 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
 test("starter game payload is fetched only after the user selects the starter game", async ({ page }) => {
   const starterChunkRequests = [];
   page.on("request", request => {
-    if (/starterGame-[^/]+\\.js/.test(request.url())) starterChunkRequests.push(request.url());
+    if (request.url().includes("starterGame-") && request.url().endsWith(".js")) starterChunkRequests.push(request.url());
   });
 
   await mockExternalServices(page);
