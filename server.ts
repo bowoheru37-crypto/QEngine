@@ -880,7 +880,7 @@ app.post('/api/godot/modules', rateLimit('godot-modules', 30, 10 * 60 * 1000), (
   res.json({ files });
 });
 
-app.get('/api/agent/health', requireAgentAuth, (_req, res) => {
+app.get('/api/agent/health', rateLimit('agent-health', 30, 10 * 60 * 1000), requireAgentAuth, (_req, res) => {
   res.json({
     ok: true,
     service: 'QEngine ChatGPT Actions bridge',
@@ -889,7 +889,7 @@ app.get('/api/agent/health', requireAgentAuth, (_req, res) => {
   });
 });
 
-app.post('/api/agent/generate', requireAgentAuth, rateLimit('agent-generate', 4, 10 * 60 * 1000), async (req, res) => {
+app.post('/api/agent/generate', rateLimit('agent-generate', 4, 10 * 60 * 1000), requireAgentAuth, async (req, res) => {
   const requestAbort = bindResponseAbort(res);
   try {
     const body = req.body as Record<string, unknown>;
