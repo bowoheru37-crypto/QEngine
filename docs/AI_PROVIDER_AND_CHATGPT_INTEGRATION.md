@@ -60,3 +60,10 @@ A release-grade playable acceptance pass must additionally:
 6. Re-run desktop/mobile E2E and accessibility/performance checks against the exact release commit.
 
 CI mocks provider generation and cannot verify actual OpenAI/Gemini credentials, billing, model availability, or the quality/playability of live model output. Physical Android device testing remains a separate gate. Native APK/AAB generation is out of scope for the current web-first phase.
+
+
+## 4. MCP implementation and deployment
+
+The standalone Streamable HTTP MCP bridge is implemented in `services/qengine-mcp/` using the official MCP TypeScript SDK. It exposes `qengine_health` and `qengine_generate_game`, with bearer authentication, hostname validation, bounded request/response sizes, upstream timeout, and in-process protocol tests using the official MCP client SDK.
+
+The headless QEngine Agent API has a dedicated `Dockerfile.agent`, so the API can be deployed without requiring Firebase browser configuration or building the React UI. See [QEngine MCP and headless API deployment](QENGINE_MCP_DEPLOYMENT.md) for the two-service Render setup and required secrets.
