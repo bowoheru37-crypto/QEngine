@@ -1,0 +1,66 @@
+# QEngine AI Provider and ChatGPT Integration
+
+**Status:** first server-side provider-routing slice implemented; live provider and public deployment verification remain pending.
+
+## 1. Provider routing
+
+QEngine owns the generation contract and validation. Providers return structured JSON; they do not control routing, file access, browser execution, or acceptance policy.
+
+| `AI_PROVIDER` | Browser game generation/refinement | Fallback |
+|---|---|---|
+| `auto` (default) | Gemini first when configured; otherwise OpenAI | OpenAI is tried after Gemini generation/refinement failure when its key is configured |
+| `openai` | OpenAI Responses API | No silent provider switch |
+| `gemini` | Gemini | No silent provider switch |
+
+Server secrets:
+- `OPENAI_API_KEY`: OpenAI API Platform key; separate from a ChatGPT subscription.
+- `OPENAI_MODEL`: optional model override; default `gpt-6.2-sol`.
+- `OPENAI_MAX_OUTPUT_TOKENS`: bounded to 1,024–64,000; invalid values use the safe default.
+- `GEMINI_API_KEY`: optional provider credential.
+
+OpenAI requests use the Responses API with strict JSON Schema output. The existing QEngine output schema is translated server-side; the browser never receives either provider key. Both generation and refinement use the same provider policy. Request cancellation is propagated to OpenAI fetches and Gemini SDK calls where supported.
+
+## 2. Capability boundaries
+
+OpenAI-only browser generation and refinement do not require Gemini. The following existing features still use Gemini and are not yet provider-neutral:
+- Godot subsystem semantic embeddings/index lookup.
+- Google Search Grounding and Gemini URL-context research.
+- Gemini text-to-speech announcer audio.
+
+For this web-first delivery, browser-game generation is the primary route. Godot source packaging is optional and requires its existing Gemini embedding capability. Search grounding is optional; without Gemini it is skipped and generation continues. TTS is an optional enhancement, not a prerequisite for a playable browser game.
+
+## 3. ChatGPT → QEngine
+
+The secured ChatGPT Actions bridge exposes:
+- `GET /api/agent/health`: authenticated provider readiness.
+- `POST /api/agent/generate`: generate a self-contained browser game through the same QEngine pipeline.
+
+Configure `QENGINE_AGENT_API_KEY` with a random secret of at least 32 characters. Example generation command:
+
+```sh
+openssl rand -hex 32
+```
+
+Store the generated value only in the deployment's server-side secret manager. Import `QENGINE_CHATGPT_ACTIONS_OPENAPI.yaml` into a custom GPT Action, replace its placeholder HTTPS server URL with the deployed QEngine origin, and configure Bearer authentication using the same secret. Do not put the key in an Action request body, frontend bundle, repository file, or public documentation.
+
+The Action currently returns the complete HTML source. Save it as `index.html` to run in a modern mobile/desktop browser, or use it as an artifact for the QEngine workspace. The endpoint is not usable from ChatGPT until QEngine's full-stack Express service is deployed on a reachable HTTPS origin and the secret is configured.
+
+This is an API integration through a custom GPT Action, not a direct connection to a user's ChatGPT subscription. OpenAI API usage is billed separately from ChatGPT subscriptions.
+
+## 4. QEngine → OpenAI
+
+QEngine calls `POST https://api.openai.com/v1/responses` from the Express server. The provider adapter uses strict structured output, bounded output tokens, request abort propagation, and server-side credentials. The existing Gemini route remains available and is the default primary provider in `auto` mode when configured.
+
+## 5. End-to-end acceptance boundary
+
+The current server acceptance check verifies HTML document structure, rejects selected external executable/style dependencies, and syntax-compiles inline JavaScript. That is a useful preflight, not proof that the generated game is fully playable or bug-free.
+
+A release-grade playable acceptance pass must additionally:
+1. Load the generated artifact in a real browser and capture page/runtime errors.
+2. Verify the game reaches its playable state and that start, pause, restart, win/loss and scoring work where applicable.
+3. Exercise touch/pointer input, keyboard input, portrait and landscape layouts, and small viewport widths.
+4. Verify no horizontal overflow, controls remain reachable, and performance is acceptable on a representative Android device.
+5. Test offline reload only when the game is packaged through the QEngine PWA/service-worker path; a standalone HTML file is not automatically an installed offline PWA.
+6. Re-run desktop/mobile E2E and accessibility/performance checks against the exact release commit.
+
+CI mocks provider generation and cannot verify actual OpenAI/Gemini credentials, billing, model availability, or the quality/playability of live model output. Physical Android device testing remains a separate gate. Native APK/AAB generation is out of scope for the current web-first phase.
