@@ -2,13 +2,13 @@
 
 ## Policy
 
-- Keep the **latest 500 completed runs per active GitHub Actions workflow**.
+- Keep the **latest 500 completed runs per GitHub Actions workflow, including disabled workflows**.
 - Calculate retention independently for each workflow ID; runs from different workflows are never mixed into one global count.
 - In-progress and queued runs are never deletion candidates.
 - The consolidation inventory records run ID, workflow, timestamp, event, conclusion, branch, commit SHA, and run URL.
 - The inventory JSON and Markdown summary must be uploaded successfully as a 90-day artifact **before** the cleanup job is allowed to start.
 - The currently executing consolidation run is protected from deletion.
-- Only active workflows are inventoried; disabled workflows and their historical runs are excluded.
+- Active and disabled workflows are inventoried independently. Disabled workflows' historical runs remain subject to the same 500-completed-run retention rule.
 - Scheduled executions are always dry-run only. Deletion requires an explicit manual dispatch with `dry_run=false`.
 
 ## Execution
@@ -16,7 +16,7 @@
 The `Workflow Run Consolidation` workflow runs weekly and can also be started manually.
 
 - Manual run with `dry_run=true` (default): creates and archives the report, but deletes nothing.
-- Manual run with `dry_run=false`: archives the report first, then deletes completed runs beyond the latest 500 for active workflows only.
+- Manual run with `dry_run=false`: archives the report first, then deletes completed runs beyond the latest 500 for all inventoried workflows, including disabled workflows.
 - Scheduled run: archives the report and produces a dry-run candidate report; it never deletes runs.
 
 If inventory generation or artifact upload fails, the cleanup job does not run. The cleanup job validates the report schema, repository identity, and retention value before issuing any deletion request. Individual deletion failures are surfaced in the job result and logs.
