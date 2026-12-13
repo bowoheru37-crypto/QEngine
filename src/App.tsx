@@ -242,7 +242,8 @@ export function App() {
         signal: controller.signal,
         body: JSON.stringify({
           prompt: promptToUse,
-          targetPlatform: 'Low-Entry Android (itel A70) & Web',
+          targetPlatform: 'Browser (desktop + mobile web; responsive 320px+, Canvas/WebGL)',
+          includeGodot: /Include Godot project bundle: yes/i.test(promptToUse) || (!/Include Godot project bundle: no/i.test(promptToUse) && /\bGodot(?:\s*4)?\b/i.test(promptToUse)),
           visualStyle: 'Crisp Geometric Arcade',
           useSearchGrounding: false,
         }),
