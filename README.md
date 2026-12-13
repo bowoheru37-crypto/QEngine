@@ -18,7 +18,7 @@ The root application exposes Generator, Prompt Studio, Arcade and Godot Explorer
 - Browse the indexed Godot source ecosystem and package a Godot 4 Web project, including an allow-listed set of complete source files, a manifest, shaders, scripts and export preset.
 - Use local game drafts and optional Firebase authentication/cloud saves.
 - Install the React app as a PWA and reload its app shell after a successful first online load.
-- Use the separate static Web Game Architect Prompt Studio as a no-backend fallback while the full-stack service is not yet production-hosted.
+- Use the separate static Web Game Architect Prompt Studio as a no-backend fallback when server-side generation is unavailable.
 
 ## Local development
 
@@ -40,19 +40,20 @@ The root application is served locally at http://localhost:3000. The server hono
 - AI_PROVIDER: `auto` (default; OpenAI first, Gemini fallback), `openai`, or `gemini`.
 - OPENAI_MODEL: optional OpenAI model override; defaults to `gpt-6.2-sol`.
 - OPENAI_MAX_OUTPUT_TOKENS: optional output-token ceiling; defaults to `24000`.
-- QENGINE_AGENT_API_KEY: optional bearer secret (minimum 32 characters) for the secured `/api/agent/*` REST bridge. It is not yet a ChatGPT plugin credential. Never expose it in frontend variables or commit it.
+- QENGINE_AGENT_API_KEY: optional bearer secret (minimum 32 characters) for the secured `/api/agent/*` REST bridge and MCP upstream authentication. Never expose it in frontend variables or commit it.
+- QENGINE_MUNGIL_PLANNING_ENABLED: optional server-side planning flag; defaults to `false`. Keep disabled unless deliberately enabled in an authorized environment after review.
 - VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID: required Firebase web-app configuration.
 - VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, and VITE_FIREBASE_DATABASE_ID: optional/feature-dependent Firebase configuration.
 
 Every VITE_* value is included in the browser build and is **public client configuration**, not secret storage. Restrict the Firebase browser API key by exact HTTP referrers and allowed APIs in Google Cloud Console. Keep Admin SDK/service-account credentials and all AI provider keys server-side. See [Firebase and credential security](docs/SECURITY_FIREBASE.md).
 
-PORT defaults to 3000 locally and is read from the host environment when provided. The server defaults TRUST_PROXY_HOPS to 0. Set it only to the exact number of trusted reverse-proxy hops for the selected host; do not trust arbitrary forwarded headers. API rate limits are currently process-local and need a shared store or edge/WAF enforcement before horizontally scaled public production.
+PORT defaults to 3000 locally and is read from the host environment when provided. The server defaults TRUST_PROXY_HOPS to 0. Set it only to the exact number of trusted reverse-proxy hops for the selected host; do not trust arbitrary forwarded headers. When horizontally scaling, configure both UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN and keep REQUIRE_SHARED_RATE_LIMIT=true; the production startup guard prevents silently relying on process-local counters.
 
 ## ChatGPT ↔ QEngine integration
 
 QEngine can call OpenAI directly through the Responses API using `OPENAI_API_KEY`. The secured `/api/agent/*` endpoints provide a generic REST bridge for external clients.
 
-A direct ChatGPT connection is **not yet complete**. Custom GPTs were retired on December 11, 2026, and new GPT creation is unavailable on personal ChatGPT accounts. The supported next step is a private ChatGPT plugin using a Streamable HTTP MCP endpoint hosted by QEngine. The MCP endpoint and public deployment have not yet been implemented; the OpenAPI file documents only the generic REST API, not a current ChatGPT Actions setup.
+A direct ChatGPT connection is **not configured**. A standalone Streamable HTTP MCP bridge is implemented under `services/qengine-mcp/` and covered by protocol/security CI, but it is unhosted and not connected to a ChatGPT app. The secured REST API and OpenAPI schema are available for an owner-managed integration; future server/provider-specific configuration may be handled separately through Google AI Studio. No hosting or production-secret setup is included in this repository phase.
 
 See [AI Provider and ChatGPT Integration](docs/AI_PROVIDER_AND_CHATGPT_INTEGRATION.md) and [QEngine Agent REST OpenAPI](docs/QENGINE_AGENT_API_OPENAPI.yaml).
 
@@ -77,13 +78,14 @@ The workflow also checks a generated Godot fixture with the Godot 4.8 stable hea
 - GitHub Pages still publishes apps/qengine-prompt-studio/. Keep this workflow and directory until a full-stack host serves the root React app and Express API successfully.
 - The root app must not be deployed as a static-only bundle: generation, refinement, TTS and Godot source endpoints require the Express API.
 - Before changing production routing, verify hosting, CORS, HTTPS, health checks, environment secrets, Firebase authorized domains/rules, rate limiting, SSRF controls, logs/alerts, smoke tests and a rollback path.
-- No connected Render service or Vercel project is currently configured for this repository; do not claim the root application is publicly deployed.
+- Hosting/deployment is intentionally outside the current repository task. No QEngine production service or public MCP endpoint is claimed; owner-managed server/provider configuration is a separate follow-up.
 - Legacy retirement is a separate evidence-based step. Do not delete the old Pages app, original source archive, Godot source tree, license notices or components used by the consolidated app merely to reduce repository size.
 
 ## Repository layout
 
 - src/, index.html, vite.config.ts — primary React/Vite application source.
-- server.ts, server/ — Express API, provider-neutral generation orchestration, OpenAI/Gemini adapters, Godot source index and API security controls.
+- server.ts, server/ — Express API, provider-neutral generation orchestration, OpenAI/Gemini adapters, optional planning adapter, artifact acceptance, request lifecycle and API security controls.
+- services/qengine-mcp/ — standalone, unhosted Streamable HTTP MCP bridge with protocol/security tests.
 - public/ — root PWA assets, manifest, offline page, icons and service worker.
 - apps/qengine-prompt-studio/ — retained static Pages app during migration.
 - engine/godot/ — source snapshot used for source inspection and allow-listed Web project bundles; it is not a built editor or export-template installation.
