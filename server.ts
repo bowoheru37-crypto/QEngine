@@ -46,7 +46,7 @@ if (process.env.NODE_ENV === 'production' && process.env.REQUIRE_SHARED_RATE_LIM
 const referenceUrlAllowedHosts = new Set(
   (process.env.REFERENCE_URL_ALLOWED_HOSTS || '')
     .split(',')
-    .map((host) => host.trim().toLowerCase().replace(/\\.$/, ''))
+    .map((host) => { const normalized = host.trim().toLowerCase(); return normalized.endsWith('.') ? normalized.slice(0, -1) : normalized; })
     .filter(Boolean)
 );
 
