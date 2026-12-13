@@ -1,6 +1,6 @@
 # QEngine AI Provider and ChatGPT Integration
 
-**Status:** first server-side provider-routing slice implemented; live provider and public deployment verification remain pending.
+**Status:** repository implementation and deterministic CI verification complete for this phase. No hosting, deployment, production-secret setup, or live provider calls are part of this delivery; those remain owner-managed follow-up work.
 
 ## 1. Provider routing
 
@@ -37,9 +37,9 @@ The secured, provider-neutral REST bridge exposes:
 
 These endpoints and the OpenAPI schema are usable by generic API clients. **They are not yet a live ChatGPT plugin connection.** Custom GPT Actions are no longer a viable path for new personal-account integrations: OpenAI scheduled standard Custom GPT retirement for 11 December 2026, and new GPT creation is unavailable on personal ChatGPT accounts. The supported direction is a ChatGPT Plugin/MCP integration. See the current [GPT availability and retirement guidance](https://help.openai.com/en/articles/8554397-creating-and-editing-gpts).
 
-The next integration stage is to expose a Streamable HTTP MCP endpoint from the QEngine backend, package it as a private ChatGPT plugin, deploy the backend to a reachable HTTPS host, and connect the plugin. A public MCP URL must not be invented or packaged before the service is actually deployed and verified.
+A Streamable HTTP MCP bridge is implemented in `services/qengine-mcp/` and tested locally in CI. It is a reusable, currently unhosted integration option—not a live ChatGPT connection. This phase intentionally does not provision hosting, publish an endpoint, create a private ChatGPT app, or configure production secrets. The REST/OpenAPI contract can also be adapted later for an owner-managed Google AI Studio/server workflow.
 
-The REST bridge remains a stable API surface for non-ChatGPT clients. Configure `QENGINE_AGENT_API_KEY` with a random secret of at least 32 characters and store it only in the deployment's server-side secret manager. The OpenAPI file documents this generic REST surface; it is not an instruction to configure a retired GPT Action.
+The REST bridge remains a stable API surface for non-ChatGPT clients. When an owner-managed server integration is configured, set `QENGINE_AGENT_API_KEY` to a random secret of at least 32 characters and store it only in that server's secret manager. Never commit or expose it to browser code. The OpenAPI file documents this generic REST surface; it is not an instruction to configure a retired GPT Action.
 
 The generate endpoint returns the complete HTML source. It does not itself publish a hosted game URL or create a native APK/AAB. Native builds remain deferred in the web-first phase.
 
@@ -62,8 +62,8 @@ A release-grade playable acceptance pass must additionally:
 CI mocks provider generation and cannot verify actual OpenAI/Gemini credentials, billing, model availability, or the quality/playability of live model output. Physical Android device testing remains a separate gate. Native APK/AAB generation is out of scope for the current web-first phase.
 
 
-## 4. MCP implementation and deployment
+## 6. MCP implementation (unhosted)
 
 The standalone Streamable HTTP MCP bridge is implemented in `services/qengine-mcp/` using the official MCP TypeScript SDK. It exposes `qengine_health` and `qengine_generate_game`, with bearer authentication, hostname validation, bounded request/response sizes, upstream timeout, and in-process protocol tests using the official MCP client SDK.
 
-The headless QEngine Agent API has a dedicated `Dockerfile.agent`, so the API can be deployed without requiring Firebase browser configuration or building the React UI. See [QEngine MCP and headless API deployment](QENGINE_MCP_DEPLOYMENT.md) for the two-service Render setup and required secrets.
+The headless QEngine Agent API has a dedicated `Dockerfile.agent`, so it can be packaged independently of Firebase browser configuration and the React UI. The MCP bridge has deterministic protocol/security tests and local-run instructions. No service has been deployed, no public URL exists, and no ChatGPT app is connected. `QENGINE_MCP_DEPLOYMENT.md` is retained only as a future optional reference; its hosting steps are not part of this delivery.
