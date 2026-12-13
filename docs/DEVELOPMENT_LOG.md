@@ -539,3 +539,15 @@ Apply these standards pragmatically:
 - Added focused Node regression tests and registered them in the QEngine validation workflow.
 - No upstream Mungil source/assets/binaries or third-party dependencies were copied or vendored. The helper is an original QEngine implementation informed by the documented capability review.
 - Exact-head CI has not yet reported results. Adapter-on/off/failure integration coverage, generation E2E, visual regression, and release review remain pending.
+
+
+### 2026-12-13 — planning eligibility and abort-aware generation lifecycle
+
+- Restricted planning hints to an explicitly stated, unambiguous 2D or 2.5D browser request. 3D, unknown and conflicting dimension prompts now bypass the adapter and retain the established QEngine prompt-generation path.
+- Centralized the optional adapter gate in `getOptionalBrowserPlanningGuidance`; disabled flag, Godot requests and malformed prompts fail open without changing the user's prompt or target.
+- Extracted bounded transient retry, abort-aware retry delay and abort normalization into `server/requestLifecycle.ts`; added tests for success-after-retry, no retry for non-transient failures, cancellation during retry backoff, pre-aborted requests and deadline normalization.
+- Added a 180-second end-to-end generation pipeline deadline and a 75-second per-stream attempt deadline. SDK `abortSignal` is now wired to streamed generation, optional research, and both Godot embedding requests.
+- Bound response close events to pipeline cancellation for both JSON and SSE generation routes. Disconnected clients no longer receive events, keepalive writes or additional retry work.
+- The Gen AI SDK documents abort signals as client-side request cancellation; provider-side processing/billing may continue. This optimization is not described as a guarantee of billing cancellation.
+- Planning and request lifecycle regression tests are registered in the existing CI test script. No UI, route response schema, dependency version, lockfile or upstream Mungil source was changed.
+- Next release gate: verify all CI workflows at the final PR head; keep the feature flag disabled until live Gemini behavior, authorization and monitoring are explicitly validated.
