@@ -748,3 +748,18 @@ Apply these standards pragmatically:
 - Added deterministic orchestration/workflow unit tests and HTTP integration tests for auth, planning, unsupported runtime, review confirmation, ambiguous inputs and provider handoff.
 - The feature remains opt-in and does not change the existing Prompt Studio UI or canonical generation path. Hosting/deployment and production server secrets remain out of scope.
 - Remaining P8 gates: exact-head CI on the final code/docs head, DNA-driven browser E2E, actual generated artifact runtime/playability validation, cross-device accessibility/performance evidence and release/rollback evidence. Static preflight and an HTTP provider handoff are not proof of a playable game.
+
+
+### 2026-12-13 — P8 DNA agent API integration and exact-head CI closure
+
+- The secured HTTP integration suite now exercises `/api/agent/plan` and DNA-backed `/api/agent/generate`: auth, review-required 409, blocked-plan 422, ambiguous input 400, explicit review confirmation, provider handoff, static HTML preflight and unsafe artifact rejection.
+- The mock provider returns a deterministic self-contained HTML fixture for the approved test case and a deliberately unsafe fixture for sanitizer rejection. No live provider credential is used.
+- Kept the production agent-generation rate limit unchanged. Removed a redundant unsafe-fixture request so the test stays within the configured four-request bucket; the planning route has its own rate limit.
+- Made the disconnect integration assertion wait for the exact hanging mock-provider request marker and report captured events on timeout, avoiding a false-positive wait on unrelated file activity.
+- Exact head `8cfcd7725366a397892bb8c800716ae0354a7015` passed all five required checks:
+  - Validate QEngine Web — run `49096210360` (production build/typecheck, lint, complete deterministic planning/intelligence/orchestration tests and PORT smoke).
+  - QEngine Web E2E — run `49096210318` (legacy PWA, root React mobile/game/offline, API integration coverage, Godot 4 headless validation, Lighthouse audit and Web Vitals thresholds).
+  - QEngine Agent API Container — run `49096210334`.
+  - Secret scanning — run `49096210300`.
+  - Prompt Studio static checks — success on the exact head.
+- All five check-runs on this exact code head concluded `success`. DNA-driven mock-provider generation is covered through the HTTP API and static artifact sanitizer; an actual browser E2E that opens and plays the generated DNA artifact remains a final P8 gate.
