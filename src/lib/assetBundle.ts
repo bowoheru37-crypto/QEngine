@@ -19,6 +19,7 @@ function validateManifestShape(value: unknown): QEngineAssetManifestV1 {
   const manifest = value as Partial<QEngineAssetManifestV1>;
   if (manifest.schemaVersion !== 'qengine.assets/v1'
     || typeof manifest.projectId !== 'string'
+    || !/^[a-zA-Z0-9_-]{1,80}$/.test(manifest.projectId)
     || !Array.isArray(manifest.assets)
     || !Array.isArray(manifest.references)) {
     throw new Error('ASSET_BUNDLE_MANIFEST_INVALID');
@@ -52,14 +53,15 @@ export async function exportAssetBundle(projectId: string, baseManifest?: QEngin
   const records = await listStoredAssets(projectId);
   if (records.length > MAX_PROJECT_ASSET_COUNT) throw new Error('ASSET_PROJECT_COUNT_LIMIT');
   const zip = new JSZip();
+  const fixedDate = new Date('1980-01-01T00:00:00.000Z');
   const manifest = {
     ...(baseManifest || createAssetManifest(projectId)),
     projectId,
     schemaVersion: 'qengine.assets/v1' as const,
-    updatedAt: new Date().toISOString(),
+    updatedAt: baseManifest?.updatedAt || records[records.length - 1]?.importedAt || '1970-01-01T00:00:00.000Z',
     assets: records,
   };
-  zip.file(MANIFEST_PATH, JSON.stringify(manifest, null, 2));
+  zip.file(MANIFEST_PATH, JSON.stringify(manifest, null, 2), { date: fixedDate });
 
   let totalBytes = 0;
   for (const asset of records) {
@@ -69,7 +71,7 @@ export async function exportAssetBundle(projectId: string, baseManifest?: QEngin
     if (stored.blob.size > MAX_ASSET_FILE_BYTES) throw new Error('ASSET_FILE_TOO_LARGE');
     totalBytes += stored.blob.size;
     if (totalBytes > MAX_PROJECT_ASSET_BYTES) throw new Error('ASSET_PROJECT_SIZE_LIMIT');
-    zip.file(asset.path, stored.blob);
+    zip.file(asset.path, stored.blob, { date: fixedDate });
   }
 
   return zip.generateAsync({
@@ -89,7 +91,9 @@ export async function importAssetBundle(
   }
 
   const zip = await JSZip.loadAsync(archiveBlob, { checkCRC32: false });
-  const entries = Object.values(zip.files).filter((entry) => !entry.dir);
+  const allEntries = Object.values(zip.files);
+  if (allEntries.length > MAX_PROJECT_ASSET_COUNT * 2 + 10) throw new Error('ASSET_PROJECT_COUNT_LIMIT');
+  const entries = allEntries.filter((entry) => !entry.dir);
   if (entries.length > MAX_PROJECT_ASSET_COUNT + 1) throw new Error('ASSET_PROJECT_COUNT_LIMIT');
 
   const manifestEntry = zip.file(MANIFEST_PATH);
