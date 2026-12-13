@@ -32,9 +32,19 @@ describe('QEngine asset import validation', () => {
     if (!result.ok) assert.equal(result.code, 'ASSET_SIGNATURE_MISMATCH');
   });
 
-  it('accepts GLB v2 signature but does not claim a renderer exists', async () => {
-    const bytes = [0x67,0x6c,0x54,0x46, 2,0,0,0, 20,0,0,0, 0,0,0,0, 0,0,0,0];
-    const result = await validateImportedAsset(file('model.glb', bytes));
+  it('accepts structurally valid GLB v2 but does not claim a renderer exists', async () => {
+    const json = JSON.stringify({ asset: { version: '2.0' }, scenes: [], nodes: [] });
+    const paddedJson = json.padEnd(Math.ceil(json.length / 4) * 4, ' ');
+    const jsonBytes = new TextEncoder().encode(paddedJson);
+    const bytes = new Uint8Array(20 + jsonBytes.length);
+    bytes.set([0x67,0x6c,0x54,0x46], 0);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(4, 2, true);
+    view.setUint32(8, bytes.length, true);
+    view.setUint32(12, jsonBytes.length, true);
+    view.setUint32(16, 0x4e4f534a, true);
+    bytes.set(jsonBytes, 20);
+    const result = await validateImportedAsset(file('model.glb', [...bytes]));
     assert.equal(result.ok, true);
     if (!result.ok) return;
     assert.equal(result.asset.kind, 'model-3d');
