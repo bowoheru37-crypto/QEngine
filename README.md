@@ -35,7 +35,7 @@ The root application is served locally at http://localhost:3000. The server hono
 
 ### Environment configuration
 
-- GEMINI_API_KEY: server-only Gemini credential for generation fallback, research grounding, Godot embeddings and TTS. Never prefix it with VITE_, commit it, or expose it to browser code.\n- OPENAI_API_KEY: optional server-only OpenAI API credential for structured game generation. This is an API Platform key, separate from a ChatGPT subscription.\n- AI_PROVIDER: `auto` (default; Gemini first, OpenAI fallback), `openai`, or `gemini`.\n- OPENAI_MODEL: optional OpenAI model override; defaults to `gpt-6.2-sol`.\n- OPENAI_MAX_OUTPUT_TOKENS: optional output-token ceiling; defaults to `24000`.
+- GEMINI_API_KEY: server-only Gemini credential for generation fallback, research grounding, Godot embeddings and TTS. Never prefix it with VITE_, commit it, or expose it to browser code.\n- OPENAI_API_KEY: optional server-only OpenAI API credential for structured game generation. This is an API Platform key, separate from a ChatGPT subscription.\n- AI_PROVIDER: `auto` (default; Gemini first, OpenAI fallback), `openai`, or `gemini`.\n- OPENAI_MODEL: optional OpenAI model override; defaults to `gpt-6.2-sol`.\n- OPENAI_MAX_OUTPUT_TOKENS: optional output-token ceiling; defaults to `24000`.\n- QENGINE_AGENT_API_KEY: optional bearer secret (minimum 32 characters) that exposes the secured `/api/agent/*` bridge for ChatGPT custom GPT Actions. Never expose it in frontend variables or commit it.
 - VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID: required Firebase web-app configuration.
 - VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, and VITE_FIREBASE_DATABASE_ID: optional/feature-dependent Firebase configuration.
 
@@ -43,7 +43,7 @@ Every VITE_* value is included in the browser build and is **public client confi
 
 PORT defaults to 3000 locally and is read from the host environment when provided. The server defaults TRUST_PROXY_HOPS to 0. Set it only to the exact number of trusted reverse-proxy hops for the selected host; do not trust arbitrary forwarded headers. API rate limits are currently process-local and need a shared store or edge/WAF enforcement before horizontally scaled public production.
 
-## Build, checks and tests
+## ChatGPT ↔ QEngine integration\n\nQEngine can call OpenAI directly through the Responses API using `OPENAI_API_KEY`. Separately, ChatGPT can call the secured QEngine browser-game generation endpoint through a custom GPT Action. Configure `QENGINE_AGENT_API_KEY` on the server, deploy the full-stack React/Express application to an HTTPS host, then import `docs/QENGINE_CHATGPT_ACTIONS_OPENAPI.yaml` into the GPT Action editor and configure Bearer authentication with the same secret. Replace the OpenAPI server URL with the deployed QEngine origin. This is an API bridge, not a direct link to a ChatGPT subscription; OpenAI API usage is billed separately.\n\nThe ChatGPT Action currently generates self-contained browser HTML5 games. Godot subsystem embedding, Gemini Search Grounding, and Gemini TTS remain Gemini-specific capabilities; browser-only generation and refinement can use OpenAI.\n\n## Build, checks and tests
 
 ~~~bash
 bun run build
