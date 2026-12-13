@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileAudio, FileImage, FileJson, FileVideo, FolderOpen, Loader2, Trash2, Upload, X } from 'lucide-react';
 import type { QEngineAssetManifestV1, QEngineAssetRecord } from '../types/assets';
-import { createAssetManifest, validateImportedAsset } from '../lib/assetPipeline';
+import { createAssetManifest, limitAssetImportBatch, MAX_PROJECT_ASSET_COUNT, validateImportedAsset } from '../lib/assetPipeline';
 import { deleteStoredAsset, getStoredAsset, getStoredAssetTotals, listStoredAssets, saveStoredAsset } from '../lib/assetStore';
 
 interface AssetWorkspaceProps {
@@ -84,38 +84,47 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
   }, [previewUrl]);
 
   const importFiles = useCallback(async (incoming: FileList | File[]) => {
-    const files = Array.from(incoming);
-    if (!files.length || busy) return;
+    if (busy || incoming.length === 0) return;
     setBusy(true);
     setError('');
-    setStatus('Memvalidasi ' + files.length + ' file...');
+    setStatus('Memeriksa kapasitas project...');
     let imported = 0;
     const failures: string[] = [];
 
-    for (let index = 0; index < files.length; index += 1) {
-      const file = files[index];
-      setStatus('Memproses ' + (index + 1) + '/' + files.length + ': ' + file.name);
-      const result = await validateImportedAsset(file);
-      if (!result.ok) {
-        failures.push(file.name + ': ' + result.message);
-        continue;
+    try {
+      const totals = await getStoredAssetTotals(safeProjectId);
+      const batch = limitAssetImportBatch(Array.from(incoming), Math.max(0, MAX_PROJECT_ASSET_COUNT - totals.count));
+      if (batch.rejected > 0) {
+        failures.push(batch.rejected + ' file dilewati karena batas project adalah ' + MAX_PROJECT_ASSET_COUNT + ' aset.');
       }
-      try {
-        await saveStoredAsset(safeProjectId, result.asset, result.blob);
-        imported += 1;
-      } catch (reason) {
-        failures.push(file.name + ': ' + (reason instanceof Error ? reason.message : 'Gagal disimpan.'));
-      }
-    }
 
-    const records = await refresh().catch((reason: unknown) => {
-      failures.push(reason instanceof Error ? reason.message : 'Gagal memuat daftar aset.');
-      return [];
-    });
-    onManifestChange?.(makeManifest(records, true));
-    setStatus(imported + ' aset berhasil diimpor.');
-    if (failures.length) setError(failures.slice(0, 4).join('\n') + (failures.length > 4 ? '\nDan ' + (failures.length - 4) + ' file lain gagal.' : ''));
-    setBusy(false);
+      for (let index = 0; index < batch.accepted.length; index += 1) {
+        const file = batch.accepted[index];
+        setStatus('Memproses ' + (index + 1) + '/' + batch.accepted.length + ': ' + file.name);
+        try {
+          const result = await validateImportedAsset(file);
+          if (!result.ok) {
+            failures.push(file.name + ': ' + result.message);
+            continue;
+          }
+          await saveStoredAsset(safeProjectId, result.asset, result.blob);
+          imported += 1;
+        } catch (reason) {
+          failures.push(file.name + ': ' + (reason instanceof Error ? reason.message : 'Gagal diproses.'));
+        }
+      }
+
+      const records = await refresh();
+      onManifestChange?.(makeManifest(records, true));
+      setStatus(imported + ' aset berhasil diimpor.');
+      if (failures.length) {
+        setError(failures.slice(0, 4).join('\n') + (failures.length > 4 ? '\nDan ' + (failures.length - 4) + ' file lain gagal.' : ''));
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Gagal memproses batch impor.');
+    } finally {
+      setBusy(false);
+    }
   }, [busy, makeManifest, onManifestChange, refresh, safeProjectId]);
 
   const exportBundle = async () => {
