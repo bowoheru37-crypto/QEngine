@@ -187,7 +187,9 @@ const httpServer = createServer(async (req, res) => {
 
   try {
     const body = ['GET', 'DELETE'].includes(req.method) ? undefined : await readRequestBody(req);
-    const protocol = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'https';
+    const forwardedProtocol = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const isLocalHost = config.allowedHost.startsWith('localhost') || config.allowedHost.startsWith('127.0.0.1');
+    const protocol = forwardedProtocol === 'https' || !isLocalHost ? 'https' : 'http';
     const request = new Request(`${protocol}://${config.allowedHost}${req.url || '/mcp'}`, {
       method: req.method,
       headers: req.headers,
