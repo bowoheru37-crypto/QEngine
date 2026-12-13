@@ -124,6 +124,7 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
       AI_PROVIDER: 'openai',
       OPENAI_API_KEY: 'qengine-test-only-not-a-real-key',
       QENGINE_AGENT_API_KEY: TOKEN,
+      TRUST_PROXY_HOPS: '1',
       QENGINE_MUNGIL_PLANNING_ENABLED: 'true',
       QENGINE_UNIVERSAL_DNA_ENABLED: 'true',
       QENGINE_TEST_PROVIDER_CAPTURE: captureFile,
@@ -198,7 +199,7 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
 
     const invalidPrompt = await fetch(`${baseUrl}/api/agent/generate`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.1' },
       body: JSON.stringify({ prompt: 'x' }),
     });
     assert.equal(invalidPrompt.status, 400);
@@ -233,6 +234,7 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
       headers: {
         authorization: `Bearer ${TOKEN}`,
         'content-type': 'application/json',
+        'x-forwarded-for': '203.0.113.2',
       },
       body: JSON.stringify({ prompt: 'Buat game platformer 2D dengan dash dan lompat.' }),
     });
@@ -246,13 +248,13 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
     gameDNA.runtime.platform = 'web';
     const reviewRequired = await fetch(`${baseUrl}/api/agent/generate`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.3' },
       body: JSON.stringify({ gameDNA }),
     });
     assert.equal(reviewRequired.status, 409, 'review warnings require explicit confirmation');
     const ambiguousInput = await fetch(`${baseUrl}/api/agent/plan`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.4' },
       body: JSON.stringify({ prompt: 'Do not use both inputs', gameDNA }),
     });
     assert.equal(ambiguousInput.status, 400);
@@ -260,7 +262,7 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
 
     const generatedFromDNA = await fetch(`${baseUrl}/api/agent/generate`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.5' },
       body: JSON.stringify({ gameDNA, confirmReview: true }),
     });
     assert.equal(generatedFromDNA.status, 403);
@@ -276,7 +278,7 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
     playableDNA.identity.summary = 'QENGINE_TEST_GENERATE_OK';
     const successfulGeneration = await fetch(`${baseUrl}/api/agent/generate`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.6' },
       body: JSON.stringify({ gameDNA: playableDNA, confirmReview: true }),
     });
     assert.equal(successfulGeneration.status, 200);
@@ -297,7 +299,7 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
     unsafeDNA.identity.summary = 'QENGINE_TEST_GENERATE_UNSAFE';
     const unsafeGeneration = await fetch(`${baseUrl}/api/agent/generate`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.7' },
       body: JSON.stringify({ gameDNA: unsafeDNA, confirmReview: true }),
     });
     assert.equal(unsafeGeneration.status, 502, 'unsafe generated HTML must be rejected by the artifact sanitizer');
