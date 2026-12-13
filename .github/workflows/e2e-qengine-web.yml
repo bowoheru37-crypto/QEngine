@@ -2,7 +2,7 @@ name: QEngine Web E2E
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev/mungil-language]
     paths:
       - "apps/qengine-prompt-studio/**"
       - "src/**"
