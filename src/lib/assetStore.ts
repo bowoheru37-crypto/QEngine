@@ -28,7 +28,10 @@ function openDatabase(): Promise<IDBDatabase> {
       }
     };
     request.onsuccess = () => {
-      request.result.onversionchange = () => request.result.close();
+      request.result.onversionchange = () => {
+        request.result.close();
+        databasePromise = null;
+      };
       resolve(request.result);
     };
     request.onerror = () => reject(request.error || new Error('ASSET_STORAGE_OPEN_FAILED'));
