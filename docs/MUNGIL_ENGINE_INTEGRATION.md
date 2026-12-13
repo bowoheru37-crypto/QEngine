@@ -61,3 +61,44 @@ These overlapping product surfaces and domain owners make wholesale repository m
 ## Current disposition
 
 This change records the UI-preservation rule and integration contract only. It does not yet vendor Mungil code, connect to the Mungil deployment, alter QEngine UI, or claim runtime integration. Source adoption is blocked pending rights confirmation and a focused subsystem comparison against current QEngine main.
+
+## Stage 1 — capability inventory and canonical-owner mapping (13 December 2026)
+
+### QEngine owners (keep authoritative)
+
+| Domain | Current QEngine owner / behavior | Integration rule |
+|---|---|---|
+| Product UI and user workflow | `src/App.tsx`, `src/components/PromptStudioView.tsx`; existing generator, prompt studio, progress, workspace/preview and export flow | QEngine remains the only UI. No Mungil Studio UI, tabs, selectors, dashboards or permanent controls. |
+| Browser generation | `server.ts`: `runGameGenerationPipeline`; `POST /api/games/generate` and `/api/games/generate-stream` | Preserve this as the fallback and current execution owner. Any future Mungil call stays behind the existing server workflow. |
+| Browser artifact acceptance | `sanitizeHtmlGame` validates a complete self-contained HTML document and parses inline scripts; generation schema is selected by browser target | Mungil planning metadata must never be treated as a playable artifact. Existing HTML acceptance remains required. |
+| Refinement and speech | `POST /api/games/refine`, `POST /api/games/tts` | No replacement or duplicate routes without a demonstrated gap. |
+| Optional Godot source workflow | Existing `/api/godot/*` endpoints and current export surfaces | Keep separate and optional; native builds remain out of this integration's scope. |
+
+### MungilEngine capability candidates (do not duplicate owners)
+
+| Mungil capability | Evidence in upstream main | Potential role behind QEngine | Decision |
+|---|---|---|---|
+| Concept interpretation | `src/engine/conceptIntelligence.ts`, imported by the adaptive planner and production compiler | Deterministic intent/provenance analysis before generation | Candidate for a server-side planning adapter, only after rights and behavior/fixture review. |
+| Adaptive planning | `src/engine/adaptiveGamePipeline.ts`: 2D/2.5D/3D, gameplay mode, projection, asset requests, performance/platform decisions; exports `createAdaptiveGamePlan` and `validateAdaptiveGamePlan` | Propose a bounded plan for an existing QEngine browser request; map only supported web capabilities | Candidate. Never silently change the user's target or expand to unsupported 3D/runtime features. |
+| Provider-neutral generation contract | `src/engine/generationContracts.ts`: schema version 1.0.0, bounded request/response validators and byte-verification helper | Inspiration for a versioned internal adapter envelope and explicit partial/unsupported status | Reuse concepts first; no wholesale manifest or source import. Verify actual byte-level path per provider before claiming acceptance. |
+| Production compiler | `src/engine/gameProductionCompiler.ts`: builds prompt tasks and an `ExecutableAssetGraph`; explicitly says it owns planning metadata, not asset bytes, provider execution, scene runtime or simulation | Candidate for deterministic task decomposition | Planning only; not a game generator, asset executor or proof of playable output. |
+| Asset contract / live bridge | `src/engine/canonicalContracts.ts`, `src/engine/liveAssetBridge.ts`: canonical asset classes, size ceilings, gameplay slots and binding validation | Future asset compatibility boundary if QEngine gains a real asset import/runtime target | Defer. QEngine's current self-contained HTML path does not establish parity with Mungil's asset registry/slots. |
+| Multi-agent/provider/media execution | Existing Mungil providers, media adapters and multi-agent studio | Possible future capability-specific adapter | Defer until each adapter, artifact bytes, cost/privacy policy, cancellation and target-specific acceptance are independently proven. |
+| Android/Kotlin, portable C99, WASM and desktop | Separate upstream platform/runtime boundaries | None in current QEngine web/PWA phase | Explicitly out of scope. |
+
+### Evidence and constraints
+
+- Upstream compiler tests cover prompt-to-GameSpec/generation-contract compilation, bounded graph validation, canonical asset binding rejection, adaptive planning and multi-agent propagation. These tests prove those focused contracts, not provider execution or end-to-end playable acceptance.
+- Upstream `docs/ROADMAP_AND_STATUS.md` records release disposition **HOLD**. It states external art/audio/model asset nodes remain pending and arbitrary 3D blueprint event execution is not connected.
+- Upstream Issue #382 remains OPEN for production-grade prompt-generator execution and acceptance. It specifically distinguishes prompt profiles/contracts from provider execution, actual artifact bytes, repair and playable end-to-end verification.
+- The two repositories have materially different dependency baselines (for example React, Express, Vite and Google GenAI versions). Do not merge package manifests or lockfiles wholesale. Upstream status also records a stale/mismatched Bun lockfile.
+- No upstream `LICENSE`, `LICENSE.md` or `COPYING` was found at the inspected MungilEngine main root. This is a hard rights gate: no upstream source, assets, binaries or copied implementation may be vendored or redistributed until the owner confirms applicable license/permission.
+- Current source comparison is read-only. No QEngine UI, runtime source, dependency, provider, route or build configuration was changed in this stage.
+
+### Stage 1 outcome
+
+**Recommended first integration slice:** a pure, deterministic, server-side planning/normalization boundary that may consume a prompt and QEngine's already-selected browser target, then returns a bounded plan/provenance/task proposal. QEngine's current generator remains the sole execution and playable-HTML owner. This is an architecture candidate, not an implementation approval: rights clearance, exact source/test review, an adapter schema, supported-capability mapping, resource limits and fallback tests are still mandatory.
+
+**Do not integrate yet:** Mungil Studio/UI, its full runtime/asset registry, media provider execution, Android/Kotlin, C99/WASM, desktop packaging, or any dependency/lockfile wholesale.
+
+**Validation status:** source/document inspection only. No source integration or tests/build/E2E/visual regression were run in this stage.
