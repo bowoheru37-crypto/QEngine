@@ -11,7 +11,8 @@
 - Active and disabled workflows are inventoried independently. Disabled workflows' historical runs remain subject to the same 500-completed-run retention rule.
 - Every completed workflow run automatically triggers a repository-wide retention check. Queued, pending, and in-progress runs do not trigger the check and are never counted as completed history.
 - When any workflow completes and its completed-run history exceeds 500, the inventory retains the latest 500 completed runs for that workflow and marks older completed runs as deletion candidates.
-- The consolidation workflow excludes its own completion event to prevent recursive triggering.
+- The consolidation workflow excludes its own completion event by workflow ID to prevent recursive triggering.
+- GitHub requires the `workflow_run.workflows` trigger to enumerate workflow names explicitly. Keep that list in `.github/workflows/workflow-run-consolidation.yml` synchronized whenever a workflow is added or renamed.
 - Automatic completion-triggered cleanup archives the report first, then deletes eligible completed runs. Push/schedule runs and manual dispatch remain dry-run by default; manual deletion still requires `dry_run=false`.
 
 ## Execution
