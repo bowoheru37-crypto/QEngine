@@ -208,14 +208,15 @@ test("Godot source snippet endpoint enforces a per-IP request limit", async ({ r
   expect(Number(limited.headers()["retry-after"])).toBeGreaterThan(0);
 });
 
-test("public reference URLs reject private IPv4 and IPv6 destinations", async ({ request }) => {
+test("production reference URLs reject private destinations and unapproved public hosts", async ({ request }) => {
   const privateUrls = [
     "http://127.0.0.1",
     "http://10.0.0.1",
     "http://169.254.169.254",
     "http://192.168.1.1",
     "http://[::1]",
-    "http://metadata.google.internal"
+    "http://metadata.google.internal",
+    "https://example.com"
   ];
   for (const referenceUrl of privateUrls) {
     const response = await request.post("/api/games/generate-stream", {
