@@ -1,30 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import {
-  Archive,
   ArrowLeft,
   ArrowUp,
   CheckCircle2,
-  CloudUpload,
-  Download,
-  Film,
-  Gamepad2,
   Loader2,
-  LogOut,
-  Maximize2,
   Menu,
-  Moon,
   MoreVertical,
   RefreshCw,
-  Sun,
-  Trash2,
-  User,
-  Volume2,
-  X,
 } from 'lucide-react';
 import { PROMPT_PRESETS } from './data/promptPresets';
-const StudioDrawer = React.lazy(() => import('./components/StudioDrawer').then((module) => ({ default: module.StudioDrawer })));
-const ProofGallery = React.lazy(() => import('./components/ProofGallery').then((module) => ({ default: module.ProofGallery })));
 import { preparePlayableHtml } from './lib/playableHtml';
 import type {
   AgentProgressStep,
@@ -35,6 +20,9 @@ import type {
 
 type ScreenView = 'home' | 'generating' | 'workspace';
 type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot';
+
+const StudioDrawer = React.lazy(() => import('./components/StudioDrawer').then((module) => ({ default: module.StudioDrawer })));
+const ProofGallery = React.lazy(() => import('./components/ProofGallery').then((module) => ({ default: module.ProofGallery })));
 
 const PromptStudioView = React.lazy(() => import('./components/PromptStudioView').then((module) => ({ default: module.PromptStudioView })));
 const ArcadeView = React.lazy(() => import('./components/ArcadeView').then((module) => ({ default: module.ArcadeView })));
