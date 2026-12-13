@@ -847,3 +847,12 @@ Apply these standards pragmatically:
 - Browser E2E included the secured mock-provider DNA plan/generate flow, generated HTML Start/Collect interaction, legacy PWA and root React mobile/offline tests, Godot 4 headless project validation, Lighthouse and Web Vitals thresholds.
 - No live-provider credentials, hosting, production server configuration, native Android/desktop builds, or third-party upstream MungilEngine assets were added. P0 rights, production-provider, runtime simulation, assistive-technology and broader physical-device acceptance gates remain open.
 - PR #29 remains draft and unmerged; all work stays on the single program branch.
+
+
+### 2026-12-13 — Mungil design prompt export hardening
+
+- Added provider-neutral image/audio prompt export derived from canonical Universal Game DNA.
+- Export includes source-field provenance and deterministic weighted tag formatting; missing visual/audio source material yields no fabricated prompt.
+- Explicitly unsupported target capabilities are disclosed. Provider capability remains not evaluated; no provider call, generated asset, or runtime integration is claimed.
+- Added tests for deterministic exports, missing source material, unsupported capability disclosures, and invalid DNA rejection.
+- Changes are on the existing Mungil program branch and require exact-head CI before acceptance.

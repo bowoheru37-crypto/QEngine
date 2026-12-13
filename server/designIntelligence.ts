@@ -9,6 +9,25 @@ import {
 } from './universalGameDNA.ts';
 
 export const DESIGN_INTELLIGENCE_SCHEMA = 'qengine.design-intelligence/v1' as const;
+export const DESIGN_PROMPT_EXPORT_SCHEMA = 'qengine.design-prompt-exports/v1' as const;
+
+export interface DesignAssetPromptExport {
+  kind: 'image' | 'audio';
+  status: 'prepared' | 'insufficient-source-material';
+  prompt: string | null;
+  sourcePaths: string[];
+  providerCapability: 'not-evaluated';
+  targetCapabilityStatus: 'not-declared' | 'declared-unsupported';
+  unsupportedTargetCapabilities: string[];
+  warnings: string[];
+}
+export interface DesignPromptExports {
+  schemaVersion: typeof DESIGN_PROMPT_EXPORT_SCHEMA;
+  sourceChecksum: string;
+  image: DesignAssetPromptExport;
+  audio: DesignAssetPromptExport;
+  artifactGenerated: false;
+}
 
 export interface DesignIntent {
   schemaVersion: typeof DESIGN_INTELLIGENCE_SCHEMA;
@@ -42,6 +61,114 @@ export interface DesignCoherenceReport {
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
+function cleanPromptValue(value: string): string {
+  return value.trim().replace(/\\s+/g, ' ');
+}
+function formatPromptTags(tags: WeightedTag[]): string {
+  return normalizeTags(tags)
+    .map((tag) => `${cleanPromptValue(tag.id)} (${(tag.weight * 100).toFixed(1)}%)`)
+    .join(', ');
+}
+function createAssetPromptExport(
+  kind: 'image' | 'audio',
+  dna: UniversalGameDNA,
+  entries: Array<{ path: string; label: string; value: string | undefined; primary?: boolean }>
+): DesignAssetPromptExport {
+  const lines: string[] = [];
+  const sourcePaths: string[] = [];
+  let hasPrimaryMaterial = false;
+  for (const entry of entries) {
+    if (!entry.value?.trim()) continue;
+    lines.push(`${entry.label}: ${cleanPromptValue(entry.value)}`);
+    sourcePaths.push(entry.path);
+    if (entry.primary !== false) hasPrimaryMaterial = true;
+  }
+  const pattern = kind === 'image'
+    ? /(image|render|camera|vfx|texture|shader|material|canvas|3d|mesh)/i
+    : /(audio|music|sound|voice|caption|spatial)/i;
+  const unsupportedTargetCapabilities = dna.runtime.capabilities
+    .filter((capability) => capability.status === 'unsupported' && pattern.test(capability.id))
+    .map((capability) => capability.id);
+  const warnings = [
+    'This is a text prompt export only; no image/audio asset has been generated and no provider was called.',
+    'Provider capability and output quality have not been evaluated.',
+  ];
+  if (!hasPrimaryMaterial) warnings.push('The Game DNA does not contain enough explicit source material for this asset prompt.');
+  if (unsupportedTargetCapabilities.length > 0) {
+    warnings.push('The selected runtime explicitly marks related capabilities unsupported: ' + unsupportedTargetCapabilities.join(', ') + '.');
+  }
+  return {
+    kind,
+    status: hasPrimaryMaterial ? 'prepared' : 'insufficient-source-material',
+    prompt: hasPrimaryMaterial ? lines.join('\\n') : null,
+    sourcePaths,
+    providerCapability: 'not-evaluated',
+    targetCapabilityStatus: unsupportedTargetCapabilities.length > 0 ? 'declared-unsupported' : 'not-declared',
+    unsupportedTargetCapabilities,
+    warnings,
+  };
+}
+
+/**
+ * Export deterministic image/audio prompt text from explicit Game DNA fields.
+ * These are provider-neutral instructions, not generated assets or a live provider
+ * capability check. Unsupported target declarations are surfaced without overriding intent.
+ */
+export function composeDesignPromptExports(dna: UniversalGameDNA): DesignPromptExports {
+  const validation = validateUniversalGameDNA(dna);
+  if (!validation.valid) throw new TypeError(`DESIGN_DNA_INVALID:${validation.issues.map((issue) => issue.path).join(',')}`);
+  const characters = dna.characters.flatMap((character) => {
+    const details = [
+      character.role,
+      character.archetype,
+      formatPromptTags(character.traits ?? []),
+    ].filter((value) => Boolean(value?.trim()));
+    return details.length > 0 ? [`${character.id}: ${details.join('; ')}`] : [];
+  });
+  const imageEntries = [
+    { path: 'identity.name', label: 'Game', value: dna.identity.name, primary: false },
+    { path: 'identity.summary', label: 'Concept', value: dna.identity.summary, primary: false },
+    { path: 'identity.pillars', label: 'Identity pillars', value: dna.identity.pillars.join(', '), primary: false },
+    { path: 'experience.genres', label: 'Genre composition', value: formatPromptTags(dna.experience.genres), primary: false },
+    { path: 'experience.moods', label: 'Experience moods', value: formatPromptTags(dna.experience.moods), primary: false },
+    { path: 'world.setting', label: 'World setting', value: dna.world.setting },
+    { path: 'world.themes', label: 'World themes', value: dna.world.themes?.join(', ') },
+    { path: 'camera', label: 'Camera', value: dna.camera.view === 'unspecified' && dna.camera.projection === 'unspecified'
+      ? undefined : [dna.camera.view, dna.camera.projection, dna.camera.fov === undefined ? '' : `FOV ${dna.camera.fov}`, dna.camera.follow ?? ''].filter(Boolean).join(', ') },
+    { path: 'art.style', label: 'Art styles', value: formatPromptTags(dna.art.style) },
+    { path: 'art.rendering', label: 'Rendering', value: dna.art.rendering ? formatPromptTags(dna.art.rendering) : undefined },
+    { path: 'art.palette', label: 'Palette', value: dna.art.palette?.join(', ') },
+    { path: 'art.lighting', label: 'Lighting', value: dna.art.lighting?.join(', ') },
+    { path: 'art.materials', label: 'Materials', value: dna.art.materials?.join(', ') },
+    { path: 'art.visualHierarchy', label: 'Visual hierarchy', value: dna.art.visualHierarchy?.join(', ') },
+    { path: 'art.consistencyNotes', label: 'Style consistency', value: dna.art.consistencyNotes?.join('; ') },
+    { path: 'characters', label: 'Character visual direction', value: characters.join(' | ') },
+    { path: 'audioVisual.vfx', label: 'Visual effects', value: dna.audioVisual.vfx ? formatPromptTags(dna.audioVisual.vfx) : undefined },
+    { path: 'runtime.dimension', label: 'Target dimension', value: dna.runtime.dimension === 'unspecified' ? undefined : dna.runtime.dimension },
+  ];
+  const audioEntries = [
+    { path: 'identity.name', label: 'Game', value: dna.identity.name, primary: false },
+    { path: 'identity.summary', label: 'Concept context', value: dna.identity.summary, primary: false },
+    { path: 'experience.moods', label: 'Player experience moods', value: formatPromptTags(dna.experience.moods) },
+    { path: 'experience.pacing', label: 'Pacing', value: dna.experience.pacing },
+    { path: 'audioVisual.music.mood', label: 'Music moods', value: dna.audioVisual.music?.mood ? formatPromptTags(dna.audioVisual.music.mood) : undefined },
+    { path: 'audioVisual.music.adaptiveLayers', label: 'Adaptive music layers', value: dna.audioVisual.music?.adaptiveLayers === undefined ? undefined : String(dna.audioVisual.music.adaptiveLayers) },
+    { path: 'audioVisual.ambience', label: 'Ambience', value: dna.audioVisual.ambience?.join(', ') },
+    { path: 'audioVisual.soundEffects', label: 'Sound effects', value: dna.audioVisual.soundEffects?.join(', ') },
+    { path: 'audioVisual.voice', label: 'Voice', value: dna.audioVisual.voice
+      ? [dna.audioVisual.voice.enabled ? 'enabled' : 'disabled', dna.audioVisual.voice.style, dna.audioVisual.voice.localization?.join(', ')].filter(Boolean).join('; ') : undefined },
+    { path: 'audioVisual.spatialAudio', label: 'Spatial audio', value: dna.audioVisual.spatialAudio },
+    { path: 'audioVisual.synchronizationEvents', label: 'Audio-visual synchronization events', value: dna.audioVisual.synchronizationEvents?.join(', ') },
+  ];
+  return {
+    schemaVersion: DESIGN_PROMPT_EXPORT_SCHEMA,
+    sourceChecksum: dna.provenance.sourceChecksum,
+    image: createAssetPromptExport('image', dna, imageEntries),
+    audio: createAssetPromptExport('audio', dna, audioEntries),
+    artifactGenerated: false,
+  };
+}
 
 /** Normalize an open-ended tag mixture; no genre or mood vocabulary is hard-coded. */
 function normalizeTags(tags: WeightedTag[]): WeightedTag[] {

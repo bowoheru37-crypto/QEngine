@@ -37,7 +37,7 @@ CI validation before they can be considered accepted.
 | #21 P1 Universal Game DNA | Versioned TypeScript contract, structural/graph validation, provenance, Concept Locks, legacy migration, four dimension/genre fixtures, canonical deterministic serialization, bounded feature-axis/tag validation and field-level weighted-tag diagnostics. | Consumer integration and deterministic serialization review across all real consumers; broader schema completeness and unknown-field policy. | Foundation implemented; partial. |
 | #22 P2 semantic understanding | Deterministic offline heuristic, provider-neutral interfaces, bounded inputs, cancellation and mock adapter/fallback tests; heuristic provenance is explicit. | Production embedding provider adapter and real provider smoke; source-span confidence/ambiguity model; multilingual/conflict/empty-input/provider-failure acceptance evidence. | Foundation implemented; partial/provider-dependent. |
 | #23 P3 latent variation | Seeded bounded feature perturbation/interpolation, vector compatibility checks, hard-lock protection and regression-tested diversity/fidelity diagnostics covering every perturbed experience, art, music, VFX and camera feature; camera distances are range-normalized. | Cross-provider embedding alignment; richer candidate lineage/search; semantic/structural/visual/mechanical fidelity and diversity evaluation; near-duplicate rejection evidence. | Foundation implemented; partial. |
-| #24 P4 design intelligence | Compositional genre/mood/world/camera/art/audio-visual contract and deterministic diagnostics with fixtures. | Cross-modal event contracts; provider image/audio prompt export and capability disclosure; provider asset generation and runtime integration. | Foundation implemented; partial. |
+| #24 P4 design intelligence | Compositional genre/mood/world/camera/art/audio-visual contract, deterministic coherence diagnostics, and provider-neutral image/audio prompt export from explicit DNA fields with unsupported-target disclosure. | Cross-modal event contracts; actual provider execution, generated asset quality and runtime integration remain unverified. | Foundation implemented; partial. |
 | #25 P5 character/physics | Hierarchical state/movement/animation contract validation, reachability/cycle checks, physics bounds and capability/fallback diagnostics. | Actual animation and physics runtime; event consistency in a live runtime; pause/resume, collision and device-input runtime tests; performance/fixed-step evidence. | Analysis foundation only; partial. |
 | #26 P6 gameplay/AI/world | Mechanic dependency graph, loop completeness, AI planning bounds, typed world-system metadata and dependency validation. | Deterministic AI execution; actual world simulation; measurable playable loops with failure/recovery/progression; reproducible resource-budget fixtures. | Analysis foundation only; partial. |
 | #27 P7 interface/input/accessibility | HUD/action/input contract checks, device bindings/collision diagnostics, responsive metadata and accessibility coverage requirements. | Runtime input wiring/remapping; adaptive UI rendering; browser and assistive-technology accessibility audits; broader mobile/desktop workflows. | Analysis foundation only; partial. |
@@ -61,3 +61,13 @@ CI validation before they can be considered accepted.
 ## CI diagnostic compatibility fix
 
 The first run on `1843fc519617ab40554e5f5511b50d0af134d238` executed 133 tests: 132 passed and one existing assertion failed because weighted-tag validation reported an invalid weight at the containing tag path. The validator now reports precise `experience.moods[0].weight` field-level diagnostics. On exact head `dc81cffbfe8fdac3c9d42f8b4bf79db7b069738a`, the complete deterministic suite passed **134/134 tests**, and all five required CI check-runs passed. The initial failure remains recorded as historical evidence; it is not represented as a passing run.
+
+
+## Follow-up implementation — provider-neutral asset prompt exports
+
+The latest source change adds `composeDesignPromptExports` and acceptance tests. It produces
+deterministic image/audio prompt text only from authored Game DNA fields, records exact source
+paths, returns no prompt when relevant source material is absent, exposes target capabilities
+explicitly declared unsupported, and always marks provider capability as not evaluated. It
+never calls an asset provider and always sets `artifactGenerated: false`. Exact-new-head CI is
+required before this follow-up is accepted.

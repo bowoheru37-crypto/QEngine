@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { createEmptyUniversalGameDNA } from './universalGameDNA.ts';
 import {
   composeDesignIntent,
+  composeDesignPromptExports,
   DESIGN_INTELLIGENCE_SCHEMA,
+  DESIGN_PROMPT_EXPORT_SCHEMA,
   evaluateDesignCoherence,
 } from './designIntelligence.ts';
 
@@ -101,4 +103,72 @@ test('coherence evaluator returns diagnostics instead of throwing for malformed 
   const report = evaluateDesignCoherence(malformed);
   assert.equal(report.validDNA, false);
   assert.ok(report.diagnostics.some((item) => item.path === 'camera'));
+});
+
+
+test('exports deterministic image and audio prompts strictly from authored Game DNA fields', () => {
+  const dna = createEmptyUniversalGameDNA('design-prompts-1', 'Lantern Isles', 'source-checksum');
+  dna.identity.summary = 'A quiet exploration game about restoring floating islands.';
+  dna.identity.pillars = ['gentle exploration', 'environmental puzzles'];
+  dna.experience.genres = [{ id: 'adventure', weight: 1 }];
+  dna.experience.moods = [{ id: 'wonder', weight: 0.75 }, { id: 'calm', weight: 0.25 }];
+  dna.world.setting = 'floating archipelago at dusk';
+  dna.camera = { view: 'third-person', projection: 'perspective', fov: 65 };
+  dna.art.style = [{ id: 'hand-painted', weight: 0.8 }, { id: 'low-poly', weight: 0.2 }];
+  dna.art.palette = ['deep-teal', 'warm-amber'];
+  dna.characters = [{ id: 'keeper', role: 'island guardian', archetype: 'gentle guide', traits: [{ id: 'patient', weight: 1 }] }];
+  dna.audioVisual = {
+    music: { mood: [{ id: 'wonder', weight: 1 }], adaptiveLayers: true },
+    ambience: ['wind through tall grass'],
+    soundEffects: ['soft lantern chime'],
+    spatialAudio: 'positional',
+    synchronizationEvents: ['lantern-lit'],
+  };
+  const first = composeDesignPromptExports(dna);
+  const second = composeDesignPromptExports(dna);
+  assert.deepEqual(first, second);
+  assert.equal(first.schemaVersion, DESIGN_PROMPT_EXPORT_SCHEMA);
+  assert.equal(first.image.status, 'prepared');
+  assert.match(first.image.prompt ?? '', /hand-painted/);
+  assert.match(first.image.prompt ?? '', /floating archipelago at dusk/);
+  assert.match(first.audio.prompt ?? '', /soft lantern chime/);
+  assert.match(first.audio.prompt ?? '', /wonder/);
+  assert.ok(first.image.sourcePaths.includes('art.style'));
+  assert.ok(first.audio.sourcePaths.includes('audioVisual.soundEffects'));
+  assert.equal(first.artifactGenerated, false);
+  assert.equal(first.image.providerCapability, 'not-evaluated');
+  assert.equal(first.audio.providerCapability, 'not-evaluated');
+  assert.ok(first.image.warnings.some((warning) => warning.includes('no provider was called')));
+});
+
+test('does not invent image or audio prompts when source material is unspecified', () => {
+  const dna = createEmptyUniversalGameDNA('design-prompts-2', 'Untitled', 'checksum');
+  const exports = composeDesignPromptExports(dna);
+  assert.equal(exports.image.status, 'insufficient-source-material');
+  assert.equal(exports.image.prompt, null);
+  assert.equal(exports.audio.status, 'insufficient-source-material');
+  assert.equal(exports.audio.prompt, null);
+  assert.equal(exports.artifactGenerated, false);
+});
+
+test('discloses target capabilities explicitly marked unsupported without hiding the authored prompt', () => {
+  const dna = createEmptyUniversalGameDNA('design-prompts-3', 'Unsupported target', 'checksum');
+  dna.art.style = [{ id: 'pixel-art', weight: 1 }];
+  dna.audioVisual.ambience = ['rainfall'];
+  dna.runtime.capabilities = [
+    { id: 'render.shader-effects', status: 'unsupported' },
+    { id: 'audio.spatial', status: 'unsupported' },
+  ];
+  const exports = composeDesignPromptExports(dna);
+  assert.equal(exports.image.status, 'prepared');
+  assert.equal(exports.image.targetCapabilityStatus, 'declared-unsupported');
+  assert.deepEqual(exports.image.unsupportedTargetCapabilities, ['render.shader-effects']);
+  assert.deepEqual(exports.audio.unsupportedTargetCapabilities, ['audio.spatial']);
+  assert.ok(exports.audio.warnings.some((warning) => warning.includes('audio.spatial')));
+});
+
+test('rejects invalid DNA when preparing asset prompt exports', () => {
+  const dna = createEmptyUniversalGameDNA('design-prompts-4', 'Invalid', 'checksum');
+  dna.art.style = [{ id: 'invalid', weight: 1.5 }];
+  assert.throws(() => composeDesignPromptExports(dna), /DESIGN_DNA_INVALID/);
 });
