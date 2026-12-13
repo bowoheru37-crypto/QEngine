@@ -612,3 +612,12 @@ Apply these standards pragmatically:
 - Added a Playwright regression test that checks the starter chunk is not requested on initial navigation and is requested only after explicit selection; it also verifies the starter game iframe boots.
 - This is a measured optimization hypothesis pending CI bundle and Lighthouse evidence. Do not mark issue #34 acceptance targets complete until the exact-head build, browser tests and repeated Lighthouse runs demonstrate the required deltas.
 - Current optimization commit: `6fe5479ad61f36276849bc37990eab2300ba8055`.
+
+### Follow-up evidence — first optimization CI attempt
+
+- Exact integration head 65358848d9164d325d4a9bc70a2099ea0a74c0d0 passed production build/typecheck, lint, planning/toolchain tests, PORT smoke test and Docker smoke test.
+- Build output: initial index chunk 260.89 kB (81.76 kB gzip); starter payload emitted separately as starterGame 19.41 kB (6.67 kB gzip).
+- Lighthouse run 49113299977: Performance 92, Accessibility 100, Best Practices 100, SEO 100; LCP 2,706 ms, CLS 0.0037, TBT 0 ms. Unused JavaScript was 143,666 bytes, so the byte-reduction acceptance criterion was not met despite the improved Performance score and LCP.
+- The first new Playwright assertion failed because its test URL matcher was over-escaped; the other eight root-app tests passed. The matcher was corrected to test the emitted chunk URL by stable filename substring and .js suffix.
+- A subsequent attempt to lazy-load the Studio drawer and proof gallery caught a JSX boundary error in CI before release; the closing JSX was corrected in the next commit. Keep this failed run in the evidence trail.
+- Latest candidate after these corrections: 033105e15d79083f79c53debef8741d42f29a95d; exact-head CI is running. No claim of acceptance or merge readiness yet.
