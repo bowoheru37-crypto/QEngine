@@ -11,6 +11,7 @@ function computeChecksum(value: string): string {
 
 export const CONCEPT_SCHEMA_VERSION = '1.0' as const;
 export const MAX_CONCEPT_PROMPT_LENGTH = 4000;
+export const MAX_CONCEPT_SOURCE_SPANS_PER_SIGNAL = 256;
 
 export type ConceptIntent = 'game' | 'character' | 'hybrid' | 'unknown';
 export type ConceptDimension = '2D' | '2.5D' | '3D';
@@ -28,6 +29,7 @@ export interface ConceptSignal {
   label: string;
   matchedTerms: string[];
   sourceSpans: ConceptSourceSpan[];
+  sourceSpansTruncated: boolean;
   evidenceConfidence: {
     score: 1;
     method: 'literal-token-boundary-match';
@@ -161,7 +163,8 @@ function matchSignals(prompt: string, entries: LexiconEntry[]): ConceptSignal[] 
       id: entry.id,
       label: entry.label,
       matchedTerms: unique(matches.map((match) => match.term)),
-      sourceSpans: matches.map((match) => match.span).sort((left, right) => left.start - right.start),
+      sourceSpans: matches.map((match) => match.span).sort((left, right) => left.start - right.start).slice(0, MAX_CONCEPT_SOURCE_SPANS_PER_SIGNAL),
+      sourceSpansTruncated: matches.length > MAX_CONCEPT_SOURCE_SPANS_PER_SIGNAL,
       // Confidence is for literal term detection only, not inferred intent.
       evidenceConfidence: {
         score: 1 as const,

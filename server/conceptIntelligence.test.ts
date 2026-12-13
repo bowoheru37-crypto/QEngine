@@ -113,3 +113,23 @@ test('prompt limits count Unicode code points without splitting surrogate pairs'
   assert.equal(result.sourcePrompt.includes('\uFFFD'), false);
   assert.equal(result.normalizedPrompt.includes('\uFFFD'), false);
 });
+
+
+test('bounds repeated source evidence spans without hiding truncation', () => {
+  const result = analyzeConceptPrompt(Array.from({ length: 400 }, () => 'platformer').join(' '));
+  const signal = result.signals.genre.find((item) => item.id === 'platformer');
+  assert.ok(signal);
+  assert.equal(signal.sourceSpans.length, 256);
+  assert.equal(signal.sourceSpansTruncated, true);
+  assert.equal(signal.evidenceConfidence.scope, 'lexical-detection-only');
+});
+
+test('source spans remain valid UTF-16 offsets after astral Unicode characters', () => {
+  const result = analyzeConceptPrompt('😀 𐐀 platformer 2D');
+  const signal = result.signals.genre.find((item) => item.id === 'platformer');
+  assert.ok(signal);
+  const span = signal.sourceSpans[0]!;
+  assert.equal(span.offsetUnit, 'utf16-code-unit');
+  assert.equal(result.normalizedPrompt.slice(span.start, span.end), 'platformer');
+  assert.equal(span.start, result.normalizedPrompt.indexOf('platformer'));
+});
