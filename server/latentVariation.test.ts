@@ -42,7 +42,7 @@ test('interpolates compositional features deterministically and retains base ide
   ]);
   assert.equal(midpoint.experience.axes.find((axis) => axis.id === 'tension')?.value, 0);
   assert.equal(midpoint.experience.axes.find((axis) => axis.id === 'agency')?.value, 0.3);
-  assert.equal(midpoint.experience.playerAgency, 0.6000000000000001);
+  assert.ok(Math.abs((midpoint.experience.playerAgency ?? 0) - 0.6) < 1e-9);
   assert.equal(midpoint.camera.fov, 80);
   assert.equal(midpoint.identity.locks[0]?.value, 'Prototype');
 });
