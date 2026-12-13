@@ -195,3 +195,15 @@ Exact-head CI passed:
 The first event-contract CI attempt exposed a TypeScript narrowing issue for untrusted `durationMs`; the follow-up test run exposed a missing event in the prompt-export test fixture. Both were corrected in subsequent commits and the exact final head above passed. The failed runs remain in workflow history as diagnostic evidence.
 
 **Disposition remains partial.** P4 still needs a real runtime adapter that subscribes to gameplay triggers and executes synchronized camera/audio/VFX/lighting cues, plus provider-generated asset quality tests. P0 rights, P2 live provider smoke and P3 empirical fidelity/near-duplicate calibration remain open. PR #29 remains draft; issues #20–#28 remain open.
+
+
+## Workflow retention safety correction — 2026-12-13
+
+- Reviewed `.github/workflows/workflow-run-consolidation.yml` against the README and deletion policy.
+- Found a destructive condition mismatch: the cleanup job could run after automatic `workflow_run` events, even though the README described automatic triggers as report-only and manual deletion as requiring `dry_run=false`.
+- Corrected the cleanup condition so deletion is possible only on an explicit `workflow_dispatch` with `dry_run=false`. Push, schedule and `workflow_run` now produce archived inventory reports only. Manual dispatch retains its default dry-run behavior.
+- Corrected README inventory wording: the workflow scans active and disabled workflows.
+- Commits: workflow fix `bd94a55a013919538b99105f9b2be34ace7d3f29`; README correction `fc55e5802b670a8dab8fe45381cc216c870e85fb`; development log `4a0ea6eef1e0f7d7bd05baef4f3cbc07dc72a91c`.
+- No historical Actions runs were deleted. This is a safety correction only; it does not close any Mungil acceptance gate.
+- Exact final head `4a0ea6eef1e0f7d7bd05baef4f3cbc07dc72a91c` has no associated pull-request workflow runs or combined status at the time of this audit. Validation is therefore **pending/not run**, not passed. Recheck Actions before merge.
+- PR #29 remains draft/open/unmerged; issues #20–#28 remain open/partial. Rights clearance and P2–P8 provider/runtime acceptance gates remain outstanding.
