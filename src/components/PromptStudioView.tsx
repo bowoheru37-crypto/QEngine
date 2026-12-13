@@ -210,9 +210,10 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
             >
               <option>Web (HTML5 Canvas / WebGL + TypeScript)</option>
               <option>Web PWA (HTML5 Canvas / WebGL + TypeScript)</option>
-              <option>Flutter (Dart)</option>
-              <option>React Native (TypeScript)</option>
-              <option>Native Android (Kotlin + Jetpack Compose)</option>
+              <option>Phaser (TypeScript)</option>
+              <option>Three.js (WebGL / 3D)</option>
+              <option>Babylon.js (WebGL / WebGPU)</option>
+              <option>Godot 4 Web (opsional, hanya bila sesuai kebutuhan)</option>
             </select>
           </div>
         </div>
