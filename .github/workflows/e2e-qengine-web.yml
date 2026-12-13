@@ -18,7 +18,7 @@ on:
       - "package.json"
       - ".github/workflows/e2e-qengine-web.yml"
   pull_request:
-    branches: [main]
+    branches: [main, integration/ready-for-main]
   workflow_dispatch:
 
 permissions:
