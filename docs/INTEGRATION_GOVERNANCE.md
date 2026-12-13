@@ -66,3 +66,12 @@ Use one long-lived branch per work category. Do not create temporary branches fo
 - Every issue must have observable acceptance criteria and evidence links. Use `NOT STARTED`, `IN PROGRESS`, `BLOCKED`, `IMPLEMENTED`, `TESTED`, `ACCEPTED`; only `ACCEPTED` means done. Record exact SHA, test names, workflow IDs, failures and owner actions.
 - Close each batch by synchronizing issue checklist, PR, roadmap and development log. Preserve failed/superseded attempts. A new code commit invalidates previous exact-head CI evidence.
 - The later native/platform roadmap may be re-baselined only after W0–W7 web production sign-off. Reuse the web project's mature APIs, schemas, auth, asset contracts, design system, provider boundaries, security controls and test fixtures rather than rebuilding them.
+
+
+## Integration checkpoint — 2026-12-14 (authoritative current snapshot)
+
+- Main: `4631ca71bffdbfcd383db572dc72e0e634355f82`.
+- PR #37 remains OPEN + DRAFT at `0f0294262f9e53d4ac19a4d4c8491afcf1018851`; current compare is 86 ahead / 5 behind, 24 changed paths, merge base `2e911f7402cf060fef4313582c91eee4264b97ec`; GitHub reports `mergeable=false`.
+- PR #43 post-merge validation completed successfully (Validate QEngine Web run `49161109001`, Secret scanning run `49161109003`). This validates that documentation merge baseline, not the integration branch or production release.
+- Do not replace current mainline App/Auth/Asset Studio/generator attachment code with older integration snapshots. Preserve the two distinct asset subsystems. Reconcile the asset-specific modules through a fresh branch based on current main and narrowly adapt App/StudioDrawer integration.
+- Issue #36 stays open until all acceptance criteria, including 3D rendering/dependency handling, archive cancellation and adversarial security coverage, browser journeys and exact-head CI, are evidenced.

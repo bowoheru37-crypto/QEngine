@@ -266,3 +266,13 @@ The mature web project is the reference architecture: reuse its auth, APIs, proj
 - Existing automated evidence and previous milestones remain recorded in the earlier sections; they are not automatically current-head evidence. Re-check exact current SHA and latest CI before release decisions.
 - Known production work remains tracked in the current P5/production blockers section and relevant issues: hosting/provisioning and production environment, owner-controlled Firebase key/config/auth checks, authorized live provider smoke tests, production shared rate limiting/SSRF controls, real browser/device acceptance, complete feature/asset round trips, and any other open web acceptance criteria discovered by W0.
 - Non-web workstreams are deferred and must not be started until the web Definition of Done is accepted.
+
+
+### Current repository evidence checkpoint — 2026-12-14 (supersedes older branch snapshot)
+
+- Current main SHA: `4631ca71bffdbfcd383db572dc72e0e634355f82`.
+- PR #43 documentation roadmap/checklist merge is post-merge validated: Validate QEngine Web run `49161109001` and Secret scanning run `49161109003` both completed successfully. Root production build/PWA and Prompt Studio static checks succeeded. This is not a W0–W7 production sign-off.
+- PR #37 remains draft/open, head `0f0294262f9e53d4ac19a4d4c8491afcf1018851`, 86 commits ahead / 5 behind current main, 24 changed paths, merge base `2e911f7402cf060fef4313582c91eee4264b97ec`, and GitHub reports `mergeable=false`.
+- Do not merge PR #37 wholesale. Its older App and StudioDrawer are based on a prior product state; transplant asset-specific modules into a fresh branch from current main and wire them into current components with narrow edits. Preserve mainline auth, tabs, generator attachments, Asset Studio and Google AI Studio fixes.
+- Issue #36 remains open. Asset ingestion/workspace/ZIP/world-document capabilities are partial; GLB/glTF/FBX rendering, dependency resolution, robust ZIP cancellation/rollback, adversarial SVG/archive tests, broad Playwright coverage and exact-head CI remain outstanding.
+- Next W0/W2 batch: create file-level integration decision matrix, reconcile only safe asset files, and establish exact-head focused + full CI evidence. Do not mark any criterion ACCEPTED without test/evidence.
