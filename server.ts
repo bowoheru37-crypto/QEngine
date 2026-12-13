@@ -1120,40 +1120,43 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       : 'You are QEngine Browser Game Patch Engineer. Return only a complete, self-contained HTML5 game. Preserve working gameplay, responsive keyboard/touch controls, accessibility, performance, safe storage and QEngine score events.';
     const responseSchema = includeGodot ? GAME_REFINE_SCHEMA : BROWSER_GAME_REFINE_SCHEMA;
     let rawText: string;
-    const useOpenAI = providerMode === 'openai' || (!ai && isOpenAIConfigured());
-    if (useOpenAI) {
-      rawText = await generateOpenAIStructuredJson({
-        systemInstruction,
-        prompt: refinePrompt,
-        responseSchema: responseSchema as unknown as Record<string, unknown>,
-        signal: requestAbort.signal,
-        schemaName: 'qengine_game_refinement',
+    const generateWithOpenAI = () => generateOpenAIStructuredJson({
+      systemInstruction,
+      prompt: refinePrompt,
+      responseSchema: responseSchema as unknown as Record<string, unknown>,
+      signal: requestAbort.signal,
+      schemaName: 'qengine_game_refinement',
+    });
+    const generateWithGemini = async () => {
+      if (!ai) throw new Error('GEMINI_API_KEY_MISSING');
+      const refineRes = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: refinePrompt,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          abortSignal: requestAbort.signal,
+        },
       });
+      return (refineRes.text || '').trim();
+    };
+    if (providerMode === 'openai' || (providerMode === 'auto' && isOpenAIConfigured())) {
+      try {
+        rawText = await generateWithOpenAI();
+      } catch (openaiError) {
+        if (requestAbort.signal.aborted) throwIfAborted(requestAbort.signal);
+        if (providerMode !== 'auto' || !ai) throw openaiError;
+        rawText = await generateWithGemini();
+      }
     } else {
       try {
-        if (!ai) throw new Error('GEMINI_API_KEY_MISSING');
-        const refineRes = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: refinePrompt,
-          config: {
-            systemInstruction,
-            responseMimeType: 'application/json',
-            responseSchema,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            abortSignal: requestAbort.signal,
-          },
-        });
-        rawText = (refineRes.text || '').trim();
+        rawText = await generateWithGemini();
       } catch (geminiError) {
         if (requestAbort.signal.aborted) throwIfAborted(requestAbort.signal);
         if (providerMode !== 'auto' || !isOpenAIConfigured()) throw geminiError;
-        rawText = await generateOpenAIStructuredJson({
-          systemInstruction,
-          prompt: refinePrompt,
-          responseSchema: responseSchema as unknown as Record<string, unknown>,
-          signal: requestAbort.signal,
-          schemaName: 'qengine_game_refinement',
-        });
+        rawText = await generateWithOpenAI();
       }
     }
 
