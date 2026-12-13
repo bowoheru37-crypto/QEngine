@@ -700,3 +700,10 @@ Apply these standards pragmatically:
 - Roadmap/checklist correction: the exact current main SHA is `4631ca71bffdbfcd383db572dc72e0e634355f82`. Earlier snapshot values that named `e21b696...` as main and said 4 behind are superseded by this checkpoint.
 - No production deployment, live provider smoke, physical-device acceptance, or complete W0–W7 sign-off was performed in this batch.
 - Next action: build a fresh integration branch from current main and transplant only the asset-specific modules plus narrowly reviewed wiring. Preserve mainline App/Auth/Asset Studio behavior. Resolve each of the 24 PR #37 paths with explicit keep/adapt/reject decisions; run focused tests, then full exact-head CI. Keep PR #37 draft until acceptance evidence is complete.
+
+### Post-audit documentation release — 2026-12-14
+
+- PR #44 (current web-first audit, integration status and issue #36 acceptance gaps) was squash-merged to `main`: `66c77674dd2a6bd46e0671e46705d3484f97015a`.
+- Current main baseline is now `66c77674dd2a6bd46e0671e46705d3484f97015a`; this is a documentation-only merge after the previously recorded PR #43 baseline.
+- No push-triggered workflows were returned for this documentation-only merge; no application test or deployment is claimed from this commit.
+- PR #37 remains open/draft at `0f0294262f9e53d4ac19a4d4c8491afcf1018851`; compare now reports 86 ahead / 6 behind, 24 changed paths, merge base `2e911f7402cf060fef4313582c91eee4264b97ec`, and `mergeable=false`. Keep it out of main until a fresh-main selective integration and exact-head acceptance are complete.
