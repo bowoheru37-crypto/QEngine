@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createEmptyUniversalGameDNA } from './universalGameDNA.ts';
+import {
+  assessVariation,
+  interpolateUniversalGameDNA,
+  LATENT_VARIATION_SCHEMA,
+  varyUniversalGameDNA,
+} from './latentVariation.ts';
+
+function fixture() {
+  const dna = createEmptyUniversalGameDNA('game-1', 'Prototype', 'source-checksum');
+  dna.experience.genres = [{ id: 'platformer', weight: 1 }];
+  dna.experience.moods = [{ id: 'wonder', weight: 0.2 }];
+  dna.experience.axes = [{ id: 'tension', value: -0.5, min: -1, max: 1 }];
+  dna.experience.playerAgency = 0.4;
+  dna.experience.challenge = 0.3;
+  dna.art.style = [{ id: 'pixel', weight: 0.8 }];
+  dna.camera = { view: 'side-view', projection: 'orthographic', fov: 70, smoothing: 0.2 };
+  dna.identity.locks = [{ id: 'identity-name', path: 'identity.name', value: 'Prototype', strength: 'hard' }];
+  return dna;
+}
+
+test('exposes a versioned latent variation contract', () => {
+  assert.equal(LATENT_VARIATION_SCHEMA, 'qengine.latent-variation/v1');
+});
+
+test('interpolates compositional features deterministically and retains base identity', () => {
+  const base = fixture();
+  const target = fixture();
+  target.experience.genres = [{ id: 'platformer', weight: 0.2 }, { id: 'puzzle', weight: 0.8 }];
+  target.experience.moods = [{ id: 'wonder', weight: 1 }, { id: 'calm', weight: 0.6 }];
+  target.experience.axes = [{ id: 'tension', value: 0.5, min: -1, max: 1 }, { id: 'agency', value: 0.6 }];
+  target.experience.playerAgency = 0.8;
+  target.experience.challenge = 0.9;
+  target.camera.fov = 90;
+
+  const midpoint = interpolateUniversalGameDNA(base, target, 0.5);
+  assert.equal(midpoint.identity.name, 'Prototype');
+  assert.deepEqual(midpoint.experience.genres, [
+    { id: 'platformer', weight: 0.6 }, { id: 'puzzle', weight: 0.4 },
+  ]);
+  assert.equal(midpoint.experience.axes.find((axis) => axis.id === 'tension')?.value, 0);
+  assert.equal(midpoint.experience.axes.find((axis) => axis.id === 'agency')?.value, 0.3);
+  assert.equal(midpoint.experience.playerAgency, 0.6000000000000001);
+  assert.equal(midpoint.camera.fov, 80);
+  assert.equal(midpoint.identity.locks[0]?.value, 'Prototype');
+});
+
+test('seeded perturbation is reproducible, bounded and records its seed', () => {
+  const base = fixture();
+  const first = varyUniversalGameDNA(base, { seed: 42, strength: 0.25 });
+  const second = varyUniversalGameDNA(base, { seed: 42, strength: 0.25 });
+  assert.deepEqual(first, second);
+  assert.equal(first.provenance.seed, 42);
+  assert.notDeepEqual(first.experience.axes, base.experience.axes);
+  assert.ok(first.experience.axes[0]!.value >= -1 && first.experience.axes[0]!.value <= 1);
+  assert.ok(first.experience.genres[0]!.weight >= 0 && first.experience.genres[0]!.weight <= 1);
+});
+
+test('hard Concept Locks are preserved even when a path is selected for variation', () => {
+  const base = fixture();
+  base.identity.locks.push({
+    id: 'locked-tension', path: 'experience.axes[0].value', value: -0.5, strength: 'hard',
+  });
+  const varied = varyUniversalGameDNA(base, { seed: 99, strength: 1 });
+  assert.equal(varied.experience.axes[0]!.value, -0.5);
+  assert.equal(assessVariation(base, varied).hardLocksPreserved, true);
+});
+
+test('variation can target a bounded subset of feature paths', () => {
+  const base = fixture();
+  const varied = varyUniversalGameDNA(base, { seed: 7, strength: 0.5, paths: ['experience.axes'] });
+  assert.notEqual(varied.experience.axes[0]!.value, base.experience.axes[0]!.value);
+  assert.deepEqual(varied.experience.genres, base.experience.genres);
+  assert.deepEqual(varied.art.style, base.art.style);
+});
+
+test('variation assessment reports feature-space diversity, fidelity and validity', () => {
+  const base = fixture();
+  const varied = varyUniversalGameDNA(base, { seed: 123, strength: 0.2 });
+  const assessment = assessVariation(base, varied);
+  assert.equal(assessment.validDNA, true);
+  assert.equal(assessment.hardLocksPreserved, true);
+  assert.ok(assessment.changedFeatureCount > 0);
+  assert.ok(assessment.diversityScore > 0);
+  assert.ok(assessment.featureFidelityScore < 100);
+  assert.deepEqual(assessment.diagnostics, []);
+});
+
+test('rejects incompatible concepts and out-of-bounds controls', () => {
+  const base = fixture();
+  const other = fixture();
+  other.identity.id = 'other-game';
+  assert.throws(() => interpolateUniversalGameDNA(base, other, 0.5), /DNA_IDENTITY_MISMATCH/);
+  assert.throws(() => interpolateUniversalGameDNA(base, fixture(), 1.1), /INTERPOLATION_PROGRESS_OUT_OF_BOUNDS/);
+  assert.throws(() => varyUniversalGameDNA(base, { seed: -1 }), /VARIATION_SEED_OUT_OF_BOUNDS/);
+  assert.throws(() => varyUniversalGameDNA(base, { seed: 1, strength: 2 }), /VARIATION_STRENGTH_OUT_OF_BOUNDS/);
+});
