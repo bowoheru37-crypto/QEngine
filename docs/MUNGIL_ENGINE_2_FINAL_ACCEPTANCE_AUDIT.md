@@ -9,16 +9,16 @@ This audit separates delivered contract/analysis foundations from runtime capabi
 
 ## Exact-head CI evidence
 
-Head audited: `0ec544dda4061402b49bc44780bb1ffdae702753`
+Head audited: `dc81cffbfe8fdac3c9d42f8b4bf79db7b069738a`
 
 | Check | Run | Result |
 |---|---:|---|
-| Secret scanning | 49098146053 | Pass |
-| Validate QEngine Web (Prompt Studio static checks; root React production build/PWA checks) | 49098146003 | Pass |
-| QEngine Agent API Container smoke test | 49098146015 | Pass |
-| QEngine Web E2E (Chromium desktop/mobile) | 49098146066 | Pass |
+| Secret scanning | 49099897544 | Pass |
+| Validate QEngine Web (Prompt Studio static checks; root React production build/PWA checks and 134 deterministic tests) | 49099897557 | Pass |
+| QEngine Agent API Container smoke test | 49099897605 | Pass |
+| QEngine Web E2E (Chromium desktop/mobile, PWA, Godot headless validation, Lighthouse and Web Vitals) | 49099897535 | Pass |
 
-The E2E run verifies the secured mock-provider DNA plan/generate path, sanitized self-contained HTML in Chromium, and Start/Collect score progression. It does not establish live-provider quality, real physics/AI simulation, broad device compatibility, or production deployment.
+The E2E run verifies the secured mock-provider DNA plan/generate path, sanitized self-contained HTML in Chromium, and Start/Collect score progression. It does not establish live-provider quality, real physics/AI simulation, broad physical-device/assistive-technology coverage, or production deployment. All five required check-runs, including Prompt Studio static checks, completed successfully on this exact head.
 
 ## Latest verified baseline before this implementation commit
 
@@ -34,9 +34,9 @@ CI validation before they can be considered accepted.
 | Issue | Delivered evidence | Remaining acceptance gates | Disposition |
 |---|---|---|---|
 | #20 P0 baseline, provenance and rights | Existing QEngine owners and adapter boundaries documented; no unverified upstream runtime/assets imported; web CI and E2E evidence recorded. | Complete capability inventory with owners/dependencies/test evidence; full rights clearance for any third-party reuse; baseline audit across all requested areas. | Partial; rights gate remains external/unverified. |
-| #21 P1 Universal Game DNA | Versioned TypeScript contract, structural/graph validation, provenance, Concept Locks, legacy migration, four dimension/genre fixtures, canonical deterministic serialization and bounded feature-axis/tag validation. | Consumer integration and deterministic serialization review across all real consumers; broader schema completeness and unknown-field policy. | Foundation implemented; partial. |
+| #21 P1 Universal Game DNA | Versioned TypeScript contract, structural/graph validation, provenance, Concept Locks, legacy migration, four dimension/genre fixtures, canonical deterministic serialization, bounded feature-axis/tag validation and field-level weighted-tag diagnostics. | Consumer integration and deterministic serialization review across all real consumers; broader schema completeness and unknown-field policy. | Foundation implemented; partial. |
 | #22 P2 semantic understanding | Deterministic offline heuristic, provider-neutral interfaces, bounded inputs, cancellation and mock adapter/fallback tests; heuristic provenance is explicit. | Production embedding provider adapter and real provider smoke; source-span confidence/ambiguity model; multilingual/conflict/empty-input/provider-failure acceptance evidence. | Foundation implemented; partial/provider-dependent. |
-| #23 P3 latent variation | Seeded bounded feature perturbation/interpolation, vector compatibility checks, diagnostics and hard-lock protection tests. | Cross-provider embedding alignment; richer candidate lineage/search; semantic/structural/visual/mechanical fidelity and diversity evaluation; near-duplicate rejection evidence. | Foundation implemented; partial. |
+| #23 P3 latent variation | Seeded bounded feature perturbation/interpolation, vector compatibility checks, hard-lock protection and regression-tested diversity/fidelity diagnostics covering every perturbed experience, art, music, VFX and camera feature; camera distances are range-normalized. | Cross-provider embedding alignment; richer candidate lineage/search; semantic/structural/visual/mechanical fidelity and diversity evaluation; near-duplicate rejection evidence. | Foundation implemented; partial. |
 | #24 P4 design intelligence | Compositional genre/mood/world/camera/art/audio-visual contract and deterministic diagnostics with fixtures. | Cross-modal event contracts; provider image/audio prompt export and capability disclosure; provider asset generation and runtime integration. | Foundation implemented; partial. |
 | #25 P5 character/physics | Hierarchical state/movement/animation contract validation, reachability/cycle checks, physics bounds and capability/fallback diagnostics. | Actual animation and physics runtime; event consistency in a live runtime; pause/resume, collision and device-input runtime tests; performance/fixed-step evidence. | Analysis foundation only; partial. |
 | #26 P6 gameplay/AI/world | Mechanic dependency graph, loop completeness, AI planning bounds, typed world-system metadata and dependency validation. | Deterministic AI execution; actual world simulation; measurable playable loops with failure/recovery/progression; reproducible resource-budget fixtures. | Analysis foundation only; partial. |
@@ -60,9 +60,4 @@ CI validation before they can be considered accepted.
 
 ## CI diagnostic compatibility fix
 
-The first exact-head run on `1843fc519617ab40554e5f5511b50d0af134d238` executed 133
-tests: 132 passed and one existing assertion failed because the new weighted-tag validator
-reported a missing/invalid weight at the containing tag path instead of the established
-`experience.moods[0].weight` diagnostic path. The validator was adjusted to preserve precise,
-field-level diagnostics while still rejecting invalid weights. Re-run the complete suite on the
-new exact head; the first run is retained as failed evidence, not replaced or described as green.
+The first run on `1843fc519617ab40554e5f5511b50d0af134d238` executed 133 tests: 132 passed and one existing assertion failed because weighted-tag validation reported an invalid weight at the containing tag path. The validator now reports precise `experience.moods[0].weight` field-level diagnostics. On exact head `dc81cffbfe8fdac3c9d42f8b4bf79db7b069738a`, the complete deterministic suite passed **134/134 tests**, and all five required CI check-runs passed. The initial failure remains recorded as historical evidence; it is not represented as a passing run.
