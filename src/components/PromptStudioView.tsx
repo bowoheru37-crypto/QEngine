@@ -46,7 +46,13 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
   const [form, setForm] = useState(() => {
     try {
       const saved = localStorage.getItem('qengine-prompt-studio-v2');
-      if (saved) return { ...DEFAULT_FORM, ...JSON.parse(saved) };
+      if (saved) {
+        const restored = { ...DEFAULT_FORM, ...JSON.parse(saved) };
+        if (['Godot Engine 4.8 (GDScript) + Web HTML5', 'Flutter (Dart)', 'React Native (TypeScript)', 'Native Android (Kotlin + Jetpack Compose)'].includes(restored.stack)) {
+          restored.stack = DEFAULT_FORM.stack;
+        }
+        return restored;
+      }
     } catch {
       // ignore storage errors
     }
@@ -277,6 +283,18 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
             />
           </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold mb-1.5">Konteks Repository (Opsional)</label>
+          <textarea
+            rows={4}
+            value={form.repoContext}
+            onChange={(e) => setForm({ ...form, repoContext: e.target.value })}
+            placeholder="Tempel struktur folder, README, arsitektur, batasan, atau konteks kode yang relevan. Jangan masukkan token, password, atau secret."
+            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
+          />
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Konteks ini ikut masuk ke prompt; generator tidak otomatis memindai repository.</p>
         </div>
 
         <div>
