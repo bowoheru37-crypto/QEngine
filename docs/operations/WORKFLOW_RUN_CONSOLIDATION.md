@@ -8,15 +8,16 @@
 - The consolidation inventory records run ID, workflow, timestamp, event, conclusion, branch, commit SHA, and run URL.
 - The inventory JSON and Markdown summary must be uploaded successfully as a 90-day artifact **before** the cleanup job is allowed to start.
 - The currently executing consolidation run is protected from deletion.
-- Workflow files that are disabled are not included in the automated inventory.
+- Only active workflows are inventoried; disabled workflows and their historical runs are excluded.
+- Scheduled executions are always dry-run only. Deletion requires an explicit manual dispatch with `dry_run=false`.
 
 ## Execution
 
 The `Workflow Run Consolidation` workflow runs weekly and can also be started manually.
 
 - Manual run with `dry_run=true` (default): creates and archives the report, but deletes nothing.
-- Manual run with `dry_run=false`: archives the report first, then deletes completed runs beyond the latest 500 for every workflow, including disabled workflows.
-- Scheduled run: archives the report first, then performs cleanup.
+- Manual run with `dry_run=false`: archives the report first, then deletes completed runs beyond the latest 500 for active workflows only.
+- Scheduled run: archives the report and produces a dry-run candidate report; it never deletes runs.
 
 If inventory generation or artifact upload fails, the cleanup job does not run. The cleanup job validates the report schema, repository identity, and retention value before issuing any deletion request. Individual deletion failures are surfaced in the job result and logs.
 
@@ -24,7 +25,7 @@ If inventory generation or artifact upload fails, the cleanup job does not run. 
 
 Download the `workflow-run-consolidation-<run-id>` artifact before investigating a cleanup. Deleting a GitHub Actions run is irreversible through this workflow and also removes the run's associated logs and artifacts. The archived JSON report is therefore the audit record of what was eligible and what was targeted.
 
-The retention policy is intentionally conservative: it does not delete active runs and retains 500 completed runs **for every workflow**, rather than 500 runs for the repository as a whole.
+The retention policy is intentionally conservative: scheduled runs never delete; manual deletion is explicit, excludes disabled workflows and active runs, and retains 500 completed runs **for every active workflow**, rather than 500 runs for the repository as a whole.
 
 ## Required repository permissions
 
