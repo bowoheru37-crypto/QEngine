@@ -127,10 +127,10 @@ function sanitizeSvg(markup: string): string {
     throw new Error('SVG_ACTIVE_CONTENT');
   }
   if (/\bon[a-z][a-z0-9_-]*\s*=/i.test(markup)) throw new Error('SVG_EVENT_HANDLER');
-  if (/\b(?:href|xlink:href)\s*=\s*(['"])\s*(?:https?:|\/\/|javascript:|file:|data:text\/html)/i.test(markup)) {
+  if (/\b(?:href|xlink:href)\s*=\s*(['"])\s*(?:https?:|\/\/|javascript:|file:|data:)/i.test(markup)) {
     throw new Error('SVG_EXTERNAL_REFERENCE');
   }
-  if (/\burl\(\s*(['"]?)\s*(?:https?:|\/\/|javascript:)/i.test(markup) || /@import\b/i.test(markup)) {
+  if (/\burl\(\s*(['"]?)\s*(?:https?:|\/\/|javascript:|data:)/i.test(markup) || /@import\b/i.test(markup)) {
     throw new Error('SVG_EXTERNAL_STYLE');
   }
   return markup;
