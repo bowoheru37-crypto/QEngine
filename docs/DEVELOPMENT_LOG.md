@@ -4,7 +4,7 @@ This file is the persistent handoff record for future QEngine work. Update it af
 
 ## Project focus and working rules
 
-- Active scope (2026-12-13): QEngine Prompt Studio web/PWA only.
+- Active scope (2026-12-13): root QEngine browser-first web/PWA project. Native Android/desktop and full engine compilation remain deferred.
 - Defer Godot native, Android, desktop, and engine compilation work unless the owner changes scope.
 - Primary repository: https://github.com/bowoheru37-crypto/QEngine
 - Active application: root Vite/React application (`src/`) with Express API (`server.ts`).
@@ -657,3 +657,11 @@ Apply these standards pragmatically:
 - Initial entry bundle: **54,643 bytes** (about 54.60 kB; 20.07 kB gzip). Bundle-source guard confirms Preact runtime and no React/ReactDOM runtime in the initial entry; non-critical features remain lazy-loaded.
 - Exact-head workflows all passed: Secret scanning, Validate QEngine Web, QEngine Agent API Container, and QEngine Web E2E. PWA, desktop/mobile, game/offline, starter lazy-load regression, Godot ZIP export and headless Godot checks passed.
 - All measurable acceptance criteria for issue #34 are satisfied. Preserve the three individual Lighthouse reports and summary as the before/after evidence.
+
+## Post-release checkpoint — 2026-12-13
+
+- PR #35 merged to main at `2e911f7402cf060fef4313582c91eee4264b97ec`; issue #34 is closed after all three-run performance gates and exact-head workflows passed.
+- Integration and all eight permanent category branches are synchronized to the new main commit.
+- Current next web project task: issue #36, safe asset upload/import/preview/export and typed asset manifest, on `dev/asset-pipeline`. Existing Godot ZIP and Mungil file handling must be reused where appropriate rather than duplicated.
+- Repo-wide Mungil baseline/rights audit issue #20 remains partial/open. PR #29 remains draft; do not merge until rights and runtime/provider evidence are complete.
+- Continue using `docs/INTEGRATION_GOVERNANCE.md`, issue acceptance criteria and exact-head CI evidence before every promotion.
