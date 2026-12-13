@@ -51,7 +51,7 @@ export function sanitizeHtmlGame(raw: string): string {
   URL_ATTRIBUTE_PATTERN.lastIndex = 0;
   let attributeMatch: RegExpExecArray | null;
   while ((attributeMatch = URL_ATTRIBUTE_PATTERN.exec(cleaned)) !== null) {
-    if (!isAllowedInlineReference(attributeMatch[1].toLowerCase(), attributeMatch[3])) {
+    const value = attributeMatch[2] ?? attributeMatch[3] ?? attributeMatch[4] ?? '';\n    if (!isAllowedInlineReference(attributeMatch[1].toLowerCase(), value)) {
       throw new Error('GENERATED_HTML_EXTERNAL_DEPENDENCY');
     }
   }
