@@ -1,4 +1,3 @@
-import { StrictMode } from 'preact/compat';
 import { render } from 'preact';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -13,10 +12,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 render(
-  <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>,
   document.getElementById('root')!
 );
