@@ -1,0 +1,70 @@
+name: QEngine Agent API Container
+
+on:
+  push:
+    branches: [feat/mungil-engine-headless-integration]
+    paths:
+      - "Dockerfile.agent"
+      - "server.ts"
+      - "server/**"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/qengine-agent-api.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "Dockerfile.agent"
+      - "server.ts"
+      - "server/**"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/qengine-agent-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  agent-api:
+    name: Build and smoke-test headless QEngine API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Build headless production container
+        run: docker build -f Dockerfile.agent -t qengine-agent-api:test .
+      - name: Smoke-test public health and secured agent API
+        run: |
+          set -euo pipefail
+          token='qengine-ci-agent-token-0123456789-abcdef'
+          docker run -d --rm --name qengine-agent-api-test \
+            -p 4176:3000 \
+            -e PORT=3000 \
+            -e QENGINE_AGENT_API_KEY="$token" \
+            -e AI_PROVIDER=auto \
+            qengine-agent-api:test
+          cleanup() { docker stop qengine-agent-api-test >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4176/api/health >/tmp/qengine-agent-health.json; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:4176/api/agent/health \
+            -H "Authorization: Bearer $token" >/tmp/qengine-agent-secure-health.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          public = json.loads(Path('/tmp/qengine-agent-health.json').read_text())
+          secured = json.loads(Path('/tmp/qengine-agent-secure-health.json').read_text())
+          assert public['ok'] is True
+          assert secured['ok'] is True
+          assert secured['service'] == 'QEngine Agent REST API'
+          assert secured['browserGameGeneration'] is True
+          print('Headless QEngine API public and authenticated health checks passed.')
+          PY
