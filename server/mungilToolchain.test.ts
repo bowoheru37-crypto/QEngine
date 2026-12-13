@@ -28,3 +28,9 @@ test('rejects corrupted bytecode using checksum and bounds', () => {
   assert.throws(() => runMungilBytecode(bytes), /Checksum/);
   assert.throws(() => runMungilBytecode(new Uint8Array([1, 2, 3])));
 });
+
+test('bounds parser nesting and AST complexity before recursive compilation', () => {
+  assert.throws(() => compileMungil('return ' + '('.repeat(65) + '1' + ')'.repeat(65) + ';'), /Kedalaman ekspresi/);
+  assert.throws(() => compileMungil('return ' + '-'.repeat(65) + '1;'), /Kedalaman ekspresi/);
+  assert.throws(() => compileMungil('return ' + Array(140).fill('1').join(' + ') + ';'), /kompleksitas AST/);
+});
