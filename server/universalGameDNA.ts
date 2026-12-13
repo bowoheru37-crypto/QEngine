@@ -248,8 +248,11 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
         const entries = experience[key] as unknown[];
         if (!uniqueIds(entries)) add(`experience.${key}`, 'tag.ids.invalid', 'Tag ids must be unique and non-empty.');
         entries.forEach((entry, index) => {
-          if (!isRecord(entry) || !isNonEmptyString(entry.id) || !isFiniteNumber(entry.weight) || entry.weight < 0 || entry.weight > 1) {
-            add(`experience.${key}[${index}]`, 'tag.invalid', 'Each tag requires a unique id and a finite weight between 0 and 1.');
+          if (!isRecord(entry) || !isNonEmptyString(entry.id)) {
+            add(`experience.${key}[${index}]`, 'tag.invalid', 'Each tag requires a non-empty id.');
+          }
+          if (isRecord(entry) && (!isFiniteNumber(entry.weight) || entry.weight < 0 || entry.weight > 1)) {
+            add(`experience.${key}[${index}].weight`, 'number.range', 'Weight must be a finite number between 0 and 1.');
           }
         });
       }

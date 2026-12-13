@@ -104,7 +104,7 @@ test('rejects duplicate weighted tags, missing weights and feature axes outside 
   dna.experience.axes = [{ id: 'tension', value: 0.8, min: -0.2, max: 0.5 }];
   const result = validateUniversalGameDNA(dna);
   assert.ok(result.issues.some((issue) => issue.code === 'tag.ids.invalid'));
-  assert.ok(result.issues.some((issue) => issue.code === 'tag.invalid'));
+  assert.ok(result.issues.some((issue) => issue.path === 'experience.moods[0].weight' && issue.code === 'number.range'));
   assert.ok(result.issues.some((issue) => issue.code === 'axis.value.out_of_bounds'));
 });
 

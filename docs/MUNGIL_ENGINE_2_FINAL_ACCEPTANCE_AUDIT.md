@@ -56,3 +56,13 @@ CI validation before they can be considered accepted.
 ## Merge decision
 
 **Do not mark this PR ready or merge solely because the current CI is green.** The code is a verified foundation, not the full Universal Generative Game Intelligence runtime described by the broad program vision. Keep the PR draft until the owner explicitly narrows acceptance to the documented foundation or the remaining gates receive implementation/evidence. Preserve the single branch and single PR policy.
+
+
+## CI diagnostic compatibility fix
+
+The first exact-head run on `1843fc519617ab40554e5f5511b50d0af134d238` executed 133
+tests: 132 passed and one existing assertion failed because the new weighted-tag validator
+reported a missing/invalid weight at the containing tag path instead of the established
+`experience.moods[0].weight` diagnostic path. The validator was adjusted to preserve precise,
+field-level diagnostics while still rejecting invalid weights. Re-run the complete suite on the
+new exact head; the first run is retained as failed evidence, not replaced or described as green.
