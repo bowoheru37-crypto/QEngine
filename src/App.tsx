@@ -261,48 +261,56 @@ export function App() {
       let completed = false;
       let errored = false;
 
+      const processFrame = (frame: string) => {
+        let eventName = 'message';
+        const dataLines: string[] = [];
+        for (const line of frame.split('\n')) {
+          if (line.startsWith(':')) continue;
+          if (line.startsWith('event:')) eventName = line.slice(6).trim();
+          else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
+        }
+        if (!dataLines.length) return;
+        const dataLine = dataLines.join('\n');
+
+        if (eventName === 'progress') {
+          const step = JSON.parse(dataLine) as AgentProgressStep;
+          upsertAgentStep(step);
+        } else if (eventName === 'complete') {
+          const payload = JSON.parse(dataLine) as {
+            game: Omit<GeneratedGame, 'promptUsed'>;
+          };
+          if (!payload?.game?.htmlGame) throw new Error('Respons game tidak lengkap.');
+          const generated: GeneratedGame = {
+            ...payload.game,
+            promptUsed: promptToUse,
+          };
+          setActiveGame(generated);
+          setIframeKey((k) => k + 1);
+          persistLocalDraft(generated);
+          completed = true;
+          setView('workspace');
+        } else if (eventName === 'error') {
+          const errPayload = JSON.parse(dataLine) as { error?: string };
+          errored = true;
+          notify('err', errPayload.error || 'Gagal menghasilkan game.');
+          setView('home');
+        }
+      };
+
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        buffer += decoder.decode(value, { stream: true });
+        buffer = (buffer + decoder.decode(value, { stream: true }))
+          .replace(/\r\n/g, '\n')
+          .replace(/\r/g, '\n');
 
         const frames = buffer.split('\n\n');
         buffer = frames.pop() || '';
-
-        for (const frame of frames) {
-          const lines = frame.split('\n');
-          let eventName = 'message';
-          let dataLine = '';
-          for (const line of lines) {
-            if (line.startsWith('event:')) eventName = line.slice(6).trim();
-            else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
-          }
-          if (!dataLine) continue;
-
-          if (eventName === 'progress') {
-            const step = JSON.parse(dataLine) as AgentProgressStep;
-            upsertAgentStep(step);
-          } else if (eventName === 'complete') {
-            const payload = JSON.parse(dataLine) as {
-              game: Omit<GeneratedGame, 'promptUsed'>;
-            };
-            const generated: GeneratedGame = {
-              ...payload.game,
-              promptUsed: promptToUse,
-            };
-            setActiveGame(generated);
-            setIframeKey((k) => k + 1);
-            persistLocalDraft(generated);
-            completed = true;
-            setView('workspace');
-          } else if (eventName === 'error') {
-            const errPayload = JSON.parse(dataLine) as { error?: string };
-            errored = true;
-            notify('err', errPayload.error || 'Gagal menghasilkan game.');
-            setView('home');
-          }
-        }
+        for (const frame of frames) processFrame(frame);
       }
+
+      buffer = (buffer + decoder.decode()).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      if (buffer.trim()) processFrame(buffer);
 
       if (!completed && !errored) {
         notify('err', 'Proses terhenti sebelum selesai. Silakan coba lagi.');
