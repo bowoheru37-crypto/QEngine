@@ -6,7 +6,7 @@ on:
     paths:
       - "firestore.rules"
       - "firebase.json"
-      - "tests/firestore.rules.spec.js"
+      - "firebase-tests/firestore.rules.test.mjs"
       - "tests/package.json"
       - ".github/workflows/firebase-rules.yml"
   pull_request:
@@ -14,7 +14,7 @@ on:
     paths:
       - "firestore.rules"
       - "firebase.json"
-      - "tests/firestore.rules.spec.js"
+      - "firebase-tests/firestore.rules.test.mjs"
       - "tests/package.json"
       - ".github/workflows/firebase-rules.yml"
   workflow_dispatch:
@@ -42,4 +42,4 @@ jobs:
       - name: Install isolated test dependencies
         run: npm --prefix tests install --no-audit --no-fund
       - name: Run Firestore rules emulator tests
-        run: ./tests/node_modules/.bin/firebase emulators:exec --only firestore --project demo-qengine-firestore-rules "node --test tests/firestore.rules.spec.js"
+        run: ./tests/node_modules/.bin/firebase emulators:exec --only firestore --project demo-qengine-firestore-rules "node --test firebase-tests/firestore.rules.test.mjs"
