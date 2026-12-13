@@ -32,7 +32,7 @@ QEngine remains the product and execution owner. Mungil capabilities are integra
 
 The status above is intentionally conservative. A schema field is not an implemented runtime feature; a green build is not proof of a playable game. CI results must be tied to the exact current PR head.
 
-**Latest verified P8 browser-artifact head:** `09fd31fb343aea667bc399763fb38a42eca7a54c` passed all five checks: Validate QEngine Web (`49097139853`), QEngine Web E2E (`49097139888`), QEngine Agent API Container (`49097139843`), Secret scanning (`49097139883`), and Prompt Studio static checks. Root E2E now also calls the secured DNA plan/generation API with a deterministic local mock provider, opens the returned HTML in Chromium and verifies gameplay input. Later documentation commits require fresh exact-head checks before merge.
+**Latest verified P8 browser-artifact head:** `0987682f1030e67d8a4b75caff07a6801db5b88f` passed all five checks: Validate QEngine Web (`49097401557`), QEngine Web E2E (`49097401507`), QEngine Agent API Container (`49097401517`), Secret scanning (`49097401547`), and Prompt Studio static checks. Root E2E calls the secured DNA plan/generation API with a deterministic local mock provider, opens the returned HTML in Chromium and verifies Start/Collect score progression; Godot 4 headless, Lighthouse and Web Vitals also passed. Later documentation commits require fresh exact-head checks before merge.
 
 ## 2. Non-negotiable engineering principles
 
