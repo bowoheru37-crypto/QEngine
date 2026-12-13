@@ -12,6 +12,8 @@ on:
       - "bun.lock"
       - "playwright.root.config.cjs"
       - "tests/**"
+      - "scripts/**"
+      - "vite.config.ts"
       - "playwright.config.cjs"
       - "package.json"
       - ".github/workflows/e2e-qengine-web.yml"
@@ -44,8 +46,13 @@ jobs:
           bun-version: latest
       - name: Install locked application dependencies
         run: bun install --frozen-lockfile
-      - name: Build root React application
-        run: bun run build
+      - name: Build root React application and analyze entry bundle
+        env:
+          QENGINE_BUNDLE_ANALYSIS: '1'
+        run: |
+          mkdir -p artifacts
+          bun run build
+          node scripts/report-web-bundle.mjs
       - name: Verify shared Redis rate limiting across two app instances
         run: node tests/shared-rate-limit.integration.mjs
       - name: Install test dependencies
