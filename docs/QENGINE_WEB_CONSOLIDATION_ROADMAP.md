@@ -1,6 +1,6 @@
 # QEngine Web Consolidation Roadmap
 
-**Status:** P0–P5 repository implementation and automated acceptance are merged to main through PR #17 (merge commit `d2668347459678c0f99c8464ddb7d959d1ed338e`). PR #19 adds a source-grounded capability registry and deterministic Prompt Studio orchestration and is merged to `main` as `3d836c52ca16362c36697db7ad04ef62865c43c8`. Hosting/deployment and owner-managed production provider configuration remain outside the current work scope. Native Android/desktop builds remain deferred.
+**Status:** Web-only delivery is the sole active scope. Production readiness is not yet accepted; see the authoritative web-first execution policy and W0–W7 release gates below. Historical implementation/CI milestones are retained as evidence, not as proof of current production readiness.
 **Active branch:** no open follow-up branch; Prompt Studio capability orchestration is integrated.
 **Primary application:** root Vite/React application, with `src/` as the maintained web application source; `apps/qengine-prompt-studio/` remains a legacy static PWA pending explicit parity and retirement gates.
 
@@ -10,7 +10,7 @@
 2. The static application in `apps/qengine-prompt-studio/` is a legacy implementation to be migrated from, not a second long-term product. Keep it intact until feature parity and release gates pass; do not delete it prematurely.
 3. The root app is full-stack (Vite/React + Express APIs, Firebase and Gemini integrations). GitHub Pages cannot host its Express API. Do not switch Pages to the React bundle until API hosting, CORS, secrets, auth, rate limiting, SSRF protections, health checks and rollback are addressed.
 4. Preserve the Godot source archive and extracted engine source while they remain required inputs. A module reference, excerpt or index record is not equivalent to bundling a complete source module.
-5. Scope is browser/web/PWA. Native Godot editor/engine compilation, Android, desktop, APK/AAB and native runner work remain deferred.
+5. Scope is browser/web/PWA only until production sign-off. Native Godot editor/engine compilation, Android, desktop, APK/AAB, ARM64 assembly and native runner work remain deferred; do not develop them in parallel.
 
 ## Work packages and gates
 
@@ -176,3 +176,93 @@
 3. The historical Firebase browser key remains in Git history. Owner must restrict/replace it, verify HTTP referrers/API scopes, and reconcile PR #6's overlapping Firebase changes before merging.
 4. Live Gemini generation is still not exercised in CI; current fixture is deterministic and does not consume API quota.
 5. Express backend hosting and production secret configuration must be validated before changing the GitHub Pages deployment.
+
+
+## Web-first execution policy — authoritative scope update (2026-12-14)
+
+**Current priority: finish and release the complete QEngine web project. No parallel native/engine work.** This policy supersedes any older roadmap wording that could be read as permission to develop non-web work concurrently.
+
+### Scope lock
+
+Until the web production Definition of Done below is met and explicitly accepted:
+
+- In scope: root web application, browser game runtime, Prompt Studio, editor/workspace, asset workflows, APIs, persistence, AI/provider orchestration, PWA, security, accessibility, responsive UX, observability, CI, hosting, deployment, documentation and production operations.
+- The maintained product source of truth remains root `src/`, `server.ts`, `server/`, `public/`, and the root build/test/deploy configuration. `apps/qengine-prompt-studio/` is a legacy fallback to preserve until the migration/retirement gate is satisfied; do not create a competing product implementation there.
+- Godot Web functionality is in scope only where it is part of the existing browser product: browser-compatible project generation/export, validation, preview/integration and web runtime behavior. It does not authorize native engine compilation.
+- Deferred: native Android/iOS/desktop applications, native Godot engine builds, APK/AAB, ARM64 native assembly/code generation, native binary toolchains, device-specific native optimization and unrelated engine expansion. Keep these as documented future roadmap items only. Do not start implementation, create parallel branches/PRs, or consume current web delivery capacity for them.
+- Existing source trees, archives, licenses and already-implemented non-web foundations are preserved. Scope deferral is not authorization to delete, rewrite, rebase destructively or merge unrelated branches.
+
+### Web production completion phases
+
+Phases are sequential gates. Work within the current phase may be parallelized only when dependencies and ownership are explicit. A phase is not complete because documentation says so; it requires exact commit evidence and acceptance results.
+
+| Phase | Delivery outcome | Required evidence / exit gate |
+|---|---|---|
+| W0 — Baseline and traceability | One current inventory of routes, screens, components, APIs, schemas, providers, feature flags, workflows, hosting and known issues. | Every feature maps to an owner path, acceptance test and status; duplicates and stale work identified; no undocumented destructive changes. |
+| W1 — Product and UX completeness | Complete, coherent, responsive web experience across Generator, Prompt Studio, game preview/Arcade, editor/workspace, asset workflows, Godot Web and account/cloud flows that are actually supported. | Feature matrix; all primary flows reachable; loading/empty/error/offline/success states; no dead controls, placeholders misrepresented as functional, or broken navigation. |
+| W2 — Functional and data integrity | Complete API/UI integration, generation/refinement lifecycle, cancellation/retry, validation, persistence, import/export, upload/download/preview and backward-compatible data contracts. | Deterministic unit/integration/E2E coverage; round-trip tests; bounded inputs; idempotency and recovery where required; no silent data loss. |
+| W3 — Security and privacy | Harden auth/authorization, provider boundaries, secret handling, rate limits, SSRF, uploads, archives, iframe messaging, CORS/CSRF as applicable, logging and data retention. | Threat model and security checklist; adversarial tests; secret scan; dependency review; no unresolved critical/high findings or explicitly accepted risk with owner and mitigation. |
+| W4 — Performance and accessibility | Fast startup and interaction, measured bundle/runtime budgets, efficient assets and rendering, responsive layout, keyboard/touch/screen-reader support. | Repeated Lighthouse runs plus Playwright; WCAG 2.2 AA-oriented checks; Core Web Vitals lab/field distinction; 320px reflow, zoom, keyboard, touch and representative browser verification. |
+| W5 — Reliability and release engineering | Stable build, CI, migrations, logs/metrics/alerts, backups, health checks, environment validation, rollback and support/runbooks. | Exact-head CI green; production-like container/API smoke; failure/restart/backup/restore/rollback exercises; no undocumented manual release steps. |
+| W6 — Production deployment and live acceptance | Host the full-stack web app and API with production secrets, domains, HTTPS, CORS, auth/provider configuration and controlled quotas. | Owner-controlled credentials/config verified; live smoke tests; real browser checks; no API dependency accidentally served as static-only Pages; deployment and rollback verified. |
+| W7 — Consolidation and retirement | Remove only proven-obsolete legacy paths and close the web backlog without deleting required assets or history. | Reference/build/test/deployment proof; zero stale routes/paths; docs and repo inventory updated; final issue checklist and sign-off. |
+
+### Web Definition of Done — production-ready
+
+The web project is complete only when all applicable items below are evidenced on the exact release candidate:
+
+1. **Product completeness:** every agreed web feature has a clear status (complete, intentionally unsupported, or explicitly deferred), working entry point, acceptance criteria and no misleading placeholder behavior.
+2. **End-to-end workflows:** new project/game creation, prompt refinement, preview/play, edit/refine, asset upload/import/preview/export/download, save/restore, authentication/cloud features where enabled, and failure recovery all pass real integration tests.
+3. **Data correctness:** schemas and migrations are versioned/backward-compatible; validation and size limits are enforced; import/export round trips preserve supported content; no silent truncation or accidental overwrite.
+4. **Security:** production secrets remain server-side; authorization and abuse controls are enforced; untrusted HTML/URLs/files/archives/bytecode are constrained; security scans and adversarial tests pass; owner-managed keys are rotated/restricted where required.
+5. **Quality:** production build, typecheck, lint, unit, integration, API, browser E2E, offline/PWA, Firebase rules (if enabled), container and secret-scan workflows pass on the exact SHA. Failures are fixed, not hidden by weakening tests.
+6. **UX/accessibility:** responsive at 320 CSS px and larger, 200% zoom/reflow, keyboard and touch usable, visible focus, semantic labels, meaningful status/error messaging, reduced-motion support and accessible contrast.
+7. **Performance:** repeated Lighthouse results meet the repository's enforced thresholds; bundle and startup regressions are guarded; Core Web Vitals are measured accurately and physical/field evidence is not inferred from emulation.
+8. **Production operations:** real host supports the Express API; environment variables and provider quotas are verified; HTTPS, CORS, auth domains, rate limiting, health/readiness, logs/alerts, backup/restore and rollback are tested.
+9. **Live acceptance:** deployed production URL and critical journeys are checked in a real browser; live provider smoke tests are cost-limited and explicitly authorized; unresolved owner actions are closed.
+10. **Release hygiene:** README, roadmap, development log, runbooks, issue checklists, environment template and architecture diagrams match deployed reality; no stale duplicate product path remains without a documented retention reason.
+
+### Anti-duplication and work-clearance protocol
+
+Use this protocol before every task and before marking any issue complete:
+
+1. **Resolve the request into a single work item.** Find the existing issue/PR/roadmap phase. Reuse it; create a new issue only if no existing record covers the outcome.
+2. **Read the handoff sources first.** Read this roadmap's current acceptance state, `docs/DEVELOPMENT_LOG.md`, `docs/INTEGRATION_GOVERNANCE.md`, relevant issue checklist, latest PR diff and exact branch/commit status.
+3. **Inspect before implementing.** Search the repository for existing components, APIs, helpers, schemas, tests and prior attempts. Never infer absence from one folder or an old PR. Record the existing implementation and its gaps.
+4. **Write acceptance criteria before code.** Split the requested outcome into observable behaviors, edge cases, security/performance constraints and exact tests. Each criterion gets a stable checklist item in the issue/PR.
+5. **Maintain one canonical implementation.** Extend shared modules/contracts; do not create parallel versions in legacy and active app paths. Add adapters only for a documented compatibility boundary.
+6. **Track evidence per criterion.** Use statuses `NOT STARTED`, `IN PROGRESS`, `BLOCKED`, `IMPLEMENTED`, `TESTED`, `ACCEPTED`. Only `ACCEPTED` counts as done; it requires a code/test or explicit owner/configuration evidence. Link test names, workflow run and exact SHA.
+7. **Run targeted tests, then regression gates.** Do not repeatedly rerun unrelated broad checks during development. Run relevant tests for each change, then the full mandatory matrix once the coherent batch is ready. Any code change invalidates exact-head CI evidence.
+8. **Close the loop.** Update issue checklist, PR summary, roadmap status and development log in the same delivery batch. Record failures and superseded attempts; never erase them or mark an issue closed while mandatory items remain.
+9. **Prevent duplicate pickup.** At session start, read the latest log and issue status. At session end, leave one explicit next action, current SHA, blockers and remaining checklist. Do not restart a completed audit unless new commits, changed requirements or failed evidence justify it.
+10. **Promote once.** Use permanent category ownership and the governed integration/release process; avoid parallel PRs editing the same paths. Never merge stale/diverged branches wholesale.
+
+### Status vocabulary and release dashboard rules
+
+- `IMPLEMENTED`: code exists; not yet proven.
+- `TESTED`: specified automated/manual tests passed on a recorded SHA; not necessarily production accepted.
+- `ACCEPTED`: all issue acceptance criteria and required evidence passed; may be counted toward release completion.
+- `BLOCKED`: owner credential, hosting, provider, external permission or dependency prevents completion; state owner and resolution explicitly.
+- `DEFERRED`: intentionally outside current web scope; must not be reported as a web release blocker unless it is required by an agreed web feature.
+- A green CI badge, draft PR, merged code, static mock, or generated documentation alone never equals production readiness.
+
+### Later roadmap — only after web production sign-off
+
+After W0–W7 are accepted and the web release is stable, create a new scope decision and re-baseline these follow-on workstreams against the mature web architecture. No dates or implementation commitments are implied now:
+
+1. Native Android/iOS/desktop shells that reuse the stable web API, identity, project schema, asset contracts and design system.
+2. Godot native runtime/build integration with pinned stable engine release, reproducible builds, licensing/provenance and platform acceptance matrix.
+3. Mungil language expansion: typed IR, compiler contracts, portable bytecode versioning, debugger/tooling and deterministic conformance suite.
+4. WASM/native execution boundary, sandboxing, capability model and explicit trust policy.
+5. ARM64/native assembler and binary toolchain only where profiling proves a need and a reviewed ABI/security design exists.
+6. Device-specific optimization and release certification, based on real device telemetry and reproducible benchmarks.
+
+The mature web project is the reference architecture: reuse its auth, APIs, project/data schemas, asset pipeline, provider abstraction, observability, security controls, test fixtures, design system and release governance. Do not recreate these systems independently in later clients.
+
+### Current web-first checkpoint — 2026-12-14
+
+- Scope decision confirmed by project owner: finish the web project through production readiness before any other platform/engine work.
+- Current source-of-truth paths: root `src/`, `server.ts`, `server/`, `public/`, root package/lock/build/test/workflow files. Legacy static app is retained as fallback only.
+- Existing automated evidence and previous milestones remain recorded in the earlier sections; they are not automatically current-head evidence. Re-check exact current SHA and latest CI before release decisions.
+- Known production work remains tracked in the current P5/production blockers section and relevant issues: hosting/provisioning and production environment, owner-controlled Firebase key/config/auth checks, authorized live provider smoke tests, production shared rate limiting/SSRF controls, real browser/device acceptance, complete feature/asset round trips, and any other open web acceptance criteria discovered by W0.
+- Non-web workstreams are deferred and must not be started until the web Definition of Done is accepted.
