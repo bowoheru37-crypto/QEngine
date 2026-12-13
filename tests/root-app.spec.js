@@ -327,3 +327,40 @@ test("Prompt Studio hands the complete browser-game engineering brief to the bro
   expect(refinementPayload.currentGame.godotMainScript).toBe("");
 });
 
+
+
+test("Prompt Studio selects verified repository capabilities and hands the compiled brief to the game generator", async ({ page }) => {
+  const submitted = [];
+  await page.route("**/api/games/generate-stream", async route => {
+    submitted.push(route.request().postDataJSON());
+    const body = [
+      'event: progress\\ndata: {"id":"indexing","status":"done","label":"Fixture modules indexed"}',
+      'event: complete\\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\\n\\n") + "\\n\\n";
+    await route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      headers: { "cache-control": "no-cache" },
+      body
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Prompt Studio" }).click();
+  await expect(page.getByText("Modul Kapabilitas Repository QEngine")).toBeVisible();
+
+  const planningModule = page.locator("label").filter({ hasText: "Mungil concept planning adapter" });
+  await planningModule.locator('input[type="checkbox"]').check();
+  const preview = page.locator("pre").first();
+  await expect(preview).toContainText("server/mungilPlanningAdapter.ts");
+  await expect(preview).toContainText("QENGINE_MUNGIL_PLANNING_ENABLED=true");
+  await expect(preview).toContainText("disabled by default");
+
+  await page.getByRole("button", { name: /Generate Playable Game dari Brief Ini/ }).click();
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
+  expect(submitted).toHaveLength(1);
+  expect(submitted[0].prompt).toContain("Selected repository capability modules");
+  expect(submitted[0].prompt).toContain("server/mungilPlanningAdapter.ts");
+  expect(submitted[0].prompt).toContain("QENGINE_MUNGIL_PLANNING_ENABLED=true");
+  expect(submitted[0].prompt).toContain("Do not assume");
+});
