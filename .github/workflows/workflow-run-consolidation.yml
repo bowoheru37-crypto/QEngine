@@ -1,6 +1,11 @@
 name: Workflow Run Consolidation
 
 on:
+  push:
+    branches:
+      - feat/mungil-engine-2-universal-game-intelligence
+    paths:
+      - .github/workflows/workflow-run-consolidation.yml
   workflow_dispatch:
     inputs:
       dry_run:
@@ -121,13 +126,13 @@ jobs:
                   `| ${w.name.replace(/\\|/g, '\\\\|')} | ${w.totalRuns} | ${w.completedRuns} | ${w.retainedRuns} | ${w.deletionCandidates} |`
                 ),
                 '',
-                'The JSON report is uploaded before the deletion job can start.'
+                'The JSON report is archived before the deletion job can start.'
               ].join('\n') + '\n'
             );
             core.setOutput('candidate_count', report.deleteCandidates.length);
             core.info(`Inventoried ${report.workflows.length} active workflows; ${report.deleteCandidates.length} eligible old runs.`);
 
-      - name: Upload immutable consolidation report
+      - name: Archive consolidation report
         uses: actions/upload-artifact@v4
         with:
           name: workflow-run-consolidation-${{ github.run_id }}
