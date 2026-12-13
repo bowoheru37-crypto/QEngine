@@ -279,17 +279,16 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
       message: 'Output game HTML5 tidak valid dari model. Silakan coba generate ulang dengan prompt yang lebih jelas.',
     };
   }
-  if (/PERMISSION_DENIED|API_KEY_INVALID|403|401/i.test(msg)) {
+  if (/OPENAI_API_ERROR_(401|403)|PERMISSION_DENIED|API_KEY_INVALID|\\b403\\b|\\b401\\b/i.test(msg)) {
     return {
       status: 403,
-      message: 'Akses Gemini API ditolak. Periksa API key Anda di panel Settings > Secrets.',
+      message: 'Akses provider AI ditolak. Periksa credential provider pada konfigurasi server secrets.',
     };
   }
-  if (/RESOURCE_EXHAUSTED|429/i.test(msg)) {
+  if (/OPENAI_API_ERROR_429|RESOURCE_EXHAUSTED|\\b429\\b/i.test(msg)) {
     return {
       status: 429,
-      message:
-        'Batas kuota gratis Gemini API tercapai sementara (429). Tunggu beberapa saat atau pilih API key berbayar di Settings > Secrets untuk kuota lebih besar.',
+      message: 'Kuota atau rate limit provider AI tercapai. Periksa limit akun provider atau coba kembali setelah jeda.',
     };
   }
   if (/UNAVAILABLE|503|DEADLINE_EXCEEDED|504/i.test(msg)) {
