@@ -402,13 +402,14 @@ export function parse3DModelSummary(bytes: Uint8Array, format: 'glb' | 'gltf' | 
     };
   }
 
-  // FBX Binary ("Kaydara FBX binary  \x00") vs ASCII FBX
-  const headerPrefix = String.fromCharCode(...bytes.subarray(0, Math.min(20, bytes.byteLength)));
-  if (headerPrefix.startsWith('Kaydara FBX binary')) {
-    const version =
-      bytes.byteLength >= 27
-        ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(23, true)
-        : 0;
+  // FBX Binary magic is the 21-byte "Kaydara FBX Binary  \0" header,
+  // followed by the 0x1A, 0x00 marker and a little-endian version.
+  const hasBinaryFbxHeader = bytes.byteLength >= 27
+    && String.fromCharCode(...bytes.subarray(0, 21)) === 'Kaydara FBX Binary  \0'
+    && bytes[21] === 0x1a
+    && bytes[22] === 0x00;
+  if (hasBinaryFbxHeader) {
+    const version = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(23, true);
     const asciiScan = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(bytes.byteLength, 256_000)));
     const modelMatches = Array.from(asciiScan.matchAll(/([A-Za-z0-9_.\-]{2,36})\x00\x01(?:Model|Geometry)/g)).map((m) => m[1]);
     const matMatches = Array.from(asciiScan.matchAll(/([A-Za-z0-9_.\-]{2,36})\x00\x01Material/g)).map((m) => m[1]);
@@ -678,8 +679,11 @@ function assetBytesMatchFormat(format: GameAssetFormat, bytes: Uint8Array): bool
         return false;
       }
     case 'fbx': {
-      const binary = ascii(0, Math.min(20, bytes.byteLength)).startsWith('Kaydara FBX binary');
-      if (binary) return bytes.byteLength >= 27;
+      const binary = bytes.byteLength >= 27
+        && ascii(0, 21) === 'Kaydara FBX Binary  \0'
+        && bytes[21] === 0x1a
+        && bytes[22] === 0x00;
+      if (binary) return true;
       try {
         const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, Math.min(bytes.byteLength, 4096)));
         return /^\s*;\s*FBX\s+[\d.]+/i.test(text) && /(?:Objects\s*:|FBXHeaderExtension)/i.test(text);
