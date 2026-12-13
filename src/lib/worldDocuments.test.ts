@@ -58,4 +58,47 @@ describe('QEngine world document contracts', () => {
     assert.equal(serializeWorldDocument(input), serializeWorldDocument(input));
     assert.throws(() => validateWorldDocument({ schemaVersion: 'qengine.unknown/v9' }), /WORLD_SCHEMA_UNSUPPORTED/);
   });
+
+  it('validates high-cardinality scene and level asset references efficiently', () => {
+    const assetIds = Array.from({ length: 10_000 }, (_, index) => 'asset_' + String(index).padStart(5, '0'));
+    const lastAssetId = assetIds[assetIds.length - 1];
+    const nodes = Array.from({ length: 5_000 }, (_, index) => ({
+      id: 'node_' + index,
+      name: 'Node ' + index,
+      type: 'mesh',
+      assetId: lastAssetId,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      visible: true,
+    }));
+    const entities = Array.from({ length: 5_000 }, (_, index) => ({
+      id: 'entity_' + index,
+      type: 'prop',
+      x: index,
+      y: 0,
+      rotation: 0,
+      assetId: lastAssetId,
+    }));
+
+    const validatedScene = validateSceneDocument({
+      schemaVersion: 'qengine.scene/v1',
+      id: 'scene_large',
+      name: 'Large Scene',
+      assetIds,
+      nodes,
+    });
+    const validatedLevel = validateLevelDocument({
+      schemaVersion: 'qengine.level/v1',
+      id: 'level_large',
+      name: 'Large Level',
+      assetIds,
+      entities,
+    });
+
+    assert.equal(validatedScene.nodes.length, 5_000);
+    assert.equal(validatedLevel.entities.length, 5_000);
+    assert.equal(validatedScene.nodes[4_999].assetId, lastAssetId);
+    assert.equal(validatedLevel.entities[4_999].assetId, lastAssetId);
+  });
 });
