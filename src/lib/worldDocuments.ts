@@ -73,6 +73,7 @@ export function validateSceneDocument(value: unknown): QEngineSceneDocumentV1 {
   assertId(value.id, 'WORLD_ID_INVALID');
   assertName(value.name);
   assertAssetIds(value.assetIds);
+  const referencedAssetIds = new Set(value.assetIds as string[]);
   if (!Array.isArray(value.nodes) || value.nodes.length > MAX_NODES) throw new Error('SCENE_NODES_INVALID');
 
   const ids = new Set<string>();
@@ -89,7 +90,7 @@ export function validateSceneDocument(value: unknown): QEngineSceneDocumentV1 {
     if (node.parentId !== undefined) assertId(node.parentId, 'SCENE_PARENT_INVALID');
     if (node.assetId !== undefined) {
       assertId(node.assetId, 'SCENE_ASSET_REFERENCE_INVALID');
-      if (!(value.assetIds as string[]).includes(node.assetId)) throw new Error('SCENE_ASSET_MISSING');
+      if (!referencedAssetIds.has(node.assetId)) throw new Error('SCENE_ASSET_MISSING');
     }
     assertVector(node.position, 'SCENE_POSITION_INVALID');
     assertVector(node.rotation, 'SCENE_ROTATION_INVALID');
@@ -168,6 +169,7 @@ export function validateLevelDocument(value: unknown): QEngineLevelDocumentV1 {
   assertId(value.id, 'WORLD_ID_INVALID');
   assertName(value.name);
   assertAssetIds(value.assetIds);
+  const referencedAssetIds = new Set(value.assetIds as string[]);
   if (!Array.isArray(value.entities) || value.entities.length > MAX_NODES) throw new Error('LEVEL_ENTITIES_INVALID');
   const ids = new Set<string>();
   const entities = value.entities.map((candidate) => {
@@ -181,7 +183,7 @@ export function validateLevelDocument(value: unknown): QEngineLevelDocumentV1 {
     }
     if (candidate.assetId !== undefined) {
       assertId(candidate.assetId, 'LEVEL_ASSET_REFERENCE_INVALID');
-      if (!(value.assetIds as string[]).includes(candidate.assetId)) throw new Error('LEVEL_ASSET_MISSING');
+      if (!referencedAssetIds.has(candidate.assetId)) throw new Error('LEVEL_ASSET_MISSING');
     }
     return { id: candidate.id, type: candidate.type, x: candidate.x as number, y: candidate.y as number, rotation: candidate.rotation as number, ...(candidate.assetId === undefined ? {} : { assetId: candidate.assetId }) };
   });
