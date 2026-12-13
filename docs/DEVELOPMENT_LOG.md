@@ -730,3 +730,8 @@ The current work batch establishes the versioned `qengine.assets/v1` metadata co
 The asset-manifest metadata contract batch passed exact-head CI on `17a309636e43c596abd01a59b42eede6e8142a70`: Validate QEngine Web `49174681749`, QEngine Web E2E `49174681682`, Secret scanning `49174681674`, and QEngine Agent API Container `49174681689` all succeeded. The root validation job ran and passed the new `test:asset-manifest` test; E2E included desktop/mobile browser flows, Godot headless validation and three Lighthouse audits/threshold enforcement.
 
 Asset Studio's 3D canvas is a hard-coded procedural demo rather than an imported-model renderer. Its prior heading and “GLB mobile budget validation” success copy were corrected to communicate that model import currently reads only some metadata. Real GLB/glTF/FBX geometry loading/rendering remains incomplete. This UI refinement requires fresh exact-head CI on its resulting commit.
+
+
+### 2026-12-14 — World-map aggregate allocation guard
+
+The canonical world-document validator now enforces a 4,000,000-cell aggregate ceiling across all map layers, rather than allowing every layer to independently consume the full per-map dimension budget. It rejects over-budget documents before scanning/cloning the offending layer. A regression test covers multiple individually valid layers whose combined allocation exceeds the ceiling. Implementation and test commits are recorded in `docs/WEB_EXECUTION_LEDGER.md`; this change remains pending exact-head CI and is not yet marked accepted.
