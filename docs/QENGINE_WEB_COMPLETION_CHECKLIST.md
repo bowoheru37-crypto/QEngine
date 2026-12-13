@@ -195,3 +195,10 @@ Never infer completion from code presence, a historical green workflow, a branch
 - Security review flags: regex-based SVG sanitization needs parser/adversarial coverage; JSZip private `_data.uncompressedSize` preflight is version-sensitive; ZIP-bomb resistance must not be claimed without adversarial tests; test IndexedDB multi-tab limits and object URL lifecycle.
 - The branch comparison contains 24 changed paths; use the current compare result rather than older counts in earlier snapshots. Keep exact-head CI tied to the tested SHA.
 - No production deployment, live-provider smoke, physical-device verification or W0–W7 sign-off occurred in this checkpoint.
+
+### Post-audit documentation release — 2026-12-14
+
+- PR #44 (current web-first audit, integration status and issue #36 acceptance gaps) was squash-merged to `main`: `66c77674dd2a6bd46e0671e46705d3484f97015a`.
+- Current main baseline is now `66c77674dd2a6bd46e0671e46705d3484f97015a`; this is a documentation-only merge after the previously recorded PR #43 baseline.
+- No push-triggered workflows were returned for this documentation-only merge; no application test or deployment is claimed from this commit.
+- PR #37 remains open/draft at `0f0294262f9e53d4ac19a4d4c8491afcf1018851`; compare now reports 86 ahead / 6 behind, 24 changed paths, merge base `2e911f7402cf060fef4313582c91eee4264b97ec`, and `mergeable=false`. Keep it out of main until a fresh-main selective integration and exact-head acceptance are complete.
