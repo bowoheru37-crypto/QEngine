@@ -37,7 +37,7 @@ CI validation before they can be considered accepted.
 | #21 P1 Universal Game DNA | Versioned TypeScript contract, structural/graph validation, provenance, Concept Locks, legacy migration, four dimension/genre fixtures, canonical deterministic serialization, bounded feature-axis/tag validation and field-level weighted-tag diagnostics. | Consumer integration and deterministic serialization review across all real consumers; broader schema completeness and unknown-field policy. | Foundation implemented; partial. |
 | #22 P2 semantic understanding | Deterministic offline heuristic, provider-neutral interfaces, bounded inputs, cancellation, multilingual/conflict/empty-input/provider-failure tests, official-SDK Gemini adapter, source spans with scoped lexical confidence, tamper-evident source checks and vector magnitude/normalization validation. | Live Gemini provider smoke with owner-configured credentials; calibrated semantic confidence and broader source-span coverage for inferred constraints; production provider quality evaluation. | Foundation implemented; partial/provider-dependent. |
 | #23 P3 latent variation | Seeded bounded feature perturbation/interpolation, vector compatibility checks, hard-lock protection and regression-tested diversity/fidelity diagnostics covering every perturbed experience, art, music, VFX and camera feature; camera distances are range-normalized. | Cross-provider embedding alignment; richer candidate lineage/search; semantic/structural/visual/mechanical fidelity and diversity evaluation; near-duplicate rejection evidence. | Foundation implemented; partial. |
-| #24 P4 design intelligence | Compositional genre/mood/world/camera/art/audio-visual contract, deterministic coherence diagnostics, and provider-neutral image/audio prompt export from explicit DNA fields with unsupported-target disclosure. | Cross-modal event contracts; actual provider execution, generated asset quality and runtime integration remain unverified. | Foundation implemented; partial. |
+| #24 P4 design intelligence | Compositional genre/mood/world/camera/art/audio-visual contract; typed cross-modal event/cue contracts with bounded validation, source-channel coherence diagnostics, and channel-specific provider-neutral image/audio prompt export. | Runtime event subscription/execution, actual provider execution, generated asset quality and synchronization/playback evidence remain unverified. | Foundation implemented; partial. |
 | #25 P5 character/physics | Hierarchical state/movement/animation contract validation, reachability/cycle checks, physics bounds and capability/fallback diagnostics. | Actual animation and physics runtime; event consistency in a live runtime; pause/resume, collision and device-input runtime tests; performance/fixed-step evidence. | Analysis foundation only; partial. |
 | #26 P6 gameplay/AI/world | Mechanic dependency graph, loop completeness, AI planning bounds, typed world-system metadata and dependency validation. | Deterministic AI execution; actual world simulation; measurable playable loops with failure/recovery/progression; reproducible resource-budget fixtures. | Analysis foundation only; partial. |
 | #27 P7 interface/input/accessibility | HUD/action/input contract checks, device bindings/collision diagnostics, responsive metadata and accessibility coverage requirements. | Runtime input wiring/remapping; adaptive UI rendering; browser and assistive-technology accessibility audits; broader mobile/desktop workflows. | Analysis foundation only; partial. |
@@ -174,3 +174,24 @@ Exact-head CI passed:
 - Lighthouse: Performance 87, Accessibility 100, Best Practices 100, SEO 100; LCP 3,156 ms, CLS 0.004, TBT 0 ms; artifact ID `16671367245`.
 
 **Disposition remains partial.** P2 live provider smoke/calibrated semantic quality remains open. P3 cross-provider embedding alignment and empirical semantic/structural/visual/mechanical fidelity/diversity evaluation remain open; the new duplicate filter is only a feature-space gate. P0 rights remains partial. PR #29 remains draft; issues #20–#28 remain open.
+
+
+## P4 cross-modal event contract and exact-head validation — 2026-12-13
+
+**Validated source head:** `f19eaf2d10c0412041fb23c48272ab6ef34c72d1`.
+
+Universal Game DNA now supports optional typed cross-modal events with a stable event id, trigger and bounded cues for camera, music, ambience, sound effects, voice, VFX and lighting. Validation limits events to 64, cues to 16 per event, trigger/action strings to 160 characters, intensity to [0,1] and duration to integer milliseconds within 60 seconds. Existing `synchronizationEvents` strings remain supported for compatibility.
+
+Design coherence now reports event/cue counts and warns when a cue has no corresponding authored channel source. Provider-neutral image and audio prompt exports include only the relevant visual/audio cue channels, with source paths preserved. This is a descriptive contract; no browser/Godot event runtime has been implemented or claimed.
+
+Exact-head CI passed:
+- Validate QEngine Web: `49103135357` (Prompt Studio static checks, production build/typecheck/PWA/security, planning suite and Docker smoke).
+- Agent API Container: `49103135365`.
+- Chromium desktop/mobile E2E: `49103135384` (38 legacy PWA tests, 10 root mobile/game/offline tests, Godot 4 headless validation and Lighthouse).
+- Secret scanning: `49103135368`.
+- Planning/intelligence tests: **155 passed, 0 failed**.
+- Lighthouse: Performance 93, Accessibility 100, Best Practices 100, SEO 100; LCP 2,708 ms, CLS 0.004, TBT 0 ms; artifact ID `16671164659`.
+
+The first event-contract CI attempt exposed a TypeScript narrowing issue for untrusted `durationMs`; the follow-up test run exposed a missing event in the prompt-export test fixture. Both were corrected in subsequent commits and the exact final head above passed. The failed runs remain in workflow history as diagnostic evidence.
+
+**Disposition remains partial.** P4 still needs a real runtime adapter that subscribes to gameplay triggers and executes synchronized camera/audio/VFX/lighting cues, plus provider-generated asset quality tests. P0 rights, P2 live provider smoke and P3 empirical fidelity/near-duplicate calibration remain open. PR #29 remains draft; issues #20–#28 remain open.

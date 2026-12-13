@@ -925,3 +925,15 @@ Apply these standards pragmatically:
 - Exact source head `1577bc106066cfe26a9a4a52b5f03fbbd6d763b1`: planning/intelligence tests **152 passed, 0 failed**; Validate QEngine Web `49102206863`, Agent API Container `49102206877`, QEngine Web E2E `49102206948`, Secret scanning `49102206892` all passed (five commit check-runs including Prompt Studio static checks).
 - Chromium E2E: 38 legacy PWA tests and 10 root React mobile/game/offline tests passed; Godot 4 headless validation passed. Lighthouse: Performance 87, Accessibility 100, Best Practices 100, SEO 100; LCP 3,156 ms, CLS 0.004, TBT 0 ms. Artifact ID `16671367245`.
 - PR #29 remains draft/unmerged. P2 live-provider verification and P3 empirical semantic/structural/visual/gameplay acceptance remain open.
+
+
+### 2026-12-13 — P4 typed cross-modal event contract
+
+- Added optional `CrossModalEvent` / `PresentationCue` types to Universal Game DNA for camera, music, ambience, sound-effect, voice, VFX and lighting channels. Existing string-based synchronization events remain backward-compatible.
+- Bounded validation: maximum 64 events, 1–16 cues per event, trigger/action length up to 160 characters, intensity in [0,1], duration integer 0–60,000 ms, unique event IDs.
+- Added design coherence diagnostics for missing authored channel sources and metrics for total/unresolved cross-modal cues. Image/audio prompt exports now include the relevant visual/audio cue subsets and provenance paths.
+- Added tests for valid cross-modal events, missing sources, invalid intensity/duration, and image/audio prompt export.
+- Exact source head `f19eaf2d10c0412041fb23c48272ab6ef34c72d1`: planning/intelligence suite **155 passed, 0 failed**; Validate QEngine Web `49103135357`, Agent API Container `49103135365`, QEngine Web E2E `49103135384`, Secret scanning `49103135368` all passed. Chromium: 38 PWA + 10 root mobile/game/offline tests; Godot 4 headless passed.
+- Lighthouse: Performance 93, Accessibility 100, Best Practices 100, SEO 100; LCP 2,708 ms, CLS 0.004, TBT 0 ms; artifact ID `16671164659`.
+- CI diagnostics were retained: first event-contract run found an un-narrowed durationMs value; next run found a test fixture missing the event payload. Both were corrected; the final exact head passed.
+- Runtime execution of event triggers/cues and actual provider-generated image/audio assets remain future acceptance gates. No runtime capability is claimed.
