@@ -28,10 +28,26 @@ if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 
   throw new Error('PORT must be an integer between 1 and 65535.');
 }
 const PORT = configuredPort;
-const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || '0', 10);
-if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) {
-  app.set('trust proxy', trustProxyHops);
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? '0');
+if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 10) {
+  throw new Error('TRUST_PROXY_HOPS must be an integer between 0 and 10.');
 }
+if (trustProxyHops > 0) app.set('trust proxy', trustProxyHops);
+
+const redisRestUrl = process.env.UPSTASH_REDIS_REST_URL?.replace(/\\/$/, '');
+const redisRestToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+if (Boolean(redisRestUrl) !== Boolean(redisRestToken)) {
+  throw new Error('UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN must be configured together.');
+}
+if (process.env.NODE_ENV === 'production' && process.env.REQUIRE_SHARED_RATE_LIMIT === 'true' && !redisRestUrl) {
+  throw new Error('Shared rate limiting is required but Upstash Redis is not configured.');
+}
+const referenceUrlAllowedHosts = new Set(
+  (process.env.REFERENCE_URL_ALLOWED_HOSTS || '')
+    .split(',')
+    .map((host) => host.trim().toLowerCase().replace(/\\.$/, ''))
+    .filter(Boolean)
+);
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
@@ -113,13 +129,15 @@ async function isValidPublicHttpUrl(raw: string): Promise<boolean> {
     if (!host) return false;
     const blockedSuffixes = ['.localhost', '.local', '.internal', '.lan', '.home', '.test', '.example', '.invalid', '.onion'];
     if (host === 'localhost' || blockedSuffixes.some((suffix) => host.endsWith(suffix))) return false;
+    if (isIP(host) || !host.includes('.')) return false;
 
-    if (isIP(host)) return isPublicAddress(host);
-    if (!host.includes('.')) return false;
+    // Gemini URL-context performs its own fetch and DNS resolution. In production,
+    // accept only exact, operator-approved hostnames; a preflight DNS lookup alone
+    // cannot pin the provider's later resolution and is not an SSRF boundary.
+    if (process.env.NODE_ENV === 'production' && !referenceUrlAllowedHosts.has(host)) return false;
+    if (referenceUrlAllowedHosts.size > 0 && !referenceUrlAllowedHosts.has(host)) return false;
 
     // Reject mixed DNS answers: every address must be globally routable.
-    // The upstream URL-context provider resolves the hostname independently, so this is
-    // defense in depth; strict deployments should additionally use an explicit domain allowlist.
     const resolved = await lookup(host, { all: true, verbatim: true });
     return resolved.length > 0 && resolved.every((entry) => isPublicAddress(entry.address));
   } catch {
@@ -131,22 +149,79 @@ type RateLimitBucket = { count: number; resetAt: number };
 const rateLimitBuckets = new Map<string, RateLimitBucket>();
 let rateLimitChecks = 0;
 
+async function consumeSharedRateLimit(key: string, limit: number, windowMs: number): Promise<{ count: number; resetSeconds: number }> {
+  if (!redisRestUrl || !redisRestToken) throw new Error('SHARED_RATE_LIMIT_NOT_CONFIGURED');
+  const script = [
+    "local count = redis.call('INCR', KEYS[1])",
+    "if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end",
+    "local ttl = redis.call('PTTL', KEYS[1])",
+    "return {count, ttl}"
+  ].join("\\n");
+  const response = await fetch(redisRestUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${redisRestToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(['EVAL', script, '1', key, String(windowMs)]),
+    signal: AbortSignal.timeout(2000),
+  });
+  if (!response.ok) throw new Error(`SHARED_RATE_LIMIT_HTTP_${response.status}`);
+  const payload = await response.json() as { result?: [number, number]; error?: string };
+  if (payload.error || !Array.isArray(payload.result) || payload.result.length < 2) {
+    throw new Error('SHARED_RATE_LIMIT_INVALID_RESPONSE');
+  }
+  const count = Number(payload.result[0]);
+  const ttlMs = Number(payload.result[1]);
+  if (!Number.isFinite(count) || !Number.isFinite(ttlMs) || ttlMs < 0) {
+    throw new Error('SHARED_RATE_LIMIT_INVALID_RESPONSE');
+  }
+  return { count, resetSeconds: Math.max(1, Math.ceil(ttlMs / 1000)) };
+}
+
 function rateLimit(scope: string, limit: number, windowMs: number) {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    const now = Date.now();
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-    const key = `${scope}:${clientIp}`;
-    let bucket = rateLimitBuckets.get(key);
-    if (!bucket || bucket.resetAt <= now) {
-      bucket = { count: 0, resetAt: now + windowMs };
-      rateLimitBuckets.set(key, bucket);
+    let count: number;
+    let resetSeconds: number;
+
+    if (redisRestUrl && redisRestToken) {
+      try {
+        const shared = await consumeSharedRateLimit(
+          `qengine:rate-limit:${scope}:${encodeURIComponent(clientIp)}`,
+          limit,
+          windowMs
+        );
+        count = shared.count;
+        resetSeconds = shared.resetSeconds;
+      } catch {
+        // Fail closed: a configured shared limiter must never silently downgrade
+        // to per-process counters when the Redis service is unavailable.
+        res.status(503).json({ error: 'RATE_LIMIT_UNAVAILABLE', message: 'Layanan pembatasan permintaan sementara tidak tersedia.' });
+        return;
+      }
+    } else {
+      const now = Date.now();
+      const key = `${scope}:${clientIp}`;
+      let bucket = rateLimitBuckets.get(key);
+      if (!bucket || bucket.resetAt <= now) {
+        bucket = { count: 0, resetAt: now + windowMs };
+        rateLimitBuckets.set(key, bucket);
+      }
+      count = ++bucket.count;
+      resetSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      rateLimitChecks += 1;
+      if (rateLimitChecks % 256 === 0 || rateLimitBuckets.size > 5000) {
+        for (const [bucketKey, entry] of rateLimitBuckets) {
+          if (entry.resetAt <= now || rateLimitBuckets.size > 5000) rateLimitBuckets.delete(bucketKey);
+        }
+      }
     }
 
-    const resetSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
-    if (bucket.count >= limit) {
-      res.setHeader('RateLimit-Limit', String(limit));
-      res.setHeader('RateLimit-Remaining', '0');
-      res.setHeader('RateLimit-Reset', String(resetSeconds));
+    res.setHeader('RateLimit-Limit', String(limit));
+    res.setHeader('RateLimit-Remaining', String(Math.max(0, limit - count)));
+    res.setHeader('RateLimit-Reset', String(resetSeconds));
+    if (count > limit) {
       res.setHeader('Retry-After', String(resetSeconds));
       res.status(429).json({
         error: 'RATE_LIMITED',
@@ -155,21 +230,9 @@ function rateLimit(scope: string, limit: number, windowMs: number) {
       });
       return;
     }
-
-    bucket.count += 1;
-    res.setHeader('RateLimit-Limit', String(limit));
-    res.setHeader('RateLimit-Remaining', String(Math.max(0, limit - bucket.count)));
-    res.setHeader('RateLimit-Reset', String(resetSeconds));
-    rateLimitChecks += 1;
-    if (rateLimitChecks % 256 === 0 || rateLimitBuckets.size > 5000) {
-      for (const [bucketKey, entry] of rateLimitBuckets) {
-        if (entry.resetAt <= now || rateLimitBuckets.size > 5000) rateLimitBuckets.delete(bucketKey);
-      }
-    }
     next();
   };
 }
-
 function mapGeminiError(err: unknown): { status: number; message: string } {
   const msg = err instanceof Error ? err.message : String(err);
   if (msg === 'GEMINI_API_KEY_MISSING') {
