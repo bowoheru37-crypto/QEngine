@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { serializeWorldDocument, validateLevelDocument, validateMapDocument, validateSceneDocument, validateWorldDocument } from './worldDocuments';
+import { MAX_MAP_TOTAL_TILE_CELLS, serializeWorldDocument, validateLevelDocument, validateMapDocument, validateSceneDocument, validateWorldDocument } from './worldDocuments';
 
 describe('QEngine world document contracts', () => {
   const scene = () => ({
@@ -32,6 +32,19 @@ describe('QEngine world document contracts', () => {
     assert.equal(validateMapDocument(map).layers[0].tiles.length, 4);
     assert.throws(() => validateMapDocument({ ...map, width: 3000, height: 2000, layers: [] }), /MAP_DIMENSIONS_INVALID/);
     assert.throws(() => validateMapDocument({ ...map, layers: [{ ...map.layers[0], tiles: [0] }] }), /MAP_TILES_INVALID/);
+  });
+  it('bounds aggregate tile allocations across all map layers', () => {
+    const width = Math.floor(MAX_MAP_TOTAL_TILE_CELLS / 2) + 1;
+    const tiles = new Array<number>(width).fill(0);
+    const map = {
+      schemaVersion: 'qengine.map/v1', id: 'map_large', name: 'Large Map',
+      width, height: 1, tileSize: 16, assetIds: [],
+      layers: [
+        { id: 'ground', name: 'Ground', visible: true, opacity: 1, tiles },
+        { id: 'details', name: 'Details', visible: true, opacity: 1, tiles },
+      ],
+    };
+    assert.throws(() => validateMapDocument(map), /MAP_TOTAL_TILE_LIMIT/);
   });
   it('validates level entities, transforms and asset references', () => {
     const level = { schemaVersion: 'qengine.level/v1', id: 'level_1', name: 'Level 1', assetIds: ['asset_sprite'], entities: [{ id: 'player', type: 'character.player', x: 0, y: 10, rotation: 0, assetId: 'asset_sprite' }] };
