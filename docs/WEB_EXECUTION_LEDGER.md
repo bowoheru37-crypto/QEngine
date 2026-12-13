@@ -6,8 +6,8 @@
 **Current main:** `70129c3572738895812a901c0da77ff7310c8c0d`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
 **Only active web integration PR:** [#46](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
-**Last exact-head CI checkpoint with completed workflows:** `13d7610bc838d8f4b875764f5deb688e3135e67e`  
-**Latest completed application-code CI evidence:** `13d7610bc838d8f4b875764f5deb688e3135e67e`  
+**Latest application/test exact-head CI checkpoint:** `f179d365ba9855e237e0bf946067b0a2b6c655b1`  
+**Latest completed application/test CI evidence:** `f179d365ba9855e237e0bf946067b0a2b6c655b1`  
 **PR #37:** CLOSED without merge; historical branch retained for audit.
 
 ## 1. Non-negotiable branch policy
@@ -240,3 +240,37 @@ Issue #36 remains OPEN. General project asset library/upload, IndexedDB quota/co
 ## 15. Final ledger reconciliation — 2026-12-14
 
 The earlier exact-head application-code evidence remains SHA `13d7610bc838d8f4b875764f5deb688e3135e67e` with four successful workflows. Subsequent commits in this session changed documentation only. The current branch tip is the commit containing this ledger reconciliation; its SHA is the current PR #46 head. Do not reuse the earlier successful runs as exact-head proof. The current tip must have fresh Validate, Web E2E, Agent API Container and Secret Scanning conclusions before any release decision.
+
+
+## 16. World-reference performance and upload signature hardening — 2026-12-14
+
+**Verified application/test head:** `f179d365ba9855e237e0bf946067b0a2b6c655b1`  
+**Branch / PR:** `integration/asset-workspace-mainline` / PR #46  
+**Compare:** 28 commits ahead, 0 behind `main`; 16 changed paths.
+
+### Batch A — world-document lookup optimization
+- `src/lib/worldDocuments.ts`: scene nodes and level entities now validate asset references through a precomputed `Set`, replacing repeated `Array.includes` scans.
+- This changes lookup work from O(N × A) to O(N + A), where N is node/entity count and A is asset ID count, without changing the schema or missing-reference behavior.
+- `src/lib/worldDocuments.test.ts`: high-cardinality regression fixture validates 10,000 asset IDs, 5,000 scene nodes and 5,000 level entities.
+
+### Batch B — attachment content-signature validation
+- `src/lib/gameAssets.ts`: `parseBundledGameAssetBytes` now rejects files whose leading signature/container metadata does not match the declared supported extension for PNG, WebP, SVG root structure, atlas JSON/text, GLB v2, glTF 2.0, FBX, OGG, WebM, MP3, AAC, MIDI and WAV.
+- `server/assetPipeline.test.ts`: added 14 malformed/mismatched fixtures and positive signature fixtures for representative supported formats. The existing test is included in `test:planning-adapter`.
+- This is a content-signature/type consistency guard, not complete media decoding, CRC/integrity verification, parser-grade SVG sanitization, glTF dependency resolution or a model renderer. SVG active-content and external-resource sanitization remain OPEN.
+
+### Exact-head CI — all four workflows passed on the same SHA
+| Workflow | Run | Result |
+|---|---:|---|
+| Validate QEngine Web | `49177888265` | PASS — production build/typecheck, lint, planning adapter (including attachment signature tests), world-document tests, asset-manifest tests, PORT and Docker smoke |
+| QEngine Web E2E | `49177888302` | PASS — Chromium desktop/mobile, legacy PWA, root game/offline journeys, shared Redis rate limit, Godot Web headless validation, three Lighthouse audits and enforced thresholds |
+| QEngine Agent API Container | `49177888263` | PASS — production container build and secured API smoke |
+| Secret scanning | `49177888294` | PASS — repository and commit-history scan |
+
+Lighthouse report artifact: `qengine-lighthouse-report`, artifact ID `16702781923`, associated with E2E run `49177888302`, retained until 2026-12-27. The successful workflow confirms enforced thresholds; do not infer real-user field metrics or physical-device certification from lab CI.
+
+### Scope and release disposition
+- The world-document and attachment-ingestion hardening slices are TESTED on the exact SHA above.
+- They do not implement the missing persistent project asset library, IndexedDB storage, secure ZIP bundle importer/exporter, ZIP cancellation/atomic rollback, parser-grade SVG sanitizer, real imported-model preview, dependency resolver or complete asset workspace user journeys.
+- Issue #36 remains OPEN. W2-B, W3–W7 and production readiness remain incomplete.
+- No merge to `main`; PR #46 remains the sole active Web integration PR.
+- This entry is the latest full CI evidence for the application/test batch. Any later documentation commit creates a new PR head and requires fresh exact-head CI before release.
