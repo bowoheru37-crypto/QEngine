@@ -51,6 +51,9 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
       const saved = localStorage.getItem('qengine-prompt-studio-v2');
       if (saved) {
         const restored = { ...DEFAULT_FORM, ...JSON.parse(saved) };
+        restored.capabilities = Array.isArray(restored.capabilities)
+          ? restored.capabilities.filter((id: string) => PROMPT_CAPABILITIES.some((capability) => capability.id === id))
+          : DEFAULT_FORM.capabilities;
         if (restored.appType === 'Game 2D / 3D') restored.appType = DEFAULT_FORM.appType;
         if (restored.goal === 'Game 2D/3D berbasis browser yang cepat, responsif, dan dapat dimainkan dengan kontrol sentuh maupun keyboard/mouse.') {
           restored.goal = DEFAULT_FORM.goal;
