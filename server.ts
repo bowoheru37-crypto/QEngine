@@ -889,13 +889,13 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
 
     const sendEvent = (event: string, data: unknown) => {
       if (!requestAbort.signal.aborted && !res.writableEnded && !res.destroyed) {
-        res.write(`event: ${event}\\ndata: ${JSON.stringify(data)}\\n\\n`);
+        res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\\n\\n`);
       }
     };
 
     heartbeat = setInterval(() => {
       if (!requestAbort.signal.aborted && !res.writableEnded && !res.destroyed) {
-        res.write(': ping\\n\\n');
+        res.write(': ping\n\n');
       }
     }, 3000);
 
@@ -916,7 +916,7 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
     if (!requestAbort.signal.aborted && !res.destroyed && !res.writableEnded) {
       const mapped = mapGeminiError(err);
       if (res.headersSent) {
-        res.write(`event: error\\ndata: ${JSON.stringify({ status: mapped.status, error: mapped.message })}\\n\\n`);
+        res.write(`event: error\ndata: ${JSON.stringify({ status: mapped.status, error: mapped.message })}\\n\\n`);
       } else {
         res.status(mapped.status).json({ error: mapped.message });
       }
