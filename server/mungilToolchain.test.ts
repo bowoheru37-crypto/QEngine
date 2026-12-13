@@ -11,7 +11,7 @@ test('compiles arithmetic with precedence and runs verified bytecode', () => {
 
 test('emits a valid WebAssembly MVP module with exported run function', async () => {
   const result = compileMungil('return (8 - 2) / 3;');
-  const module = await WebAssembly.compile(result.wasm);
+  const module = await WebAssembly.compile(new Uint8Array(result.wasm).buffer as ArrayBuffer);
   const instance = await WebAssembly.instantiate(module);
   assert.equal((instance.exports.run as () => number)(), 2);
 });
