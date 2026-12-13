@@ -42,6 +42,26 @@ describe('QEngine asset import validation', () => {
     assert.equal(result.asset.preview.available, false);
   });
 
+  it('accepts a safe SVG and rejects an invalid GLB header', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h10v10z"/></svg>';
+    const safe = await validateImportedAsset(file('icon.svg', [...new TextEncoder().encode(svg)]));
+    assert.equal(safe.ok, true);
+    if (safe.ok) assert.equal(safe.asset.preview.mode, 'image');
+
+    const invalidGlb = await validateImportedAsset(file('broken.glb', [...new TextEncoder().encode('glTF')]));
+    assert.equal(invalidGlb.ok, false);
+    if (!invalidGlb.ok) assert.equal(invalidGlb.code, 'GLB_HEADER_INVALID');
+  });
+
+  it('recognizes FBX binary signature without claiming preview support', async () => {
+    const header = 'Kaydara FBX Binary  \\0\\x1a\\0';
+    const result = await validateImportedAsset(file('model.fbx', [...new TextEncoder().encode(header)]));
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.asset.format, 'fbx');
+    assert.equal(result.asset.preview.available, false);
+  });
+
   it('blocks remote GLTF resources', async () => {
     const gltf = JSON.stringify({ asset: { version: '2.0' }, scenes: [], nodes: [], buffers: [{ uri: 'https://evil.example/buffer.bin' }] });
     const result = await validateImportedAsset(file('model.gltf', [...new TextEncoder().encode(gltf)]));
