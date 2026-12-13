@@ -9,6 +9,7 @@ on:
       - "public/**"
       - "server.ts"
       - "server/**"
+      - "docs/MUNGIL_LANGUAGE_WASM_TOOLCHAIN.md"
       - "bun.lock"
       - "playwright.root.config.cjs"
       - "tests/**"
