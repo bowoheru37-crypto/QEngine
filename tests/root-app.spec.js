@@ -289,5 +289,7 @@ test("Prompt Studio hands the complete browser-game engineering brief to the gen
   expect(generationPayload.prompt).toContain("native Android/desktop");
   expect(generationPayload.prompt.length).toBeGreaterThan(2000);
   expect(generationPayload.prompt.length).toBeLessThanOrEqual(12000);
+  expect(generationPayload.targetPlatform).toContain("Browser");
+  expect(generationPayload.includeGodot).toBe(false);
   await expect(page.getByText("QEngine Deterministic 3D Fixture")).toBeVisible();
 });
