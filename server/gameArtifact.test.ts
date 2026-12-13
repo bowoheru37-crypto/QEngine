@@ -60,6 +60,11 @@ test('rejects relative asset dependencies but permits embedded data URLs and in-
   assert.equal(sanitizeHtmlGame(embedded), embedded);
 });
 
+test('permits local SVG fragment references without allowing external CSS assets', () => {
+  const svg = validGame.replace('</style>', 'body{filter:url(#local-filter)}</style>');
+  assert.equal(sanitizeHtmlGame(svg), svg);
+});
+
 test('rejects active network APIs that make a standalone game depend on remote services', () => {
   const networked = validGame.replace('</script>', 'fetch("https://example.com/score");</script>');
   assert.throws(() => sanitizeHtmlGame(networked), /GENERATED_HTML_EXTERNAL_DEPENDENCY/);
