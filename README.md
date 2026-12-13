@@ -76,7 +76,7 @@ The workflow also checks a generated Godot fixture with the Godot 4.8 stable hea
 
 ## Workflow history retention
 
-- `.github/workflows/workflow-run-consolidation.yml` inventories only active workflows and archives a report of completed runs, retaining the newest 500 per workflow.
+- `.github/workflows/workflow-run-consolidation.yml` inventories active and disabled workflows and archives a report of completed runs, retaining the newest 500 per workflow.
 - Push, scheduled and `workflow_run` triggers are report-only. The cleanup job is skipped for every automatic trigger.
 - Historical runs can be deleted only through an explicit manual dispatch with `dry_run=false`; the inventory report is archived before deletion. Review the report first because deleting a workflow run also removes its associated logs/artifacts.
 
