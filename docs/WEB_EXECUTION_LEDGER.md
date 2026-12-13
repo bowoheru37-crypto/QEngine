@@ -22,7 +22,7 @@
 
 ## 2. Verified branch and CI state
 
-At the last completed application-code CI checkpoint, PR #46 was open, non-draft and mergeable, with 18 commits ahead / 0 behind `main`, 14 changed paths and SHA `13d7610bc838d8f4b875764f5deb688e3135e67e`. The later documentation-only synchronization is at `d148f9d9f83bdaf09968ee627d50d195a25c85c5`; its four required workflows are currently running. Revalidate the final head before release.
+At the last completed application-code CI checkpoint, PR #46 was open, non-draft and mergeable, with 18 commits ahead / 0 behind `main`, 14 changed paths and SHA `13d7610bc838d8f4b875764f5deb688e3135e67e`. The later documentation-only synchronization has advanced the branch beyond that application-code checkpoint. Workflow results from an earlier documentation-only tip do not establish exact-head status for the current branch tip; inspect PR #46 / Actions for the current SHA before release.
 
 All four workflows and all five check-runs completed successfully on SHA `17a309636e43c596abd01a59b42eede6e8142a70`:
 | Check | Workflow run | Result |
@@ -235,3 +235,8 @@ Issue #36 remains OPEN. General project asset library/upload, IndexedDB quota/co
 - The prior application-code exact-head evidence remains the four successful workflows on `13d7610bc838d8f4b875764f5deb688e3135e67e`.
 - Fresh workflow runs on the documentation head are running: Validate `49177257090`, Web E2E `49177257051`, Secret scanning `49177257031`, API container `49177257055`. Do not call them passed until terminal success is observed.
 - PR #46 remains open and mergeable at the latest refresh. Do not merge; issue #36 and W0–W7 release acceptance remain open.
+
+
+## 15. Final ledger reconciliation — 2026-12-14
+
+The earlier exact-head application-code evidence remains SHA `13d7610bc838d8f4b875764f5deb688e3135e67e` with four successful workflows. Subsequent commits in this session changed documentation only. The current branch tip is the commit containing this ledger reconciliation; its SHA is the current PR #46 head. Do not reuse the earlier successful runs as exact-head proof. The current tip must have fresh Validate, Web E2E, Agent API Container and Secret Scanning conclusions before any release decision.
