@@ -1,7 +1,7 @@
 # QEngine Web Consolidation Roadmap
 
-**Status:** P0–P5 repository implementation and automated acceptance are merged to main through PR #17 (merge commit `d2668347459678c0f99c8464ddb7d959d1ed338e`). The current follow-up adds a source-grounded capability registry and deterministic Prompt Studio orchestration; it is not yet merged. Hosting/deployment and owner-managed production provider configuration remain outside the current work scope. Native Android/desktop builds remain deferred.
-**Active branch:** `feat/prompt-studio-capability-orchestrator` (Prompt Studio follow-up; validation pending)
+**Status:** P0–P5 repository implementation and automated acceptance are merged to main through PR #17 (merge commit `d2668347459678c0f99c8464ddb7d959d1ed338e`). PR #19 adds a source-grounded capability registry and deterministic Prompt Studio orchestration and is merged to `main` as `3d836c52ca16362c36697db7ad04ef62865c43c8`. Hosting/deployment and owner-managed production provider configuration remain outside the current work scope. Native Android/desktop builds remain deferred.
+**Active branch:** no open follow-up branch; Prompt Studio capability orchestration is integrated.
 **Primary application:** root Vite/React application, with `src/` as the maintained web application source; `apps/qengine-prompt-studio/` remains a legacy static PWA pending explicit parity and retirement gates.
 
 ## Product and architecture decisions
@@ -85,7 +85,7 @@
 - The React Prompt Studio lets the user select which existing capability modules belong in the generated engineering brief. Each selected module carries evidence paths, status, and activation/boundary notes.
 - The workflow remains honest about boundaries: a repository URL is not an automatic repository scan; capability source code does not prove secrets, configuration, permissions, deployment, or runtime availability; provider secrets remain server-side.
 - A Playwright regression test verifies selected capability evidence is included in the brief handed to the existing game-generation API.
-- This follow-up is not merged until its CI checks and review pass.
+- PR #19 passed all required CI checks on its exact head (Validate QEngine Web, QEngine Web E2E, Secret Scanning) and was squash-merged into `main` as `3d836c52ca16362c36697db7ad04ef62865c43c8`. The new Playwright handoff test passes alongside the existing legacy/root suites.
 
 ### P0–P4 — implementation and automated validation complete
 
