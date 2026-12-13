@@ -138,7 +138,7 @@ function validateCandidate(candidate: UniversalGameDNA): void {
 }
 function selected(path: string, paths?: string[]): boolean {
   if (!paths?.length) return true;
-  const normalize = (value: string) => value.replace(/\[(\d+)\]/g, '.$1');
+  const normalize = (value: string) => value.replaceAll('[', '.');
   const normalizedPath = normalize(path);
   return paths.some((item) => {
     const normalizedItem = normalize(item);
