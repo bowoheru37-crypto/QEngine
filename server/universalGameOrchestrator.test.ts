@@ -113,3 +113,17 @@ test('returns a reviewable plan for unspecified creative details without inventi
   assert.ok(plan.generationPrompt);
   assert.ok(plan.diagnostics.some((item) => item.code === 'gameplay.loop.incomplete'));
 });
+
+
+test('compares structured hard locks independent of JSON object key order', () => {
+  const dna = readyFixture();
+  dna.identity.locks = [{
+    id: 'axis-lock',
+    path: 'experience.axes[0]',
+    value: { max: 1, min: -1, value: 0.7, id: 'exploration' },
+    strength: 'hard',
+  }];
+  const plan = orchestrateUniversalGame(dna);
+  assert.notEqual(plan.status, 'blocked');
+  assert.ok(!plan.diagnostics.some((item) => item.code === 'concept-lock.mismatch'));
+});
