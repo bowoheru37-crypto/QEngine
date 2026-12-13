@@ -30,7 +30,7 @@ describe('QEngine world document contracts', () => {
   it('validates bounded tile maps and exact layer dimensions', () => {
     const map = { schemaVersion: 'qengine.map/v1', id: 'map_main', name: 'Map', width: 2, height: 2, tileSize: 16, assetIds: [], layers: [{ id: 'ground', name: 'Ground', visible: true, opacity: 1, tiles: [0, 1, -1, 2] }] };
     assert.equal(validateMapDocument(map).layers[0].tiles.length, 4);
-    assert.throws(() => validateMapDocument({ ...map, width: 100000, layers: [] }), /MAP_DIMENSIONS_INVALID/);
+    assert.throws(() => validateMapDocument({ ...map, width: 3000, height: 2000, layers: [] }), /MAP_DIMENSIONS_INVALID/);
     assert.throws(() => validateMapDocument({ ...map, layers: [{ ...map.layers[0], tiles: [0] }] }), /MAP_TILES_INVALID/);
   });
   it('validates level entities, transforms and asset references', () => {
