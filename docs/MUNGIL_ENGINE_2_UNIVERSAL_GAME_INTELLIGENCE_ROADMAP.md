@@ -21,9 +21,9 @@ QEngine remains the product and execution owner. Mungil capabilities are integra
 | Phase | Current status | Evidence / remaining gate |
 |---|---|---|
 | P0 — Baseline and rights | **Partial** | Root web/API architecture, existing heuristic analyzer, adapter boundaries and CI commands audited. Upstream MungilEngine root license/permission remains unverified; no upstream code/assets imported. |
-| P1 — Canonical Game DNA | **Foundation implemented** | `server/universalGameDNA.ts`, structural/graph/provenance validation, and a tested migration bridge from the existing QEngine `ConceptAnalysis` v1.0 contract. Wider consumer integration and additional compatibility fixtures remain. |
-| P2 — Semantic understanding | Not started | Analyzer/provider-neutral embedding contract and provider adapter tests remain. Existing lexicon analyzer stays labeled heuristic. |
-| P3 — Latent variation | Not started | Seeded interpolation, controlled perturbation, fidelity and diversity evaluation remain. |
+| P1 — Canonical Game DNA | **Foundation implemented** | `server/universalGameDNA.ts` provides versioned identity/lock, compositional feature, world/camera/art/audio, character, gameplay, AI, interface, runtime and provenance contracts with structural/graph validation. A tested migration bridge maps explicit legacy signals; consumer integration and broader compatibility examples remain. |
+| P2 — Semantic understanding | **Foundation implemented; provider-dependent** | `server/semanticUnderstanding.ts` provides a deterministic heuristic default, injected analyzer/embedding contracts, bounds, cancellation, checksum/dimension validation, explicit provenance and safe optional fallback. Mock provider tests exist; a production embedding provider adapter, source-span confidence model and real provider smoke test remain. |
+| P3 — Latent variation | **Feature-space foundation implemented** | `server/latentVariation.ts` adds deterministic compositional interpolation, seeded bounded numeric perturbation, hard Concept Lock preservation and quantitative feature-distance diagnostics. Learned embedding-space interpolation, richer candidate lineage/search and empirical human/gameplay fidelity evaluation remain. |
 | P4 — Design intelligence | Not started | Genre/mood/camera/art/audio-visual composition and fixtures remain. |
 | P5 — Character and physics | Contract foundation only | DNA types exist; executable state validation, animation/runtime adapters and physics evidence remain. |
 | P6 — Gameplay and world intelligence | Contract foundation only | Mechanics/AI/world fields exist; executable graph evaluation and playable-loop evidence remain. |
@@ -125,9 +125,13 @@ Define versioned schemas for identity/concept lock, genre composition, mood/expe
 
 Create a provider-neutral analyzer contract. Offline analysis must be deterministic and explicitly identified as heuristic. Optional learned embedding adapters must declare provider/model/version, dimensions, preprocessing, failure behavior and cost/security boundaries. Preserve prompt meaning, source provenance, uncertainty and conflicting constraints.
 
+**Implemented foundation:** `server/semanticUnderstanding.ts` exposes `ConceptAnalyzerAdapter` and `EmbeddingProviderAdapter`, a deterministic offline analyzer, explicit heuristic/learned/manual/hybrid provenance, prompt bounds, cancellation, source checksums, embedding dimension/provider validation, optional-vs-required failure policy and DNA provenance binding. Tests use deterministic fixtures only. No production embedding provider is configured or claimed.
+
 ### P3 — Latent variation
 
 Support interpolation, semantic direction, controlled perturbation, bounded extrapolation and optional evolutionary search. Use deterministic seeds and candidate lineage. Evaluate semantic fidelity, structural similarity, mechanical similarity and visual similarity separately. Hard Concept Lock constraints must never be silently relaxed.
+
+**Implemented foundation:** `server/latentVariation.ts` interpolates compositional genre/mood weights, feature axes and selected numeric experience/camera properties between compatible DNA documents; applies seeded, bounded perturbations to declared feature spaces; rejects incompatible identity/source contracts; preserves hard Concept Locks; and reports feature-space diversity/fidelity proxies plus DNA/lock diagnostics. These numeric diagnostics are not human semantic-quality scores. Embedding-space interpolation, candidate lineage/evolutionary search and empirical gameplay/human evaluation remain open.
 
 ### P4 — Design intelligence
 
