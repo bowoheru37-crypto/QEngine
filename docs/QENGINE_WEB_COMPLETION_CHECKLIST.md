@@ -183,3 +183,15 @@ Never infer completion from code presence, a historical green workflow, a branch
 3. Establish current exact-main validation baseline and identify only failures or gaps not already accepted.
 4. Implement the highest-priority, dependency-unblocked web gap; do not resume deferred Mungil/native work.
 5. Update this checklist, roadmap and development log with exact evidence before starting the next batch.
+
+
+## 8. Latest verified checkpoint — 2026-12-14
+
+- Current `main`: `4631ca71bffdbfcd383db572dc72e0e634355f82`.
+- PR #43 post-merge validation: Validate QEngine Web run `49161109001` and Secret scanning run `49161109003` completed successfully; root production build/PWA and Prompt Studio static checks passed. This does not imply production readiness.
+- PR #37: OPEN + DRAFT; head `0f0294262f9e53d4ac19a4d4c8491afcf1018851`; 86 commits ahead / 5 behind; merge base `2e911f7402cf060fef4313582c91eee4264b97ec`; 24 changed paths; GitHub reports `mergeable=false`.
+- Integration safety decision: do not merge wholesale, force-push or replace current `src/App.tsx` / `StudioDrawer.tsx` with older branch versions. Current main has newer tabs, auth lifecycle, generator attachment and Asset Studio behavior. Transplant asset-only files onto a fresh main-based branch and adapt wiring deliberately.
+- Issue #36 remains OPEN. Current integration implementation is partial; 3D loaders/rendering, glTF dependency packaging, actual decode fixtures, archive cancellation/rollback and adversarial ZIP/SVG tests, broad Playwright coverage and exact-head CI are still outstanding.
+- Security review flags: regex-based SVG sanitization needs parser/adversarial coverage; JSZip private `_data.uncompressedSize` preflight is version-sensitive; ZIP-bomb resistance must not be claimed without adversarial tests; test IndexedDB multi-tab limits and object URL lifecycle.
+- The branch comparison contains 24 changed paths; use the current compare result rather than older counts in earlier snapshots. Keep exact-head CI tied to the tested SHA.
+- No production deployment, live-provider smoke, physical-device verification or W0–W7 sign-off occurred in this checkpoint.
