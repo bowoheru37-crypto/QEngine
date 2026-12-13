@@ -256,3 +256,49 @@ test('sanitizeIncomingAssets, buildGeminiAssetPromptContext, and injectBundledAs
   const stripped = stripBundledAssetsFromHtml(verified);
   assert.doesNotMatch(stripped, /QENGINE_BUNDLED_ASSETS_START/);
 });
+
+test('parseBundledGameAssetBytes rejects extension/content mismatches and accepts matching signatures', () => {
+  const invalidGlb = makeMinimalGlb();
+  new DataView(invalidGlb.buffer, invalidGlb.byteOffset, invalidGlb.byteLength).setUint32(4, 1, true);
+
+  const invalidCases: Array<[string, Uint8Array]> = [
+    ['spoof.png', new TextEncoder().encode('not a PNG image')],
+    ['spoof.webp', new TextEncoder().encode('RIFF0000NOPE')],
+    ['spoof.svg', new TextEncoder().encode('<html><body>not svg</body></html>')],
+    ['spoof.json', new TextEncoder().encode('{')],
+    ['spoof.atlas', new TextEncoder().encode('\u0000\u0000')],
+    ['spoof.glb', invalidGlb],
+    ['spoof.gltf', new TextEncoder().encode(JSON.stringify({ asset: { version: '1.0' } }))],
+    ['spoof.fbx', new TextEncoder().encode('not an FBX document')],
+    ['spoof.ogg', new TextEncoder().encode('NOgg')],
+    ['spoof.webm', new Uint8Array([0, 0, 0, 0])],
+    ['spoof.mp3', new Uint8Array([0, 0, 0, 0])],
+    ['spoof.aac', new Uint8Array([0, 0, 0, 0])],
+    ['spoof.mid', new TextEncoder().encode('MThd')],
+    ['spoof.wav', new Uint8Array(44)],
+  ];
+
+  for (const [name, bytes] of invalidCases) {
+    assert.throws(
+      () => parseBundledGameAssetBytes(name, bytes),
+      /ASSET_SIGNATURE_MISMATCH/,
+      name,
+    );
+  }
+
+  const validSvg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1z"/></svg>');
+  const validAsciiFbx = new TextEncoder().encode('; FBX 7.4.0 project file\nObjects: {}');
+  const validAtlasJson = new TextEncoder().encode(JSON.stringify({ frames: {} }));
+  const validAtlasText = new TextEncoder().encode('hero.png\nsize: 16,16\nidle_0\n  xy: 0, 0\n  size: 16, 16');
+
+  assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.png', makeMinimalPng()));
+  assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.webp', makeMinimalWebpVp8x()));
+  assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.svg', validSvg));
+  assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.json', validAtlasJson));
+  assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.atlas', validAtlasText));
+  assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.glb', makeMinimalGlb()));
+  assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.fbx', validAsciiFbx));
+  assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.mid', buildSampleMidiBuffer()));
+  assert.doesNotThrow(() => parseBundledGameAssetBytes('valid.wav', makeMinimalWav()));
+});
+
