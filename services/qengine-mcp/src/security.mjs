@@ -45,18 +45,22 @@ export function readRequiredConfig(env = process.env) {
   if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
     throw new Error('QENGINE_API_BASE_URL must use HTTPS except for local development.');
   }
-  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
-    throw new Error('QENGINE_API_BASE_URL must not contain credentials, query parameters, or fragments.');
+  if (parsed.pathname !== '/' || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error('QENGINE_API_BASE_URL must be an origin without credentials, paths, query parameters, or fragments.');
   }
   if (upstreamToken.length < 32) throw new Error('QENGINE_AGENT_API_KEY must contain at least 32 characters.');
   if (mcpToken.length < 32) throw new Error('QENGINE_MCP_API_KEY must contain at least 32 characters.');
   if (!allowedHost) throw new Error('MCP_ALLOWED_HOST or RENDER_EXTERNAL_HOSTNAME is required.');
 
-  return {
-    apiBaseUrl,
-    upstreamToken,
-    mcpToken,
-    allowedHost,
-    port: Number(env.PORT || 10000),
-  };
+  const hostUrl = new URL(`http://${allowedHost}`);
+  if (hostUrl.pathname !== '/' || hostUrl.username || hostUrl.password || hostUrl.search || hostUrl.hash) {
+    throw new Error('MCP_ALLOWED_HOST must contain only the assigned hostname and optional port.');
+  }
+
+  const port = Number(env.PORT || 10000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('PORT must be an integer between 1 and 65535.');
+  }
+
+  return { apiBaseUrl, upstreamToken, mcpToken, allowedHost, port };
 }
