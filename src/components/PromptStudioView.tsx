@@ -24,20 +24,20 @@ const QUALITY_OPTIONS = [
 ];
 
 const DEFAULT_FORM = {
-  project: 'Aurora Mobile',
-  goal: 'Game web & mobile yang cepat, responsif, dan siap dimainkan di layar sentuh maupun desktop.',
-  stack: 'Godot Engine 4.8 (GDScript) + Web HTML5',
+  project: 'QEngine Browser Game',
+  goal: 'Game 2D/3D berbasis browser yang cepat, responsif, dan dapat dimainkan dengan kontrol sentuh maupun keyboard/mouse.',
+  stack: 'Web (HTML5 Canvas / WebGL + TypeScript)',
   appType: 'Game 2D / 3D',
   audience: 'Pemain kasual & mobile gamer',
   features:
     'Menu utama dan kontrol sentuh responsif\nLoop gameplay 60fps dengan partikel dan audio\nSistem skor dan penyimpanan rekor lokal\nMode pause dan restart instan',
   design: 'Kontras tinggi, HUD ringkas, animasi cepat <= 200ms, dukungan light/dark.',
-  minOs: 'Android 10 / iOS 15+',
-  tier: 'Low-end hingga flagship',
+  minOs: 'Browser modern dengan dukungan Canvas/WebGL; Android Chrome dan desktop Chromium/Firefox/Safari sesuai kebutuhan.',
+  tier: 'Low-end Android hingga desktop; tetapkan anggaran CPU, GPU, memori, dan ukuran aset.',
   constraints: '',
   repositoryUrl: '',
-  repoContext: '',
-  detail: 'Lengkap dan implementable: arsitektur, struktur folder, kode inti, pengujian, dan deployment.',
+  repoContext: 'Audit repository berdasarkan bukti. Aplikasi utama berada di src/ (React/Vite) dengan API Express di server.ts. Gunakan ulang modul, skema, tes, dan workflow yang sudah ada. Godot Web hanya jalur opsional bila kebutuhan membenarkannya; native Android/desktop ditunda.',
+  detail: 'Lengkap dan implementable: arsitektur browser-first, struktur folder, kode inti, acceptance criteria, pengujian otomatis/manual, optimasi, aksesibilitas, keamanan, deployment, rollback, dan handoff.',
   devices: ['Android smartphone', 'Progressive Web App'],
   quality: ['Performance & battery', 'Security & privacy', 'Accessibility', 'Testing & CI/CD'],
 };
@@ -85,33 +85,64 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
       .map((s: string) => s.trim())
       .filter(Boolean);
 
-    return `# ${form.project || 'Mobile Game Project'} — Engineering Prompt
+    return `# ${form.project || 'QEngine Browser Game'} — Browser Game Engineering Brief
 
-## 0. Repository & Engine Context
-- Repository: ${form.repositoryUrl || 'Gunakan workspace aktif (engine/godot/ & web studio).'}
-- Konteks: ${form.repoContext || 'Inspeksi modul Godot (core/input, core/math, drivers/gles3, editor/export) sebelum implementasi.'}
+## 0. Execution Contract
+- Bangun pengalaman game browser-first; jangan memulai pekerjaan native Android/desktop.
+- Inspeksi repository dan bukti aktual sebelum mengubah kode. Jangan mengarang file, API, dependensi, fitur, atau hasil pengujian.
+- Utamakan reuse dan integrasi dengan arsitektur yang ada; hindari implementasi paralel dan dependensi baru tanpa alasan.
+- Pisahkan fakta, asumsi, risiko, keputusan, dan hal yang belum diverifikasi.
 
-## 1. Ringkasan Produk
-- Nama: ${form.project}
-- Tujuan: ${form.goal}
+## 1. Repository & Architecture Context
+- Repository: ${form.repositoryUrl || 'Gunakan workspace aktif; identifikasi remote dan branch sebelum bekerja.'}
+- Konteks: ${form.repoContext || 'Lakukan inventory root, src/, server/API, package manager/lockfile, CI, tests, deployment, serta dokumentasi sebelum implementasi.'}
+- Jika akses repository tidak tersedia, minta artefak minimum yang diperlukan; jangan mengklaim telah melakukan inspeksi.
+- Lindungi perubahan pengguna, kontrak publik, data tersimpan, dan kompatibilitas mundur.
+
+## 2. Product Brief
+- Nama proyek: ${form.project || 'Belum ditentukan'}
+- Tujuan: ${form.goal || 'Belum ditentukan'}
 - Jenis: ${form.appType}
-- Pengguna: ${form.audience || 'Umum'}
-- Teknologi: ${form.stack}
-- Platform Target:
+- Audiens: ${form.audience || 'Umum'}
+- Teknologi utama: ${form.stack}
+- Target perangkat/browser:
 ${bullets(form.devices)}
+- OS/browser minimum: ${form.minOs}
+- Kelas perangkat: ${form.tier}
 
-## 2. Fitur Wajib
+## 3. Gameplay & Functional Requirements
 ${bullets(features)}
+- Arah visual dan interaksi: ${form.design}
+- Batasan: ${form.constraints || 'Tidak ada batasan tambahan yang dinyatakan.'}
 
-## 3. Desain, Perangkat & Kualitas
-- Arah visual: ${form.design}
-- OS Minimum: ${form.minOs} · Kelas Perangkat: ${form.tier}
-- Prioritas kualitas:
+## 4. Quality Attributes
 ${bullets(form.quality)}
-- Batasan tambahan: ${form.constraints || 'Tidak ada.'}
+- Performance: tetapkan target frame time, ukuran bundle/aset, penggunaan memori, dan strategi fallback berdasarkan perangkat target.
+- Reliability: tangani offline, kegagalan storage, kehilangan fokus, resize/orientasi, dan pemulihan sesi.
+- Accessibility: keyboard, fokus terlihat, semantik, kontras, reduced motion, serta target sentuh yang memadai.
+- Security/privacy: validasi input, batasi trust boundary, lindungi API dan rahasia, serta jangan simpan kredensial di browser.
 
-## 4. Deliverables
-${form.detail}`;
+## 5. Engineering Workflow
+1. Orientasi: branch/status, instruksi repository, README, perubahan terbaru.
+2. Discovery: entry points, modul, dependensi, alur data, API, persistence, workflow, tests, dan deployment.
+3. Capability map: fitur aktif/parsial/nonaktif/deprecated beserta bukti dan cara verifikasi.
+4. Architecture & compatibility: dependency graph, kontrak, browser support, risiko migrasi.
+5. Plan: acceptance criteria terukur, urutan dependensi, perubahan kecil dan reversible.
+6. Implement: gunakan modul yang ada, validasi input/output, error handling, observability, dan fallback.
+7. Verify: typecheck, lint, unit/integration/E2E, browser responsive, accessibility, security, build, serta performance.
+8. Review: diff, regresi, lisensi, rahasia, data migration, offline, dan deployment/rollback.
+9. Handoff: catat file, keputusan, perintah tes, hasil aktual, risiko, dan langkah berikutnya.
+
+## 6. Deliverables & Acceptance Criteria
+${form.detail}
+- Game dapat dimulai, dimainkan, dijeda, diulang, dan diakhiri tanpa error runtime.
+- Kontrol sentuh dan keyboard/mouse berfungsi sesuai target.
+- Layout tetap usable pada viewport 320 CSS px dan orientasi yang didukung.
+- Hasil build dan pengujian yang relevan lulus pada commit yang sama; kegagalan dan tes yang belum dijalankan dilaporkan apa adanya.
+- Godot Web hanya dibuat bila dipilih dan dibenarkan oleh kebutuhan; paket native Android/desktop bukan deliverable fase ini.
+
+## 7. Final Report
+Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptance criteria, perintah dan hasil tes, risiko tersisa, deployment status, serta next steps. Jangan menyatakan selesai bila gate penting belum terpenuhi.`;
   }, [form]);
 
   const wordCount = generatedPrompt.trim().split(/\s+/).length;
@@ -177,7 +208,7 @@ ${form.detail}`;
               onChange={(e) => setForm({ ...form, stack: e.target.value })}
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
             >
-              <option>Godot Engine 4.8 (GDScript) + Web HTML5</option>
+              <option>Web (HTML5 Canvas / WebGL + TypeScript)</option>
               <option>Web PWA (HTML5 Canvas / WebGL + TypeScript)</option>
               <option>Flutter (Dart)</option>
               <option>React Native (TypeScript)</option>
@@ -301,7 +332,7 @@ ${form.detail}`;
 
         <button
           type="button"
-          onClick={() => onSendToGenerator(`${form.project}: ${form.goal}\nFitur: ${form.features}`)}
+          onClick={() => onSendToGenerator(generatedPrompt)}
           className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#a4f36c] text-[#09121e] px-4 py-2.5 text-sm font-bold hover:opacity-90 transition-opacity"
         >
           <Play className="w-4 h-4" />
