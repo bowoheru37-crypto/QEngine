@@ -120,7 +120,7 @@ export function orchestrateUniversalGame(
   const lockDiagnostics: OrchestrationDiagnostic[] = [];
   for (const lock of dna.identity.locks.filter((entry) => entry.strength === 'hard')) {
     const actual = readPath(dna, lock.path);
-    if (actual === undefined || JSON.stringify(actual) !== JSON.stringify(lock.value)) {
+    if (actual === undefined || JSON.stringify(canonicalize(actual)) !== JSON.stringify(canonicalize(lock.value))) {
       lockDiagnostics.push(asDiagnostic('error', 'concept-lock.mismatch', 'identity.locks.' + lock.id, 'Hard Concept Lock does not match the current DNA value at ' + lock.path + '.'));
     }
   }
