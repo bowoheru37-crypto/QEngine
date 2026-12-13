@@ -489,3 +489,94 @@ Apply these standards pragmatically:
 - Open PR inventory after merge: none.
 - Deployment: not triggered or claimed. Existing hosting and production-secret blockers remain unchanged.
 - Next: verify all post-merge checks; then continue runtime/gameplay semantic validation and coordinated generation cancellation/deadlines. Do not start native Android/desktop work or destructive cleanup.
+
+
+### 2026-12-13 — MungilEngine headless integration boundary
+
+- Scope: establish the requested UI-preservation rule and safe integration boundary; web/PWA only.
+- User requirement: retain QEngine's existing visual presentation. Do not add Mungil tabs, navigation, panels, dashboards, toolbars, inspectors, settings or other permanent UI. Surface contextual UI only when a task cannot proceed safely without it.
+- Repositories inspected: `bowoheru37-crypto/QEngine` and `bowoheru37-crypto/MungilEngine`.
+- Findings: QEngine is the React/TypeScript/Vite + Express application with existing prompt, progress, preview/workspace, refinement and export flows. MungilEngine is a separate multi-platform project with its own React/TypeScript/Vite Studio, Android/Kotlin host, portable C99 and WebAssembly boundaries. It has overlapping prompt/planning/runtime/asset domain owners; wholesale merging would risk duplicate owners and duplicate UI.
+- MungilEngine's `docs/ROADMAP_AND_STATUS.md` reports release disposition HOLD and incomplete production acceptance. Its repository did not expose `LICENSE`, `LICENSE.md` or `COPYING` at the inspected main branch. No source/assets/binaries have been copied or vendored.
+- Added `docs/MUNGIL_ENGINE_INTEGRATION.md`: headless-only integration contract, canonical-owner mapping requirements, server-side adapter boundary, web-only scope, fallback, validation/security gates and explicit acceptance criteria.
+- Branch: `feat/mungil-engine-headless-integration`.
+- Commits: integration contract `d58c383e053baa42fe6651ca068e34ec0381e0cc`; development-log update `043d70e167eab09e7d918fef88479ebe7c3c7adb` is superseded by this history-preserving update.
+- Tests: documentation-only change; no application tests run yet.
+- UI/source changes: none. No Mungil runtime integration, remote service connection, deployment or UI modification is claimed.
+- Blockers: confirm source-use rights/license; perform a focused source/test comparison for one Mungil capability against QEngine's current canonical owner; define a versioned adapter contract before runtime wiring.
+- Next: select the smallest web capability that improves the existing QEngine prompt-to-playable-game flow, then implement it behind the existing UI and verify exact-head build/lint/E2E plus visual regression.
+
+### 2026-12-13 — MungilEngine Stage 1 capability and canonical-owner audit
+
+- Audited QEngine's active root web application: `src/App.tsx`, `src/components/PromptStudioView.tsx`, `server.ts`, browser generation/refinement/TTS routes and HTML artifact validation. QEngine remains the UI, browser generation and playable HTML execution owner.
+- Mapped MungilEngine's ConceptIntelligence, AdaptiveGamePlan, versioned provider-neutral generation contract, GameProductionCompiler, canonical asset contract/live bridge, and multi-agent/provider/media subsystems to their current QEngine counterparts.
+- Confirmed the production compiler is a planning/task-graph component; its source explicitly does not own asset bytes, provider execution, scene runtime or simulation. Its focused tests validate task graph and canonical binding behavior, not a complete provider-to-playable workflow.
+- Upstream `docs/ROADMAP_AND_STATUS.md` reports release HOLD; external art/audio/model asset nodes and arbitrary 3D blueprint event execution remain incomplete. Upstream Issue #382 remains open for provider execution, byte-level artifact acceptance, repair and end-to-end playable verification.
+- Dependency baselines differ materially; no package manifest or lockfile merge is justified. Native Android/Kotlin, C99/WASM and desktop remain outside the current web/PWA phase.
+- Rights gate remains blocking: no root LICENSE/LICENSE.md/COPYING was found on the inspected MungilEngine main branch. No upstream code, assets or binaries were copied or vendored.
+- Recommended first slice is a deterministic, bounded, server-side planning/normalization adapter only; QEngine's existing browser generator remains the execution and playable-HTML owner. This is a candidate pending rights clearance, exact source/test review, schema, capability mapping and fallback/security tests.
+- No QEngine UI/source/dependency/runtime changes; no tests/build/E2E/visual regression run. This stage is an evidence-based architecture mapping only.
+
+### 2026-12-13 — MungilEngine Stage 2 headless adapter contract
+
+- Added the QEngine-owned docs/MUNGIL_ENGINE_ADAPTER_CONTRACT.md design contract, versioned as qengine.mungil-adapter/v1.
+- Defined a narrow server-side planning boundary for concept analysis, adaptive browser planning and planning-only task graphs. QEngine remains the sole owner of UI, generation execution, playable HTML validation, preview, refinement and export.
+- Specified immutable prompt handling, browser/2D/2.5D target policy, strict request/response validation, provenance, graph bounds, output/deadline limits, diagnostics sanitization, cancellation expectations, security restrictions and deterministic fallback to the existing QEngine path.
+- Contract is documentation only. No route, feature flag, dependency, React component or runtime adapter was added. No upstream source/assets/binaries were copied. Rights clearance and exact upstream source/test review remain blocking gates.
+- No tests/build/E2E/visual regression were run; no runtime integration is claimed.
+
+### 2026-12-13 — exact-head CI and rights-gate recheck
+
+- Rechecked PR #17 exact head `dc612a3267a01f96142a401d109f3d92ddccdadb`: GitHub Actions reports success for Validate QEngine Web, Secret scanning and QEngine Web E2E. These workflows validate the documentation-only state, not a runtime adapter.
+- Confirmed both repositories are owned by the same GitHub account and the connected account has admin permissions. This access/ownership context does not automatically establish rights for all third-party contributions, dependencies or assets; source adoption remains gated on explicit rights/provenance review.
+- No application source, UI, dependency or runtime changes were made. No source/assets/binaries were copied. PR #17 remains Draft; Stage 3 is not started.
+
+
+## 2026-12-13 — Mungil planning adapter, first runtime slice
+
+- Added an independently authored, deterministic QEngine server-side browser-planning helper with bounded prompt handling, genre/mechanic signal extraction, explicit constraint conflicts, and SHA-256 prompt provenance.
+- Integrated it into the existing browser generation prompt behind `QENGINE_MUNGIL_PLANNING_ENABLED=true`; disabled by default. It does not alter QEngine's UI, route response, selected platform, Godot path, or HTML acceptance.
+- Added focused Node regression tests and registered them in the QEngine validation workflow.
+- No upstream Mungil source/assets/binaries or third-party dependencies were copied or vendored. The helper is an original QEngine implementation informed by the documented capability review.
+- Exact-head CI has not yet reported results. Adapter-on/off/failure integration coverage, generation E2E, visual regression, and release review remain pending.
+
+
+### 2026-12-13 — planning eligibility and abort-aware generation lifecycle
+
+- Restricted planning hints to an explicitly stated, unambiguous 2D or 2.5D browser request. 3D, unknown and conflicting dimension prompts now bypass the adapter and retain the established QEngine prompt-generation path.
+- Centralized the optional adapter gate in `getOptionalBrowserPlanningGuidance`; disabled flag, Godot requests and malformed prompts fail open without changing the user's prompt or target.
+- Extracted bounded transient retry, abort-aware retry delay and abort normalization into `server/requestLifecycle.ts`; added tests for success-after-retry, no retry for non-transient failures, cancellation during retry backoff, pre-aborted requests and deadline normalization.
+- Added a 180-second end-to-end generation pipeline deadline and a 75-second per-stream attempt deadline. SDK `abortSignal` is now wired to streamed generation, optional research, and both Godot embedding requests.
+- Bound response close events to pipeline cancellation for both JSON and SSE generation routes. Disconnected clients no longer receive events, keepalive writes or additional retry work.
+- The Gen AI SDK documents abort signals as client-side request cancellation; provider-side processing/billing may continue. This optimization is not described as a guarantee of billing cancellation.
+- Planning and request lifecycle regression tests are registered in the existing CI test script. No UI, route response schema, dependency version, lockfile or upstream Mungil source was changed.
+- Next release gate: verify all CI workflows at the final PR head; keep the feature flag disabled until live Gemini behavior, authorization and monitoring are explicitly validated.
+
+
+### 2026-12-13 — planner capability narrowed to the canonical browser renderer
+
+- Cross-checked the browser generation pipeline's canonical dimension handling (`2D`/`3D`) against the planner's dimension detection.
+- Removed 2.5D from planner eligibility because QEngine has no distinct 2.5D generation mode. 2.5D prompts now bypass planning hints and use the established QEngine generator path without reinterpretation.
+- Added a regression assertion for the explicit 2.5D fallback. No user interface or output contract changed.
+
+
+### 2026-12-13 — adapt user-authored concept intelligence into QEngine server planning
+
+- Adapted MungilEngine's user-authored `src/engine/conceptIntelligence.ts` and its concept regression suite into QEngine's `server/` boundary.
+- Replaced its Mungil bytecode checksum dependency with Node SHA-256; no bytecode, runtime, compiler, provider, asset pipeline, UI or binary was imported.
+- Replaced the narrow keyword-only planner mapping with structured analysis of game/character/hybrid intent, genres, mechanics, visual styles, platforms, dimensions, offline/FPS constraints, conflicts, missing information and heuristic completeness/quality scores.
+- Advisory hints now require the feature flag, browser request, an untruncated prompt within 4,000 codepoints, game/hybrid intent, exactly one explicit 2D dimension and no detected conflicts. 2.5D/3D/unknown/character-only/truncated/conflicting/Godot/malformed/disabled requests retain the established QEngine path.
+- The feature flag remains disabled by default; original user prompt and target remain canonical. Hints are bounded to 2,400 characters and never represent generated assets or executed tasks.
+- Provenance review: visible concept module commit history is authored by the user's GitHub account, and the user previously confirmed permission to adapt code they own. The inspected upstream root has no LICENSE/LICENSE.md/COPYING; no third-party source, dependencies or assets were adopted.
+- Registered the adapted concept regression suite in QEngine's existing planning CI script. Exact-head verification is required for this adaptation.
+
+
+### 2026-12-13 — repository-only completion boundary
+
+- User confirmed that hosting/deployment is not required for this phase; server-side configuration and any future provider/server adaptation will be handled separately by the owner through Google AI Studio.
+- No deployment was attempted, no new service or production secret was created, and the unrelated MungilEngine Vercel project was not reused.
+- Updated provider/MCP documentation to distinguish implemented and CI-tested code from unhosted integrations. The Render instructions are now explicitly marked as an optional future reference, not an active task or release prerequisite.
+- Final exact PR head `75689ca6f43c55004fad060193a9767a07f95457` passed five workflow types: Validate QEngine Web, QEngine Web E2E, QEngine Agent API Container, QEngine MCP Bridge, and Secret Scanning. The deterministic planning/provider/auth/artifact suite passed 44/44.
+- Real Express route tests cover agent authentication/health, prompt validation, eligible 2D planner guidance, 3D fallback, agent generation and provider abort on client disconnect using a deterministic mocked Responses API.
+- Remaining owner-side checks (live provider credentials/output quality, public hosting, private ChatGPT app connection and physical-device behavior) are not represented as completed and are not blockers for this repository-only scope.
+- Planning remains opt-in and disabled by default. Existing QEngine UI and canonical generator behavior remain the fallback; native Android/desktop work remains deferred.

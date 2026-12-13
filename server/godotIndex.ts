@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { GoogleGenAI } from '@google/genai';
+import { withAbortSignal } from './requestLifecycle.ts';
 
 export interface GodotSubsystem {
   id: string;
@@ -353,7 +354,8 @@ function lexicalScore(query: string, sub: GodotSubsystem, dimension: '3D' | '2D'
 export async function matchGodotSubsystems(
   prompt: string,
   ai?: GoogleGenAI | null,
-  topK = 6
+  topK = 6,
+  signal?: AbortSignal
 ): Promise<{
   subsystems: GodotSubsystem[];
   method: 'gemini-embedding-2' | 'lexical-index';
@@ -392,10 +394,11 @@ export async function matchGodotSubsystems(
         const docs = stats.subsystems.map(
           (s) => `${s.name} (${s.category}): ${s.summary} APIs: ${s.godotApiHints.join('; ')}`
         );
-        const res = await ai.models.embedContent({
+        const res = await withAbortSignal(ai.models.embedContent({
           model: 'gemini-embedding-2',
           contents: docs,
-        });
+          config: { abortSignal: signal },
+        }), signal);
         const map = new Map<string, number[]>();
         res.embeddings?.forEach((emb, idx) => {
           if (emb.values && stats.subsystems[idx]) {
@@ -408,10 +411,11 @@ export async function matchGodotSubsystems(
       }
 
       if (cachedEmbeddings && cachedEmbeddings.size > 0) {
-        const qRes = await ai.models.embedContent({
+        const qRes = await withAbortSignal(ai.models.embedContent({
           model: 'gemini-embedding-2',
           contents: prompt,
-        });
+          config: { abortSignal: signal },
+        }), signal);
         const qVec = qRes.embeddings?.[0]?.values;
         if (qVec) {
           const ranked = [...stats.subsystems]
@@ -429,7 +433,8 @@ export async function matchGodotSubsystems(
           };
         }
       }
-    } catch {
+    } catch (err) {
+      if (signal?.aborted) throw err;
       embeddingCooldownUntil = Date.now() + 5 * 60_000;
     }
   }

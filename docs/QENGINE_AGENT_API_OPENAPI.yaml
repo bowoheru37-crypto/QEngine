@@ -1,0 +1,129 @@
+openapi: 3.1.0
+info:
+  title: QEngine Agent REST API
+  version: 1.0.0
+  description: Secure REST API for authorized external clients to request a self-contained, mobile-ready browser game from QEngine.
+servers:
+  - url: https://YOUR-QENGINE-HTTPS-HOST
+    description: Replace with the deployed QEngine full-stack application origin.
+security:
+  - QEngineBearerAuth: []
+paths:
+  /api/agent/health:
+    get:
+      operationId: getQEngineAgentHealth
+      summary: Check QEngine connection and AI provider readiness
+      responses:
+        '200':
+          description: QEngine is reachable and reports configured provider capabilities.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  service:
+                    type: string
+                  providers:
+                    type: object
+                    properties:
+                      mode:
+                        type: string
+                        enum: [auto, openai, gemini]
+                      openaiConfigured:
+                        type: boolean
+                      geminiConfigured:
+                        type: boolean
+                      openaiModel:
+                        type: string
+                    required: [mode, openaiConfigured, geminiConfigured, openaiModel]
+                required: [ok, service, providers]
+        '401':
+          description: Invalid bearer token.
+        '503':
+          description: QENGINE_AGENT_API_KEY is not configured.
+  /api/agent/generate:
+    post:
+      operationId: generateQEngineBrowserGame
+      summary: Generate a self-contained playable mobile browser game
+      description: Runs QEngine's server-side AI provider router, validates the generated HTML document, and returns game metadata and the complete HTML source. Prefer concise prompts and explicitly describe gameplay, controls, win/loss conditions, and target device.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                prompt:
+                  type: string
+                  minLength: 3
+                  maxLength: 12000
+                  description: Detailed game concept and gameplay requirements.
+                targetPlatform:
+                  type: string
+                  maxLength: 80
+                  default: Android mobile browser + desktop browser
+                visualStyle:
+                  type: string
+                  maxLength: 120
+                  default: Responsive, readable, mobile-first game art direction
+              required: [prompt]
+              additionalProperties: false
+      responses:
+        '200':
+          description: Generated HTML5 game, validated by QEngine's server-side acceptance checks.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  game:
+                    type: object
+                    properties:
+                      title:
+                        type: string
+                      dimension:
+                        type: string
+                        enum: [2D, 3D]
+                      genre:
+                        type: string
+                      summary:
+                        type: string
+                      controls:
+                        type: array
+                        items:
+                          type: string
+                      htmlGame:
+                        type: string
+                        description: Complete self-contained HTML document. Save as index.html to play in a modern browser.
+                    required: [title, dimension, genre, summary, controls, htmlGame]
+                  delivery:
+                    type: object
+                    properties:
+                      format:
+                        type: string
+                      playableOn:
+                        type: array
+                        items:
+                          type: string
+                      note:
+                        type: string
+                    required: [format, playableOn, note]
+                required: [ok, game, delivery]
+        '400':
+          description: Invalid prompt.
+        '401':
+          description: Invalid bearer token.
+        '429':
+          description: QEngine generation rate limit reached.
+        '503':
+          description: No AI provider is configured or currently available.
+components:
+  securitySchemes:
+    QEngineBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: QENGINE_AGENT_API_KEY

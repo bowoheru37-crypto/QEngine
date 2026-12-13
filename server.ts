@@ -1,7 +1,6 @@
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import path from 'path';
-import vm from 'node:vm';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { fileURLToPath } from 'url';
@@ -14,6 +13,11 @@ import {
   getAiClient,
   getTtsClient,
 } from './server/geminiClient.ts';
+import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
+import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isOpenAIConfigured } from './server/aiProvider.ts';
+import { extractAgentBearerToken, isValidAgentBearerToken } from './server/agentAuth.ts';
+import { sanitizeHtmlGame } from './server/gameArtifact.ts';
+import { bindResponseAbort, throwIfAborted, withAbortSignal, withTransientRetry } from './server/requestLifecycle.ts';
 import {
   getGodotEcosystemStats,
   matchGodotSubsystems,
@@ -56,46 +60,6 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
 
 const MAX_GENERATION_PROMPT_CHARS = 12_000;
-
-function sanitizeHtmlGame(raw: string): string {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/^```(?:html)?\s*\n([\s\S]*?)\n```$/i);
-  const cleaned = fenced ? fenced[1].trim() : trimmed;
-  if (
-    !/^<!doctype html>/i.test(cleaned)
-    || !/<html[\s>]/i.test(cleaned)
-    || !/<\/html>/i.test(cleaned)
-    || !/<body[\s>]/i.test(cleaned)
-  ) {
-    throw new Error('GENERATED_HTML_INVALID');
-  }
-
-  // Browser games must be self-contained; do not allow executable or stylesheet dependencies from remote hosts.
-  if (
-    /<script\b[^>]*\bsrc\s*=/i.test(cleaned)
-    || /<link\b[^>]*\brel\s*=\s*["']?stylesheet/i.test(cleaned)
-    || /@import\s+(?:url\s*\()?\s*["']?https?:/i.test(cleaned)
-    || /\bimport\s*\(\s*["']https?:/i.test(cleaned)
-  ) {
-    throw new Error('GENERATED_HTML_EXTERNAL_DEPENDENCY');
-  }
-
-  const scriptRegex = /<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi;
-  let match: RegExpExecArray | null;
-  let scriptCount = 0;
-  while ((match = scriptRegex.exec(cleaned)) !== null) {
-    const code = match[1].trim();
-    if (!code) continue;
-    scriptCount++;
-    try {
-      new vm.Script(code);
-    } catch {
-      throw new Error('GENERATED_HTML_INVALID');
-    }
-  }
-  if (scriptCount === 0) throw new Error('GENERATED_HTML_INVALID');
-  return cleaned;
-}
 
 function isPublicIPv4(address: string): boolean {
   const octets = address.split('.').map(Number);
@@ -249,8 +213,28 @@ function rateLimit(scope: string, limit: number, windowMs: number) {
     next();
   };
 }
+function requireAgentAuth(req: Request, res: Response, next: NextFunction): void {
+  const expected = process.env.QENGINE_AGENT_API_KEY || '';
+  if (expected.length < 32) {
+    res.status(503).json({ error: 'AGENT_API_NOT_CONFIGURED', message: 'QEngine Agent REST API belum dikonfigurasi pada server.' });
+    return;
+  }
+  const supplied = extractAgentBearerToken(req.header('authorization'));
+  if (!isValidAgentBearerToken(supplied, expected)) {
+    res.status(401).json({ error: 'UNAUTHORIZED', message: 'Bearer token QEngine tidak valid.' });
+    return;
+  }
+  next();
+}
+
 function mapGeminiError(err: unknown): { status: number; message: string } {
   const msg = err instanceof Error ? err.message : String(err);
+  if (msg === 'OPENAI_API_KEY_MISSING' || msg === 'AI_PROVIDER_NOT_CONFIGURED') {
+    return { status: 503, message: 'Belum ada provider AI yang dikonfigurasi. Tambahkan OPENAI_API_KEY atau GEMINI_API_KEY pada server secrets.' };
+  }
+  if (msg === 'AI_PROVIDER_INVALID') {
+    return { status: 500, message: 'Konfigurasi AI_PROVIDER tidak valid. Gunakan auto, openai, atau gemini.' };
+  }
   if (msg === 'GEMINI_API_KEY_MISSING') {
     return {
       status: 503,
@@ -264,23 +248,22 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
       message: 'Output proyek Godot 4 belum memenuhi kontrak 3D (scene, shader, atau 16 modul). Silakan coba generate ulang.',
     };
   }
-  if (msg === 'GENERATED_HTML_INVALID') {
+  if (msg === 'GENERATED_HTML_INVALID' || msg === 'GENERATED_HTML_EXTERNAL_DEPENDENCY' || msg === 'GENERATED_HTML_TOO_LARGE') {
     return {
       status: 502,
       message: 'Output game HTML5 tidak valid dari model. Silakan coba generate ulang dengan prompt yang lebih jelas.',
     };
   }
-  if (/PERMISSION_DENIED|API_KEY_INVALID|403|401/i.test(msg)) {
+  if (/OPENAI_API_ERROR_(401|403)|PERMISSION_DENIED|API_KEY_INVALID|\\b403\\b|\\b401\\b/i.test(msg)) {
     return {
       status: 403,
-      message: 'Akses Gemini API ditolak. Periksa API key Anda di panel Settings > Secrets.',
+      message: 'Akses provider AI ditolak. Periksa credential provider pada konfigurasi server secrets.',
     };
   }
-  if (/RESOURCE_EXHAUSTED|429/i.test(msg)) {
+  if (/OPENAI_API_ERROR_429|RESOURCE_EXHAUSTED|\\b429\\b/i.test(msg)) {
     return {
       status: 429,
-      message:
-        'Batas kuota gratis Gemini API tercapai sementara (429). Tunggu beberapa saat atau pilih API key berbayar di Settings > Secrets untuk kuota lebih besar.',
+      message: 'Kuota atau rate limit provider AI tercapai. Periksa limit akun provider atau coba kembali setelah jeda.',
     };
   }
   if (/UNAVAILABLE|503|DEADLINE_EXCEEDED|504/i.test(msg)) {
@@ -299,29 +282,6 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
     status: 500,
     message: `Gagal memproses permintaan AI: ${msg.slice(0, 220)}`,
   };
-}
-
-async function withTransientRetry<T>(
-  fn: () => Promise<T>,
-  onRetry?: (attempt: number) => void
-): Promise<T> {
-  const delays = [1500, 3000];
-  let lastErr: unknown;
-  for (let attempt = 0; attempt <= delays.length; attempt++) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastErr = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      const isTransient = /UNAVAILABLE|503|500|INTERNAL|ECONNRESET|ETIMEDOUT/i.test(msg);
-      if (!isTransient || attempt === delays.length) {
-        throw err;
-      }
-      onRetry?.(attempt + 1);
-      await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
-    }
-  }
-  throw lastErr;
 }
 
 let groundingCooldownUntil = 0;
@@ -346,9 +306,20 @@ type ProgressCallback = (step: {
 
 async function runGameGenerationPipeline(
   input: GenerationInput,
-  onProgress?: ProgressCallback
+  onProgress?: ProgressCallback,
+  requestSignal?: AbortSignal
 ) {
-  const ai = getAiClient();
+  const deadlineSignal = AbortSignal.timeout(180_000);
+  const pipelineSignal = requestSignal
+    ? AbortSignal.any([requestSignal, deadlineSignal])
+    : deadlineSignal;
+  throwIfAborted(pipelineSignal);
+  const providerMode = getGenerationProviderMode();
+  const ai = process.env.GEMINI_API_KEY?.trim() ? getAiClient() : null;
+  if (input.includeGodot && !ai) throw new Error('GEMINI_API_KEY_MISSING');
+  if (providerMode === 'gemini' && !ai) throw new Error('GEMINI_API_KEY_MISSING');
+  if (providerMode === 'openai' && !isOpenAIConfigured()) throw new Error('OPENAI_API_KEY_MISSING');
+  if (!ai && !isOpenAIConfigured()) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
   let subsystems: Awaited<ReturnType<typeof matchGodotSubsystems>>['subsystems'] = [];
   let embeddingMethod = 'not used (browser-only generation)';
   let dimension: '2D' | '3D' = /\b3d\b/i.test(input.prompt) ? '3D' : '2D';
@@ -363,7 +334,8 @@ async function runGameGenerationPipeline(
       label: `Mengindeks ${stats.totalFiles} file engine/godot/ dengan Gemini Embeddings`,
       detail: 'Memetakan renderer, core math, input, audio, animation, dan export...',
     });
-    const indexed = await matchGodotSubsystems(input.prompt, ai, 6);
+    const indexed = await matchGodotSubsystems(input.prompt, ai!, 6, pipelineSignal);
+    throwIfAborted(pipelineSignal);
     subsystems = indexed.subsystems;
     embeddingMethod = indexed.method;
     dimension = indexed.dimension;
@@ -398,7 +370,10 @@ async function runGameGenerationPipeline(
   if (input.useSearchGrounding || input.referenceUrl) {
     let researchDetail = input.includeGodot ? 'Riset mekanik & optimasi Godot Web selesai' : 'Riset mekanik & optimasi browser game selesai';
 
-    if (Date.now() < groundingCooldownUntil && !input.referenceUrl) {
+    if (!ai) {
+      researchDetail = 'Gemini tidak dikonfigurasi; melanjutkan tanpa Google Search Grounding dan tanpa menghambat generator OpenAI.';
+      onProgress?.({ id: 'researching', status: 'done', label: researchDetail, sources: [] });
+    } else if (Date.now() < groundingCooldownUntil && !input.referenceUrl) {
       researchDetail =
         input.includeGodot ? 'Google Search Grounding dalam jeda kuota (429); menggunakan indeks lokal engine/godot/.' : 'Google Search Grounding dalam jeda kuota (429); melanjutkan dengan panduan browser lokal.';
       onProgress?.({
@@ -418,6 +393,7 @@ async function runGameGenerationPipeline(
       });
 
       try {
+        throwIfAborted(pipelineSignal);
         const tools: Array<Record<string, unknown>> = [];
         if (input.useSearchGrounding) tools.push({ googleSearch: {} });
         if (input.referenceUrl) tools.push({ urlContext: {} });
@@ -431,15 +407,17 @@ async function runGameGenerationPipeline(
           .filter(Boolean)
           .join('\n');
 
-        const researchRes = await ai.models.generateContent({
+        const researchRes = await withAbortSignal(ai.models.generateContent({
           model: 'gemini-4-hydrogen',
           contents: researchPrompt,
           config: {
             tools,
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal: pipelineSignal,
           },
-        });
+        }), pipelineSignal);
 
+        throwIfAborted(pipelineSignal);
         researchNotes = (researchRes.text || '').trim();
         const chunks = researchRes.candidates?.[0]?.groundingMetadata?.groundingChunks;
         if (Array.isArray(chunks)) {
@@ -458,6 +436,7 @@ async function runGameGenerationPipeline(
             ? `Riset selesai (${groundingSources.length} sumber terverifikasi)`
             : input.includeGodot ? 'Riset mekanik & optimasi Godot Web selesai' : 'Riset mekanik & optimasi browser game selesai';
       } catch (groundErr) {
+        if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
         const errMsg = groundErr instanceof Error ? groundErr.message : String(groundErr);
         if (/RESOURCE_EXHAUSTED|429/i.test(errMsg)) {
           groundingCooldownUntil = Date.now() + 5 * 60_000;
@@ -532,7 +511,14 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
   try { window.parent.postMessage({ type: 'qengine-score', score: Math.floor(score) }, '*'); } catch (e) {}
 - Game Over screen must display final score/stats and offer an instant "Play Again" button.`;
 
+  // Optional, deterministic hints; only explicit 2D/2.5D browser requests are eligible.
+  const planningGuidance = getOptionalBrowserPlanningGuidance(input.prompt, {
+    enabled: process.env.QENGINE_MUNGIL_PLANNING_ENABLED === 'true',
+    includeGodot: input.includeGodot,
+  });
+
   const generationPrompt = [
+    planningGuidance || '',
     input.includeGodot
       ? `Create a pro-grade ${dimension} playable HTML5 game and a complete optional Godot 4 Web project bundle.`
       : `Create a pro-grade ${dimension} browser game as a standalone playable HTML5 document only.`,
@@ -627,8 +613,15 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
 `;
   }
 
-  const runSingleGenerationAttempt = async () => {
+  const runSingleGenerationAttempt = async (activeSignal?: AbortSignal) => {
+    const attemptController = new AbortController();
+    const abortFromPipeline = () => attemptController.abort(activeSignal?.reason);
+    if (activeSignal?.aborted) abortFromPipeline();
+    else activeSignal?.addEventListener('abort', abortFromPipeline, { once: true });
+
     const streamPromise = (async () => {
+      throwIfAborted(activeSignal);
+      if (!ai) throw new Error('GEMINI_API_KEY_MISSING');
       const stream = await ai.models.generateContentStream({
         model: 'gemini-4-hydrogen',
         contents: generationPrompt,
@@ -637,6 +630,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
           responseMimeType: 'application/json',
           responseSchema: input.includeGodot ? GAME_GENERATION_SCHEMA : BROWSER_GAME_GENERATION_SCHEMA,
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          abortSignal: attemptController.signal,
         },
       });
       let acc = '';
@@ -661,27 +655,75 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
 
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<string>((_, reject) => {
-      timeoutHandle = setTimeout(() => reject(new Error('DEADLINE_EXCEEDED')), 75000);
+      timeoutHandle = setTimeout(() => {
+        attemptController.abort(new Error('DEADLINE_EXCEEDED'));
+        reject(new Error('DEADLINE_EXCEEDED'));
+      }, 75000);
     });
 
     try {
-      return await Promise.race([streamPromise, timeoutPromise]);
+      return await withAbortSignal(Promise.race([streamPromise, timeoutPromise]), activeSignal);
     } finally {
       if (timeoutHandle) clearTimeout(timeoutHandle);
+      activeSignal?.removeEventListener('abort', abortFromPipeline);
     }
   };
 
-  const rawText = await withTransientRetry(
-    runSingleGenerationAttempt,
-    (attempt) => {
+  throwIfAborted(pipelineSignal);
+  const responseSchema = input.includeGodot ? GAME_GENERATION_SCHEMA : BROWSER_GAME_GENERATION_SCHEMA;
+  let rawText: string;
+  const generateWithOpenAI = () => generateOpenAIStructuredJson({
+    systemInstruction,
+    prompt: generationPrompt,
+    responseSchema: responseSchema as unknown as Record<string, unknown>,
+    signal: pipelineSignal,
+    schemaName: input.includeGodot ? 'qengine_godot_game' : 'qengine_browser_game',
+  });
+
+  const runGeminiWithRetry = () => withTransientRetry(runSingleGenerationAttempt, {
+    onRetry: (attempt) => {
       onProgress?.({
         id: 'generating',
         status: 'active',
-        label: `Mencoba ulang otomatis (antrean AI padat #${attempt})...`,
+        label: `Mencoba ulang otomatis (antrean Gemini #${attempt})...`,
       });
-    }
-  );
+    },
+    signal: pipelineSignal,
+  });
 
+  if (providerMode === 'openai' || (providerMode === 'auto' && isOpenAIConfigured())) {
+    try {
+      onProgress?.({ id: 'generating', status: 'active', label: 'Menghasilkan game melalui OpenAI Responses API...' });
+      rawText = await generateWithOpenAI();
+    } catch (openaiError) {
+      if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
+      if (providerMode !== 'auto' || !ai) throw openaiError;
+      onProgress?.({
+        id: 'generating',
+        status: 'active',
+        label: 'OpenAI tidak tersedia; beralih otomatis ke Gemini...',
+        detail: 'Mempertahankan prompt, kontrak output, dan validasi QEngine.',
+      });
+      rawText = await runGeminiWithRetry();
+    }
+  } else {
+    try {
+      if (!ai) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
+      rawText = await runGeminiWithRetry();
+    } catch (geminiError) {
+      if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
+      if (providerMode !== 'auto' || !isOpenAIConfigured()) throw geminiError;
+      onProgress?.({
+        id: 'generating',
+        status: 'active',
+        label: 'Gemini tidak tersedia; beralih otomatis ke OpenAI...',
+        detail: 'Mempertahankan prompt, kontrak output, dan validasi QEngine.',
+      });
+      rawText = await generateWithOpenAI();
+    }
+  }
+
+  throwIfAborted(pipelineSignal);
   const parsed = JSON.parse(rawText) as {
     title: string;
     dimension?: string;
@@ -762,6 +804,7 @@ app.get('/api/health', (_req, res) => {
     godotAvailable: stats.available,
     godotFiles: stats.totalFiles,
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    generationProviders: getGenerationProviderStatus(),
   });
 });
 
@@ -797,7 +840,79 @@ app.post('/api/godot/modules', rateLimit('godot-modules', 30, 10 * 60 * 1000), (
   res.json({ files });
 });
 
+app.get('/api/agent/health', rateLimit('agent-health', 30, 10 * 60 * 1000), requireAgentAuth, (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'QEngine Agent REST API',
+    providers: getGenerationProviderStatus(),
+    browserGameGeneration: true,
+  });
+});
+
+app.post('/api/agent/generate', rateLimit('agent-generate', 4, 10 * 60 * 1000), requireAgentAuth, async (req, res) => {
+  const requestAbort = bindResponseAbort(res);
+  try {
+    const body = req.body as Record<string, unknown>;
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    const targetPlatform = typeof body.targetPlatform === 'string'
+      ? body.targetPlatform.trim().slice(0, 80)
+      : 'Android mobile browser + desktop browser';
+    const visualStyle = typeof body.visualStyle === 'string'
+      ? body.visualStyle.trim().slice(0, 120)
+      : 'Responsive, readable, mobile-first game art direction';
+    if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
+      res.status(400).json({ error: 'Prompt game harus antara 3 hingga 12000 karakter.' });
+      return;
+    }
+    const result = await runGameGenerationPipeline({
+      prompt,
+      targetPlatform,
+      includeGodot: false,
+      visualStyle,
+      useSearchGrounding: false,
+      referenceUrl: '',
+    }, undefined, requestAbort.signal);
+    if (requestAbort.signal.aborted || res.destroyed) return;
+    res.json({
+      ok: true,
+      game: {
+        title: result.game.title,
+        dimension: result.game.dimension,
+        genre: result.game.genre,
+        summary: result.game.summary,
+        controls: result.game.controls,
+        htmlGame: result.game.htmlGame,
+      },
+      validation: {
+        valid: true,
+        level: 'static-preflight',
+        checks: [
+          'complete HTML document',
+          'mobile viewport metadata',
+          'inline JavaScript syntax',
+          'no external asset or stylesheet dependencies',
+          'no active network API dependencies',
+        ],
+        note: 'Static preflight does not replace browser runtime, gameplay, or physical Android device testing.',
+      },
+      delivery: {
+        format: 'self-contained-html5',
+        playableOn: ['Android Chrome', 'iOS Safari (compatibility dependent)', 'Desktop browsers'],
+        note: 'Save htmlGame as index.html and open it in a modern browser, or import it into the QEngine game workspace.',
+      },
+    });
+  } catch (err) {
+    if (!requestAbort.signal.aborted && !res.destroyed && !res.writableEnded) {
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  } finally {
+    requestAbort.dispose();
+  }
+});
+
 app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
+  const requestAbort = bindResponseAbort(res);
   try {
     const body = req.body as Record<string, unknown>;
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
@@ -817,10 +932,18 @@ app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async 
       res.status(400).json({ error: `Prompt game harus diisi (3 hingga ${MAX_GENERATION_PROMPT_CHARS} karakter).` });
       return;
     }
-    if (referenceUrl && !(await isValidPublicHttpUrl(referenceUrl))) {
-      res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
-      return;
+    if (referenceUrl) {
+      const validReferenceUrl = await withAbortSignal(
+        isValidPublicHttpUrl(referenceUrl),
+        requestAbort.signal
+      );
+      if (requestAbort.signal.aborted) return;
+      if (!validReferenceUrl) {
+        res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
+        return;
+      }
     }
+    throwIfAborted(requestAbort.signal);
 
     const result = await runGameGenerationPipeline({
       prompt,
@@ -829,56 +952,72 @@ app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async 
       visualStyle,
       useSearchGrounding,
       referenceUrl,
-    });
-    res.json(result);
+    }, undefined, requestAbort.signal);
+    if (!requestAbort.signal.aborted && !res.destroyed) res.json(result);
   } catch (err) {
-    const mapped = mapGeminiError(err);
-    res.status(mapped.status).json({ error: mapped.message });
+    if (!res.destroyed && !res.writableEnded) {
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  } finally {
+    requestAbort.dispose();
   }
 });
 
 app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
-  const body = req.body as Record<string, unknown>;
-  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-  const targetPlatform =
-    typeof body.targetPlatform === 'string'
-      ? body.targetPlatform.trim().slice(0, 80)
-      : 'Browser (desktop + mobile web)';
-  const visualStyle =
-    typeof body.visualStyle === 'string'
-      ? body.visualStyle.trim().slice(0, 120)
-      : 'Crisp Geometric Arcade';
-  const includeGodot = body.includeGodot === true;
-  const useSearchGrounding = body.useSearchGrounding === true;
-  const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
-
-  if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
-    res.status(400).json({ error: `Prompt game harus diisi (3 hingga ${MAX_GENERATION_PROMPT_CHARS} karakter).` });
-    return;
-  }
-  if (referenceUrl && !(await isValidPublicHttpUrl(referenceUrl))) {
-    res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
-    return;
-  }
-
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache, no-transform');
-  res.setHeader('Connection', 'keep-alive');
-  res.flushHeaders();
-
-  const sendEvent = (event: string, data: unknown) => {
-    if (!res.writableEnded) {
-      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-    }
-  };
-
-  const heartbeat = setInterval(() => {
-    if (!res.writableEnded) {
-      res.write(': ping\n\n');
-    }
-  }, 3000);
+  const requestAbort = bindResponseAbort(res);
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
 
   try {
+    const body = req.body as Record<string, unknown>;
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    const targetPlatform =
+      typeof body.targetPlatform === 'string'
+        ? body.targetPlatform.trim().slice(0, 80)
+        : 'Browser (desktop + mobile web)';
+    const visualStyle =
+      typeof body.visualStyle === 'string'
+        ? body.visualStyle.trim().slice(0, 120)
+        : 'Crisp Geometric Arcade';
+    const includeGodot = body.includeGodot === true;
+    const useSearchGrounding = body.useSearchGrounding === true;
+    const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
+
+    if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
+      res.status(400).json({ error: `Prompt game harus diisi (3 hingga ${MAX_GENERATION_PROMPT_CHARS} karakter).` });
+      return;
+    }
+    if (requestAbort.signal.aborted) return;
+    if (referenceUrl) {
+      const validReferenceUrl = await withAbortSignal(
+        isValidPublicHttpUrl(referenceUrl),
+        requestAbort.signal
+      );
+      if (requestAbort.signal.aborted) return;
+      if (!validReferenceUrl) {
+        res.status(400).json({ error: 'URL referensi harus menggunakan protokol http:// atau https:// publik.' });
+        return;
+      }
+    }
+    throwIfAborted(requestAbort.signal);
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+
+    const sendEvent = (event: string, data: unknown) => {
+      if (!requestAbort.signal.aborted && !res.writableEnded && !res.destroyed) {
+        res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      }
+    };
+
+    heartbeat = setInterval(() => {
+      if (!requestAbort.signal.aborted && !res.writableEnded && !res.destroyed) {
+        res.write(': ping\n\n');
+      }
+    }, 3000);
+
     const result = await runGameGenerationPipeline(
       {
         prompt,
@@ -888,21 +1027,28 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
         useSearchGrounding,
         referenceUrl,
       },
-      (step) => sendEvent('progress', step)
+      (step) => sendEvent('progress', step),
+      requestAbort.signal
     );
     sendEvent('complete', result);
   } catch (err) {
-    const mapped = mapGeminiError(err);
-    sendEvent('error', { status: mapped.status, error: mapped.message });
-  } finally {
-    clearInterval(heartbeat);
-    if (!res.writableEnded) {
-      res.end();
+    if (!requestAbort.signal.aborted && !res.destroyed && !res.writableEnded) {
+      const mapped = mapGeminiError(err);
+      if (res.headersSent) {
+        res.write(`event: error\ndata: ${JSON.stringify({ status: mapped.status, error: mapped.message })}\n\n`);
+      } else {
+        res.status(mapped.status).json({ error: mapped.message });
+      }
     }
+  } finally {
+    if (heartbeat) clearInterval(heartbeat);
+    if (!res.writableEnded && !res.destroyed && res.headersSent) res.end();
+    requestAbort.dispose();
   }
 });
 
 app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (req, res) => {
+  const requestAbort = bindResponseAbort(res);
   try {
     const body = req.body as Record<string, unknown>;
     const instruction = typeof body.instruction === 'string' ? body.instruction.trim() : '';
@@ -925,7 +1071,11 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
     }
 
     const includeGodot = Boolean(currentGame.godotMainScene?.trim() && currentGame.godotMainScript?.trim());
-    const ai = getAiClient();
+    const providerMode = getGenerationProviderMode();
+    const ai = process.env.GEMINI_API_KEY?.trim() ? getAiClient() : null;
+    if (providerMode === 'gemini' && !ai) throw new Error('GEMINI_API_KEY_MISSING');
+    if (providerMode === 'openai' && !isOpenAIConfigured()) throw new Error('OPENAI_API_KEY_MISSING');
+    if (!ai && !isOpenAIConfigured()) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
     const refinePrompt = [
       includeGodot
         ? 'Apply this requested upgrade/fix to BOTH the playable HTML5 game and the optional Godot 4.x project while preserving responsive desktop/mobile controls, accessibility and performance.'
@@ -937,21 +1087,52 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       includeGodot ? `\\nCURRENT scenes/main.tscn:\\n${(currentGame.godotMainScene || '').slice(0, 20000)}` : '',
       includeGodot ? `\\nCURRENT scripts/main.gd:\\n${(currentGame.godotMainScript || '').slice(0, 40000)}` : '',
     ].filter(Boolean).join('\\n');
-
-    const refineRes = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: refinePrompt,
-      config: {
-        systemInstruction: includeGodot
-          ? 'You are QEngine Game Patch Engineer. Preserve working HTML5 controls, DPR <= 1.5 scaling, Web Audio SFX, responsive mobile touch and desktop input, and score events while updating the HTML5 and Godot Web project.'
-          : 'You are QEngine Browser Game Patch Engineer. Return only a complete, self-contained HTML5 game. Preserve working gameplay, responsive keyboard/touch controls, accessibility, performance, safe storage and QEngine score events.',
-        responseMimeType: 'application/json',
-        responseSchema: includeGodot ? GAME_REFINE_SCHEMA : BROWSER_GAME_REFINE_SCHEMA,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
+    const systemInstruction = includeGodot
+      ? 'You are QEngine Game Patch Engineer. Preserve working HTML5 controls, DPR <= 1.5 scaling, Web Audio SFX, responsive mobile touch and desktop input, and score events while updating the HTML5 and Godot Web project.'
+      : 'You are QEngine Browser Game Patch Engineer. Return only a complete, self-contained HTML5 game. Preserve working gameplay, responsive keyboard/touch controls, accessibility, performance, safe storage and QEngine score events.';
+    const responseSchema = includeGodot ? GAME_REFINE_SCHEMA : BROWSER_GAME_REFINE_SCHEMA;
+    let rawText: string;
+    const generateWithOpenAI = () => generateOpenAIStructuredJson({
+      systemInstruction,
+      prompt: refinePrompt,
+      responseSchema: responseSchema as unknown as Record<string, unknown>,
+      signal: requestAbort.signal,
+      schemaName: 'qengine_game_refinement',
     });
+    const generateWithGemini = async () => {
+      if (!ai) throw new Error('GEMINI_API_KEY_MISSING');
+      const refineRes = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: refinePrompt,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          abortSignal: requestAbort.signal,
+        },
+      });
+      return (refineRes.text || '').trim();
+    };
+    if (providerMode === 'openai' || (providerMode === 'auto' && isOpenAIConfigured())) {
+      try {
+        rawText = await generateWithOpenAI();
+      } catch (openaiError) {
+        if (requestAbort.signal.aborted) throwIfAborted(requestAbort.signal);
+        if (providerMode !== 'auto' || !ai) throw openaiError;
+        rawText = await generateWithGemini();
+      }
+    } else {
+      try {
+        rawText = await generateWithGemini();
+      } catch (geminiError) {
+        if (requestAbort.signal.aborted) throwIfAborted(requestAbort.signal);
+        if (providerMode !== 'auto' || !isOpenAIConfigured()) throw geminiError;
+        rawText = await generateWithOpenAI();
+      }
+    }
 
-    const parsed = JSON.parse((refineRes.text || '').trim()) as {
+    const parsed = JSON.parse(rawText) as {
       title: string;
       summary: string;
       changeNotes: string;
@@ -969,8 +1150,12 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       godotMainScript: parsed.godotMainScript || '',
     });
   } catch (err) {
-    const mapped = mapGeminiError(err);
-    res.status(mapped.status).json({ error: mapped.message });
+    if (!requestAbort.signal.aborted && !res.destroyed && !res.writableEnded) {
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  } finally {
+    requestAbort.dispose();
   }
 });
 
