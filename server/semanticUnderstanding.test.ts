@@ -49,7 +49,7 @@ test('optional embedding adapter receives normalized text and returns hybrid pro
       received = input.text;
       return {
         provider: this.providerId, model: 'fixture-model', dimensions: 2,
-        vector: [0.25, 0.75], normalized: true, sourceChecksum: input.sourceChecksum,
+        vector: [Math.SQRT1_2, Math.SQRT1_2], normalized: true, sourceChecksum: input.sourceChecksum,
       };
     },
   };
@@ -60,6 +60,21 @@ test('optional embedding adapter receives normalized text and returns hybrid pro
   assert.equal(result.embedding?.dimensions, 2);
   assert.equal(result.analyzer.mode, 'heuristic');
   assert.equal(validateSemanticAnalysisResult(result), true);
+});
+
+test('normalized embedding claims are checked against the actual vector magnitude', async () => {
+  const invalid = await analyzeSemanticPrompt(prompt, {
+    embeddingProvider: embeddingProvider({ vector: [0.25, 0.75], normalized: true }),
+  });
+  assert.equal(invalid.embeddingStatus, 'failed');
+  assert.equal(invalid.semanticMode, 'heuristic');
+  assert.equal(invalid.embedding, undefined);
+  assert.ok(invalid.warnings.some((warning) => warning.includes('heuristic analysis was retained')));
+
+  const zero = await analyzeSemanticPrompt(prompt, {
+    embeddingProvider: embeddingProvider({ vector: [0, 0, 0], normalized: false }),
+  });
+  assert.equal(zero.embeddingStatus, 'failed');
 });
 
 test('invalid optional embeddings fall back to heuristic analysis with a warning', async () => {

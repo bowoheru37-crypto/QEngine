@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { createEmptyUniversalGameDNA } from './universalGameDNA.ts';
 import {
   assessVariation,
+  fingerprintVariation,
   interpolateUniversalGameDNA,
   LATENT_VARIATION_SCHEMA,
+  selectDistinctVariations,
   varyUniversalGameDNA,
 } from './latentVariation.ts';
 
@@ -107,6 +109,58 @@ test('variation assessment includes every perturbed camera, experience, music an
   assert.ok(assessment.diversityScore > 0);
   assert.ok(assessment.featureFidelityScore < 100);
   assert.deepEqual(assessment.diagnostics, []);
+});
+
+test('variation fingerprints are deterministic and selection rejects exact duplicates', () => {
+  const base = fixture();
+  const first = varyUniversalGameDNA(base, { seed: 11, strength: 0.35 });
+  const duplicate = structuredClone(first);
+  const distinct = varyUniversalGameDNA(base, { seed: 29, strength: 0.8 });
+
+  assert.equal(fingerprintVariation(first), fingerprintVariation(duplicate));
+  const selection = selectDistinctVariations(base, [
+    { id: 'candidate-a', dna: first },
+    { id: 'candidate-a-copy', dna: duplicate },
+    { id: 'candidate-b', dna: distinct },
+  ], { minimumPairwiseDiversity: 0.1 });
+
+  assert.deepEqual(selection.acceptedIds, ['candidate-a', 'candidate-b']);
+  assert.equal(selection.decisions[1]?.reason, 'exact-duplicate');
+  assert.equal(selection.decisions[1]?.duplicateOf, 'candidate-a');
+  assert.equal(selection.decisions[0]?.lineage.parentSourceChecksum, base.provenance.sourceChecksum);
+  assert.equal(selection.decisions[0]?.lineage.seed, 11);
+});
+
+test('variation selection rejects feature-space near duplicates and hard-lock violations', () => {
+  const base = fixture();
+  const first = varyUniversalGameDNA(base, { seed: 5, strength: 0.4 });
+  const near = structuredClone(first);
+  near.experience.axes[0]!.value += 0.0001;
+  const distinct = structuredClone(first);
+  distinct.experience.axes[0]!.value = 0.95;
+  const violatesLock = structuredClone(first);
+  violatesLock.identity.name = 'Changed identity';
+
+  const selection = selectDistinctVariations(base, [
+    { id: 'first', dna: first },
+    { id: 'near', dna: near },
+    { id: 'distinct', dna: distinct },
+    { id: 'locked', dna: violatesLock },
+  ], { minimumPairwiseDiversity: 0.1 });
+
+  assert.equal(selection.decisions[0]?.accepted, true);
+  assert.equal(selection.decisions[1]?.reason, 'near-duplicate');
+  assert.equal(selection.decisions[1]?.duplicateOf, 'first');
+  assert.equal(selection.decisions[2]?.accepted, true);
+  assert.equal(selection.decisions[3]?.reason, 'hard-lock-violation');
+});
+
+test('variation selection validates candidate bounds and identifiers', () => {
+  const base = fixture();
+  const candidate = varyUniversalGameDNA(base, { seed: 1 });
+  assert.throws(() => selectDistinctVariations(base, Array.from({ length: 101 }, (_, index) => ({ id: String(index), dna: candidate }))), /VARIATION_CANDIDATE_COUNT_OUT_OF_BOUNDS/);
+  assert.throws(() => selectDistinctVariations(base, [{ id: 'same', dna: candidate }, { id: 'same', dna: candidate }]), /VARIATION_CANDIDATE_ID_DUPLICATE/);
+  assert.throws(() => selectDistinctVariations(base, [{ id: 'one', dna: candidate }], { minimumPairwiseDiversity: 101 }), /VARIATION_DIVERSITY_THRESHOLD_OUT_OF_BOUNDS/);
 });
 
 test('rejects incompatible concepts and out-of-bounds controls', () => {

@@ -61,7 +61,13 @@ function validateEmbedding(value: EmbeddingVector, providerId: string, checksum:
   if (!value || value.provider !== providerId || !value.provider.trim()) errors.push('provider');
   if (!value || typeof value.model !== 'string' || !value.model.trim()) errors.push('model');
   if (!value || !Number.isInteger(value.dimensions) || value.dimensions < 1 || value.dimensions > MAX_EMBEDDING_DIMENSIONS) errors.push('dimensions');
-  if (!value || !Array.isArray(value.vector) || value.vector.length !== value.dimensions || !value.vector.every((item) => typeof item === 'number' && Number.isFinite(item))) errors.push('vector');
+  if (!value || !Array.isArray(value.vector) || value.vector.length !== value.dimensions || !value.vector.every((item) => typeof item === 'number' && Number.isFinite(item))) {
+    errors.push('vector');
+  } else {
+    const magnitude = Math.hypot(...value.vector);
+    if (!Number.isFinite(magnitude) || magnitude <= Number.EPSILON) errors.push('vector.magnitude');
+    else if (value.normalized === true && Math.abs(magnitude - 1) > 1e-3) errors.push('vector.normalization');
+  }
   if (!value || value.sourceChecksum !== checksum) errors.push('sourceChecksum');
   if (!value || typeof value.normalized !== 'boolean') errors.push('normalized');
   return errors;

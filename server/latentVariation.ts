@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
   validateUniversalGameDNA,
@@ -8,11 +9,42 @@ import {
 
 export const LATENT_VARIATION_SCHEMA = 'qengine.latent-variation/v1' as const;
 export const MAX_VARIATION_STRENGTH = 1;
+export const MAX_VARIATION_CANDIDATES = 100;
+export const DEFAULT_MIN_PAIRWISE_DIVERSITY = 0.75;
 
 export interface VariationOptions {
   seed: number;
   strength?: number;
   paths?: string[];
+}
+export interface VariationCandidateInput {
+  id: string;
+  dna: UniversalGameDNA;
+}
+export interface VariationSelectionOptions {
+  /** Mean absolute feature-space distance in percentage points; provisional, not a learned semantic threshold. */
+  minimumPairwiseDiversity?: number;
+}
+export interface VariationCandidateDecision {
+  id: string;
+  accepted: boolean;
+  fingerprint: string | null;
+  reason?: 'invalid-dna' | 'hard-lock-violation' | 'insufficient-diversity' | 'exact-duplicate' | 'near-duplicate';
+  duplicateOf?: string;
+  diversityFromBase: number;
+  nearestAcceptedDiversity?: number;
+  lineage: {
+    parentIdentityId: string;
+    parentSourceChecksum: string;
+    seed: number | null;
+  };
+  diagnostics: string[];
+}
+export interface VariationSelectionResult {
+  schemaVersion: typeof LATENT_VARIATION_SCHEMA;
+  minimumPairwiseDiversity: number;
+  decisions: VariationCandidateDecision[];
+  acceptedIds: string[];
 }
 export interface VariationAssessment {
   validDNA: boolean;
@@ -297,5 +329,134 @@ export function assessVariation(base: UniversalGameDNA, candidate: UniversalGame
     diversityScore: Number((diversity * 100).toFixed(4)),
     featureFidelityScore: Number((clamp(1 - diversity, 0, 1) * 100).toFixed(4)),
     diagnostics,
+  };
+}
+
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => [key, canonicalize(item)]));
+  }
+  return value;
+}
+
+/**
+ * Stable fingerprint of the feature families currently changed by latent variation.
+ * This is an exact duplicate key, not a semantic-similarity or gameplay-quality score.
+ */
+export function fingerprintVariation(dna: UniversalGameDNA): string {
+  const validation = validateUniversalGameDNA(dna);
+  if (!validation.valid) throw new TypeError('DNA_INPUT_INVALID');
+  const projection = {
+    identityId: dna.identity.id,
+    sourceChecksum: dna.provenance.sourceChecksum,
+    experience: {
+      genres: dna.experience.genres,
+      moods: dna.experience.moods,
+      axes: dna.experience.axes,
+      playerAgency: dna.experience.playerAgency ?? null,
+      challenge: dna.experience.challenge ?? null,
+    },
+    camera: {
+      fov: dna.camera.fov ?? null,
+      smoothing: dna.camera.smoothing ?? null,
+      lookAhead: dna.camera.lookAhead ?? null,
+      shakeIntensity: dna.camera.shakeIntensity ?? null,
+    },
+    artStyle: dna.art.style,
+    audioVisual: {
+      musicMood: dna.audioVisual.music?.mood ?? [],
+      vfx: dna.audioVisual.vfx ?? [],
+    },
+    semanticRepresentation: dna.provenance.semanticRepresentation ?? null,
+  };
+  return createHash('sha256').update(JSON.stringify(canonicalize(projection)), 'utf8').digest('hex');
+}
+
+/**
+ * Deterministically selects a bounded set of valid, hard-lock-preserving variants.
+ * Exact and feature-space near duplicates are rejected in input order. The threshold
+ * is a configurable heuristic over the currently measured feature families only.
+ */
+export function selectDistinctVariations(
+  base: UniversalGameDNA,
+  candidates: VariationCandidateInput[],
+  options: VariationSelectionOptions = {}
+): VariationSelectionResult {
+  const baseValidation = validateUniversalGameDNA(base);
+  if (!baseValidation.valid) throw new TypeError('DNA_INPUT_INVALID');
+  if (!Array.isArray(candidates) || candidates.length > MAX_VARIATION_CANDIDATES) {
+    throw new RangeError('VARIATION_CANDIDATE_COUNT_OUT_OF_BOUNDS');
+  }
+  const minimumPairwiseDiversity = options.minimumPairwiseDiversity ?? DEFAULT_MIN_PAIRWISE_DIVERSITY;
+  if (!Number.isFinite(minimumPairwiseDiversity) || minimumPairwiseDiversity < 0 || minimumPairwiseDiversity > 100) {
+    throw new RangeError('VARIATION_DIVERSITY_THRESHOLD_OUT_OF_BOUNDS');
+  }
+  const ids = new Set<string>();
+  const accepted: Array<{ id: string; dna: UniversalGameDNA; fingerprint: string }> = [];
+  const decisions: VariationCandidateDecision[] = [];
+
+  for (const candidate of candidates) {
+    if (!candidate || typeof candidate.id !== 'string' || !candidate.id.trim() || candidate.id.length > 128) {
+      throw new TypeError('VARIATION_CANDIDATE_ID_INVALID');
+    }
+    if (ids.has(candidate.id)) throw new TypeError('VARIATION_CANDIDATE_ID_DUPLICATE');
+    ids.add(candidate.id);
+
+    const assessment = assessVariation(base, candidate.dna);
+    const fingerprint = assessment.validDNA ? fingerprintVariation(candidate.dna) : null;
+    const lineage = {
+      parentIdentityId: base.identity.id,
+      parentSourceChecksum: base.provenance.sourceChecksum,
+      seed: Number.isInteger(candidate.dna?.provenance?.seed) ? candidate.dna.provenance.seed! : null,
+    };
+    let reason: VariationCandidateDecision['reason'];
+    let duplicateOf: string | undefined;
+    let nearestAcceptedDiversity: number | undefined;
+
+    if (!assessment.validDNA) reason = 'invalid-dna';
+    else if (!assessment.hardLocksPreserved) reason = 'hard-lock-violation';
+    else if (assessment.diversityScore < minimumPairwiseDiversity) reason = 'insufficient-diversity';
+    else {
+      const exactDuplicate = accepted.find((item) => item.fingerprint === fingerprint);
+      if (exactDuplicate) {
+        reason = 'exact-duplicate';
+        duplicateOf = exactDuplicate.id;
+      } else if (accepted.length > 0) {
+        const comparisons = accepted.map((item) => ({
+          item,
+          score: assessVariation(item.dna, candidate.dna).diversityScore,
+        })).sort((left, right) => left.score - right.score);
+        nearestAcceptedDiversity = comparisons[0]!.score;
+        if (nearestAcceptedDiversity < minimumPairwiseDiversity) {
+          reason = 'near-duplicate';
+          duplicateOf = comparisons[0]!.item.id;
+        }
+      }
+    }
+
+    const acceptedCandidate = !reason;
+    if (acceptedCandidate) accepted.push({ id: candidate.id, dna: candidate.dna, fingerprint: fingerprint! });
+    decisions.push({
+      id: candidate.id,
+      accepted: acceptedCandidate,
+      fingerprint,
+      ...(reason ? { reason } : {}),
+      ...(duplicateOf ? { duplicateOf } : {}),
+      diversityFromBase: assessment.diversityScore,
+      ...(nearestAcceptedDiversity !== undefined ? { nearestAcceptedDiversity } : {}),
+      lineage,
+      diagnostics: assessment.diagnostics,
+    });
+  }
+
+  return {
+    schemaVersion: LATENT_VARIATION_SCHEMA,
+    minimumPairwiseDiversity,
+    decisions,
+    acceptedIds: decisions.filter((decision) => decision.accepted).map((decision) => decision.id),
   };
 }
