@@ -126,7 +126,7 @@ jobs:
                 '| Workflow | Total | Completed | Retained | Candidates |',
                 '|---|---:|---:|---:|---:|',
                 ...report.workflows.map(w =>
-                  `| ${w.name.replace(/\\|/g, '\\\\|')} | ${w.totalRuns} | ${w.completedRuns} | ${w.retainedRuns} | ${w.deletionCandidates} |`
+                  `| ${w.name.replace(/\|/g, '\\\\|')} | ${w.totalRuns} | ${w.completedRuns} | ${w.retainedRuns} | ${w.deletionCandidates} |`
                 ),
                 '',
                 'The JSON report is archived before the deletion job can start.'
