@@ -261,6 +261,12 @@ test('parseBundledGameAssetBytes rejects extension/content mismatches and accept
   const invalidGlb = makeMinimalGlb();
   new DataView(invalidGlb.buffer, invalidGlb.byteOffset, invalidGlb.byteLength).setUint32(4, 1, true);
 
+  const validBinaryFbx = new Uint8Array(64);
+  validBinaryFbx.set(new TextEncoder().encode('Kaydara FBX Binary  \\x00\\x1a\\x00'), 0);
+  new DataView(validBinaryFbx.buffer).setUint32(23, 7400, true);
+  const invalidBinaryFbx = validBinaryFbx.slice();
+  invalidBinaryFbx[21] = 0x00;
+
   const invalidCases: Array<[string, Uint8Array]> = [
     ['spoof.png', new TextEncoder().encode('not a PNG image')],
     ['spoof.webp', new TextEncoder().encode('RIFF0000NOPE')],
@@ -289,11 +295,6 @@ test('parseBundledGameAssetBytes rejects extension/content mismatches and accept
 
   const validSvg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1z"/></svg>');
   const validAsciiFbx = new TextEncoder().encode('; FBX 7.4.0 project file\nObjects: {}');
-  const validBinaryFbx = new Uint8Array(64);
-  validBinaryFbx.set(new TextEncoder().encode('Kaydara FBX Binary  \x00\x1a\x00'), 0);
-  new DataView(validBinaryFbx.buffer).setUint32(23, 7400, true);
-  const invalidBinaryFbx = validBinaryFbx.slice();
-  invalidBinaryFbx[21] = 0x00;
   const validAtlasJson = new TextEncoder().encode(JSON.stringify({ frames: {} }));
   const validAtlasText = new TextEncoder().encode('hero.png\nsize: 16,16\nidle_0\n  xy: 0, 0\n  size: 16, 16');
 
