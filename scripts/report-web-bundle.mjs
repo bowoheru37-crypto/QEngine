@@ -61,6 +61,10 @@ if (!entry.sources.some((source) => source.includes('/node_modules/preact/'))) {
   throw new Error('Preact compatibility runtime was not found in the initial entry chunk.');
 }
 
+if (entry.generatedBytes > 65_536) {
+  throw new Error('Initial JavaScript entry exceeds the 64 KiB budget: ' + entry.generatedBytes + ' bytes.');
+}
+
 await mkdir(artifactDir, { recursive: true });
 const report = {
   generatedAt: new Date().toISOString(),
