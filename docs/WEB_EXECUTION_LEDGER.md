@@ -6,8 +6,8 @@
 **Current main:** `70129c3572738895812a901c0da77ff7310c8c0d`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
 **Only active web integration PR:** [#46](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
-**Latest application/test exact-head CI checkpoint:** `f179d365ba9855e237e0bf946067b0a2b6c655b1`  
-**Latest completed application/test CI evidence:** `f179d365ba9855e237e0bf946067b0a2b6c655b1`  
+**Latest application/test exact-head CI checkpoint:** `48cb0125f952744dc7fff0b6903c35c39c87b2ec`  
+**Latest completed application/test CI evidence:** `48cb0125f952744dc7fff0b6903c35c39c87b2ec`  
 **PR #37:** CLOSED without merge; historical branch retained for audit.
 
 ## 1. Non-negotiable branch policy
@@ -274,3 +274,35 @@ Lighthouse report artifact: `qengine-lighthouse-report`, artifact ID `1670278192
 - Issue #36 remains OPEN. W2-B, W3–W7 and production readiness remain incomplete.
 - No merge to `main`; PR #46 remains the sole active Web integration PR.
 - This entry is the latest full CI evidence for the application/test batch. Any later documentation commit creates a new PR head and requires fresh exact-head CI before release.
+
+
+## 17. Binary FBX header compatibility correction — 2026-12-14
+
+**Application/test head:** `48cb0125f952744dc7fff0b6903c35c39c87b2ec`  
+**Branch / PR:** `integration/asset-workspace-mainline` / PR #46  
+**Compare at this head:** 37 commits ahead, 0 behind `main`; 16 changed paths.
+
+### Finding and correction
+- The attachment signature guard and model metadata parser previously checked a lowercase/non-canonical FBX header prefix. This could reject standard binary FBX files.
+- Both paths now require the 21-byte magic `Kaydara FBX Binary  \0`, marker bytes `0x1A 0x00`, and a 32-bit little-endian version at offset 23 before treating the content as binary FBX.
+- The parser and tests use the canonical case. Regression fixtures cover a valid binary FBX header and rejection when the marker bytes are malformed.
+- This only establishes binary FBX header recognition and metadata extraction. It is not a complete FBX parser, geometry renderer, conversion or lossless round-trip claim.
+
+### Exact-head CI — all four workflows passed on the same SHA
+| Workflow | Run | Result |
+|---|---:|---|
+| Validate QEngine Web | `49178592581` | PASS — production build/typecheck, lint, planning adapter (including FBX/signature tests), world-document and asset-manifest tests, PORT and Docker smoke |
+| QEngine Web E2E | `49178592527` | PASS — Chromium desktop/mobile, PWA, game/offline journeys, shared Redis rate-limit verification, Godot Web headless validation, three Lighthouse audits and enforced thresholds |
+| QEngine Agent API Container | `49178592629` | PASS — production container build and secured API smoke |
+| Secret scanning | `49178592586` | PASS — repository and commit-history scan |
+
+Lighthouse report artifact: `qengine-lighthouse-report`, artifact ID `16702819863`, associated with E2E run `49178592527`, retained until 2026-12-27. Lab threshold success is not a substitute for real-user metrics or physical-device certification.
+
+### Test-failure trace and resolution
+- An intermediate test commit had TypeScript errors TS2448/TS2454 because the invalid binary FBX fixture was referenced before declaration. The fixture was moved before the negative-case array and its byte escapes were corrected.
+- Final exact-head build/typecheck and test suites passed on `48cb0125f952744dc7fff0b6903c35c39c87b2ec`; the intermediate failure is not treated as accepted evidence.
+
+### Release boundaries
+- Issue #36 remains OPEN. The general project asset library, IndexedDB store/concurrency/quota/recovery, secure ZIP CRC/decompression/path handling and cancellation/rollback, parser-grade SVG sanitization, media decoder validation, glTF dependency resolution, actual imported-model geometry rendering, complete asset-specific desktop/mobile journeys, production hosting/provider verification and final W0–W7 acceptance remain outstanding.
+- No merge to `main`; PR #46 remains the sole active Web integration PR.
+- The following documentation synchronization will create a new PR head and requires fresh exact-head CI before release consideration.
