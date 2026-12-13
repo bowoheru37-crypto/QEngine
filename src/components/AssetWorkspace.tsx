@@ -54,7 +54,7 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
     return records;
   }, [safeProjectId]);
 
-  const makeManifest = useCallback((records: QEngineAssetRecord[]): QEngineAssetManifestV1 => {
+  const makeManifest = useCallback((records: QEngineAssetRecord[], touch = false): QEngineAssetManifestV1 => {
     const base = Array.isArray(initialManifest)
       ? createAssetManifest(safeProjectId, initialManifest)
       : initialManifest || createAssetManifest(safeProjectId);
@@ -62,7 +62,7 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
       ...base,
       schemaVersion: 'qengine.assets/v1',
       projectId: safeProjectId,
-      updatedAt: new Date().toISOString(),
+      updatedAt: touch ? new Date().toISOString() : (base.updatedAt || records[records.length - 1]?.importedAt || '1970-01-01T00:00:00.000Z'),
       assets: records,
       references: (base.references || []).filter((reference) => records.some((asset) => asset.id === reference.assetId)),
     };
@@ -112,7 +112,7 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
       failures.push(reason instanceof Error ? reason.message : 'Gagal memuat daftar aset.');
       return [];
     });
-    onManifestChange?.(makeManifest(records));
+    onManifestChange?.(makeManifest(records, true));
     setStatus(imported + ' aset berhasil diimpor.');
     if (failures.length) setError(failures.slice(0, 4).join('\n') + (failures.length > 4 ? '\nDan ' + (failures.length - 4) + ' file lain gagal.' : ''));
     setBusy(false);
