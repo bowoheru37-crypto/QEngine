@@ -42,6 +42,7 @@ The root application is served locally at http://localhost:3000. The server hono
 - OPENAI_MAX_OUTPUT_TOKENS: optional output-token ceiling; defaults to `24000`.
 - QENGINE_AGENT_API_KEY: optional bearer secret (minimum 32 characters) for the secured `/api/agent/*` REST bridge and MCP upstream authentication. Never expose it in frontend variables or commit it.
 - QENGINE_MUNGIL_PLANNING_ENABLED: optional server-side planning flag; defaults to `false`. Keep disabled unless deliberately enabled in an authorized environment after review.
+- QENGINE_UNIVERSAL_DNA_ENABLED: optional Universal Game DNA planning/generation flag; defaults to `false`. When enabled, `/api/agent/plan` returns deterministic quality gates and `/api/agent/generate` accepts `gameDNA`; warning plans require explicit `confirmReview: true`, while blocked plans are rejected.
 - VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID: required Firebase web-app configuration.
 - VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, and VITE_FIREBASE_DATABASE_ID: optional/feature-dependent Firebase configuration.
 
