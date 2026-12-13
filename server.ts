@@ -401,7 +401,7 @@ async function runGameGenerationPipeline(
       label: `Mengindeks ${stats.totalFiles} file engine/godot/ dengan Gemini Embeddings`,
       detail: 'Memetakan renderer, core math, input, audio, animation, dan export...',
     });
-    const indexed = await matchGodotSubsystems(input.prompt, ai, 6);
+    const indexed = await matchGodotSubsystems(input.prompt, ai, 6, pipelineSignal);
     throwIfAborted(pipelineSignal);
     subsystems = indexed.subsystems;
     embeddingMethod = indexed.method;
