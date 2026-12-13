@@ -488,3 +488,44 @@ test("Universal Game DNA agent plan generates a browser artifact that runs in Ch
   await page.getByRole("button", { name: "Collect" }).click();
   await expect(page.locator("#score")).toHaveText("1");
 });
+
+
+test("Mungil workbench compiles, previews, imports and exports source, bytecode and WASM", async ({ page }) => {
+  await mockExternalServices(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Mungil Language" }).click();
+  await expect(page.getByText("Mungil Language Workbench")).toBeVisible();
+
+  const source = "fn main() -> f64 { return (12 + 8) * 2 - 6 / 3; }";
+  await page.getByLabel("Mungil source editor").fill(source);
+  await page.getByRole("button", { name: "Compile & Run" }).click();
+  await expect(page.getByText("38", { exact: true })).toBeVisible();
+
+  const sourceDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Source · .mungil/ }).click();
+  const sourceDownload = await sourceDownloadPromise;
+  expect(sourceDownload.suggestedFilename()).toBe("main.mungil");
+  const sourcePath = await sourceDownload.path();
+  expect(sourcePath).toBeTruthy();
+  await page.locator('input[type="file"]').setInputFiles(sourcePath);
+  await expect(page.getByRole("status")).toContainText("Import source berhasil");
+
+  const bytecodeDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Binary bytecode/ }).click();
+  const bytecodeDownload = await bytecodeDownloadPromise;
+  expect(bytecodeDownload.suggestedFilename()).toBe("main.mbc");
+  const bytecodePath = await bytecodeDownload.path();
+  expect(bytecodePath).toBeTruthy();
+  await page.locator('input[type="file"]').setInputFiles(bytecodePath);
+  await expect(page.getByRole("status")).toContainText("Import bytecode tervalidasi");
+
+  await page.getByRole("button", { name: "Compile & Run" }).click();
+  const wasmDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: /WebAssembly/ }).click();
+  const wasmDownload = await wasmDownloadPromise;
+  expect(wasmDownload.suggestedFilename()).toBe("main.wasm");
+  const wasmPath = await wasmDownload.path();
+  expect(wasmPath).toBeTruthy();
+  await page.locator('input[type="file"]').setInputFiles(wasmPath);
+  await expect(page.getByRole("status")).toContainText("Modul WASM berhasil divalidasi");
+});
