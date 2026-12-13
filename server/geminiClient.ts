@@ -124,6 +124,17 @@ export const BROWSER_GAME_GENERATION_SCHEMA = {
   required: ['title', 'dimension', 'genre', 'summary', 'controls', 'announcerLine', 'assetManifest', 'htmlGame', 'engineeringPrompt'],
 };
 
+export const BROWSER_GAME_REFINE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    title: { type: Type.STRING },
+    summary: { type: Type.STRING },
+    changeNotes: { type: Type.STRING, description: 'Short summary of browser game changes.' },
+    htmlGame: { type: Type.STRING, description: 'Updated complete standalone playable HTML5 document.' },
+  },
+  required: ['title', 'summary', 'changeNotes', 'htmlGame'],
+};
+
 export const GAME_REFINE_SCHEMA = {
   type: Type.OBJECT,
   properties: {
