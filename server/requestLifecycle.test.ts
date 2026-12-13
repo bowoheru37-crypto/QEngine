@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { throwIfAborted, withAbortSignal, withTransientRetry } from './requestLifecycle.ts';
+import { EventEmitter } from 'node:events';
+import { bindResponseAbort, throwIfAborted, withAbortSignal, withTransientRetry } from './requestLifecycle.ts';
 
 test('transient failures retry within the configured bounded schedule', async () => {
   let calls = 0;
@@ -75,4 +76,43 @@ test('an in-flight operation stops being awaited immediately after abort', async
   controller.abort(new Error('CLIENT_DISCONNECTED'));
   await assert.rejects(pending, /CLIENT_DISCONNECTED/);
   assert.equal(settled, true);
+});
+
+
+test('response close aborts work when the client disconnects before completion', () => {
+  class FakeResponse extends EventEmitter {
+    writableEnded = false;
+  }
+  const response = new FakeResponse();
+  const binding = bindResponseAbort(response);
+  response.emit('close');
+
+  assert.equal(binding.signal.aborted, true);
+  assert.equal((binding.signal.reason as Error).message, 'CLIENT_DISCONNECTED');
+  binding.dispose();
+});
+
+test('a normally ended response does not abort its completed request', () => {
+  class FakeResponse extends EventEmitter {
+    writableEnded = true;
+  }
+  const response = new FakeResponse();
+  const binding = bindResponseAbort(response);
+  response.emit('close');
+
+  assert.equal(binding.signal.aborted, false);
+  binding.dispose();
+});
+
+test('disposing response binding removes its close listener', () => {
+  class FakeResponse extends EventEmitter {
+    writableEnded = false;
+  }
+  const response = new FakeResponse();
+  const binding = bindResponseAbort(response);
+  binding.dispose();
+  response.emit('close');
+
+  assert.equal(binding.signal.aborted, false);
+  assert.equal(response.listenerCount('close'), 0);
 });
