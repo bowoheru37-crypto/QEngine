@@ -707,3 +707,10 @@ Apply these standards pragmatically:
 - Current main baseline is now `66c77674dd2a6bd46e0671e46705d3484f97015a`; this is a documentation-only merge after the previously recorded PR #43 baseline.
 - No push-triggered workflows were returned for this documentation-only merge; no application test or deployment is claimed from this commit.
 - PR #37 remains open/draft at `0f0294262f9e53d4ac19a4d4c8491afcf1018851`; compare now reports 86 ahead / 6 behind, 24 changed paths, merge base `2e911f7402cf060fef4313582c91eee4264b97ec`, and `mergeable=false`. Keep it out of main until a fresh-main selective integration and exact-head acceptance are complete.
+
+
+---
+
+## Authoritative correction — 2026-12-14
+
+The live branch/PR/status authority is now `docs/WEB_EXECUTION_LEDGER.md`. Earlier snapshots below are preserved as historical records, not current branch instructions. Current main is `70129c3572738895812a901c0da77ff7310c8c0d`; the only active web branch/PR is `integration/asset-workspace-mainline` / PR #46, exact tested head `7f4907b85e834f0af637c0e3783b7f43fe2579e5`. PR #37 is CLOSED without merge. All five exact-head checks for PR #46 passed (runs `49161755720`, `49161755740`, `49161755721`, `49161755746`). This acceptance covers the world-document contract foundation only; issue #36 and production readiness remain open.
