@@ -675,3 +675,13 @@ Apply these standards pragmatically:
 - Added automated tests for positive signatures, extension spoofing, malicious SVG, invalid GLB, remote GLTF resources, FBX signature, JSON schema and size limits.
 - Persisted the typed manifest metadata with cloud game records and restore it when loading an Arcade game. Binary asset bytes are not uploaded to Firebase; current storage is still browser-local and must be implemented in the next stage.
 - Not implemented yet: IndexedDB persistence, file picker/drop UI, media preview, 3D renderer/loaders, project ZIP import/export, external-resource resolution and cloud binary upload. Do not claim issue #36 complete until these stages pass.
+
+## Asset pipeline — Stage B: local workspace and project bundle transfer
+
+- Added a lazy-loaded Asset Workspace entry in the Studio drawer. The workspace supports browser file picker and drag/drop, per-file validation, progress/status, local asset listing, individual preview, download and deletion.
+- Added IndexedDB storage for validated binary assets with per-file (50 MB), per-project (200 MB) and per-project count (200 assets) limits. Asset bytes are not stored in localStorage or uploaded to Firebase.
+- Added native image/GIF, audio and video preview plus structural JSON preview for versioned scene/map/level/project documents. 3D files are signature/structure validated but explicitly marked partial until a renderer is integrated.
+- Added versioned project ZIP import/export with SHA-256 verification, canonical asset paths, bounded manifest size, entry count, per-file and total uncompressed sizes, reference validation, and rollback of partially imported assets. ZIP metadata uses stable timestamps.
+- Added UI messaging for cloud manifest metadata whose binary files are not present on the current device. Project ZIP is the transfer path; Firebase cloud save currently stores bounded metadata only.
+- Added Playwright coverage for SVG import, preview, ZIP export/re-import and path-traversal rejection. Added source-map guard requiring AssetWorkspace/assetStore/assetBundle to remain outside the initial entry and enforcing the 64 KiB initial JS budget.
+- Remaining issue #36 work: actual GLB/GLTF/FBX 3D renderer/loader support, resolving GLTF external dependencies within bundles, stronger real-file decode validation, scene/map/level authoring and runtime binding, cloud binary storage only if explicitly approved, and exact-head CI/Lighthouse evidence. Do not mark the asset pipeline complete yet.
