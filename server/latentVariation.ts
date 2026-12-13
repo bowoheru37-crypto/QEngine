@@ -137,7 +137,15 @@ function validateCandidate(candidate: UniversalGameDNA): void {
   if (!result.valid) throw new Error(`VARIATION_DNA_INVALID:${result.issues.map((issue) => issue.path).join(',')}`);
 }
 function selected(path: string, paths?: string[]): boolean {
-  return !paths?.length || paths.some((item) => path === item || path.startsWith(`${item}.`) || item.startsWith(`${path}.`));
+  if (!paths?.length) return true;
+  const normalize = (value: string) => value.replace(/\\[(\\d+)\\]/g, '.$1');
+  const normalizedPath = normalize(path);
+  return paths.some((item) => {
+    const normalizedItem = normalize(item);
+    return normalizedPath === normalizedItem ||
+      normalizedPath.startsWith(`${normalizedItem}.`) ||
+      normalizedItem.startsWith(`${normalizedPath}.`);
+  });
 }
 
 /** Interpolate compositional feature profiles while retaining the base concept identity and locks. */
