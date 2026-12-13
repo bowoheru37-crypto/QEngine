@@ -7,6 +7,18 @@ on:
     paths:
       - .github/workflows/workflow-run-consolidation.yml
   workflow_run:
+    # GitHub requires explicit workflow names for workflow_run triggers.
+    # Keep this list in sync when adding or renaming repository workflows.
+    workflows:
+      - Deploy QEngine Prompt Studio
+      - QEngine Web E2E
+      - Firebase Firestore Rules
+      - Import Godot source archive
+      - QEngine Agent API Container
+      - QEngine MCP Bridge
+      - Secret scanning
+      - Validate QEngine Web
+      - Workflow Run Consolidation
     types:
       - completed
   workflow_dispatch:
