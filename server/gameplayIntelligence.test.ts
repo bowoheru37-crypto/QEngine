@@ -101,3 +101,54 @@ test('enforces a bounded maximum planning budget and does not mutate DNA', () =>
   analyzeGameplayWorld(dna);
   assert.equal(JSON.stringify(dna), before);
 });
+
+
+test('analyzes world simulation systems, tick policy and dependency graph', () => {
+  const dna = fixture();
+  dna.world.simulation = {
+    mode: 'hybrid',
+    timeModel: 'tick-based',
+    tickRateHz: 60,
+    determinism: 'strict',
+    systems: [
+      { id: 'day-night', kind: 'day-night', update: 'tick', enabled: true, priority: 1 },
+      { id: 'weather', kind: 'weather', update: 'event', enabled: true, dependencies: ['day-night'] },
+      { id: 'ambient-wildlife', kind: 'ecosystem', update: 'on-demand', enabled: false },
+    ],
+  };
+  const report = analyzeGameplayWorld(dna);
+  assert.equal(report.valid, true);
+  assert.deepEqual(report.world.simulation, {
+    mode: 'hybrid', systemCount: 3, enabledSystemCount: 2, dependencyCycleCount: 0,
+  });
+});
+
+test('reports missing tick rate and rejects cyclic world-system dependencies', () => {
+  const dna = fixture();
+  dna.world.simulation = {
+    mode: 'rule-based',
+    timeModel: 'tick-based',
+    systems: [
+      { id: 'weather', kind: 'weather', update: 'tick', enabled: true, dependencies: ['ecosystem'] },
+      { id: 'ecosystem', kind: 'ecosystem', update: 'tick', enabled: true, dependencies: ['weather'] },
+    ],
+  };
+  const report = analyzeGameplayWorld(dna);
+  assert.equal(report.valid, false);
+  assert.equal(report.world.simulation.dependencyCycleCount, 1);
+  assert.ok(report.diagnostics.some((item) => item.code === 'world.simulation.tick_rate.missing'));
+  assert.ok(report.diagnostics.some((item) => item.code === 'world.simulation.dependency_cycle' && item.severity === 'error'));
+});
+
+test('rejects undeclared world-system dependencies and out-of-range tick rates', () => {
+  const dna = fixture();
+  dna.world.simulation = {
+    mode: 'continuous',
+    tickRateHz: 0,
+    systems: [{ id: 'weather', kind: 'weather', update: 'event', enabled: true, dependencies: ['missing'] }],
+  };
+  const report = analyzeGameplayWorld(dna);
+  assert.equal(report.valid, false);
+  assert.ok(report.diagnostics.some((item) => item.code === 'world.system.dependency.invalid'));
+  assert.ok(report.diagnostics.some((item) => item.code === 'number.range' && item.path === 'world.simulation.tickRateHz'));
+});
