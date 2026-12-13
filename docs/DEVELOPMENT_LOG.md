@@ -703,3 +703,13 @@ Apply these standards pragmatically:
 - Hardened it so scheduled executions always produce an archived dry-run report and never delete runs. Deletion now requires an explicit manual dispatch with `dry_run=false`.
 - Limited the inventory and deletion candidates to active workflows; disabled workflow history is excluded. Updated operations documentation to match.
 - The report artifact is still archived before any manually authorized cleanup; in-progress runs remain protected.
+
+
+### 2026-12-13 — P5 character, movement, animation and physics foundation (#25)
+
+- Added optional `parentId` to `CharacterState` as an additive v1 field for same-layer hierarchical state organization; existing flat state documents remain valid.
+- Added `server/characterIntelligence.ts` to analyze orthogonal state layers, parent references/cycles, one initial state per populated layer, state reachability, transition references/events/priorities, movement-mode transition references, animation event/clip bindings and bounded physics parameters.
+- Added runtime capability negotiation for selected physics mode, collision type and strict determinism. The report distinguishes supported, partial (only with an explicitly declared preferred/optional fallback), unsupported and not-evaluated; a missing required capability is not silently treated as supported.
+- Added `server/characterIntelligence.test.ts` for hierarchy cycles, cross-layer transitions, unreachable states, missing initial-state warnings, movement/animation validation, physics ranges, runtime negotiation and non-mutating canonical DNA analysis. Included the suite in `test:planning-adapter`.
+- The first CI typecheck identified that the test runtime fixture widened its platform/dimension values to generic strings. The fixture now explicitly uses `RuntimeTarget`; the subsequent build/typecheck and deterministic planning suite passed on the corrected head. Full workflow completion is still required.
+- This foundation validates profiles and runtime declarations; it does not execute animation clips or simulate physics. Real browser-runtime integration, deterministic physics fixtures and playable movement evidence remain open.
