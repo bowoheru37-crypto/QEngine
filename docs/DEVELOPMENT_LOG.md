@@ -705,3 +705,12 @@ Apply these standards pragmatically:
 - Regression tests: import of an 8 MiB PNG, and rejection of GLTF with 257 buffer/image dependencies.
 - Exact-head CI on `e4d008911239d6aa9ef6c07140fbae5a905dac45`: Validate QEngine Web `49132303837` — success; QEngine Web E2E `49132303844` — success; QEngine Agent API Container `49132303834` — success; Secret scanning `49132303903` — success. E2E included Chromium desktop/mobile coverage, offline checks, Godot headless validation and three Lighthouse audits.
 - Scope remains partial: no GLB/glTF/FBX renderer/loaders, packaged external-resource resolver, scene/map/level editor/runtime binding, cloud binary upload, or full Mungil/game runtime is claimed by this batch. Keep issue #36 open and PR #37 draft until the remaining acceptance criteria are implemented and tested.
+
+
+### 2026-12-13 — Cooperative cancellation for asset batch imports
+
+- Branch: `dev/asset-pipeline`; implementation commit: `a6dd635d014aa28da2d03fc3a51c2c371557fd05`.
+- Changed: `src/components/AssetWorkspace.tsx` now exposes a cancel action during individual-file batch imports. Cancellation is cooperative: the currently executing file validation is allowed to finish, then the importer stops before storing that file or starting the next file. Files already committed to IndexedDB remain available; the UI reports the exact partial-completion behavior instead of implying rollback.
+- Preserved: project count/size limits, per-file validation, checksum verification, manifest refresh and existing ZIP import/export behavior. No binary cloud storage or arbitrary WASM execution was enabled.
+- Validation status: GitHub Actions must pass on the exact consolidated head before this change is considered verified. No local build/test result is claimed.
+- Remaining issue #36 gates: actual GLB/glTF/FBX rendering/loading; safe packaged relative glTF dependency resolution; real-file decode validation; scene/map/level authoring and runtime binding; duplicate-content policy; cancellable ZIP import; expanded Playwright coverage for cancellation, delete/download and malformed real-world assets; exact-head CI and Lighthouse evidence.
