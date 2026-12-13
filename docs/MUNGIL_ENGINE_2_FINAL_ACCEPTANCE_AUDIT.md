@@ -207,3 +207,12 @@ The first event-contract CI attempt exposed a TypeScript narrowing issue for unt
 - No historical Actions runs were deleted. This is a safety correction only; it does not close any Mungil acceptance gate.
 - Exact final head `4a0ea6eef1e0f7d7bd05baef4f3cbc07dc72a91c` has no associated pull-request workflow runs or combined status at the time of this audit. Validation is therefore **pending/not run**, not passed. Recheck Actions before merge.
 - PR #29 remains draft/open/unmerged; issues #20–#28 remain open/partial. Rights clearance and P2–P8 provider/runtime acceptance gates remain outstanding.
+
+
+## Mungil Language v0.1 / WASM workbench — 2026-12-13
+
+- Added a browser-local numeric DSL compiler, MGB1 versioned binary bytecode, bounded stack VM and minimal WASM MVP emitter; see `docs/MUNGIL_LANGUAGE_WASM_TOOLCHAIN.md`.
+- Added workbench tab with source/bytecode import, imported-WASM compile validation (no instantiation), numeric preview and source/bytecode/WASM download.
+- Tests are registered in `test:planning-adapter`; exact-head CI is pending and must be checked before acceptance.
+- This is only a numeric-language v0.1 slice. Game scripting, scene graph, physics, graphics, assets (GLB/glTF/FBX/GIF), CAD/EDA, multiplayer, SDKs and native platforms remain roadmap items, not completed features.
+- Issue #30 tracks the staged program; all changes remain on the existing branch and PR #29. No additional PR was created.
