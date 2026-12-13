@@ -82,3 +82,14 @@ normalizes vectors locally, binds each vector to the input source checksum, supp
 cancellation, and returns generic errors without exposing provider response details. The test
 suite injects a fake SDK client and never contacts a live endpoint or stores credentials.
 A real provider smoke test remains open because it requires owner-controlled API configuration.
+
+
+## 2026-12-13 — Persistent continuity protocol and current execution checkpoint
+
+- Added mandatory session-start, work-batch, evidence-record and resumable-handoff procedures to the roadmap. The roadmap is the canonical phase/dependency plan; issues #20–#28 own acceptance progress; PR #29 owns consolidated delivery and merge gating; the development log is append-only chronological history; this audit owns evidence-based disposition; CI artifacts own machine-generated results.
+- Updated all nine open tracking issues (#20–#28) with an explicit current partial/open disposition, issue-specific remaining acceptance gates, links to canonical records, single-branch/single-PR delivery rules, and instructions to resume from the latest verified checkpoint rather than repeat completed work. Original acceptance checkboxes remain unchanged; no issue was closed.
+- Updated PR #29 with the continuity/evidence discipline, exact-SHA CI rule, current checkpoint and immediate resume action. PR remains draft and unmerged.
+- The continuity protocol requires each meaningful batch to record issue IDs, objective, changed paths, decisions, dependencies, exact commit SHA, actual test commands/results, workflow/run IDs and job conclusions, evidence links, blockers and next actionable task. Historical failures and superseded results must be preserved, not erased.
+- Documentation commits establishing this protocol: development log 3e4934fb840e317605cdf62b763e6ccc836bf788; roadmap 0b63a964f771c1d5feb59c259816417287d8e6a3. The roadmap update became the current branch head when this audit entry was prepared.
+- Exact-head CI on 0b63a964f771c1d5feb59c259816417287d8e6a3 was still running at inspection: Secret scanning passed (49100600917); Validate QEngine Web (49100600947) and QEngine Agent API Container (49100600990) were in progress; QEngine Web E2E (49100600965) was pending. No overall exact-head CI pass is claimed.
+- No implementation acceptance state changed in this documentation batch. Issues #20–#28 remain open/partial; PR #29 remains draft. The next session must inspect the newest branch HEAD and completed CI, then resume the highest-priority unmet criterion beginning with #20 without repeating completed foundations.
