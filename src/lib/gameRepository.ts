@@ -49,6 +49,7 @@ export async function saveGameToCloud(
     dimension: game.dimension || '2D',
     godotModules: game.godotModules.slice(0, 16).map((m) => m.slice(0, 160)),
     announcerLine: (game.announcerLine || '').slice(0, 400),
+    assetManifest: game.assetManifest || [],
     isPublic,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
