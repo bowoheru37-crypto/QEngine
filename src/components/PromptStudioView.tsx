@@ -25,9 +25,9 @@ const QUALITY_OPTIONS = [
 
 const DEFAULT_FORM = {
   project: 'QEngine Browser Game',
-  goal: 'Game 2D/3D berbasis browser yang cepat, responsif, dan dapat dimainkan dengan kontrol sentuh maupun keyboard/mouse.',
+  goal: 'Game berbasis browser yang cepat, responsif, dan dapat dimainkan dengan kontrol sentuh maupun keyboard/mouse.',
   stack: 'Web (HTML5 Canvas / WebGL + TypeScript)',
-  appType: 'Game 2D / 3D',
+  appType: 'Game Browser',
   audience: 'Pemain kasual & mobile gamer',
   features:
     'Menu utama dan kontrol sentuh responsif\nLoop gameplay 60fps dengan partikel dan audio\nSistem skor dan penyimpanan rekor lokal\nMode pause dan restart instan',
@@ -48,6 +48,10 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({ onSendToGene
       const saved = localStorage.getItem('qengine-prompt-studio-v2');
       if (saved) {
         const restored = { ...DEFAULT_FORM, ...JSON.parse(saved) };
+        if (restored.appType === 'Game 2D / 3D') restored.appType = DEFAULT_FORM.appType;
+        if (restored.goal === 'Game 2D/3D berbasis browser yang cepat, responsif, dan dapat dimainkan dengan kontrol sentuh maupun keyboard/mouse.') {
+          restored.goal = DEFAULT_FORM.goal;
+        }
         if (['Godot Engine 4.8 (GDScript) + Web HTML5', 'Flutter (Dart)', 'React Native (TypeScript)', 'Native Android (Kotlin + Jetpack Compose)'].includes(restored.stack)) {
           restored.stack = DEFAULT_FORM.stack;
         }
