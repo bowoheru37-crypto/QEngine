@@ -569,3 +569,14 @@ Apply these standards pragmatically:
 - The feature flag remains disabled by default; original user prompt and target remain canonical. Hints are bounded to 2,400 characters and never represent generated assets or executed tasks.
 - Provenance review: visible concept module commit history is authored by the user's GitHub account, and the user previously confirmed permission to adapt code they own. The inspected upstream root has no LICENSE/LICENSE.md/COPYING; no third-party source, dependencies or assets were adopted.
 - Registered the adapted concept regression suite in QEngine's existing planning CI script. Exact-head verification is required for this adaptation.
+
+
+### 2026-12-13 — repository-only completion boundary
+
+- User confirmed that hosting/deployment is not required for this phase; server-side configuration and any future provider/server adaptation will be handled separately by the owner through Google AI Studio.
+- No deployment was attempted, no new service or production secret was created, and the unrelated MungilEngine Vercel project was not reused.
+- Updated provider/MCP documentation to distinguish implemented and CI-tested code from unhosted integrations. The Render instructions are now explicitly marked as an optional future reference, not an active task or release prerequisite.
+- Final exact PR head `75689ca6f43c55004fad060193a9767a07f95457` passed five workflow types: Validate QEngine Web, QEngine Web E2E, QEngine Agent API Container, QEngine MCP Bridge, and Secret Scanning. The deterministic planning/provider/auth/artifact suite passed 44/44.
+- Real Express route tests cover agent authentication/health, prompt validation, eligible 2D planner guidance, 3D fallback, agent generation and provider abort on client disconnect using a deterministic mocked Responses API.
+- Remaining owner-side checks (live provider credentials/output quality, public hosting, private ChatGPT app connection and physical-device behavior) are not represented as completed and are not blockers for this repository-only scope.
+- Planning remains opt-in and disabled by default. Existing QEngine UI and canonical generator behavior remain the fallback; native Android/desktop work remains deferred.
