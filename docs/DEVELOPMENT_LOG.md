@@ -593,3 +593,13 @@ Apply these standards pragmatically:
 - The first E2E attempt exposed a test-fixture-only SSE escaping defect; the mock event delimiters were corrected and the exact final PR head passed all checks. PR #19 was squash-merged into `main` as `3d836c52ca16362c36697db7ad04ef62865c43c8`.
 - Final CI evidence on PR head `dcf20e9d4a6700a7bf03076af82eaa14c89a87d2`: Validate QEngine Web, QEngine Web E2E, and Secret Scanning all passed. Production build/typecheck/lint, deterministic planner tests, Docker production smoke test, legacy PWA tests (38), root React E2E tests (8), Godot 4.8 headless validation, and Lighthouse thresholds passed. Lighthouse: Performance 94, Accessibility 100, Best Practices 100, SEO 100; LCP 2558 ms, CLS 0.004, TBT 0 ms.
 - No hosting, deployment migration, production provider configuration, or native Android/desktop build was performed.
+
+
+## 2026-12-13 — Category branches and single release integration gate
+
+- Established `integration/ready-for-main` from `main` as the sole staging branch for the eventual one-PR release to `main`.
+- Created eight permanent category branches: `dev/mungil-language`, `dev/game-intelligence`, `dev/asset-pipeline`, `dev/physics-runtime`, `dev/gameplay-runtime`, `dev/editor-workspace`, `dev/web-runtime`, and `dev/quality-engineering`. These are long-lived work branches, not per-task branches.
+- Retargeted PR #32 from `main` to `integration/ready-for-main`. Exact head `288bdb860f40f2440159fdc27e2eed41e7e0fa93` passed Secret scanning (49110675493), Agent API Container (49110675576), Validate QEngine Web (49110675525), and QEngine Web E2E (49110675501). The first E2E attempt failed only the Lighthouse Performance threshold (82 vs required 85); the targeted rerun passed. The earlier failure is retained as historical evidence.
+- Squash-merged PR #32 into the integration branch only: merge commit `657d646d2a532eec7f14a9ab101ade07eb9f62ad`. It has not been promoted to `main`.
+- PR #29 remains draft and unmerged. Its acceptance audit explicitly marks P0 rights clearance and several P2–P8 provider/runtime gates partial or open. Its broad branch overlaps already extracted work; do not merge wholesale. Continue by extracting only complete, independently validated category batches.
+- Added `docs/INTEGRATION_GOVERNANCE.md` as the canonical branch, promotion, acceptance-evidence and anti-duplication policy. The final integration PR is intentionally not opened until the category work that qualifies for release has been collected and the exact integration head passes all required checks.
