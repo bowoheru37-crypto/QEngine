@@ -57,11 +57,13 @@ export function validateAssetBundleManifest(value: unknown): QEngineAssetManifes
     if (ids.has(asset.id) || (typeof asset.path === 'string' && paths.has(asset.path))) {
       throw new Error('ASSET_BUNDLE_DUPLICATE');
     }
+    if (typeof asset.path !== 'string' || !isSafeAssetPath(asset.path, asset)) {
+      throw new Error('ASSET_BUNDLE_PATH_INVALID');
+    }
     if (typeof asset.name !== 'string' || !asset.name.trim() || asset.name.length > 120
       || typeof asset.path !== 'string'
       || typeof asset.kind !== 'string' || !ASSET_KINDS.has(asset.kind)
       || typeof asset.format !== 'string' || !ASSET_FORMATS.has(asset.format)
-      || !isSafeAssetPath(asset.path, asset)
       || !Number.isSafeInteger(asset.sizeBytes) || asset.sizeBytes <= 0 || asset.sizeBytes > MAX_ASSET_FILE_BYTES
       || typeof asset.sha256 !== 'string' || !SHA256_PATTERN.test(asset.sha256)
       || typeof asset.importedAt !== 'string' || asset.importedAt.length > 40 || !Number.isFinite(Date.parse(asset.importedAt))
