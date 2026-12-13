@@ -47,7 +47,11 @@ jobs:
             -e QENGINE_AGENT_API_KEY="$token" \
             -e AI_PROVIDER=auto \
             qengine-agent-api:test
-          cleanup() { docker stop qengine-agent-api-test >/dev/null 2>&1 || true; }
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then docker logs qengine-agent-api-test || true; fi
+            docker stop qengine-agent-api-test >/dev/null 2>&1 || true
+          }
           trap cleanup EXIT
           for attempt in $(seq 1 40); do
             if curl -fsS http://127.0.0.1:4176/api/health >/tmp/qengine-agent-health.json; then
@@ -55,6 +59,8 @@ jobs:
             fi
             sleep 2
           done
+          unauthorized_status=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4176/api/agent/health)
+          test "$unauthorized_status" = "401"
           curl -fsS http://127.0.0.1:4176/api/agent/health \
             -H "Authorization: Bearer $token" >/tmp/qengine-agent-secure-health.json
           python - <<'PY'
