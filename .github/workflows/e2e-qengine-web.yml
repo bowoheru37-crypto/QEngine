@@ -141,7 +141,7 @@ jobs:
           assert min(scores["performance"]) >= 85, "An individual Performance score fell below 85"
           for name in ("accessibility", "best-practices", "seo"):
             assert min(scores[name]) >= 95, f"{name} score fell below 95 in at least one run"
-          assert medians["lcp_ms"] <= 2500 and max(lcp) <= 3000, "LCP median or outlier threshold exceeded"
+          assert max(lcp) <= 2500, "LCP exceeds 2,500ms in at least one run"
           assert max(cls) <= 0.05, "CLS exceeds 0.05 in at least one run"
           assert max(tbt) <= 150, "TBT exceeds 150ms in at least one run"
           assert medians["unused_js_bytes"] <= 71722, "Unused JavaScript reduction is below 50%"
