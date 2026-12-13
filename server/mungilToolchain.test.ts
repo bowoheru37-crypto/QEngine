@@ -59,7 +59,7 @@ function constantInstruction(value: number): number[] {
 
 test('rejects hostile but checksum-valid bytecode before unsafe VM execution', () => {
   assert.throws(() => runMungilBytecode(bytecodeWithPayload([0x10, 0xff])), /Stack underflow/);
-  assert.throws(() => runMungilBytecode(bytecodeWithPayload([0x01, ...new Array(8).fill(0), 0xff])), /tepat satu nilai/);
+  assert.throws(() => runMungilBytecode(bytecodeWithPayload([0x01, ...new Array(8).fill(0), 0x01, ...new Array(8).fill(0), 0xff])), /tepat satu nilai/);
   assert.throws(() => runMungilBytecode(bytecodeWithPayload([
     ...constantInstruction(1), ...constantInstruction(0), 0x13, 0xff,
   ])), /Pembagian dengan nol/);
