@@ -23,6 +23,16 @@ describe('QEngine asset import batch limits', () => {
   });
 });
 
+describe('QEngine project asset capacity', () => {
+  it('keeps existing capacity boundaries explicit', () => {
+    assert.equal(hasProjectAssetCapacity(0), true);
+    assert.equal(hasProjectAssetCapacity(MAX_PROJECT_ASSET_COUNT - 1), true);
+    assert.equal(hasProjectAssetCapacity(MAX_PROJECT_ASSET_COUNT), false);
+    assert.throws(() => hasProjectAssetCapacity(-1), /ASSET_IMPORT_CAPACITY_INVALID/);
+    assert.throws(() => hasProjectAssetCapacity(1.5), /ASSET_IMPORT_CAPACITY_INVALID/);
+  });
+});
+
 describe('QEngine duplicate asset content policy', () => {
   it('detects identical bytes by SHA-256 even when filenames differ', () => {
     const existing = { id: 'asset-existing', name: 'hero.png', sha256: 'a'.repeat(64) } as any;

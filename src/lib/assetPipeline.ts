@@ -26,6 +26,12 @@ export function limitAssetImportBatch<T>(
 }
 
 
+
+export function hasProjectAssetCapacity(currentCount: number): boolean {
+  if (!Number.isSafeInteger(currentCount) || currentCount < 0) throw new Error('ASSET_IMPORT_CAPACITY_INVALID');
+  return currentCount < MAX_PROJECT_ASSET_COUNT;
+}
+
 export function findDuplicateAssetByChecksum(
   records: readonly QEngineAssetRecord[],
   checksum: string,
