@@ -8,7 +8,7 @@
     "start": "NODE_ENV=production node server.ts",
     "build": "vite build && tsc --noEmit",
     "lint": "tsc --noEmit && eslint firestore.rules && node --check apps/qengine-prompt-studio/app.js && node --check apps/qengine-prompt-studio/sw.js",
-    "test:planning-adapter": "node --import tsx --test server/conceptIntelligence.test.ts server/mungilPlanningAdapter.test.ts server/requestLifecycle.test.ts server/aiProvider.test.ts server/agentAuth.test.ts server/gameArtifact.test.ts server/agentApi.integration.test.ts"
+    "test:planning-adapter": "node --import tsx --test server/conceptIntelligence.test.ts server/mungilPlanningAdapter.test.ts server/requestLifecycle.test.ts server/aiProvider.test.ts server/agentAuth.test.ts server/gameArtifact.test.ts server/agentApi.integration.test.ts server/mungilToolchain.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
