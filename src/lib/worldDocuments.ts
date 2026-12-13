@@ -148,13 +148,15 @@ export function validateMapDocument(value: unknown): QEngineMapDocumentV1 {
     if (typeof candidate.visible !== 'boolean' || !finite(candidate.opacity) || candidate.opacity < 0 || candidate.opacity > 1) {
       throw new Error('MAP_LAYER_PROPERTIES_INVALID');
     }
-    if (!Array.isArray(candidate.tiles) || candidate.tiles.length !== (value.width as number) * (value.height as number)
-      || candidate.tiles.some((tile) => !Number.isSafeInteger(tile) || tile < -1 || tile > 0x7fffffff)) {
+    if (!Array.isArray(candidate.tiles) || candidate.tiles.length !== (value.width as number) * (value.height as number)) {
       throw new Error('MAP_TILES_INVALID');
     }
     totalTileCells += candidate.tiles.length;
     if (!Number.isSafeInteger(totalTileCells) || totalTileCells > MAX_MAP_TOTAL_TILE_CELLS) {
       throw new Error('MAP_TOTAL_TILE_LIMIT');
+    }
+    if (candidate.tiles.some((tile) => !Number.isSafeInteger(tile) || tile < -1 || tile > 0x7fffffff)) {
+      throw new Error('MAP_TILES_INVALID');
     }
     return { id: candidate.id, name: candidate.name, visible: candidate.visible, opacity: candidate.opacity, tiles: [...candidate.tiles] };
   });
