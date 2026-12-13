@@ -364,3 +364,64 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   expect(submitted[0].prompt).toContain("QENGINE_MUNGIL_PLANNING_ENABLED=true");
   expect(submitted[0].prompt).toContain("Jangan menganggap URL repository");
 });
+
+
+test("Universal Game DNA agent plan generates a browser artifact that runs in Chromium", async ({ page, request }) => {
+  const token = "qengine-playwright-test-token-0123456789";
+  const gameDNA = {
+    schema: "qengine.universal-game-dna",
+    version: 1,
+    identity: {
+      id: "dna-browser-e2e",
+      name: "Universal DNA Browser Fixture",
+      summary: "QENGINE_E2E_DNA_GENERATION",
+      pillars: [],
+      locks: []
+    },
+    experience: { genres: [], moods: [], axes: [] },
+    world: {},
+    camera: { view: "unspecified", projection: "unspecified" },
+    art: { style: [] },
+    audioVisual: {},
+    characters: [],
+    gameplay: { mechanics: [] },
+    ai: [],
+    interface: {},
+    runtime: { platform: "web", dimension: "2D", capabilities: [] },
+    provenance: {
+      source: "user",
+      sourceChecksum: "universal-dna-e2e-source-checksum",
+      analyzer: { id: "qengine-manual", version: "1", mode: "manual" }
+    }
+  };
+
+  const planned = await request.post("/api/agent/plan", {
+    headers: { authorization: "Bearer " + token },
+    data: { gameDNA }
+  });
+  expect(planned.status()).toBe(200);
+  const planPayload = await planned.json();
+  expect(planPayload.ok).toBe(true);
+  expect(planPayload.plan.canGenerate).toBe(true);
+  expect(planPayload.plan.generationPrompt).toContain("QENGINE_E2E_DNA_GENERATION");
+
+  const generated = await request.post("/api/agent/generate", {
+    headers: { authorization: "Bearer " + token },
+    data: { gameDNA, confirmReview: true }
+  });
+  expect(generated.status()).toBe(200);
+  const payload = await generated.json();
+  expect(payload.ok).toBe(true);
+  expect(payload.validation.valid).toBe(true);
+  expect(payload.validation.level).toBe("static-preflight");
+  expect(payload.game.title).toBe("Universal DNA Browser Fixture");
+  expect(payload.game.htmlGame).toContain("<canvas");
+  expect(payload.game.htmlGame).toContain("id=\\"collect\\"");
+
+  await page.setContent(payload.game.htmlGame);
+  await expect(page.getByRole("heading", { name: "Universal DNA Browser Fixture" })).toBeVisible();
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-started", "true");
+  await page.getByRole("button", { name: "Collect" }).click();
+  await expect(page.locator("#score")).toHaveText("1");
+});
