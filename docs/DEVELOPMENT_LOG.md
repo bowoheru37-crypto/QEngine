@@ -621,3 +621,11 @@ Apply these standards pragmatically:
 - The first new Playwright assertion failed because its test URL matcher was over-escaped; the other eight root-app tests passed. The matcher was corrected to test the emitted chunk URL by stable filename substring and .js suffix.
 - A subsequent attempt to lazy-load the Studio drawer and proof gallery caught a JSX boundary error in CI before release; the closing JSX was corrected in the next commit. Keep this failed run in the evidence trail.
 - Latest candidate after these corrections: 033105e15d79083f79c53debef8741d42f29a95d; exact-head CI is running. No claim of acceptance or merge readiness yet.
+
+### Follow-up evidence — lazy secondary UI and exact-head validation
+
+- Exact head 033105e15d79083f79c53debef8741d42f29a95d passed all three required workflows: Secret scanning, Validate QEngine Web, and QEngine Web E2E.
+- The corrected Playwright suite passed, including the on-demand starter chunk test; legacy PWA, root React mobile/game/offline, exported Godot ZIP and Godot 4.8 headless checks also passed.
+- The Studio drawer and proof/media gallery were moved behind separate React lazy boundaries. Production build output now includes StudioDrawer 8.63 kB (2.62 kB gzip), ProofGallery 2.12 kB (1.00 kB gzip), and starterGame 19.41 kB (6.67 kB gzip) as independent chunks. Initial JS chunk fell to 251.01 kB (79.34 kB gzip).
+- Lighthouse run 49114254697: Performance 93, Accessibility 100, Best Practices 100, SEO 100; LCP 2,557 ms, CLS 0.0037, TBT 0 ms. Unused JS fell to 143,014 bytes, a reduction of only 431 bytes from baseline. The required 50% reduction and LCP <= 2,500 ms are still not met.
+- Next profiling task: enable source maps only in an explicit CI bundle-analysis mode, summarize the initial entry chunk's source composition, and enforce that non-critical feature modules remain outside the initial chunk. This is diagnostic instrumentation, not a production source-map exposure.
