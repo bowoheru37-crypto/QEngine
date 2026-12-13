@@ -516,3 +516,11 @@ Apply these standards pragmatically:
 - Rights gate remains blocking: no root LICENSE/LICENSE.md/COPYING was found on the inspected MungilEngine main branch. No upstream code, assets or binaries were copied or vendored.
 - Recommended first slice is a deterministic, bounded, server-side planning/normalization adapter only; QEngine's existing browser generator remains the execution and playable-HTML owner. This is a candidate pending rights clearance, exact source/test review, schema, capability mapping and fallback/security tests.
 - No QEngine UI/source/dependency/runtime changes; no tests/build/E2E/visual regression run. This stage is an evidence-based architecture mapping only.
+
+### 2026-12-13 — MungilEngine Stage 2 headless adapter contract
+
+- Added the QEngine-owned docs/MUNGIL_ENGINE_ADAPTER_CONTRACT.md design contract, versioned as qengine.mungil-adapter/v1.
+- Defined a narrow server-side planning boundary for concept analysis, adaptive browser planning and planning-only task graphs. QEngine remains the sole owner of UI, generation execution, playable HTML validation, preview, refinement and export.
+- Specified immutable prompt handling, browser/2D/2.5D target policy, strict request/response validation, provenance, graph bounds, output/deadline limits, diagnostics sanitization, cancellation expectations, security restrictions and deterministic fallback to the existing QEngine path.
+- Contract is documentation only. No route, feature flag, dependency, React component or runtime adapter was added. No upstream source/assets/binaries were copied. Rights clearance and exact upstream source/test review remain blocking gates.
+- No tests/build/E2E/visual regression were run; no runtime integration is claimed.
