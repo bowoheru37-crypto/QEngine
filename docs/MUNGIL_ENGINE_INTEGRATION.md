@@ -156,3 +156,8 @@ A standalone, versioned adapter contract is defined in [MUNGIL_ENGINE_ADAPTER_CO
 - No MungilEngine Studio UI, runtime, compiler, bytecode, provider execution, asset pipeline, source binaries or third-party dependencies have been copied. The adapted concept analyzer is limited to user-authored material for which the user confirmed adaptation permission; no blanket license for third-party contributions is inferred.
 - Hosting, public deployment, production secrets, live Gemini/OpenAI smoke tests, ChatGPT app connection and physical Android-device checks are explicitly outside this repository-only phase. The MCP service is implemented and tested but remains unhosted. Owner-managed Google AI Studio/server configuration is a separate follow-up.
 - QEngine UI, navigation, CSS, route response schemas and dependency/lockfile versions were not changed by the headless planning integration. Browser/PWA remains the active product scope; native Android/desktop builds remain deferred.
+
+
+## Universal Game Intelligence roadmap
+
+The staged Mungil Engine 2.0 program is governed by [Mungil Engine 2.0 — Universal Generative Game Intelligence](MUNGIL_ENGINE_2_UNIVERSAL_GAME_INTELLIGENCE_ROADMAP.md). It expands capabilities only through versioned contracts and evidence-backed implementation. The current concept-analysis adapter must not be described as a full Mungil runtime, neural embedding model or world model. All program work uses one working branch and one consolidated PR; see tracking issues #20–#28. Hosting, production server configuration and native Android/desktop builds remain out of scope.
