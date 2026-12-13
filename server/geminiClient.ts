@@ -105,6 +105,36 @@ export const GAME_GENERATION_SCHEMA = {
   ],
 };
 
+export const BROWSER_GAME_GENERATION_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    title: { type: Type.STRING, description: 'Short catchy title of the browser game.' },
+    dimension: { type: Type.STRING, description: 'Rendering dimension: 2D or 3D.' },
+    genre: { type: Type.STRING, description: 'Primary game genre.' },
+    summary: { type: Type.STRING, description: 'Concise gameplay objective and controls guide.' },
+    controls: { type: Type.ARRAY, items: { type: Type.STRING }, description: 'Desktop and mobile web controls.' },
+    announcerLine: { type: Type.STRING, description: 'Short game intro line.' },
+    assetManifest: { type: Type.ARRAY, items: { type: Type.STRING }, description: 'Browser game assets, materials, effects and audio.' },
+    htmlGame: {
+      type: Type.STRING,
+      description: 'Complete standalone playable HTML5 document with inline CSS and JS. For 3D use real WebGL or true perspective 3D Canvas rendering. Include mobile touch and desktop controls, robust game state, responsive UI, safe storage, procedural audio and qengine-score postMessage. No external dependencies.'
+    },
+    engineeringPrompt: { type: Type.STRING, description: 'Concise browser game architecture and implementation notes.' },
+  },
+  required: ['title', 'dimension', 'genre', 'summary', 'controls', 'announcerLine', 'assetManifest', 'htmlGame', 'engineeringPrompt'],
+};
+
+export const BROWSER_GAME_REFINE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    title: { type: Type.STRING },
+    summary: { type: Type.STRING },
+    changeNotes: { type: Type.STRING, description: 'Short summary of browser game changes.' },
+    htmlGame: { type: Type.STRING, description: 'Updated complete standalone playable HTML5 document.' },
+  },
+  required: ['title', 'summary', 'changeNotes', 'htmlGame'],
+};
+
 export const GAME_REFINE_SCHEMA = {
   type: Type.OBJECT,
   properties: {

@@ -7,7 +7,8 @@ This file is the persistent handoff record for future QEngine work. Update it af
 - Active scope (2026-12-13): QEngine Prompt Studio web/PWA only.
 - Defer Godot native, Android, desktop, and engine compilation work unless the owner changes scope.
 - Primary repository: https://github.com/bowoheru37-crypto/QEngine
-- Active application: `apps/qengine-prompt-studio/`
+- Active application: root Vite/React application (`src/`) with Express API (`server.ts`).
+- Legacy fallback only: `apps/qengine-prompt-studio/`; retain until migration and release gates are complete.
 - Default branch: `main`
 - Prefer the GitHub connector for repository inspection and changes; use the connected browser for real UI verification when available.
 - Never report tests, browser checks, Pages publication, or deployment as successful unless the corresponding run or live site has been verified.
@@ -15,7 +16,7 @@ This file is the persistent handoff record for future QEngine work. Update it af
 
 ## Product summary
 
-QEngine Prompt Studio is a static Indonesian-language, mobile-first prompt generator/PWA. It creates engineering briefs for mobile, tablet, foldable, web/PWA, and Godot targets. Prompt generation runs in the browser. The app supports editable project fields, live preview, local draft persistence, clipboard copy, TXT download, theme toggle, install prompt handling, and a service-worker app shell.
+QEngine is a browser-first game creation studio built as a root Vite/React PWA with an Express API, Gemini generation/refinement, Firebase-backed optional saves, Arcade, Prompt Studio, and an optional Godot Web project/export path. The active UI is maintained in `src/`; the static app under `apps/qengine-prompt-studio/` is a legacy fallback retained until feature parity and production migration gates pass. Native Android/desktop engine builds remain deferred.
 
 ## Repository history and verified milestones
 
@@ -26,7 +27,7 @@ QEngine Prompt Studio is a static Indonesian-language, mobile-first prompt gener
 - Web/source validation workflow was added; recorded successful run: `48999912483`, with both Prompt Studio static checks and Godot source Python syntax job passing at that time. Godot job is not a current web acceptance criterion.
 - Later web hardening and Pages deployment workflow changes were recorded at commit `78dae95a47affbbc01c021e71e1df1fd92f94f05` (see current audit below).
 
-### Current audit — 2026-12-13
+### Historical static-app audit — 2026-12-13 (superseded by root React app)
 
 Repository files inspected through GitHub connector on `main`:
 
@@ -465,3 +466,15 @@ Apply these standards pragmatically:
 - PR #13 was closed as superseded; PR #14 merged as 7f9f11d7d1563fb6d66d1f76ca8d1fa718c07ba0. Firestore rules now validate every Godot module entry and the Emulator suite passes 4/4.
 - Main post-merge CI on 7f9f11d7d1563fb6d66d1f76ca8d1fa718c07ba0 passed: Validate 49061257222, Secret scan 49061257266, Firebase Rules 49061257250 and E2E 49061257271. Browser coverage: 38 legacy + 6 root tests; Godot 4.8 headless passed; Lighthouse 94/100/100/100; LCP 2556 ms, CLS 0.004, TBT 0 ms.
 - Production release remains blocked by owner-managed Firebase key restriction/rotation and authorized domains, live Gemini key/cost budget, Upstash credentials, Render billing/plan approval, real-device verification and a controlled SSRF-safe URL fetch strategy. P6 legacy cleanup remains deferred until production parity and rollback are proven.
+
+### 2026-12-13 — Prompt Studio brief orchestration repair (PR #16)
+
+- Scope: align Prompt Studio with the active browser-first product and prevent loss of user requirements between brief compilation and game generation.
+- Repository baseline: `main` at `7cf50903650f6dbe3834745ca79aece36d07a248`; active source is `src/`, not the legacy static app.
+- Findings: the Prompt Studio handoff previously sent only project, goal and features, silently dropping repository URL/context, technology, target devices, design and quality priorities. Its defaults and technology options also emphasized native/mobile stacks outside the current phase.
+- Changes in PR #16: browser-first defaults; self-contained Canvas 2D / vanilla WebGL JavaScript stack choices aligned with installed dependencies; optional Godot Web technology choice; complete structured engineering brief; editable repository context; migration of saved native-stack selections; semantic labels associated with inputs; explicit Godot export intent; separate browser-only response schema and generation path that skips Godot embeddings/source indexing unless requested; browser-only refinement with its own response schema; Godot ZIP export disabled when no Godot artifacts exist; browser target defaults in both API routes; complete self-contained HTML document and inline-script validation; 12,000-character prompt limit; robust SSE chunk/CRLF/final-frame parsing; deterministic Playwright regression coverage.
+- Files changed: `src/components/PromptStudioView.tsx`, `src/App.tsx`, `server.ts`, `tests/root-app.spec.js`, `docs/QENGINE_WEB_CONSOLIDATION_ROADMAP.md`, and this handoff log.
+- Commit/PR: https://github.com/bowoheru37-crypto/QEngine/pull/16 (open; not merged at log creation).
+- Validation: GitHub Actions validation, secret scanning and E2E were triggered on the PR head. Final outcomes must be checked against the latest PR head before merge; no local test run or live AI generation is claimed.
+- Remaining broader algorithm work: strengthen browser runtime/gameplay semantic validation; add real provider cancellation on SSE disconnect and coordinated request deadlines; validate optional Godot 2D/3D bundles and ZIP round-trip; verify mobile/desktop runtime behavior and performance; reconcile the roadmap's authoritative commit/branch references.
+- Scope guardrail: do not remove `apps/qengine-prompt-studio/`, engine source, source archives, licenses or historical assets until reference and migration evidence supports retirement.

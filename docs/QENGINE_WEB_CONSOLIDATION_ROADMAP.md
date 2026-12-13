@@ -1,7 +1,7 @@
 # QEngine Web Consolidation Roadmap
 
-**Status:** P0–P4 implementation and automated acceptance are merged to main (latest verified main commit 7f9f11d7d1563fb6d66d1f76ca8d1fa718c07ba0). P5 security controls, Docker packaging and Firebase emulator coverage are implemented; production hosting and owner-controlled credentials remain open. P6 is intentionally deferred until the production migration is verified.
-**Active branch:** `feat/src-pwa-offline-godot3d-quality`
+**Status:** P0–P4 implementation and automated acceptance are merged to main (latest verified code commit 7f9f11d7d1563fb6d66d1f76ca8d1fa718c07ba0; latest main documentation head 7cf50903650f6dbe3834745ca79aece36d07a248). P5 security controls, Docker packaging and Firebase emulator coverage are implemented; production hosting and owner-controlled credentials remain open. P6 is intentionally deferred until the production migration is verified.
+**Active branch:** `fix/prompt-studio-brief-orchestration` (PR #16; pending CI/review)
 **Primary application:** root Vite/React application, with `src/` as the only maintained web application source.
 
 ## Product and architecture decisions
@@ -78,6 +78,13 @@
 ## Current acceptance state — 2026-12-13
 
 > This section is authoritative. Older timestamped checkpoints below are retained for project history and may describe intermediate states that have since been superseded.
+
+### Current follow-up — PR #16 (Prompt Studio orchestration)
+
+- Prompt Studio now compiles a browser-first engineering brief and passes the entire brief to the generator, including repository context, target devices, technology and quality priorities.
+- The legacy native technology defaults/options are replaced by browser game stacks; Godot Web remains optional and native builds remain deferred.
+- Editable repository context and a deterministic Playwright handoff regression test are included.
+- PR #16 is not merged; validate the latest head and merge only after required CI checks pass.
 
 ### P0–P4 — implementation and automated validation complete
 

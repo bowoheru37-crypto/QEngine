@@ -251,3 +251,79 @@ test("production PWA shell is controlled by the service worker and reloads offli
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
 });
 
+test("Prompt Studio hands the complete browser-game engineering brief to the browser-only generator and refiner", async ({ page }) => {
+  let generationPayload;
+  let refinementPayload;
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", async route => {
+    generationPayload = route.request().postDataJSON();
+    const browserOnlyGame = {
+      ...fixture,
+      godotProject: "",
+      godotMainScene: "",
+      godotMainScript: "",
+      godotAssetsScript: "",
+      godotShader: "",
+      godotExportPreset: "",
+      godotModules: []
+    };
+    const body = [
+      'event: progress\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\ndata: ' + JSON.stringify({ game: browserOnlyGame })
+    ].join("\n\n") + "\n\n";
+    await route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      headers: { "cache-control": "no-cache" },
+      body
+    });
+  });
+  await page.route("**/api/games/refine", async route => {
+    refinementPayload = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        title: "Refined Browser Fixture",
+        summary: "Browser-only refinement succeeded.",
+        changeNotes: "Added a pause affordance.",
+        htmlGame: gameHtml,
+        godotMainScene: "",
+        godotMainScript: ""
+      })
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Prompt Studio" }).click();
+  await page.getByLabel("Nama Proyek").fill("Complete Brief Regression");
+  await page.getByLabel("Tujuan Aplikasi / Game").fill("Browser game with a deterministic touch-first loop");
+  await page.getByLabel("URL Repository (Opsional)").fill("https://github.com/example/browser-game");
+  await page.getByLabel("Konteks Repository (Opsional)").fill("Existing React/Vite app; preserve current API contracts.");
+  await page.getByLabel("Fitur Inti (satu per baris)").fill("Touch controls\nKeyboard controls\nOffline recovery");
+  await page.getByRole("button", { name: "Generate Playable Game dari Brief Ini" }).click();
+
+  await expect.poll(() => generationPayload?.prompt || "").toContain("Complete Brief Regression");
+  expect(generationPayload.prompt).toContain("Repository & Architecture Context");
+  expect(generationPayload.prompt).toContain("https://github.com/example/browser-game");
+  expect(generationPayload.prompt).toContain("Existing React/Vite app; preserve current API contracts.");
+  expect(generationPayload.prompt).toContain("Touch controls");
+  expect(generationPayload.prompt).toContain("Keyboard controls");
+  expect(generationPayload.prompt).toContain("Quality Attributes");
+  expect(generationPayload.prompt).toContain("Performance & battery");
+  expect(generationPayload.prompt).toContain("browser-first");
+  expect(generationPayload.prompt).toContain("native Android/desktop");
+  expect(generationPayload.prompt.length).toBeGreaterThan(2000);
+  expect(generationPayload.prompt.length).toBeLessThanOrEqual(12000);
+  expect(generationPayload.targetPlatform).toContain("Browser");
+  expect(generationPayload.includeGodot).toBe(false);
+  await expect(page.getByPlaceholder("Ubah gameplay atau tambah fitur...")).toBeVisible();
+
+  await page.getByPlaceholder("Ubah gameplay atau tambah fitur...").fill("Add a pause button");
+  await page.getByRole("button", { name: "Terapkan perubahan" }).click();
+  await expect.poll(() => refinementPayload?.instruction || "").toBe("Add a pause button");
+  expect(refinementPayload.currentGame.htmlGame).toContain("<!doctype html>");
+  expect(refinementPayload.currentGame.godotMainScene).toBe("");
+  expect(refinementPayload.currentGame.godotMainScript).toBe("");
+});
+

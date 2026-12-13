@@ -7,6 +7,8 @@ import { isIP } from 'node:net';
 import { fileURLToPath } from 'url';
 import { ThinkingLevel } from '@google/genai';
 import {
+  BROWSER_GAME_GENERATION_SCHEMA,
+  BROWSER_GAME_REFINE_SCHEMA,
   GAME_GENERATION_SCHEMA,
   GAME_REFINE_SCHEMA,
   getAiClient,
@@ -53,15 +55,31 @@ const referenceUrlAllowedHosts = new Set(
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
 
+const MAX_GENERATION_PROMPT_CHARS = 12_000;
+
 function sanitizeHtmlGame(raw: string): string {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/^```(?:html)?\s*\n([\s\S]*?)\n```$/i);
   const cleaned = fenced ? fenced[1].trim() : trimmed;
-  if (!/<html[\s>]/i.test(cleaned) && !/<canvas[\s>]/i.test(cleaned)) {
+  if (
+    !/^<!doctype html>/i.test(cleaned)
+    || !/<html[\s>]/i.test(cleaned)
+    || !/<\/html>/i.test(cleaned)
+    || !/<body[\s>]/i.test(cleaned)
+  ) {
     throw new Error('GENERATED_HTML_INVALID');
   }
 
-  // Validate inline <script> blocks compile cleanly before sending to the client
+  // Browser games must be self-contained; do not allow executable or stylesheet dependencies from remote hosts.
+  if (
+    /<script\b[^>]*\bsrc\s*=/i.test(cleaned)
+    || /<link\b[^>]*\brel\s*=\s*["']?stylesheet/i.test(cleaned)
+    || /@import\s+(?:url\s*\()?\s*["']?https?:/i.test(cleaned)
+    || /\bimport\s*\(\s*["']https?:/i.test(cleaned)
+  ) {
+    throw new Error('GENERATED_HTML_EXTERNAL_DEPENDENCY');
+  }
+
   const scriptRegex = /<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi;
   let match: RegExpExecArray | null;
   let scriptCount = 0;
@@ -75,9 +93,7 @@ function sanitizeHtmlGame(raw: string): string {
       throw new Error('GENERATED_HTML_INVALID');
     }
   }
-  if (scriptCount === 0) {
-    throw new Error('GENERATED_HTML_INVALID');
-  }
+  if (scriptCount === 0) throw new Error('GENERATED_HTML_INVALID');
   return cleaned;
 }
 
@@ -313,6 +329,7 @@ let groundingCooldownUntil = 0;
 interface GenerationInput {
   prompt: string;
   targetPlatform: string;
+  includeGodot: boolean;
   visualStyle: string;
   useSearchGrounding: boolean;
   referenceUrl: string;
@@ -332,44 +349,58 @@ async function runGameGenerationPipeline(
   onProgress?: ProgressCallback
 ) {
   const ai = getAiClient();
-  const stats = getGodotEcosystemStats();
+  let subsystems: Awaited<ReturnType<typeof matchGodotSubsystems>>['subsystems'] = [];
+  let embeddingMethod = 'not used (browser-only generation)';
+  let dimension: '2D' | '3D' = /\b3d\b/i.test(input.prompt) ? '3D' : '2D';
+  let matchedFiles: string[] = [];
+  let sourceExcerpts = '';
 
-  onProgress?.({
-    id: 'indexing',
-    status: 'active',
-    label: `Mengindeks ${stats.totalFiles} file engine/godot/ dengan Gemini Embeddings`,
-    detail: 'Memetakan drivers/gles3, core/math (Transform3D/Quaternion), input, audio, animation, dan export...',
-  });
-
-  const { subsystems, method: embeddingMethod, dimension } = await matchGodotSubsystems(input.prompt, ai, 6);
-  const matchedFiles = Array.from(new Set(subsystems.flatMap((s) => s.files.slice(0, 3)))).slice(0, 16);
-
-  const sourceExcerpts = matchedFiles
-    .slice(0, 3)
-    .map((f) => {
-      const snip = readGodotSourceSnippet(f);
-      return snip ? `// ${snip.path}\n${snip.content.slice(0, 700)}` : '';
-    })
-    .filter(Boolean)
-    .join('\n\n');
-
-  onProgress?.({
-    id: 'indexing',
-    status: 'done',
-    label: `Ekosistem ${dimension} engine/godot/ dipetakan (${matchedFiles.length} modul, ${embeddingMethod})`,
-    detail: subsystems.map((s) => s.name).join(' · '),
-    files: matchedFiles,
-  });
+  if (input.includeGodot) {
+    const stats = getGodotEcosystemStats();
+    onProgress?.({
+      id: 'indexing',
+      status: 'active',
+      label: `Mengindeks ${stats.totalFiles} file engine/godot/ dengan Gemini Embeddings`,
+      detail: 'Memetakan renderer, core math, input, audio, animation, dan export...',
+    });
+    const indexed = await matchGodotSubsystems(input.prompt, ai, 6);
+    subsystems = indexed.subsystems;
+    embeddingMethod = indexed.method;
+    dimension = indexed.dimension;
+    matchedFiles = Array.from(new Set(subsystems.flatMap((s) => s.files.slice(0, 3)))).slice(0, 16);
+    sourceExcerpts = matchedFiles
+      .slice(0, 3)
+      .map((file) => {
+        const snippet = readGodotSourceSnippet(file);
+        return snippet ? `// ${snippet.path}\n${snippet.content.slice(0, 700)}` : '';
+      })
+      .filter(Boolean)
+      .join('\n\n');
+    onProgress?.({
+      id: 'indexing',
+      status: 'done',
+      label: `Ekosistem ${dimension} engine/godot/ dipetakan (${matchedFiles.length} modul, ${embeddingMethod})`,
+      detail: subsystems.map((item) => item.name).join(' · '),
+      files: matchedFiles,
+    });
+  } else {
+    onProgress?.({
+      id: 'planning',
+      status: 'done',
+      label: `Mode browser-only ${dimension}; indeks Godot dilewati`,
+      detail: 'Tidak menjalankan embedding atau menyusun paket Godot untuk permintaan ini.',
+    });
+  }
 
   const groundingSources: { title: string; uri: string }[] = [];
   let researchNotes = '';
 
   if (input.useSearchGrounding || input.referenceUrl) {
-    let researchDetail = 'Riset mekanik & optimasi mobile selesai';
+    let researchDetail = input.includeGodot ? 'Riset mekanik & optimasi Godot Web selesai' : 'Riset mekanik & optimasi browser game selesai';
 
     if (Date.now() < groundingCooldownUntil && !input.referenceUrl) {
       researchDetail =
-        'Google Search Grounding dalam jeda kuota (429); menggunakan indeks lokal engine/godot/.';
+        input.includeGodot ? 'Google Search Grounding dalam jeda kuota (429); menggunakan indeks lokal engine/godot/.' : 'Google Search Grounding dalam jeda kuota (429); melanjutkan dengan panduan browser lokal.';
       onProgress?.({
         id: 'researching',
         status: 'done',
@@ -382,8 +413,8 @@ async function runGameGenerationPipeline(
         status: 'active',
         label: 'Riset mekanik gameplay & optimasi Godot 4 Web',
         detail: input.referenceUrl
-          ? 'Memeriksa referensi URL & pola Godot GL Compatibility...'
-          : 'Mengumpulkan pola game feel, kontrol sentuh, dan shader ringan...',
+          ? input.includeGodot ? 'Memeriksa referensi URL & pola Godot GL Compatibility...' : 'Memeriksa referensi URL & kompatibilitas browser game...'
+          : input.includeGodot ? 'Mengumpulkan pola game feel, kontrol sentuh, dan shader ringan...' : 'Mengumpulkan pola game feel, aksesibilitas, kontrol sentuh, dan performa Canvas/WebGL...',
       });
 
       try {
@@ -392,10 +423,10 @@ async function runGameGenerationPipeline(
         if (input.referenceUrl) tools.push({ urlContext: {} });
 
         const researchPrompt = [
-          'Research concise, practical 2D/3D web game mechanics, tactile game feel, and Godot 4 GL Compatibility optimizations for low-end Android devices (e.g. Mali/PowerVR 720p):',
+          input.includeGodot ? 'Research practical 2D/3D browser game mechanics and Godot 4 GL Compatibility optimizations:' : 'Research practical HTML5 Canvas/WebGL game mechanics, responsive browser compatibility, accessibility, and performance:',
           `Prompt: ${input.prompt}`,
           input.referenceUrl ? `Reference URL: ${input.referenceUrl}` : '',
-          'Keep notes under 200 words focusing on fun core loop, object pooling, and responsive touch controls.',
+          'Keep notes under 200 words focusing on fun core loop, object pooling, keyboard and responsive touch controls.',
         ]
           .filter(Boolean)
           .join('\n');
@@ -425,15 +456,15 @@ async function runGameGenerationPipeline(
         researchDetail =
           groundingSources.length > 0
             ? `Riset selesai (${groundingSources.length} sumber terverifikasi)`
-            : 'Riset mekanik & optimasi mobile selesai';
+            : input.includeGodot ? 'Riset mekanik & optimasi Godot Web selesai' : 'Riset mekanik & optimasi browser game selesai';
       } catch (groundErr) {
         const errMsg = groundErr instanceof Error ? groundErr.message : String(groundErr);
         if (/RESOURCE_EXHAUSTED|429/i.test(errMsg)) {
           groundingCooldownUntil = Date.now() + 5 * 60_000;
           researchDetail =
-            'Kuota Google Search Grounding tercapai (429); melanjutkan langsung dengan 977 file engine/godot/.';
+            input.includeGodot ? 'Kuota Google Search Grounding tercapai (429); melanjutkan dengan indeks engine/godot/.' : 'Kuota Google Search Grounding tercapai (429); melanjutkan tanpa riset eksternal.';
         } else {
-          researchDetail = 'Riset web dilewati; melanjutkan dengan modul lokal engine/godot/.';
+          researchDetail = input.includeGodot ? 'Riset web dilewati; melanjutkan dengan modul lokal engine/godot/.' : 'Riset web dilewati; melanjutkan dengan arsitektur browser-first.';
         }
       }
 
@@ -449,9 +480,12 @@ async function runGameGenerationPipeline(
   onProgress?.({
     id: 'generating',
     status: 'active',
-    label: `Merakit game ${dimension} profesional, shader, dan paket Godot 4`,
-    detail:
-      'Mengoptimalkan loop 60fps untuk HP entry-level (itel A70), sprite/mesh prosedural, Web Audio SFX, scenes/main.tscn, scripts/main.gd, scripts/assets.gd, dan shaders/mobile_fx.gdshader...',
+    label: input.includeGodot
+      ? `Merakit game ${dimension}, HTML5, dan paket Godot Web`
+      : `Merakit game browser ${dimension} (HTML5)`,
+    detail: input.includeGodot
+      ? 'Membangun game HTML5 dan artefak Godot Web opsional.'
+      : 'Membangun hanya HTML5 Canvas/WebGL; paket Godot dan embedding engine dilewati.',
   });
 
   const godotContextBlock = subsystems
@@ -462,7 +496,9 @@ async function runGameGenerationPipeline(
     .join('\n');
 
   const dimensionRules =
-    dimension === '3D'
+    !input.includeGodot
+      ? `BROWSER-FIRST RENDERING RULES:\n- DETECTED DIMENSION: ${dimension}.\n- Deliver only a complete playable HTML5 browser game; do not generate Godot scenes, scripts, shaders, project files, or engine module references.\n- For 2D, use Canvas 2D with crisp layered visuals, parallax, responsive scaling, pooled particles and readable HUD.\n- For 3D, use real WebGL or mathematically correct perspective 3D Canvas projection with depth sorting, near-plane clipping, backface culling and lighting; do not fake 3D with flat UI boxes.\n- Support keyboard/mouse and mobile touch, pointer cancellation, reduced motion, accessible menus, resize/orientation changes, and graceful WebGL fallback.`
+      : dimension === '3D'
       ? `3D RENDERING & GODOT 4 ARCHITECTURE (CRITICAL FOR 3D QUALITY):
 - DETECTED DIMENSION: 3D! Both htmlGame AND Godot 4 files MUST be genuine real-time 3D!
 - In htmlGame: Implement a fast, zero-dependency 3D software-accelerated engine on Canvas (true 3D world space Vec3, Transform3D/Basis camera rotation + banking, perspective projection with near-plane Z-clipping, backface culling, painter's depth sorting, directional light dot-product face shading + specular rim highlights, exponential horizon distance fog, sky/starfield dome, 3D wireframe/solid ground grid, multi-faceted 3D ships/cars/pillars/targets/bosses, 3D pooled particle bursts, camera FOV kick & hit-stop shake). NEVER fake 3D with flat 2D boxes — every entity must rotate/translate in true 3D (x, y, z) relative to a dynamic 3D camera!
@@ -478,17 +514,17 @@ async function runGameGenerationPipeline(
 - In godotAssetsScript: GDScript 4.x procedural palette, CanvasItem polygon drawing helpers, and AudioStreamRandomizer SFX helpers.
 - In godotShader: Valid Godot 4 canvas_item shader (shader_type canvas_item;) providing crisp neon rim / hit-flash uniform effect for gl_compatibility.`;
 
-  const systemInstruction = `You are QEngine Principal Game Architect & Godot 4 Systems Engineer. From a single prompt, you engineer a cohesive, top-studio-quality playable HTML5 web game AND a complete, idiomatic Godot 4.x project bundle deeply grounded in the workspace's local engine/godot/ source tree.
+  const systemInstruction = `${input.includeGodot ? 'You are QEngine Principal Game Architect & Godot 4 Systems Engineer. Build a cohesive playable HTML5 game and a complete optional Godot 4 Web project grounded in verified local engine source.' : 'You are QEngine Principal Browser Game Architect. Build a cohesive, production-minded HTML5 game for modern desktop and mobile browsers. Do not create Godot project artifacts in browser-only mode.'}
 
 ${dimensionRules}
 
-STRICT RULES FOR htmlGame (LOW-ENTRY MOBILE PORTRAIT OPTIMIZED — e.g. itel A70 360x740):
+STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, from 320 CSS px upward):
 - Output a complete standalone <!doctype html><html>...</html> document with inline <style> and <script>.
 - ZERO external URLs, zero CDN imports, zero window.alert/confirm/prompt.
 - SANDBOX STORAGE SAFETY: The game runs inside a sandboxed iframe. NEVER access localStorage or sessionStorage directly without try/catch (store bestScore in an in-memory JS variable or wrap storage reads/writes in try/catch).
 - RELIABLE START & CONTROLS: The Start button (and Play Again / Pause / Mute) must sit inside a crisp overlay (z-index >= 30, pointer-events: auto), bind a clean click handler wrapping initAudio() in try/catch, immediately hide the overlay, and enter PLAYING state. Ensure initial spawns, checkpoints, and hazards have safe clearance with ZERO instant-death or instant-win bugs.
 - Clean GameState machine: TITLE_MENU -> PLAYING -> PAUSED -> GAME_OVER.
-- Cap devicePixelRatio at 1.5 (const dpr = Math.min(window.devicePixelRatio || 1, 1.5)) for smooth 60fps fill-rate on entry-level Android GPUs.
+- Cap devicePixelRatio at 1.5 (const dpr = Math.min(window.devicePixelRatio || 1, 1.5)) and scale rendering to the actual viewport and device performance.
 - Fixed/clamped delta-time loop (dt = Math.min((now - last) / 1000, 0.05)) and pre-allocated/bounded particle arrays (max 60 particles, zero per-frame DOM churn).
 - Synthesize multi-layered Web Audio API sound effects (unlocked safely inside try/catch on first tap/click/key) with a visible Mute toggle (>= 44px touch target).
 - Ergonomic Portrait Mobile Controls + Desktop Controls: Support BOTH Desktop (WASD / Arrow keys / Space / Mouse) AND Mobile Touchscreens (responsive drag-to-steer / virtual thumb pad + large >=52px action buttons with touch-action: none and pointerdown/pointerup/pointercancel handlers, zero horizontal overflow down to 320px).
@@ -497,15 +533,15 @@ STRICT RULES FOR htmlGame (LOW-ENTRY MOBILE PORTRAIT OPTIMIZED — e.g. itel A70
 - Game Over screen must display final score/stats and offer an instant "Play Again" button.`;
 
   const generationPrompt = [
-    `Create a pro-grade ${dimension} playable game, procedural asset factory, shader, and Godot 4 project bundle from this single prompt:`,
+    input.includeGodot
+      ? `Create a pro-grade ${dimension} playable HTML5 game and a complete optional Godot 4 Web project bundle.`
+      : `Create a pro-grade ${dimension} browser game as a standalone playable HTML5 document only.`,
     `USER PROMPT: ${input.prompt}`,
     `TARGET PLATFORM: ${input.targetPlatform}`,
     `VISUAL DIRECTION: ${input.visualStyle}`,
     `DIMENSION: ${dimension}`,
-    '',
-    `MATCHED LOCAL engine/godot/ SUBSYSTEMS (indexed via ${embeddingMethod}):`,
-    godotContextBlock,
-    sourceExcerpts ? `\nVERIFIED engine/godot/ SOURCE EXCERPTS:\n${sourceExcerpts}` : '',
+    input.includeGodot ? `MATCHED LOCAL engine/godot/ SUBSYSTEMS (indexed via ${embeddingMethod}):\n${godotContextBlock}` : '',
+    input.includeGodot && sourceExcerpts ? `\nVERIFIED engine/godot/ SOURCE EXCERPTS:\n${sourceExcerpts}` : '',
     researchNotes ? `\nWEB RESEARCH GROUNDING NOTES:\n${researchNotes}` : '',
   ]
     .filter(Boolean)
@@ -599,7 +635,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
         config: {
           systemInstruction,
           responseMimeType: 'application/json',
-          responseSchema: GAME_GENERATION_SCHEMA,
+          responseSchema: input.includeGodot ? GAME_GENERATION_SCHEMA : BROWSER_GAME_GENERATION_SCHEMA,
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         },
       });
@@ -613,7 +649,9 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
             onProgress?.({
               id: 'generating',
               status: 'active',
-              label: `Merakit aset ${dimension} & kode Godot 4 (${Math.round(acc.length / 1024)} KB)...`,
+              label: input.includeGodot
+              ? `Merakit aset ${dimension} & kode Godot 4 (${Math.round(acc.length / 1024)} KB)...`
+              : `Merakit game browser ${dimension} (${Math.round(acc.length / 1024)} KB)...`,
             });
           }
         }
@@ -653,9 +691,9 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
     announcerLine: string;
     assetManifest: string[];
     htmlGame: string;
-    godotMainScene: string;
-    godotMainScript: string;
-    godotAssetsScript: string;
+    godotMainScene?: string;
+    godotMainScript?: string;
+    godotAssetsScript?: string;
     godotShader?: string;
     engineeringPrompt: string;
   };
@@ -664,7 +702,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
   const title = (parsed.title || 'QEngine Game').slice(0, 120);
   const resolvedDim: '2D' | '3D' = parsed.dimension === '3D' || dimension === '3D' ? '3D' : '2D';
 
-  if (resolvedDim === '3D') {
+  if (input.includeGodot && resolvedDim === '3D') {
     const scene = parsed.godotMainScene || '';
     const shader = parsed.godotShader || '';
     const assetsScript = parsed.godotAssetsScript || '';
@@ -689,7 +727,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
     id: 'generating',
     status: 'done',
     label: `Game ${resolvedDim} "${title.slice(0, 56)}" selesai dibangun`,
-    detail: `${(parsed.assetManifest || []).slice(0, 3).join(' · ') || 'Aset prosedural, shader & skrip Godot 4 siap'}`,
+    detail: `${(parsed.assetManifest || []).slice(0, 3).join(' · ') || (input.includeGodot ? 'Aset prosedural & Godot Web siap' : 'Aset browser siap')}`,
   });
 
   return {
@@ -702,14 +740,14 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       announcerLine: (parsed.announcerLine || '').slice(0, 400),
       assetManifest: Array.isArray(parsed.assetManifest) ? parsed.assetManifest.slice(0, 10) : [],
       htmlGame,
-      godotProject: buildGodotProjectConfig(title),
-      godotMainScene: parsed.godotMainScene,
-      godotMainScript: parsed.godotMainScript,
+      godotProject: input.includeGodot ? buildGodotProjectConfig(title) : '',
+      godotMainScene: parsed.godotMainScene || '',
+      godotMainScript: parsed.godotMainScript || '',
       godotAssetsScript: parsed.godotAssetsScript || '',
       godotShader: parsed.godotShader || '',
-      godotExportPreset: buildGodotExportPresets(),
+      godotExportPreset: input.includeGodot ? buildGodotExportPresets() : '',
       engineeringPrompt: parsed.engineeringPrompt,
-      godotModules: matchedFiles.slice(0, 16),
+      godotModules: input.includeGodot ? matchedFiles.slice(0, 16) : [],
     },
     godotSubsystems: subsystems,
     embeddingMethod,
@@ -766,16 +804,17 @@ app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async 
     const targetPlatform =
       typeof body.targetPlatform === 'string'
         ? body.targetPlatform.trim().slice(0, 80)
-        : 'Low-Entry Android (itel A70) & Web';
+        : 'Browser (desktop + mobile web)';
     const visualStyle =
       typeof body.visualStyle === 'string'
         ? body.visualStyle.trim().slice(0, 120)
         : 'Crisp Geometric Arcade';
+    const includeGodot = body.includeGodot === true;
     const useSearchGrounding = body.useSearchGrounding === true;
     const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
 
-    if (prompt.length < 3 || prompt.length > 2000) {
-      res.status(400).json({ error: 'Prompt game harus diisi (3 hingga 2000 karakter).' });
+    if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
+      res.status(400).json({ error: `Prompt game harus diisi (3 hingga ${MAX_GENERATION_PROMPT_CHARS} karakter).` });
       return;
     }
     if (referenceUrl && !(await isValidPublicHttpUrl(referenceUrl))) {
@@ -786,6 +825,7 @@ app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async 
     const result = await runGameGenerationPipeline({
       prompt,
       targetPlatform,
+      includeGodot,
       visualStyle,
       useSearchGrounding,
       referenceUrl,
@@ -803,16 +843,17 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
   const targetPlatform =
     typeof body.targetPlatform === 'string'
       ? body.targetPlatform.trim().slice(0, 80)
-      : 'Low-Entry Android (itel A70) & Web';
+      : 'Browser (desktop + mobile web)';
   const visualStyle =
     typeof body.visualStyle === 'string'
       ? body.visualStyle.trim().slice(0, 120)
       : 'Crisp Geometric Arcade';
+  const includeGodot = body.includeGodot === true;
   const useSearchGrounding = body.useSearchGrounding === true;
   const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
 
-  if (prompt.length < 3 || prompt.length > 2000) {
-    res.status(400).json({ error: 'Prompt game harus diisi (3 hingga 2000 karakter).' });
+  if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
+    res.status(400).json({ error: `Prompt game harus diisi (3 hingga ${MAX_GENERATION_PROMPT_CHARS} karakter).` });
     return;
   }
   if (referenceUrl && !(await isValidPublicHttpUrl(referenceUrl))) {
@@ -842,6 +883,7 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
       {
         prompt,
         targetPlatform,
+        includeGodot,
         visualStyle,
         useSearchGrounding,
         referenceUrl,
@@ -877,32 +919,34 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       res.status(400).json({ error: 'Instruksi modifikasi harus antara 2 hingga 1200 karakter.' });
       return;
     }
-    if (!currentGame?.htmlGame || !currentGame?.godotMainScript) {
+    if (!currentGame?.htmlGame) {
       res.status(400).json({ error: 'Data game aktif tidak lengkap untuk dimodifikasi.' });
       return;
     }
 
+    const includeGodot = Boolean(currentGame.godotMainScene?.trim() && currentGame.godotMainScript?.trim());
     const ai = getAiClient();
     const refinePrompt = [
-      'Apply this requested upgrade/fix to BOTH the playable HTML5 game and the Godot 4.x scene/script while keeping low-end Android (DPR<=1.5, >=44px touch buttons, object pooling) optimizations intact.',
+      includeGodot
+        ? 'Apply this requested upgrade/fix to BOTH the playable HTML5 game and the optional Godot 4.x project while preserving responsive desktop/mobile controls, accessibility and performance.'
+        : 'Apply this requested upgrade/fix to the playable HTML5 browser game only. Do not create Godot files or introduce external dependencies.',
       `MODIFICATION REQUEST: ${instruction}`,
       `CURRENT TITLE: ${currentGame.title || 'QEngine Game'}`,
       '',
-      `CURRENT HTML5 GAME:\n${currentGame.htmlGame.slice(0, 120000)}`,
-      '',
-      `CURRENT scenes/main.tscn:\n${(currentGame.godotMainScene || '').slice(0, 20000)}`,
-      '',
-      `CURRENT scripts/main.gd:\n${currentGame.godotMainScript.slice(0, 40000)}`,
-    ].join('\n');
+      `CURRENT HTML5 GAME:\\n${currentGame.htmlGame.slice(0, 120000)}`,
+      includeGodot ? `\\nCURRENT scenes/main.tscn:\\n${(currentGame.godotMainScene || '').slice(0, 20000)}` : '',
+      includeGodot ? `\\nCURRENT scripts/main.gd:\\n${(currentGame.godotMainScript || '').slice(0, 40000)}` : '',
+    ].filter(Boolean).join('\\n');
 
     const refineRes = await ai.models.generateContent({
       model: 'gemini-4-hydrogen',
       contents: refinePrompt,
       config: {
-        systemInstruction:
-          'You are QEngine Game Patch Engineer. Preserve working controls, DPR <= 1.5 scaling, Web Audio SFX, mobile touch controls (>=44px), and window.parent.postMessage score events while implementing the requested upgrade across both HTML5 and Godot 4.x.',
+        systemInstruction: includeGodot
+          ? 'You are QEngine Game Patch Engineer. Preserve working HTML5 controls, DPR <= 1.5 scaling, Web Audio SFX, responsive mobile touch and desktop input, and score events while updating the HTML5 and Godot Web project.'
+          : 'You are QEngine Browser Game Patch Engineer. Return only a complete, self-contained HTML5 game. Preserve working gameplay, responsive keyboard/touch controls, accessibility, performance, safe storage and QEngine score events.',
         responseMimeType: 'application/json',
-        responseSchema: GAME_REFINE_SCHEMA,
+        responseSchema: includeGodot ? GAME_REFINE_SCHEMA : BROWSER_GAME_REFINE_SCHEMA,
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       },
     });
@@ -912,8 +956,8 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       summary: string;
       changeNotes: string;
       htmlGame: string;
-      godotMainScene: string;
-      godotMainScript: string;
+      godotMainScene?: string;
+      godotMainScript?: string;
     };
 
     res.json({
@@ -921,8 +965,8 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       summary: (parsed.summary || '').slice(0, 1000),
       changeNotes: (parsed.changeNotes || 'Game updated.').slice(0, 400),
       htmlGame: sanitizeHtmlGame(parsed.htmlGame),
-      godotMainScene: parsed.godotMainScene,
-      godotMainScript: parsed.godotMainScript,
+      godotMainScene: parsed.godotMainScene || '',
+      godotMainScript: parsed.godotMainScript || '',
     });
   } catch (err) {
     const mapped = mapGeminiError(err);
