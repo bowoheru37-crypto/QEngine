@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   analyzeSemanticPrompt,
+  applySemanticAnalysisToDNA,
   DeterministicConceptAnalyzer,
   SEMANTIC_ANALYSIS_SCHEMA,
   validateSemanticAnalysisResult,
   type EmbeddingProviderAdapter,
 } from './semanticUnderstanding.ts';
+import { createEmptyUniversalGameDNA, validateUniversalGameDNA } from './universalGameDNA.ts';
 
 const prompt = 'Buat game platformer 2D dengan dash dan eksplorasi.';
 
@@ -117,4 +119,31 @@ test('semantic result validator rejects inconsistent embedding status', async ()
   const result = await analyzeSemanticPrompt(prompt);
   assert.equal(validateSemanticAnalysisResult({ ...result, semanticMode: 'hybrid' }), false);
   assert.equal(validateSemanticAnalysisResult({ ...result, sourceChecksum: 'not-a-checksum' }), false);
+});
+
+
+test('binds a semantic embedding to matching DNA provenance and rejects stale sources', async () => {
+  const provider = embeddingProvider();
+  const result = await analyzeSemanticPrompt(prompt, { embeddingProvider: provider });
+  const dna = createEmptyUniversalGameDNA('game-1', 'Test', result.sourceChecksum);
+  const enriched = applySemanticAnalysisToDNA(dna, result);
+  assert.equal(validateUniversalGameDNA(enriched).valid, true);
+  assert.equal(enriched.provenance.semanticRepresentation?.sourceChecksum, result.sourceChecksum);
+  assert.equal(enriched.provenance.analyzer.id, 'qengine-concept-lexicon');
+  assert.throws(
+    () => applySemanticAnalysisToDNA(createEmptyUniversalGameDNA('game-2', 'Other', 'wrong'), result),
+    /SEMANTIC_SOURCE_CHECKSUM_MISMATCH/
+  );
+});
+
+test('heuristic fallback removes any stale embedding from DNA provenance', async () => {
+  const result = await analyzeSemanticPrompt(prompt);
+  const dna = createEmptyUniversalGameDNA('game-1', 'Test', result.sourceChecksum);
+  dna.provenance.semanticRepresentation = {
+    provider: 'old-provider', model: 'old-model', dimensions: 1,
+    vector: [1], normalized: true, sourceChecksum: result.sourceChecksum,
+  };
+  const enriched = applySemanticAnalysisToDNA(dna, result);
+  assert.equal(enriched.provenance.semanticRepresentation, undefined);
+  assert.equal(validateUniversalGameDNA(enriched).valid, true);
 });
