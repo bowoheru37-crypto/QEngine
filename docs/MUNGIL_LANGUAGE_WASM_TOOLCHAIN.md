@@ -68,7 +68,7 @@ Opcode set:
 | `0x14` | NEG_F64 | none | Negate top value |
 | `0xff` | HALT | none | End program |
 
-The decoder rejects unknown versions/flags/opcodes, invalid lengths, truncated operands, non-finite constants, checksum mismatches, trailing bytes, excessive instruction count, stack underflow and non-finite results. Limits: source 16 KiB, 256 instructions and 64 stack values. Imported files are capped at 64 KiB in the workbench.
+The decoder rejects unknown versions/flags/opcodes, invalid lengths, truncated operands, non-finite constants, checksum mismatches, trailing bytes, excessive instruction count, stack underflow and non-finite results. Limits: source 16 KiB, 256 AST nodes/instructions, 64 levels of parser nesting and 64 stack values. These parser limits reject deeply nested or oversized expressions before recursive bytecode generation/evaluation. Imported files are capped at 64 KiB in the workbench.
 
 FNV-1a is an integrity check against accidental corruption, not a cryptographic authenticity signature.
 
