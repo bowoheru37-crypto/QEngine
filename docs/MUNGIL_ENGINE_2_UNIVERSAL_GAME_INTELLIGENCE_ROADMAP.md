@@ -1,0 +1,216 @@
+# Mungil Engine 2.0 — Universal Generative Game Intelligence
+
+**Program status:** Planned / implementation in progress  
+**Repository:** `bowoheru37-crypto/QEngine`  
+**Working branch:** `feat/mungil-engine-2-universal-game-intelligence`  
+**Integration target:** `main`  
+**Delivery model:** one working branch, multiple tracked issues, one draft/final pull request  
+**Product scope:** QEngine browser-first game generation and Prompt Studio; web-game artifacts only  
+**Out of scope:** production hosting/deployment, production server setup/secrets, native Android/desktop builds, APK/AAB, unverified upstream MungilEngine runtime/compiler/assets.
+
+## 1. Program intent
+
+Evolve Mungil Engine from a narrow prompt/concept analyzer into a scalable, hybrid **Universal Generative Game Intelligence** capability that can describe, plan, validate and help generate games across genres, moods, camera perspectives, art directions, characters, movement/animation, audio-visual design, mechanics, physics, AI, gameplay, HUD/UI/UX, input/output and progression.
+
+The system must not grow a handcrafted grammar for every genre or visual category. It must use semantic representations, continuous and structured feature spaces, compositional systems, explicit constraints, deterministic procedural methods and optional neural/provider capabilities. It must distinguish what is implemented from what is merely planned or provider-dependent.
+
+QEngine remains the product and execution owner. Mungil capabilities are integrated headlessly through existing QEngine workflows and contracts. Preserve the current QEngine UI and canonical generation flow unless a separately reviewed compatibility change is required.
+
+## 2. Non-negotiable engineering principles
+
+1. **No per-genre grammar explosion.** New genres should be expressible through compositional features, mechanics and constraints rather than a growing list of hard-coded visual grammars.
+2. **Hybrid, not falsely neural.** Separate learned embeddings/models from heuristic offline analyzers and deterministic procedural systems. Never label heuristics as trained embeddings.
+3. **More than one vector.** Use semantic embeddings (when available), continuous feature vectors, categorical metadata, relational graphs, temporal state and explicit constraints. The existing 12-dimension UI may remain a summary projection; it is not the complete canonical representation.
+4. **Concept fidelity.** Preserve user intent, concept pillars, explicit constraints and locked identity through generation and variation.
+5. **Determinism and provenance.** Seeded operations must be reproducible; record schema/model/analyzer versions, seed, source provenance and diagnostics.
+6. **Capability-aware execution.** A specification does not imply a runtime can execute it. Negotiate supported engine/browser capabilities and report unsupported or degraded features.
+7. **Playable evidence.** Build success or valid JSON is not proof of playability. Verify actual game interactions and report pass/fail/partial/not-run with evidence.
+8. **Safe boundaries.** No browser-held provider secrets, arbitrary remote code, unsafe asset imports, dynamic eval or unbounded agent execution.
+9. **Preserve existing product behavior.** Maintain current Prompt Studio, provider routing, artifact acceptance, API contracts, accessibility and PWA behavior unless tests and migration docs justify a change.
+10. **Rights before reuse.** Do not import upstream MungilEngine runtime/compiler, third-party code, models, assets or dependencies without verified provenance and license permission.
+
+## 3. Target architecture
+
+```text
+Prompt / reference / explicit constraints
+        |
+        v
+Semantic understanding + provenance
+        |
+        v
+Universal Game DNA (versioned canonical contract)
+  | identity / concept locks / user constraints
+  | semantic representation + feature spaces
+  | genre / mood / experience / world / narrative
+  | camera / art / audio-visual
+  | character / movement / animation / physics
+  | mechanics / gameplay / AI / progression
+  | HUD / UI-UX / input-output / accessibility
+  | technical target / runtime capability requirements
+        |
+        v
+Composition + latent variation + constraint validation
+        |
+        v
+Implementation blueprint + dependency/event graphs
+        |
+        v
+QEngine generation orchestration + capability-aware adapters
+        |
+        v
+Playable browser game + source/project + asset manifest
+        |
+        v
+Runtime, interaction, accessibility, compatibility and quality evidence
+```
+
+### Representation layers
+
+- **Semantic layer:** meaning, intent, relationships, ambiguity, confidence and source spans.
+- **Continuous feature layer:** normalized controls for mood, intensity, pacing, visual treatment, difficulty and other measurable properties.
+- **Embedding layer:** optional learned text/image/audio embeddings produced only by an explicitly configured model/provider.
+- **Structured layer:** typed profiles, enums, constraints, state graphs, mechanics and capability declarations.
+- **Relational layer:** entity, mechanic, dependency, event and world graphs.
+- **Temporal layer:** state transitions, animation/action timelines, progression and event sequencing.
+- **Spatial layer:** camera, scene, navigation, collision and world layout descriptors.
+- **Provenance layer:** schema and analyzer/model versions, seed, input checksum, provider status and diagnostics.
+
+The layers must remain separately inspectable and versionable. Do not collapse the whole game into a single opaque vector.
+
+## 4. Implementation phases and issue map
+
+Phases are ordered by dependency. Work can overlap only when contracts and upstream dependencies are stable. All implementation stays on the single working branch named above. Issues are tracking units, not branch or PR boundaries.
+
+| Phase | Issue | Deliverable | Exit gate |
+|---|---|---|---|
+| P0 — Baseline and rights | [#20](https://github.com/bowoheru37-crypto/QEngine/issues/20) | Repository/capability audit, tests baseline, rights and compatibility map | Evidence-backed baseline and safe reuse boundaries |
+| P1 — Canonical Game DNA | [#21](https://github.com/bowoheru37-crypto/QEngine/issues/21) | Versioned schemas, migrations, Concept Lock, examples | Schema validation and backward-compatibility tests |
+| P2 — Semantic understanding | [#22](https://github.com/bowoheru37-crypto/QEngine/issues/22) | Analyzer interface, offline deterministic fallback, optional provider adapters | Honest provenance, safe fallback and reproducibility |
+| P3 — Latent variation | [#23](https://github.com/bowoheru37-crypto/QEngine/issues/23) | Interpolation, semantic direction, bounded perturbation, diversity/fidelity validation | Seeded repeatability, constraint preservation and meaningful diversity |
+| P4 — Design intelligence | [#24](https://github.com/bowoheru37-crypto/QEngine/issues/24) | Genre/mood/experience, camera, art, audio-visual profiles | Composable profiles and hybrid-concept fixtures |
+| P5 — Character and physics | [#25](https://github.com/bowoheru37-crypto/QEngine/issues/25) | Hierarchical movement/condition states, animation and physics contracts | Valid state graphs, stable transitions and capability-aware physics |
+| P6 — Gameplay and world intelligence | [#26](https://github.com/bowoheru37-crypto/QEngine/issues/26) | Mechanics graph, gameplay loops, AI, world state, progression | Valid dependencies, bounded simulation and playable-loop evidence |
+| P7 — Interface and input | [#27](https://github.com/bowoheru37-crypto/QEngine/issues/27) | HUD/UI/UX, input abstraction, adaptive layouts and accessibility | Desktop/mobile interaction and accessibility regression tests |
+| P8 — Generation and release | [#28](https://github.com/bowoheru37-crypto/QEngine/issues/28) | Hybrid generation, agent workflow, artifact/export, quality evidence | Supported web profiles generate and pass actual runtime checks |
+
+### P0 — Baseline and rights
+
+- Inspect existing QEngine root React/Express application, Prompt Studio, server adapters, schema contracts, tests and workflows.
+- Reconcile existing Mungil adapter contracts and current implementation. Record implemented, partial, reserved, unsupported and deferred behavior.
+- Capture build, typecheck, lint, unit, integration, E2E, security and browser-test baselines; do not invent results for unavailable environments.
+- Verify provenance and rights before any source, model, dependency or asset reuse.
+- Keep the current adapter opt-in and preserve fallback behavior unless a reviewed change is required.
+
+### P1 — Universal Game DNA
+
+Define versioned schemas for identity/concept lock, genre composition, mood/experience, world, narrative, character, movement, animation, camera, art, audio, mechanics, physics, AI, gameplay, progression, HUD, UI/UX, input/output, accessibility and technical targets. Add migration and compatibility rules. Embeddings may be absent in offline mode.
+
+### P2 — Semantic understanding
+
+Create a provider-neutral analyzer contract. Offline analysis must be deterministic and explicitly identified as heuristic. Optional learned embedding adapters must declare provider/model/version, dimensions, preprocessing, failure behavior and cost/security boundaries. Preserve prompt meaning, source provenance, uncertainty and conflicting constraints.
+
+### P3 — Latent variation
+
+Support interpolation, semantic direction, controlled perturbation, bounded extrapolation and optional evolutionary search. Use deterministic seeds and candidate lineage. Evaluate semantic fidelity, structural similarity, mechanical similarity and visual similarity separately. Hard Concept Lock constraints must never be silently relaxed.
+
+### P4 — Design intelligence
+
+Represent open-ended and hybrid genres compositionally. Model emotional tone and player experience; camera perspective and behavior; art/rendering style, material, lighting and visual hierarchy; music, ambience, SFX, spatial audio, VFX and cross-modal synchronization. Do not imply an asset exists because a prompt or manifest exists.
+
+### P5 — Character, animation and physics
+
+Use hierarchical state machines or equivalent validated state graphs. Keep locomotion, traversal, combat, interaction and condition/status layers orthogonal. Define transition guards, priorities, interruption rules and event contracts. Animation and physics profiles must negotiate runtime support and remain testable.
+
+### P6 — Gameplay, AI and world
+
+Compose mechanics through dependency and event graphs. Define core loops, goals, feedback, risk, reward, recovery and progression. Prefer bounded deterministic runtime AI (FSM/HFSM, behavior trees, utility AI, GOAP as appropriate). LLM calls are optional and must not sit in critical frame-time loops. Distinguish ordinary world simulation from learned predictive world models.
+
+### P7 — HUD, UI/UX and input/output
+
+Describe information hierarchy and contextual UI from gameplay needs. Support keyboard, pointer, touch, gamepad, virtual controls, remapping, responsive orientation, safe areas, reduced motion, contrast, focus and assistive technology. Do not create a separate Mungil studio interface or change the existing QEngine visual language without explicit approval.
+
+### P8 — Generation, orchestration and evidence
+
+Connect validated DNA to implementation blueprints, asset manifests, source/code generation instructions and runnable browser artifacts. Agent workflows need dependency graphs, bounded permissions, cancellation, retries, progress, artifact ownership and auditability. Test actual input, gameplay, state transitions, AI, physics, UI, browser compatibility, performance and accessibility. Export source, project, manifest, docs and test report. Hosting and production deployment are not part of this program.
+
+## 5. Cross-cutting technical requirements
+
+### Genre and mood coverage
+
+The schema must support action, adventure, RPG, shooter, strategy, simulation, survival, horror, racing, sports, puzzle, casual, stealth, sandbox, rhythm, educational, social/co-op and experimental concepts, including combinations. This is a coverage target, not a requirement to hand-code a template for every named genre.
+
+Mood and experience dimensions should cover emotional qualities (e.g. joy, fear, tension, wonder, mystery, calm, melancholy, triumph) and player-experience qualities (pacing, agency, uncertainty, immersion, cognitive load, challenge pressure and reward cadence). Dimensions are extensible and must not be mistaken for a universal psychological measurement model.
+
+### Camera and visual direction
+
+Support first-person, third-person, top-down, isometric, side-view, fixed, free and hybrid camera configurations. Include camera behavior (follow, orbit, framing, FOV, smoothing, look-ahead, collision/occlusion, shake, zoom and transitions) with platform/accessibility bounds.
+
+Art direction must cover pixel, voxel, low-poly, stylized 2D/3D, hand-painted, cel-shaded, vector, illustration, photorealistic and experimental treatments through composable style properties, not mutually exclusive hard-coded templates. Validate consistency across characters, environments, props, effects and UI.
+
+### Character, animation and physics
+
+Represent grounded, airborne, traversal, combat, interaction and special movement, with conditions such as injured/exhausted/burning as independent layers. Include acceleration, velocity, inertia, friction, gravity, air control, collision, slope, surface response, damping and physics fidelity/response profiles. Advanced animation (motion matching, IK, root motion, facial animation) must be capability-declared, not assumed.
+
+### Audio-visual, mechanics and AI
+
+Audio includes music, adaptive layers, ambience, SFX, foley, voice, spatialization and mixing. Visual effects and audio events should share stable gameplay event identifiers. Mechanics include movement, combat, exploration, crafting, building, trading, dialogue, puzzle, stealth, survival, resource management and social interaction. AI includes NPC, enemy, companion, wildlife, director and world behavior, with bounded perception/memory/planning.
+
+### HUD, UI/UX and I/O
+
+Describe HUD by information priority and context, not fixed genre rules. Support menus, inventory, map, quest, dialogue, crafting, settings, tutorial and accessibility surfaces where required. Input abstraction must cover keyboard, mouse/pointer, touch, gamepad, virtual controls, remapping and contextual actions. Validate focus, safe areas, responsive sizing and reduced-motion preferences.
+
+## 6. Validation and evidence model
+
+Every capability and quality result uses one of: **pass**, **fail**, **partial**, **not-run**, **unsupported**. Every pass must link to a test, fixture, runtime observation or artifact. A schema-valid JSON document is not evidence of a playable game.
+
+Minimum quality dimensions:
+- Concept fidelity and hard-constraint preservation.
+- Genre/mechanic coherence and dependency validity.
+- Latent reproducibility, diversity and duplicate rejection.
+- Camera, art, audio and visual consistency.
+- Character state reachability and transition validity.
+- Physics stability and deterministic behavior where promised.
+- AI behavior bounds, time/resource budgets and fallback.
+- Gameplay loop completeness and actual playability.
+- HUD/UI usability, input parity and accessibility.
+- Browser compatibility, load size, performance and security.
+- Artifact provenance, export integrity and reproducible builds.
+
+## 7. Single-branch and single-PR operating procedure
+
+**Only program branch:** `feat/mungil-engine-2-universal-game-intelligence`, created from the audited `main` head.
+
+1. Do not create phase branches, issue branches, release branches or additional PRs for this program.
+2. All issue work, documentation, tests and implementation commits go to the one branch.
+3. Keep one draft PR from that branch to `main`; update it as work progresses. Do not open PRs for individual issues.
+4. Reference issue IDs in commit messages and PR description; close issues only when their acceptance criteria are met and merged.
+5. Do not merge partial milestones. The PR remains draft until all in-scope phases are implemented or explicitly marked unsupported/deferred with owner-visible rationale.
+6. Keep `main` unchanged during implementation. Do not force-push or rewrite shared history.
+7. Before merge, verify branch contains all intended changes, no unrelated changes, no unresolved review threads, all required CI green, and no hidden hosting/server/native scope.
+8. Merge the single PR to `main` only after the final acceptance checklist is satisfied. Prefer squash merge if repository policy allows.
+9. After merge, verify the resulting `main` commit and CI; then close completed tracking issues.
+
+The repository already contains older historical branches. This program does not reuse or modify them; it uses only the one new branch named above.
+
+## 8. Final merge checklist
+
+- [ ] All issues #20–#28 have met acceptance criteria or are explicitly closed as not planned with rationale.
+- [ ] Canonical schemas, migrations, examples and contracts are documented.
+- [ ] Offline behavior is deterministic and honestly labeled; provider behavior is tested or marked not-run.
+- [ ] Genre, mood, camera, art, audio, character, movement, animation, physics, mechanics, AI, gameplay, HUD/UI/UX and input are covered by representative fixtures.
+- [ ] Concept Lock, latent variation and quality validation have regression tests.
+- [ ] At least one supported browser-game profile produces an actually runnable artifact and passes interaction tests.
+- [ ] Existing QEngine UI, Prompt Studio handoff, generation routes, provider boundaries, security and PWA behavior pass regression tests.
+- [ ] Build, typecheck, lint, unit, integration, E2E, security and relevant Lighthouse/browser checks are green or explicitly documented as unavailable.
+- [ ] Rights/provenance review is complete for every imported artifact.
+- [ ] README, integration contract, adapter contract, development log and this roadmap match actual implementation.
+- [ ] No hosting/deployment, production server configuration, production secrets or native Android/desktop deliverables were added.
+- [ ] One final PR targets `main`; no other program PR exists.
+
+## 9. Related repository contracts
+
+- [MungilEngine adapter contract](MUNGIL_ENGINE_ADAPTER_CONTRACT.md)
+- [MungilEngine integration contract](MUNGIL_ENGINE_INTEGRATION.md)
+- [QEngine web consolidation roadmap](QENGINE_WEB_CONSOLIDATION_ROADMAP.md)
+- [Web Game Prompt Studio](WEB_GAME_PROMPT_STUDIO.md)
+- [Development log](DEVELOPMENT_LOG.md)
