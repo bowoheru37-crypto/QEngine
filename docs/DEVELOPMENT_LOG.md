@@ -657,3 +657,17 @@ Apply these standards pragmatically:
 - Initial entry bundle: **54,643 bytes** (about 54.60 kB; 20.07 kB gzip). Bundle-source guard confirms Preact runtime and no React/ReactDOM runtime in the initial entry; non-critical features remain lazy-loaded.
 - Exact-head workflows all passed: Secret scanning, Validate QEngine Web, QEngine Agent API Container, and QEngine Web E2E. PWA, desktop/mobile, game/offline, starter lazy-load regression, Godot ZIP export and headless Godot checks passed.
 - All measurable acceptance criteria for issue #34 are satisfied. Preserve the three individual Lighthouse reports and summary as the before/after evidence.
+
+
+### 2026-12-14 — Mungil VM bytecode validation and CI integration gate
+
+- Branch: `dev/mungil-language`; latest implementation commits:
+  - `33613f70cad47aba57f596285b068c3cfc840599` — add a strict maximum encoded bytecode size and static stack-shape validation during decoding.
+  - `7c5171702352d4fbea0cae11d8f67106ea06e19e` — correct opcode decoding control flow and add deterministic disassembly API.
+  - `b012015100057cef078c54882873a20ae0b203fb` — cover disassembly and oversized decoder inputs.
+- Decoder now validates opcode sequence, operand boundaries, checksum, instruction count, stack underflow, maximum stack depth, final single-result shape, terminator and trailing bytes before VM execution.
+- Added `disassembleMungilBytecode` for deterministic, human-readable inspection of validated MGB1 bytecode.
+- CI integration repair on `integration/ready-for-main`: validation, browser E2E and secret-scan workflows now accept pull requests targeting the integration branch as well as main. Commits: `fb7a792ba899f523e39e0161ba19512b692039d3`, `6e81b0b63e19e0b9d950b5b0d5311eb2f7be7573`, `0f0294262f9e53d4ac19a4d4c8491afcf1018851`.
+- Verification: source and test changes are committed, but no exact-head workflow result has yet been observed for this Mungil branch head. Do not mark CI acceptance complete until the new pull-request workflows finish successfully.
+- Scope remains experimental v0.1. Variables/scopes/functions/modules, typed IR, optimizer, debugger, capability-based WASM runtime with fuel/memory/cancellation limits, game/physics/render APIs and format-specific asset adapters remain open acceptance work. No arbitrary imported WASM execution is enabled.
+- Next: confirm CI runs on PR #38 against integration, inspect every job and fix failures without weakening checks; then continue typed IR and capability-limited WASM runtime design.
