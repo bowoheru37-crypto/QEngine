@@ -499,7 +499,8 @@ test("Mungil workbench compiles, previews, imports and exports source, bytecode 
   const source = "fn main() -> f64 { return (12 + 8) * 2 - 6 / 3; }";
   await page.getByLabel("Mungil source editor").fill(source);
   await page.getByRole("button", { name: "Compile & Run" }).click();
-  await expect(page.getByText("38", { exact: true })).toBeVisible();
+  await expect(page.locator("aside").getByText("38", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Compile berhasil");
 
   const sourceDownloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: /Source · .mungil/ }).click();
