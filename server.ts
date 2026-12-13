@@ -649,7 +649,8 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
               id: 'generating',
               status: 'active',
               label: input.includeGodot
-              ? `Merakit aset ${dimension} & kode Godot 4 (${Math.round(acc.length / 1024)} KB)...`\n              : `Merakit game browser ${dimension} (${Math.round(acc.length / 1024)} KB)...`,
+              ? `Merakit aset ${dimension} & kode Godot 4 (${Math.round(acc.length / 1024)} KB)...`
+              : `Merakit game browser ${dimension} (${Math.round(acc.length / 1024)} KB)...`,
             });
           }
         }
