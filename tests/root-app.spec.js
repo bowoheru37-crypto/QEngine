@@ -479,7 +479,7 @@ test("Universal Game DNA agent plan generates a browser artifact that runs in Ch
   expect(payload.validation.level).toBe("static-preflight");
   expect(payload.game.title).toBe("Universal DNA Browser Fixture");
   expect(payload.game.htmlGame).toContain("<canvas");
-  expect(payload.game.htmlGame).toContain("id=\\"collect\\"");
+  expect(payload.game.htmlGame).toContain('id="collect"');
 
   await page.setContent(payload.game.htmlGame);
   await expect(page.getByRole("heading", { name: "Universal DNA Browser Fixture" })).toBeVisible();
