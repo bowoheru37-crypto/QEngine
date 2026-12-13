@@ -713,3 +713,12 @@ Apply these standards pragmatically:
 - Added `server/characterIntelligence.test.ts` for hierarchy cycles, cross-layer transitions, unreachable states, missing initial-state warnings, movement/animation validation, physics ranges, runtime negotiation and non-mutating canonical DNA analysis. Included the suite in `test:planning-adapter`.
 - The first CI typecheck identified that the test runtime fixture widened its platform/dimension values to generic strings. The fixture now explicitly uses `RuntimeTarget`; the subsequent build/typecheck and deterministic planning suite passed on the corrected head. Full workflow completion is still required.
 - This foundation validates profiles and runtime declarations; it does not execute animation clips or simulate physics. Real browser-runtime integration, deterministic physics fixtures and playable movement evidence remain open.
+
+
+### 2026-12-13 — P6 gameplay, world and AI analysis foundation (#26)
+
+- Added `server/gameplayIntelligence.ts` to validate mechanic-edge references, detect duplicate edges, calculate weakly connected components and report directed cycles. Cycles remain allowed because feedback loops are valid gameplay structures.
+- Added explicit core-loop completeness diagnostics across loop, goals, feedback, rewards and failure recovery; added world metadata completeness without filling unknown fields.
+- Added bounded AI planning-budget and persistent-memory checks, provider-assisted fallback warnings, and runtime negotiation for provider-assisted and persistent-memory capabilities. Missing required capabilities are unsupported; partial is permitted only with an explicitly declared preferred/optional fallback.
+- Added `server/gameplayIntelligence.test.ts` for valid cyclic loops, dangling references, disconnected mechanics, incomplete core loops/world, AI budget/memory bounds, runtime fallback negotiation and non-mutating analysis. Included the suite in `test:planning-adapter`.
+- This is deterministic analysis and contract validation, not a live behavior-tree/GOAP/utility-AI executor, physics/world simulator, or neural world model. Real gameplay loop generation and playable browser validation remain open.
