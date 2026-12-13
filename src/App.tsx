@@ -32,11 +32,12 @@ import type {
 } from './types/game';
 
 type ScreenView = 'home' | 'generating' | 'workspace';
-type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot';
+type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot' | 'mungil';
 
 const PromptStudioView = React.lazy(() => import('./components/PromptStudioView').then((module) => ({ default: module.PromptStudioView })));
 const ArcadeView = React.lazy(() => import('./components/ArcadeView').then((module) => ({ default: module.ArcadeView })));
 const GodotExplorerView = React.lazy(() => import('./components/GodotExplorerView').then((module) => ({ default: module.GodotExplorerView })));
+const MungilWorkbenchView = React.lazy(() => import('./components/MungilWorkbenchView').then((module) => ({ default: module.MungilWorkbenchView })));
 
 export function App() {
   const [dark, setDark] = useState(true);
@@ -590,6 +591,7 @@ export_filter="all_resources"
             ['prompt', 'Prompt Studio'],
             ['arcade', 'Arcade'],
             ['godot', 'Godot Explorer'],
+            ['mungil', 'Mungil Language'],
           ] as const).map(([tab, label]) => (
             <button key={tab} type="button" onClick={() => setActiveTab(tab)} aria-current={activeTab === tab ? 'page' : undefined}
               className={activeTab === tab ? 'min-h-[40px] shrink-0 rounded-lg px-3 text-xs font-semibold bg-[#a4f36c] text-[#09121e]' : 'min-h-[40px] shrink-0 rounded-lg px-3 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}>
@@ -707,6 +709,7 @@ export_filter="all_resources"
                 onSignIn={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch(() => notify('err', 'Login Google gagal.')); }}
               />
             )}
+            {activeTab === 'mungil' && <MungilWorkbenchView />}
             {activeTab === 'godot' && (
               <GodotExplorerView
                 ecosystem={godotEcosystem}
