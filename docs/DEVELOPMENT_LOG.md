@@ -751,3 +751,18 @@ The canonical world-document validator now enforces a 4,000,000-cell aggregate c
 - No application code changed in this documentation batch. This new documentation commit invalidates the preceding exact-head CI evidence for release purposes; rerun required workflows on the new SHA.
 - Issue #36 remains OPEN; W1–W7 and production readiness remain incomplete. No merge to main and no deployment claimed.
 - Next action: design canonical IndexedDB/store invariants and adversarial tests, then implement the smallest tested storage slice on this branch.
+
+
+### 2026-12-14 — World-reference performance and upload-signature hardening
+
+- Scope: QEngine Web only; one active branch `integration/asset-workspace-mainline`, PR #46.
+- Application/test head: `f179d365ba9855e237e0bf946067b0a2b6c655b1`; 28 commits ahead / 0 behind main; 16 changed paths.
+- World-document optimization: scene and level asset-reference lookup now precomputes a Set rather than scanning the manifest array once per node/entity. Added a high-cardinality regression case with 10,000 IDs, 5,000 nodes and 5,000 entities.
+- Existing generator/game attachment validation: added content-signature/type checks before data URL construction for supported formats. Added 14 malformed/signature-mismatch fixtures plus positive format fixtures in `server/assetPipeline.test.ts`.
+- Scope caution: signature checks do not decode full media, sanitize SVG, validate archive CRC/decompression, resolve glTF dependencies, or render geometry. These remain explicit acceptance gaps.
+- Exact-head workflows all passed on the same SHA: Validate `49177888265`, Web E2E `49177888302`, Agent API Container `49177888263`, Secret scanning `49177888294`.
+- E2E completed desktop/mobile Chromium, PWA, root game/offline journeys, Redis rate-limit integration, Godot Web headless export, three Lighthouse audits and threshold enforcement. Lighthouse artifact `16702781923`.
+- No changes to generator attachment architecture or APIs beyond stricter malformed-file rejection. No persistent project asset store, ZIP transfer, SVG sanitizer or real model renderer is claimed.
+- Issue #36 remains OPEN. No merge or production deployment performed.
+- Next action: implement/test a project-scoped IndexedDB storage contract with compound keys, transaction-safe quota enforcement and explicit QuotaExceeded/cross-tab behavior before workspace UI wiring.
+- Documentation synchronization after this entry creates a new head; verify fresh CI on that final documentation head.
