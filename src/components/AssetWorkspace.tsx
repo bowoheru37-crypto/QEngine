@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileAudio, FileImage, FileJson, FileVideo, FolderOpen, Loader2, Trash2, Upload, X } from 'lucide-react';
 import type { QEngineAssetManifestV1, QEngineAssetRecord } from '../types/assets';
-import { createAssetManifest, limitAssetImportBatch, MAX_PROJECT_ASSET_COUNT, validateImportedAsset } from '../lib/assetPipeline';
+import { createAssetManifest, findDuplicateAssetByChecksum, limitAssetImportBatch, MAX_PROJECT_ASSET_COUNT, validateImportedAsset } from '../lib/assetPipeline';
 import { deleteStoredAsset, getStoredAsset, getStoredAssetTotals, listStoredAssets, saveStoredAsset } from '../lib/assetStore';
 
 interface AssetWorkspaceProps {
@@ -97,7 +97,10 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
     const failures: string[] = [];
 
     try {
-      const totals = await getStoredAssetTotals(safeProjectId);
+      const [totals, knownAssets] = await Promise.all([
+        getStoredAssetTotals(safeProjectId),
+        listStoredAssets(safeProjectId),
+      ]);
       const batch = limitAssetImportBatch(Array.from(incoming), Math.max(0, MAX_PROJECT_ASSET_COUNT - totals.count));
       if (batch.rejected > 0) {
         failures.push(batch.rejected + ' file dilewati karena batas project adalah ' + MAX_PROJECT_ASSET_COUNT + ' aset.');
@@ -114,7 +117,13 @@ export function AssetWorkspace({ projectId, onClose, initialManifest, onManifest
             failures.push(file.name + ': ' + result.message);
             continue;
           }
+          const duplicate = findDuplicateAssetByChecksum(knownAssets, result.asset.sha256);
+          if (duplicate) {
+            failures.push(file.name + ': konten identik dengan aset ' + duplicate.name + '; file duplikat dilewati.');
+            continue;
+          }
           await saveStoredAsset(safeProjectId, result.asset, result.blob);
+          knownAssets.push(result.asset);
           imported += 1;
         } catch (reason) {
           failures.push(file.name + ': ' + (reason instanceof Error ? reason.message : 'Gagal diproses.'));

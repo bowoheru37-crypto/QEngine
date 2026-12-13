@@ -25,6 +25,15 @@ export function limitAssetImportBatch<T>(
   };
 }
 
+
+export function findDuplicateAssetByChecksum(
+  records: readonly QEngineAssetRecord[],
+  checksum: string,
+): QEngineAssetRecord | null {
+  if (!/^[a-f0-9]{64}$/.test(checksum)) throw new Error('ASSET_CHECKSUM_INVALID');
+  return records.find((record) => record.sha256 === checksum) || null;
+}
+
 export interface AssetFileLike {
   name: string;
   type?: string;

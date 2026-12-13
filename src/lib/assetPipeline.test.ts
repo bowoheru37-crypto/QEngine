@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateImportedAsset, MAX_ASSET_FILE_BYTES, MAX_PROJECT_ASSET_COUNT, limitAssetImportBatch, createAssetManifest, assertAssetManifestCloudSafe } from './assetPipeline.ts';
+import { validateImportedAsset, MAX_ASSET_FILE_BYTES, MAX_PROJECT_ASSET_COUNT, limitAssetImportBatch, findDuplicateAssetByChecksum, createAssetManifest, assertAssetManifestCloudSafe } from './assetPipeline.ts';
 import { assertAssetBundleArchiveSize, MAX_ASSET_BUNDLE_ARCHIVE_BYTES, validateAssetBundleManifest } from './assetBundle.ts';
 
 function file(name: string, bytes: number[]) {
@@ -20,6 +20,18 @@ describe('QEngine asset import batch limits', () => {
   it('rejects invalid remaining capacity', () => {
     assert.throws(() => limitAssetImportBatch([], -1), /ASSET_IMPORT_CAPACITY_INVALID/);
     assert.throws(() => limitAssetImportBatch([], 1.5), /ASSET_IMPORT_CAPACITY_INVALID/);
+  });
+});
+
+describe('QEngine duplicate asset content policy', () => {
+  it('detects identical bytes by SHA-256 even when filenames differ', () => {
+    const existing = { id: 'asset-existing', name: 'hero.png', sha256: 'a'.repeat(64) } as any;
+    assert.equal(findDuplicateAssetByChecksum([existing], 'a'.repeat(64)), existing);
+    assert.equal(findDuplicateAssetByChecksum([existing], 'b'.repeat(64)), null);
+  });
+
+  it('rejects malformed checksums before duplicate lookup', () => {
+    assert.throws(() => findDuplicateAssetByChecksum([], 'not-a-checksum'), /ASSET_CHECKSUM_INVALID/);
   });
 });
 
