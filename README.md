@@ -100,3 +100,7 @@ Current focus is browser games, the website and PWA. Godot Web packaging is supp
 ## Licensing
 
 See LICENSE and THIRD_PARTY_NOTICES.md. The MungilEngine plugin pack has no confirmed redistribution license; do not publish its contents until permission is verified.
+
+## Mungil Engine 2.0 — Universal Generative Game Intelligence
+
+The next Mungil development program is tracked as a staged, evidence-gated implementation of versioned Universal Game DNA, semantic understanding, deterministic latent variation, compositional design intelligence, character/movement/animation/physics, gameplay/AI/world systems, HUD/UI/input/accessibility, and playable web-game generation. It uses one working branch and one consolidated pull request; see [the implementation roadmap](docs/MUNGIL_ENGINE_2_UNIVERSAL_GAME_INTELLIGENCE_ROADMAP.md) and [issues #20–#28](https://github.com/bowoheru37-crypto/QEngine/issues?q=is%3Aissue+is%3Aopen+label%3A%22Mungil+2.0%22). The 12-dimension display is only a summary projection; offline heuristics must not be described as learned embeddings. Hosting, production server setup and native Android/desktop builds are excluded.
