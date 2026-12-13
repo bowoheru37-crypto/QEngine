@@ -54,7 +54,7 @@ QEngine can call OpenAI directly through the Responses API using `OPENAI_API_KEY
 
 A direct ChatGPT connection is **not yet complete**. Custom GPTs were retired on December 11, 2026, and new GPT creation is unavailable on personal ChatGPT accounts. The supported next step is a private ChatGPT plugin using a Streamable HTTP MCP endpoint hosted by QEngine. The MCP endpoint and public deployment have not yet been implemented; the OpenAPI file documents only the generic REST API, not a current ChatGPT Actions setup.
 
-See [AI Provider and ChatGPT Integration](docs/AI_PROVIDER_AND_CHATGPT_INTEGRATION.md) and [QEngine Agent REST OpenAPI](docs/QENGINE_CHATGPT_ACTIONS_OPENAPI.yaml).
+See [AI Provider and ChatGPT Integration](docs/AI_PROVIDER_AND_CHATGPT_INTEGRATION.md) and [QEngine Agent REST OpenAPI](docs/QENGINE_AGENT_API_OPENAPI.yaml).
 
 ## Build, checks and tests
 
