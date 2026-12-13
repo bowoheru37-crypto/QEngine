@@ -735,3 +735,19 @@ Asset Studio's 3D canvas is a hard-coded procedural demo rather than an imported
 ### 2026-12-14 — World-map aggregate allocation guard
 
 The canonical world-document validator now enforces a 4,000,000-cell aggregate ceiling across all map layers, rather than allowing every layer to independently consume the full per-map dimension budget. It rejects over-budget documents before scanning/cloning the offending layer. A regression test covers multiple individually valid layers whose combined allocation exceeds the ceiling. Implementation and test commits are recorded in `docs/WEB_EXECUTION_LEDGER.md`; this change remains pending exact-head CI and is not yet marked accepted.
+
+
+### 2026-12-14 — Exact-head CI reconciliation and asset-pipeline candidate security review
+
+- Scope: QEngine Web only; continue on `integration/asset-workspace-mainline` and PR #46.
+- Current main: `70129c3572738895812a901c0da77ff7310c8c0d`.
+- Audited PR head: `13d7610bc838d8f4b875764f5deb688e3135e67e`; compare is 18 ahead / 0 behind, 14 changed paths.
+- Exact-head Actions: Validate QEngine Web `49175722128` PASS; QEngine Web E2E `49175722175` PASS; QEngine Agent API Container `49175722199` PASS; Secret scanning `49175722146` PASS. Inspected jobs and key steps: build/typecheck/lint, world and asset-manifest tests, Docker/PORT smoke, Chromium desktop/mobile E2E, Redis shared-rate-limit test, three Lighthouse audits/thresholds and repository/history secret scan.
+- Aggregate map layer-cell guard (4,000,000 cells) and regression test passed on this exact head; acceptance is limited to this criterion.
+- Inspected retired `dev/asset-pipeline` candidate files. No files were ported.
+- Findings: ZIP import disables CRC checking and reads private JSZip `_data.uncompressedSize`; SVG sanitizer is regex-only; store/bundle tests are absent; ZIP cancellation and real 3D preview are absent. These are explicit hold/rejection reasons.
+- Decision: preserve current generator attachment pipeline and Godot export. Reimplement the project asset library selectively with storage/manifest tests first, a real bounded archive strategy, parser-grade SVG sanitization and lazy preview loaders.
+- Documentation updated: execution ledger, completion checklist, consolidation roadmap and this development log.
+- No application code changed in this documentation batch. This new documentation commit invalidates the preceding exact-head CI evidence for release purposes; rerun required workflows on the new SHA.
+- Issue #36 remains OPEN; W1–W7 and production readiness remain incomplete. No merge to main and no deployment claimed.
+- Next action: design canonical IndexedDB/store invariants and adversarial tests, then implement the smallest tested storage slice on this branch.
