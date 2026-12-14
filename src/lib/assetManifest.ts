@@ -235,10 +235,15 @@ export function migrateLegacyAssetManifest(
 /** Stable JSON representation for reproducible diffs, checksums and bundle manifests. */
 export function serializeAssetManifest(value: unknown): string {
   const manifest = validateAssetManifest(value);
-  const assets = [...manifest.assets].sort((a, b) => a.id.localeCompare(b.id));
+  // Compare UTF-16 code units directly; localeCompare can vary by runtime locale.
+  const compareCodeUnits = (left: string, right: string): number =>
+    left < right ? -1 : left > right ? 1 : 0;
+  const assets = [...manifest.assets].sort((a, b) => compareCodeUnits(a.id, b.id));
   const references = [...manifest.references].sort((a, b) =>
-    [a.assetId, a.ownerType, a.ownerId, a.role].join('\u0000')
-      .localeCompare([b.assetId, b.ownerType, b.ownerId, b.role].join('\u0000')),
+    compareCodeUnits(
+      [a.assetId, a.ownerType, a.ownerId, a.role].join('\u0000'),
+      [b.assetId, b.ownerType, b.ownerId, b.role].join('\u0000'),
+    ),
   );
   const stable: QEngineAssetManifestV1 = {
     schemaVersion: manifest.schemaVersion,

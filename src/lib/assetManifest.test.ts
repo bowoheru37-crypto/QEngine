@@ -132,6 +132,13 @@ describe('QEngine versioned asset manifest', () => {
     const right = manifest({ assets: [second, first], references: [refA, refB] });
     assert.equal(serializeAssetManifest(left), serializeAssetManifest(right));
   });
+
+  it('sorts serialized references by locale-independent UTF-16 code units', () => {
+    const reference = manifest().references[0];
+    const references = ['a', '_', 'A', '-'].map((ownerId) => ({ ...reference, ownerId }));
+    const serialized = JSON.parse(serializeAssetManifest(manifest({ references })));
+    assert.deepEqual(serialized.references.map((entry: { ownerId: string }) => entry.ownerId), ['-', 'A', '_', 'a']);
+  });
 });
 
 
