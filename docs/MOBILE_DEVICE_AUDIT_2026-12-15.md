@@ -45,6 +45,7 @@ This audit is based on the user-provided Chrome Android screenshots from an itel
 - `src/firebase.ts`
 - `server/godotIndex.ts`
 - `tests/root-app.spec.js`
+- `.github/workflows/deploy-qengine-web.yml`
 
 ## Validation gates
 
@@ -53,3 +54,15 @@ This audit is based on the user-provided Chrome Android screenshots from an itel
 - Browser E2E must verify starter touch gameplay, proof image loading, static Godot index loading, and honest FPS initial state.
 - GitHub Pages production must return 200 for `/QEngine/data/godot-ecosystem.json` and every proof asset.
 - Physical itel A70 retest is still required for Google login, gameplay feel, drawer reachability, and actual device performance.
+
+
+## 2026-12-15 verification closeout
+
+- PR #68 merged into `main` as merge commit `f8877e3c5fb2833f2bddd72b9e497e724eb4005f`.
+- Exact-head PR checks passed: Validate QEngine Web, Pages build artifact, Chromium desktop/mobile E2E, headless Godot export validation, Agent API container, and Secret Scanning.
+- Pages build generated `public/data/godot-ecosystem.json` from the repository source tree: 6,871 total files, 1,376 headers, 1,114 C++ sources, 34 GLSL shaders, 1,071 SVG icons, and 8 indexed subsystems.
+- The Pages artifact gate verified the JSON index and all six proof media assets exist under `dist/`.
+- Production deployment run #49365587397 passed its live smoke test for compiled JS/CSS, service worker, manifest, Godot JSON index and all six proof assets.
+- Independent live fetches returned HTTP 200 for the Pages HTML, `/QEngine/data/godot-ecosystem.json`, and a proof PNG. Production HTML uses the new Vite JS/CSS bundles and no longer requests Google Fonts.
+- Three Lighthouse runs passed: Performance 99 each; Accessibility, Best Practices and SEO 100 each; median LCP 1,670 ms, CLS 0, TBT 0 ms; unused JS 30,557 bytes (78.7% reduction against the workflow baseline).
+- Remaining acceptance gates: physical itel A70 retest of touch/gameplay, proof gallery playback, Godot Explorer, and Google login. Firebase Authorized Domains/provider enablement remains a Firebase Console owner-side setting and is not verified by repository CI.

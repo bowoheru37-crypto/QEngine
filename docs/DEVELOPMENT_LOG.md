@@ -1110,3 +1110,14 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Google sign-in now uses redirect on mobile, restores lazy auth bootstrap after redirect, and surfaces actionable Firebase error messages. Firebase Console Authorized Domains/provider settings remain owner-side verification items.
 - Added browser regressions for mobile starter gameplay, proof image loading, static Godot index, and honest FPS state. Exact-head CI and live Pages verification are pending; do not mark this batch accepted until those checks pass.
 - Full evidence and limitations: `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`.
+
+
+## 2026-12-15 — PR #68 merged and Pages deployment verified
+
+- Merged PR #68 as `f8877e3c5fb2833f2bddd72b9e497e724eb4005f`.
+- Exact-head CI passed: root build/typecheck, Pages artifact verification, browser E2E (including new mobile gameplay, proof gallery, Godot index and FPS tests), headless Godot export validation, Agent API container, and secret scanning.
+- Pages artifact verification confirmed 6,871 Godot source files in the generated static index and all six proof assets.
+- Deployment run #49365587397 passed live smoke tests for compiled bundles, manifest, service worker, Godot static index and all six proof media assets. Independent live fetches also confirmed HTTP 200 for the site, static JSON and proof PNG.
+- Lighthouse: three runs at Performance 99, Accessibility/Best Practices/SEO 100; median LCP 1,670 ms, CLS 0, TBT 0 ms; unused JS 30,557 bytes (78.7% reduction vs baseline).
+- Physical itel A70 retest remains open. Google login still requires user-device verification; Firebase Console authorized-domain/provider settings are outside repository access.
+- Full evidence: `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`.
