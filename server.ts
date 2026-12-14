@@ -39,7 +39,7 @@ import {
   recordEngineTelemetry,
   verifyEngineBinaryAndKernels,
 } from './server/engineArchitectureApi.ts';
-import type { QualityPresetId } from './src/lib/engineArchitecture.ts';
+import { QUALITY_PRESETS, type QualityPresetId } from './src/lib/engineArchitecture.ts';
 import type { BundledGameAsset } from './src/types/game.ts';
 import {
   buildGeminiAssetPromptContext,
@@ -1056,7 +1056,7 @@ app.post('/api/ai/assist', rateLimit('ai-assist', 20, 10 * 60 * 1000), async (re
     const qualityDirective = buildGeminiQualityPresetDirective(qualityPreset, dim, targetFps);
     const buildHeuristicSuggestion = () => ({
       recommendedDimension: dim,
-      prototypeHook: `Prototype ${dim} mobile-first untuk "${prompt.slice(0, 80)}" dengan kontrol sentuh virtual + keyboard, loop 60fps, dan object pooling.`,
+      prototypeHook: `Prototype ${dim} mobile-first untuk "${prompt.slice(0, 80)}" dengan kontrol sentuh virtual + keyboard, loop ${selectedTargetFps} FPS, DPR <= ${profile.maxDpr}, dan object pooling.`,
       sceneNodes:
         dim === '3D'
           ? ['Main (Node3D)', 'WorldEnvironment (ProceduralSkyMaterial)', 'DirectionalLight3D', 'Camera3D (FOV 70)', 'CanvasLayer (Touch HUD)']
@@ -1071,7 +1071,7 @@ app.post('/api/ai/assist', rateLimit('ai-assist', 20, 10 * 60 * 1000), async (re
     });
 
     const assetSig = attachedAssets.map((a) => `${a.name}:${a.byteLength}:${a.role}`).join(',');
-    const assistCacheKey = `${qualityPreset}:${includeGodot ? 'godot' : 'web'}:${assetSig}:${prompt.toLowerCase().slice(0, 512)}`;
+    const assistCacheKey = `${qualityPreset}:${selectedTargetFps}:${includeGodot ? 'godot' : 'web'}:${assetSig}:${prompt.toLowerCase().slice(0, 512)}`;
     const cachedAssist = getCachedAssist(assistCacheKey);
     if (cachedAssist) {
       res.json({
@@ -1485,8 +1485,8 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
       includeGodot ? `\nCURRENT scripts/main.gd:\n${(currentGame.godotMainScript || '').slice(0, 40000)}` : '',
     ].filter(Boolean).join('\n');
     const systemInstruction = includeGodot
-      ? 'You are QEngine Game Patch Engineer. Preserve working HTML5 controls, DPR <= 1.5 scaling, Web Audio SFX, responsive mobile touch and desktop input, and score events while updating the HTML5 and Godot Web project.'
-      : 'You are QEngine Browser Game Patch Engineer. Return only a complete, self-contained HTML5 game. Preserve working gameplay, responsive keyboard/touch controls, accessibility, performance, safe storage and QEngine score events.';
+      ? `You are QEngine Game Patch Engineer. Preserve working HTML5 controls, DPR <= ${QUALITY_PRESETS[qualityPreset].maxDpr} scaling, target ${targetFps ?? QUALITY_PRESETS[qualityPreset].targetFps} FPS, Web Audio SFX, responsive mobile touch and desktop input, and score events while updating the HTML5 and Godot Web project.`
+      : `You are QEngine Browser Game Patch Engineer. Return only a complete, self-contained HTML5 game. Preserve working gameplay, responsive keyboard/touch controls, DPR <= ${QUALITY_PRESETS[qualityPreset].maxDpr}, target ${targetFps ?? QUALITY_PRESETS[qualityPreset].targetFps} FPS, accessibility, performance, safe storage and QEngine score events.`;
     const responseSchema = includeGodot ? GAME_REFINE_SCHEMA : BROWSER_GAME_REFINE_SCHEMA;
     const refineSignal = AbortSignal.any([requestAbort.signal, AbortSignal.timeout(75_000)]);
     let rawText: string;
