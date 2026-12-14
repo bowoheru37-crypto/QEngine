@@ -9,6 +9,18 @@ function referenceKey(reference: QEngineAssetReference): string {
   return [reference.assetId, reference.ownerType, reference.ownerId, reference.role].join('\u0000');
 }
 
+/**
+ * Returns whether this project graph already contains a reconciled legacy game
+ * reference. An existing graph with only scene/map/level documents must still
+ * accept the original game's legacy manifest on its first migration pass.
+ */
+export function hasMigratedLegacyGameAssetReferences(manifestInput: unknown): boolean {
+  const manifest = validateAssetManifest(manifestInput);
+  return manifest.references.some((reference) =>
+    reference.ownerType === 'game' && reference.role === 'legacy-manifest',
+  );
+}
+
 function sortedReferences(references: readonly QEngineAssetReference[]): QEngineAssetReference[] {
   const unique = new Map<string, QEngineAssetReference>();
   for (const reference of references) unique.set(referenceKey(reference), reference);
