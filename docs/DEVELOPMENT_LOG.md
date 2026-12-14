@@ -1068,3 +1068,14 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Previous exact-head CI on `a906ee6c44725ea8eb6e8c337d48c2db7aa6e8cc`: Validate QEngine Web PASS; Secret scanning PASS; QEngine Web E2E FAIL in the two legacy asset tests. Lighthouse remained within thresholds (Performance 99, Accessibility/Best Practices/SEO 100; median LCP 1,669.96 ms; CLS 0.00406; TBT 0 ms).
 - Validation for the corrected head: PENDING. No merge/readiness claim until all required exact-head workflows, including Chromium desktop/mobile E2E and secret scanning, pass.
 - Next: inspect exact-head workflow runs and job logs; if green, re-run mergeability/status and review issue #36 remaining gates. Keep PR #58 draft until accepted.
+
+
+### 2026-12-14 — PR #58 exact-head validation accepted for bounded repair slice
+
+- PR #58 head at validation: `5c630023f15efe30de7b1b52b5116f7e0cb766a5`; base retargeted to the canonical `integration/asset-workspace-mainline` branch. The integration branch contains two QDAS-001 architecture documentation commits not present in the original PR base; no code paths overlap those documentation-only commits.
+- Validate QEngine Web — run `49269254613`: PASS. Root React production build/typecheck, PWA validation and Prompt Studio static checks completed successfully.
+- QEngine Web E2E — run `49269254583`: PASS. Chromium desktop/mobile and the workflow's browser regression steps completed successfully.
+- Secret scanning — run `49269254626`: PASS. Repository and commit-history scan completed successfully.
+- All applicable jobs inspected; no failed steps. The immediately preceding head `153c2919e897b25c27f8eb155a84b805f224d396` had exposed a TypeScript error because the declared `onRepairLegacyAssetReference` prop was not destructured. Commit `5c630023f15efe30de7b1b52b5116f7e0cb766a5` wires the callback prop; the subsequent exact-head workflows all passed.
+- Scoped disposition: legacy-reference repair slice is CI-validated and ready for incremental integration. This does not close issue #36 or satisfy full project asset pipeline / production release gates.
+- Branch policy reconciliation: PR #58 was retargeted from `main` to `integration/asset-workspace-mainline` to respect the canonical single-Web-branch promotion path. Preserve QDAS-001 and all existing directories.
