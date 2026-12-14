@@ -1027,3 +1027,15 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - This head includes two focused ZIP-stream regression tests: in-flight AbortSignal cancellation pauses extraction, and extraction pauses immediately when the uncompressed entry byte limit is exceeded. No dependency, archive format, manifest, or runtime API contract changed.
 - Automated PR integration acceptance: **6/6 PASS on the exact head**. This does not establish physical itel A70 acceptance, live production deployment, real provider credentials/quotas, Firebase configuration, BYOK, full media decoding, or unsupported video/3D/SVG capabilities.
 - PR #74 remains Draft and unmerged. Keep the single integration branch; do not merge until the remaining product and operational acceptance criteria are separately completed.
+
+
+## 2026-12-15 — Market intelligence and live repository reconciliation
+
+- Added `docs/MARKET_INTELLIGENCE_AND_PRODUCT_STRATEGY.md` as the canonical market/competitor research artifact. It distinguishes verified public evidence from hypotheses and unquantified TAM/SAM/SOM.
+- Live repository baseline: main `495c90942a0a934638d7a4b9db6159b13b4531fd`; integration branch `integration/asset-workspace-mainline` at `5500146ba67e44c65f81895002f7b879bff1c262`; compare is 85 commits ahead / 0 behind.
+- PR #74 is the sole active Web integration PR: Draft, open, mergeable, 24 changed files. PR #73 and other Mungil PRs remain separate workstreams; do not merge them into the Web PR by assumption.
+- Six latest workflow runs on exact integration SHA `5500146ba67e44c65f81895002f7b879bff1c262` completed successfully: Validate `49418873201`, Web E2E `49418873175`, Agent API Container `49418873226`, MCP Bridge `49418873180`, Secret Scanning `49418873213`, and Pages build/artifact `49418873186`. The Pages deployment job was skipped in PR context.
+- Current research implications: prioritize prompt-to-playable reliability, project-aware incremental changes, evidence-based QA, safe asset/preview/export workflows, low-resource browser performance, and secure user-bound BYOK/MCP integration.
+- Open owner/external blockers remain: Issue #36 asset acceptance; Issue #71 Firebase web configuration and authorized domain; live Firebase user identity and encrypted per-user Gemini BYOK; immutable project revision semantics; live MCP Worker deployment/public endpoint/ChatGPT connection; physical Android acceptance.
+- No production branch write, merge, live provider request, live deployment, physical-device test, or feature completion is claimed by this documentation update.
+- This commit changes the PR head; all exact-head CI evidence must be rerun for the new SHA before merge. Keep PR #74 Draft until its own acceptance and all release gates are satisfied.
