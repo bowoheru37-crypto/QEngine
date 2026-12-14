@@ -9,8 +9,10 @@ import {
 } from './assetManifest.ts';
 import {
   collectWorldAssetReferences,
+  hasMigratedLegacyGameAssetReferences,
   migrateLegacyGameAssetReferences,
   reconcileProjectWorldReferences,
+  resolveLegacyGameAssetReference,
 } from './projectAssetReferences.ts';
 
 const asset = (overrides: Record<string, unknown> = {}) => ({
@@ -144,6 +146,34 @@ describe('QEngine versioned asset manifest', () => {
 
 
 describe('project world and legacy asset reference reconciliation', () => {
+  it('recognizes a persisted legacy game reference without mistaking document references for migration', () => {
+    assert.equal(hasMigratedLegacyGameAssetReferences(manifest()), false);
+    assert.equal(hasMigratedLegacyGameAssetReferences(manifest({
+      references: [{
+        assetId: asset().id,
+        ownerType: 'scene',
+        ownerId: 'scene_main',
+        role: 'scene-resource',
+      }],
+    })), false);
+    assert.equal(hasMigratedLegacyGameAssetReferences(manifest({
+      references: [{
+        assetId: asset().id,
+        ownerType: 'game',
+        ownerId: 'game_main',
+        role: 'thumbnail',
+      }],
+    })), false);
+    assert.equal(hasMigratedLegacyGameAssetReferences(manifest({
+      references: [{
+        assetId: asset().id,
+        ownerType: 'game',
+        ownerId: 'game_main',
+        role: 'legacy-manifest',
+      }],
+    })), true);
+  });
+
   const secondAsset = asset({
     id: 'asset_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
     name: 'music.ogg',
@@ -249,6 +279,41 @@ describe('project world and legacy asset reference reconciliation', () => {
   it('rejects malformed legacy entries and invalid owner IDs', () => {
     assert.throws(() => migrateLegacyGameAssetReferences(baseManifest(), '../game', []), /ASSET_REFERENCE_INVALID/);
     assert.throws(() => migrateLegacyGameAssetReferences(baseManifest(), 'game_main', ['bad\u0000name']), /ASSET_LEGACY_ENTRIES_INVALID/);
+  });
+
+
+  it('resolves a retained legacy entry only to a verified project asset', () => {
+    const original = manifest({ references: [], legacyEntries: ['unresolved.png', 'keep-unresolved.png'] });
+    const resolved = resolveLegacyGameAssetReference(
+      original,
+      'game_main',
+      'unresolved.png',
+      asset().id,
+      '2026-12-14T01:00:00.000Z',
+    );
+    assert.deepEqual(resolved.legacyEntries, ['keep-unresolved.png']);
+    assert.deepEqual(resolved.references, [{
+      assetId: asset().id,
+      ownerType: 'game',
+      ownerId: 'game_main',
+      role: 'legacy-manifest',
+    }]);
+  });
+
+  it('rejects legacy repairs with unknown entries or asset IDs', () => {
+    const original = manifest({ references: [], legacyEntries: ['unresolved.png'] });
+    assert.throws(
+      () => resolveLegacyGameAssetReference(original, 'game_main', 'other.png', asset().id),
+      /ASSET_LEGACY_ENTRY_NOT_FOUND/,
+    );
+    assert.throws(
+      () => resolveLegacyGameAssetReference(original, 'game_main', 'unresolved.png', 'missing_asset'),
+      /ASSET_REFERENCE_INVALID/,
+    );
+    assert.throws(
+      () => resolveLegacyGameAssetReference(original, '../game', 'unresolved.png', asset().id),
+      /ASSET_REFERENCE_INVALID/,
+    );
   });
 
   it('sorts game-owned references with locale-independent code-unit ordering', () => {
