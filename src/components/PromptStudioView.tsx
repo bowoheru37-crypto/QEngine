@@ -380,6 +380,81 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
           />
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="qengine-app-type" className="block text-xs font-semibold mb-1.5">Jenis Produk</label>
+            <select
+              id="qengine-app-type"
+              value={form.appType}
+              onChange={(e) => setForm({ ...form, appType: e.target.value })}
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
+            >
+              <option>Game Browser</option>
+              <option>Tool / Utility Web</option>
+              <option>Interactive Experience</option>
+              <option>Simulation / Visualization</option>
+              <option>Educational Experience</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="qengine-audience" className="block text-xs font-semibold mb-1.5">Target Audiens</label>
+            <input
+              id="qengine-audience"
+              value={form.audience}
+              onChange={(e) => setForm({ ...form, audience: e.target.value })}
+              placeholder="Contoh: pemain kasual, pelajar, kreator"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="qengine-min-os" className="block text-xs font-semibold mb-1.5">Minimum OS / Browser</label>
+            <textarea
+              id="qengine-min-os"
+              rows={2}
+              value={form.minOs}
+              onChange={(e) => setForm({ ...form, minOs: e.target.value })}
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
+            />
+          </div>
+          <div>
+            <label htmlFor="qengine-device-tier" className="block text-xs font-semibold mb-1.5">Kelas Perangkat / Resource Budget</label>
+            <textarea
+              id="qengine-device-tier"
+              rows={2}
+              value={form.tier}
+              onChange={(e) => setForm({ ...form, tier: e.target.value })}
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="qengine-constraints" className="block text-xs font-semibold mb-1.5">Batasan & Prioritas</label>
+            <textarea
+              id="qengine-constraints"
+              rows={3}
+              value={form.constraints}
+              onChange={(e) => setForm({ ...form, constraints: e.target.value })}
+              placeholder="Anggaran, deadline, dependensi yang dilarang, batas ukuran, kebutuhan offline..."
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
+            />
+          </div>
+          <div>
+            <label htmlFor="qengine-deliverable-detail" className="block text-xs font-semibold mb-1.5">Kedalaman & Deliverable</label>
+            <textarea
+              id="qengine-deliverable-detail"
+              rows={3}
+              value={form.detail}
+              onChange={(e) => setForm({ ...form, detail: e.target.value })}
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
+            />
+          </div>
+        </div>
+
         <div>
           <label className="block text-xs font-semibold mb-1.5">Target Perangkat</label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
