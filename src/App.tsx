@@ -27,6 +27,15 @@ import type { UserEngineSettings } from './lib/engineArchitecture';
 type ScreenView = 'home' | 'generating' | 'workspace';
 type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot' | 'ide' | 'assets' | 'workflow' | 'quality' | 'engine';
 
+function formatGoogleAuthError(error: unknown): string {
+  const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+  if (code === 'auth/unauthorized-domain') return 'Domain GitHub Pages belum diizinkan di Firebase Authentication > Settings > Authorized domains.';
+  if (code === 'auth/operation-not-allowed') return 'Provider Google belum diaktifkan di Firebase Authentication > Sign-in method.';
+  if (code === 'auth/invalid-api-key') return 'Firebase API key tidak valid atau belum tersedia pada build produksi.';
+  if (code === 'auth/network-request-failed') return 'Koneksi ke Google/Firebase gagal. Periksa jaringan lalu coba kembali.';
+  if (code) return `Login Google gagal (${code}).`;
+  return error instanceof Error ? `Login Google gagal: ${error.message.slice(0, 140)}` : 'Login Google gagal. Periksa konfigurasi Firebase.';
+}
 const DEFAULT_ENGINE_SETTINGS_LOCAL: UserEngineSettings = {
   qualityPreset: 'low-entry-android',
   reducedMotion: false,
@@ -105,6 +114,9 @@ export function App() {
   // Background Auth & Saved Games (lazy-loaded after idle or when drawer/cloud tabs open)
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [authRedirectPending, setAuthRedirectPending] = useState(() => {
+    try { return sessionStorage.getItem('qengine-google-redirect-pending') === '1'; } catch { return false; }
+  });
   const authBootedRef = useRef(false);
   const authStartPromiseRef = useRef<Promise<void> | null>(null);
   const authUnsubscribeRef = useRef<(() => void) | null>(null);
@@ -281,7 +293,7 @@ export function App() {
     if (authBootedRef.current) return;
 
     const needsImmediateAuth =
-      menuOpen || activeTab === 'arcade' || activeTab === 'engine' || view === 'workspace';
+      authRedirectPending || menuOpen || activeTab === 'arcade' || activeTab === 'engine' || view === 'workspace';
     if (!needsImmediateAuth || authStartPromiseRef.current) return;
 
     // Keep the large Firebase SDK off the initial home-screen path. Start it only
@@ -292,6 +304,10 @@ export function App() {
         authUnsubscribeRef.current = authModule.onAuthStateChanged(firebaseModule.auth, (currentUser) => {
           setUser(currentUser);
           setAuthReady(true);
+          if (authRedirectPending) {
+            try { sessionStorage.removeItem('qengine-google-redirect-pending'); } catch {}
+            setAuthRedirectPending(false);
+          }
         });
         authBootedRef.current = true;
       })
@@ -299,7 +315,7 @@ export function App() {
         authBootedRef.current = true;
         setAuthReady(true);
       });
-  }, [menuOpen, activeTab, view]);
+  }, [menuOpen, activeTab, view, authRedirectPending]);
 
   const refreshSavedGames = useCallback(async () => {
     try {
@@ -350,10 +366,13 @@ export function App() {
     if (activeTab !== 'godot' || godotEcosystem) return;
     let mounted = true;
     setGodotLoading(true);
-    fetch('/api/godot/ecosystem')
-      .then((response) => {
-        if (!response.ok) throw new Error('Godot index unavailable');
-        return response.json() as Promise<GodotEcosystemStats>;
+    const staticIndexUrl = `${import.meta.env.BASE_URL}data/godot-ecosystem.json`;
+    fetch(staticIndexUrl, { cache: 'force-cache' })
+      .then(async (response) => {
+        if (response.ok) return response.json() as Promise<GodotEcosystemStats>;
+        const apiResponse = await fetch('/api/godot/ecosystem');
+        if (!apiResponse.ok) throw new Error('Godot index unavailable');
+        return apiResponse.json() as Promise<GodotEcosystemStats>;
       })
       .then((stats) => {
         if (mounted) setGodotEcosystem(stats);
@@ -708,8 +727,8 @@ export function App() {
       try {
         const { signInWithGoogle } = await import('./firebase');
         await signInWithGoogle();
-      } catch {
-        notify('err', 'Login Google dibatalkan.');
+      } catch (error) {
+        notify('err', formatGoogleAuthError(error));
         return;
       }
     }
@@ -1083,7 +1102,7 @@ export_filter="all_resources"
                 onDeleteCloudGame={(id) => { void handleDeleteCloud(id); }}
                 onToggleVisibility={handleToggleVisibility}
                 onRefresh={refreshSavedGames}
-                onSignIn={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch(() => notify('err', 'Login Google gagal.')); }}
+                onSignIn={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch((error) => notify('err', formatGoogleAuthError(error))); }}
               />
             )}
             {activeTab === 'godot' && (
@@ -1171,7 +1190,7 @@ export_filter="all_resources"
                 onSignIn={() => {
                   void import('./firebase')
                     .then(({ signInWithGoogle }) => signInWithGoogle())
-                    .catch(() => notify('err', 'Login Google gagal.'));
+                    .catch((error) => notify('err', formatGoogleAuthError(error)));
                 }}
                 onSyncCloudSettings={async () => {
                   try {
@@ -1325,7 +1344,7 @@ export_filter="all_resources"
             onDeleteCloud={(id) => { void handleDeleteCloud(id); }}
             onShowProof={() => { setMenuOpen(false); setProofOpen(true); }}
             onToggleTheme={() => setDark((d) => !d)}
-            onLogin={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()); }}
+            onLogin={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch((error) => notify('err', formatGoogleAuthError(error))); }}
             onLogout={() => { void import('./firebase').then(({ logOut }) => logOut()); }}
           />
         </React.Suspense>

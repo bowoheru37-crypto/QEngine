@@ -905,3 +905,49 @@ test("mobile studio drawer keeps its action footer reachable while the list scro
   await expect(drawer.getByRole("button", { name: /Mode Terang|Mode Gelap/ })).toBeVisible();
   expect(await page.locator("body").evaluate(element => element.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+
+
+test("starter Orbital Core Defender remains playable with mobile touch aiming", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Menu lainnya" }).click();
+  await page.getByRole("button", { name: "Orbital Core Defender" }).click();
+  const game = page.frameLocator('iframe[title="Orbital Core Defender"]');
+  const canvas = game.locator("canvas");
+  await canvas.evaluate((element) => { Math.random = () => 0.5; });
+  await game.getByRole("button", { name: "Start Game" }).click();
+  await expect(game.locator("#hpEl")).toHaveText("HP 5/5");
+  await canvas.evaluate((element) => {
+    const y = window.innerHeight / 2;
+    element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", clientX: 1, clientY: y }));
+    element.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "touch", buttons: 1, clientX: 1, clientY: y }));
+  });
+  await expect.poll(() => game.locator("#scoreEl").textContent(), { timeout: 12000 }).toContain("SCORE 10");
+  await expect(game.locator("#hpEl")).toHaveText("HP 5/5");
+});
+
+test("proof gallery media resolve under the configured deployment base", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Menu lainnya" }).click();
+  await page.getByRole("button", { name: "Bukti Uji 3D & Video" }).click();
+  const image = page.locator('img[alt="1. Layar Prompt Minimalis"]');
+  await expect(image).toBeVisible();
+  await expect.poll(() => image.evaluate((element) => element.complete && element.naturalWidth > 0)).toBe(true);
+});
+
+test("Godot Explorer loads its generated static index on project Pages builds", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Godot Explorer" }).click();
+  await expect(page.getByText("Total File Godot")).toBeVisible();
+  const count = page.getByTestId("godot-stat-total-files");
+  await expect.poll(async () => (await count.locator("div").nth(1).textContent())?.replace(/[^0-9]/g, "")).toMatch(/^[1-9][0-9]*$/);
+});
+
+test("Quality Center never reports an unmeasured 60 FPS on first render", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Quality Center" }).click();
+  await expect(page.getByText("FPS Browser (monitor)")).toBeVisible();
+  await expect(page.getByText("Belum diukur")).toBeVisible();
+  await expect(page.getByText(/Target preset Low-Entry: 30 FPS/)).toBeVisible();
+});

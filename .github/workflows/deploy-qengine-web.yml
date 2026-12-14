@@ -63,6 +63,7 @@ jobs:
           test -s dist/sw.js
           test -s dist/manifest.webmanifest
           test -d dist/assets
+          test -s dist/data/godot-ecosystem.json
           grep -q '/QEngine/assets/' dist/index.html
           if grep -Eq 'src/main[.]tsx|href="/src/|src="/src/' dist/index.html; then
             echo "Uncompiled source entry point found in production HTML" >&2
@@ -71,6 +72,22 @@ jobs:
           node --input-type=module <<'NODE'
           import { readFileSync, existsSync } from 'node:fs';
           const html = readFileSync('dist/index.html', 'utf8');
+          const godot = JSON.parse(readFileSync('dist/data/godot-ecosystem.json', 'utf8'));
+          if (!godot.available || !Number.isInteger(godot.totalFiles) || godot.totalFiles <= 0 || !Array.isArray(godot.subsystems) || !godot.subsystems.length) {
+            throw new Error('Generated Godot static index is empty or invalid.');
+          }
+          const proofAssets = [
+            'proof/screen_1b_prompt_filled.png',
+            'proof/screen_2_loading.png',
+            'proof/screen_3_start_3d.png',
+            'proof/screen_4_gameplay_3d.png',
+            'proof/screen_5_godot_menu.png',
+            'proof/workflow_3d_portrait.webm',
+          ];
+          for (const asset of proofAssets) {
+            if (!existsSync('dist/' + asset)) throw new Error('Missing proof asset: ' + asset);
+          }
+          console.log('Verified static Godot index: ' + godot.totalFiles + ' source files and ' + proofAssets.length + ' proof media assets.');
           const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
             .map((match) => match[1])
             .filter((url) => url.startsWith('/QEngine/assets/'));
@@ -141,4 +158,14 @@ jobs:
           curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "${SITE_URL%/}${css_path#/QEngine}" -o /dev/null
           curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "${SITE_URL%/}/sw.js" -o /dev/null
           curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "${SITE_URL%/}/manifest.webmanifest" -o /dev/null
-          echo "Live Pages smoke test passed: compiled JS, CSS, service worker and manifest are reachable."
+          for asset in \
+            data/godot-ecosystem.json \
+            proof/screen_1b_prompt_filled.png \
+            proof/screen_2_loading.png \
+            proof/screen_3_start_3d.png \
+            proof/screen_4_gameplay_3d.png \
+            proof/screen_5_godot_menu.png \
+            proof/workflow_3d_portrait.webm; do
+            curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "${SITE_URL%/}/${asset}" -o /dev/null
+          done
+          echo "Live Pages smoke test passed: compiled assets, Godot static index, proof media, service worker and manifest are reachable."

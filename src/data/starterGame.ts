@@ -92,7 +92,7 @@ export const STARTER_GAME: GeneratedGame = {
 <div class="overlay" id="overlay">
   <div class="card">
     <h1 id="ovTitle">Orbital Core Defender</h1>
-    <p id="ovDesc">Putar perisai plasma untuk memblokir meteoroid merah dan tangkap orb hijau untuk bonus skor. Kontrol: A/D, Panah, Mouse, atau tombol sentuh.</p>
+    <p id="ovDesc">Putar perisai plasma untuk memblokir meteoroid merah dan tangkap orb hijau untuk bonus skor. Kontrol: tombol Kiri/Kanan, geser area permainan, A/D atau panah. Inti memiliki 5 lapis energi.</p>
     <button class="play-btn" id="startBtn" type="button">Start Game</button>
   </div>
 </div>
@@ -114,9 +114,9 @@ export const STARTER_GAME: GeneratedGame = {
 
   let W = 0, H = 0, cx = 0, cy = 0, dpr = 1;
   let state = 'TITLE_MENU';
-  let score = 0, highScore = 0, combo = 1, hp = 3, elapsed = 0;
+  let score = 0, highScore = 0, combo = 1, hp = 5, elapsed = 0, damageCooldown = 0;
   let shieldAngle = -Math.PI / 2;
-  let shieldArc = 1.15;
+  let shieldArc = 1.55;
   let shake = 0;
   let muted = false;
   let audioCtx = null;
@@ -171,21 +171,22 @@ export const STARTER_GAME: GeneratedGame = {
   function resetGame() {
     score = 0;
     combo = 1;
-    hp = 3;
+    hp = 5;
     elapsed = 0;
+    damageCooldown = 0;
     shake = 0;
     shieldAngle = -Math.PI / 2;
     projectiles = [];
     particles = [];
     popups = [];
-    spawnTimer = 0.4;
+    spawnTimer = 1.25;
     updateHud();
   }
 
   function updateHud() {
     scoreEl.textContent = 'SCORE ' + score;
     comboEl.textContent = 'x' + combo;
-    hpEl.textContent = 'HP ' + hp + '/3';
+    hpEl.textContent = 'HP ' + hp + '/5';
   }
 
   function startGame() {
@@ -236,7 +237,7 @@ export const STARTER_GAME: GeneratedGame = {
     const angle = Math.random() * Math.PI * 2;
     const dist = Math.hypot(cx, cy) + 30;
     const isOrb = Math.random() < 0.24;
-    const speed = (105 + Math.min(elapsed * 4.2, 200)) * (isOrb ? 0.92 : 1);
+    const speed = (88 + Math.min(elapsed * 2.4, 130)) * (isOrb ? 0.92 : 1);
     projectiles.push({
       x: cx + Math.cos(angle) * dist,
       y: cy + Math.sin(angle) * dist,
@@ -281,7 +282,7 @@ export const STARTER_GAME: GeneratedGame = {
     shieldAngle = Math.atan2(clientY - cy, clientX - cx);
   }
   canvas.addEventListener('pointerdown', (e) => { ensureAudio(); aimAt(e.clientX, e.clientY); });
-  canvas.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'mouse') aimAt(e.clientX, e.clientY); });
+  canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.buttons) aimAt(e.clientX, e.clientY); });
 
   const bindHold = (el, side) => {
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); keys[side] = true; });
@@ -299,6 +300,7 @@ export const STARTER_GAME: GeneratedGame = {
 
     if (state === 'PLAYING') {
       elapsed += dt;
+      damageCooldown = Math.max(0, damageCooldown - dt);
       if (keys.left) shieldAngle -= 4.3 * dt;
       if (keys.right) shieldAngle += 4.3 * dt;
       if (shake > 0) shake = Math.max(0, shake - dt * 28);
@@ -306,7 +308,7 @@ export const STARTER_GAME: GeneratedGame = {
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
         spawnProjectile();
-        spawnTimer = Math.max(0.28, 1.05 - elapsed * 0.014);
+        spawnTimer = Math.max(0.62, 1.5 - elapsed * 0.012);
       }
 
       const shieldRadius = Math.min(cx, cy) * 0.28 + 34;
@@ -348,7 +350,10 @@ export const STARTER_GAME: GeneratedGame = {
             beep(680, 0.14, 'sine', 0.1);
             postScore(score);
           } else {
-            hp -= 1;
+            if (damageCooldown <= 0) {
+              hp -= 1;
+              damageCooldown = 0.85;
+            }
             combo = 1;
             shake = 10;
             spawnBurst(cx, cy, '#f43f5e', 20);
@@ -470,17 +475,18 @@ script = ExtResource("1_main")
 
 var score: int = 0
 var combo: int = 1
-var hp: int = 3
+var hp: int = 5
 var shield_angle: float = -PI * 0.5
-var shield_arc: float = 1.15
+var shield_arc: float = 1.55
 var elapsed: float = 0.0
-var spawn_timer: float = 0.5
+var spawn_timer: float = 1.25
+var damage_cooldown: float = 0.0
 var game_over: bool = false
 var projectiles: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
-	Engine.max_fps = 60
+	Engine.max_fps = 30
 	rng.randomize()
 
 func _process(delta: float) -> void:
@@ -491,13 +497,14 @@ func _process(delta: float) -> void:
 		return
 
 	elapsed += delta
+	damage_cooldown = max(0.0, damage_cooldown - delta)
 	var turn := Input.get_axis("ui_left", "ui_right")
 	shield_angle += turn * 4.3 * delta
 
 	spawn_timer -= delta
 	if spawn_timer <= 0.0:
 		_spawn_projectile()
-		spawn_timer = max(0.28, 1.05 - elapsed * 0.014)
+		spawn_timer = max(0.62, 1.5 - elapsed * 0.012)
 
 	var center := get_viewport_rect().size * 0.5
 	var shield_radius: float = min(center.x, center.y) * 0.28 + 34.0
@@ -520,7 +527,9 @@ func _process(delta: float) -> void:
 			if p["is_orb"]:
 				score += 25 * combo
 			else:
-				hp -= 1
+				if damage_cooldown <= 0.0:
+					hp -= 1
+					damage_cooldown = 0.85
 				combo = 1
 				if hp <= 0:
 					game_over = true
@@ -541,7 +550,7 @@ func _spawn_projectile() -> void:
 	projectiles.append({
 		"angle": angle,
 		"dist": dist,
-		"speed": (105.0 + min(elapsed * 4.2, 200.0)),
+		"speed": (88.0 + min(elapsed * 2.4, 130.0)),
 		"r": 9.0 if is_orb else 11.0,
 		"is_orb": is_orb,
 	})
@@ -549,8 +558,9 @@ func _spawn_projectile() -> void:
 func _reset_game() -> void:
 	score = 0
 	combo = 1
-	hp = 3
+	hp = 5
 	elapsed = 0.0
+	damage_cooldown = 0.0
 	game_over = false
 	projectiles.clear()
 
