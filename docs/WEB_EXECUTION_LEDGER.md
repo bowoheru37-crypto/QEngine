@@ -723,7 +723,7 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Exact code SHA `6b62a7cf12378a83464680ba808bbb71e8427cc1`: Validate run `49234698600` PASS; Web E2E run `49234698828` PASS; Agent API Container run `49234698665` PASS; Secret Scanning run `49234698681` PASS.
 - E2E includes project graph ZIP export, asset removal, graph ZIP import, byte/preview recovery, revision increments and snapshot reload. All three Lighthouse audits passed: Performance/Accessibility/Best Practices/SEO 100; median LCP 1,675.08 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction). Artifact `qengine-lighthouse-report`, ID `16725264887`.
 - First build attempt found TS1160 in the new graph bundle fixture; corrected in `6b62a7cf12378a83464680ba808bbb71e8427cc1`. Failed earlier SHA is not accepted as evidence.
-- Remaining Issue #36 work: editor authoring/binding, legacy project migration, broader media capability matrix, full mobile asset-workspace coverage, low-resource device tests and production operations.
+- Remaining Issue #36 work: visual editor interactions/runtime binding, legacy project migration, broader media capability matrix, full mobile asset-workspace coverage, low-resource device tests and production operations.
 
 
 ### PR #51 final documentation-synchronized exact-head CI — graph ZIP round-trip
@@ -762,3 +762,17 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Root production build and TypeScript check completed successfully on this code SHA. Secret scanning passed. Validate QEngine Web and Agent API Container were still running at inspection; the E2E attempt was cancelled during commit churn and is not accepted evidence.
 - Required before acceptance: complete Validate, Agent API Container, Secret Scanning and full QEngine Web E2E/Lighthouse on the final documentation-synchronized PR head. Fix any failures and rerun all affected checks.
 - Scope boundary: this is a schema-driven JSON authoring editor, not a visual 3D scene editor, tile painter, runtime binding layer or live game simulation. Those remain open under Issue #36.
+
+
+### PR #51 editor refresh and scene/map/level authoring E2E — exact-head acceptance
+
+- Exact tested code SHA: `1ced668352f88ee0234a172d2ea1e6cd8b2c9b7e`.
+- Added `ProjectWorldDocumentsEditor` revision synchronization: when Project Asset Library saves, imports, deletes or restores a graph revision, the editor reloads the current document set. When the editor itself persists, it reports the new revision back to the parent workspace.
+- Browser E2E creates Scene, Map and Level documents, validates/saves them, reloads them, exports graph ZIP, deletes/restores asset data, imports the ZIP, and verifies all three editor documents are restored at the imported revision.
+- Validate QEngine Web — run `49236553081`: PASS.
+- QEngine Web E2E — run `49236553109`: PASS (IndexedDB, PWA, root app desktop/mobile/game/offline, graph ZIP + editor restore, Godot headless and three Lighthouse audits).
+- QEngine Agent API Container — run `49236553144`: PASS.
+- Secret Scanning — run `49236553091`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE; no Firestore path changes.
+- Lighthouse: all three runs scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,517.69 ms, CLS 0.004061, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16728081008`.
+- The tested editor is schema-based JSON authoring, not visual scene manipulation, tile painting or runtime binding. Those remain open.
