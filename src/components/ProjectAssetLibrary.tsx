@@ -25,7 +25,9 @@ function createAssetId(): string {
 }
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', buffer);
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
 }
 
@@ -144,15 +146,21 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           ...(parsed.durationSec ? { durationMs: parsed.durationSec * 1000 } : {}),
         };
         setProgress(`Menyimpan ${index + 1}/${incoming.length}: ${file.name}`);
-        await saveStoredAsset(projectId, record, new Blob([bytes], { type: parsed.mimeType }), { signal: controller.signal });
+        const blobBuffer = new ArrayBuffer(bytes.byteLength);
+        new Uint8Array(blobBuffer).set(bytes);
+        await saveStoredAsset(projectId, record, new Blob([blobBuffer], { type: parsed.mimeType }), { signal: controller.signal });
         imported += 1;
       }
       if (controller.signal.aborted) setProgress(`Dibatalkan. ${imported} file berhasil disimpan.`);
       else setProgress(`${imported} file berhasil diimpor.`);
       await refresh();
     } catch (cause) {
-      setError(errorMessage(cause));
-      setProgress(imported ? `${imported} file tersimpan sebelum proses berhenti.` : '');
+      if (controller.signal.aborted) {
+        setProgress(`Dibatalkan. ${imported} file berhasil disimpan.`);
+      } else {
+        setError(errorMessage(cause));
+        setProgress(imported ? `${imported} file tersimpan sebelum proses berhenti.` : '');
+      }
       await refresh();
     } finally {
       abortRef.current = null;
