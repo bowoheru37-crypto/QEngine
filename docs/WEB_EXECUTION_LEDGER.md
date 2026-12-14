@@ -854,3 +854,11 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Changed paths: `src/data/promptPresets.ts`, `src/data/promptPresets.test.ts`, `package.json`.
 - Validation status: implementation and test source committed; local execution was not available through the GitHub connector. Exact-head CI is required before acceptance; do not infer build/typecheck/test success from prior commits. No PR opened and no merge performed at this checkpoint.
 - Remaining checks: inspect exact branch head and workflow results; fix any type/test failures; verify the App legacy call site; open the single governed Web PR only after the scoped CI is available and clean.
+
+
+### Prompt preset performance refinement — 2026-12-15
+
+- Follow-up optimization: the 30-entry metadata catalogue is available synchronously for the existing home-screen UI, but each long detailed prompt is now composed through an enumerable lazy getter only when a preset is selected. This avoids eagerly allocating every long prompt during initial application startup while preserving the `preset.prompt` contract.
+- Added a regression test that checks the prompt getter and generated implementation/performance sections.
+- Follow-up commits: lazy prompt composition `9c21fdfeb21724c25145fd96d9850d50702ea1de`; lazy-composition test `0e27cc6eebef1390d71f3e235c4780715a0c64d5`.
+- Exact current branch source/test are committed. Final ledger synchronization follows; CI for the final ledger head must be checked independently.
