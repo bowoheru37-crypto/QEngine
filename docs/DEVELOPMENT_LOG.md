@@ -913,3 +913,9 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 ### CI repair note — 2026-12-14
 - First PR #49 exact-head validation completed the production build/typecheck and canonical world-document tests successfully, but the asset-manifest suite failed six new reference tests because the OGG test asset fixture inherited `preview.mode: 'image'` instead of `audio`.
 - Corrected the OGG fixture metadata to the canonical audio preview mode. This is a test-fixture correction; the next commit must rerun all required workflows and re-establish exact-head evidence.
+
+
+### Second CI repair note — 2026-12-14
+- The OGG preview fixture correction passed the build/typecheck and allowed all new tests to execute. Two remaining test expectations were incorrect: a scene fixture violated its own canonical assetIds contract before reaching project-registry validation, and the unique-migration test included a duplicate filename that correctly made the match ambiguous.
+- Updated the missing-registry fixture to be internally valid but absent from the project registry, and removed the duplicate filename from the unique-match case; the separate ambiguity test remains.
+- No production code change was needed for these two failures. Re-run full applicable exact-head CI and inspect the new result.

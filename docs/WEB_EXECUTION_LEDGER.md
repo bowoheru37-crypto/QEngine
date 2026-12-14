@@ -613,3 +613,6 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 
 
 **First exact-head CI attempt — 2026-12-14:** build/typecheck and canonical world-document tests passed; the asset-manifest suite reported six failures caused by the new audio test fixture retaining the default image preview mode. This was fixture metadata, not a production-code failure. Correct the fixture to `preview.mode: 'audio'` and rerun the complete exact-head matrix; no earlier green evidence is reusable.
+
+
+**Second exact-head CI attempt:** the corrected OGG preview fixture allowed the new reference tests to run. Two assertion fixtures then exposed test setup mismatches: the missing-registry case was rejected earlier by the canonical scene validator because a node referenced an ID omitted from its own document list; and the “unique match” migration fixture accidentally included a duplicate filename. Adjusted the scene fixture so its document is internally valid while its registry entry is absent, and separated the unique-match case from the dedicated ambiguity case. Production code and typecheck remain green; rerun all applicable checks on the next exact SHA.

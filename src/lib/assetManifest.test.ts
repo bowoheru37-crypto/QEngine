@@ -183,7 +183,7 @@ describe('project world and legacy asset reference reconciliation', () => {
   });
 
   it('rejects world documents that point outside the project asset registry', () => {
-    const missing = { ...scene(), assetIds: ['asset_missing-0001'] };
+    const missing = { ...scene(), nodes: [], assetIds: ['asset_missing-0001'] };
     assert.throws(() => collectWorldAssetReferences([missing], baseManifest()), /PROJECT_WORLD_ASSET_MISSING/);
   });
 
@@ -210,13 +210,9 @@ describe('project world and legacy asset reference reconciliation', () => {
   });
 
   it('migrates only unique exact legacy filename matches and retains unresolved entries', () => {
-    const duplicateName = asset({
-      id: 'asset_bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-      path: 'assets/image/asset_bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.png',
-    });
     const input = {
       ...baseManifest(),
-      assets: [asset(), secondAsset, duplicateName],
+      assets: [asset(), secondAsset],
     };
     const result = migrateLegacyGameAssetReferences(
       input, 'game_main', ['sprite.png', 'music.ogg', 'missing.png', 'sprite.png'], '2026-12-14T00:00:00.000Z',
