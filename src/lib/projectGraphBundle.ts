@@ -7,7 +7,7 @@ import {
   MAX_PROJECT_ASSET_COUNT,
   validateAssetManifest,
 } from './assetManifest';
-import { inspectProjectAssetFile, MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES } from './projectAssetImport';
+import { MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES } from './projectAssetImport';
 import {
   assertImportedFileMatchesAsset,
   calculateProjectAssetZipCrc32,
