@@ -47,6 +47,16 @@ The generate endpoint returns the complete HTML source. It does not itself publi
 
 QEngine calls `POST https://api.openai.com/v1/responses` from the Express server. The provider adapter uses strict structured output, bounded output tokens, request abort propagation, and server-side credentials. The existing Gemini route remains available as the automatic fallback when OpenAI is configured; when OpenAI is absent, `auto` uses Gemini.
 
+### Gemini SDK lifecycle and schema boundary
+
+`server/geminiClient.ts` lazily creates and reuses separate generation and TTS SDK clients. The cache is scoped to the currently active `GEMINI_API_KEY`; a credential rotation replaces both clients on the next getter call. Module import remains safe when Gemini is absent, which is required for OpenAI-only deployments.
+
+Retry, cancellation, and streaming remain owned by the existing request pipeline in `server.ts` and `server/requestLifecycle.ts`: generation and refinement already use bounded transient retries and abort signals, generation already consumes Gemini's streaming API and emits SSE progress, and TTS already uses its dedicated v1beta client with retry/cancellation. The Gemini client module intentionally does not add a second retry/streaming implementation or duplicate the application pipeline.
+
+Gemini structured schemas now constrain renderer dimension to the values the current generation and API response contracts actually preserve: `2D` and `3D`. Although UniversalGameDNA v1 can represent `2.5D`, the current game-generation pipeline narrows its persisted `GeneratedGame.dimension` to `2D | 3D`; 2.5D/isometric presentation must therefore be expressed through camera, genre, art direction, and gameplay descriptions until a deliberate end-to-end migration updates model schemas, persistence, UI, validation and API contracts together.
+
+Run the focused client lifecycle tests with `npm run test:gemini-client`. The full repository build and planning/runtime test suites remain required for acceptance.
+
 ## 5. End-to-end acceptance boundary
 
 The current server acceptance gate verifies a complete HTML document, mobile viewport metadata, inline JavaScript syntax, and rejects external/relative asset dependencies, remote stylesheets, active network APIs, and oversized artifacts. The agent generation response reports these checks as `validation.level=static-preflight`. This is a useful preflight, not proof that the generated game is fully playable or bug-free.
