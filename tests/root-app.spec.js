@@ -631,3 +631,59 @@ test("starter game payload is fetched only after the user selects the starter ga
   await expect(page.frameLocator('iframe[title="Orbital Core Defender"]').getByRole("button", { name: "Start Game" })).toBeVisible();
   await expect.poll(() => starterChunkRequests.length).toBe(1);
 });
+
+test("Project Asset Studio remains usable on a narrow mobile viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => {
+    const body = [
+      'event: progress\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\n\n") + "\n\n";
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      headers: { "cache-control": "no-cache" },
+      body
+    });
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("Mobile project asset workspace fixture");
+  await page.getByRole("button", { name: "Buat Game" }).click();
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
+  await page.getByRole("button", { name: "Buat game baru" }).click();
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+
+  const library = page.getByRole("heading", { name: "Pustaka Aset Proyek" });
+  await expect(library).toBeVisible();
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAAWgmWQ0AAAAASUVORK5CYII=",
+    "base64"
+  );
+  const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
+  await input.setInputFiles({ name: "mobile.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByRole("button", { name: "mobile.png" })).toBeVisible();
+  await expect(page.locator('img[alt="mobile.png"]')).toBeVisible();
+
+  const preview = page.getByTestId("project-asset-preview");
+  await expect(preview.getByRole("button", { name: "Unduh" })).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Hapus" })).toBeVisible();
+  const overflow = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    preview: document.querySelector('[data-testid="project-asset-preview"]')?.getBoundingClientRect().right ?? 0
+  }));
+  expect(overflow.document).toBeLessThanOrEqual(overflow.viewport);
+  expect(overflow.preview).toBeLessThanOrEqual(overflow.viewport + 1);
+
+  const downloadPromise = page.waitForEvent("download");
+  await preview.getByRole("button", { name: "Unduh" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("mobile.png");
+
+  page.once("dialog", dialog => dialog.accept());
+  await preview.getByRole("button", { name: "Hapus" }).click();
+  await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
+});
