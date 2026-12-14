@@ -26,3 +26,33 @@ test("enforces typed IR node budgets", () => {
   const ir: TypedExpr = { kind: "block", type: "f64", expressions: [{ kind: "number", value: 1, type: "f64" }, { kind: "number", value: 2, type: "f64" }] };
   assert.equal(checkTypedIR(ir, { maxNodes: 1 }).diagnostics[0]?.code, "IR_NODE_LIMIT");
 });
+
+test("allows shadowing in nested blocks but rejects duplicates in one scope", () => {
+  const inner: TypedExpr = { kind: "block", type: "bool", expressions: [
+    { kind: "let", name: "value", type: "bool", value: { kind: "boolean", value: true, type: "bool" } },
+    { kind: "variable", name: "value", type: "bool" },
+  ] };
+  const outer: TypedExpr = { kind: "block", type: "bool", expressions: [
+    { kind: "let", name: "value", type: "f64", value: { kind: "number", value: 1, type: "f64" } },
+    inner,
+  ] };
+  assert.equal(checkTypedIR(outer).ok, true);
+  const duplicate: TypedExpr = { kind: "block", type: "f64", expressions: [
+    { kind: "let", name: "x", type: "f64", value: { kind: "number", value: 1, type: "f64" } },
+    { kind: "let", name: "x", type: "f64", value: { kind: "number", value: 2, type: "f64" } },
+  ] };
+  assert.ok(checkTypedIR(duplicate).diagnostics.some(item => item.code === "IR_DUPLICATE_BINDING"));
+});
+test("checks equality according to matching operand types", () => {
+  const equality: TypedExpr = { kind: "binary", op: "==", type: "bool",
+    left: { kind: "boolean", value: true, type: "bool" },
+    right: { kind: "boolean", value: false, type: "bool" } };
+  assert.equal(checkTypedIR(equality).ok, true);
+  assert.deepEqual(optimizeTypedIR(equality), { kind: "boolean", value: false, type: "bool" });
+});
+test("rejects invalid identifiers and sanitizes invalid resource limits", () => {
+  const ir: TypedExpr = { kind: "let", name: "not-valid", type: "f64", value: { kind: "number", value: 1, type: "f64" } };
+  assert.ok(checkTypedIR(ir).diagnostics.some(item => item.code === "IR_INVALID_NAME"));
+  const valid: TypedExpr = { kind: "number", value: 1, type: "f64" };
+  assert.equal(checkTypedIR(valid, { maxNodes: -1, maxDepth: Number.NaN }).ok, true);
+});
