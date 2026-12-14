@@ -337,7 +337,12 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         if (controller.signal.aborted) throw new Error('PROJECT_GRAPH_BUNDLE_ABORTED');
         const sameId = existingById.get(item.asset.id);
         if (sameId) {
-          if (sameId.sha256 !== item.asset.sha256) throw new Error('PROJECT_GRAPH_BUNDLE_ID_COLLISION');
+          if (sameId.sha256 !== item.asset.sha256 || sameId.path !== item.asset.path
+            || sameId.name !== item.asset.name || sameId.kind !== item.asset.kind
+            || sameId.format !== item.asset.format || sameId.mimeType !== item.asset.mimeType
+            || sameId.sizeBytes !== item.asset.sizeBytes) {
+            throw new Error('PROJECT_GRAPH_BUNDLE_ID_COLLISION');
+          }
           duplicates += 1;
         } else {
           additions.push(item);
