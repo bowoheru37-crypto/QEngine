@@ -352,7 +352,7 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   const graphDownloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Ekspor graph ZIP" }).click();
   const graphDownload = await graphDownloadPromise;
-  expect(graphDownload.suggestedFilename()).toMatch(/^qengine-project-.*\\.zip$/);
+  expect(graphDownload.suggestedFilename()).toMatch(/^qengine-project-.*\.zip$/);
   const graphPath = await graphDownload.path();
   expect(graphPath).toBeTruthy();
   const graphBytes = await readFile(graphPath);
