@@ -1055,3 +1055,25 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Lighthouse: three runs all scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,536.01 ms, CLS 0.004061, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16727173790`.
 - This verifies schema-based JSON authoring and graph archive restore for Scene/Map/Level. Visual scene manipulation, tile painting, level layout tools and game-runtime binding remain unimplemented.
 - Issue #36 remains OPEN for legacy migration, broader media/preview, full mobile asset-workspace and production operations.
+
+
+### 2026-12-14 — PR #58 legacy-reference repair regression correction
+
+- Scope: QEngine Web Project Asset Library; no directory restructuring and no production/deployment configuration changes.
+- Root cause: after a legacy reference was explicitly repaired and the project graph persisted the resolved state, subsequent graph snapshot/export paths re-applied the immutable `legacyAssetManifest` prop. This reintroduced already-resolved legacy entries into the exported graph.
+- Fix: the game-provided legacy manifest is still eligible for its first migration even when a Scene/Map/Level editor has already created a project graph. The source list is skipped only after the graph contains a persisted `game` / `legacy-manifest` reference; thereafter the graph's remaining `legacyEntries` are authoritative. This both preserves documents-first migration and prevents an already repaired source filename from being reintroduced on later saves/exports.
+- Manual repair writes the validated reference with the graph's expected revision, refreshes the repair panel from persisted state, and updates the active game's local draft to remove the repaired legacy filename.
+- E2E selector correction: use a properly escaped, unique accessible-name pattern for the uploaded PNG row instead of a broad filename match that can match both the library asset and the legacy repair option. Additional regression coverage creates a world-document graph before attempting the first game-manifest migration.
+- Changed paths: `docs/DEVELOPMENT_LOG.md`, `src/App.tsx`, `src/components/ProjectAssetLibrary.tsx`, `src/lib/assetManifest.test.ts`, `src/lib/projectAssetReferences.ts`, and `tests/root-app.spec.js`.
+- Exact-head evidence is attached to PR #58. Earlier attempts are historical only; they are not acceptance evidence for the final branch head. The final head must pass Validate QEngine Web, Chromium desktop/mobile E2E (including manual repair, unique auto-migration and documents-first migration), and Secret scanning before merge.
+
+
+### 2026-12-14 — PR #58 exact-head validation accepted for bounded repair slice
+
+- PR #58 head at validation: `5c630023f15efe30de7b1b52b5116f7e0cb766a5`; base retargeted to the canonical `integration/asset-workspace-mainline` branch. The integration branch contains two QDAS-001 architecture documentation commits not present in the original PR base; no code paths overlap those documentation-only commits.
+- Validate QEngine Web — run `49269254613`: PASS. Root React production build/typecheck, PWA validation and Prompt Studio static checks completed successfully.
+- QEngine Web E2E — run `49269254583`: PASS. Chromium desktop/mobile and the workflow's browser regression steps completed successfully.
+- Secret scanning — run `49269254626`: PASS. Repository and commit-history scan completed successfully.
+- All applicable jobs inspected; no failed steps. The immediately preceding head `153c2919e897b25c27f8eb155a84b805f224d396` had exposed a TypeScript error because the declared `onRepairLegacyAssetReference` prop was not destructured. Commit `5c630023f15efe30de7b1b52b5116f7e0cb766a5` wires the callback prop; the subsequent exact-head workflows all passed.
+- Scoped disposition: legacy-reference repair slice is CI-validated and ready for incremental integration. This does not close issue #36 or satisfy full project asset pipeline / production release gates.
+- Branch policy reconciliation: PR #58 was retargeted from `main` to `integration/asset-workspace-mainline` to respect the canonical single-Web-branch promotion path. Preserve QDAS-001 and all existing directories.

@@ -9,6 +9,18 @@ function referenceKey(reference: QEngineAssetReference): string {
   return [reference.assetId, reference.ownerType, reference.ownerId, reference.role].join('\u0000');
 }
 
+/**
+ * Returns whether this project graph already contains a reconciled legacy game
+ * reference. An existing graph with only scene/map/level documents must still
+ * accept the original game's legacy manifest on its first migration pass.
+ */
+export function hasMigratedLegacyGameAssetReferences(manifestInput: unknown): boolean {
+  const manifest = validateAssetManifest(manifestInput);
+  return manifest.references.some((reference) =>
+    reference.ownerType === 'game' && reference.role === 'legacy-manifest',
+  );
+}
+
 function sortedReferences(references: readonly QEngineAssetReference[]): QEngineAssetReference[] {
   const unique = new Map<string, QEngineAssetReference>();
   for (const reference of references) unique.set(referenceKey(reference), reference);
@@ -159,6 +171,44 @@ export function migrateLegacyGameAssetReferences(
     ...manifest,
     updatedAt,
     references: sortedReferences(references),
+    ...(unresolved.length > 0 ? { legacyEntries: unresolved } : { legacyEntries: undefined }),
+  });
+}
+
+/**
+ * Explicitly repairs one unresolved legacy filename after a user selects the
+ * verified project asset it should reference. The graph remains revision-safe
+ * at the persistence boundary; this helper only produces a validated manifest.
+ */
+export function resolveLegacyGameAssetReference(
+  manifestInput: unknown,
+  gameId: string,
+  legacyEntry: string,
+  assetId: string,
+  updatedAt = new Date().toISOString(),
+): QEngineAssetManifestV1 {
+  const manifest = validateAssetManifest(manifestInput);
+  if (!OWNER_ID.test(gameId)) throw new Error('ASSET_REFERENCE_INVALID');
+  const currentLegacyEntries = manifest.legacyEntries;
+  if (typeof legacyEntry !== 'string' || !currentLegacyEntries?.includes(legacyEntry)) {
+    throw new Error('ASSET_LEGACY_ENTRY_NOT_FOUND');
+  }
+  if (!manifest.assets.some((asset) => asset.id === assetId)) {
+    throw new Error('ASSET_REFERENCE_INVALID');
+  }
+
+  const unresolved = [...currentLegacyEntries];
+  unresolved.splice(unresolved.indexOf(legacyEntry), 1);
+  const reference: QEngineAssetReference = {
+    assetId,
+    ownerType: 'game',
+    ownerId: gameId,
+    role: 'legacy-manifest',
+  };
+  return validateAssetManifest({
+    ...manifest,
+    updatedAt,
+    references: sortedReferences([...manifest.references, reference]),
     ...(unresolved.length > 0 ? { legacyEntries: unresolved } : { legacyEntries: undefined }),
   });
 }
