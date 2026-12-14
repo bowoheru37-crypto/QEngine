@@ -38,7 +38,7 @@ function formatBytes(bytes: number): string {
 function errorMessage(error: unknown): string {
   const code = error instanceof Error ? error.message : 'ASSET_IMPORT_FAILED';
   const messages: Record<string, string> = {
-    ASSET_STORAGE_QUOTA_EXCEEDED: 'Penyimpanan browser penuh. Hapus aset yang tidak diperlukan atau kosongkan ruang browser.',
+    ASSET_STORAGE_QUOTA_EXCEEDED: 'Penyimpanan browser penuh. Hapus aset yang tidak diperlukan atau kosongkan ruang browser, lalu pilih Tambah aset untuk mencoba lagi.',
     ASSET_PROJECT_COUNT_LIMIT: 'Batas 200 aset per proyek telah tercapai.',
     ASSET_PROJECT_SIZE_LIMIT: 'Batas total penyimpanan proyek 200 MB telah tercapai.',
     ASSET_FILE_LIMIT: 'File kosong atau melebihi batas impor pustaka proyek 10 MB.',

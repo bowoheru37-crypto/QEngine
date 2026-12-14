@@ -249,10 +249,35 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
   await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), previewUrl)).toBe(true);
 
-  // Switching tabs unmounts ProjectAssetLibrary; its pending download URL must be released eagerly.
+  // Force a real browser quota failure, verify recovery guidance, restore quota, then retry.
+  const cdp = await page.context().newCDPSession(page);
+  const origin = new URL(page.url()).origin;
+  try {
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1 });
+    const limitedQuota = await cdp.send("Storage.getUsageAndQuota", { origin });
+    expect(limitedQuota.overrideActive).toBe(true);
+    expect(limitedQuota.quota).toBe(1);
+    await input.setInputFiles({ name: "quota-blocked.png", mimeType: "image/png", buffer: png });
+    await expect(page.getByRole("alert")).toContainText("Penyimpanan browser penuh");
+    await expect(page.getByRole("alert")).toContainText("pilih Tambah aset untuk mencoba lagi");
+    await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
+  } finally {
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin }).catch(() => {});
+    await cdp.detach();
+  }
+
+  await input.setInputFiles({ name: "quota-retry.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByRole("button", { name: "quota-retry.png" })).toBeVisible();
+  const retryPreview = page.locator('img[alt="quota-retry.png"]');
+  await expect(retryPreview).toBeVisible();
+  await expect.poll(() => retryPreview.evaluate((image) => image.complete && image.naturalWidth === 1 && image.naturalHeight === 1)).toBe(true);
+  const retryPreviewUrl = await retryPreview.evaluate((image) => image.src);
+
+  // Switching tabs unmounts ProjectAssetLibrary; pending download and retry preview URLs are released.
   await page.getByRole("button", { name: "Generator", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toHaveCount(0);
   await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), downloadUrl)).toBe(true);
+  await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), retryPreviewUrl)).toBe(true);
 });
 
 test("Godot source endpoint serves 16 full allowlisted modules and rejects traversal", async ({ request }) => {
