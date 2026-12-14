@@ -782,6 +782,7 @@ export function App() {
     summary: doc.summary,
     controls: [],
     announcerLine: doc.announcerLine || '',
+    assetManifest: Array.isArray(doc.assetManifest) ? doc.assetManifest : undefined,
     htmlGame: doc.htmlGame,
     godotProject: doc.godotProject,
     godotMainScene: doc.godotMainScene,
