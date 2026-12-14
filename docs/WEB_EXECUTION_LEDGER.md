@@ -841,3 +841,16 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - **Tests executed:** `npm run test:planning-adapter` (`88/88`), `npm run test:world-documents` (`14/14`), `npm run test:asset-manifest` (`57/57`), `src/lib/svgSanitizer.test.ts` (`4/4`), plus `QENGINE_BUNDLE_ANALYSIS=1 npm run build && node scripts/report-web-bundle.mjs` (`entryGeneratedBytes: 74,642 B`).
 - **Remaining open boundaries:** Issue #36 stays OPEN for full FBX/MP4/WebM decoding, project-relative `.gltf` multi-file resolution, physical device tests, and W6–W7 production hosting/rules/rollback acceptance.
 
+
+
+## 2026-12-15 — Advanced prompt preset library (implementation checkpoint)
+
+- Workstream: bounded Prompt Preset Library expansion on the canonical `integration/asset-workspace-mainline` branch, based on `main` SHA `495c90942a0a934638d7a4b9db6159b13b4531fd`. The branch ref was absent during this session and was recreated from the current `main` ref; no second Web integration branch was created.
+- Implemented `src/data/promptPresets.ts`: expanded the four-entry legacy list into a typed, structured catalogue of 24 game concepts spanning action, RPG, platformer, strategy, tower defense, puzzle, racing, survival, horror, visual novel, card game, idle, simulation, shooter, adventure, fighting, rhythm, metroidvania, roguelike, city builder, sports and educational play.
+- Preset metadata now includes stable IDs, subgenre, dimension, art direction, camera, player modes, core loop, mechanics, systems, controls, renderer preference, device tier, performance notes, quality gates, implementation notes and agent assignments. Legacy `label` and `prompt` remain available for `src/App.tsx`.
+- Prompt composition adds repository-first implementation rules, truthful exporter capability checks, touch/accessibility requirements, low-entry Android performance budgets, bounded simulation/entity rules, security/data validation, test requirements and explicit implemented/tested/partial/unsupported reporting. Export targets are request metadata only and do not assert exporter availability.
+- Added `src/data/promptPresets.test.ts` for ID uniqueness, legacy lookup compatibility, prompt completeness, multi-term search, combined filter semantics and facets. Added it to `test:planning-adapter` in `package.json`.
+- Commits: preset implementation `2f225c6a78112fc7575e0fd59b7fa9f3accfb76f`; tests `0c84efde4577a900119b8a548869af1e03d479fa`; test-script integration `e33d3d05d91dc05b77a4370d34e20a5256046b6d`.
+- Changed paths: `src/data/promptPresets.ts`, `src/data/promptPresets.test.ts`, `package.json`.
+- Validation status: implementation and test source committed; local execution was not available through the GitHub connector. Exact-head CI is required before acceptance; do not infer build/typecheck/test success from prior commits. No PR opened and no merge performed at this checkpoint.
+- Remaining checks: inspect exact branch head and workflow results; fix any type/test failures; verify the App legacy call site; open the single governed Web PR only after the scoped CI is available and clean.
