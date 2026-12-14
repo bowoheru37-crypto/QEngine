@@ -81,11 +81,18 @@ export async function getStoredProjectGraph(projectId: string): Promise<QEngineP
   const database = await openDatabase();
   const transaction = database.transaction(STORE_NAME, 'readonly');
   const request = transaction.objectStore(STORE_NAME).get(projectId) as IDBRequest<StoredProjectGraph | undefined>;
-  const row = await new Promise<StoredProjectGraph | undefined>((resolve, reject) => {
+  const rowPromise = new Promise<StoredProjectGraph | undefined>((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(storageError(request.error, 'PROJECT_GRAPH_STORAGE_READ_FAILED'));
-    transaction.onabort = () => reject(storageError(transaction.error, 'PROJECT_GRAPH_STORAGE_ABORTED'));
   });
+  const transactionPromise = new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(storageError(transaction.error, 'PROJECT_GRAPH_STORAGE_ABORTED'));
+    transaction.onerror = () => {
+      // The abort event carries the final transaction error.
+    };
+  });
+  const [row] = await Promise.all([rowPromise, transactionPromise]);
   if (!row) return null;
   if (row.projectId !== projectId || !Number.isSafeInteger(row.revision) || row.revision < 1
     || typeof row.serialized !== 'string' || typeof row.checksum !== 'string') {
