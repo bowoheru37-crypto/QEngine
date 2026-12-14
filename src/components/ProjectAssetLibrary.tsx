@@ -16,7 +16,7 @@ import { MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES, inspectProjectAssetFile } from '
 import type { QEngineAssetFormat, QEngineAssetKind, QEngineAssetManifestV1, QEngineAssetRecord } from '../types/assets';
 import { getAssetProjectId } from '../lib/assetProjectIdentity';
 import { getStoredProjectGraph, saveStoredProjectGraph } from '../lib/projectGraphStore';
-import { migrateLegacyGameAssetReferences, resolveLegacyGameAssetReference } from '../lib/projectAssetReferences';
+import { hasMigratedLegacyGameAssetReferences, migrateLegacyGameAssetReferences, resolveLegacyGameAssetReference } from '../lib/projectAssetReferences';
 import { createProjectGraphBundle, parseProjectGraphBundle } from '../lib/projectGraphBundle';
 import { ProjectWorldDocumentsEditor } from './ProjectWorldDocumentsEditor';
 
@@ -432,7 +432,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         assets: records,
         references: current?.assetManifest.references.filter((reference) => reference.ownerType === 'game') || [],
         ...(current?.assetManifest.legacyEntries ? { legacyEntries: current.assetManifest.legacyEntries } : {}),
-      }, gameId, current ? undefined : legacyAssetManifest, updatedAt);
+      }, gameId, current && hasMigratedLegacyGameAssetReferences(current.assetManifest) ? undefined : legacyAssetManifest, updatedAt);
       const graph = await saveStoredProjectGraph({
         schemaVersion: 'qengine.project-graph/v1',
         projectId,
@@ -574,7 +574,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         assets: records,
         references: current?.assetManifest.references.filter((reference) => reference.ownerType === 'game') || [],
         ...(current?.assetManifest.legacyEntries ? { legacyEntries: current.assetManifest.legacyEntries } : {}),
-      }, gameId, current ? undefined : legacyAssetManifest, updatedAt);
+      }, gameId, current && hasMigratedLegacyGameAssetReferences(current.assetManifest) ? undefined : legacyAssetManifest, updatedAt);
       const graph = {
         schemaVersion: 'qengine.project-graph/v1' as const,
         projectId,
