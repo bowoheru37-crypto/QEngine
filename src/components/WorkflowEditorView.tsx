@@ -414,6 +414,7 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
             </label>
             <button
               type="button"
+              disabled={!runtimeRunner}
               onClick={() => {
                 if (!runtimeRunner) return;
                 const next = simTickRef.current + 1;
