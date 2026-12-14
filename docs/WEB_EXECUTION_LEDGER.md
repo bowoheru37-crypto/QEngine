@@ -996,3 +996,19 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - The game repository currently updates a single `games/{gameId}` document; immutable revision history is not yet implemented. A future revision feature must define version conflict/idempotency semantics and use the canonical game repository rather than silently overwriting history.
 - No Worker deployment, public Agent API URL, production secrets, OAuth connection, or ChatGPT tool connection is claimed. The current user's Free plan cannot create a private custom MCP connection; a public plugin listing remains a separate review/approval route.
 - The source audit did not change the generation pipeline, provider fallback behavior, Firebase rules, game repository, prompt presets, Mungil/WASM, binary toolchain, or any accepted roadmap stage.
+
+
+### Exact-head integration acceptance — 2026-12-15
+
+- Verified PR #74 exact head: `b15d36208454cc11510a8504ac56ba78987c82e1`.
+- All six required pull-request workflow runs completed successfully on this same head:
+  - Validate QEngine Web: `49416844598` (root production build/typecheck, PWA checks, planning adapter, canonical world documents, asset manifest/project identity contracts, Docker production smoke test).
+  - QEngine Web E2E: `49416844546` (project-scoped IndexedDB asset-store tests, legacy PWA browser tests, mobile/game/offline browser E2E, headless Godot 4 export validation, three Lighthouse audits and Web Vitals thresholds).
+  - QEngine Agent API Container: `49416844725` (production container build and secured API smoke tests).
+  - QEngine MCP Bridge: `49416844487` (MCP security/protocol tests, Node/Worker syntax, Cloudflare Worker bundle and artifact upload).
+  - Secret Scanning: `49416844578` (repository and commit-history scan).
+  - Build and deploy QEngine Web: `49416844452` (Pages production-site build, deployable artifact and project-path validation, artifact upload).
+- The Pages deployment job was **skipped** in pull-request context. A successful PR build is not evidence of a production deployment.
+- Browser mobile E2E and Lighthouse are CI evidence only; they do not replace physical testing on the target itel A70 or other low-memory Android devices.
+- Exact-head automated integration status: **PASS**. PR #74 remains Draft and unmerged; keep it unmerged until remaining product, security, Firebase/BYOK, asset-format, operational and physical-device acceptance gates are independently satisfied.
+- This entry records evidence only. It does not mark the full Web Asset Pipeline, Gemini BYOK, Firebase authentication/cloud-save production setup, live Cloudflare deployment, or Mungil 2.0 roadmap as complete.
