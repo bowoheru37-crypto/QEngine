@@ -19,53 +19,88 @@ const fail = (code: string, message: string, path: string): TypedDiagnostic => (
 
 /** Validate annotations, lexical scope and operand types without executing code. */
 export function checkTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): TypedCheckResult {
-  const bound = { ...DEFAULT_LIMITS, ...limits }, diagnostics: TypedDiagnostic[] = [];
+  const positiveLimit = (value: number | undefined, fallback: number) =>
+    Number.isSafeInteger(value) && value! > 0 ? value! : fallback;
+  const bound = {
+    maxNodes: positiveLimit(limits.maxNodes, DEFAULT_LIMITS.maxNodes),
+    maxDepth: positiveLimit(limits.maxDepth, DEFAULT_LIMITS.maxDepth),
+    maxBindings: positiveLimit(limits.maxBindings, DEFAULT_LIMITS.maxBindings),
+  };
+  const diagnostics: TypedDiagnostic[] = [];
   let nodes = 0;
-  const visit = (node: TypedExpr, env: Env, depth: number, path: string): MungilType => {
+  let exhausted = false;
+
+  const visit = (node: TypedExpr, env: Env, scope: Set<string>, depth: number, path: string): MungilType => {
+    if (exhausted) return node.type;
     nodes++;
-    if (nodes > bound.maxNodes) { diagnostics.push(fail("IR_NODE_LIMIT", "Typed IR node budget exceeded.", path)); return node.type; }
-    if (depth > bound.maxDepth) { diagnostics.push(fail("IR_DEPTH_LIMIT", "Typed IR depth budget exceeded.", path)); return node.type; }
+    if (nodes > bound.maxNodes) {
+      diagnostics.push(fail("IR_NODE_LIMIT", "Typed IR node budget exceeded.", path));
+      exhausted = true;
+      return node.type;
+    }
+    if (depth > bound.maxDepth) {
+      diagnostics.push(fail("IR_DEPTH_LIMIT", "Typed IR depth budget exceeded.", path));
+      return node.type;
+    }
     if (node.kind === "number") {
       if (!Number.isFinite(node.value)) diagnostics.push(fail("IR_NON_FINITE", "Numeric literal must be finite.", path));
-      if (node.type !== "f64") diagnostics.push(fail("IR_ANNOTATION", "Numeric literal must have f64 type.", path));
       return "f64";
     }
-    if (node.kind === "boolean") {
-      if (node.type !== "bool") diagnostics.push(fail("IR_ANNOTATION", "Boolean literal must have bool type.", path));
-      return "bool";
-    }
+    if (node.kind === "boolean") return "bool";
     if (node.kind === "variable") {
+      if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(node.name)) {
+        diagnostics.push(fail("IR_INVALID_NAME", "Variable name is not a valid Mungil identifier.", path));
+      }
       const actual = env.get(node.name);
       if (actual === undefined) diagnostics.push(fail("IR_UNBOUND", `Unbound variable '${node.name}'.`, path));
       else if (actual !== node.type) diagnostics.push(fail("IR_ANNOTATION", "Variable annotation does not match its binding.", path));
       return actual ?? node.type;
     }
     if (node.kind === "let") {
-      const actual = visit(node.value, env, depth + 1, path + ".value");
+      if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(node.name)) {
+        diagnostics.push(fail("IR_INVALID_NAME", "Binding name is not a valid Mungil identifier.", path));
+      }
+      const actual = visit(node.value, env, scope, depth + 1, path + ".value");
       if (actual !== node.type) diagnostics.push(fail("IR_BINDING_TYPE", "Binding annotation does not match initializer.", path));
-      if (env.has(node.name)) diagnostics.push(fail("IR_DUPLICATE_BINDING", `Duplicate binding '${node.name}' in this scope.`, path));
-      if (env.size >= bound.maxBindings) diagnostics.push(fail("IR_BINDING_LIMIT", "Lexical binding budget exceeded.", path));
-      env.set(node.name, actual);
+      if (scope.has(node.name)) diagnostics.push(fail("IR_DUPLICATE_BINDING", `Duplicate binding '${node.name}' in the same scope.`, path));
+      else if (env.size >= bound.maxBindings) diagnostics.push(fail("IR_BINDING_LIMIT", "Lexical binding budget exceeded.", path));
+      else { env.set(node.name, actual); scope.add(node.name); }
       return actual;
     }
     if (node.kind === "block") {
       const local = new Map(env);
-      if (!node.expressions.length) { diagnostics.push(fail("IR_EMPTY_BLOCK", "A typed block must contain an expression.", path)); return node.type; }
+      const localScope = new Set<string>();
+      if (!node.expressions.length) {
+        diagnostics.push(fail("IR_EMPTY_BLOCK", "A typed block must contain an expression.", path));
+        return node.type;
+      }
       let actual: MungilType = "f64";
-      node.expressions.forEach((child, index) => { actual = visit(child, local, depth + 1, `${path}.expressions[${index}]`); });
+      for (let index = 0; index < node.expressions.length && !exhausted; index++) {
+        actual = visit(node.expressions[index], local, localScope, depth + 1, `${path}.expressions[${index}]`);
+      }
       if (actual !== node.type) diagnostics.push(fail("IR_BLOCK_TYPE", "Block result annotation does not match its final expression.", path));
       return actual;
     }
-    const left = visit(node.left, env, depth + 1, path + ".left");
-    const right = visit(node.right, env, depth + 1, path + ".right");
-    const logical = node.op === "&&" || node.op === "||";
-    const expected: MungilType = logical ? "bool" : "f64";
-    if (left !== expected || right !== expected) diagnostics.push(fail("IR_OPERAND_TYPE", `Operator '${node.op}' requires ${expected} operands.`, path));
-    const result: MungilType = logical || node.op === "==" || node.op === "<" ? "bool" : "f64";
+    const left = visit(node.left, env, scope, depth + 1, path + ".left");
+    const right = visit(node.right, env, scope, depth + 1, path + ".right");
+    let result: MungilType = "f64";
+    if (node.op === "&&" || node.op === "||") {
+      if (left !== "bool" || right !== "bool") diagnostics.push(fail("IR_OPERAND_TYPE", `Operator '${node.op}' requires bool operands.`, path));
+      result = "bool";
+    } else if (node.op === "==") {
+      if (left !== right) diagnostics.push(fail("IR_OPERAND_TYPE", "Operator '==' requires operands of the same type.", path));
+      result = "bool";
+    } else if (node.op === "<") {
+      if (left !== "f64" || right !== "f64") diagnostics.push(fail("IR_OPERAND_TYPE", "Operator '<' requires f64 operands.", path));
+      result = "bool";
+    } else if (left !== "f64" || right !== "f64") {
+      diagnostics.push(fail("IR_OPERAND_TYPE", `Operator '${node.op}' requires f64 operands.`, path));
+    }
     if (node.type !== result) diagnostics.push(fail("IR_ANNOTATION", "Binary result annotation is incorrect.", path));
     return result;
   };
-  const type = visit(root, new Map(), 0, "$");
+
+  const type = visit(root, new Map(), new Set(), 0, "$");
   return { ok: diagnostics.length === 0, type, diagnostics };
 }
 
@@ -75,13 +110,23 @@ export function optimizeTypedIR(root: TypedExpr): TypedExpr {
   if (root.kind === "block") return { ...root, expressions: root.expressions.map(optimizeTypedIR) };
   if (root.kind !== "binary") return root;
   const left = optimizeTypedIR(root.left), right = optimizeTypedIR(root.right);
-  if (left.kind === "number" && right.kind === "number" && ["+", "-", "*", "/"].includes(root.op) && !(root.op === "/" && right.value === 0)) {
-    const value = root.op === "+" ? left.value + right.value : root.op === "-" ? left.value - right.value : root.op === "*" ? left.value * right.value : left.value / right.value;
-    if (Number.isFinite(value)) return { kind: "number", value, type: "f64" };
+  if (left.kind === "number" && right.kind === "number") {
+    let value: number | boolean | undefined;
+    switch (root.op) {
+      case "+": value = left.value + right.value; break;
+      case "-": value = left.value - right.value; break;
+      case "*": value = left.value * right.value; break;
+      case "/": if (right.value !== 0) value = left.value / right.value; break;
+      case "==": value = left.value === right.value; break;
+      case "<": value = left.value < right.value; break;
+    }
+    if (typeof value === "boolean") return { kind: "boolean", value, type: "bool" };
+    if (typeof value === "number" && Number.isFinite(value)) return { kind: "number", value, type: "f64" };
   }
   if (left.kind === "boolean" && right.kind === "boolean") {
     if (root.op === "&&") return { kind: "boolean", value: left.value && right.value, type: "bool" };
     if (root.op === "||") return { kind: "boolean", value: left.value || right.value, type: "bool" };
+    if (root.op === "==") return { kind: "boolean", value: left.value === right.value, type: "bool" };
   }
   return { ...root, left, right };
 }
