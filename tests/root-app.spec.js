@@ -213,6 +213,13 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   });
 
   await page.goto("/");
+  // Warm the lazy-loaded Asset Studio views without a project. ProjectAssetLibrary
+  // returns its empty-project guidance here and does not open the IndexedDB store.
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+  await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toBeVisible();
+  await expect(page.getByText(/Pilih atau buat game yang memiliki ID proyek tetap/)).toBeVisible();
+  await page.getByRole("button", { name: "Generator", exact: true }).click();
+
   await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("Project asset workspace fixture");
   await page.getByRole("button", { name: "Buat Game" }).click();
   await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
