@@ -267,7 +267,6 @@ ${selectedPreset ? `${selectedPreset.prompt}
 - Performance: ${selectedPreset.performanceNotes.join('; ')}
 - Quality gates: ${selectedPreset.qualityGates.join('; ')}` : 'Tidak ada preset katalog yang dipilih; ikuti brief manual di bawah.'}
 
-## 0. Execution Contract\n\n## 0.1 Selected Game Design Preset\n${selectedPreset ? `${selectedPreset.prompt}\\n\\n- ID: ${selectedPreset.id}\\n- Genre: ${selectedPreset.genre} / ${selectedPreset.subgenre}\\n- Dimensi: ${selectedPreset.dimension}; art: ${selectedPreset.artStyle}; renderer preference: ${selectedPreset.renderer}\\n- Camera: ${selectedPreset.camera}\\n- Player modes: ${selectedPreset.playerModes.join(', ')}\\n- Controls: ${selectedPreset.controls.join('; ')}\\n- Performance: ${selectedPreset.performanceNotes.join('; ')}\\n- Quality gates: ${selectedPreset.qualityGates.join('; ')}` : 'Tidak ada preset katalog yang dipilih; ikuti brief manual di bawah.'}\n
 
 ## 0. Execution Contract
 - Bangun pengalaman game browser-first; jangan memulai pekerjaan native Android/desktop.
