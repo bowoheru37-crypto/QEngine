@@ -201,10 +201,13 @@ export function preflightProjectAssetZip(input: Uint8Array | ArrayBuffer): Proje
     const variableLength = nameLength + extraLength + entryCommentLength;
 
     if (
+      compressedSize === 0xffffffff || uncompressedSize === 0xffffffff
+      || localHeaderOffset === 0xffffffff || startDisk === 0xffff
+    ) zipFail('ASSET_BUNDLE_ZIP64_UNSUPPORTED');
+    if (
       nameLength <= 0 || nameLength > 512 || extraLength > 4_096 || entryCommentLength > 1_024
       || !inRange(bytes, cursor + 46, variableLength)
-      || startDisk !== 0 || compressedSize === 0xffffffff || uncompressedSize === 0xffffffff
-      || localHeaderOffset === 0xffffffff
+      || startDisk !== 0
     ) zipFail('ASSET_BUNDLE_DIRECTORY_INVALID');
 
     validateFlags(flags, method);
@@ -272,6 +275,9 @@ export function preflightProjectAssetZip(input: Uint8Array | ArrayBuffer): Proje
     const localExtraLength = read16(view, start + 28);
     const dataOffset = start + 30 + localNameLength + localExtraLength;
 
+    if (localCompressed === 0xffffffff || localUncompressed === 0xffffffff) {
+      zipFail('ASSET_BUNDLE_ZIP64_UNSUPPORTED');
+    }
     if (
       localFlags !== entry.flags || localMethod !== entry.method
       || localNameLength <= 0 || localNameLength > 512 || localExtraLength > 4_096
