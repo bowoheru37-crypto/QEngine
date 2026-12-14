@@ -244,6 +244,6 @@ describe('project world and legacy asset reference reconciliation', () => {
 
   it('rejects malformed legacy entries and invalid owner IDs', () => {
     assert.throws(() => migrateLegacyGameAssetReferences(baseManifest(), '../game', []), /ASSET_REFERENCE_INVALID/);
-    assert.throws(() => migrateLegacyGameAssetReferences(baseManifest(), 'game_main', ['bad\u0000name\\u0000name']), /ASSET_LEGACY_ENTRIES_INVALID/);
+    assert.throws(() => migrateLegacyGameAssetReferences(baseManifest(), 'game_main', ['bad\u0000name']), /ASSET_LEGACY_ENTRIES_INVALID/);
   });
 });
