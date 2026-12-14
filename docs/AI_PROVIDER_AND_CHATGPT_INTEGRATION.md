@@ -143,3 +143,38 @@ Before key connection, disclose that Gemini unpaid-service terms may permit Goog
 - [ ] Exact-head CI passes; production configuration and live Gemini verification are recorded separately from mocked CI.
 
 **Current implementation status: NOT IMPLEMENTED / BLOCKED pending the secure server identity, encrypted credential store, and end-to-end request-scoped integration.** The existing shared-key runtime must not be described as per-user BYOK. This is a bounded provider/authentication work unit; it does not reopen or repeat completed engine, asset, Mungil, mobile-runtime, or game-quality roadmap stages.
+
+
+## 8. ChatGPT availability and Cloudflare Worker adapter — 2026-12-15
+
+### ChatGPT plan boundary
+
+- OpenAI's current [custom MCP connection guidance](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) states that custom MCP connections and full write/modify support are available to ChatGPT Business and Enterprise/Edu workspaces. The current Free account cannot create a private custom MCP connection from this ChatGPT session. This is a ChatGPT product-access boundary, not a Firebase connection failure or a QEngine backend error.
+- A public plugin-directory route may be evaluated for Free-plan users, but it requires a separate submission, review, and approval path. A private MCP endpoint or a successful Cloudflare deployment does not make it available to Free users automatically.
+- ChatGPT custom MCP setup is performed on the web. Do not promise setup or use from the Android ChatGPT app until OpenAI documents mobile support.
+
+### Worker adapter implementation
+
+- Added `services/qengine-mcp/src/worker.mjs` as a Cloudflare Workers `fetch(request, env)` adapter around the existing `createQEngineMcpHandler`. It does not duplicate MCP schemas, Agent API calls, generation logic, retry policy, or validation.
+- The adapter enforces the configured exact host, validates origin syntax, checks the MCP bearer before protocol handling, rejects unsupported methods, caps declared request bodies at 4 MiB, strips the client bearer before handing the request to the MCP SDK, and returns a minimal non-cacheable `GET /healthz` response.
+- A fresh stateless handler is created per MCP HTTP request and closed when its response stream completes, errors, or is cancelled. This avoids sharing protocol server state across Worker requests and avoids leaving handler resources open after streaming responses finish.
+- Added `services/qengine-mcp/test/worker.test.mjs` covering the Worker entrypoint, health response, auth/host/origin rejection, body limit, missing configuration, response lifecycle cleanup, and an official MCP client initialize/tool-discovery/health call through the adapter.
+- Added pinned `esbuild@0.28.2` and `npm run build:worker`. The build script bundles the Worker and rejects unresolved non-Node imports. The MCP workflow now runs the protocol/security tests, syntax-checks both Node and Worker entrypoints, builds the Worker bundle, and uploads the artifact for seven days.
+- Exact implementation head at this checkpoint: `2400cc7f9eea0199adeca195c69e754b9ce314ae`. GitHub Actions run `49416371983` (MCP bridge install, security tests, and Worker bundle) completed successfully. Artifact: `qengine-mcp-worker-ce6b07101e215740f8ec4c16a51722933de301d6` (170,620 bytes as a ZIP archive; expires 2026-12-21).
+
+### Deployment and security status
+
+- The Worker adapter is source- and CI-verified, but it has not been deployed to Cloudflare and has not been tested against the live Workers runtime. Cloudflare's [Node.js compatibility guidance](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) documents the default Node compatibility behavior for compatibility dates on or after 2026-08-04; the deployed Worker must still be smoke-tested with its actual bundle and bindings.
+- The Cloudflare account connection was verified, but no QEngine Worker script existed in the account at inspection time. No public MCP URL or verified public Agent API origin is available yet.
+- The existing `QENGINE_MCP_API_KEY` remains machine-to-machine authentication. It is not OAuth, does not identify a ChatGPT end user, and must not authorize a user's Gemini BYOK credential or project access.
+- No ChatGPT tool connection, OAuth flow, per-user Gemini BYOK, project persistence, revision, or export tool is claimed as complete. The current Agent API still exposes only health and generate for MCP.
+- No generation pipeline, prompt preset, Mungil/WASM, binary toolchain, game runtime, project roadmap, or accepted prior milestone was rewritten by this adapter.
+
+### Remaining gates
+
+1. Verify and provision a public HTTPS Agent API origin and separate server-only bearer secrets.
+2. Deploy the built Worker with the exact hostname, secret bindings, a compatibility date on or after 2026-08-04, and a rollback target; run a live MCP handshake and upstream health smoke test.
+3. Implement the approved user OAuth/Firebase identity and encrypted per-user Gemini BYOK architecture before exposing end-user write tools.
+4. Add versioned project lifecycle REST contracts and MCP tools only after canonical project storage, revision conflicts, idempotency, and ownership are tested.
+5. Determine whether a public plugin-directory submission is feasible for Free-plan access; do not claim availability before approval.
+6. Run exact-final-head CI, browser gameplay acceptance, and representative low-end Android device testing.
