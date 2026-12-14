@@ -21,6 +21,54 @@ const modules = [
   "engine/godot/drivers/gles3/shaders/effects/glow.glsl"
 ];
 
+function pngCrc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function makePngChunk(type, data) {
+  const typeBytes = Buffer.from(type, "ascii");
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length, 0);
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE(pngCrc32(Buffer.concat([typeBytes, data])), 0);
+  return Buffer.concat([length, typeBytes, data, checksum]);
+}
+
+function appendPngQuotaTextChunk(png, payloadBytes) {
+  let offset = 8;
+  let iendOffset = -1;
+  while (offset + 12 <= png.length) {
+    const chunkLength = png.readUInt32BE(offset);
+    const chunkType = png.toString("ascii", offset + 4, offset + 8);
+    if (chunkLength > png.length - offset - 12) {
+      throw new Error("Invalid PNG fixture chunk length");
+    }
+    if (chunkType === "IEND") {
+      iendOffset = offset;
+      break;
+    }
+    offset += chunkLength + 12;
+  }
+  if (iendOffset < 0) throw new Error("PNG fixture is missing IEND");
+  const text = Buffer.concat([
+    Buffer.from("QuotaFixture", "latin1"),
+    Buffer.from([0]),
+    Buffer.alloc(payloadBytes, 0x41)
+  ]);
+  return Buffer.concat([
+    png.subarray(0, iendOffset),
+    makePngChunk("tEXt", text),
+    png.subarray(iendOffset)
+  ]);
+}
+
 const gameHtml = [
   "<!doctype html>",
   '<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">',
@@ -244,8 +292,9 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
     await page.getByRole("button", { name: "Asset Studio" }).click();
     await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toBeVisible();
 
-    // A 64 KiB image payload must exceed the enforced one-byte origin quota.
-    const quotaPng = Buffer.concat([png, Buffer.alloc(64 * 1024, 0)]);
+    // Add a valid CRC-protected ancillary PNG text chunk so the file remains
+    // structurally valid while exceeding the enforced one-byte origin quota.
+    const quotaPng = appendPngQuotaTextChunk(png, 64 * 1024);
     await input.setInputFiles({ name: "quota-blocked.png", mimeType: "image/png", buffer: quotaPng });
     await expect(page.getByRole("alert")).toContainText("Penyimpanan browser penuh");
     await expect(page.getByRole("alert")).toContainText("pilih Tambah aset untuk mencoba lagi");
