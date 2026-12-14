@@ -28,6 +28,48 @@ export function checkTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Typed
     maxBindings: positiveLimit(limits.maxBindings, DEFAULT_LIMITS.maxBindings),
   };
   const diagnostics: TypedDiagnostic[] = [];
+
+  // IR may be supplied by callers, not only by the trusted parser. Validate its
+  // object graph before semantic traversal so malformed/cyclic input cannot crash
+  // the checker or bypass the resource budgets.
+  let shapeNodes = 0;
+  const seen = new WeakSet<object>();
+  const inspectShape = (value: unknown, depth: number): boolean => {
+    if (depth > bound.maxDepth || ++shapeNodes > bound.maxNodes) return false;
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    const object = value as Record<string, unknown>;
+    const prototype = Object.getPrototypeOf(object);
+    if (prototype !== Object.prototype && prototype !== null) return false;
+    if (seen.has(object)) return false;
+    seen.add(object);
+    const descriptors = Object.getOwnPropertyDescriptors(object);
+    if (Reflect.ownKeys(descriptors).some(key => typeof key !== "string" || !("value" in descriptors[key]))) return false;
+    switch (object.kind) {
+      case "number": return typeof object.value === "number" && object.type === "f64";
+      case "boolean": return typeof object.value === "boolean" && object.type === "bool";
+      case "variable": return typeof object.name === "string" && typeof object.type === "string";
+      case "unary": return object.op === "-" && typeof object.type === "string" && inspectShape(object.value, depth + 1);
+      case "let": return typeof object.name === "string" && typeof object.type === "string" && inspectShape(object.value, depth + 1);
+      case "binary": return typeof object.op === "string" && typeof object.type === "string"
+        && inspectShape(object.left, depth + 1) && inspectShape(object.right, depth + 1);
+      case "block": {
+        if (typeof object.type !== "string" || !Array.isArray(object.expressions) || object.expressions.length === 0) return false;
+        if (Object.getPrototypeOf(object.expressions) !== Array.prototype) return false;
+        for (let index = 0; index < object.expressions.length; index++) {
+          const descriptor = Object.getOwnPropertyDescriptor(object.expressions, String(index));
+          if (!descriptor || !("value" in descriptor) || !inspectShape(descriptor.value, depth + 1)) return false;
+        }
+        return true;
+      }
+      default: return false;
+    }
+  };
+  if (!inspectShape(root, 0)) {
+    const code = shapeNodes > bound.maxNodes ? "IR_NODE_LIMIT"
+      : shapeNodes > 0 && bound.maxDepth < 1 ? "IR_DEPTH_LIMIT" : "IR_MALFORMED";
+    return { ok: false, diagnostics: [fail(code, "Typed IR has a malformed, cyclic, or over-budget object graph.", "$")] };
+  }
+
   let nodes = 0;
   let exhausted = false;
 
