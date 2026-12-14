@@ -32,7 +32,9 @@ service cloud.firestore {
 
     function isValidProjectId(projectId) {
       return projectId is string
-        && (projectId.matches('^project_[a-f0-9]{32}
+        && ((projectId.size() == 40 && projectId.matches('^project_[a-f0-9]+$'))
+          || (projectId.size() == 21 && projectId.matches('^game_[a-f0-9]+$')));
+    }
 
     function isValidModulePath(modulePath) {
       return modulePath is string
