@@ -178,3 +178,14 @@ Before key connection, disclose that Gemini unpaid-service terms may permit Goog
 4. Add versioned project lifecycle REST contracts and MCP tools only after canonical project storage, revision conflicts, idempotency, and ownership are tested.
 5. Determine whether a public plugin-directory submission is feasible for Free-plan access; do not claim availability before approval.
 6. Run exact-final-head CI, browser gameplay acceptance, and representative low-end Android device testing.
+
+
+### Follow-up verification and backend source audit — 2026-12-15
+
+- Exact checkpoint: `c66894a2ba3fbff70b445793691b09a2c83a6e7e`. MCP workflow run `49416591498` completed successfully: 21 tests passed, 0 failed; Node/Worker syntax checks passed; Worker bundle completed and artifact upload succeeded.
+- Bundle output: `services/qengine-mcp/dist/worker.mjs`, 960,055 bytes. The build reports only one external Node built-in: `node:crypto`. Artifact `qengine-mcp-worker-c66894a2ba3fbff70b445793691b09a2c83a6e7e`, ID `16820900971`, archive size 170,620 bytes, seven-day retention.
+- Source audit confirmed the existing Firebase client sign-in flow in `src/firebase.ts` and canonical game storage in `src/lib/gameRepository.ts` at `games/{gameId}`, with owner UID, project ID, HTML and Godot fields. Firestore rules are default-deny outside the explicitly allowed game/score/settings paths. Future ChatGPT project operations must reuse this game/project identity and persistence model; do not introduce a second project database.
+- The current `/api/agent/health` and `/api/agent/generate` endpoints use only the machine bearer guard `requireAgentAuth`. The existing browser `/api/games/refine` route is not an Agent API/MCP route and is not authenticated as a Firebase user. The server-side Firebase Admin verifier and `firebase-admin` dependency are absent; no encrypted per-user Gemini credential vault exists. The existing process-wide Gemini key path remains a blocker for safe multi-user ChatGPT generation.
+- The game repository currently updates a single `games/{gameId}` document; immutable revision history is not yet implemented. A future revision feature must define version conflict/idempotency semantics and use the canonical game repository rather than silently overwriting history.
+- No Worker deployment, public Agent API URL, production secrets, OAuth connection, or ChatGPT tool connection is claimed. The current user's Free plan cannot create a private custom MCP connection; a public plugin listing remains a separate review/approval route.
+- The source audit did not change the generation pipeline, provider fallback behavior, Firebase rules, game repository, prompt presets, Mungil/WASM, binary toolchain, or any accepted roadmap stage.
