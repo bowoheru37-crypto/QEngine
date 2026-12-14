@@ -5,7 +5,7 @@ import { createQEngineMcpHandler } from '../src/mcp.mjs';
 
 const config = {
   apiBaseUrl: 'https://qengine.example',
-  upstreamToken: 'upstream-test-token',
+  upstreamToken: 'upstream-test-token-0123456789abcdef',
 };
 
 async function withMcpClient(fetchImpl, callback) {
