@@ -69,3 +69,10 @@ When the repository changes, update the registry only after verifying the implem
 ## Definition of done
 
 A repository task is complete only when the requested behavior is implemented, relevant tests/builds have actually run, results and limitations are reported, no known critical regression remains, documentation and the development log are updated, and the change is integrated through the repository's normal review workflow.
+
+
+## Prompt brief completeness controls
+
+The React Prompt Studio exposes all material product-brief fields that its deterministic compiler consumes. In addition to project name, goal, stack, features, devices, visual direction and quality/capability selections, users can edit product type, target audience, minimum OS/browser, device/resource tier, constraints/priorities and deliverable depth. A root-app Playwright regression must verify these values appear in the actual request payload handed to `/api/games/generate-stream`.
+
+This is brief compilation and request handoff, not repository scanning or an independent code execution agent. Repository inspection, implementation, testing and deployment still require an authorized agent/CI environment.
