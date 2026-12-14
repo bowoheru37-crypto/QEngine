@@ -243,4 +243,22 @@ describe('project world and legacy asset reference reconciliation', () => {
     assert.throws(() => migrateLegacyGameAssetReferences(baseManifest(), '../game', []), /ASSET_REFERENCE_INVALID/);
     assert.throws(() => migrateLegacyGameAssetReferences(baseManifest(), 'game_main', ['bad\u0000name']), /ASSET_LEGACY_ENTRIES_INVALID/);
   });
+
+  it('sorts game-owned references with locale-independent code-unit ordering', () => {
+    const references = ['a', '_', 'A', '-'].map((ownerId) => ({
+      assetId: asset().id,
+      ownerType: 'game' as const,
+      ownerId,
+      role: 'cover',
+    }));
+    const result = reconcileProjectWorldReferences(
+      { ...baseManifest(), references },
+      [],
+    );
+    assert.deepEqual(
+      result.references.map((reference) => reference.ownerId),
+      ['-', 'A', '_', 'a'],
+    );
+  });
+
 });
