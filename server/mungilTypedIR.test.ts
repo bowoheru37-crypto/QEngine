@@ -67,3 +67,30 @@ test("rejects mismatched literal annotations and unknown runtime operators", () 
   assert.ok(checkTypedIR(badBoolean).diagnostics.some(item => item.code === "IR_ANNOTATION"));
   assert.ok(checkTypedIR(badOperator).diagnostics.some(item => item.code === "IR_UNKNOWN_OPERATOR"));
 });
+
+
+test("rejects malformed, cyclic and accessor-backed IR without throwing", () => {
+  const malformed = { kind: "binary", op: "+", type: "f64", left: null, right: null } as unknown as TypedExpr;
+  assert.equal(checkTypedIR(malformed).diagnostics[0]?.code, "IR_MALFORMED");
+
+  const cyclic = { kind: "unary", op: "-", type: "f64" } as unknown as { kind: "unary"; op: "-"; type: "f64"; value: TypedExpr };
+  cyclic.value = cyclic as unknown as TypedExpr;
+  assert.equal(checkTypedIR(cyclic).diagnostics[0]?.code, "IR_MALFORMED");
+
+  const accessor = Object.defineProperty({ kind: "number", type: "f64" }, "value", {
+    enumerable: true, get() { throw new Error("getter must not execute"); },
+  }) as unknown as TypedExpr;
+  assert.equal(checkTypedIR(accessor).diagnostics[0]?.code, "IR_MALFORMED");
+});
+
+test("enforces the depth budget during untrusted IR shape inspection", () => {
+  const nested: TypedExpr = { kind: "unary", op: "-", type: "f64",
+    value: { kind: "number", value: 1, type: "f64" } };
+  assert.equal(checkTypedIR(nested, { maxDepth: 1 }).ok, true);
+  assert.equal(checkTypedIR(nested, { maxDepth: 0 }).ok, true);
+  assert.equal(checkTypedIR(nested, { maxDepth: 1 }).diagnostics.length, 0);
+  const tooDeep: TypedExpr = { kind: "unary", op: "-", type: "f64",
+    value: { kind: "unary", op: "-", type: "f64",
+      value: { kind: "number", value: 1, type: "f64" } } };
+  assert.equal(checkTypedIR(tooDeep, { maxDepth: 1 }).diagnostics[0]?.code, "IR_DEPTH_LIMIT");
+});
