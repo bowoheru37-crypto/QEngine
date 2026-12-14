@@ -69,5 +69,21 @@ describe('QEngine project graph envelope', () => {
   it('rejects malformed and oversized serialized envelopes', () => {
     assert.throws(() => parseProjectGraph('{'), /PROJECT_GRAPH_JSON_INVALID/);
     assert.throws(() => parseProjectGraph(' '.repeat(5 * 1024 * 1024 + 1)), /PROJECT_GRAPH_SIZE_LIMIT/);
+    assert.throws(() => validateProjectGraph(graph({ name: 'x'.repeat(5 * 1024 * 1024) })), /PROJECT_GRAPH_SIZE_LIMIT/);
+  });
+
+  it('normalizes dependency ordering for stable manifests', () => {
+    const withDependencies = {
+      ...asset,
+      dependencies: ['textures/z.png', 'textures/a.png'],
+    };
+    const input = graph({
+      assetManifest: {
+        schemaVersion: 'qengine.assets/v1', projectId: 'project_main', updatedAt: NOW,
+        assets: [withDependencies], references: [],
+      },
+    });
+    const result = validateProjectGraph(input);
+    assert.deepEqual(result.assetManifest.assets[0].dependencies, ['textures/a.png', 'textures/z.png']);
   });
 });
