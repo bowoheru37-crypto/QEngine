@@ -4,10 +4,10 @@ import { X } from 'lucide-react';
 export function ProofGallery({ onClose }: { onClose: () => void }) {
   const shots = [
     { title: '1. Layar Prompt Minimalis', src: `${import.meta.env.BASE_URL}proof/screen_1b_prompt_filled.png` },
-    { title: '2. Loading Progress 3 Tahap', src: '/proof/screen_2_loading.png` },
-    { title: '3. Layar Mulai Nebula Vanguard 3D', src: '/proof/screen_3_start_3d.png` },
-    { title: '4. Gameplay 3D Aktif & Skor Naik', src: '/proof/screen_4_gameplay_3d.png` },
-    { title: '5. Menu Ekspor Godot 4 (.zip) & HTML5', src: '/proof/screen_5_godot_menu.png` },
+    { title: '2. Loading Progress 3 Tahap', src: `${import.meta.env.BASE_URL}proof/screen_2_loading.png` },
+    { title: '3. Layar Mulai Nebula Vanguard 3D', src: `${import.meta.env.BASE_URL}proof/screen_3_start_3d.png` },
+    { title: '4. Gameplay 3D Aktif & Skor Naik', src: `${import.meta.env.BASE_URL}proof/screen_4_gameplay_3d.png` },
+    { title: '5. Menu Ekspor Godot 4 (.zip) & HTML5', src: `${import.meta.env.BASE_URL}proof/screen_5_godot_menu.png` },
   ];
   return (
     <div className="fixed inset-0 z-50 bg-[#090d18] text-[#edf3ff] flex flex-col">
