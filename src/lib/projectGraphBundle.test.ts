@@ -84,7 +84,7 @@ describe('QEngine project graph archive round-trip', () => {
     const { graph, asset, blob } = await fixture();
     const zip = new JSZip();
     zip.file('qengine-assets.json', JSON.stringify(graph.assetManifest), { createFolders: false });
-    zip.file('qengine-project.json', JSON.stringify({ ...graph, name: 'Tampered' }), { createFolders: false });
+    zip.file('qengine-project.json', JSON.stringify({ ...graph, assetManifest: { ...graph.assetManifest, updatedAt: '2026-12-15T00:00:00.000Z' } }), { createFolders: false });
     zip.file(asset.path, blob, { createFolders: false });
     const archive = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
     await assert.rejects(
@@ -95,7 +95,8 @@ describe('QEngine project graph archive round-trip', () => {
 
   it('does not mistake an asset-only ZIP for a complete project graph archive', async () => {
     const { graph, asset, blob } = await fixture();
-    const assetOnly = await createProjectAssetBundle(graph.assetManifest, new Map([[asset.id, blob]]));
+    const assetOnlyManifest = { ...graph.assetManifest, references: [] };
+    const assetOnly = await createProjectAssetBundle(assetOnlyManifest, new Map([[asset.id, blob]]));
     await assert.rejects(
       () => parseProjectGraphBundle(assetOnly),
       /PROJECT_GRAPH_BUNDLE_GRAPH_MISSING/,
