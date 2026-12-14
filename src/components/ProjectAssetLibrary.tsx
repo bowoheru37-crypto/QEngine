@@ -660,7 +660,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
       <p className="mt-2 text-[11px] text-slate-500">Graph proyek: {graphRevision === null ? 'belum diperiksa' : graphRevision === 0 ? 'belum disimpan' : `tersimpan · revision ${graphRevision}`} · metadata disimpan terpisah dari Blob aset.</p>
       {storage && <p className="mt-2 text-[11px] text-slate-500">Estimasi penggunaan origin: {formatBytes(storage.usage)} / {formatBytes(storage.quota)} (indikatif browser).</p>}
-      <ProjectWorldDocumentsEditor projectId={projectId} />
+      <ProjectWorldDocumentsEditor projectId={projectId} revisionSignal={graphRevision} onRevisionChange={setGraphRevision} />
       <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="min-h-24 rounded-xl border border-slate-200 dark:border-slate-800">
           {assets.length === 0 ? <p className="p-4 text-xs text-slate-500">Belum ada aset pada proyek ini.</p> : (
