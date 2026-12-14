@@ -711,8 +711,9 @@ export function App() {
       try {
         const { signInWithGoogle } = await import('./firebase');
         await signInWithGoogle();
-      } catch {
-        notify('err', 'Login Google dibatalkan.');
+      } catch (error) {
+        const { getGoogleAuthErrorMessage } = await import('./firebase');
+        notify('err', getGoogleAuthErrorMessage(error));
         return;
       }
     }
@@ -1086,7 +1087,7 @@ export_filter="all_resources"
                 onDeleteCloudGame={(id) => { void handleDeleteCloud(id); }}
                 onToggleVisibility={handleToggleVisibility}
                 onRefresh={refreshSavedGames}
-                onSignIn={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch(() => notify('err', 'Login Google gagal.')); }}
+                onSignIn={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch(async (error) => { const { getGoogleAuthErrorMessage } = await import('./firebase'); notify('err', getGoogleAuthErrorMessage(error)); }); }}
               />
             )}
             {activeTab === 'godot' && (
@@ -1174,7 +1175,10 @@ export_filter="all_resources"
                 onSignIn={() => {
                   void import('./firebase')
                     .then(({ signInWithGoogle }) => signInWithGoogle())
-                    .catch(() => notify('err', 'Login Google gagal.'));
+                    .catch(async (error) => {
+                      const { getGoogleAuthErrorMessage } = await import('./firebase');
+                      notify('err', getGoogleAuthErrorMessage(error));
+                    });
                 }}
                 onSyncCloudSettings={async () => {
                   try {
@@ -1328,7 +1332,7 @@ export_filter="all_resources"
             onDeleteCloud={(id) => { void handleDeleteCloud(id); }}
             onShowProof={() => { setMenuOpen(false); setProofOpen(true); }}
             onToggleTheme={() => setDark((d) => !d)}
-            onLogin={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()); }}
+            onLogin={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch(async (error) => { const { getGoogleAuthErrorMessage } = await import('./firebase'); notify('err', getGoogleAuthErrorMessage(error)); }); }}
             onLogout={() => { void import('./firebase').then(({ logOut }) => logOut()); }}
           />
         </React.Suspense>
