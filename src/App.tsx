@@ -32,8 +32,8 @@ const DEFAULT_ENGINE_SETTINGS_LOCAL: UserEngineSettings = {
   reducedMotion: false,
   colorBlindMode: 'none',
   highContrast: false,
-  targetFps: 60,
-  telemetryOptIn: true,
+  targetFps: 30,
+  telemetryOptIn: false,
 };
 
 const StudioDrawer = React.lazy(() => import('./components/StudioDrawer').then((module) => ({ default: module.StudioDrawer })));
