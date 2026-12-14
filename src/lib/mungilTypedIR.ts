@@ -33,9 +33,11 @@ export function checkTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Typed
   // object graph before semantic traversal so malformed/cyclic input cannot crash
   // the checker or bypass the resource budgets.
   let shapeNodes = 0;
+  let shapeFailureCode = "IR_MALFORMED";
   const seen = new WeakSet<object>();
   const inspectShape = (value: unknown, depth: number): boolean => {
-    if (depth > bound.maxDepth || ++shapeNodes > bound.maxNodes) return false;
+    if (depth > bound.maxDepth) { shapeFailureCode = "IR_DEPTH_LIMIT"; return false; }
+    if (++shapeNodes > bound.maxNodes) { shapeFailureCode = "IR_NODE_LIMIT"; return false; }
     if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
     const object = value as Record<string, unknown>;
     const prototype = Object.getPrototypeOf(object);
@@ -45,8 +47,8 @@ export function checkTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Typed
     const descriptors = Object.getOwnPropertyDescriptors(object);
     if (Reflect.ownKeys(descriptors).some(key => typeof key !== "string" || !("value" in descriptors[key]))) return false;
     switch (object.kind) {
-      case "number": return typeof object.value === "number" && object.type === "f64";
-      case "boolean": return typeof object.value === "boolean" && object.type === "bool";
+      case "number": return typeof object.value === "number" && typeof object.type === "string";
+      case "boolean": return typeof object.value === "boolean" && typeof object.type === "string";
       case "variable": return typeof object.name === "string" && typeof object.type === "string";
       case "unary": return object.op === "-" && typeof object.type === "string" && inspectShape(object.value, depth + 1);
       case "let": return typeof object.name === "string" && typeof object.type === "string" && inspectShape(object.value, depth + 1);
@@ -65,9 +67,7 @@ export function checkTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Typed
     }
   };
   if (!inspectShape(root, 0)) {
-    const code = shapeNodes > bound.maxNodes ? "IR_NODE_LIMIT"
-      : shapeNodes > 0 && bound.maxDepth < 1 ? "IR_DEPTH_LIMIT" : "IR_MALFORMED";
-    return { ok: false, diagnostics: [fail(code, "Typed IR has a malformed, cyclic, or over-budget object graph.", "$")] };
+    return { ok: false, diagnostics: [fail(shapeFailureCode, "Typed IR has a malformed, cyclic, or over-budget object graph.", "$")] };
   }
 
   let nodes = 0;
