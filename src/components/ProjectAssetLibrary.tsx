@@ -143,7 +143,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           sha256: await sha256Hex(bytes),
           importedAt: new Date().toISOString(),
           source: 'user-import',
-          validation: 'validated',
+          validation: 'partial',
           preview: { available: true, mode: kind === 'image' ? 'image' : 'audio' },
           dependencies: [],
           ...(parsed.width ? { width: parsed.width, height: parsed.height } : {}),
