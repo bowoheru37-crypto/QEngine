@@ -1,3 +1,16 @@
+## CURRENT EXECUTION AUTHORITY — 2026-12-15 (post-PR #63)
+
+- Main and canonical integration branch baseline: `3de0e037a50139aa1422b5014ded5d2c92d32d4c` (PR #63 squash merge).
+- PR #63: MERGED. It consolidates Google AI Studio roadmap and corrects live Web governance/ledger status. Documentation-only; no runtime code changed.
+- GitHub automatically removed the integration branch after merge; the canonical branch has been recreated from the exact new main SHA above. Verify it exists before any next code changes.
+- PR #48 and PR #51 are MERGED. Issue #36 remains OPEN.
+- PR #63 exact-head checks: Validate PASS, Web E2E PASS, Secret Scanning PASS at `133d3ec85a66a256aad624cec53b141461dcb89f`.
+- Post-merge main workflows at `3de0e037a50139aa1422b5014ded5d2c92d32d4c`: Secret Scanning PASS; Validate still in progress at last check. Recheck before relying on this baseline.
+- SVG hardening is the next security candidate, not yet implemented. No suitable XML parser is present in the declared runtime dependencies or `bun.lock`; do not implement an ad-hoc regex/XML sanitizer or claim parser-grade safety. First select and add a maintained parser dependency with a reproducible lockfile update, or choose a documented platform-native server/browser strategy that provides equivalent validation.
+- Mungil Language remains out of scope for this Web execution ledger.
+
+---
+
 ## CURRENT EXECUTION AUTHORITY — 2026-12-15
 
 - Main: `17d75d052b4b90639c84c40595c9e8b6c345bffe`.
