@@ -161,4 +161,42 @@ export function migrateLegacyGameAssetReferences(
     references: sortedReferences(references),
     ...(unresolved.length > 0 ? { legacyEntries: unresolved } : { legacyEntries: undefined }),
   });
+
+/**
+ * Explicitly repairs one unresolved legacy filename after a user selects the
+ * verified project asset it should reference. The graph remains revision-safe
+ * at the persistence boundary; this helper only produces a validated manifest.
+ */
+export function resolveLegacyGameAssetReference(
+  manifestInput: unknown,
+  gameId: string,
+  legacyEntry: string,
+  assetId: string,
+  updatedAt = new Date().toISOString(),
+): QEngineAssetManifestV1 {
+  const manifest = validateAssetManifest(manifestInput);
+  if (!OWNER_ID.test(gameId)) throw new Error('ASSET_REFERENCE_INVALID');
+  if (typeof legacyEntry !== 'string' || !manifest.legacyEntries?.includes(legacyEntry)) {
+    throw new Error('ASSET_LEGACY_ENTRY_NOT_FOUND');
+  }
+  if (!manifest.assets.some((asset) => asset.id === assetId)) {
+    throw new Error('ASSET_REFERENCE_INVALID');
+  }
+
+  const unresolved = [...manifest.legacyEntries];
+  unresolved.splice(unresolved.indexOf(legacyEntry), 1);
+  const reference: QEngineAssetReference = {
+    assetId,
+    ownerType: 'game',
+    ownerId: gameId,
+    role: 'legacy-manifest',
+  };
+  return validateAssetManifest({
+    ...manifest,
+    updatedAt,
+    references: sortedReferences([...manifest.references, reference]),
+    ...(unresolved.length > 0 ? { legacyEntries: unresolved } : { legacyEntries: undefined }),
+  });
+}
+
 }
