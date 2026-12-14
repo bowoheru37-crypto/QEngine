@@ -2,10 +2,11 @@
  * QEngine Portable Binary & Assembly Toolchain (QASM1 -> QEBN v1 / WebAssembly MVP)
  *
  * Designed specifically for mobile & low-entry Android ARM64 WebView runtimes:
- * - Deterministic Q16.16 fixed-point arithmetic & seed-locked Mulberry32 PRNG (Layer 0.4)
- * - Compact 16-register portable assembly ISA (QASM1) compiled to checksummed binary (QEBN v1)
- * - Direct WebAssembly MVP (wasm32) emitter using native f64.nearest, f64.sqrt, and f64.min/max
- * - Complements (never replaces) existing Mungil MGB1 toolchain in src/lib/mungilToolchain.ts
+ * - Standalone saturating Q16.16 utilities and seed-locked Mulberry32 PRNG (Layer 0.4)
+ * - QASM1 is a bounded, straight-line f64 ISA; its semantics are explicitly not Q16.16
+ * - Compact 16-register QEBN v1 bytecode with FNV-1a corruption detection (not authentication)
+ * - Direct WebAssembly MVP (wasm32) emitter with validated modules and JS/WASM parity checks
+ * - Complements (never replaces or duplicates) Mungil MGB1/MGB2 in src/lib/mungilToolchain.ts
  */
 
 export const QASM_LANGUAGE_VERSION = '1.0.0';
@@ -105,7 +106,30 @@ export class DeterministicPrng {
     if (!Number.isFinite(min) || !Number.isFinite(max) || max < min) {
       throw new Error('Invalid PRNG range.');
     }
-    return min + this.nextFloat() * (max - min);
+    const unit = this.nextFloat();
+    if (min === max) return min;
+    const span = max - min;
+    const value = Number.isFinite(span)
+      ? min + unit * span
+      : min * (1 - unit) + max * unit;
+    if (!Number.isFinite(value)) throw new Error('PRNG range result is not finite.');
+    return value;
+  }
+
+  /** Uniform half-open range [minQ16, maxQ16) in signed Q16.16 storage units. */
+  nextRangeQ16(minQ16: number, maxQ16: number): number {
+    if (
+      !Number.isInteger(minQ16) ||
+      !Number.isInteger(maxQ16) ||
+      minQ16 < Q16_MIN ||
+      maxQ16 > Q16_MAX ||
+      maxQ16 < minQ16
+    ) {
+      throw new Error('Invalid signed Q16.16 PRNG range.');
+    }
+    const sample = BigInt(this.nextUint32());
+    const span = BigInt(maxQ16) - BigInt(minQ16);
+    return Number(BigInt(minQ16) + (span * sample) / 0x1_0000_0000n);
   }
 
   snapshot(): number {
@@ -332,6 +356,12 @@ function parseQasmSource(source: string): {
       case 'load_param': {
         expectArgs(2);
         const rd = parseRegister(parts[1], lineNo);
+        if (!/^\\d+$/.test(parts[2])) {
+          throw new Error(`Baris ${lineNo}: slot param harus integer desimal.`);
+        }
+        if (!/^\\d+$/.test(parts[2])) {
+          throw new Error(`Baris ${lineNo}: indeks param harus integer desimal.`);
+        }
         const slot = Number(parts[2]);
         if (!Number.isInteger(slot) || slot < 0 || slot >= MAX_PARAMS) {
           throw new Error(`Baris ${lineNo}: indeks param harus integer 0..${MAX_PARAMS - 1}.`);
