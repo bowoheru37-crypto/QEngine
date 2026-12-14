@@ -3,11 +3,11 @@
 **Authority:** This is the canonical live status register for web-project work. Historical logs remain append-only evidence; when a historical snapshot conflicts with this ledger, this ledger wins.
 
 **Last verified:** 2026-12-14  
-**Current main:** `d0b5e51cc6e361a1fad64da160b77ac109294887`  
+**Current main:** `d7b72292a59a346ecd6b4848841215bd1a9c78f8`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
-**Only active web integration PR:** #50, draft, on `integration/asset-workspace-mainline`; current code head before this documentation update `eaebfdfaacf97e98582421f1254e25d4dbe597a2`.  
-**Latest merged Web units:** PRs #46–#49. PR #49 merged as `d0b5e51cc6e361a1fad64da160b77ac109294887`; its PR head passed exact-head validation, and post-merge Validate QEngine Web, QEngine Web E2E, and Secret Scanning all passed on the merge commit.  
-**Issue #36:** OPEN. Asset-only ZIP is accepted. PR #50 adds versioned project graph validation, revision-safe IndexedDB metadata persistence, and Project Asset Library snapshot save/reload; this is not yet full scene/map/level editor persistence or graph-plus-binary archive round-trip.  
+**Only active web integration PR:** #51, draft; current exact code head `6b62a7cf12378a83464680ba808bbb71e8427cc1`.  
+**Latest merged Web units:** PRs #46–#50. PR #50 merged as `d7b72292a59a346ecd6b4848841215bd1a9c78f8`; post-merge Validate QEngine Web, QEngine Web E2E and Secret Scanning passed. Integration branch is synchronized exactly to main before PR #51.  
+**Issue #36:** OPEN. PR #50 added the versioned project graph envelope, revision-safe IndexedDB metadata and Project Asset Library snapshot save/reload. PR #51 adds full graph-plus-enabled-binary ZIP round-trip; exact-head CI is green on its current code SHA, with final documentation synchronization pending.  
 **PR #37:** CLOSED without merge; historical branch retained for audit.  
 **Unrelated open Mungil PRs:** #29 and #38 remain outside the Web delivery path.
 
@@ -704,3 +704,23 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Latest fix preserves unresolved legacy entries in graph snapshots and maps graph persistence errors to actionable Indonesian UI messages.
 - This is exact-head CI acceptance for the graph snapshot foundation, not full Issue #36 completion. Editor/world document binding, graph-plus-binary ZIP round-trip, cross-database atomic rollback, legacy migration, expanded media and production operations remain open.
 - A docs-only synchronization follows this checkpoint; re-run applicable checks on its resulting PR head before merge.
+
+
+## 31. PR #50 merged — project graph snapshot foundation
+
+- PR #50 merged to `main` as `d7b72292a59a346ecd6b4848841215bd1a9c78f8` using squash merge.
+- The long-lived `integration/asset-workspace-mainline` branch was synchronized to the merge commit using an expected-head update; compare is identical to main (0 ahead / 0 behind).
+- Post-merge push workflows on the merge commit: Validate QEngine Web run `49233753308` PASS, QEngine Web E2E run `49233753246` PASS, Secret Scanning run `49233753243` PASS.
+- Issue #36 remains open; PR #50 is an accepted incremental foundation, not overall asset-pipeline completion.
+
+## 32. PR #51 — graph-plus-binary ZIP round-trip candidate
+
+- Added `src/lib/projectGraphBundle.ts` with graph+asset archive export/import while reusing the hardened ZIP preflight, bounded extraction, CRC32, SHA-256 and media-structure checks.
+- Hardened ZIP preflight now permits exactly one optional `qengine-project.json` graph envelope alongside the required `qengine-assets.json` and asset payloads. Asset-only ZIP remains backward compatible; the asset-only parser rejects graph archives rather than silently ignoring graph data.
+- Added graph bundle tests for graph documents/reference closure, stable asset metadata and exact bytes, missing/corrupt payloads, manifest tampering, asset-only ZIP rejection and cancellation.
+- Project Asset Library now exposes graph ZIP import/export. Import requires the same project ID, verifies the complete archive before storage, rejects asset-ID/content collisions, writes new binary assets as a batch, and commits graph metadata with revision compare-and-swap. If graph commit fails, newly added asset rows are compensated/removed.
+- Asset deletion now removes the asset from the graph manifest first and restores the prior graph snapshot if binary deletion fails. Cross-database operations are compensated, not falsely described as one atomic transaction.
+- Exact code SHA `6b62a7cf12378a83464680ba808bbb71e8427cc1`: Validate run `49234698600` PASS; Web E2E run `49234698828` PASS; Agent API Container run `49234698665` PASS; Secret Scanning run `49234698681` PASS.
+- E2E includes project graph ZIP export, asset removal, graph ZIP import, byte/preview recovery, revision increments and snapshot reload. All three Lighthouse audits passed: Performance/Accessibility/Best Practices/SEO 100; median LCP 1,675.08 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction). Artifact `qengine-lighthouse-report`, ID `16725264887`.
+- First build attempt found TS1160 in the new graph bundle fixture; corrected in `6b62a7cf12378a83464680ba808bbb71e8427cc1`. Failed earlier SHA is not accepted as evidence.
+- Remaining Issue #36 work: complete scene/map/level schema round-trip and editor binding, legacy project migration, broader media capability matrix, full mobile asset-workspace coverage, low-resource device tests and production operations.
