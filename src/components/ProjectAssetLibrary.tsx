@@ -13,15 +13,31 @@ import {
   parseProjectAssetBundle,
 } from '../lib/projectAssetBundle';
 import { MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES, inspectProjectAssetFile } from '../lib/projectAssetImport';
-import type { QEngineAssetFormat, QEngineAssetKind, QEngineAssetRecord } from '../types/assets';
+import type { QEngineAssetFormat, QEngineAssetKind, QEngineAssetManifestV1, QEngineAssetRecord } from '../types/assets';
 import { getAssetProjectId } from '../lib/assetProjectIdentity';
 import { getStoredProjectGraph, saveStoredProjectGraph } from '../lib/projectGraphStore';
+import { migrateLegacyGameAssetReferences } from '../lib/projectAssetReferences';
 import { createProjectGraphBundle, parseProjectGraphBundle } from '../lib/projectGraphBundle';
 import { ProjectWorldDocumentsEditor } from './ProjectWorldDocumentsEditor';
 
 interface ProjectAssetLibraryProps {
   gameId?: string;
   projectId?: string;
+  legacyAssetManifest?: string[];
+}
+
+function migrateProjectGameReferences(
+  manifest: QEngineAssetManifestV1,
+  gameId: string | undefined,
+  legacyAssetManifest: readonly string[] | undefined,
+  updatedAt: string,
+): QEngineAssetManifestV1 {
+  const legacyEntries = [...new Set([...(manifest.legacyEntries || []), ...(legacyAssetManifest || [])])];
+  if (legacyEntries.length === 0) return manifest;
+  if (!gameId || !/^[a-zA-Z0-9_-]{1,128}$/.test(gameId)) {
+    return { ...manifest, legacyEntries };
+  }
+  return migrateLegacyGameAssetReferences(manifest, gameId, legacyEntries, updatedAt);
 }
 
 const ACCEPTED_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'mp3', 'ogg', 'wav']);
@@ -122,7 +138,7 @@ function errorMessage(error: unknown): string {
   return messages[code] || code;
 }
 
-export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId, projectId: explicitProjectId }) => {
+export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId, projectId: explicitProjectId, legacyAssetManifest }) => {
   const projectId = getAssetProjectId(gameId, explicitProjectId);
   const [assets, setAssets] = useState<QEngineAssetRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -403,6 +419,14 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         getStoredProjectGraph(projectId),
       ]);
       const updatedAt = new Date().toISOString();
+      const assetManifest = migrateProjectGameReferences({
+        schemaVersion: 'qengine.assets/v1',
+        projectId,
+        updatedAt,
+        assets: records,
+        references: current?.assetManifest.references.filter((reference) => reference.ownerType === 'game') || [],
+        ...(current?.assetManifest.legacyEntries ? { legacyEntries: current.assetManifest.legacyEntries } : {}),
+      }, gameId, legacyAssetManifest, updatedAt);
       const graph = await saveStoredProjectGraph({
         schemaVersion: 'qengine.project-graph/v1',
         projectId,
@@ -411,17 +435,14 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         updatedAt,
         revision: current?.revision || 0,
         documents: current?.documents || [],
-        assetManifest: {
-          schemaVersion: 'qengine.assets/v1',
-          projectId,
-          updatedAt,
-          assets: records,
-          references: current?.assetManifest.references.filter((reference) => reference.ownerType === 'game') || [],
-          ...(current?.assetManifest.legacyEntries ? { legacyEntries: current.assetManifest.legacyEntries } : {}),
-        },
+        assetManifest,
       }, { expectedRevision: current?.revision || 0 });
       setGraphRevision(graph.revision);
-      setProgress(`Snapshot graph tersimpan · revision ${graph.revision} · ${records.length} aset. Dokumen scene/map/level tetap mengikuti status ketersediaannya.`);
+      const unresolvedLegacy = assetManifest.legacyEntries?.length || 0;
+      const migratedLegacy = new Set(assetManifest.references
+        .filter((reference) => reference.ownerType === 'game' && reference.role === 'legacy-manifest')
+        .map((reference) => reference.assetId)).size;
+      setProgress(`Snapshot graph tersimpan · revision ${graph.revision} · ${records.length} aset · ${migratedLegacy} referensi aset lama dipetakan. ${unresolvedLegacy > 0 ? `${unresolvedLegacy} nama aset lama belum cocok dan dipertahankan untuk perbaikan.` : ''}`);
     } catch (cause) {
       setError(errorMessage(cause));
       setProgress('');
@@ -502,6 +523,14 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         setProgress(`Memverifikasi graph dan aset ${index + 1}/${records.length}: ${stored.asset.name}`);
       }
       const updatedAt = new Date().toISOString();
+      const assetManifest = migrateProjectGameReferences({
+        schemaVersion: 'qengine.assets/v1',
+        projectId,
+        updatedAt,
+        assets: records,
+        references: current?.assetManifest.references.filter((reference) => reference.ownerType === 'game') || [],
+        ...(current?.assetManifest.legacyEntries ? { legacyEntries: current.assetManifest.legacyEntries } : {}),
+      }, gameId, legacyAssetManifest, updatedAt);
       const graph = {
         schemaVersion: 'qengine.project-graph/v1' as const,
         projectId,
@@ -510,14 +539,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         updatedAt,
         revision: current?.revision || 0,
         documents: current?.documents || [],
-        assetManifest: {
-          schemaVersion: 'qengine.assets/v1' as const,
-          projectId,
-          updatedAt,
-          assets: records,
-          references: current?.assetManifest.references.filter((reference) => reference.ownerType === 'game') || [],
-          ...(current?.assetManifest.legacyEntries ? { legacyEntries: current.assetManifest.legacyEntries } : {}),
-        },
+        assetManifest,
       };
       const archive = await createProjectGraphBundle(graph, blobs, { signal: controller.signal });
       if (controller.signal.aborted) throw new Error('PROJECT_GRAPH_BUNDLE_ABORTED');
