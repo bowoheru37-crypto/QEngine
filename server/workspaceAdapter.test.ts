@@ -82,7 +82,7 @@ test('workspaceAdapter compiles Mungil MGB1 + MGB2 Compact + WebAssembly MVP wit
 
 test('prepared Mungil WASM runner reuses one compiled program across changing tick parameters', async () => {
   const runner = await prepareMungilWasmRunner(
-    'cap time.dt;\\nfn main(dt: f64) -> f64 { return clamp(10 + 40 * dt, 0, 50); }',
+    'cap time.dt;\nfn main(dt: f64) -> f64 { return clamp(10 + 40 * dt, 0, 50); }',
     { compact: true, optimize: true, format: 'mgb2', params: [0.5] }
   );
 
