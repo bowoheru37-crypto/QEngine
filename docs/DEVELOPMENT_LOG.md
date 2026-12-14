@@ -898,3 +898,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Asset-only backup/restore only, not full game/scene/project graph. SVG/GIF/video/GLB/glTF/FBX remain disabled.
 - No exact-head success is recorded for PR #48 yet. Full Validate, Web E2E, API container, Firestore and Secret Scanning must pass on final head before merge.
 - Issue #36 remains OPEN; no production-readiness claim is made.
+
+
+## 2026-12-14 — Project/world asset reference reconciliation
+
+- Reconfirmed `main` and `integration/asset-workspace-mainline` at `c8879ed29cf8c7217d6ed90b2170f78053e2b88a`; no Web PR was open, and no new branch was needed.
+- Added a pure, bounded reference layer for canonical scene/map/level documents. It validates world documents, checks each asset ID against the verified project manifest, derives stable owner/role references, rejects duplicate world owner IDs and reconciles stale references while retaining game-owned references.
+- Added conservative legacy game asset-manifest migration: only a unique exact filename match is converted to a typed reference; missing and ambiguous names remain unresolved for explicit repair. No file bytes or IDs are synthesized.
+- Added regression tests for world reference extraction, missing assets, duplicate owners, stale reference cleanup, exact migration and ambiguity handling.
+- Scope is deliberately limited to reference-contract foundation. Full project graph ZIP persistence/import/export, live game persistence, scene editor/runtime binding and unsupported media formats remain open.
+- Exact-head CI is required before this batch can be treated as accepted. Update this entry with commit SHA and actual workflow outcomes after the run.

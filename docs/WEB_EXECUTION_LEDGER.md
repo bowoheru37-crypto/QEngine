@@ -3,9 +3,9 @@
 **Authority:** This is the canonical live status register for web-project work. Read it before picking up any task. Historical logs remain append-only evidence; when a historical snapshot conflicts with this ledger, this ledger wins.
 
 **Last verified:** 2026-12-14  
-**Current main:** `e612241ce7a4d81436458b1f3da1a4fb59efd53a`  
+**Current main:** `c8879ed29cf8c7217d6ed90b2170f78053e2b88a`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
-**Only active web integration PR:** [#48](https://github.com/bowoheru37-crypto/QEngine/pull/48)  
+**Only active web integration PR:** none open at this checkpoint; next PR will be opened after the reference-reconciliation batch is ready for exact-head verification.  
 **Latest completed merged application/test CI evidence:** PR #47 head `cf20dad72b26d93401b961e0f47400bc76675168` passed Validate, E2E, secret scanning and all check-runs. PR #48 exact-head CI is pending.  
 **Latest fully verified PR documentation tip before this ledger update:** `92ddb142c4aa7210998611ca90360b997cc53fc5` (all four required workflows passed).  
 **PR #37:** CLOSED without merge; historical branch retained for audit.
@@ -580,11 +580,11 @@ ZIP import/export, parser-grade SVG sanitization, video and real GLB/glTF/FBX ge
 **Promotion rule:** this unit may be merged independently because its scoped behavior and exact PR head have passed; subsequent work continues on the same long-lived branch with a new PR only after the current one closes and the next substantial unit is ready.
 
 
-## 26. Project asset bundle ZIP — PR #48 pending verification — 2026-12-14
+## 26. Project asset bundle ZIP — PR #48 merged — 2026-12-14
 
-PR #48 continues on `integration/asset-workspace-mainline`, based on main `e612241ce7a4d81436458b1f3da1a4fb59efd53a`. Pre-documentation head: `fa69aeea65d891cc56e2a4e04ecaf7364e02d923`; the documentation synchronization below creates a new head, so earlier CI cannot be reused.
+PR #48 was merged into `main`; the synchronized baseline is `c8879ed29cf8c7217d6ed90b2170f78053e2b88a`. Pre-documentation head: `fa69aeea65d891cc56e2a4e04ecaf7364e02d923`; the documentation synchronization below creates a new head, so earlier CI cannot be reused.
 
-Implemented but NOT YET ACCEPTED:
+Accepted on PR #48 after exact-head validation:
 - `src/lib/projectAssetBundle.ts`: asset-only `qengine.assets/v1` ZIP bundle with `qengine-assets.json`; single-disk standard ZIP only, bounded STORE/DEFLATE, ZIP64/encryption/multidisk rejection, safe canonical paths, duplicates and symlink/reparse rejection, local/central consistency, CRC32/SHA-256 and supported media checks.
 - Bounds: 20 MiB archive, 18 MiB expanded data, up to 200 assets plus manifest, per-file import limits, ratio ceiling 100.
 - `saveStoredAssets`: all candidate rows and checksums validated before a single IndexedDB readwrite transaction; error/duplicate/quota/abort rejects the entire batch.
@@ -593,4 +593,20 @@ Implemented but NOT YET ACCEPTED:
 
 Only PNG/WebP/MP3/OGG/WAV are supported. ZIP64, encryption, folders, symlinks, references, legacy entries and external dependencies are rejected. SVG/GIF/video/GLB/glTF/FBX remain unsupported. Issue #36 remains OPEN.
 
-Acceptance requires bundle tests and the full Validate, Web E2E, Agent API Container, Firestore Rules and Secret Scanning matrix on the final exact PR head, including browser round-trip and Lighthouse thresholds. No merge or production-readiness claim until all exact-head checks pass.
+PR #48 exact-head checks and browser round-trip were accepted before merge. This acceptance covers the asset-only ZIP workflow only; it does not cover scene/game project graph references or production readiness.
+
+
+## 27. Project/world asset reference reconciliation — implementation checkpoint — 2026-12-14
+
+**Baseline:** `main` and `integration/asset-workspace-mainline` were both verified at `c8879ed29cf8c7217d6ed90b2170f78053e2b88a`. The branch was cleanly synchronized; no replacement branch was created. PR #48 is merged. There was no open Web PR at the start of this work unit; unrelated Mungil PRs remain separate.
+
+**Implementation batch prepared on the existing integration branch:**
+- Add `src/lib/projectAssetReferences.ts` with canonical world-document-to-asset-reference collection for scene/map/level documents.
+- Validate every referenced world asset ID against the project's typed asset registry; reject missing assets and duplicate world owner identities.
+- Reconcile scene/map/level references from source documents while retaining game-owned references and removing stale world references.
+- Migrate legacy `GeneratedGame.assetManifest` filename entries only when a case-insensitive exact filename match resolves to exactly one verified asset record. Ambiguous or missing entries remain in `legacyEntries`; no asset IDs or bytes are invented.
+- Add regression coverage to `src/lib/assetManifest.test.ts` for scene/map/level references, missing IDs, duplicate owners, stale-reference cleanup, unique legacy migration and ambiguity handling.
+
+**Acceptance boundary:** this is the reference-contract/migration foundation only. It does not yet persist scene/map/level documents, expand the asset-only ZIP into a complete project graph bundle, modify Firestore game documents, or claim runtime scene binding. Those remain separate acceptance work. SVG/GIF/video/3D remain unsupported.
+
+**Verification:** awaiting exact-head Validate, Web E2E, Agent API Container, Firestore Rules and Secret Scanning workflows. Do not reuse CI evidence from `c8879ed` or mark Issue #36 complete before all applicable checks pass.
