@@ -1077,3 +1077,15 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - The new controls feed the existing deterministic prompt compiler; the existing generator handoff, API contract, provider routing, asset flow, and browser-first scope remain unchanged.
 - Extended the existing root-app Playwright regression in `tests/root-app.spec.js` to set all six values and assert that each appears in the exact prompt payload sent to `/api/games/generate-stream`.
 - Validation status at commit preparation: source and test changes committed; CI is required for typecheck/build, root browser E2E, security and performance gates. No passing result is claimed before exact-head workflow completion.
+
+
+## 2026-12-15 — Restore Web integration continuity and consolidate AI Studio roadmap
+
+- Scope: QEngine Web only; Mungil Language remains separate and was not modified.
+- Verified main: `17d75d052b4b90639c84c40595c9e8b6c345bffe`.
+- Confirmed PR #48 and PR #51 are merged; Issue #36 remains open with remaining media decoder/preview, legacy migration, GLB/glTF/FBX capability/dependency, full desktop/mobile/cancellation, visual editor/runtime binding, low-resource-device and production-operations acceptance.
+- Found the canonical `integration/asset-workspace-mainline` branch absent from GitHub despite governance requiring it. Restored that exact branch name from current main; did not create a competing branch and did not modify main.
+- PR #62 remains closed without merge. The roadmap content is consolidated as `docs/GOOGLE_AI_STUDIO_WEB_DEVELOPMENT_ROADMAP.md` on the governed branch rather than reopening a parallel PR.
+- Exact-main push workflows for the baseline SHA: Validate `49276512897` PASS; QEngine Web E2E `49276512889` PASS; Secret Scanning `49276512892` PASS. These are baseline-only and do not validate subsequent integration commits.
+- Current work performed: documentation/governance reconciliation only. No application source code or runtime behavior changed; no feature-completion claim is made.
+- Next: inspect and test one unmet Issue #36 criterion at a time on this branch; open one Web PR only after the bounded batch and exact-head CI are ready.

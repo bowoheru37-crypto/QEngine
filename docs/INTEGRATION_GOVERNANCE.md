@@ -3,7 +3,7 @@
 **Current policy:** one long-lived QEngine Web integration branch; promote independently completed work units incrementally through one open PR at a time.  
 **Canonical live status:** [`docs/WEB_EXECUTION_LEDGER.md`](WEB_EXECUTION_LEDGER.md)  
 **Current branch:** `integration/asset-workspace-mainline`  
-**Current PR:** [#48 — asset bundle ZIP](https://github.com/bowoheru37-crypto/QEngine/pull/48)  
+**Current PR:** none open at the 2026-12-15 reconciliation checkpoint; open one only after a bounded unit is ready and exact-head checks can run.  
 **Release target:** `main`
 
 ## 1. Single-branch ownership
@@ -17,12 +17,12 @@
 
 ## 2. Current exact verified checkpoint
 
-- Current main baseline: `e612241ce7a4d81436458b1f3da1a4fb59efd53a`.
-- Long-lived branch: `integration/asset-workspace-mainline`.
-- Sole active Web PR: [#48 — secure project asset bundle ZIP import/export](https://github.com/bowoheru37-crypto/QEngine/pull/48).
-- PR #46 merged Project Asset Studio MVP and canonical world-document contracts (`bc6df4aa7bc6e030910a4e0e9a3a0e0a3e57a915`).
-- PR #47 merged strict PNG/WebP/MP3/OGG/WAV structural intake (`e612241ce7a4d81436458b1f3da1a4fb59efd53a`). Exact tested head `cf20dad72b26d93401b961e0f47400bc76675168` passed Validate `49204091207`, Web E2E `49204091234`, Secret Scanning `49204091231`, associated check-runs and three Lighthouse audits (median Performance 100, LCP 1,677.56 ms, CLS 0.00406, TBT 0 ms).
-- PR #48 adds a bounded asset-only ZIP parser/importer/exporter and atomic IndexedDB batch storage. Its pre-documentation head was `fa69aeea65d891cc56e2a4e04ecaf7364e02d923`; documentation synchronization creates a new head and requires fresh CI. PR #48 is not yet accepted or merged.
+- Current main baseline: `17d75d052b4b90639c84c40595c9e8b6c345bffe`.
+- Long-lived branch: `integration/asset-workspace-mainline`, restored from current main on 2026-12-15 after the prior ref was found absent.
+- No active Web PR at this checkpoint. PR #48 (secure asset bundle ZIP) and PR #51 (project graph plus enabled-binary ZIP round-trip and Scene/Map/Level schema authoring) are merged.
+- Issue #36 remains OPEN. Outstanding work is listed in the live ledger and issue acceptance criteria; merged slices do not close the umbrella issue.
+- Exact-main push checks on the baseline SHA: Validate `49276512897` PASS; QEngine Web E2E `49276512889` PASS; Secret Scanning `49276512892` PASS. These runs do not validate any later integration commit.
+- PR #62 is closed without merge. Its Google AI Studio roadmap has been consolidated into the canonical integration branch; do not create a parallel documentation PR.
 
 Older checkpoints below are historical evidence only.
 
@@ -66,3 +66,16 @@ Until web production Definition of Done is accepted, defer native Godot/Android/
 ## 7. Historical policy
 
 Older multi-category branch and integration-branch procedures below/elsewhere in repository history are superseded by this single-branch policy. Preserve their commit/PR history, but do not follow their former branch names or promotion sequence for current QEngine Web work.
+
+
+## Live status reconciliation — 2026-12-15
+
+- Verified main baseline: `17d75d052b4b90639c84c40595c9e8b6c345bffe`.
+- PR #48 (secure asset bundle ZIP) and PR #51 (project graph + enabled-binary ZIP round-trip and Scene/Map/Level schema authoring) are MERGED. They are historical completed units, not active PRs.
+- Issue #36 remains OPEN. Outstanding scope includes legacy migration, decoder-grade preview/capability evidence, GLB/glTF/FBX and dependency policy, complete desktop/mobile asset journeys and cancellation, visual editor/runtime binding, low-resource device testing, and production operations evidence.
+- The previously mandated `integration/asset-workspace-mainline` branch was absent from the live branch search. It has now been restored at the exact current main SHA above; no competing integration branch was created.
+- The Google AI Studio roadmap is being consolidated into this governed branch. PR #62 remains closed without merge; its work is not being repeated as a separate PR.
+- Exact-main push workflows on `17d75d052b4b90639c84c40595c9e8b6c345bffe`: Validate `49276512897` PASS; QEngine Web E2E `49276512889` PASS; Secret Scanning `49276512892` PASS. These results apply to that main SHA only, not to subsequent integration commits.
+- No Web PR was active at the time this branch was restored. All future Web changes must use this single branch and one PR at a time.
+
+This is a live-state correction. Earlier checkpoint sections below are retained as historical evidence and must not override this section.
