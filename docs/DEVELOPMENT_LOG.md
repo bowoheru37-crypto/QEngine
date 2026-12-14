@@ -1143,3 +1143,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added regression coverage for repeated changing parameters and VM/WASM result parity in `server/workspaceAdapter.test.ts`.
 - Exact-head typecheck, planning-adapter test, browser E2E and performance validation are pending for the final PR head. This is a code-level optimization; no physical itel A70 performance claim is made until retested on-device.
 
+
+
+## 2026-12-15 — Promote SVG sanitizer regression suite into required CI
+
+- Found that `src/lib/svgSanitizer.test.ts` existed and had prior manual test evidence but was not included in the repository's required `test:planning-adapter` CI command.
+- Added the four DOMPurify/linkedom sanitizer regression tests to the required planning-adapter suite. This ensures clean SVG preservation, script/event/foreignObject/unsafe URI removal, sanitized asset data URL generation and invalid-input rejection are exercised in the automated gate.
+- No dependency or lockfile changes were required. Exact-head CI is pending.
+
