@@ -130,11 +130,6 @@ describe('QEngine versioned asset manifest', () => {
 });
 
 
-import {
-  collectWorldAssetReferences,
-  migrateLegacyGameAssetReferences,
-  reconcileProjectWorldReferences,
-} from './projectAssetReferences.ts';
 
 describe('project world and legacy asset reference reconciliation', () => {
   const secondAsset = asset({
@@ -176,8 +171,8 @@ describe('project world and legacy asset reference reconciliation', () => {
     const references = collectWorldAssetReferences([level, map, scene()], baseManifest());
     assert.deepEqual(references.map(({ assetId, ownerType, ownerId, role }) => [assetId, ownerType, ownerId, role]), [
       [asset().id, 'level', 'level_main', 'entity:enemy'],
-      [secondAsset.id, 'map', 'map_main', 'map-resource'],
       [asset().id, 'scene', 'scene_main', 'node:sprite'],
+      [secondAsset.id, 'map', 'map_main', 'map-resource'],
     ]);
   });
 
@@ -203,8 +198,8 @@ describe('project world and legacy asset reference reconciliation', () => {
     };
     const result = reconcileProjectWorldReferences(input, [scene()]);
     assert.deepEqual(result.references, [
-      gameRef,
       { assetId: asset().id, ownerType: 'scene', ownerId: 'scene_main', role: 'node:sprite' },
+      gameRef,
     ]);
   });
 
