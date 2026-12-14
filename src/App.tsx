@@ -1105,7 +1105,7 @@ export_filter="all_resources"
             )}
             {activeTab === 'assets' && (
               <>
-              <ProjectAssetLibrary gameId={activeGame.id} projectId={activeGame.projectId} />
+              <ProjectAssetLibrary gameId={activeGame.id} projectId={activeGame.projectId} legacyAssetManifest={activeGame.assetManifest} />
               <AssetStudioView
                 activeGame={activeGame}
                 onLoadStarter={() => loadStarterIntoState(false)}
