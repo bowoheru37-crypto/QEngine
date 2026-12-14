@@ -161,6 +161,7 @@ export function migrateLegacyGameAssetReferences(
     references: sortedReferences(references),
     ...(unresolved.length > 0 ? { legacyEntries: unresolved } : { legacyEntries: undefined }),
   });
+}
 
 /**
  * Explicitly repairs one unresolved legacy filename after a user selects the
@@ -197,6 +198,4 @@ export function resolveLegacyGameAssetReference(
     references: sortedReferences([...manifest.references, reference]),
     ...(unresolved.length > 0 ? { legacyEntries: unresolved } : { legacyEntries: undefined }),
   });
-}
-
 }
