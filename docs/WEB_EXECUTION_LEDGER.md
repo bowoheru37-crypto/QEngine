@@ -776,3 +776,16 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Firebase Firestore Rules — NOT APPLICABLE; no Firestore path changes.
 - Lighthouse: all three runs scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,517.69 ms, CLS 0.004061, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16728081008`.
 - The tested editor is schema-based JSON authoring, not visual scene manipulation, tile painting or runtime binding. Those remain open.
+
+
+### PR #51 final docs-synchronized acceptance — exact-head evidence
+
+- Final PR head: `00f7b8933f3dddc55924bdd8cde0629cf1a23e7c`.
+- Validate QEngine Web — run `49237032781`: PASS.
+- QEngine Web E2E — run `49237032731`: PASS (project IndexedDB, legacy PWA, root app mobile/game/offline, Scene/Map/Level create-save-reload, graph ZIP export/delete/import/restore, editor refresh, Godot headless, three Lighthouse audits).
+- QEngine Agent API Container — run `49237032750`: PASS.
+- Secret Scanning — run `49237032809`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE; no Firestore config/rules/test path changed.
+- Lighthouse: three runs all scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,536.01 ms, CLS 0.004061, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16727173790`.
+- This verifies schema-based JSON authoring and graph archive restore for Scene/Map/Level. Visual scene manipulation, tile painting, level layout tools and game-runtime binding remain unimplemented.
+- Issue #36 remains OPEN for legacy migration, broader media/preview, full mobile asset-workspace and production operations.
