@@ -16,6 +16,16 @@ services:
         value: "1"
       - key: REQUIRE_SHARED_RATE_LIMIT
         value: "true"
+      # Keep provider selection explicit and aligned with .env.example.
+      # auto prefers OpenAI when configured and falls back to Gemini.
+      - key: AI_PROVIDER
+        value: auto
+      - key: OPENAI_MODEL
+        value: gpt-6.2-sol
+      - key: OPENAI_MAX_OUTPUT_TOKENS
+        value: "24000"
+      - key: OPENAI_API_KEY
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: UPSTASH_REDIS_REST_URL
@@ -24,6 +34,8 @@ services:
         sync: false
       - key: REFERENCE_URL_ALLOWED_HOSTS
         sync: false
+      - key: QENGINE_MUNGIL_PLANNING_ENABLED
+        value: "false"
       - key: VITE_FIREBASE_API_KEY
         sync: false
       - key: VITE_FIREBASE_AUTH_DOMAIN
