@@ -1,32 +1,58 @@
 import { GoogleGenAI, Type } from '@google/genai';
 
-export function getAiClient(): GoogleGenAI {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error('GEMINI_API_KEY_MISSING');
-  }
-  return new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY,
+/**
+ * Keep one SDK client per active credential and API surface.
+ * The cache stores only the current key; rotating GEMINI_API_KEY replaces both
+ * clients on the next getter call without requiring a process restart.
+ *
+ * Configuration is deliberately resolved lazily: importing this module must
+ * remain safe when Gemini is not configured (for OpenAI-only deployments).
+ */
+let cachedApiKey: string | undefined;
+let cachedAiClient: GoogleGenAI | undefined;
+let cachedTtsClient: GoogleGenAI | undefined;
+
+function getGeminiApiKey(): string {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) throw new Error('GEMINI_API_KEY_MISSING');
+  return apiKey;
+}
+
+function getClientsForActiveKey(apiKey: string): void {
+  if (cachedApiKey === apiKey && cachedAiClient && cachedTtsClient) return;
+
+  cachedApiKey = apiKey;
+  cachedAiClient = new GoogleGenAI({
+    apiKey,
     httpOptions: {
       headers: {
         'User-Agent': 'aistudio-build',
+        'X-QEngine-Client': 'QEngine-Game-Studio',
+      },
+    },
+  });
+  cachedTtsClient = new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+        'X-QEngine-Client': 'QEngine-TTS',
       },
     },
   });
 }
 
+export function getAiClient(): GoogleGenAI {
+  const apiKey = getGeminiApiKey();
+  getClientsForActiveKey(apiKey);
+  return cachedAiClient!;
+}
+
 export function getTtsClient(): GoogleGenAI {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error('GEMINI_API_KEY_MISSING');
-  }
-  return new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY,
-    apiVersion: 'v1beta',
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
+  const apiKey = getGeminiApiKey();
+  getClientsForActiveKey(apiKey);
+  return cachedTtsClient!;
 }
 
 export const GAME_GENERATION_SCHEMA = {
@@ -38,7 +64,8 @@ export const GAME_GENERATION_SCHEMA = {
     },
     dimension: {
       type: Type.STRING,
-      description: 'Detected game rendering dimension: "3D" or "2D".',
+      enum: ['2D', '3D'],
+      description: 'Canonical renderer dimension. Use exactly 2D or 3D; describe 2.5D/isometric presentation in genre and summary until the backend contract supports a separate dimension value.',
     },
     genre: {
       type: Type.STRING,
@@ -109,7 +136,11 @@ export const BROWSER_GAME_GENERATION_SCHEMA = {
   type: Type.OBJECT,
   properties: {
     title: { type: Type.STRING, description: 'Short catchy title of the browser game.' },
-    dimension: { type: Type.STRING, description: 'Rendering dimension: 2D or 3D.' },
+    dimension: {
+      type: Type.STRING,
+      enum: ['2D', '3D'],
+      description: 'Canonical renderer dimension. Use exactly 2D or 3D; describe 2.5D/isometric presentation in genre and summary.',
+    },
     genre: { type: Type.STRING, description: 'Primary game genre.' },
     summary: { type: Type.STRING, description: 'Concise gameplay objective and controls guide.' },
     controls: { type: Type.ARRAY, items: { type: Type.STRING }, description: 'Desktop and mobile web controls.' },
@@ -165,7 +196,8 @@ export const AI_ASSIST_SCHEMA = {
   properties: {
     recommendedDimension: {
       type: Type.STRING,
-      description: 'Recommended dimension: "2D" or "3D".',
+      enum: ['2D', '3D'],
+      description: 'Recommended canonical renderer dimension: exactly 2D or 3D.',
     },
     prototypeHook: {
       type: Type.STRING,
