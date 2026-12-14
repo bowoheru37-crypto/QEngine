@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -5,63 +6,131 @@ import {
   MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES,
 } from './projectAssetImport.ts';
 
-function pngHeader(width = 1, height = 1): Uint8Array {
-  const bytes = new Uint8Array(24);
-  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
-  bytes.set([0x49, 0x48, 0x44, 0x52], 12);
-  const view = new DataView(bytes.buffer);
+const PNG_1X1_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+function pngFixture(width = 1, height = 1): Uint8Array {
+  const bytes = Uint8Array.from(Buffer.from(PNG_1X1_BASE64, 'base64'));
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   view.setUint32(16, width, false);
   view.setUint32(20, height, false);
   return bytes;
 }
 
+function ascii(target: Uint8Array, offset: number, value: string): void {
+  target.set(new TextEncoder().encode(value), offset);
+}
+
+function webpLosslessFixture(width = 1, height = 1): Uint8Array {
+  const bytes = new Uint8Array(27);
+  ascii(bytes, 0, 'RIFF');
+  new DataView(bytes.buffer).setUint32(4, bytes.byteLength - 8, true);
+  ascii(bytes, 8, 'WEBP');
+  ascii(bytes, 12, 'VP8L');
+  new DataView(bytes.buffer).setUint32(16, 6, true);
+  bytes[20] = 0x2f;
+  const dimensions = ((width - 1) & 0x3fff) | (((height - 1) & 0x3fff) << 14);
+  new DataView(bytes.buffer).setUint32(21, dimensions, true);
+  bytes[25] = 0x00;
+  bytes[26] = 0x00;
+  return bytes;
+}
+
+function mp3FrameFixture(): Uint8Array {
+  const bytes = new Uint8Array(417);
+  bytes.set([0xff, 0xfb, 0x90, 0x64]);
+  return bytes;
+}
+
+function oggOpusFixture(): Uint8Array {
+  const packet = new Uint8Array(19);
+  ascii(packet, 0, 'OpusHead');
+  packet[8] = 1;
+  packet[9] = 2;
+  const bytes = new Uint8Array(27 + 1 + packet.byteLength);
+  ascii(bytes, 0, 'OggS');
+  bytes[4] = 0;
+  bytes[5] = 2;
+  bytes[26] = 1;
+  bytes[27] = packet.byteLength;
+  bytes.set(packet, 28);
+  return bytes;
+}
+
+function wavPcmFixture(dataBytes = 8_820): Uint8Array {
+  const paddedDataBytes = dataBytes + (dataBytes & 1);
+  const bytes = new Uint8Array(12 + 24 + 8 + paddedDataBytes);
+  ascii(bytes, 0, 'RIFF');
+  new DataView(bytes.buffer).setUint32(4, bytes.byteLength - 8, true);
+  ascii(bytes, 8, 'WAVE');
+  ascii(bytes, 12, 'fmt ');
+  new DataView(bytes.buffer).setUint32(16, 16, true);
+  const view = new DataView(bytes.buffer);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 44_100, true);
+  view.setUint32(28, 88_200, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  ascii(bytes, 36, 'data');
+  view.setUint32(40, dataBytes, true);
+  return bytes;
+}
+
 describe('project library file intake', () => {
-  it('accepts a PNG by allowlisted extension and matching binary signature', () => {
-    const result = inspectProjectAssetFile('sprite.png', pngHeader(32, 16));
+  it('accepts a structurally complete PNG and returns bounded dimensions', () => {
+    const result = inspectProjectAssetFile('sprite.png', pngFixture(32, 16));
     assert.deepEqual(result, {
       name: 'sprite.png', format: 'png', mimeType: 'image/png', kind: 'image', width: 32, height: 16,
     });
   });
 
-  it('sanitizes the displayed file name without trusting browser MIME metadata', () => {
-    const result = inspectProjectAssetFile('../My sprite.png', pngHeader());
+  it('accepts a structurally complete WebP lossless image', () => {
+    const result = inspectProjectAssetFile('sprite.webp', webpLosslessFixture(24, 12));
+    assert.deepEqual(result, {
+      name: 'sprite.webp', format: 'webp', mimeType: 'image/webp', kind: 'image', width: 24, height: 12,
+    });
+  });
+
+  it('accepts structurally valid MP3, OGG/Opus and PCM WAV headers', () => {
+    assert.equal(inspectProjectAssetFile('music.mp3', mp3FrameFixture()).mimeType, 'audio/mpeg');
+    assert.equal(inspectProjectAssetFile('music.ogg', oggOpusFixture()).mimeType, 'audio/ogg');
+    const wav = inspectProjectAssetFile('music.wav', wavPcmFixture());
+    assert.equal(wav.mimeType, 'audio/wav');
+    assert.equal(wav.durationMs, 100);
+  });
+
+  it('sanitizes displayed names without trusting browser MIME metadata', () => {
+    const result = inspectProjectAssetFile('../My sprite.png', pngFixture());
     assert.equal(result.name, 'My_sprite.png');
     assert.equal(result.mimeType, 'image/png');
   });
 
-  it('accepts supported audio signatures and maps MIME from the allowlist', () => {
-    assert.equal(inspectProjectAssetFile('music.mp3', new Uint8Array([0x49, 0x44, 0x33])).mimeType, 'audio/mpeg');
-    assert.equal(inspectProjectAssetFile('music.ogg', new Uint8Array([0x4f, 0x67, 0x67, 0x53])).mimeType, 'audio/ogg');
-    assert.equal(inspectProjectAssetFile('music.wav', new Uint8Array([
-      0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45,
-    ])).mimeType, 'audio/wav');
+  it('rejects short, truncated or structurally incomplete media', () => {
+    assert.throws(() => inspectProjectAssetFile('truncated.png', pngFixture().subarray(0, 32)), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('truncated.webp', webpLosslessFixture().subarray(0, 20)), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('id3-only.mp3', new TextEncoder().encode('ID3')), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('short.mp3', new Uint8Array([0xff, 0xfb, 0x90, 0x64])), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('short.ogg', new TextEncoder().encode('OggS')), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('short.wav', new TextEncoder().encode('RIFF0000WAVE')), /ASSET_MEDIA_STRUCTURE_INVALID/);
   });
 
-  it('rejects a misleading extension whose bytes belong to another format', () => {
-    assert.throws(
-      () => inspectProjectAssetFile('sprite.png', new Uint8Array([0x4f, 0x67, 0x67, 0x53])),
-      /ASSET_SIGNATURE_MISMATCH/,
-    );
-  });
-
-  it('rejects unsupported active or complex formats until their security path is accepted', () => {
+  it('rejects mismatched signatures and unsupported active/complex formats', () => {
+    assert.throws(() => inspectProjectAssetFile('sprite.png', oggOpusFixture()), /ASSET_SIGNATURE_MISMATCH/);
     assert.throws(() => inspectProjectAssetFile('vector.svg', new TextEncoder().encode('<svg></svg>')), /ASSET_FORMAT_UNSUPPORTED/);
     assert.throws(() => inspectProjectAssetFile('model.glb', new Uint8Array([0x67, 0x6c, 0x54, 0x46])), /ASSET_FORMAT_UNSUPPORTED/);
     assert.throws(() => inspectProjectAssetFile('archive.zip', new Uint8Array([0x50, 0x4b, 0x03, 0x04])), /ASSET_FORMAT_UNSUPPORTED/);
   });
 
-  it('rejects empty files, dot-only names and oversized image dimensions', () => {
-    assert.throws(() => inspectProjectAssetFile('empty.png', new Uint8Array()), /ASSET_FILE_LIMIT/);
-    assert.throws(() => inspectProjectAssetFile('.png', pngHeader()), /ASSET_NAME_INVALID/);
-    assert.throws(() => inspectProjectAssetFile('huge.png', pngHeader(16_385, 1)), /ASSET_IMAGE_DIMENSIONS_INVALID/);
-    assert.throws(() => inspectProjectAssetFile('too-many-pixels.png', pngHeader(12_000, 12_000)), /ASSET_IMAGE_DIMENSIONS_INVALID/);
+  it('rejects invalid dimensions, including high pixel counts', () => {
+    assert.throws(() => inspectProjectAssetFile('huge.png', pngFixture(16_385, 1)), /ASSET_IMAGE_DIMENSIONS_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('too-many-pixels.png', pngFixture(12_000, 12_000)), /ASSET_IMAGE_DIMENSIONS_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('huge.webp', webpLosslessFixture(16_385, 1)), /ASSET_IMAGE_DIMENSIONS_INVALID/);
   });
 
-  it('uses a bounded 10 MB UI import ceiling independent from Generator attachment limits', () => {
+  it('rejects empty files, invalid names and oversized inputs', () => {
+    assert.throws(() => inspectProjectAssetFile('empty.png', new Uint8Array()), /ASSET_FILE_LIMIT/);
+    assert.throws(() => inspectProjectAssetFile('.png', pngFixture()), /ASSET_NAME_INVALID/);
     assert.equal(MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES, 10 * 1024 * 1024);
-    assert.throws(
-      () => inspectProjectAssetFile('large.png', new Uint8Array(MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES + 1)),
-      /ASSET_FILE_LIMIT/,
-    );
+    assert.throws(() => inspectProjectAssetFile('large.png', new Uint8Array(MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES + 1)), /ASSET_FILE_LIMIT/);
   });
 });
