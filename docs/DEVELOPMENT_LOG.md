@@ -1028,3 +1028,17 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - The editor is intentionally data/schema-driven. It does not claim visual scene hierarchy manipulation, tile painting, physics, runtime binding or live game simulation.
 - The code SHA's production build and TypeScript check passed; secret scanning passed. The E2E attempt was cancelled during rapid commits, and remaining workflow jobs had not completed at the time of the implementation checkpoint. No acceptance claim is made until all required checks pass on the final docs-synchronized PR head.
 - Issue #36 remains OPEN. Next work after exact-head CI: fix any test failures, then continue visual authoring/runtime binding, legacy migration, broader preview/media support, mobile/low-resource validation and production operations evidence.
+
+
+### PR #51 editor refresh and scene/map/level authoring E2E — exact-head acceptance
+
+- Exact tested code SHA: `1ced668352f88ee0234a172d2ea1e6cd8b2c9b7e`.
+- Added `ProjectWorldDocumentsEditor` revision synchronization: when Project Asset Library saves, imports, deletes or restores a graph revision, the editor reloads the current document set. When the editor itself persists, it reports the new revision back to the parent workspace.
+- Browser E2E creates Scene, Map and Level documents, validates/saves them, reloads them, exports graph ZIP, deletes/restores asset data, imports the ZIP, and verifies all three editor documents are restored at the imported revision.
+- Validate QEngine Web — run `49236553081`: PASS.
+- QEngine Web E2E — run `49236553109`: PASS (IndexedDB, PWA, root app desktop/mobile/game/offline, graph ZIP + editor restore, Godot headless and three Lighthouse audits).
+- QEngine Agent API Container — run `49236553144`: PASS.
+- Secret Scanning — run `49236553091`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE; no Firestore path changes.
+- Lighthouse: all three runs scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,517.69 ms, CLS 0.004061, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16728081008`.
+- The tested editor is schema-based JSON authoring, not visual scene manipulation, tile painting or runtime binding. Those remain open.
