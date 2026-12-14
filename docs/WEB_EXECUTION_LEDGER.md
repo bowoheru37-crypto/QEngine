@@ -973,3 +973,15 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Dependency/infrastructure prerequisites are not yet satisfied by the inspected branch: `firebase-admin` is absent from `package.json` and the lockfile; production Admin credentials, Firestore vault access, and `QENGINE_CREDENTIAL_ENCRYPTION_KEY` have not been provisioned or verified. Never simulate a secure vault with plaintext Firestore, localStorage, sessionStorage, or a process-global user key.
 - Gemini quota isolation is by Google Cloud project, not by API key. Each user must create/use their own project for independent project-level quotas; limits remain model/account/region/policy dependent. Explain free-tier data-use and human-review caveats before key connection.
 - No runtime code, game-generation quality behavior, roadmap completion state, or previously accepted work is changed by this documentation decision. The BYOK unit is BLOCKED until infrastructure and tests are ready; all earlier accepted work remains governed by its existing exact-SHA evidence.
+
+
+### ChatGPT MCP Worker adapter — 2026-12-15
+
+- Preserved the existing `services/qengine-mcp` service and added `src/worker.mjs` as a fetch-only Cloudflare Workers adapter. The adapter delegates to `createQEngineMcpHandler`; no duplicate MCP server or game-generation pipeline was created.
+- Added Worker security and protocol tests for exact host/origin checks, bearer validation, safe configuration failure, 4 MiB declared body limit, handler cleanup on stream completion/cancellation, and official MCP client tool discovery plus health call.
+- TDD evidence: the initial contract test failed as expected because the Worker entrypoint did not exist; after implementation, the MCP CI passed. Follow-up lifecycle tests and the bundling step also passed on the exact checkpoint below.
+- Added a pinned esbuild bundle command and CI artifact upload. The verified artifact is `qengine-mcp-worker-ce6b07101e215740f8ec4c16a51722933de301d6`, 170,620 bytes as an archive, retained for seven days.
+- Exact checkpoint: `2400cc7f9eea0199adeca195c69e754b9ce314ae`; MCP workflow run `49416371983` completed successfully. This checkpoint is source/CI verification only; no live Cloudflare Worker deployment or real ChatGPT connection is claimed.
+- Cloudflare account connection was verified, but no QEngine Worker was deployed and no verified Agent API HTTPS origin or production secrets were available. The adapter still uses the machine bearer boundary; user OAuth/Firebase identity and Gemini BYOK remain separate blockers.
+- ChatGPT's current custom MCP guidance restricts custom MCP connection creation and full write actions by plan. Free-plan availability requires an approved public plugin route; no approval or connection is claimed.
+- No changes to the existing game pipeline, prompt quality stages, Mungil/WASM, QEngine binary format, asset workflow, or previously accepted milestones. Work remains on `integration/asset-workspace-mainline` under Draft PR #74; do not merge until all acceptance gates pass.
