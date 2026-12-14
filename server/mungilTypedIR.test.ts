@@ -56,3 +56,14 @@ test("rejects invalid identifiers and sanitizes invalid resource limits", () => 
   const valid: TypedExpr = { kind: "number", value: 1, type: "f64" };
   assert.equal(checkTypedIR(valid, { maxNodes: -1, maxDepth: Number.NaN }).ok, true);
 });
+
+test("rejects mismatched literal annotations and unknown runtime operators", () => {
+  const badNumber = { kind: "number", value: 1, type: "bool" } as unknown as TypedExpr;
+  const badBoolean = { kind: "boolean", value: true, type: "f64" } as unknown as TypedExpr;
+  const badOperator = { kind: "binary", op: "pow", type: "f64",
+    left: { kind: "number", value: 2, type: "f64" },
+    right: { kind: "number", value: 3, type: "f64" } } as unknown as TypedExpr;
+  assert.ok(checkTypedIR(badNumber).diagnostics.some(item => item.code === "IR_ANNOTATION"));
+  assert.ok(checkTypedIR(badBoolean).diagnostics.some(item => item.code === "IR_ANNOTATION"));
+  assert.ok(checkTypedIR(badOperator).diagnostics.some(item => item.code === "IR_UNKNOWN_OPERATOR"));
+});
