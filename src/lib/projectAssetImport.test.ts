@@ -123,7 +123,7 @@ describe('project library file intake', () => {
   it('rejects invalid dimensions, including high pixel counts', () => {
     assert.throws(() => inspectProjectAssetFile('huge.png', pngFixture(16_385, 1)), /ASSET_IMAGE_DIMENSIONS_INVALID/);
     assert.throws(() => inspectProjectAssetFile('too-many-pixels.png', pngFixture(12_000, 12_000)), /ASSET_IMAGE_DIMENSIONS_INVALID/);
-    assert.throws(() => inspectProjectAssetFile('huge.webp', webpLosslessFixture(16_385, 1)), /ASSET_IMAGE_DIMENSIONS_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('too-many-pixels.webp', webpLosslessFixture(16_384, 16_384)), /ASSET_IMAGE_DIMENSIONS_INVALID/);
   });
 
   it('rejects empty files, invalid names and oversized inputs', () => {
