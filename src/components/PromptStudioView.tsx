@@ -135,7 +135,7 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
       project: selectedPreset.label,
       goal: selectedPreset.description,
       appType: 'Game Browser',
-      stack: selectedPreset.renderer === 'WebGL' ? 'HTML5 Canvas 2D / Vanilla WebGL 3D (JavaScript)' : 'HTML5 Canvas 2D / Vanilla WebGL 3D (JavaScript)',
+      stack: 'HTML5 Canvas 2D / Vanilla WebGL 3D (JavaScript)',
       tier: targetTier,
       features: [...selectedPreset.coreLoop, ...selectedPreset.mechanics, ...selectedPreset.systems].join('\n'),
       design: `${selectedPreset.artStyle}; kamera: ${selectedPreset.camera}. Prioritaskan HUD ringkas, keterbacaan dan reduced motion.`,
@@ -380,6 +380,9 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
             type="button"
             onClick={() => {
               setForm(DEFAULT_FORM);
+              setSelectedPresetId('');
+              setPresetSearch('');
+              setPresetGenre('Semua genre');
               showToast('Form dikembalikan ke pengaturan awal.');
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
