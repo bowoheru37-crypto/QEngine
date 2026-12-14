@@ -43,6 +43,7 @@ const ArcadeView = React.lazy(() => import('./components/ArcadeView').then((modu
 const GodotExplorerView = React.lazy(() => import('./components/GodotExplorerView').then((module) => ({ default: module.GodotExplorerView })));
 const WebIdeView = React.lazy(() => import('./components/WebIdeView').then((module) => ({ default: module.WebIdeView })));
 const AssetStudioView = React.lazy(() => import('./components/AssetStudioView').then((module) => ({ default: module.AssetStudioView })));
+const ProjectAssetLibrary = React.lazy(() => import('./components/ProjectAssetLibrary').then((module) => ({ default: module.ProjectAssetLibrary })));
 const WorkflowEditorView = React.lazy(() => import('./components/WorkflowEditorView').then((module) => ({ default: module.WorkflowEditorView })));
 const QualityCenterView = React.lazy(() => import('./components/QualityCenterView').then((module) => ({ default: module.QualityCenterView })));
 const EngineArchitectureView = React.lazy(() => import('./components/EngineArchitectureView').then((module) => ({ default: module.EngineArchitectureView })));
@@ -1067,6 +1068,8 @@ export_filter="all_resources"
               />
             )}
             {activeTab === 'assets' && (
+              <>
+              <ProjectAssetLibrary gameId={activeGame.id} />
               <AssetStudioView
                 activeGame={activeGame}
                 onLoadStarter={() => loadStarterIntoState(false)}
@@ -1078,6 +1081,7 @@ export_filter="all_resources"
                 onUpdateAsset={handleUpdateAttachedAsset}
                 onUseAssetsInGenerator={() => setActiveTab('generator')}
               />
+              </>
             )}
             {activeTab === 'workflow' && (
               <WorkflowEditorView
