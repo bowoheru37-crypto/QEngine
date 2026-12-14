@@ -21,11 +21,12 @@ export const GodotExplorerView: React.FC<GodotExplorerViewProps> = ({
     setSelectedFile(filePath);
     setLoadingSource(true);
     try {
-      const res = await fetch(`/api/godot/source?file=${encodeURIComponent(filePath)}`);
-      const data = (await res.json()) as { content?: string; error?: string };
-      setSourceContent(data.content || data.error || 'Tidak ada konten.');
+      const rawUrl = `https://raw.githubusercontent.com/bowoheru37-crypto/QEngine/main/${filePath.split('/').map(encodeURIComponent).join('/')}`;
+      const res = await fetch(rawUrl, { headers: { Accept: 'text/plain' } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setSourceContent((await res.text()).slice(0, 12000));
     } catch {
-      setSourceContent('Gagal memuat isi file dari engine/godot/.');
+      setSourceContent('Sumber tidak dapat dimuat. Periksa koneksi atau buka file sumber langsung di GitHub.');
     } finally {
       setLoadingSource(false);
     }
