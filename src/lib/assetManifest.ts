@@ -1,9 +1,10 @@
-import type {
-  QEngineAssetFormat,
-  QEngineAssetKind,
-  QEngineAssetManifestV1,
-  QEngineAssetRecord,
-  QEngineAssetReference,
+import {
+  ASSET_FORMAT_TO_MIME,
+  isValidAssetKindFormatCombination,
+  type QEngineAssetKind,
+  type QEngineAssetManifestV1,
+  type QEngineAssetRecord,
+  type QEngineAssetReference,
 } from '../types/assets';
 
 export const QENGINE_ASSET_SCHEMA = 'qengine.assets/v1' as const;
@@ -18,22 +19,6 @@ const ASSET_ID = /^asset_[a-z0-9-]{8,80}$/i;
 const SHA256 = /^[a-f0-9]{64}$/;
 const OWNER_ID = /^[a-zA-Z0-9_-]{1,128}$/;
 const ROLE = /^[a-zA-Z0-9_.:-]{1,120}$/;
-
-const MIME_BY_FORMAT: Record<QEngineAssetFormat, string> = {
-  png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml',
-  mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg',
-  mp4: 'video/mp4', webm: 'video/webm',
-  glb: 'model/gltf-binary', gltf: 'model/gltf+json', fbx: 'application/octet-stream',
-  json: 'application/json',
-};
-
-const KIND_BY_FORMAT: Record<QEngineAssetFormat, QEngineAssetKind[]> = {
-  png: ['image'], jpeg: ['image'], webp: ['image'], gif: ['image'], svg: ['image'],
-  mp3: ['audio'], wav: ['audio'], ogg: ['audio'],
-  mp4: ['video'], webm: ['video'],
-  glb: ['model-3d'], gltf: ['model-3d'], fbx: ['model-3d'],
-  json: ['scene', 'map', 'level', 'project'],
-};
 
 const PREVIEW_BY_KIND: Record<QEngineAssetKind, QEngineAssetRecord['preview']['mode']> = {
   image: 'image', audio: 'audio', video: 'video', 'model-3d': '3d',
@@ -79,18 +64,19 @@ function validateAsset(value: unknown): QEngineAssetRecord {
   const name = value.name;
   const path = value.path;
   const kind = value.kind as QEngineAssetKind;
-  const format = value.format as QEngineAssetFormat;
+  const format = value.format;
 
   if (typeof id !== 'string' || !ASSET_ID.test(id)) fail('ASSET_ID_INVALID');
   if (typeof name !== 'string' || !name.trim() || name.length > 120 || /[\/\\\u0000-\u001f\u007f]/.test(name)) {
     fail('ASSET_NAME_INVALID');
   }
-  if (typeof format !== 'string' || !Object.hasOwn(MIME_BY_FORMAT, format)) fail('ASSET_FORMAT_INVALID');
-  if (typeof kind !== 'string' || !Object.hasOwn(PREVIEW_BY_KIND, kind) || !KIND_BY_FORMAT[format].includes(kind)) {
+  if (typeof format !== 'string' || !Object.hasOwn(ASSET_FORMAT_TO_MIME, format)) fail('ASSET_FORMAT_INVALID');
+  if (typeof kind !== 'string' || !Object.hasOwn(PREVIEW_BY_KIND, kind)
+    || !isValidAssetKindFormatCombination(kind, format)) {
     fail('ASSET_KIND_FORMAT_MISMATCH');
   }
   if (typeof path !== 'string' || path !== 'assets/' + kind + '/' + id + '.' + format) fail('ASSET_PATH_INVALID');
-  if (value.mimeType !== MIME_BY_FORMAT[format]) fail('ASSET_MIME_MISMATCH');
+  if (value.mimeType !== ASSET_FORMAT_TO_MIME[format as keyof typeof ASSET_FORMAT_TO_MIME]) fail('ASSET_MIME_MISMATCH');
   if (!Number.isSafeInteger(value.sizeBytes) || Number(value.sizeBytes) <= 0 || Number(value.sizeBytes) > MAX_ASSET_FILE_BYTES) {
     fail('ASSET_SIZE_INVALID');
   }
