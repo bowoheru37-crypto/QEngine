@@ -21,19 +21,80 @@ function jsonResponse(status, payload, extraHeaders = {}) {
   });
 }
 
+async function closeHandler(handler) {
+  try {
+    await handler?.close?.();
+  } catch {
+    // Cleanup must not replace the protocol response or expose runtime details.
+  }
+}
+
+/**
+ * Keep the MCP handler alive for the full lifetime of a streaming response,
+ * then close it on completion, error, or client cancellation.
+ */
+function closeAfterResponseBody(response, handler) {
+  if (!response.body) {
+    return closeHandler(handler).then(() => response);
+  }
+
+  const reader = response.body.getReader();
+  let closed = false;
+  const closeOnce = async () => {
+    if (closed) return;
+    closed = true;
+    await closeHandler(handler);
+  };
+
+  const body = new ReadableStream({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          reader.releaseLock();
+          controller.close();
+          await closeOnce();
+          return;
+        }
+        controller.enqueue(value);
+      } catch (error) {
+        try { reader.releaseLock(); } catch {}
+        controller.error(error);
+        await closeOnce();
+      }
+    },
+    async cancel(reason) {
+      try {
+        await reader.cancel(reason);
+      } finally {
+        try { reader.releaseLock(); } catch {}
+        await closeOnce();
+      }
+    },
+  });
+
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 /**
  * Creates a Cloudflare Workers-compatible fetch handler around the canonical
  * MCP handler. MCP schemas, upstream calls, retries, and generation behavior
  * remain owned by mcp.mjs; this adapter only validates the edge request and
  * supplies the verified machine-auth context.
  *
- * The handler is cached per Worker env object so the server-only upstream token
- * is not repeatedly re-parsed and the stateless MCP handler can be reused by
- * the isolate. Cloudflare secret rotation creates a new deployment/isolate.
+ * A fresh stateless handler is created per HTTP request and closed when its
+ * response stream completes or is cancelled. This avoids sharing protocol
+ * server state between requests and prevents leaked sessions in long-lived
+ * Worker isolates.
  */
-export function createQEngineWorker(fetchImpl = globalThis.fetch) {
-  const handlers = new WeakMap();
-
+export function createQEngineWorker(
+  fetchImpl = globalThis.fetch,
+  createHandler = createQEngineMcpHandler,
+) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
@@ -85,28 +146,22 @@ export function createQEngineWorker(fetchImpl = globalThis.fetch) {
         }
       }
 
-      let handler = handlers.get(env);
-      if (!handler) {
-        try {
-          handler = createQEngineMcpHandler(config, fetchImpl);
-          handlers.set(env, handler);
-        } catch {
-          return jsonResponse(503, { error: 'MCP service is not configured.' });
-        }
-      }
-
-      const headers = new Headers(request.headers);
-      for (const header of ['authorization', 'host', 'connection', 'content-length', 'transfer-encoding']) {
-        headers.delete(header);
-      }
-
+      let handler;
       try {
+        handler = createHandler(config, fetchImpl);
+        const headers = new Headers(request.headers);
+        for (const header of ['authorization', 'host', 'connection', 'content-length', 'transfer-encoding']) {
+          headers.delete(header);
+        }
+
         const forwardedRequest = new Request(request, { headers });
-        return await handler.fetch(forwardedRequest, {
+        const response = await handler.fetch(forwardedRequest, {
           // The actual bearer was verified above. Do not forward it into the SDK.
           authInfo: { token: 'verified-bearer', clientId: 'qengine-chatgpt', scopes: [] },
         });
+        return closeAfterResponseBody(response, handler);
       } catch {
+        await closeHandler(handler);
         return jsonResponse(400, { error: 'Invalid MCP request.' });
       }
     },
