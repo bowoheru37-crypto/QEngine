@@ -9,7 +9,7 @@
     "build": "vite build && tsc --noEmit",
     "lint": "tsc --noEmit && eslint firestore.rules && node --check apps/qengine-prompt-studio/app.js && node --check apps/qengine-prompt-studio/sw.js",
     "test:asset-pipeline": "node --import tsx --test src/lib/assetPipeline.test.ts src/lib/worldDocuments.test.ts",
-    "test:planning-adapter": "node --import tsx --test server/conceptIntelligence.test.ts server/mungilPlanningAdapter.test.ts server/requestLifecycle.test.ts server/aiProvider.test.ts server/agentAuth.test.ts server/gameArtifact.test.ts server/agentApi.integration.test.ts server/mungilToolchain.test.ts server/mungilTypedIR.test.ts server/mungilTypedParser.test.ts server/universalGameDNA.test.ts",
+    "test:planning-adapter": "node --import tsx --test server/conceptIntelligence.test.ts server/mungilPlanningAdapter.test.ts server/requestLifecycle.test.ts server/aiProvider.test.ts server/agentAuth.test.ts server/gameArtifact.test.ts server/agentApi.integration.test.ts server/mungilToolchain.test.ts server/mungilTypedIR.test.ts server/mungilTypedParser.test.ts server/mungilTypedRuntime.test.ts server/universalGameDNA.test.ts",
     "test:world-documents": "node --import tsx --test src/lib/worldDocuments.test.ts"
   },
   "dependencies": {
