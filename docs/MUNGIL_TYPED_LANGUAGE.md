@@ -63,3 +63,8 @@ They are included in `bun run test:planning-adapter`, which is part of the QEngi
 This slice does not yet provide functions, function calls, return statements in typed source, modules/imports, strings, collections, structs, user-defined types, pattern matching, control-flow statements, loops, mutation, closures, generics, macros, debugger/source maps, a stable standard library, typed-to-MGB1 code generation, a new compact bytecode format, or a sandboxed WASM runtime. The typed interpreter is a separate experimental execution path; it does not imply that typed programs can be exported as MGB1 or WASM.
 
 The existing MGB1 v0.1 toolchain remains the stable, bounded numeric compiler/VM and its bytecode format remains unchanged.
+
+
+## Untrusted IR boundary hardening
+
+The `checkTypedIR` function now performs a bounded object-graph preflight before semantic traversal. It rejects malformed node shapes, unsupported node kinds, cyclic/shared object references, non-plain objects, accessor-backed fields and over-budget depth/node graphs with structured diagnostics. Accessor properties are inspected through property descriptors and are never invoked. This protects callers that construct or deserialize IR directly instead of using the source parser. Literal annotation mismatches and unknown operators still reach semantic validation and retain their specific diagnostics.
