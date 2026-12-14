@@ -692,11 +692,11 @@ test("Project Asset Library migrates uniquely matched legacy game asset names in
   await mockExternalServices(page);
   await page.route("**/api/games/generate-stream", route => {
     const body = [
-      'event: progress\\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
-      'event: complete\\ndata: ' + JSON.stringify({
+      'event: progress\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\ndata: ' + JSON.stringify({
         game: { ...fixture, id: "legacy_game_fixture", assetManifest: ["legacy-mobile.png"] }
       })
-    ].join("\\n\\n") + "\\n\\n";
+    ].join("\n\n") + "\n\n";
     return route.fulfill({
       status: 200,
       contentType: "text/event-stream",
