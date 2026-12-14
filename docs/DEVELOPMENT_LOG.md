@@ -814,3 +814,16 @@ Apply these standards pragmatically:
 - Added `docs/superpowers/specs/2026-12-14-mungil-functions-design.md` (commit `2d44f6251a4cb425cab3efcf91e58fcd7f1246f4`) defining the first bounded typed-functions slice: explicit signatures, positional calls, implicit block return, earlier-declaration calls and direct recursion only; no closures, captures, forward/mutual recursion, host capabilities or bytecode opcodes.
 - Design establishes independent function/parameter/call-depth budgets and acceptance tests for arity, type safety, recursion limits, evaluation order and hostile IR graphs.
 - This is a design checkpoint, not implementation completion. Next: implement the function/call IR and structural checker first, then parser and runtime in separately testable increments. Preserve MGB1 v0.1 and rerun exact-head CI after source changes.
+
+
+### 2026-12-15 — Establish persistent Mungil Language development handoff
+
+- Scope: preserve a durable, detailed restart point so future sessions continue from verified repository state rather than repeating completed audits or implementation.
+- Files added: `docs/MUNGIL_LANGUAGE_HANDOFF.md`.
+- Files updated: `docs/DEVELOPMENT_LOG.md` (this entry).
+- Handoff includes: repository/branch/PR/issue pointers; architecture and MGB1 compatibility decisions; implemented capability inventory; implementation commit ledger; exact-head CI run IDs and qualification; source map; current typed-functions milestone status; detailed remaining implementation sequence; acceptance criteria; mandatory session-start and session-end procedures.
+- Starting PR head: `7913ea3377e24fbec5820de9ccb3b2cc3a48965b`.
+- Code-validated head remains: `5a55f1b39ee7e028aa888b2c849fc064a16556cf`. The later changes were documentation-only; no new code validation is claimed.
+- PR #38 remains open and draft; Issue #30 remains open. No merge or issue closure performed.
+- Tests: documentation-only update; no application code changed and no application test result is claimed.
+- Next action: implement the named typed-functions milestone from the approved design, starting with IR shape/semantic checking, while preserving the stable MGB1 v0.1 contract. Read `docs/MUNGIL_LANGUAGE_HANDOFF.md` before starting.
