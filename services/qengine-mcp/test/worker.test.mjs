@@ -19,6 +19,17 @@ function mcpRequest(path = '/mcp', init = {}) {
   });
 }
 
+function authorizedPost() {
+  return mcpRequest('/mcp', {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${env.QENGINE_MCP_API_KEY}`,
+      'content-type': 'application/json',
+    },
+    body: '{}',
+  });
+}
+
 test('QEngine MCP exports a Worker-compatible fetch handler factory', () => {
   assert.equal(typeof createQEngineWorker, 'function');
 });
@@ -80,14 +91,46 @@ test('Worker enforces the MCP request body limit before protocol parsing', async
 
 test('Worker returns a safe configuration error when required bindings are missing', async () => {
   const worker = createQEngineWorker();
-  const request = mcpRequest('/mcp', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.QENGINE_MCP_API_KEY}` },
-    body: '{}',
-  });
-  const response = await worker.fetch(request, {});
+  const response = await worker.fetch(authorizedPost(), {});
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), { error: 'MCP service is not configured.' });
+});
+
+test('Worker closes the MCP handler after the response stream completes', async () => {
+  let closed = false;
+  const worker = createQEngineWorker(
+    async () => new Response('{}'),
+    () => ({
+      fetch: async () => new Response('streamed-response', {
+        headers: { 'content-type': 'text/plain' },
+      }),
+      close: async () => { closed = true; },
+    }),
+  );
+
+  const response = await worker.fetch(authorizedPost(), env);
+  assert.equal(closed, false, 'handler must remain open while the response is unread');
+  assert.equal(await response.text(), 'streamed-response');
+  assert.equal(closed, true, 'handler must close after the response stream completes');
+});
+
+test('Worker closes the MCP handler when the client cancels the response stream', async () => {
+  let closed = false;
+  const worker = createQEngineWorker(
+    async () => new Response('{}'),
+    () => ({
+      fetch: async () => new Response(new ReadableStream({
+        pull(controller) {
+          controller.enqueue(new TextEncoder().encode('first chunk'));
+        },
+      })),
+      close: async () => { closed = true; },
+    }),
+  );
+
+  const response = await worker.fetch(authorizedPost(), env);
+  await response.body.cancel('client disconnected');
+  assert.equal(closed, true);
 });
 
 test('official MCP client can discover and call tools through the Worker adapter', async () => {
