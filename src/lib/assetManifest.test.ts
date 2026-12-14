@@ -9,6 +9,7 @@ import {
 } from './assetManifest.ts';
 import {
   collectWorldAssetReferences,
+  hasMigratedLegacyGameAssetReferences,
   migrateLegacyGameAssetReferences,
   reconcileProjectWorldReferences,
   resolveLegacyGameAssetReference,
@@ -145,6 +146,18 @@ describe('QEngine versioned asset manifest', () => {
 
 
 describe('project world and legacy asset reference reconciliation', () => {
+  it('recognizes a persisted legacy game reference without mistaking document references for migration', () => {
+    assert.equal(hasMigratedLegacyGameAssetReferences(manifest()), false);
+    assert.equal(hasMigratedLegacyGameAssetReferences(manifest({
+      references: [{
+        assetId: asset().id,
+        ownerType: 'game',
+        ownerId: 'game_main',
+        role: 'legacy-manifest',
+      }],
+    })), true);
+  });
+
   const secondAsset = asset({
     id: 'asset_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
     name: 'music.ogg',
