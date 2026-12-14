@@ -137,11 +137,11 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
       appType: 'Game Browser',
       stack: selectedPreset.renderer === 'WebGL' ? 'HTML5 Canvas 2D / Vanilla WebGL 3D (JavaScript)' : 'HTML5 Canvas 2D / Vanilla WebGL 3D (JavaScript)',
       tier: targetTier,
-      features: [...selectedPreset.coreLoop, ...selectedPreset.mechanics, ...selectedPreset.systems].join('\\n'),
+      features: [...selectedPreset.coreLoop, ...selectedPreset.mechanics, ...selectedPreset.systems].join('\n'),
       design: `${selectedPreset.artStyle}; kamera: ${selectedPreset.camera}. Prioritaskan HUD ringkas, keterbacaan dan reduced motion.`,
       devices: ['Android smartphone', 'Progressive Web App', 'Desktop browser (Windows/macOS/Linux)'],
     }));
-    showToast(`Preset ${selectedPreset.label} diterapkan ke brief.`);
+    setToast(`Preset ${selectedPreset.label} diterapkan ke brief.`);
   };
   const [useSearchGrounding, setUseSearchGrounding] = useState(false);
   const [assistLoading, setAssistLoading] = useState(false);
@@ -253,7 +253,21 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
           .join('\n')
       : '- Belum ada file aset dilampirkan; gunakan rendering prosedural Canvas/WebGL dan Web Audio synth.';
 
-    return `# ${form.project || 'QEngine Browser Game'} — Browser Game Engineering Brief\n\n## 0.1 Selected Game Design Preset\n${selectedPreset ? `${selectedPreset.prompt}\\n\\n- ID: ${selectedPreset.id}\\n- Genre: ${selectedPreset.genre} / ${selectedPreset.subgenre}\\n- Dimensi: ${selectedPreset.dimension}; art: ${selectedPreset.artStyle}; renderer preference: ${selectedPreset.renderer}\\n- Camera: ${selectedPreset.camera}\\n- Player modes: ${selectedPreset.playerModes.join(', ')}\\n- Controls: ${selectedPreset.controls.join('; ')}\\n- Performance: ${selectedPreset.performanceNotes.join('; ')}\\n- Quality gates: ${selectedPreset.qualityGates.join('; ')}` : 'Tidak ada preset katalog yang dipilih; ikuti brief manual di bawah.'}\n
+    return `# ${form.project || 'QEngine Browser Game'} — Browser Game Engineering Brief
+
+## 0.1 Selected Game Design Preset
+${selectedPreset ? `${selectedPreset.prompt}
+
+- ID: ${selectedPreset.id}
+- Genre: ${selectedPreset.genre} / ${selectedPreset.subgenre}
+- Dimension: ${selectedPreset.dimension}; art: ${selectedPreset.artStyle}; renderer preference: ${selectedPreset.renderer}
+- Camera: ${selectedPreset.camera}
+- Player modes: ${selectedPreset.playerModes.join(', ')}
+- Controls: ${selectedPreset.controls.join('; ')}
+- Performance: ${selectedPreset.performanceNotes.join('; ')}
+- Quality gates: ${selectedPreset.qualityGates.join('; ')}` : 'Tidak ada preset katalog yang dipilih; ikuti brief manual di bawah.'}
+
+## 0. Execution Contract\n\n## 0.1 Selected Game Design Preset\n${selectedPreset ? `${selectedPreset.prompt}\\n\\n- ID: ${selectedPreset.id}\\n- Genre: ${selectedPreset.genre} / ${selectedPreset.subgenre}\\n- Dimensi: ${selectedPreset.dimension}; art: ${selectedPreset.artStyle}; renderer preference: ${selectedPreset.renderer}\\n- Camera: ${selectedPreset.camera}\\n- Player modes: ${selectedPreset.playerModes.join(', ')}\\n- Controls: ${selectedPreset.controls.join('; ')}\\n- Performance: ${selectedPreset.performanceNotes.join('; ')}\\n- Quality gates: ${selectedPreset.qualityGates.join('; ')}` : 'Tidak ada preset katalog yang dipilih; ikuti brief manual di bawah.'}\n
 
 ## 0. Execution Contract
 - Bangun pengalaman game browser-first; jangan memulai pekerjaan native Android/desktop.
@@ -380,7 +394,7 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
             <div><h3 id="qengine-preset-heading" className="font-bold text-sm">Katalog Preset Game</h3><p className="text-[11px] text-slate-600 dark:text-slate-400">{PROMPT_PRESETS.length} konsep siap pakai · pilih untuk mengisi brief dan prompt teknis.</p></div>
             <span className="text-[10px] rounded-full border border-emerald-300 dark:border-emerald-800 px-2 py-1">Pencarian lokal</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-[1fr_ minmax(130px,0.7fr)] gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(130px,0.7fr)] gap-2">
             <input aria-label="Cari preset game" value={presetSearch} onChange={(event) => setPresetSearch(event.target.value)} placeholder="Cari genre, mekanik, tema..." className="min-w-0 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090d18] px-3 py-2 text-sm" />
             <select aria-label="Filter genre preset" value={presetGenre} onChange={(event) => setPresetGenre(event.target.value)} className="min-w-0 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090d18] px-3 py-2 text-sm">{presetGenres.map((genre) => <option key={genre}>{genre}</option>)}</select>
           </div>
