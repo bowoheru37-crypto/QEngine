@@ -530,6 +530,12 @@ test("Prompt Studio hands the complete browser-game engineering brief to the bro
   await page.getByRole("button", { name: "Prompt Studio" }).click();
   await page.getByLabel("Nama Proyek").fill("Complete Brief Regression");
   await page.getByLabel("Tujuan Aplikasi / Game").fill("Browser game with a deterministic touch-first loop");
+  await page.getByLabel("Jenis Produk").selectOption("Simulation / Visualization");
+  await page.getByLabel("Target Audiens").fill("Educators and science learners");
+  await page.getByLabel("Minimum OS / Browser").fill("Android Chrome 120+ and current desktop browsers");
+  await page.getByLabel("Kelas Perangkat / Resource Budget").fill("Low-memory Android; target 30-60fps with bounded memory");
+  await page.getByLabel("Batasan & Prioritas").fill("No paid dependencies; offline-first; ship a small initial bundle");
+  await page.getByLabel("Kedalaman & Deliverable").fill("Implementation plan, source code, automated tests, deployment and rollback evidence");
   await page.getByLabel("URL Repository (Opsional)").fill("https://github.com/example/browser-game");
   await page.getByLabel("Konteks Repository (Opsional)").fill("Existing React/Vite app; preserve current API contracts.");
   await page.getByLabel("Fitur Inti (satu per baris)").fill("Touch controls\nKeyboard controls\nOffline recovery");
@@ -543,6 +549,12 @@ test("Prompt Studio hands the complete browser-game engineering brief to the bro
   expect(generationPayload.prompt).toContain("Keyboard controls");
   expect(generationPayload.prompt).toContain("Quality Attributes");
   expect(generationPayload.prompt).toContain("Performance & battery");
+  expect(generationPayload.prompt).toContain("Jenis: Simulation / Visualization");
+  expect(generationPayload.prompt).toContain("Educators and science learners");
+  expect(generationPayload.prompt).toContain("Android Chrome 120+ and current desktop browsers");
+  expect(generationPayload.prompt).toContain("Low-memory Android; target 30-60fps with bounded memory");
+  expect(generationPayload.prompt).toContain("No paid dependencies; offline-first; ship a small initial bundle");
+  expect(generationPayload.prompt).toContain("Implementation plan, source code, automated tests, deployment and rollback evidence");
   expect(generationPayload.prompt).toContain("browser-first");
   expect(generationPayload.prompt).toContain("native Android/desktop");
   expect(generationPayload.prompt.length).toBeGreaterThan(2000);
