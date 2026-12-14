@@ -90,6 +90,7 @@ This is a 30-product watchlist. Deep comparisons are concentrated on the most re
 | GameMaker | Focused 2D creation workflow | Study genre templates and approachable iteration |
 | Defold | Lightweight runtime and deployment focus | Study resource discipline and build-size control |
 | Cocos Creator | Mobile-oriented 2D/3D creation | Adjacent mobile-engine benchmark |
+| Phaser | Browser-native 2D game framework | Study web runtime integration and HTML5 game delivery |
 
 ### 2.3 Asset and content generation
 
