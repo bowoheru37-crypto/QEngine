@@ -177,14 +177,15 @@ export function resolveLegacyGameAssetReference(
 ): QEngineAssetManifestV1 {
   const manifest = validateAssetManifest(manifestInput);
   if (!OWNER_ID.test(gameId)) throw new Error('ASSET_REFERENCE_INVALID');
-  if (typeof legacyEntry !== 'string' || !manifest.legacyEntries?.includes(legacyEntry)) {
+  const currentLegacyEntries = manifest.legacyEntries;
+  if (typeof legacyEntry !== 'string' || !currentLegacyEntries?.includes(legacyEntry)) {
     throw new Error('ASSET_LEGACY_ENTRY_NOT_FOUND');
   }
   if (!manifest.assets.some((asset) => asset.id === assetId)) {
     throw new Error('ASSET_REFERENCE_INVALID');
   }
 
-  const unresolved = [...manifest.legacyEntries];
+  const unresolved = [...currentLegacyEntries];
   unresolved.splice(unresolved.indexOf(legacyEntry), 1);
   const reference: QEngineAssetReference = {
     assetId,
