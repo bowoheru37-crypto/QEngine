@@ -240,7 +240,7 @@ export function createQEngineMcpHandler(config, fetchImpl = globalThis.fetch) {
     apiBaseUrl: normalizeApiBaseUrl(config?.apiBaseUrl),
     upstreamToken: typeof config?.upstreamToken === 'string' ? config.upstreamToken : '',
   };
-  if (!normalizedConfig.upstreamToken) {
+  if (normalizedConfig.upstreamToken.length < 32) {
     throw new Error('QEngine MCP upstream token is required.');
   }
 
