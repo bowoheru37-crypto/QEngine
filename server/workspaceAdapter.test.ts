@@ -134,6 +134,26 @@ test('workspaceAdapter parses binary GLB header and JSON chunk cleanly', () => {
   assert.equal(info.hasRealGeometry, false);
 });
 
+test('workspaceAdapter rejects glTF accessors that escape declared bufferView bounds', () => {
+  const positions = new Float32Array([
+    0, 0, 0,
+    1, 0, 0,
+    0, 1, 0,
+  ]);
+  const positionBytes = Buffer.from(positions.buffer);
+  const payload = {
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: positionBytes.byteLength, uri: `data:application/octet-stream;base64,${positionBytes.toString('base64')}` }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 8 }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+  };
+
+  const info = parseGlbOrGltfInfo(JSON.stringify(payload), 'truncated-accessor.gltf');
+  assert.equal(info.hasRealGeometry, false);
+  assert.ok(info.warnings.some((warning) => /POSITION.*bufferView.*buffer/i.test(warning)));
+});
+
 test('workspaceAdapter decodes real GLB BIN chunk geometry and embedded glTF base64 buffers', () => {
   const positions = new Float32Array([
     0, 2, 0,
