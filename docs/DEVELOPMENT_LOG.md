@@ -949,3 +949,16 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - The Project Asset Library E2E now verifies snapshot save, workspace unmount/remount and revision recovery.
 - Latest code head before documentation-only changes: `eaebfdfaacf97e98582421f1254e25d4dbe597a2`. Exact-head CI remains pending for the final documentation-synchronized PR head.
 - Firebase Firestore Rules is path-filtered and does not apply to this PR's changed file set; no Firestore pass is claimed.
+
+
+### Exact-head CI acceptance — project graph snapshot candidate
+
+- Tested code SHA: `76e6dde99c04bd072d9c42e0d77c3765c4a24d6f`.
+- Validate QEngine Web — run `49232462131`: PASS (production build/typecheck, lint, planning adapter, world-document suite including project graph tests, asset manifest tests, PORT smoke and production Docker build/smoke).
+- QEngine Web E2E — run `49232462107`: PASS (project IndexedDB suite, legacy PWA, root application desktop/mobile/game/offline journeys, Project Asset Library graph snapshot save/remount/revision recovery, Godot headless export and all three Lighthouse audits/thresholds).
+- QEngine Agent API Container — run `49232462123`: PASS.
+- Secret Scanning — run `49232462078`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE to this PR's file set because `.github/workflows/firebase-rules.yml` is path-filtered to Firestore configuration/rules/test files, none of which are changed here.
+- Lighthouse results (three runs): Performance 99/99/100 (median 99); Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100. Median LCP 1,819.44 ms, CLS 0.00406, TBT 0 ms. Unused JS 30,779 bytes versus 143,445-byte baseline (78.54% reduction). Artifact `qengine-lighthouse-report`, ID `16725564249`.
+- This checkpoint validates the graph envelope, metadata store and Project Asset Library snapshot-save/reload journey. It does not accept editor/world-document authoring, graph-plus-binary ZIP round-trip, cross-database atomic rollback, legacy project migration, or production operations.
+- Any documentation synchronization after this checkpoint changes the PR head; rerun applicable workflows on the new final PR SHA before merge.
