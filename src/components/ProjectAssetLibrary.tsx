@@ -24,6 +24,7 @@ interface ProjectAssetLibraryProps {
   gameId?: string;
   projectId?: string;
   legacyAssetManifest?: string[];
+  onRepairLegacyAssetReference?: (entry: string) => void;
 }
 
 function migrateProjectGameReferences(
@@ -483,6 +484,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       }, { expectedRevision: current.revision });
       setGraphRevision(saved.revision);
       setProgress(`Referensi "${entry}" berhasil dihubungkan ke aset proyek · revision ${saved.revision}.`);
+      onRepairLegacyAssetReference?.(entry);
       await refresh();
     } catch (cause) {
       setError(errorMessage(cause));
