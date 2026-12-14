@@ -7,6 +7,11 @@ import {
   serializeAssetManifest,
   validateAssetManifest,
 } from './assetManifest.ts';
+import {
+  collectWorldAssetReferences,
+  migrateLegacyGameAssetReferences,
+  reconcileProjectWorldReferences,
+} from './projectAssetReferences.ts';
 
 const asset = (overrides: Record<string, unknown> = {}) => ({
   id: 'asset_12345678-1234-1234-1234-123456789012',
@@ -126,5 +131,116 @@ describe('QEngine versioned asset manifest', () => {
     const left = manifest({ assets: [first, second], references: [refB, refA] });
     const right = manifest({ assets: [second, first], references: [refA, refB] });
     assert.equal(serializeAssetManifest(left), serializeAssetManifest(right));
+  });
+});
+
+
+
+describe('project world and legacy asset reference reconciliation', () => {
+  const secondAsset = asset({
+    id: 'asset_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+    name: 'music.ogg',
+    path: 'assets/audio/asset_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.ogg',
+    kind: 'audio',
+    format: 'ogg',
+    mimeType: 'audio/ogg',
+    preview: { available: true, mode: 'audio' },
+  });
+
+  const baseManifest = () => ({
+    ...manifest({ assets: [asset(), secondAsset], references: [] }),
+  });
+
+  const scene = () => ({
+    schemaVersion: 'qengine.scene/v1',
+    id: 'scene_main',
+    name: 'Main scene',
+    nodes: [
+      { id: 'root', name: 'Root', type: 'node', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], visible: true },
+      { id: 'player', name: 'Player', type: 'sprite', assetId: asset().id, parentId: 'root', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], visible: true },
+    ],
+    assetIds: [asset().id],
+  });
+
+  it('collects deterministic typed references from scene, map and level documents', () => {
+    const map = {
+      schemaVersion: 'qengine.map/v1', id: 'map_main', name: 'Main map',
+      width: 1, height: 1, tileSize: 16,
+      layers: [{ id: 'ground', name: 'Ground', visible: true, opacity: 1, tiles: [0] }],
+      assetIds: [secondAsset.id],
+    };
+    const level = {
+      schemaVersion: 'qengine.level/v1', id: 'level_main', name: 'Main level',
+      entities: [{ id: 'enemy', type: 'enemy', x: 0, y: 0, rotation: 0, assetId: asset().id }],
+      assetIds: [asset().id],
+    };
+    const references = collectWorldAssetReferences([level, map, scene()], baseManifest());
+    assert.deepEqual(references.map(({ assetId, ownerType, ownerId, role }) => [assetId, ownerType, ownerId, role]), [
+      [asset().id, 'level', 'level_main', 'entity:enemy'],
+      [asset().id, 'scene', 'scene_main', 'node:sprite'],
+      [secondAsset.id, 'map', 'map_main', 'map-resource'],
+    ]);
+  });
+
+  it('rejects world documents that point outside the project asset registry', () => {
+    const missing = { ...scene(), nodes: [], assetIds: ['asset_missing-0001'] };
+    assert.throws(() => collectWorldAssetReferences([missing], baseManifest()), /PROJECT_WORLD_ASSET_MISSING/);
+  });
+
+  it('rejects duplicate world owner identities instead of silently overwriting references', () => {
+    assert.throws(() => collectWorldAssetReferences([scene(), scene()], baseManifest()), /PROJECT_WORLD_OWNER_DUPLICATE/);
+  });
+
+  it('rebuilds stale world references but preserves game-owned references', () => {
+    const stale = {
+      assetId: secondAsset.id, ownerType: 'scene', ownerId: 'scene_deleted', role: 'node:sprite',
+    };
+    const gameRef = {
+      assetId: secondAsset.id, ownerType: 'game', ownerId: 'game_main', role: 'cover',
+    };
+    const input = {
+      ...baseManifest(),
+      references: [stale, gameRef],
+    };
+    const result = reconcileProjectWorldReferences(input, [scene()]);
+    assert.deepEqual(result.references, [
+      { assetId: asset().id, ownerType: 'scene', ownerId: 'scene_main', role: 'node:sprite' },
+      gameRef,
+    ]);
+  });
+
+  it('migrates only unique exact legacy filename matches and retains unresolved entries', () => {
+    const input = {
+      ...baseManifest(),
+      assets: [asset(), secondAsset],
+    };
+    const result = migrateLegacyGameAssetReferences(
+      input, 'game_main', ['sprite.png', 'music.ogg', 'missing.png', 'sprite.png'], '2026-12-14T00:00:00.000Z',
+    );
+    assert.deepEqual(result.references, [
+      { assetId: asset().id, ownerType: 'game', ownerId: 'game_main', role: 'legacy-manifest' },
+      { assetId: secondAsset.id, ownerType: 'game', ownerId: 'game_main', role: 'legacy-manifest' },
+    ]);
+    assert.deepEqual(result.legacyEntries, ['missing.png']);
+  });
+
+  it('does not guess when legacy filenames are ambiguous', () => {
+    const duplicateName = asset({
+      id: 'asset_bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+      path: 'assets/image/asset_bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.png',
+    });
+    const result = migrateLegacyGameAssetReferences(
+      { ...baseManifest(), assets: [asset(), duplicateName] },
+      'game_main',
+      ['sprite.png'],
+      '2026-12-14T00:00:00.000Z',
+    );
+    assert.deepEqual(result.references, []);
+    assert.deepEqual(result.legacyEntries, ['sprite.png']);
+  });
+
+  it('rejects malformed legacy entries and invalid owner IDs', () => {
+    assert.throws(() => migrateLegacyGameAssetReferences(baseManifest(), '../game', []), /ASSET_REFERENCE_INVALID/);
+    assert.throws(() => migrateLegacyGameAssetReferences(baseManifest(), 'game_main', ['bad\u0000name']), /ASSET_LEGACY_ENTRIES_INVALID/);
   });
 });
