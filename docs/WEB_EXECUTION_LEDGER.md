@@ -1012,3 +1012,18 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Browser mobile E2E and Lighthouse are CI evidence only; they do not replace physical testing on the target itel A70 or other low-memory Android devices.
 - Exact-head automated integration status: **PASS**. PR #74 remains Draft and unmerged; keep it unmerged until remaining product, security, Firebase/BYOK, asset-format, operational and physical-device acceptance gates are independently satisfied.
 - This entry records evidence only. It does not mark the full Web Asset Pipeline, Gemini BYOK, Firebase authentication/cloud-save production setup, live Cloudflare deployment, or Mungil 2.0 roadmap as complete.
+
+
+### Exact-head integration acceptance — 2026-12-15 (follow-up)
+
+- Verified PR #74 exact head: `ead505932c481f30c0ddabb272444e98d1baa172`.
+- All six pull-request workflows completed successfully on this exact SHA:
+  - Validate QEngine Web: `49418240493` — PASS.
+  - QEngine Web E2E: `49418240580` — PASS. Chromium desktop/mobile job completed project-scoped IndexedDB asset-store tests, legacy PWA browser tests, root app mobile/game/offline E2E, headless Godot 4 validation, three Lighthouse audits and enforced Web Vitals thresholds.
+  - QEngine Agent API Container: `49418240507` — PASS.
+  - QEngine MCP Bridge: `49418240563` — PASS.
+  - Secret Scanning: `49418240534` — PASS.
+  - Build and deploy QEngine Web: `49418240681` — PASS for the PR build/artifact path; production Pages deployment remains skipped in pull-request context.
+- This head includes two focused ZIP-stream regression tests: in-flight AbortSignal cancellation pauses extraction, and extraction pauses immediately when the uncompressed entry byte limit is exceeded. No dependency, archive format, manifest, or runtime API contract changed.
+- Automated PR integration acceptance: **6/6 PASS on the exact head**. This does not establish physical itel A70 acceptance, live production deployment, real provider credentials/quotas, Firebase configuration, BYOK, full media decoding, or unsupported video/3D/SVG capabilities.
+- PR #74 remains Draft and unmerged. Keep the single integration branch; do not merge until the remaining product and operational acceptance criteria are separately completed.
