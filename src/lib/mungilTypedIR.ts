@@ -165,14 +165,25 @@ export function checkTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Typed
 
 /** Fold pure finite literals; division by zero remains an explicit runtime operation. */
 export function optimizeTypedIR(root: TypedExpr): TypedExpr {
+  // This helper is public and may receive caller-constructed IR. Validate once
+  // before recursive folding so cycles, accessors and hostile/deep graphs cannot
+  // trigger unbounded recursion or execute attacker-controlled getters.
+  const checked = checkTypedIR(root, { maxNodes: 512, maxDepth: 64, maxBindings: 128 });
+  if (!checked.ok) {
+    throw new Error(`Typed IR ditolak untuk optimisasi: ${checked.diagnostics.map(item => item.code).join(", ")}.`);
+  }
+  return optimizeTypedIRNode(root);
+}
+
+function optimizeTypedIRNode(root: TypedExpr): TypedExpr {
   if (root.kind === "let" || root.kind === "unary") {
-    const value = optimizeTypedIR(root.value);
+    const value = optimizeTypedIRNode(root.value);
     if (root.kind === "unary" && value.kind === "number") return { kind: "number", value: -value.value, type: "f64" };
     return { ...root, value };
   }
-  if (root.kind === "block") return { ...root, expressions: root.expressions.map(optimizeTypedIR) };
+  if (root.kind === "block") return { ...root, expressions: root.expressions.map(optimizeTypedIRNode) };
   if (root.kind !== "binary") return root;
-  const left = optimizeTypedIR(root.left), right = optimizeTypedIR(root.right);
+  const left = optimizeTypedIRNode(root.left), right = optimizeTypedIRNode(root.right);
   if (left.kind === "number" && right.kind === "number") {
     let value: number | boolean | undefined;
     switch (root.op) {
