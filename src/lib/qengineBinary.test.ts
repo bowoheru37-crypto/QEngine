@@ -5,6 +5,7 @@ import {
   QASM_PRESETS,
   compileAndVerifyQasmWasm,
   compileQasm,
+  clampQ16,
   divQ16,
   fromQ16,
   lerpQ16,
