@@ -66,3 +66,16 @@ Until web production Definition of Done is accepted, defer native Godot/Android/
 ## 7. Historical policy
 
 Older multi-category branch and integration-branch procedures below/elsewhere in repository history are superseded by this single-branch policy. Preserve their commit/PR history, but do not follow their former branch names or promotion sequence for current QEngine Web work.
+
+
+## Live status reconciliation — 2026-12-15
+
+- Verified main baseline: `17d75d052b4b90639c84c40595c9e8b6c345bffe`.
+- PR #48 (secure asset bundle ZIP) and PR #51 (project graph + enabled-binary ZIP round-trip and Scene/Map/Level schema authoring) are MERGED. They are historical completed units, not active PRs.
+- Issue #36 remains OPEN. Outstanding scope includes legacy migration, decoder-grade preview/capability evidence, GLB/glTF/FBX and dependency policy, complete desktop/mobile asset journeys and cancellation, visual editor/runtime binding, low-resource device testing, and production operations evidence.
+- The previously mandated `integration/asset-workspace-mainline` branch was absent from the live branch search. It has now been restored at the exact current main SHA above; no competing integration branch was created.
+- The Google AI Studio roadmap is being consolidated into this governed branch. PR #62 remains closed without merge; its work is not being repeated as a separate PR.
+- Exact-main push workflows on `17d75d052b4b90639c84c40595c9e8b6c345bffe`: Validate `49276512897` PASS; QEngine Web E2E `49276512889` PASS; Secret Scanning `49276512892` PASS. These results apply to that main SHA only, not to subsequent integration commits.
+- No Web PR was active at the time this branch was restored. All future Web changes must use this single branch and one PR at a time.
+
+This is a live-state correction. Earlier checkpoint sections below are retained as historical evidence and must not override this section.
