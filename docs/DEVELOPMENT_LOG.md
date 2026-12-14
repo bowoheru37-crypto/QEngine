@@ -1161,3 +1161,15 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added a malformed embedded-glTF fixture proving that a POSITION accessor extending beyond its declared bufferView is rejected and does not produce real geometry.
 - Exact-head CI and broader malformed/truncated GLB fixture coverage remain pending; this does not claim full glTF conformance or external dependency resolution.
 
+
+
+## 2026-12-15 — Unused-symbol gate and exact-head validation checkpoint
+
+- Enabled TypeScript `noUnusedLocals` and `noUnusedParameters` in `tsconfig.json`. The first check identified five unused symbols: `MAX_CONCEPT_PROMPT_LENGTH` import, `CheckCircle2` import, default `React` imports in `ProofGallery` and `StudioDrawer`, and unused `simTick` state in Workflow Editor. Removed all five while retaining the tick ref used by the simulation loop.
+- Exact source head `a3ebcd751c2f60003ca88ab2aaad3effd80fa318` passed Root Validate run `49381131925`: PWA preflight, production build/typecheck with unused-symbol checks, lint, planning-adapter tests (prepared Mungil runner, SVG sanitizer and malformed glTF accessor regressions), world-document tests, asset-manifest tests, production PORT smoke and Docker image smoke.
+- Headless QEngine Agent API run `49381131601`: PASS.
+- Secret Scanning run `49381132079`: PASS.
+- GitHub Pages project-site build/artifact verification run `49381132082`: PASS; deployment step was skipped because this is a pull-request validation, not a main deployment.
+- Chromium desktop/mobile E2E run `49381131691`: IN PROGRESS at this checkpoint. It had passed app build, shared Redis integration, dependency install, Playwright Chromium install and project-scoped IndexedDB tests; legacy PWA/root mobile-game-offline E2E, Godot headless and Lighthouse remained queued/running.
+- This evidence is exact to the recorded source SHA. The documentation synchronization commit that follows requires a final exact-head CI rerun; no stale result is carried forward.
+
