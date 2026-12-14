@@ -375,6 +375,7 @@ interface GenerationInput {
   useSearchGrounding: boolean;
   referenceUrl: string;
   qualityPreset?: QualityPresetId;
+  targetFps?: 30 | 60;
   assets?: BundledGameAsset[];
 }
 
@@ -644,7 +645,7 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
   });
 
   const activeQualityPreset = parseQualityPreset(input.qualityPreset);
-  const qualityDirective = buildGeminiQualityPresetDirective(activeQualityPreset, dimension);
+  const qualityDirective = buildGeminiQualityPresetDirective(activeQualityPreset, dimension, input.targetFps);
   const bundledAssets = input.assets || [];
   const assetPromptCtx = buildGeminiAssetPromptContext(bundledAssets);
 
@@ -1051,7 +1052,8 @@ app.post('/api/ai/assist', rateLimit('ai-assist', 20, 10 * 60 * 1000), async (re
     const dim = concept.constraints.dimensions.includes('3D') || attachedAssets.some((a) => a.role === 'model-3d')
       ? '3D'
       : '2D';
-    const qualityDirective = buildGeminiQualityPresetDirective(qualityPreset, dim);
+    const targetFps = body.targetFps === 30 || body.targetFps === 60 ? body.targetFps : undefined;
+    const qualityDirective = buildGeminiQualityPresetDirective(qualityPreset, dim, targetFps);
     const buildHeuristicSuggestion = () => ({
       recommendedDimension: dim,
       prototypeHook: `Prototype ${dim} mobile-first untuk "${prompt.slice(0, 80)}" dengan kontrol sentuh virtual + keyboard, loop 60fps, dan object pooling.`,
@@ -1326,6 +1328,7 @@ app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async 
       useSearchGrounding,
       referenceUrl,
       qualityPreset: parseQualityPreset(body.qualityPreset),
+      targetFps: body.targetFps === 30 || body.targetFps === 60 ? body.targetFps : undefined,
       assets: sanitizeIncomingAssets(body.assets),
     }, undefined, requestAbort.signal);
     if (!requestAbort.signal.aborted && !res.destroyed) res.json(result);
@@ -1358,6 +1361,7 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
     const useSearchGrounding = body.useSearchGrounding === true;
     const referenceUrl = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : '';
     const qualityPreset = parseQualityPreset(body.qualityPreset);
+    const targetFps = body.targetFps === 30 || body.targetFps === 60 ? body.targetFps : undefined;
     const assets = sanitizeIncomingAssets(body.assets);
 
     if (prompt.length < 3 || prompt.length > MAX_GENERATION_PROMPT_CHARS) {
@@ -1404,6 +1408,7 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
         useSearchGrounding,
         referenceUrl,
         qualityPreset,
+        targetFps,
         assets,
       },
       (step) => sendEvent('progress', step),
@@ -1459,7 +1464,8 @@ app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (re
     )
       ? '3D'
       : '2D';
-    const qualityDirective = buildGeminiQualityPresetDirective(qualityPreset, refinedDim);
+    const targetFps = body.targetFps === 30 || body.targetFps === 60 ? body.targetFps : undefined;
+    const qualityDirective = buildGeminiQualityPresetDirective(qualityPreset, refinedDim, targetFps);
     const providerMode = getGenerationProviderMode();
     const ai = process.env.GEMINI_API_KEY?.trim() ? getAiClient() : null;
     if (providerMode === 'gemini' && !ai) throw new Error('GEMINI_API_KEY_MISSING');
