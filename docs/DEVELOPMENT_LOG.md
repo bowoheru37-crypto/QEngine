@@ -1068,3 +1068,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Post-merge push CI on `9d166a42b413d37334e992f4a87a834e826017f1`: Validate run [49271398778](https://github.com/bowoheru37-crypto/QEngine/actions/runs/49271398778) — PASS; QEngine Web E2E run [49271398467](https://github.com/bowoheru37-crypto/QEngine/actions/runs/49271398467) — PASS; Secret Scanning run [49271398652](https://github.com/bowoheru37-crypto/QEngine/actions/runs/49271398652) — PASS. GitHub Pages workflow [49271395867](https://github.com/bowoheru37-crypto/QEngine/actions/runs/49271395867) — PASS; that workflow still publishes only `apps/qengine-prompt-studio/`, not the root full-stack application.
 - Post-merge Lighthouse (three runs): Performance 100/100/100, Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100; median LCP 1,672.50 ms, CLS 0.004061, TBT 0 ms; unused JavaScript 30,928 bytes versus 143,445-byte baseline (78.44% reduction). Artifact `qengine-lighthouse-report`, ID `16742791766`.
 - Scope disposition: the manual legacy-reference repair slice is accepted and merged. Issue #36 remains OPEN for broader media/decoder support, visual authoring/runtime binding, expanded mobile/low-resource validation, and production operations. No full-stack production release is claimed.
+
+
+### 2026-12-14 — Prompt Studio brief completeness improvement
+
+- Branch: `feat/prompt-studio-brief-controls`, based on current `main`.
+- Updated `src/components/PromptStudioView.tsx` to expose previously fixed/default-only brief properties as user-editable controls: product type, target audience, minimum OS/browser, device/resource tier, constraints/priorities, and deliverable depth.
+- The new controls feed the existing deterministic prompt compiler; the existing generator handoff, API contract, provider routing, asset flow, and browser-first scope remain unchanged.
+- Extended the existing root-app Playwright regression in `tests/root-app.spec.js` to set all six values and assert that each appears in the exact prompt payload sent to `/api/games/generate-stream`.
+- Validation status at commit preparation: source and test changes committed; CI is required for typecheck/build, root browser E2E, security and performance gates. No passing result is claimed before exact-head workflow completion.
