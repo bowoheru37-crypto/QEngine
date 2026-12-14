@@ -77,3 +77,69 @@ CI mocks provider generation and cannot verify actual OpenAI/Gemini credentials,
 The standalone Streamable HTTP MCP bridge is implemented in `services/qengine-mcp/` using the official MCP TypeScript SDK. It exposes `qengine_health` and `qengine_generate_game`, with bearer authentication, hostname validation, bounded request/response sizes, upstream timeout, and in-process protocol tests using the official MCP client SDK.
 
 The MCP bridge exposes only the two operations backed by the canonical Agent API: health and game generation. Its input schemas mirror `docs/QENGINE_AGENT_API_OPENAPI.yaml`; generation requests are not retried automatically because the API has no idempotency-key contract. Health checks use bounded retries for transient failures. Upstream response bodies are streamed with a hard byte ceiling. A dedicated MCP refinement tool is intentionally deferred until a versioned, authenticated refinement endpoint and its revision-conflict semantics are documented and covered by backend integration tests. The backend's existing browser-game refinement flow remains authoritative; the MCP adapter must not create a parallel refinement contract.\n\nThe headless QEngine Agent API has a dedicated `Dockerfile.agent`, so it can be packaged independently of Firebase browser configuration and the React UI. The MCP bridge has deterministic protocol/security tests and local-run instructions. No service has been deployed, no public URL exists, and no ChatGPT app is connected. `QENGINE_MCP_DEPLOYMENT.md` is retained only as a future optional reference; its hosting steps are not part of this delivery.
+
+
+## 7. Per-user Gemini Free Tier (BYOK) — approved architecture and implementation gate
+
+**Decision:** End-user game-generation requests must use the signed-in user's own Google AI Studio / Gemini Developer API key and Google Cloud project. QEngine must not silently consume the project owner's `GEMINI_API_KEY`, an OpenAI server key, or another user's credential for these requests. Firebase Google sign-in identifies the QEngine user; it does not itself grant Gemini API access.
+
+**Important status distinction:** This section records the approved target architecture, not a claim that it is already implemented. The current runtime still uses the process-wide `GEMINI_API_KEY` getter in `server/geminiClient.ts`. The public game routes currently do not enforce Firebase ID-token authentication, and the current provider policy still supports server-side OpenAI/Gemini fallback. Do not advertise per-user BYOK as available until every acceptance gate below passes.
+
+### Target trust and credential boundary
+
+1. The browser signs the user in with the existing Firebase Authentication flow.
+2. The browser obtains a Firebase ID token and sends it to the QEngine API as a Bearer token. The server verifies the token with Firebase Admin SDK and derives the UID only from the verified token; never trust a request-body UID.
+3. A user connects a Gemini API key created in their own Google AI Studio / Google Cloud project. Google login alone is not Gemini API authorization.
+4. Store only an authenticated, encrypted credential record keyed by Firebase UID in a server-controlled Firestore collection. Use authenticated encryption (AES-256-GCM with unique nonce and authentication tag), a versioned envelope, and a master encryption key held only in the backend secret manager. Never store plaintext keys in Firestore, browser storage, URLs, logs, analytics, crash reports, or generated game artifacts. Firestore client rules must deny all client reads/writes to this credential collection; only the trusted server Admin SDK may access it.
+5. The backend decrypts the key only for the owning, authenticated request and passes it explicitly through request-scoped provider context. No mutable process-global active-user key or shared Gemini client may be used. If clients are cached, their identity must be isolated by a non-reversible credential fingerprint and bounded/evictable; never cache a raw key as a map key or log it.
+6. A user can validate, replace, and revoke their own key. API responses expose only connection status and safe metadata, never the key or ciphertext.
+7. Missing/invalid credentials fail closed with a clear connection-required response. There is no fallback to the project owner's key, another user's key, OpenAI, or paid provider for an end-user request.
+
+### Canonical user-facing coverage
+
+The same verified UID and request-scoped Gemini credential must be used by:
+- `POST /api/games/generate`
+- `POST /api/games/generate-stream` (including SSE errors and cancellation)
+- `POST /api/games/refine`
+- `POST /api/ai/assist`
+- `POST /api/games/tts`
+- any future user-facing endpoint that invokes Gemini or another paid/limited model.
+
+Do not create a second generation pipeline. Keep `runGameGenerationPipeline`, the existing prompt/concept planning, quality presets, schemas, asset intake, validation, sanitization, progress events, retry policy, and cancellation lifecycle as the single authoritative workflow. Inject provider credentials at the request boundary only. Preserve the current game output contracts and renderer dimension contract (`2D | 3D`) unless a separate, fully tested migration explicitly changes them.
+
+The machine-oriented Agent REST/MCP integration is a separate trust boundary. It must retain its existing bearer-token contract and must not accidentally inherit browser-user identity or user credentials. Document and test its provider policy independently; do not make its machine token a substitute for Firebase user authentication.
+
+### Required backend configuration and operational prerequisites
+
+Before enabling this feature in a deployment:
+- Add and lock a compatible `firebase-admin` server dependency; initialize it once using Application Default Credentials or a securely injected service-account identity. Never commit service-account JSON.
+- Configure the backend Firebase project ID and verify that it matches the browser Firebase project.
+- Configure a high-entropy `QENGINE_CREDENTIAL_ENCRYPTION_KEY` in the hosting platform's secret manager. Validate its encoding/length at startup; fail closed if absent in production. Define key-version metadata and a tested rotation/re-encryption procedure before storing real user credentials.
+- Provision Firestore server access and deploy explicit client-deny rules for the credential collection. Confirm that the server service identity has least-privilege access.
+- Add per-UID request limits and concurrency limits using the existing shared rate-limit infrastructure where configured. Do not rely only on per-process maps for production multi-instance enforcement.
+- Configure HTTPS, request-body/header size limits, origin policy, secret redaction, and operational alerts. Never log Authorization or Gemini key headers.
+- Provide an account disconnect/revoke path and explain that deleting a QEngine-stored key does not revoke the key at Google; users must also revoke it in Google AI Studio if they want to invalidate it at source.
+
+### Free-tier quota and privacy caveats
+
+Gemini limits are applied at the Google Cloud project level and may include requests-per-minute, tokens-per-minute, and requests-per-day. A different API key in the same project does not create a separate quota pool. Users need separate projects for project-level isolation; even then, free-tier limits vary by model, account, region, and Google's current policy and are not guaranteed. QEngine must surface provider quota errors without retry storms or credential fallback.
+
+Before key connection, disclose that Gemini unpaid-service terms may permit Google to use submitted prompts and outputs to improve products and may involve human review. Users should not submit confidential, sensitive, or personal data through the free tier. Link the current official [Gemini API rate limits](https://ai.google.dev/gemini-api/docs/rate-limits), [Gemini API billing](https://ai.google.dev/gemini-api/docs/billing), and [Gemini API terms](https://ai.google.dev/gemini-api/terms).
+
+### Acceptance checklist — all required before marking implemented
+
+- [ ] Firebase ID tokens are verified server-side; missing, malformed, expired, revoked (where revocation checking is enabled), or wrong-project tokens are rejected.
+- [ ] The authenticated UID is derived only from the verified token.
+- [ ] Credential create/read-status/replace/delete endpoints enforce owner isolation.
+- [ ] Encryption/decryption, tamper detection, key versioning, rotation, and missing-master-key fail-closed behavior have tests.
+- [ ] Concurrent requests from two users cannot share or overwrite Gemini clients or credentials.
+- [ ] Generation, streaming, refinement, AI assist, TTS, optional grounding, and optional Godot embeddings all use the same request-scoped user's key.
+- [ ] User-facing routes cannot fall back to server-wide Gemini/OpenAI credentials.
+- [ ] Agent REST/MCP behavior remains isolated and its existing integration tests still pass.
+- [ ] Provider 401/403, 429/RESOURCE_EXHAUSTED, 5xx, timeout, cancellation, and malformed output map to safe actionable errors.
+- [ ] Per-UID shared rate limits and bounded concurrency are tested across two server instances.
+- [ ] No key appears in logs, response bodies, client persistence, cache keys, telemetry, or generated artifacts.
+- [ ] Existing prompt quality, game schema, planning, asset pipeline, HTML sanitization, static preflight, SSE progress, and game refinement regression suites pass unchanged.
+- [ ] Exact-head CI passes; production configuration and live Gemini verification are recorded separately from mocked CI.
+
+**Current implementation status: NOT IMPLEMENTED / BLOCKED pending the secure server identity, encrypted credential store, and end-to-end request-scoped integration.** The existing shared-key runtime must not be described as per-user BYOK. This is a bounded provider/authentication work unit; it does not reopen or repeat completed engine, asset, Mungil, mobile-runtime, or game-quality roadmap stages.
