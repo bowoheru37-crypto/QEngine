@@ -57,3 +57,11 @@ testRunner('facet helpers are unique and non-empty', () => {
   assert.equal(new Set(getAllGenres()).size, getAllGenres().length);
   assert.equal(new Set(getAllArtStyles()).size, getAllArtStyles().length);
 });
+
+testRunner('detailed prompt text is composed lazily when selected', () => {
+  const item = PROMPT_PRESETS[0];
+  const descriptor = Object.getOwnPropertyDescriptor(item, 'prompt');
+  assert.equal(typeof descriptor?.get, 'function');
+  assert.ok(item.prompt.includes('Performance and low-resource profile'));
+  assert.ok(item.prompt.includes('implemented, tested, partially supported'));
+});
