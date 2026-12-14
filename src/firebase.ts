@@ -39,6 +39,7 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 export async function signInWithGoogle() {
   const isMobileBrowser = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   if (isMobileBrowser) {
+    try { sessionStorage.setItem('qengine-google-redirect-pending', '1'); } catch {}
     await signInWithRedirect(auth, googleProvider);
     return;
   }
@@ -47,6 +48,7 @@ export async function signInWithGoogle() {
   } catch (error) {
     const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
     if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(code)) {
+      try { sessionStorage.setItem('qengine-google-redirect-pending', '1'); } catch {}
       await signInWithRedirect(auth, googleProvider);
       return;
     }
