@@ -10,9 +10,9 @@ import {
 } from './assetManifest';
 import { inspectProjectAssetFile, MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES } from './projectAssetImport';
 
-export const PROJECT_ASSET_BUNDLE_MANIFEST_PATH = 'qengine-project.json';
-export const MAX_PROJECT_ASSET_BUNDLE_BYTES = 25 * 1024 * 1024;
-export const MAX_PROJECT_ASSET_BUNDLE_UNCOMPRESSED_BYTES = 24 * 1024 * 1024;
+export const PROJECT_ASSET_BUNDLE_MANIFEST_PATH = 'qengine-assets.json';
+export const MAX_PROJECT_ASSET_BUNDLE_BYTES = 20 * 1024 * 1024;
+export const MAX_PROJECT_ASSET_BUNDLE_UNCOMPRESSED_BYTES = 18 * 1024 * 1024;
 export const MAX_PROJECT_ASSET_BUNDLE_ENTRIES = MAX_PROJECT_ASSET_COUNT + 1;
 export const MAX_PROJECT_ASSET_BUNDLE_RATIO = 100;
 
@@ -225,7 +225,7 @@ export function preflightProjectAssetZip(input: Uint8Array | ArrayBuffer): Proje
     const dosAttributes = externalAttributes & 0xff;
     if (
       (operatingSystem === 3 && unixType !== 0 && unixType !== 0x8000)
-      || (dosAttributes & 0x10) !== 0
+      || (dosAttributes & (0x10 | 0x0400)) !== 0
     ) zipFail('ASSET_BUNDLE_FILE_TYPE_UNSUPPORTED');
 
     const maxEntrySize = name === PROJECT_ASSET_BUNDLE_MANIFEST_PATH
@@ -305,16 +305,17 @@ export function preflightProjectAssetZip(input: Uint8Array | ArrayBuffer): Proje
       if (!inRange(bytes, dataEnd, 12) || dataEnd + 12 > centralOffset) {
         zipFail('ASSET_BUNDLE_DESCRIPTOR_INVALID');
       }
-      const hasSignature = read32(view, dataEnd) === 0x08074b50;
-      const descriptorOffset = hasSignature ? dataEnd + 4 : dataEnd;
-      const descriptorLength = hasSignature ? 16 : 12;
-      if (!inRange(bytes, dataEnd, descriptorLength) || descriptorOffset + 12 > centralOffset
-        || read32(view, descriptorOffset) !== entry.crc32
-        || read32(view, descriptorOffset + 4) !== entry.compressedSize
-        || read32(view, descriptorOffset + 8) !== entry.uncompressedSize) {
-        zipFail('ASSET_BUNDLE_DESCRIPTOR_INVALID');
-      }
-      recordEnd += descriptorLength;
+      const signedDescriptor = inRange(bytes, dataEnd, 16)
+        && read32(view, dataEnd) === 0x08074b50
+        && read32(view, dataEnd + 4) === entry.crc32
+        && read32(view, dataEnd + 8) === entry.compressedSize
+        && read32(view, dataEnd + 12) === entry.uncompressedSize;
+      const unsignedDescriptor = inRange(bytes, dataEnd, 12)
+        && read32(view, dataEnd) === entry.crc32
+        && read32(view, dataEnd + 4) === entry.compressedSize
+        && read32(view, dataEnd + 8) === entry.uncompressedSize;
+      if (!signedDescriptor && !unsignedDescriptor) zipFail('ASSET_BUNDLE_DESCRIPTOR_INVALID');
+      recordEnd += signedDescriptor ? 16 : 12;
     }
 
     entries[index] = { ...entry, dataOffset };

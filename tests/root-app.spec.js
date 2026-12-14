@@ -314,9 +314,9 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   const previewUrl = await preview.evaluate((image) => image.src);
 
   const bundleDownloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Ekspor ZIP" }).click();
+  await page.getByRole("button", { name: "Ekspor aset ZIP" }).click();
   const bundleDownload = await bundleDownloadPromise;
-  expect(bundleDownload.suggestedFilename()).toMatch(/^qengine-project-.*\.zip$/);
+  expect(bundleDownload.suggestedFilename()).toMatch(/^qengine-assets-.*\\.zip$/);
   const bundlePath = await bundleDownload.path();
   expect(bundlePath).toBeTruthy();
   const bundleBytes = await readFile(bundlePath);

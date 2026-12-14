@@ -54,8 +54,8 @@ function errorMessage(error: unknown): string {
     ASSET_CHECKSUM_MISMATCH: 'Verifikasi checksum file gagal.',
     ASSET_STORAGE_UNAVAILABLE: 'IndexedDB tidak tersedia pada browser ini.',
     ASSET_MEDIA_STRUCTURE_INVALID: 'Struktur file media tidak lengkap atau rusak. File ditolak sebelum disimpan.',
-    ASSET_BUNDLE_ARCHIVE_LIMIT: 'Arsip ZIP harus berukuran maksimal 25 MB.',
-    ASSET_BUNDLE_EXPANSION_LIMIT: 'Isi arsip melewati batas 24 MB, batas per file, atau rasio kompresi aman.',
+    ASSET_BUNDLE_ARCHIVE_LIMIT: 'Arsip ZIP harus berukuran maksimal 20 MB.',
+    ASSET_BUNDLE_EXPANSION_LIMIT: 'Isi arsip melewati batas 18 MB, batas per file, atau rasio kompresi aman.',
     ASSET_BUNDLE_PATH_INVALID: 'Arsip berisi jalur file yang tidak aman atau tidak didukung.',
     ASSET_BUNDLE_CRC_MISMATCH: 'Pemeriksaan CRC arsip gagal. Tidak ada aset yang diimpor.',
     ASSET_BUNDLE_DIRECTORY_INVALID: 'Struktur direktori ZIP tidak valid atau tidak didukung.',
@@ -312,14 +312,14 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       const url = URL.createObjectURL(archive);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `qengine-project-${projectId}.zip`;
+      anchor.download = `qengine-assets-${projectId}.zip`;
       const timerId = window.setTimeout(() => {
         pendingDownloadUrlsRef.current.delete(url);
         URL.revokeObjectURL(url);
       }, 30_000);
       pendingDownloadUrlsRef.current.set(url, timerId);
       anchor.click();
-      setProgress(`Bundle ZIP berhasil dibuat (${formatBytes(archive.size)}). Batas arsip ${formatBytes(MAX_PROJECT_ASSET_BUNDLE_BYTES)}.`);
+      setProgress(`Bundle ZIP berhasil dibuat (${formatBytes(archive.size)}). Batas bundle aset ${formatBytes(MAX_PROJECT_ASSET_BUNDLE_BYTES)}.`);
     } catch (cause) {
       if (controller.signal.aborted) setProgress('Ekspor bundle dibatalkan.');
       else {
@@ -386,17 +386,17 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
               onChange={(event) => { void importFiles(event.target.files); event.currentTarget.value = ''; }} />
           </label>
           <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-slate-300 px-3 text-xs font-semibold dark:border-slate-700">
-            Impor ZIP
+            Impor aset ZIP
             <input className="hidden" type="file" accept=".zip,application/zip" disabled={busy}
               onChange={(event) => { void importBundle(event.target.files?.[0] || null); event.currentTarget.value = ''; }} />
           </label>
           <button type="button" onClick={() => { void exportBundle(); }} disabled={busy}
             className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700">
-            Ekspor ZIP
+            Ekspor aset ZIP
           </button>
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">Format aset aktif: PNG, WebP, MP3, OGG, WAV (maksimal 10 MB per file). Impor/ekspor bundle ZIP memuat manifest qengine.assets/v1 dan hanya format tersebut; batas arsip 25 MB, hasil ekstraksi 24 MB, 200 aset, serta pemeriksaan path/CRC/SHA-256 sebelum satu transaksi IndexedDB. ZIP terenkripsi/ZIP64, referensi scene/legacy, dependensi, SVG, video, dan model 3D belum didukung.</p>
+      <p className="mt-2 text-[11px] text-slate-500">Format aset aktif: PNG, WebP, MP3, OGG, WAV (maksimal 10 MB per file). Bundle aset ZIP memuat manifest qengine.assets/v1 dan hanya format tersebut; batas arsip 20 MB, hasil ekstraksi 18 MB, 200 aset, serta pemeriksaan path/CRC/SHA-256 sebelum satu transaksi IndexedDB. ZIP terenkripsi/ZIP64, referensi scene/legacy, dependensi, SVG, video, dan model 3D belum didukung.</p>
       {progress && <p role="status" className="mt-3 text-xs text-slate-600 dark:text-slate-300">{progress}</p>}
       {busy && <button type="button" onClick={() => abortRef.current?.abort()} className="mt-2 min-h-9 rounded-lg border border-amber-500 px-3 text-xs font-semibold">Batalkan impor</button>}
       {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
