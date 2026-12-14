@@ -92,7 +92,7 @@ test('QASM rejects malformed declarations and non-finite runtime parameters', ()
     /nama konstanta/i
   );
   assert.throws(
-    () => compileQasm('param speed 0x1\\nhalt r0'),
+    () => compileQasm('param speed 0x1\nhalt r0'),
     /integer desimal/i
   );
   assert.throws(
