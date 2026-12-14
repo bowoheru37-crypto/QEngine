@@ -202,6 +202,8 @@ test("Project Asset Studio imports, previews, downloads and deletes a project-sc
   await page.getByRole("button", { name: "Buat Game" }).click();
   await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
 
+  // Generated games open in workspace view; return to home while retaining the active project.
+  await page.getByRole("button", { name: "Buat game baru" }).click();
   await page.getByRole("button", { name: "Asset Studio" }).click();
   await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toBeVisible();
   const png = Buffer.from(
