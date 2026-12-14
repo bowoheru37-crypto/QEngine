@@ -68,3 +68,8 @@ The existing MGB1 v0.1 toolchain remains the stable, bounded numeric compiler/VM
 ## Untrusted IR boundary hardening
 
 The `checkTypedIR` function now performs a bounded object-graph preflight before semantic traversal. It rejects malformed node shapes, unsupported node kinds, cyclic/shared object references, non-plain objects, accessor-backed fields and over-budget depth/node graphs with structured diagnostics. Accessor properties are inspected through property descriptors and are never invoked. This protects callers that construct or deserialize IR directly instead of using the source parser. Literal annotation mismatches and unknown operators still reach semantic validation and retain their specific diagnostics.
+
+
+## Optimizer input boundary
+
+The exported `optimizeTypedIR` entry point validates caller-supplied IR before recursive folding. It applies a fixed structural ceiling (512 nodes, depth 64, 128 bindings), rejects malformed/cyclic/shared/accessor-backed graphs through the same IR checker, and never invokes accessor getters. This prevents direct optimizer callers from bypassing the parser's source limits.
