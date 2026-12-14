@@ -744,3 +744,15 @@ Apply these standards pragmatically:
 - Preserved import limits, checksum generation, SVG/GLTF security checks, asset kinds and structural-preview semantics.
 - Exact-head GitHub status is pending; no workflow/check results were visible at the checkpoint. Do not claim test success. PR #37 remains draft and issue #36 remains open.
 - Remaining: verify exact-head tests/build/lint/E2E/security; continue GLB/glTF/FBX renderer and safe bundled dependency work, world authoring/runtime binding, ZIP cancellation, expanded browser coverage and reconciliation of the existing generator-attachment and general asset-library subsystems.
+
+
+### 2026-12-14 — Typed IR and optimizer foundation (validation pending)
+
+- Scope: continue Mungil language work on the permanent `dev/mungil-language` branch without changing MGB1 v0.1 behavior.
+- Added `src/lib/mungilTypedIR.ts`: typed `f64`/`bool` expression IR, lexical block scopes, binding/type-annotation checks, unbound-variable diagnostics, and explicit node/depth/binding budgets.
+- Added a conservative optimizer for finite numeric constant folding and boolean literal folding. Division by zero and non-finite folds are deliberately retained as runtime operations.
+- Added `server/mungilTypedIR.test.ts` for valid bindings, type errors, unbound names, constant folding and node-budget enforcement; registered it in `test:planning-adapter`.
+- Commits: `5371eff6ea15f7ee8492a5d10e4dc3dc38869bff`, `dd58a6a215059d85e9a9fb715d909a89d9b552b0`, `561ffcfb60ac7cf26c784d227d895ea3ac59eb9e`.
+- Compatibility: existing `src/lib/mungilToolchain.ts`, MGB1 encoding and workbench were not modified. Typed IR is an isolated foundation, not yet connected to source parsing, code generation or runtime.
+- Validation: exact-head CI has not yet appeared for `561ffcfb60ac7cf26c784d227d895ea3ac59eb9e`; do not claim the new tests/build passed. Run the dedicated test command and all required PR checks on this exact head.
+- Next: resolve any CI/type errors, then design typed source syntax and typed IR lowering with source spans; only afterward implement versioned compact bytecode while preserving MGB1 readers.
