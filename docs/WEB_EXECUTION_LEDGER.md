@@ -13,12 +13,12 @@
 
 **Authority:** This is the canonical live status register for web-project work. Historical logs remain append-only evidence; when a historical snapshot conflicts with this ledger, this ledger wins.
 
-**Last verified:** 2026-12-14  
-**Current main:** `d7b72292a59a346ecd6b4848841215bd1a9c78f8`  
+**Last verified:** 2026-12-15  
+**Current main:** `17d75d052b4b90639c84c40595c9e8b6c345bffe`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
-**Only active web integration PR:** #51, draft; current code head `494a8d02fecee7ca2a38667b69de19a088cb46b2`. Schema-based Scene/Map/Level authoring UI has been added; final exact-head CI is pending.  
-**Latest merged Web units:** PRs #46–#50. PR #50 merged as `d7b72292a59a346ecd6b4848841215bd1a9c78f8`; integration branch continues from that baseline.  
-**Issue #36:** OPEN. PR #51 adds graph-plus-enabled-binary ZIP round-trip; the current incremental follow-up adds a JSON schema editor for scene/map/level documents. No claim of a full visual engine editor or production readiness.  
+**Only active web integration PR:** none at the 2026-12-15 reconciliation checkpoint. PR #48 and PR #51 are merged.  
+**Latest merged Web units:** PR #48 and PR #51 are merged; integration branch is restored from main `17d75d052b4b90639c84c40595c9e8b6c345bffe`.  
+**Issue #36:** OPEN. PR #51 delivered graph-plus-enabled-binary ZIP round-trip and schema-based Scene/Map/Level authoring. This is not a full visual engine editor, runtime binding or production-readiness claim.  
 **PR #37:** CLOSED without merge; historical branch retained for audit.  
 **Unrelated open Mungil PRs:** #29 and #38 remain outside the Web delivery path.
 
@@ -67,7 +67,8 @@ Statuses: `ACCEPTED` means the defined slice passed its evidence; `IN PROGRESS` 
 - [Issue #36 — Web Asset Pipeline](https://github.com/bowoheru37-crypto/QEngine/issues/36): OPEN. Do not close until its original acceptance criteria have evidence.
 - [PR #46](https://github.com/bowoheru37-crypto/QEngine/pull/46): MERGED — Project Asset Studio MVP and canonical world-document contracts.
 - [PR #47](https://github.com/bowoheru37-crypto/QEngine/pull/47): MERGED — strict supported-media structural validation.
-- [PR #48](https://github.com/bowoheru37-crypto/QEngine/pull/48): sole active Web PR — secure bounded asset-only ZIP bundle; exact-head CI pending.
+- [PR #48](https://github.com/bowoheru37-crypto/QEngine/pull/48): MERGED — secure bounded asset-only ZIP bundle.
+- [PR #51](https://github.com/bowoheru37-crypto/QEngine/pull/51): MERGED — project graph and enabled-binary ZIP round-trip; schema-based Scene/Map/Level authoring.
 - [PR #37](https://github.com/bowoheru37-crypto/QEngine/pull/37): CLOSED without merge; superseded. No duplicate pickup.
 - PRs #44 and #45: merged documentation history. Do not reopen or recreate their work.
 - PRs #42 and #43: merged web-first governance/checklist history. Do not repeat their work unless the underlying requirements or repository state change.
