@@ -384,3 +384,25 @@ A bounded, independently tested sub-slice may be merged without waiting for all 
 - [ ] Complete supported-media capability matrix, mobile/low-memory device testing, and production deployment/monitoring/backup/restore/rollback evidence.
 
 Implementation checkpoint: final docs-synchronized exact PR head `00f7b8933f3dddc55924bdd8cde0629cf1a23e7c`; Validate, Web E2E, Agent API Container and Secret Scanning all PASS (run IDs recorded above). The editor is schema-based JSON authoring only, not a visual editor. PR #51 is ready for review/merge; Issue #36 remains OPEN. Do not mark the editor or issue ACCEPTED until the final exact-head workflow evidence is recorded.
+
+## Current authority — post-merge status (2026-12-14)
+
+This section supersedes older checkpoints above where branch/PR state differs.
+
+- [x] PR #58 manual legacy-reference repair merged to `main`: tested head `35f6906745fade2c1bf28df6d2a89e8e4db7c5ea`; squash merge / current main baseline `9d166a42b413d37334e992f4a87a834e826017f1`.
+- [x] Exact-head Validate `49270757383`, Web E2E `49270757357` and Secret Scanning `49270757421` passed before merge.
+- [x] Post-merge Validate `49271398778`, Web E2E `49271398467` and Secret Scanning `49271398652` passed on the merge commit.
+- [x] Post-merge GitHub Pages workflow `49271395867` passed. Scope remains the static `apps/qengine-prompt-studio/` fallback; this is not deployment of the root React + Express application.
+- [x] Three-run post-merge Lighthouse thresholds passed: all three runs scored Performance 100, Accessibility 100, Best Practices 100 and SEO 100; median LCP 1,672.50 ms, CLS 0.004061, TBT 0 ms; unused JS 30,928 bytes (78.44% below 143,445-byte baseline).
+- [x] Preserve QDAS-001 directory structure; no folder restructuring was performed.
+
+### Still required before the umbrella web issue / production release can be closed
+
+- [ ] Complete the real media capability matrix and end-to-end fixtures: animated GIF preview, parser-grade SVG sanitization, MP4/WebM playback where supported, and actual lazy GLB/glTF/FBX geometry loading with safe project-relative dependency packaging. Metadata inspection is not a renderer.
+- [ ] Complete visual Scene/Map/Level authoring (hierarchy manipulation, tile/map/level tools) and bind those documents/assets to an executing game runtime. Current editor validates and stores canonical JSON; it is not a visual editor or simulation.
+- [ ] Expand real mobile asset-workspace flows and constrained-device validation: quota-failure recovery/retry, batch cancellation/rollback, accessibility, low-memory/thermal behavior and representative physical devices.
+- [ ] Complete security/reliability verification for every enabled media and archive path, including real-world malformed/truncated fixtures, cross-tab contention and recoverability. Cross-database compensation is not a single atomic IndexedDB transaction.
+- [ ] Provision and approve root full-stack hosting, production provider/Firebase/Redis credentials, domain/HTTPS/CORS/trusted-proxy configuration, live API smoke, monitoring/alerts, backup/restore and tested rollback. GitHub Pages remains static-only; `render.yaml` is an auto-deploy-off staging blueprint with externally supplied secrets.
+- [ ] Record W0–W7 traceability and owner release sign-off on one final production release SHA.
+
+**Disposition:** PR #58 is complete and merged as an independently accepted web slice. Issue #36 remains OPEN; the overall web ecosystem is not yet production-released. Do not close the issue or mark W0–W7 complete until the remaining evidence above exists.

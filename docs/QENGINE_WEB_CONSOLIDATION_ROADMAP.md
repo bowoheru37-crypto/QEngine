@@ -447,3 +447,35 @@ Merge a bounded unit to `main` when its own acceptance criteria, security/perfor
 ## Current authoritative delivery state — 2026-12-14
 
 Main baseline: `e612241ce7a4d81436458b1f3da1a4fb59efd53a`. Reuse the one long-lived branch `integration/asset-workspace-mainline`; the only active Web PR is [#48](https://github.com/bowoheru37-crypto/QEngine/pull/48). PRs #46/#47 are merged as independently accepted units. PR #48 is an asset-library bundle, not a full project/game/scene graph export; it supports only PNG/WebP/MP3/OGG/WAV and deliberately rejects scene references, external dependencies and legacy entries. Exact-head validation remains pending for the final PR #48 SHA. W0–W7 remain overall production-readiness gates, not blockers for subsequent independently complete units. Issue #36 stays open.
+
+## Authoritative status after PR #58 merge — 2026-12-14
+
+This checkpoint supersedes earlier statements above naming PR #48 or `integration/asset-workspace-mainline` as the current active web promotion path.
+
+### Mainline and accepted delivery
+
+- Current main baseline at this checkpoint: `9d166a42b413d37334e992f4a87a834e826017f1`.
+- PR #58 ([manual legacy project asset-reference repair](https://github.com/bowoheru37-crypto/QEngine/pull/58)) is squash-merged. Its final tested head was `35f6906745fade2c1bf28df6d2a89e8e4db7c5ea`.
+- Exact-head PR checks: Validate `49270757383`, QEngine Web E2E `49270757357`, Secret Scanning `49270757421` — all PASS.
+- Post-merge checks on main: Validate `49271398778`, QEngine Web E2E `49271398467`, Secret Scanning `49271398652` — all PASS. GitHub Pages build/deploy `49271395867` — PASS.
+- Post-merge Lighthouse: three runs at 100 for Performance, Accessibility, Best Practices and SEO; median LCP 1,672.50 ms, CLS 0.004061, TBT 0 ms; unused JS reduction 78.44%.
+- There is no open web PR at this checkpoint. Open PRs #29 and #38 are Mungil draft work and are not web acceptance items.
+
+### Current delivered web capabilities
+
+- Root React application and Express API build and typecheck; Docker production image and platform `PORT` smoke checks pass.
+- Project-scoped IndexedDB asset persistence and the enabled import/preview/download/delete workflow for PNG, WebP, MP3, OGG and WAV.
+- Secure bounded asset ZIP and project graph + enabled-binary ZIP round-trip, integrity/revision checks and compensating recovery across the separate stores.
+- Schema-based Scene/Map/Level JSON document authoring and graph persistence/export/restore.
+- Legacy string-array asset migration with explicit user mapping for unresolved references; existing world-document graphs no longer suppress the first game-manifest migration, and completed mappings remain authoritative in the persisted graph.
+- Responsive/mobile, game/offline, PWA, IndexedDB and Godot 4 headless browser/regression gates are green for the accepted slices.
+
+### Remaining critical-path work — issue #36 stays open
+
+1. **Media capability:** actual animated GIF, MP4/WebM, SVG and GLB/glTF/FBX support is not accepted. Parser-grade SVG sanitization, real model/media decoders, dependency resolution/packaging and genuine fixture-based verification remain necessary. Do not describe metadata extraction as a preview.
+2. **World editor/runtime:** the existing Scene/Map/Level editor is schema-based JSON authoring, not visual hierarchy manipulation, tile painting, visual level layout or runtime/game binding.
+3. **Mobile/reliability:** expand cancellation and rollback/recovery UX, constrained-storage retries, real low-memory/thermal testing on physical devices, cross-tab behavior and full accessibility/assistive-technology coverage.
+4. **Production operations:** the root React + Express application is not proven to be deployed to a production host. The Pages workflow serves only `apps/qengine-prompt-studio/`. `render.yaml` remains a free staging blueprint with auto-deploy off and secrets supplied externally. Hosting, approved provider/Firebase/Redis configuration, domain/HTTPS/CORS, live API smoke, monitoring/alerts, backup/restore and tested rollback are still release gates.
+5. **Governance/release:** finish W0–W7 route/API/data traceability, operational evidence and explicit owner release sign-off. Preserve all current folders per QDAS-001; do not wholesale merge the stale/diverged integration branch into main.
+
+**Disposition:** PR #58 is fully merged and post-merge CI is green. This is an accepted incremental web delivery, not closure of issue #36 or full production release. The next PR should target `main` and address one independently testable remaining web slice; retain issue #36 as the umbrella acceptance record.
