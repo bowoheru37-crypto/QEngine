@@ -646,6 +646,53 @@ export function runStaticDiagnostics(game: GeneratedGame): DiagnosticCheckItem[]
   return checks;
 }
 
+export interface PreparedMungilWasmRunner {
+  compiled: MungilCompileResult;
+  wasmSupported: boolean;
+  run(params?: number[]): {
+    inspection: MungilBytecodeInspection;
+    vmResult: number;
+    wasmResult: number | null;
+    wasmSupported: boolean;
+  };
+}
+
+/**
+ * Compile and instantiate a Mungil program once, then reuse its VM bytecode and
+ * WebAssembly instance for repeated simulation ticks. This avoids reparsing,
+ * re-optimizing, re-emitting and re-instantiating the same program per frame.
+ */
+export async function prepareMungilWasmRunner(
+  source: string,
+  options: MungilCompileOptions = {}
+): Promise<PreparedMungilWasmRunner> {
+  const compiled = compileMungil(source, options);
+  let wasmRun: ((...params: number[]) => number) | null = null;
+
+  if (typeof WebAssembly !== 'undefined' && typeof WebAssembly.instantiate === 'function') {
+    const wasmCopy = new Uint8Array(compiled.wasm.length);
+    wasmCopy.set(compiled.wasm);
+    const instantiated = await WebAssembly.instantiate(wasmCopy.buffer, {});
+    const candidate = (instantiated.instance.exports as { run?: (...params: number[]) => number }).run;
+    if (typeof candidate === 'function') wasmRun = candidate;
+  }
+
+  const wasmSupported = wasmRun !== null;
+  return {
+    compiled,
+    wasmSupported,
+    run(params: number[] = []) {
+      const inspection = inspectMungilBytecode(compiled.bytecode, {
+        params,
+        fuelLimit: options.fuelLimit,
+      });
+      const vmResult = inspection.result;
+      const wasmResult = wasmRun ? wasmRun(...params) : null;
+      return { inspection, vmResult, wasmResult, wasmSupported };
+    },
+  };
+}
+
 export async function compileAndRunMungilWasm(
   source: string,
   options?: MungilCompileOptions
@@ -656,27 +703,8 @@ export async function compileAndRunMungilWasm(
   wasmResult: number | null;
   wasmSupported: boolean;
 }> {
-  const compiled = compileMungil(source, options);
-  const inspection = inspectMungilBytecode(compiled.bytecode, {
-    params: options?.params,
-    fuelLimit: options?.fuelLimit,
-  });
-  const vmResult = inspection.result;
-  let wasmResult: number | null = null;
-  let wasmSupported = false;
-
-  if (typeof WebAssembly !== 'undefined' && typeof WebAssembly.instantiate === 'function') {
-    wasmSupported = true;
-    const wasmCopy = new Uint8Array(compiled.wasm.length);
-    wasmCopy.set(compiled.wasm);
-    const instantiated = await WebAssembly.instantiate(wasmCopy.buffer, {});
-    const runFn = (instantiated.instance.exports as { run?: (...args: number[]) => number }).run;
-    if (typeof runFn === 'function') {
-      wasmResult = runFn(...(options?.params ?? []));
-    }
-  }
-
-  return { compiled, inspection, vmResult, wasmResult, wasmSupported };
+  const runner = await prepareMungilWasmRunner(source, options);
+  return { compiled: runner.compiled, ...runner.run(options?.params ?? []) };
 }
 
 export function formatMungilVersionBanner(): string {
