@@ -79,7 +79,8 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
   const [loadingSuite, setLoadingSuite] = useState(false);
   const [runningTests, setRunningTests] = useState(false);
   const [testResults, setTestResults] = useState<AutomatedCheckResult[]>([]);
-  const [fpsEstimate, setFpsEstimate] = useState<number>(60);
+  const [fpsEstimate, setFpsEstimate] = useState<number | null>(null);
+  const [godotFileCount, setGodotFileCount] = useState<number | null>(null);
   const [monitorActive, setMonitorActive] = useState(false);
 
   const staticDiagnostics = useMemo(() => runStaticDiagnostics(activeGame), [activeGame]);
@@ -104,6 +105,13 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
 
   useEffect(() => {
     void loadDiagnosticsSuite();
+  }, []);
+
+  useEffect(() => {
+    void fetch(`${import.meta.env.BASE_URL}data/godot-ecosystem.json`, { cache: 'force-cache' })
+      .then((response) => response.ok ? response.json() as Promise<{ totalFiles?: number }> : null)
+      .then((data) => { if (typeof data?.totalFiles === 'number') setGodotFileCount(data.totalFiles); })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -305,7 +313,7 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5">
           <div className="text-[11px] text-slate-500 flex items-center justify-between">
-            <span>Monitor FPS</span>
+            <span>FPS Browser (monitor)</span>
             <button
               type="button"
               onClick={() => setMonitorActive((m) => !m)}
@@ -314,7 +322,8 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
               {monitorActive ? 'Jeda' : 'Aktifkan'}
             </button>
           </div>
-          <div className="mt-1 text-xl font-bold font-mono tabular-nums">{fpsEstimate} FPS</div>
+          <div className="mt-1 text-xl font-bold font-mono tabular-nums">{fpsEstimate === null ? "Belum diukur" : `${fpsEstimate} FPS`}</div>
+          <div className="mt-1 text-[10px] text-slate-500">Target preset Low-Entry: 30 FPS · bukan FPS game</div>
         </div>
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5">
           <div className="text-[11px] text-slate-500">Ukuran HTML5 Aktif</div>
@@ -323,7 +332,7 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5">
           <div className="text-[11px] text-slate-500">Godot Source Files</div>
           <div className="mt-1 text-xl font-bold font-mono tabular-nums">
-            {suite ? suite.godot.totalFiles : loadingSuite ? '...' : '—'}
+            {suite?.godot.totalFiles ?? godotFileCount ?? (loadingSuite ? '...' : '—')}
           </div>
         </div>
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5">
@@ -331,7 +340,7 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
           <div className="mt-1 text-xl font-bold font-mono tabular-nums">
             {suite
               ? `${suite.gemini.embeddingCache.queryVectorsCached}/${suite.gemini.assistCacheEntries ?? 0}/${suite.gemini.ttsCacheEntries}`
-              : '0/0/0'}
+              : 'Backend tidak tersedia'}
           </div>
         </div>
       </div>
