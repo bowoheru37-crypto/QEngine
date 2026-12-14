@@ -30,9 +30,11 @@ jobs:
       - name: Install pinned MCP dependencies
         working-directory: services/qengine-mcp
         run: npm install --ignore-scripts --no-audit --no-fund
-      - name: Run MCP security tests
+      - name: Run MCP security and protocol tests
         working-directory: services/qengine-mcp
         run: npm test
-      - name: Verify server entry syntax
+      - name: Verify Node and Worker entry syntax
         working-directory: services/qengine-mcp
-        run: node --check src/server.mjs
+        run: |
+          node --check src/server.mjs
+          node --check src/worker.mjs
