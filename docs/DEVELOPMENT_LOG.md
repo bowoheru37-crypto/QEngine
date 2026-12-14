@@ -1089,3 +1089,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Exact-main push workflows for the baseline SHA: Validate `49276512897` PASS; QEngine Web E2E `49276512889` PASS; Secret Scanning `49276512892` PASS. These are baseline-only and do not validate subsequent integration commits.
 - Current work performed: documentation/governance reconciliation only. No application source code or runtime behavior changed; no feature-completion claim is made.
 - Next: inspect and test one unmet Issue #36 criterion at a time on this branch; open one Web PR only after the bounded batch and exact-head CI are ready.
+
+
+## 2026-12-15 — PR #63 merged and canonical branch restored
+
+- PR #63 merged successfully by squash as `3de0e037a50139aa1422b5014ded5d2c92d32d4c` after all three exact-head checks passed at `133d3ec85a66a256aad624cec53b141461dcb89f`.
+- GitHub auto-deleted `integration/asset-workspace-mainline` on merge. Recreated the canonical branch at the exact post-merge main SHA; no competing branch was introduced.
+- Post-merge push checks: Secret Scanning PASS; Validate was still running at the last poll. Recheck before treating all post-merge checks as complete.
+- Re-inspected SVG trust boundary and dependencies. No maintained XML parser is present in package dependencies or bun lockfile. A parser-grade sanitizer must not be approximated with regex; dependency/lockfile integration is a prerequisite.
+- No application source changes were made. Issue #36 remains OPEN. Next bounded implementation unit is parser-backed SVG sanitization, followed by adversarial tests and explicit SVG capability gates for browser preview/server ingestion.
