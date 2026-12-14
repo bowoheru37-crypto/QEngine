@@ -626,7 +626,7 @@ export function inspectAudioDurationHeader(bytes: Uint8Array, format: GameAssetF
 }
 
 
-function assetBytesMatchFormat(format: GameAssetFormat, bytes: Uint8Array): boolean {
+export function isGameAssetBytesMatchingFormat(format: GameAssetFormat, bytes: Uint8Array): boolean {
   const ascii = (start: number, length: number) =>
     String.fromCharCode(...bytes.subarray(start, start + length));
   const startsWith = (signature: number[]) =>
@@ -728,7 +728,7 @@ export function parseBundledGameAssetBytes(
     );
   }
 
-  if (!assetBytesMatchFormat(detected.format, bytes)) {
+  if (!isGameAssetBytesMatchingFormat(detected.format, bytes)) {
     throw new Error('ASSET_SIGNATURE_MISMATCH: isi file tidak cocok dengan format yang dinyatakan.');
   }
 

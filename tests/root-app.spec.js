@@ -181,6 +181,51 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   expect(consoleErrors).toEqual([]);
 });
 
+
+test("Project Asset Studio imports, previews, downloads and deletes a project-scoped image", async ({ page }) => {
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => {
+    const body = [
+      'event: progress\\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\\n\\n") + "\\n\\n";
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      headers: { "cache-control": "no-cache" },
+      body
+    });
+  });
+
+  await page.goto("/");
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("Project asset workspace fixture");
+  await page.getByRole("button", { name: "Buat Game" }).click();
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+  await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toBeVisible();
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAAWgmWQ0AAAAASUVORK5CYII=",
+    "base64"
+  );
+  const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
+  await input.setInputFiles({ name: "fixture.png", mimeType: "image/png", buffer: png });
+
+  await expect(page.getByRole("button", { name: /fixture\\.png/ })).toBeVisible();
+  const preview = page.locator('img[alt="fixture.png"]');
+  await expect(preview).toBeVisible();
+  await expect.poll(() => preview.evaluate((image) => image.complete && image.naturalWidth === 1 && image.naturalHeight === 1)).toBe(true);
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Unduh" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("fixture.png");
+
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Hapus" }).click();
+  await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
+});
+
 test("Godot source endpoint serves 16 full allowlisted modules and rejects traversal", async ({ request }) => {
   const valid = await request.post("/api/godot/modules", { data: { paths: modules } });
   expect(valid.ok()).toBe(true);

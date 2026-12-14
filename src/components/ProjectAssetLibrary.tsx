@@ -6,9 +6,7 @@ import {
   listStoredAssets,
   saveStoredAsset,
 } from '../lib/assetStore';
-import { MAX_ASSET_FILE_BYTES } from '../lib/assetManifest';
-import { MAX_SINGLE_ASSET_BYTES } from '../lib/gameAssets';
-import { parseBundledGameAssetBytes } from '../lib/gameAssets';
+import { MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES, inspectProjectAssetFile } from '../lib/projectAssetImport';
 import type { QEngineAssetFormat, QEngineAssetKind, QEngineAssetRecord } from '../types/assets';
 import { getAssetProjectId } from '../lib/assetProjectIdentity';
 
@@ -26,9 +24,7 @@ function createAssetId(): string {
   return `asset_${Array.from(random, (value) => value.toString(16).padStart(2, '0')).join('')}`;
 }
 
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const buffer = new ArrayBuffer(bytes.byteLength);
-  new Uint8Array(buffer).set(bytes);
+async function sha256Hex(buffer: ArrayBuffer): Promise<string> {
   const digest = await globalThis.crypto.subtle.digest('SHA-256', buffer);
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
 }
@@ -45,7 +41,10 @@ function errorMessage(error: unknown): string {
     ASSET_STORAGE_QUOTA_EXCEEDED: 'Penyimpanan browser penuh. Hapus aset yang tidak diperlukan atau kosongkan ruang browser.',
     ASSET_PROJECT_COUNT_LIMIT: 'Batas 200 aset per proyek telah tercapai.',
     ASSET_PROJECT_SIZE_LIMIT: 'Batas total penyimpanan proyek 200 MB telah tercapai.',
-    ASSET_FILE_LIMIT: 'File kosong atau melebihi batas 350 KB untuk jalur import yang sudah tervalidasi.',
+    ASSET_FILE_LIMIT: 'File kosong atau melebihi batas impor pustaka proyek 10 MB.',
+    ASSET_FORMAT_UNSUPPORTED: 'Format file belum didukung oleh pustaka proyek.',
+    ASSET_SIGNATURE_MISMATCH: 'Isi file tidak cocok dengan format yang dinyatakan.',
+    ASSET_IMAGE_DIMENSIONS_INVALID: 'Dimensi gambar tidak didukung atau terlalu besar untuk pratinjau aman.',
     ASSET_CHECKSUM_MISMATCH: 'Verifikasi checksum file gagal.',
     ASSET_STORAGE_UNAVAILABLE: 'IndexedDB tidak tersedia pada browser ini.',
   };
@@ -125,13 +124,11 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         if (controller.signal.aborted) break;
         const file = incoming[index];
         setProgress(`Memvalidasi ${index + 1}/${incoming.length}: ${file.name}`);
-        if (file.size <= 0 || file.size > Math.min(MAX_ASSET_FILE_BYTES, MAX_SINGLE_ASSET_BYTES)) throw new Error('ASSET_FILE_LIMIT');
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const parsed = parseBundledGameAssetBytes(file.name, bytes, index);
-        if (!ACCEPTED_FORMATS.has(parsed.format as QEngineAssetFormat)) {
-          throw new Error(`Format ${parsed.format} belum tersedia di pustaka proyek.`);
-        }
-        const kind: QEngineAssetKind = parsed.role === 'audio' ? 'audio' : 'image';
+        if (file.size <= 0 || file.size > MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES) throw new Error('ASSET_FILE_LIMIT');
+        const fileBuffer = await file.arrayBuffer();
+        const parsed = inspectProjectAssetFile(file.name, new Uint8Array(fileBuffer));
+        if (!ACCEPTED_FORMATS.has(parsed.format)) throw new Error('ASSET_FORMAT_UNSUPPORTED');
+        const kind: QEngineAssetKind = parsed.kind;
         const id = createAssetId();
         const record: QEngineAssetRecord = {
           id,
@@ -141,14 +138,14 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           format: parsed.format as QEngineAssetFormat,
           mimeType: parsed.mimeType,
           sizeBytes: bytes.byteLength,
-          sha256: await sha256Hex(bytes),
+          sha256: await sha256Hex(fileBuffer),
           importedAt: new Date().toISOString(),
           source: 'user-import',
           validation: 'partial',
           preview: { available: true, mode: kind === 'image' ? 'image' : 'audio' },
           dependencies: [],
           ...(parsed.width ? { width: parsed.width, height: parsed.height } : {}),
-          ...(parsed.durationSec ? { durationMs: parsed.durationSec * 1000 } : {}),
+          ...(parsed.durationMs ? { durationMs: parsed.durationMs } : {}),
         };
         if (knownChecksums.has(record.sha256)) {
           duplicates += 1;
@@ -156,9 +153,8 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           continue;
         }
         setProgress(`Menyimpan ${index + 1}/${incoming.length}: ${file.name}`);
-        const blobBuffer = new ArrayBuffer(bytes.byteLength);
-        new Uint8Array(blobBuffer).set(bytes);
-        await saveStoredAsset(projectId, record, new Blob([blobBuffer], { type: parsed.mimeType }), { signal: controller.signal });
+        const safeBlob = file.slice(0, file.size, parsed.mimeType);
+        await saveStoredAsset(projectId, record, safeBlob, { signal: controller.signal });
         imported += 1;
         knownChecksums.add(record.sha256);
       }
@@ -220,7 +216,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-bold">Pustaka Aset Proyek</h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Penyimpanan lokal terpisah per proyek · maksimal 200 aset / 200 MB; batas file awal 350 KB.</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Penyimpanan lokal terpisah per proyek · maksimal 200 aset / 200 MB; batas impor 10 MB per file.</p>
         </div>
         <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-[#a4f36c] px-3 text-xs font-bold text-[#09121e]">
           {busy ? 'Mengimpor…' : 'Tambah aset'}
@@ -228,7 +224,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
             onChange={(event) => { void importFiles(event.target.files); event.currentTarget.value = ''; }} />
         </label>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">Format aktif: PNG, WebP, MP3, OGG, WAV (maksimal 350 KB per file mengikuti parser mobile yang tervalidasi). SVG, arsip ZIP, dan model 3D belum diaktifkan di pustaka ini karena sanitasi/preview dan alur dependensinya belum lolos penerimaan.</p>
+      <p className="mt-2 text-[11px] text-slate-500">Format aktif: PNG, WebP, MP3, OGG, WAV (maksimal 10 MB per file, tanpa konversi Base64). Validasi format memakai allowlist dan signature; pratinjau media tetap parsial. SVG, arsip ZIP, dan model 3D belum diaktifkan karena sanitasi, pembatasan ekstraksi, pratinjau, dan alur dependensinya belum lolos penerimaan.</p>
       {progress && <p role="status" className="mt-3 text-xs text-slate-600 dark:text-slate-300">{progress}</p>}
       {busy && <button type="button" onClick={() => abortRef.current?.abort()} className="mt-2 min-h-9 rounded-lg border border-amber-500 px-3 text-xs font-semibold">Batalkan impor</button>}
       {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
