@@ -5,7 +5,7 @@
 **Last verified:** 2026-12-14  
 **Current main:** `d7b72292a59a346ecd6b4848841215bd1a9c78f8`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
-**Only active web integration PR:** #51, draft; final docs-synchronized exact-head CI passed on `c76d7611354a046fa90b622f3d47564b1876fe23` (Validate 49235203833, Web E2E 49235203905, Agent API Container 49235203851, Secret Scanning 49235203906).  
+**Only active web integration PR:** #51, draft; exact-head CI passed on code SHA `1ba6c3f0d8882f0d27d301492cd2b690d665b829` (Validate 49235739817, Web E2E 49235739748, Agent API Container 49235739765, Secret Scanning 49235739864); this includes scene/map/level round-trip tests.  
 **Latest merged Web units:** PRs #46–#50. PR #50 merged as `d7b72292a59a346ecd6b4848841215bd1a9c78f8`; post-merge Validate QEngine Web, QEngine Web E2E and Secret Scanning passed. Integration branch is synchronized exactly to main before PR #51.  
 **Issue #36:** OPEN. PR #50 added the versioned project graph envelope, revision-safe IndexedDB metadata and Project Asset Library snapshot save/reload. PR #51 adds full graph-plus-enabled-binary ZIP round-trip; final exact-head CI is green and its evidence is recorded below.  
 **PR #37:** CLOSED without merge; historical branch retained for audit.  
@@ -723,7 +723,7 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Exact code SHA `6b62a7cf12378a83464680ba808bbb71e8427cc1`: Validate run `49234698600` PASS; Web E2E run `49234698828` PASS; Agent API Container run `49234698665` PASS; Secret Scanning run `49234698681` PASS.
 - E2E includes project graph ZIP export, asset removal, graph ZIP import, byte/preview recovery, revision increments and snapshot reload. All three Lighthouse audits passed: Performance/Accessibility/Best Practices/SEO 100; median LCP 1,675.08 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction). Artifact `qengine-lighthouse-report`, ID `16725264887`.
 - First build attempt found TS1160 in the new graph bundle fixture; corrected in `6b62a7cf12378a83464680ba808bbb71e8427cc1`. Failed earlier SHA is not accepted as evidence.
-- Remaining Issue #36 work: complete scene/map/level schema round-trip and editor binding, legacy project migration, broader media capability matrix, full mobile asset-workspace coverage, low-resource device tests and production operations.
+- Remaining Issue #36 work: editor authoring/binding, legacy project migration, broader media capability matrix, full mobile asset-workspace coverage, low-resource device tests and production operations.
 
 
 ### PR #51 final documentation-synchronized exact-head CI — graph ZIP round-trip
@@ -737,3 +737,17 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Lighthouse: Performance 100/100/100, Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100. Median LCP 1,525.02 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16726628977`.
 - The archive round-trip is accepted for the enabled PNG/WebP/WAV/MP3/OGG set. Cross-database operations remain compensating transactions rather than a single atomic IndexedDB transaction.
 - Issue #36 remains open for world-editor binding, complete migration, extended media, full mobile asset-workspace coverage, low-resource testing and production operations.
+
+
+### PR #51 scene/map/level graph round-trip expansion — exact-head acceptance
+
+- Exact tested code SHA: `1ba6c3f0d8882f0d27d301492cd2b690d665b829`.
+- Expanded project graph contract tests to round-trip scene, map and level documents together, with canonical reference equality and deterministic serialization.
+- Expanded graph archive round-trip fixture to include all three world-document types and their asset references.
+- Validate QEngine Web — run `49235739817`: PASS.
+- QEngine Web E2E — run `49235739748`: PASS (graph ZIP UI round-trip, asset restoration, revisions, PWA, mobile/game/offline, Godot headless, three-run Lighthouse).
+- QEngine Agent API Container — run `49235739765`: PASS.
+- Secret Scanning — run `49235739864`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE: no Firestore path changes.
+- Lighthouse: all three runs scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,680.10 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16727271810`.
+- The exact-head evidence now supports the Issue #36 scene/map/level deterministic graph round-trip and graph-plus-enabled-binary ZIP criteria. Complete legacy migration and authoring/editor integration remain separate acceptance items.
