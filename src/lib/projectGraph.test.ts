@@ -5,7 +5,7 @@ import { parseProjectGraph, serializeProjectGraph, validateProjectGraph } from '
 const NOW = '2026-12-14T00:00:00.000Z';
 const ASSET_ID = 'asset_12345678-1234-1234-1234-123456789012';
 const asset = {
-  id: ASSET_ID, name: 'sprite.png', path: `assets/image/${ASSET_ID}.png',
+  id: ASSET_ID, name: 'sprite.png', path: `assets/image/${ASSET_ID}.png`,
   kind: 'image', format: 'png', mimeType: 'image/png', sizeBytes: 68,
   sha256: 'a'.repeat(64), importedAt: NOW, source: 'user-import', validation: 'partial',
   preview: { available: true, mode: 'image' }, dependencies: [],
