@@ -21,16 +21,20 @@ const result = await build({
   external: ['node:*'],
 });
 
-const externalImports = Object.values(result.metafile.outputs)
-  .flatMap((output) => output.imports)
-  .filter((entry) => entry.external && !entry.path.startsWith('node:'));
+const externalImports = [...new Set(
+  Object.values(result.metafile.outputs)
+    .flatMap((output) => output.imports)
+    .filter((entry) => entry.external)
+    .map((entry) => entry.path),
+)].sort();
 
-if (externalImports.length > 0) {
+const unresolvedImports = externalImports.filter((specifier) => !specifier.startsWith('node:'));
+if (unresolvedImports.length > 0) {
   throw new Error(
-    `Worker bundle contains unresolved non-Node imports: ${externalImports.map((entry) => entry.path).join(', ')}`,
+    `Worker bundle contains unresolved non-Node imports: ${unresolvedImports.join(', ')}`,
   );
 }
 
 const { size } = await stat(outputFile);
 console.log(`QEngine MCP Worker bundle created: dist/worker.mjs (${size} bytes)`);
-console.log('External imports are limited to Node built-ins supported by the Workers compatibility runtime.');
+console.log(`External Node built-ins: ${externalImports.join(', ') || 'none'}`);
