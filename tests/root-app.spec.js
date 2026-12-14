@@ -864,3 +864,20 @@ test("Project Asset Library migrates uniquely matched legacy game asset names in
   });
   expect(graph.assetManifest.legacyEntries || []).toEqual([]);
 });
+
+
+test("low-entry Android cold start avoids remote fonts and fits a 320px viewport", async ({ page }) => {
+  const fontRequests = [];
+  page.on("request", request => {
+    if (/fonts\\.(googleapis|gstatic)\\.com/i.test(request.url())) fontRequests.push(request.url());
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(fontRequests).toEqual([]);
+
+  await page.getByRole("button", { name: "Engine Core" }).click();
+  await page.getByRole("button", { name: "Preset & Akses" }).click();
+  await expect(page.locator("#target-fps-select")).toHaveValue("30");
+});
