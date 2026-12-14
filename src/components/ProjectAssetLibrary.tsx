@@ -432,7 +432,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         assets: records,
         references: current?.assetManifest.references.filter((reference) => reference.ownerType === 'game') || [],
         ...(current?.assetManifest.legacyEntries ? { legacyEntries: current.assetManifest.legacyEntries } : {}),
-      }, gameId, legacyAssetManifest, updatedAt);
+      }, gameId, current ? undefined : legacyAssetManifest, updatedAt);
       const graph = await saveStoredProjectGraph({
         schemaVersion: 'qengine.project-graph/v1',
         projectId,
@@ -574,7 +574,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         assets: records,
         references: current?.assetManifest.references.filter((reference) => reference.ownerType === 'game') || [],
         ...(current?.assetManifest.legacyEntries ? { legacyEntries: current.assetManifest.legacyEntries } : {}),
-      }, gameId, legacyAssetManifest, updatedAt);
+      }, gameId, current ? undefined : legacyAssetManifest, updatedAt);
       const graph = {
         schemaVersion: 'qengine.project-graph/v1' as const,
         projectId,
