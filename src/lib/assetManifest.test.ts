@@ -151,6 +151,22 @@ describe('project world and legacy asset reference reconciliation', () => {
     assert.equal(hasMigratedLegacyGameAssetReferences(manifest({
       references: [{
         assetId: asset().id,
+        ownerType: 'scene',
+        ownerId: 'scene_main',
+        role: 'scene-resource',
+      }],
+    })), false);
+    assert.equal(hasMigratedLegacyGameAssetReferences(manifest({
+      references: [{
+        assetId: asset().id,
+        ownerType: 'game',
+        ownerId: 'game_main',
+        role: 'thumbnail',
+      }],
+    })), false);
+    assert.equal(hasMigratedLegacyGameAssetReferences(manifest({
+      references: [{
+        assetId: asset().id,
         ownerType: 'game',
         ownerId: 'game_main',
         role: 'legacy-manifest',
