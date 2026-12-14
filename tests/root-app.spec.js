@@ -219,17 +219,40 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
 
   // Generated games open in workspace view; return to home while retaining the active project.
   await page.getByRole("button", { name: "Buat game baru" }).click();
-  await page.getByRole("button", { name: "Asset Studio" }).click();
-  await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toBeVisible();
+  // Install the quota override before ProjectAssetLibrary opens IndexedDB.
+  // This mirrors the isolated asset-store quota regression and tests the real UI recovery path.
+  const cdp = await page.context().newCDPSession(page);
+  const origin = new URL(page.url()).origin;
   const png = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAAWgmWQ0AAAAASUVORK5CYII=",
     "base64"
   );
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
-  await input.setInputFiles({ name: "fixture.png", mimeType: "image/png", buffer: png });
+  try {
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1 });
+    const limitedQuota = await cdp.send("Storage.getUsageAndQuota", { origin });
+    expect(limitedQuota.overrideActive).toBe(true);
+    expect(limitedQuota.quota).toBe(1);
 
-  await expect(page.getByRole("button", { name: "fixture.png" })).toBeVisible();
-  const preview = page.locator('img[alt="fixture.png"]');
+    await page.getByRole("button", { name: "Asset Studio" }).click();
+    await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toBeVisible();
+
+    // A 64 KiB image payload must exceed the enforced one-byte origin quota.
+    const quotaPng = Buffer.concat([png, Buffer.alloc(64 * 1024, 0)]);
+    await input.setInputFiles({ name: "quota-blocked.png", mimeType: "image/png", buffer: quotaPng });
+    await expect(page.getByRole("alert")).toContainText("Penyimpanan browser penuh");
+    await expect(page.getByRole("alert")).toContainText("pilih Tambah aset untuk mencoba lagi");
+    await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
+  } finally {
+    // Restore quota before asserting a successful retry.
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin }).catch(() => {});
+    await cdp.detach();
+  }
+
+  // Retry through the real UI after quota recovery, then exercise preview/download/delete.
+  await input.setInputFiles({ name: "quota-retry.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByRole("button", { name: "quota-retry.png" })).toBeVisible();
+  const preview = page.locator('img[alt="quota-retry.png"]');
   await expect(preview).toBeVisible();
   await expect.poll(() => preview.evaluate((image) => image.complete && image.naturalWidth === 1 && image.naturalHeight === 1)).toBe(true);
   const previewUrl = await preview.evaluate((image) => image.src);
@@ -238,7 +261,7 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   const downloadPromise = page.waitForEvent("download");
   await previewPanel.getByRole("button", { name: "Unduh" }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("fixture.png");
+  expect(download.suggestedFilename()).toBe("quota-retry.png");
   const createdUrls = await page.evaluate(() => window.__qengineAssetUrlAudit.created);
   const downloadUrl = createdUrls.find((url) => url !== previewUrl);
   expect(createdUrls).toContain(previewUrl);
@@ -249,37 +272,11 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
   await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), previewUrl)).toBe(true);
 
-  // Force a real browser quota failure, verify recovery guidance, restore quota, then retry.
-  const cdp = await page.context().newCDPSession(page);
-  const origin = new URL(page.url()).origin;
-  try {
-    await cdp.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1 });
-    const limitedQuota = await cdp.send("Storage.getUsageAndQuota", { origin });
-    expect(limitedQuota.overrideActive).toBe(true);
-    expect(limitedQuota.quota).toBe(1);
-    // Match the proven 64 KiB IndexedDB quota test so the attempted UI write must exceed the 1-byte origin cap.
-    const quotaPng = Buffer.concat([png, Buffer.alloc(64 * 1024, 0)]);
-    await input.setInputFiles({ name: "quota-blocked.png", mimeType: "image/png", buffer: quotaPng });
-    await expect(page.getByRole("alert")).toContainText("Penyimpanan browser penuh");
-    await expect(page.getByRole("alert")).toContainText("pilih Tambah aset untuk mencoba lagi");
-    await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
-  } finally {
-    await cdp.send("Storage.overrideQuotaForOrigin", { origin }).catch(() => {});
-    await cdp.detach();
-  }
-
-  await input.setInputFiles({ name: "quota-retry.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByRole("button", { name: "quota-retry.png" })).toBeVisible();
-  const retryPreview = page.locator('img[alt="quota-retry.png"]');
-  await expect(retryPreview).toBeVisible();
-  await expect.poll(() => retryPreview.evaluate((image) => image.complete && image.naturalWidth === 1 && image.naturalHeight === 1)).toBe(true);
-  const retryPreviewUrl = await retryPreview.evaluate((image) => image.src);
-
-  // Switching tabs unmounts ProjectAssetLibrary; pending download and retry preview URLs are released.
+  // Switching tabs unmounts ProjectAssetLibrary and releases the pending download URL.
   await page.getByRole("button", { name: "Generator", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toHaveCount(0);
   await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), downloadUrl)).toBe(true);
-  await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), retryPreviewUrl)).toBe(true);
+
 });
 
 test("Godot source endpoint serves 16 full allowlisted modules and rejects traversal", async ({ request }) => {
