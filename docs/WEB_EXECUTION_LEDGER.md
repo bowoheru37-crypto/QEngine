@@ -912,3 +912,10 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - A source review found over-escaped decimal regex metacharacters in the strict QASM parser, plus missing decimal-only validation for `param` metadata. Corrected the patterns and added regression coverage for non-decimal parameter slots.
 - Added coverage for the bounded Q16.16 PRNG range helper. The final source/test commits in this follow-up are `3403ef84d6d5ebf1c8d2e0d5ab85e33b5210a4d8`, `c052293486791fcad068396cd58649b16143af86`, and `ec6bff8cbc4048c779d99f6c7d80a3ed377e2141`.
 - The previously observed type errors were addressed, but the final parser/test follow-up has not been run by exact-head CI or locally. The QASM/QEBN slice remains **IN PROGRESS / NOT ACCEPTED** until the final documentation-synchronized head passes TypeScript build, the integrated planning/runtime suite, the QASM/QEBN regression tests, WebAssembly validation/parity, and the repository-required security/E2E workflows.
+
+### QASM/QEBN boundary validation polish — 2026-12-15
+
+- Corrected the QASM decimal regex escaping discovered during source review; numeric constants and parameter slots now accept only the documented decimal/exponent grammar, not hexadecimal coercions. Added a regression case for malformed `param` slot metadata.
+- Added explicit `clampQ16` min/max ordering validation and its regression case. Renamed internal QEBN FNV-1a variables from CRC terminology to checksum terminology; the QEBN v1 bytes and checksum algorithm are unchanged.
+- Follow-up commits: `142c934896853690e35fbc97a7548573936b960b`, `805c519c64b17c6f6f4e39c6c3df7dcba9cfb66e`, `445e223a9709030731ceb4fe28e8ca39be177089`, `542f2fea385886936b79ea1d19fbc6a1f16efe94`.
+- This is source-level hardening plus test coverage only. No exact-head build/test result is claimed for these follow-up commits; the slice remains unaccepted pending the final required CI evidence.
