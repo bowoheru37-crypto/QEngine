@@ -32,8 +32,11 @@ function migrateProjectGameReferences(
   legacyAssetManifest: readonly string[] | undefined,
   updatedAt: string,
 ): QEngineAssetManifestV1 {
-  const legacyEntries = [...(manifest.legacyEntries || []), ...(legacyAssetManifest || [])];
-  if (!gameId || legacyEntries.length === 0) return manifest;
+  const legacyEntries = [...new Set([...(manifest.legacyEntries || []), ...(legacyAssetManifest || [])])];
+  if (legacyEntries.length === 0) return manifest;
+  if (!gameId || !/^[a-zA-Z0-9_-]{1,128}$/.test(gameId)) {
+    return { ...manifest, legacyEntries };
+  }
   return migrateLegacyGameAssetReferences(manifest, gameId, legacyEntries, updatedAt);
 }
 
@@ -436,7 +439,10 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       }, { expectedRevision: current?.revision || 0 });
       setGraphRevision(graph.revision);
       const unresolvedLegacy = assetManifest.legacyEntries?.length || 0;
-      setProgress(`Snapshot graph tersimpan · revision ${graph.revision} · ${records.length} aset. ${unresolvedLegacy > 0 ? `${unresolvedLegacy} nama aset lama belum cocok dan dipertahankan untuk perbaikan.` : 'Referensi aset game lama sudah dipetakan bila tersedia.'}`);
+      const migratedLegacy = new Set(assetManifest.references
+        .filter((reference) => reference.ownerType === 'game' && reference.role === 'legacy-manifest')
+        .map((reference) => reference.assetId)).size;
+      setProgress(`Snapshot graph tersimpan · revision ${graph.revision} · ${records.length} aset · ${migratedLegacy} referensi aset lama dipetakan. ${unresolvedLegacy > 0 ? `${unresolvedLegacy} nama aset lama belum cocok dan dipertahankan untuk perbaikan.` : ''}`);
     } catch (cause) {
       setError(errorMessage(cause));
       setProgress('');
