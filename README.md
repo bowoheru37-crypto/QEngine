@@ -7,7 +7,8 @@ QEngine is a browser-first **Game Generator & Web Game Architect**. The consolid
 - **Primary source:** root Vite/React app in src/.
 - **API:** Express entry point server.ts with supporting modules in server/.
 - **PWA:** root public/ manifest, icons, offline fallback and scoped service worker, registered from src/main.tsx.
-- **Legacy fallback:** apps/qengine-prompt-studio/ remains the current GitHub Pages target while the full-stack app's API hosting and production configuration are completed. It is intentionally retained; GitHub Pages cannot host the Express API.
+- **GitHub Pages:** the root Vite/React app is deployed as a static frontend. GitHub Pages does not execute the Express API in server.ts; AI generation/refinement and other server-backed routes require a separately deployed API host.
+- **Legacy fallback:** apps/qengine-prompt-studio/ remains a separate no-backend static fallback and is intentionally retained.
 
 The root application exposes Generator, Prompt Studio, Arcade and Godot Explorer in one navigation surface. Secondary views and Firebase/ZIP tooling are lazy-loaded. The browser PWA shell is cached independently of API requests; API and cross-origin traffic are not stored by the service worker.
 
@@ -45,7 +46,7 @@ The root application is served locally at http://localhost:3000. The server hono
 - VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID: required Firebase web-app configuration.
 - VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, and VITE_FIREBASE_DATABASE_ID: optional/feature-dependent Firebase configuration.
 
-Every VITE_* value is included in the browser build and is **public client configuration**, not secret storage. Restrict the Firebase browser API key by exact HTTP referrers and allowed APIs in Google Cloud Console. Keep Admin SDK/service-account credentials and all AI provider keys server-side. See [Firebase and credential security](docs/SECURITY_FIREBASE.md).
+Every VITE_* value is included in the browser build and is **public client configuration**, not secret storage. Restrict the Firebase browser API key by exact HTTP referrers and allowed APIs in Google Cloud Console. Keep Admin SDK/service-account credentials and all AI provider keys server-side. See [Firebase and credential security](docs/SECURITY_FIREBASE.md). For GitHub Pages, add the required web-app values as repository Actions variables (preferred) or secrets; the Pages workflow maps either source. See [GitHub Pages Firebase configuration](docs/DEPLOYMENT_GITHUB_PAGES_FIREBASE.md).
 
 PORT defaults to 3000 locally and is read from the host environment when provided. The server defaults TRUST_PROXY_HOPS to 0. Set it only to the exact number of trusted reverse-proxy hops for the selected host; do not trust arbitrary forwarded headers. When horizontally scaling, configure both UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN and keep REQUIRE_SHARED_RATE_LIMIT=true; the production startup guard prevents silently relying on process-local counters.
 
