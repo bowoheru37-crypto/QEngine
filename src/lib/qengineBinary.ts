@@ -293,7 +293,7 @@ function parseQasmSource(source: string): {
       if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(parts[1])) {
         throw new Error(`Baris ${lineNo}: nama konstanta "${parts[1]}" tidak valid.`);
       }
-      if (!/^-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$/.test(parts[2])) {
+      if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(parts[2])) {
         throw new Error(`Baris ${lineNo}: nilai konstanta "${parts[2]}" tidak valid.`);
       }
       const val = Number(parts[2]);
@@ -333,7 +333,7 @@ function parseQasmSource(source: string): {
         const constIdx = constMap.has(raw)
           ? constMap.get(raw)!
           : (() => {
-              if (!/^-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$/.test(raw)) {
+              if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw)) {
                 throw new Error(`Baris ${lineNo}: konstanta "${raw}" tidak dikenal.`);
               }
               const num = Number(raw);
@@ -356,10 +356,10 @@ function parseQasmSource(source: string): {
       case 'load_param': {
         expectArgs(2);
         const rd = parseRegister(parts[1], lineNo);
-        if (!/^\\d+$/.test(parts[2])) {
+        if (!/^\d+$/.test(parts[2])) {
           throw new Error(`Baris ${lineNo}: slot param harus integer desimal.`);
         }
-        if (!/^\\d+$/.test(parts[2])) {
+        if (!/^\d+$/.test(parts[2])) {
           throw new Error(`Baris ${lineNo}: indeks param harus integer desimal.`);
         }
         const slot = Number(parts[2]);
