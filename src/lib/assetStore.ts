@@ -279,6 +279,141 @@ export async function saveStoredAsset(
   });
 }
 
+
+export interface StoredAssetInput {
+  asset: QEngineAssetRecord;
+  blob: Blob;
+}
+
+/**
+ * Atomically persists a bounded batch after validating every record and checksum.
+ * The single IndexedDB transaction prevents partially imported project bundles.
+ */
+export async function saveStoredAssets(
+  projectId: string,
+  entries: readonly StoredAssetInput[],
+  options: { signal?: AbortSignal } = {},
+): Promise<void> {
+  assertProjectId(projectId);
+  if (!Array.isArray(entries) || entries.length === 0) return;
+  if (entries.length > MAX_PROJECT_ASSET_COUNT) throw new Error('ASSET_PROJECT_COUNT_LIMIT');
+
+  const ids = new Set<string>();
+  const validated: StoredAssetInput[] = [];
+  let incomingBytes = 0;
+
+  for (const entry of entries) {
+    if (options.signal?.aborted) throw new Error('ASSET_STORAGE_ABORTED');
+    if (!entry || !entry.asset || !(entry.blob instanceof Blob)) {
+      throw new Error('ASSET_STORAGE_RECORD_INVALID');
+    }
+    const asset = validateAssetForStorage(projectId, entry.asset, entry.blob);
+    if (ids.has(asset.id)) throw new Error('ASSET_DUPLICATE_ID');
+    ids.add(asset.id);
+    incomingBytes += entry.blob.size;
+    if (!Number.isSafeInteger(incomingBytes) || incomingBytes > MAX_PROJECT_ASSET_BYTES) {
+      throw new Error('ASSET_PROJECT_SIZE_LIMIT');
+    }
+    const actualChecksum = await sha256Hex(entry.blob);
+    if (actualChecksum !== asset.sha256) throw new Error('ASSET_CHECKSUM_MISMATCH');
+    validated.push({ asset, blob: entry.blob });
+  }
+
+  if (options.signal?.aborted) throw new Error('ASSET_STORAGE_ABORTED');
+  const database = await openDatabase();
+
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(STORE_NAME, 'readwrite');
+    const store = transaction.objectStore(STORE_NAME);
+    const projectIndex = store.index(PROJECT_INDEX);
+    const existingIds = new Set<string>();
+    let count = 0;
+    let totalBytes = 0;
+    let failure: Error | null = null;
+    let settled = false;
+
+    const cleanup = () => options.signal?.removeEventListener('abort', abortTransaction);
+    const failTransaction = (error: Error) => {
+      if (!failure) failure = error;
+      try {
+        transaction.abort();
+      } catch {
+        // The transaction may already have completed or aborted.
+      }
+    };
+    const abortTransaction = () => failTransaction(new Error('ASSET_STORAGE_ABORTED'));
+
+    transaction.oncomplete = () => {
+      settled = true;
+      cleanup();
+      resolve();
+    };
+    transaction.onerror = () => {
+      if (!failure) failure = storageError(transaction.error, 'ASSET_STORAGE_BATCH_WRITE_FAILED');
+    };
+    transaction.onabort = () => {
+      settled = true;
+      cleanup();
+      reject(failure || storageError(transaction.error, 'ASSET_STORAGE_BATCH_ABORTED'));
+    };
+
+    if (options.signal) {
+      options.signal.addEventListener('abort', abortTransaction, { once: true });
+      if (options.signal.aborted) {
+        abortTransaction();
+        return;
+      }
+    }
+
+    const cursorRequest = projectIndex.openCursor(IDBKeyRange.only(projectId));
+    cursorRequest.onerror = () => failTransaction(storageError(cursorRequest.error, 'ASSET_STORAGE_READ_FAILED'));
+    cursorRequest.onsuccess = () => {
+      if (settled || failure) return;
+      const cursor = cursorRequest.result;
+      if (cursor) {
+        const row = cursor.value as StoredAssetRow;
+        const rowSize = row?.blob?.size;
+        if (!Number.isSafeInteger(rowSize) || rowSize <= 0 || row.asset?.sizeBytes !== rowSize
+          || typeof row.assetId !== 'string') {
+          failTransaction(new Error('ASSET_STORAGE_RECORD_CORRUPT'));
+          return;
+        }
+        existingIds.add(row.assetId);
+        count += 1;
+        totalBytes += rowSize;
+        if (!Number.isSafeInteger(totalBytes) || totalBytes > MAX_PROJECT_ASSET_BYTES) {
+          failTransaction(new Error('ASSET_PROJECT_SIZE_LIMIT'));
+          return;
+        }
+        cursor.continue();
+        return;
+      }
+
+      if (count + validated.length > MAX_PROJECT_ASSET_COUNT) {
+        failTransaction(new Error('ASSET_PROJECT_COUNT_LIMIT'));
+        return;
+      }
+      if (totalBytes + incomingBytes > MAX_PROJECT_ASSET_BYTES) {
+        failTransaction(new Error('ASSET_PROJECT_SIZE_LIMIT'));
+        return;
+      }
+      if (validated.some(({ asset }) => existingIds.has(asset.id))) {
+        failTransaction(new Error('ASSET_DUPLICATE_ID'));
+        return;
+      }
+
+      for (const entry of validated) {
+        store.add({
+          projectId,
+          assetId: entry.asset.id,
+          asset: entry.asset,
+          blob: entry.blob,
+        } satisfies StoredAssetRow);
+      }
+    };
+  });
+}
+
 export async function getStoredAsset(projectId: string, assetId: string): Promise<StoredAsset | null> {
   assertProjectId(projectId);
   if (typeof assetId !== 'string' || !/^asset_[a-z0-9-]{8,80}$/i.test(assetId)) {
