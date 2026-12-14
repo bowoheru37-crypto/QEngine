@@ -1,19 +1,22 @@
 import { build } from 'esbuild';
 import { mkdir, rm, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const outputDirectory = new URL('./dist/', import.meta.url);
-const outputFile = new URL('./dist/worker.mjs', import.meta.url);
+const root = path.dirname(fileURLToPath(import.meta.url));
+const outputDirectory = path.join(root, 'dist');
+const outputFile = path.join(outputDirectory, 'worker.mjs');
 
 await rm(outputDirectory, { recursive: true, force: true });
 await mkdir(outputDirectory, { recursive: true });
 
 const result = await build({
-  entryPoints: ['src/worker.mjs'],
+  entryPoints: [path.join(root, 'src/worker.mjs')],
   bundle: true,
   platform: 'browser',
   format: 'esm',
   target: 'es2022',
-  outfile: outputFile.pathname,
+  outfile: outputFile,
   metafile: true,
   external: ['node:*'],
 });
