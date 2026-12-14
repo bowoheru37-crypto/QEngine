@@ -919,3 +919,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - The OGG preview fixture correction passed the build/typecheck and allowed all new tests to execute. Two remaining test expectations were incorrect: a scene fixture violated its own canonical assetIds contract before reaching project-registry validation, and the unique-migration test included a duplicate filename that correctly made the match ambiguous.
 - Updated the missing-registry fixture to be internally valid but absent from the project registry, and removed the duplicate filename from the unique-match case; the separate ambiguity test remains.
 - No production code change was needed for these two failures. Re-run full applicable exact-head CI and inspect the new result.
+
+
+## 2026-12-14 — Versioned project graph envelope and revision-safe persistence
+
+- Added `qengine.project-graph/v1` with strict validation, project identity consistency, canonical world-document validation, duplicate document rejection, asset reference closure, deterministic serialization and a 5 MiB envelope bound.
+- Added project graph contract tests and included them in the world-document test command.
+- Added a separate IndexedDB graph metadata store with SHA-256 integrity checks and compare-and-swap revisions to prevent stale tabs overwriting newer graph snapshots.
+- Binary Blobs remain in the existing project-scoped asset store. Cross-database atomicity, UI integration, world-editor binding, graph-plus-binary archive transfer, legacy project migration and full browser round-trip are not yet implemented.
+- First exact-head Web E2E attempt caught TS1160 in a test fixture. Corrected the unterminated template literal; the earlier failed run is superseded and must not be counted as a pass.
+- Current branch head after code correction: `c9bef4059c191c9fab0eb5214d1984db92b74f05`. Re-run all applicable CI on the final PR head after docs are updated.
