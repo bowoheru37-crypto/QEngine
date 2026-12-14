@@ -308,6 +308,9 @@ function parseQasmSource(source: string): {
       if (parts.length !== 3 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(parts[1])) {
         throw new Error(`Baris ${lineNo}: sintaks "param <nama> <slot>" tidak valid.`);
       }
+      if (!/^\d+$/.test(parts[2])) {
+        throw new Error(`Baris ${lineNo}: slot param harus integer desimal.`);
+      }
       const slot = Number(parts[2]);
       if (!Number.isInteger(slot) || slot < 0 || slot >= MAX_PARAMS) {
         throw new Error(`Baris ${lineNo}: slot param harus 0..${MAX_PARAMS - 1}.`);
