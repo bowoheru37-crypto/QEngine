@@ -17,7 +17,7 @@ The generation tool returns the full HTML source and QEngine's static-preflight 
 - `src/worker.mjs`: Cloudflare Workers-compatible `fetch(request, env)` adapter around the same canonical MCP handler. It does not duplicate tool schemas or upstream API logic.
 - Both entrypoints expose `/mcp` and a minimal `GET /healthz`.
 
-The Worker adapter has Node-based protocol/security tests. Those tests do not prove a deployed Cloudflare runtime or a production endpoint. A real Worker deployment and live MCP handshake remain separate acceptance gates.
+The Worker adapter has Node-based protocol/security tests and a CI bundle step. These tests and the bundle do not prove a deployed Cloudflare runtime or a production endpoint. A real Worker deployment and live MCP handshake remain separate acceptance gates.
 
 ## Required server environment
 
@@ -45,6 +45,16 @@ PORT=10000 npm start
 
 The MCP endpoint is `http://localhost:10000/mcp`; the health endpoint is `http://localhost:10000/healthz`.
 
+## Build the Cloudflare Worker bundle
+
+```sh
+cd services/qengine-mcp
+npm install
+npm run build:worker
+```
+
+The bundle is written to `dist/worker.mjs`. The build pins esbuild and rejects unresolved non-Node imports. GitHub Actions runs this build and uploads a seven-day artifact named `qengine-mcp-worker-<commit-sha>`. External Node built-ins are reported in the build log and must be supported by the deployed Workers compatibility date.
+
 ## Cloudflare Workers deployment status
 
 Cloudflare is the preferred edge-hosting candidate for the MCP adapter. The Cloudflare account connection is available, but no QEngine Worker was deployed at the time this document was updated. A verified public QEngine Agent API origin is also not yet configured.
@@ -52,13 +62,13 @@ Cloudflare is the preferred edge-hosting candidate for the MCP adapter. The Clou
 Before deployment:
 
 1. Verify the Cloudflare plan limits and confirm the chosen deployment path.
-2. Bundle `src/worker.mjs` and its npm dependencies for the Workers runtime; preserve Node built-in imports supported by the selected compatibility date.
-3. Configure the Worker with the three server-only values above plus `MCP_ALLOWED_HOST`; use Cloudflare secret bindings for bearer secrets.
-4. Set the Worker compatibility date to `2026-08-04` or later for the current default Node.js compatibility behavior, then verify the actual bundled Worker in the deployed runtime.
-5. Set `MCP_ALLOWED_HOST` to the exact hostname assigned to the Worker and verify `GET /healthz`, MCP initialize, tool discovery, authentication rejection, upstream health, response streaming, and timeout behavior.
-6. Record the deployed commit/version and rollback target.
+2. Use the CI-built `dist/worker.mjs` artifact; do not upload the unbundled source tree as if it were a self-contained Worker.
+3. Configure server-only secret bindings for `QENGINE_AGENT_API_KEY` and `QENGINE_MCP_API_KEY`, plus the public HTTPS `QENGINE_API_BASE_URL` and exact `MCP_ALLOWED_HOST`.
+4. Set the Worker compatibility date to `2026-08-04` or later for the current default Node.js compatibility behavior, then verify every external Node built-in reported by the bundle against Cloudflare's [Node.js compatibility documentation](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+5. Verify `GET /healthz`, MCP initialize, tool discovery, authentication rejection, upstream health, response streaming, and timeout behavior against the deployed Worker.
+6. Record the deployed URL, exact version/commit, and rollback target.
 
-The Worker is only the MCP edge. It does not host or replace the existing Node Agent API. Do not deploy until `QENGINE_API_BASE_URL` is a verified HTTPS origin and both bearer secrets are provisioned in a secret manager. Do not place secrets in source, GitHub Variables, prompts, or ChatGPT messages.
+The Worker is only the MCP edge. It does not host or replace the existing Node Agent API. Do not deploy until `QENGINE_API_BASE_URL` is a verified HTTPS origin and both bearer secrets are provisioned in a secret manager. Do not put secrets in source, GitHub Variables, prompts, or ChatGPT messages.
 
 A successful Worker deployment does not by itself connect ChatGPT. The ChatGPT app connection and tool scan must be completed and verified separately. Custom MCP connection availability is plan-dependent; public plugin-directory distribution requires its own submission and review and is not guaranteed.
 
