@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import JSZip, { type JSZipObject } from 'jszip';
 import type { QEngineAssetManifestV1, QEngineAssetRecord, QEngineAssetFormat } from '../types/assets';
 import {
   MAX_ASSET_FILE_BYTES,
@@ -334,17 +334,21 @@ export function preflightProjectAssetZip(input: Uint8Array | ArrayBuffer): Proje
   return entries;
 }
 
+function toOwnedArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 function sha256Hex(bytes: Uint8Array): Promise<string> {
   if (!globalThis.crypto?.subtle) return Promise.reject(new Error('ASSET_STORAGE_CRYPTO_UNAVAILABLE'));
-  const safeBuffer = new Uint8Array(bytes.byteLength);
-  safeBuffer.set(bytes);
-  return globalThis.crypto.subtle.digest('SHA-256', safeBuffer.buffer).then((digest) =>
+  return globalThis.crypto.subtle.digest('SHA-256', toOwnedArrayBuffer(bytes)).then((digest) =>
     Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join(''),
   );
 }
 
 function extractZipEntryBounded(
-  file: { internalStream(type: 'uint8array'): unknown },
+  file: JSZipObject,
   maximumBytes: number,
   signal?: AbortSignal,
 ): Promise<Uint8Array> {
@@ -356,7 +360,7 @@ function extractZipEntryBounded(
       pause(): void;
       resume(): void;
     };
-    const stream = (file.internalStream('uint8array') as Stream);
+    const stream = ((file as unknown as { internalStream(type: 'uint8array'): unknown }).internalStream('uint8array') as Stream);
     const chunks: Uint8Array[] = [];
     let total = 0;
     let settled = false;
@@ -483,7 +487,7 @@ export async function parseProjectAssetBundle(
     assertImportedFileMatchesAsset(asset, assetBytes);
     result.push({
       asset: { ...asset, source: 'project-import', importedAt: new Date().toISOString() },
-      blob: new Blob([assetBytes], { type: asset.mimeType }),
+      blob: new Blob([toOwnedArrayBuffer(assetBytes)], { type: asset.mimeType }),
     });
   }
 

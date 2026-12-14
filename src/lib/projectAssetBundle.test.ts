@@ -96,8 +96,14 @@ const PNG_BYTES = Uint8Array.from(Buffer.from(PNG_BASE64, 'base64'));
 const ASSET_ID = 'asset_12345678-1234-1234-1234-123456789012';
 const NOW = '2026-12-14T00:00:00.000Z';
 
+function toOwnedArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 async function sha256(bytes: Uint8Array): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', toOwnedArrayBuffer(bytes));
   return Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, '0')).join('');
 }
 
@@ -222,7 +228,7 @@ describe('QEngine project asset bundle import/export', () => {
     const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
     const inspected = preflightProjectAssetZip(bytes);
     assert.ok(inspected.every((entry) => entry.method === 8));
-    const parsed = await parseProjectAssetBundle(new Blob([bytes]));
+    const parsed = await parseProjectAssetBundle(new Blob([toOwnedArrayBuffer(bytes)]));
     assert.equal(parsed.files.length, 1);
     assert.equal(parsed.files[0].asset.sha256, manifest.assets[0].sha256);
     assert.deepEqual(Array.from(new Uint8Array(await parsed.files[0].blob.arrayBuffer())), Array.from(PNG_BYTES));
@@ -251,7 +257,7 @@ describe('QEngine project asset bundle import/export', () => {
       { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: manifestBytes },
       { name: manifest.assets[0].path, data: PNG_BYTES, crc32: tamperedCrc },
     ]);
-    await assert.rejects(() => parseProjectAssetBundle(new Blob([bytes])), /ASSET_BUNDLE_CRC_MISMATCH/);
+    await assert.rejects(() => parseProjectAssetBundle(new Blob([toOwnedArrayBuffer(bytes)])), /ASSET_BUNDLE_CRC_MISMATCH/);
   });
 
   it('rejects checksum mismatch and bundle references not yet persisted by the local library', async () => {
@@ -261,7 +267,7 @@ describe('QEngine project asset bundle import/export', () => {
       { name: wrongManifest.assets[0].path, data: PNG_BYTES },
     ]);
     await assert.rejects(
-      () => parseProjectAssetBundle(new Blob([wrongArchive])),
+      () => parseProjectAssetBundle(new Blob([toOwnedArrayBuffer(wrongArchive)])),
       /ASSET_CHECKSUM_MISMATCH/,
     );
 
@@ -282,7 +288,7 @@ describe('QEngine project asset bundle import/export', () => {
       { name: manifest.assets[0].path, data: PNG_BYTES },
       { name: 'assets/audio/extra.ogg', data: new Uint8Array([1, 2, 3]) },
     ]);
-    await assert.rejects(() => parseProjectAssetBundle(new Blob([bytes])), /ASSET_BUNDLE_DIRECTORY_MISMATCH/);
+    await assert.rejects(() => parseProjectAssetBundle(new Blob([toOwnedArrayBuffer(bytes)])), /ASSET_BUNDLE_DIRECTORY_MISMATCH/);
   });
 
   it('honors an already-aborted signal before reading archive data', async () => {
