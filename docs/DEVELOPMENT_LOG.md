@@ -4,7 +4,7 @@ This file is the persistent handoff record for future QEngine work. Update it af
 
 ## Project focus and working rules
 
-- Active scope (2026-12-13): QEngine Prompt Studio web/PWA only.
+- Active scope (2026-12-14): QEngine Web Asset Pipeline / Project Asset Library in the root Vite/React application, including project graph persistence and transfer. Keep Prompt Studio and PWA regression coverage intact.
 - Defer Godot native, Android, desktop, and engine compilation work unless the owner changes scope.
 - Primary repository: https://github.com/bowoheru37-crypto/QEngine
 - Active application: root Vite/React application (`src/`) with Express API (`server.ts`).
@@ -976,3 +976,16 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Latest fix preserves unresolved legacy entries in graph snapshots and maps graph persistence errors to actionable Indonesian UI messages.
 - This is exact-head CI acceptance for the graph snapshot foundation, not full Issue #36 completion. Editor/world document binding, graph-plus-binary ZIP round-trip, cross-database atomic rollback, legacy migration, expanded media and production operations remain open.
 - A docs-only synchronization follows this checkpoint; re-run applicable checks on its resulting PR head before merge.
+
+
+## 2026-12-14 — PR #50 merge and PR #51 graph archive round-trip
+
+- PR #50 merged as `d7b72292a59a346ecd6b4848841215bd1a9c78f8`. Post-merge Validate (49233753308), Web E2E (49233753246) and Secret Scanning (49233753243) passed. Integration branch synchronized exactly to main.
+- PR #51 adds graph archive transfer in `src/lib/projectGraphBundle.ts`, reusing the hardened ZIP parser and preserving canonical graph documents, references, asset metadata and bytes.
+- The archive carries both `qengine-assets.json` and `qengine-project.json`; parsing requires exact manifest/graph agreement, bounded entries, path safety, CRC32, SHA-256 and actual supported-media structure.
+- Project Asset Library graph ZIP import/export is wired. Import requires matching project identity, rejects ID/content collisions, uses atomic asset batch persistence and graph revision compare-and-swap with compensating cleanup on failure. Delete updates graph metadata and compensates if binary deletion fails. No cross-database atomicity claim.
+- Unit tests cover graph archive round-trip, missing/corrupt payloads, manifest tampering, asset-only archive rejection and cancellation. Browser E2E covers graph export, removal, reimport, preview/bytes and revision recovery.
+- Exact tested code SHA `6b62a7cf12378a83464680ba808bbb71e8427cc1`: Validate `49234698600` PASS; Web E2E `49234698828` PASS; Agent API Container `49234698665` PASS; Secret Scanning `49234698681` PASS.
+- Lighthouse three-run scores 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,675.08 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction). Artifact `16725264887`.
+- Current PR #51 is draft. Documentation synchronization changes its head; rerun all applicable workflows on the final docs-synchronized head before merge.
+- Remaining Issue #36: full scene/map/level editor binding and round-trip, complete legacy migration, media expansion/capability matrix, mobile asset workflow coverage, low-resource device and production operations evidence.
