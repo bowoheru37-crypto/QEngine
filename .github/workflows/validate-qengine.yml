@@ -91,7 +91,11 @@ jobs:
           assert "qengine-shell-" in sw
           assert "Promise.allSettled" in sw
           html = Path("index.html").read_text(encoding="utf-8")
-          assert 'href="%BASE_URL%manifest.webmanifest"' in html
+          assert 'href="./manifest.webmanifest"' in html
+          assert 'href="./icon.svg"' in html
+          assert 'href="./icon-192.png"' in html
+          assert 'href="./"' in html
+          assert "%BASE_URL%" not in html
           assert "qengine-boot-fallback" in html
           main = Path("src/main.tsx").read_text(encoding="utf-8")
           assert "navigator.serviceWorker.register" in main
