@@ -688,6 +688,64 @@ test("Project Asset Studio remains usable on a narrow mobile viewport", async ({
   await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
 });
 
+
+test("Project Asset Library lets users repair an unresolved legacy game asset reference", async ({ page }) => {
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => {
+    const body = [
+      'event: progress\\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\\ndata: ' + JSON.stringify({
+        game: { ...fixture, id: "legacy_repair_fixture", assetManifest: ["missing-old-name.png"] }
+      })
+    ].join("\\n\\n") + "\\n\\n";
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      headers: { "cache-control": "no-cache" },
+      body
+    });
+  });
+
+  await page.goto("/");
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("Legacy game asset repair fixture");
+  await page.getByRole("button", { name: "Buat Game" }).click();
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
+  await page.getByRole("button", { name: "Buat game baru" }).click();
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+
+  const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAAWgmWQ0AAAAASUVORK5CYII=",
+    "base64"
+  );
+  await input.setInputFiles({ name: "replacement.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByRole("button", { name: "replacement.png" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Simpan graph" }).click();
+  const repair = page.getByTestId("legacy-asset-repair");
+  await expect(repair).toBeVisible();
+  await expect(repair).toContainText("missing-old-name.png");
+  await repair.getByLabel("Aset pengganti untuk missing-old-name.png").selectOption({ label: "replacement.png · PNG" });
+  await repair.getByRole("button", { name: "Hubungkan" }).click();
+  await expect(repair).toBeHidden();
+  await expect(page.locator('p[role="status"]')).toContainText("berhasil dihubungkan");
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Ekspor graph ZIP" }).click();
+  const download = await downloadPromise;
+  const chunks = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+  const archive = await JSZip.loadAsync(Buffer.concat(chunks));
+  const graph = JSON.parse(await archive.file("qengine-project.json").async("string"));
+  expect(graph.assetManifest.legacyEntries || []).toEqual([]);
+  expect(graph.assetManifest.references).toContainEqual({
+    assetId: graph.assetManifest.assets[0].id,
+    ownerType: "game",
+    ownerId: "legacy_repair_fixture",
+    role: "legacy-manifest"
+  });
+});
+
 test("Project Asset Library migrates uniquely matched legacy game asset names into graph ZIP", async ({ page }) => {
   await mockExternalServices(page);
   await page.route("**/api/games/generate-stream", route => {
