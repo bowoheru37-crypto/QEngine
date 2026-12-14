@@ -388,3 +388,35 @@ The latest verified implementation checkpoint is [PR #46](https://github.com/bow
 6. Complete production provider/hosting configuration, approved live smoke, observability, backup/restore, rollback and release checklist.
 
 W0/W2 foundation slices and the PNG Asset Studio user journey are tested; overall web production acceptance and issue #36 remain IN PROGRESS. ZIP/SVG/model-preview gates remain closed. No merge/deployment or production-readiness claim is made. Any later commit, including this documentation update, requires a fresh five-workflow exact-head CI run. 
+
+ 
+## 23. Storage failure recovery + object URL lifecycle checkpoint — 2026-12-14
+
+**Code SHA tested:** `6efba9b1695c64601ba76a786496265a4b1fd628`  
+**Delivery path:** `integration/asset-workspace-mainline` → PR #46 → `main` (PR open, unmerged, 79 ahead / 0 behind, 33 changed paths).
+
+### New acceptance evidence
+
+- Download object URLs are now tracked with revocation timers and released immediately when the Asset Studio component unmounts or the project changes; the 30-second timer remains a fallback if the user keeps the panel open.
+- Browser E2E records created/revoked object URLs and verifies that removing the selected image releases its preview URL, and leaving Asset Studio releases its still-pending download URL.
+- Added a true controlled Chromium quota-exhaustion test using DevTools Protocol `Storage.overrideQuotaForOrigin` with a 1-byte origin quota. The test confirms quota override is active, attempts a 64 KiB IndexedDB Blob write, expects `ASSET_STORAGE_QUOTA_EXCEEDED`, and verifies no asset metadata rows remain after the aborted transaction.
+- This is a browser-origin quota override test (not a claim that every OS/browser disk-full condition has been simulated); it exercises the actual IndexedDB quota path, transaction abort and application error mapping.
+
+### Exact-head CI
+
+All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265a4b1fd628`:
+- Validate QEngine Web — run `49195666704`: PASS.
+- QEngine Web E2E — run `49195666830`: PASS (21 workflow steps; project IndexedDB suite, origin quota exhaustion/atomic rollback test, preview/download URL revocation test, PWA, root responsive/game/offline, Godot headless and three Lighthouse/Web Vitals audits).
+- QEngine Agent API Container — run `49195666842`: PASS.
+- Firebase Firestore Rules — run `49195666690`: PASS.
+- Secret scanning — run `49195666786`: PASS.
+
+### Remaining work
+
+- Exercise recovery UX after quota failure (user-facing cleanup guidance and successful retry after deleting assets/clearing storage), plus repeated failures at different transaction stages and cross-tab contention.
+- Broaden malformed/truncated WebP and audio decoder coverage, multi-file cancellation and rollback; the current real quota test uses a controlled Chromium quota override.
+- ZIP import/export stays disabled until CRC, safe paths, bounded entries/decompression ratios, external-resource policy, cancellation and atomic rollback are adversarially tested.
+- SVG stays disabled until parser-grade sanitization and active/external-resource adversarial fixtures pass.
+- GLB/glTF/FBX preview stays disabled until real lazy decoder and project-relative dependency resolution is implemented and tested.
+- Production hosting/provider configuration, approved live smoke, monitoring, backup/restore and rollback remain outstanding. Issue #36 remains OPEN; do not merge or claim full production readiness.
+- Any subsequent commit invalidates the exact SHA evidence above and requires all five workflows to rerun on the new HEAD.
