@@ -18,8 +18,8 @@ export function StudioDrawer(props: StudioDrawerProps) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <button type="button" className="fixed inset-0 bg-black/50" onClick={props.onClose} aria-label="Tutup menu" />
-      <aside className="relative z-10 w-80 max-w-[85vw] h-full bg-white dark:bg-[#0e1625] border-l border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between overflow-y-auto">
-        <div className="space-y-5">
+      <aside className="relative z-10 w-80 max-w-[85vw] h-full min-h-0 bg-white dark:bg-[#0e1625] border-l border-slate-200 dark:border-slate-800 p-4 flex flex-col overflow-hidden">
+        <div className="space-y-5 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
           <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
             <span className="font-bold text-sm">Menu Studio</span>
             <button type="button" onClick={props.onClose} aria-label="Tutup menu" className="min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><X className="w-5 h-5" /></button>
@@ -45,7 +45,7 @@ export function StudioDrawer(props: StudioDrawerProps) {
             ))}
           </div>
         </div>
-        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+        <div className="mt-4 pt-4 shrink-0 border-t border-slate-200 dark:border-slate-800 space-y-2">
           <button type="button" onClick={props.onShowProof} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><Film className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" /><span>Bukti Uji 3D &amp; Video</span></button>
           <button type="button" onClick={props.onToggleTheme} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">{dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}<span>{dark ? 'Mode Terang' : 'Mode Gelap'}</span></button>
           {user ? (
