@@ -1121,3 +1121,15 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Lighthouse: three runs at Performance 99, Accessibility/Best Practices/SEO 100; median LCP 1,670 ms, CLS 0, TBT 0 ms; unused JS 30,557 bytes (78.7% reduction vs baseline).
 - Physical itel A70 retest remains open. Google login still requires user-device verification; Firebase Console authorized-domain/provider settings are outside repository access.
 - Full evidence: `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`.
+
+
+## 2026-12-15 — Latest main audit, CI recovery and low-resource production track
+
+- Audited main SHA `0a66dab0ebbb48fc8105384098adc4ff5158248c` (parent `06563e45ed9cf9b44e02d00e49edfdc880e1c89b`; unsigned). The commit changes 26 files (+5,532/-385).
+- Exact-head CI evidence: Chromium desktop/mobile E2E PASS; GitHub Pages build/deploy smoke PASS; Root Validate FAIL at PWA preflight because `firebase-applet-config.json` existed at repository root; full-history Gitleaks FAIL. Downstream build/typecheck/lint/asset suites were skipped after the preflight assertion. The scan artifact exists but the precise SARIF finding has not yet been inspected.
+- Confirmed `src/firebase.ts` is already environment-driven and `.env.example` defines public `VITE_FIREBASE_*` settings. Removed the redundant root applet config on `integration/asset-workspace-mainline`; this does not remove the historical blob from Git history and does not by itself resolve the Gitleaks failure.
+- Restored the canonical integration branch from the audited main SHA because it was absent. Recovery commit `733ab5e56273a378635fac7887160f1f3bd5d62c`; documentation reconciliation commits `dedd9c2119e0290d0dc5099bebd83265c7c6be3c` and `0c91942f2de23f178bd9353a525379e307e47763`.
+- Reconciled `docs/WEB_EXECUTION_LEDGER.md` and `docs/QENGINE_WEB_COMPLETION_CHECKLIST.md` with exact main SHA, CI failures, current branch, implementation-vs-acceptance distinction and remaining gates.
+- No feature is marked production-complete based solely on implementation presence. Required next work: inspect SARIF and credential hygiene; run complete build/typecheck/lint/test suites on final PR head; adversarial SVG/GIF/GLB/glTF validation; MGB1 backward-compatibility and MGB2/WASM32 parity/fuel tests; prompt-to-playable browser E2E; constrained-device and physical itel A70 retest; production hosting, monitoring, backup/restore and rollback evidence.
+- Architecture and scope: preserve QDAS-001 directories; browser-first low-entry Android target; no unsupported claims for FBX, native platforms, multiplayer/streaming, CAD/EDA or other not-yet-proven domains.
+
