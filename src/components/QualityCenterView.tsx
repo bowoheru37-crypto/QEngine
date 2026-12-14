@@ -284,7 +284,7 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
     { name: 'Universal Game DNA v1', role: 'Kontrak skema komposisional genre-independen' },
     { name: 'Google Gemini (@google/genai)', role: 'gemini-4-hydrogen, gemini-embedding-2, gemini-3.8-flash-lite-tts' },
     { name: 'Firebase Auth & Firestore', role: 'Google OAuth + Cloud Arcade / Leaderboard / UserEngineSettings sync' },
-    { name: 'Godot 4 Ecosystem (engine/godot/)', role: '977 file sumber GL Compatibility + ZIP Project Packager' },
+    { name: 'Godot 4 Ecosystem (engine/godot/)', role: 'Jumlah file dihitung dari indeks sumber saat build; GL Compatibility + ZIP Project Packager' },
   ];
 
   return (
