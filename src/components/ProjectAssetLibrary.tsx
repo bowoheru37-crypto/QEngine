@@ -115,6 +115,7 @@ function errorMessage(error: unknown): string {
     PROJECT_GRAPH_BUNDLE_MANIFEST_LIMIT: 'Manifest graph ZIP melampaui batas aman.',
     PROJECT_GRAPH_BUNDLE_ABORTED: 'Impor/ekspor graph ZIP dibatalkan.',
     PROJECT_GRAPH_IMPORT_ROLLBACK_FAILED: 'Impor graph gagal dan sebagian aset baru tidak dapat dibersihkan. Periksa pustaka aset sebelum mencoba lagi.',
+    PROJECT_GRAPH_DELETE_ROLLBACK_FAILED: 'Penghapusan aset gagal dan snapshot graph tidak dapat dipulihkan otomatis. Periksa pustaka aset.',
     PROJECT_GRAPH_BUNDLE_ID_COLLISION: 'ID aset pada graph ZIP sudah digunakan untuk konten berbeda di proyek ini.',
   };
   return messages[code] || code;
@@ -565,9 +566,10 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       const isReferenced = graph?.documents.some((document) => document.assetIds.includes(selected.id))
         || graph?.assetManifest.references.some((reference) => reference.assetId === selected.id);
       if (isReferenced) throw new Error('PROJECT_GRAPH_ASSET_IN_USE');
+      let updatedGraph: Awaited<ReturnType<typeof saveStoredProjectGraph>> | null = null;
       if (graph?.assetManifest.assets.some((asset) => asset.id === selected.id)) {
         const updatedAt = new Date().toISOString();
-        const updatedGraph = await saveStoredProjectGraph({
+        updatedGraph = await saveStoredProjectGraph({
           ...graph,
           updatedAt,
           assetManifest: {
@@ -578,7 +580,22 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         }, { expectedRevision: graph.revision });
         setGraphRevision(updatedGraph.revision);
       }
-      await deleteStoredAsset(projectId, selected.id);
+      try {
+        await deleteStoredAsset(projectId, selected.id);
+      } catch (cause) {
+        if (graph && updatedGraph) {
+          try {
+            const restored = await saveStoredProjectGraph({
+              ...graph,
+              revision: updatedGraph.revision,
+            }, { expectedRevision: updatedGraph.revision });
+            setGraphRevision(restored.revision);
+          } catch {
+            throw new Error('PROJECT_GRAPH_DELETE_ROLLBACK_FAILED');
+          }
+        }
+        throw cause;
+      }
       await refresh();
     } catch (cause) {
       setError(errorMessage(cause));
