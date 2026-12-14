@@ -66,7 +66,9 @@ export function checkTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Typed
       default: return false;
     }
   };
-  if (!inspectShape(root, 0)) {
+  let validShape = false;
+  try { validShape = inspectShape(root, 0); } catch { shapeFailureCode = "IR_MALFORMED"; }
+  if (!validShape) {
     return { ok: false, diagnostics: [fail(shapeFailureCode, "Typed IR has a malformed, cyclic, or over-budget object graph.", "$")] };
   }
 
