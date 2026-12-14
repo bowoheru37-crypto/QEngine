@@ -158,6 +158,8 @@ export interface CloudGameDoc {
   dimension?: '2D' | '3D';
   godotModules: string[];
   announcerLine: string;
+  /** Legacy filename references retained until project graph migration resolves them. */
+  assetManifest?: string[];
   isPublic: boolean;
 }
 
