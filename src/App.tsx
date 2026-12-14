@@ -350,10 +350,13 @@ export function App() {
     if (activeTab !== 'godot' || godotEcosystem) return;
     let mounted = true;
     setGodotLoading(true);
-    fetch('/api/godot/ecosystem')
-      .then((response) => {
-        if (!response.ok) throw new Error('Godot index unavailable');
-        return response.json() as Promise<GodotEcosystemStats>;
+    const staticIndexUrl = `${import.meta.env.BASE_URL}data/godot-ecosystem.json`;
+    fetch(staticIndexUrl, { cache: 'force-cache' })
+      .then(async (response) => {
+        if (response.ok) return response.json() as Promise<GodotEcosystemStats>;
+        const apiResponse = await fetch('/api/godot/ecosystem');
+        if (!apiResponse.ok) throw new Error('Godot index unavailable');
+        return apiResponse.json() as Promise<GodotEcosystemStats>;
       })
       .then((stats) => {
         if (mounted) setGodotEcosystem(stats);
