@@ -1002,3 +1002,17 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Lighthouse: Performance 100/100/100, Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100. Median LCP 1,525.02 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16726628977`.
 - The archive round-trip is accepted for the enabled PNG/WebP/WAV/MP3/OGG set. Cross-database operations remain compensating transactions rather than a single atomic IndexedDB transaction.
 - Issue #36 remains open for world-editor binding, complete migration, extended media, full mobile asset-workspace coverage, low-resource testing and production operations.
+
+
+### PR #51 scene/map/level graph round-trip expansion — exact-head acceptance
+
+- Exact tested code SHA: `1ba6c3f0d8882f0d27d301492cd2b690d665b829`.
+- Expanded project graph contract tests to round-trip scene, map and level documents together, with canonical reference equality and deterministic serialization.
+- Expanded graph archive round-trip fixture to include all three world-document types and their asset references.
+- Validate QEngine Web — run `49235739817`: PASS.
+- QEngine Web E2E — run `49235739748`: PASS (graph ZIP UI round-trip, asset restoration, revisions, PWA, mobile/game/offline, Godot headless, three-run Lighthouse).
+- QEngine Agent API Container — run `49235739765`: PASS.
+- Secret Scanning — run `49235739864`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE: no Firestore path changes.
+- Lighthouse: all three runs scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,680.10 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16727271810`.
+- The exact-head evidence now supports the Issue #36 scene/map/level deterministic graph round-trip and graph-plus-enabled-binary ZIP criteria. Complete legacy migration and authoring/editor integration remain separate acceptance items.
