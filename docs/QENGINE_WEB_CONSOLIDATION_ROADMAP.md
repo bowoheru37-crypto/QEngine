@@ -420,3 +420,20 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - GLB/glTF/FBX preview stays disabled until real lazy decoder and project-relative dependency resolution is implemented and tested.
 - Production hosting/provider configuration, approved live smoke, monitoring, backup/restore and rollback remain outstanding. Issue #36 remains OPEN; do not merge or claim full production readiness.
 - Any subsequent commit invalidates the exact SHA evidence above and requires all five workflows to rerun on the new HEAD.
+
+
+## Latest web delivery checkpoint — 2026-12-14
+
+The single implementation path remains integration/asset-workspace-mainline → PR #46 → main. Tested application SHA: 6dbdd644f21a4c904e9eacd3d5490d89e53f67f8; main baseline: 70129c3572738895812a901c0da77ff7310c8c0d.
+
+All five exact-head workflows passed: Validate 49200440831; Web E2E 49200440823; Agent API Container 49200440829; Firebase Rules 49200440862; Secret scanning 49200440827. Browser evidence: IndexedDB 7/7, PWA 38/38, root app 11/11, Godot 4.8 headless PASS. Three Lighthouse audits passed with median P100/A100/BP100/SEO100; LCP 1,674.8 ms, CLS 0.0041, TBT 0 ms. Unused JS is 30,739 bytes versus 143,445-byte baseline (78.57% reduction).
+
+Project Asset Studio now has a tested project-scoped store and limited upload/list/image-audio-preview/download/delete journeys, plus controlled quota failure/retry and Object URL cleanup. Enabled formats are PNG, WebP, MP3, OGG and WAV (10 MB/file UI cap). The Generator attachment path remains separate.
+
+Keep SVG, ZIP, video and model formats disabled. Secure archive transfer, CRC, bounded decompression/entry limits, safe paths/external references, cancellation, rollback, parser-grade SVG sanitization, and real model/media decoding remain open.
+
+A read-only Render check found no QEngine service, project or Blueprint. No production deployment target was provisioned. Production hosting/configuration, Firebase restrictions/live auth, Upstash credentials, approved Gemini live smoke/cost limits, domain/HTTPS/CORS, monitoring, backup/restore and rollback remain external release work.
+
+W0 governance is accepted only for one-branch control; W1 is in progress; W2-A is a foundation slice; W2-B/W3/W4/W5/W6 remain in progress or blocked; W7 has not started. Issue #36 remains OPEN. Do not merge merely because GitHub says mergeable/clean. Merge only after W0-W7 acceptance on the final exact SHA and owner release approval.
+
+Next: complete route/API/data traceability, secure archive/SVG/decoder work, accessibility and low-resource mobile validation, then owner-approved production deployment and operations.

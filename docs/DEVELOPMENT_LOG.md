@@ -856,3 +856,19 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - GLB/glTF/FBX preview stays disabled until real lazy decoder and project-relative dependency resolution is implemented and tested.
 - Production hosting/provider configuration, approved live smoke, monitoring, backup/restore and rollback remain outstanding. Issue #36 remains OPEN; do not merge or claim full production readiness.
 - Any subsequent commit invalidates the exact SHA evidence above and requires all five workflows to rerun on the new HEAD.
+
+
+### 2026-12-14 — Quota recovery browser E2E stabilized; exact-head CI passed
+
+- Scope: QEngine Web only on integration/asset-workspace-mainline and PR #46; no second branch or PR.
+- Final application/test commit: 6dbdd644f21a4c904e9eacd3d5490d89e53f67f8. Main baseline: 70129c3572738895812a901c0da77ff7310c8c0d.
+- Root cause: setting a 1-byte origin quota before the lazy-loaded Asset Studio chunk had been fetched caused Chromium to reject the dynamic import. That test failed before reaching IndexedDB. The earlier test setup also did not reliably force quota exhaustion after the origin had already been used.
+- Corrected order: preload the Asset Studio tab with no active project; assert its no-project guidance (which returns before opening IndexedDB); return to Generator; create the project fixture; constrain the origin quota; then mount the already-loaded project library and attempt a 64 KiB PNG write.
+- The test checks the real storage-full alert, no partial asset row, successful retry after quota restoration, preview/download/delete and revocation of preview and outstanding download Object URLs. This is a controlled Chromium origin-quota test, not proof of every physical disk-full or cross-tab condition.
+- All five workflows passed on the exact SHA: Validate 49200440831; Web E2E 49200440823; Agent API Container 49200440829; Firebase Firestore Rules 49200440862; Secret scanning 49200440827.
+- E2E: IndexedDB 7/7; PWA 38/38; root React mobile/game/offline 11/11; Godot 4.8 stable headless PASS.
+- Lighthouse artifact 16712795272: Performance 100/99/100; Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100. Medians: P100/A100/BP100/SEO100, LCP 1,674.8 ms, CLS 0.0041, TBT 0 ms. Unused JS 30,739 bytes versus 143,445-byte baseline (78.57% reduction).
+- Project Asset Studio supports the tested PNG/WebP/MP3/OGG/WAV slice (10 MB/file UI cap), project-scoped storage, list, image/audio preview, download, delete, quota error/retry and URL cleanup. SVG, ZIP, video, GLB/glTF and FBX remain disabled/not accepted. No accepted secure project asset bundle module or actual imported-model geometry renderer exists.
+- Render workspace inspection found no QEngine service, project or Blueprint. No production deployment/resources were created. Hosting, Firebase, Upstash, approved Gemini live smoke/cost, observability, backup/restore and rollback remain open.
+- Issue #36 remains OPEN. W0 is accepted for branch governance only; W1, W2-B, W3, W4, W5 and W6 remain in progress or blocked; W7 is not started. PR #46 is mergeable at Git level but is not eligible for release merge until gates and owner authorization are complete.
+- Next: finish inventory/traceability, archive/SVG/decoder and full asset journey security work, then verify owner-approved production topology. Any further commit creates a new exact head and requires all five workflows to rerun.

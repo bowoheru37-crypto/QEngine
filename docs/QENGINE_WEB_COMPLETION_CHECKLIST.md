@@ -330,3 +330,24 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - GLB/glTF/FBX preview stays disabled until real lazy decoder and project-relative dependency resolution is implemented and tested.
 - Production hosting/provider configuration, approved live smoke, monitoring, backup/restore and rollback remain outstanding. Issue #36 remains OPEN; do not merge or claim full production readiness.
 - Any subsequent commit invalidates the exact SHA evidence above and requires all five workflows to rerun on the new HEAD.
+
+
+## 24. Latest exact-head validation and release-gate status — 2026-12-14
+
+Tested application SHA: 6dbdd644f21a4c904e9eacd3d5490d89e53f67f8  
+Main baseline: 70129c3572738895812a901c0da77ff7310c8c0d  
+Only active path: integration/asset-workspace-mainline → PR #46 → main.
+
+All five workflows passed on this exact SHA: Validate 49200440831; Web E2E 49200440823; Agent API Container 49200440829; Firebase Rules 49200440862; Secret scanning 49200440827.
+
+Evidence: IndexedDB 7/7, legacy PWA 38/38, root React mobile/game/offline 11/11, Godot 4.8 headless PASS. Three Lighthouse runs: median Performance 100, Accessibility 100, Best Practices 100, SEO 100; median LCP 1,674.8 ms, CLS 0.0041 and TBT 0 ms. Artifact 16712795272.
+
+The Project Asset Studio E2E exercises controlled Chromium 1-byte origin quota, the real failed Blob write, the storage-full alert, absence of a partial asset, successful retry after quota restoration, and preview/download/delete Object URL cleanup. The test preloads lazy Asset Studio chunks while no project exists before enabling the quota constraint.
+
+The tested feature slice supports project-scoped storage and PNG/WebP/MP3/OGG/WAV intake (10 MB/file UI cap), list, image/audio preview, download and delete. Import validation remains partial. SVG, ZIP, video and model preview/import are not accepted capabilities.
+
+W0 governance is accepted only for one-branch/one-PR control; W1 inventory is in progress; W2-A is a foundation slice; W2-B, W3, W4, W5 and W6 remain in progress or blocked; W7 has not started. Issue #36 remains OPEN.
+
+The connected Render workspace has no QEngine service, project or Blueprint. No production deployment was made. Firebase live auth/key restrictions, Upstash production configuration, approved Gemini live smoke/cost boundaries, domain/HTTPS/CORS, monitoring, backup/restore and rollback require owner-controlled setup and evidence.
+
+PR #46 is open, non-draft, unmerged, and GitHub reports mergeable/clean. This is not production acceptance. Do not merge or close issue #36 until remaining criteria are accepted on one final SHA and release authorization is recorded.

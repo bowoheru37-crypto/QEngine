@@ -485,3 +485,57 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - GLB/glTF/FBX preview stays disabled until real lazy decoder and project-relative dependency resolution is implemented and tested.
 - Production hosting/provider configuration, approved live smoke, monitoring, backup/restore and rollback remain outstanding. Issue #36 remains OPEN; do not merge or claim full production readiness.
 - Any subsequent commit invalidates the exact SHA evidence above and requires all five workflows to rerun on the new HEAD.
+
+
+## 24. Project Asset Studio quota recovery and exact-head CI checkpoint — 2026-12-14
+
+Application/test SHA: 6dbdd644f21a4c904e9eacd3d5490d89e53f67f8  
+Main baseline: 70129c3572738895812a901c0da77ff7310c8c0d  
+Delivery path: integration/asset-workspace-mainline → PR #46 → main.
+
+### Exact-head CI evidence
+
+All five required workflows completed successfully on the same application/test SHA:
+- Validate QEngine Web — 49200440831: PASS.
+- QEngine Web E2E — 49200440823: PASS.
+- QEngine Agent API Container — 49200440829: PASS.
+- Firebase Firestore Rules — 49200440862: PASS.
+- Secret scanning — 49200440827: PASS.
+
+E2E details: project-scoped IndexedDB 7/7; legacy PWA 38/38; root React mobile/game/offline 11/11; Godot 4.8 stable headless fixture PASS; three Lighthouse audits and thresholds PASS.
+
+Lighthouse artifact 16712795272:
+- Performance 100/99/100 (median 100).
+- Accessibility 100/100/100 (median 100).
+- Best Practices 100/100/100 (median 100).
+- SEO 100/100/100 (median 100).
+- LCP 1,526.8/1,686.7/1,674.8 ms (median 1,674.8 ms).
+- CLS 0.0041/0.0041/0.0032 (median 0.0041).
+- TBT 0/0/0 ms.
+- Unused JS 30,739 bytes versus baseline 143,445 bytes (78.57% reduction).
+
+### Quota test correction
+
+The initial test did not force a quota failure because IndexedDB had already used the origin. Applying a 1-byte limit before the first Asset Studio lazy import then blocked fetching the AssetStudioView chunk itself. This was test setup ordering, not a production storage regression.
+
+The passing test now preloads Asset Studio with no active project (the library returns its no-project guidance without opening IndexedDB), returns to Generator, creates a real project, applies the 1-byte Chromium origin quota, and opens the already-loaded project library. It imports a 64 KiB PNG, checks the storage-full alert and absence of a partial asset row, restores quota, retries successfully, then checks image preview, download, deletion and preview/download Object URL cleanup. This is controlled Chromium origin-quota evidence, not proof of every physical disk-full or multi-tab scenario.
+
+### Current clearance
+
+- W0: ACCEPTED for single-branch governance only; inventory/traceability is tracked under W1.
+- W1: IN PROGRESS — route/view, API/auth/rate-limit, data ownership/migration and criterion-to-test matrices remain.
+- W2-A: ACCEPTED foundation slice — structural world-document contracts only.
+- W2-B: IN PROGRESS — project identity, limited Project Asset Studio, supported-format import and quota recovery tested; secure transfer and full format coverage remain.
+- W3: IN PROGRESS — current browser suites pass; complete UX, accessibility and physical/low-resource mobile acceptance remain.
+- W4: IN PROGRESS — secure ZIP, parser-grade SVG, adversarial media, cross-tab and wider abuse tests remain.
+- W5: IN PROGRESS — lab Lighthouse thresholds pass; field/production and feature-integrated evidence remain.
+- W6: BLOCKED / IN PROGRESS — no live QEngine service, project or Blueprint was found in the connected Render workspace.
+- W7: NOT STARTED — final issue disposition, production acceptance and release sign-off remain.
+
+Project Asset Studio currently enables PNG, WebP, MP3, OGG and WAV with a 10 MB/file UI cap. SVG, ZIP, MP4/WebM, GLB/glTF and FBX remain disabled. There is no accepted secure asset-bundle module or real imported 3D geometry renderer.
+
+Read-only Render inspection returned no services, projects or Blueprints; no resources were created and no deployment occurred. Production hosting/configuration, Firebase key restrictions and live auth, Upstash shared-rate-limit credentials, owner-approved Gemini live smoke/cost boundaries, domain/HTTPS/CORS, monitoring, backup/restore, rollback and physical-device checks remain outstanding.
+
+Issue #36 remains OPEN. PR #46 remains the sole active web PR. GitHub mergeability is not release acceptance. Do not merge until applicable W0-W7 criteria are accepted on a final exact SHA and owner release authorization is recorded.
+
+Next: complete W0/W1 traceability; finish archive/SVG/decoder security and full asset journeys; complete owner-approved production topology and operations; rerun all five workflows after every subsequent commit.
