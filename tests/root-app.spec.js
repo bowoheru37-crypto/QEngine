@@ -257,7 +257,9 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
     const limitedQuota = await cdp.send("Storage.getUsageAndQuota", { origin });
     expect(limitedQuota.overrideActive).toBe(true);
     expect(limitedQuota.quota).toBe(1);
-    await input.setInputFiles({ name: "quota-blocked.png", mimeType: "image/png", buffer: png });
+    // Match the proven 64 KiB IndexedDB quota test so the attempted UI write must exceed the 1-byte origin cap.
+    const quotaPng = Buffer.concat([png, Buffer.alloc(64 * 1024, 0)]);
+    await input.setInputFiles({ name: "quota-blocked.png", mimeType: "image/png", buffer: quotaPng });
     await expect(page.getByRole("alert")).toContainText("Penyimpanan browser penuh");
     await expect(page.getByRole("alert")).toContainText("pilih Tambah aset untuk mencoba lagi");
     await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
