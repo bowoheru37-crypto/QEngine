@@ -21,7 +21,7 @@ function ascii(target: Uint8Array, offset: number, value: string): void {
 }
 
 function webpLosslessFixture(width = 1, height = 1): Uint8Array {
-  const bytes = new Uint8Array(27);
+  const bytes = new Uint8Array(26);
   ascii(bytes, 0, 'RIFF');
   new DataView(bytes.buffer).setUint32(4, bytes.byteLength - 8, true);
   ascii(bytes, 8, 'WEBP');
@@ -31,7 +31,6 @@ function webpLosslessFixture(width = 1, height = 1): Uint8Array {
   const dimensions = ((width - 1) & 0x3fff) | (((height - 1) & 0x3fff) << 14);
   new DataView(bytes.buffer).setUint32(21, dimensions, true);
   bytes[25] = 0x00;
-  bytes[26] = 0x00;
   return bytes;
 }
 
