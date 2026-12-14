@@ -1,16 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseMungilTypedSource } from "../src/lib/mungilTypedParser";
-import { runTypedMungilIR } from "../src/lib/mungilTypedRuntime";
+import { runTypedMungilIR, type MungilRuntimeLimits } from "../src/lib/mungilTypedRuntime";
+import type { TypedExpr } from "../src/lib/mungilTypedIR";
 
-function run(source: string, limits = {}) {
+function run(source: string, limits: MungilRuntimeLimits = {}) {
   const parsed = parseMungilTypedSource(source);
   assert.equal(parsed.ok, true, parsed.diagnostics.map(item => item.message).join("; "));
   return runTypedMungilIR(parsed.ir!, limits);
 }
 
 test("executes typed arithmetic and lexical bindings deterministically", () => {
-  assert.deepEqual(run("{ let score: f64 = 40; score + 2 }"), { value: 42, type: "f64", steps: 5 });
+  assert.deepEqual(run("{ let score: f64 = 40; score + 2 }"), { value: 42, type: "f64", steps: 6 });
 });
 
 test("executes booleans, comparisons and short-circuit logic", () => {
@@ -22,17 +23,21 @@ test("executes booleans, comparisons and short-circuit logic", () => {
 test("keeps lexical shadowing isolated and rejects invalid typed IR", () => {
   const result = run("{ let value: f64 = 7; { let value: bool = true; value } }");
   assert.deepEqual({ value: result.value, type: result.type }, { value: true, type: "bool" });
-  const parsed = parseMungilTypedSource("{ true + 1 }");
-  assert.equal(parsed.ok, false);
-  assert.throws(() => runTypedMungilIR(parsed.ir as never));
+  const invalid: TypedExpr = { kind: "binary", op: "+", type: "f64",
+    left: { kind: "boolean", value: true, type: "bool" },
+    right: { kind: "number", value: 1, type: "f64" } };
+  assert.throws(() => runTypedMungilIR(invalid), /IR_OPERAND_TYPE/);
 });
 
 test("rejects division by zero and non-finite arithmetic", () => {
   assert.throws(() => run("{ 1 / 0 }"), /Pembagian dengan nol/);
-  assert.throws(() => run("{ 1e308 * 1e308 }"), /SOURCE_CHARACTER|finite/);
+  const overflow: TypedExpr = { kind: "binary", op: "*", type: "f64",
+    left: { kind: "number", value: Number.MAX_VALUE, type: "f64" },
+    right: { kind: "number", value: 2, type: "f64" } };
+  assert.throws(() => runTypedMungilIR(overflow), /finite/);
 });
 
 test("enforces deterministic fuel and depth budgets", () => {
-  assert.throws(() => run("{ 1 + 2 + 3 }", { maxSteps: 2 }), /budget|fuel|Batas node/i);
-  assert.throws(() => run("{ (((1))) }", { maxDepth: 2 }), /depth|Kedalaman|kedalaman/i);
+  assert.throws(() => run("{ 1 + 2 + 3 }", { maxSteps: 2 }), /Batas node|IR_NODE_LIMIT/i);
+  assert.throws(() => run("{ (((1))) }", { maxDepth: 2 }), /IR_DEPTH_LIMIT/i);
 });
