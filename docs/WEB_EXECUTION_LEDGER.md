@@ -690,3 +690,17 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Lighthouse results (three runs): Performance 99/99/100 (median 99); Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100. Median LCP 1,819.44 ms, CLS 0.00406, TBT 0 ms. Unused JS 30,779 bytes versus 143,445-byte baseline (78.54% reduction). Artifact `qengine-lighthouse-report`, ID `16725564249`.
 - This checkpoint validates the graph envelope, metadata store and Project Asset Library snapshot-save/reload journey. It does not accept editor/world-document authoring, graph-plus-binary ZIP round-trip, cross-database atomic rollback, legacy project migration, or production operations.
 - Any documentation synchronization after this checkpoint changes the PR head; rerun applicable workflows on the new final PR SHA before merge.
+
+
+### Final candidate exact-head verification — legacy-reference preservation fix
+
+- Exact code SHA: `d1cdedcbe51b6fa1f2f074d8edb746b7fee3e9cf`.
+- Validate QEngine Web — run `49232947735`: PASS.
+- QEngine Web E2E — run `49232947418`: PASS. Includes IndexedDB asset-store suite, legacy PWA, root app desktop/mobile/game/offline tests, project graph snapshot save/reload, Godot headless export and three-run Lighthouse thresholds.
+- QEngine Agent API Container — run `49232947312`: PASS.
+- Secret Scanning — run `49232947284`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE: workflow path filters do not match any changed PR file.
+- Three-run Lighthouse: Performance 100/100/100 (median 100); Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100. Median LCP 1,529.09 ms, CLS 0.00406, TBT 0 ms; unused JavaScript 30,779 bytes (78.54% reduction against 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16725902016`.
+- Latest fix preserves unresolved legacy entries in graph snapshots and maps graph persistence errors to actionable Indonesian UI messages.
+- This is exact-head CI acceptance for the graph snapshot foundation, not full Issue #36 completion. Editor/world document binding, graph-plus-binary ZIP round-trip, cross-database atomic rollback, legacy migration, expanded media and production operations remain open.
+- A docs-only synchronization follows this checkpoint; re-run applicable checks on its resulting PR head before merge.
