@@ -5,9 +5,9 @@
 **Last verified:** 2026-12-14  
 **Current main:** `d0b5e51cc6e361a1fad64da160b77ac109294887`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
-**Only active web integration PR:** none at the start of the next acceptance batch; open one only after scoped implementation and tests are ready.  
+**Only active web integration PR:** #50, draft, on `integration/asset-workspace-mainline`; current code head before this documentation update `eaebfdfaacf97e98582421f1254e25d4dbe597a2`.  
 **Latest merged Web units:** PRs #46–#49. PR #49 merged as `d0b5e51cc6e361a1fad64da160b77ac109294887`; its PR head passed exact-head validation, and post-merge Validate QEngine Web, QEngine Web E2E, and Secret Scanning all passed on the merge commit.  
-**Issue #36:** OPEN. Asset-only ZIP is accepted; full scene/map/level/project graph persistence and graph round-trip are not yet implemented.  
+**Issue #36:** OPEN. Asset-only ZIP is accepted. PR #50 adds versioned project graph validation, revision-safe IndexedDB metadata persistence, and Project Asset Library snapshot save/reload; this is not yet full scene/map/level editor persistence or graph-plus-binary archive round-trip.  
 **PR #37:** CLOSED without merge; historical branch retained for audit.  
 **Unrelated open Mungil PRs:** #29 and #38 remain outside the Web delivery path.
 
@@ -666,3 +666,14 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Deletion is blocked when a stored world document still references the selected asset. Full reference-aware graph archive transfer and cross-database compensation remain open.
 - Added a Playwright assertion to save a graph snapshot, unmount/remount the workspace and verify the same revision is recovered.
 - Final candidate code head before documentation refresh: `9300f406bdf20cefa4679f4d670939063d912d03`. Re-run exact-head CI after this documentation commit; prior runs do not validate the final SHA.
+
+
+## 30. Project graph hardening before exact-head CI — 2026-12-14
+
+- Added an early 5 MiB object-size preflight before graph traversal, and deterministic sorting of asset dependency lists.
+- Graph IndexedDB reads now await transaction completion as well as the record request.
+- Project asset deletion now refuses both world-document and typed-manifest references.
+- The Project Asset Library snapshot save/reload Playwright assertion is included in `tests/root-app.spec.js`.
+- Latest code head before this ledger update: `eaebfdfaacf97e98582421f1254e25d4dbe597a2`. No exact-head pass is claimed yet; this documentation commit will create another head and all applicable workflows must pass on it.
+- Firebase Firestore Rules is not applicable to this PR file set: its workflow path filter requires changes to `firestore.rules`, `firebase.json`, `tests/firestore-rules.test.mjs`, `tests/package.json`, or the workflow itself; PR #50 changes none of these.
+- Remaining hard blockers for Issue #36: full editor document binding, graph-plus-binary archive round-trip, cross-database rollback/recovery, legacy project migration, complete mobile/accessibility and production operations acceptance.
