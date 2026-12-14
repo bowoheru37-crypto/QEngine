@@ -61,6 +61,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
   const [error, setError] = useState('');
   const [storage, setStorage] = useState<{ usage: number; quota: number } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const pendingDownloadUrlsRef = useRef<Map<string, number>>(new Map());
 
   const refresh = useCallback(async () => {
     if (!projectId) return;
@@ -85,6 +86,16 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
   useEffect(() => {
     abortRef.current?.abort();
     return () => abortRef.current?.abort();
+  }, [projectId]);
+
+  // Download URLs outlive the click event. Revoke them on timeout and eagerly
+  // when the project changes or this Asset Studio panel unmounts.
+  useEffect(() => () => {
+    for (const [url, timerId] of pendingDownloadUrlsRef.current) {
+      window.clearTimeout(timerId);
+      URL.revokeObjectURL(url);
+    }
+    pendingDownloadUrlsRef.current.clear();
   }, [projectId]);
 
   const selected = assets.find((asset) => asset.id === selectedId) || null;
@@ -184,8 +195,12 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       const anchor = document.createElement('a');
       anchor.href = url;
       anchor.download = selected.name;
+      const timerId = window.setTimeout(() => {
+        pendingDownloadUrlsRef.current.delete(url);
+        URL.revokeObjectURL(url);
+      }, 30_000);
+      pendingDownloadUrlsRef.current.set(url, timerId);
       anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     } catch (cause) {
       setError(errorMessage(cause));
     }

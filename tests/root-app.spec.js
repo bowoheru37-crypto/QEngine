@@ -182,7 +182,22 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
 });
 
 
-test("Project Asset Studio imports, previews, downloads and deletes a project-scoped image", async ({ page }) => {
+test("Project Asset Studio imports, previews, downloads, deletes and releases project URLs", async ({ page }) => {
+  await page.addInitScript(() => {
+    const audit = { created: [], revoked: [] };
+    window.__qengineAssetUrlAudit = audit;
+    const createObjectUrl = URL.createObjectURL.bind(URL);
+    const revokeObjectUrl = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      const url = createObjectUrl(blob);
+      audit.created.push(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      audit.revoked.push(url);
+      revokeObjectUrl(url);
+    };
+  });
   await mockExternalServices(page);
   await page.route("**/api/games/generate-stream", route => {
     const body = [
@@ -217,16 +232,27 @@ test("Project Asset Studio imports, previews, downloads and deletes a project-sc
   const preview = page.locator('img[alt="fixture.png"]');
   await expect(preview).toBeVisible();
   await expect.poll(() => preview.evaluate((image) => image.complete && image.naturalWidth === 1 && image.naturalHeight === 1)).toBe(true);
+  const previewUrl = await preview.evaluate((image) => image.src);
 
   const previewPanel = page.getByTestId("project-asset-preview");
   const downloadPromise = page.waitForEvent("download");
   await previewPanel.getByRole("button", { name: "Unduh" }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("fixture.png");
+  const createdUrls = await page.evaluate(() => window.__qengineAssetUrlAudit.created);
+  const downloadUrl = createdUrls.find((url) => url !== previewUrl);
+  expect(createdUrls).toContain(previewUrl);
+  expect(downloadUrl).toBeTruthy();
 
   page.once("dialog", dialog => dialog.accept());
   await previewPanel.getByRole("button", { name: "Hapus" }).click();
   await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
+  await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), previewUrl)).toBe(true);
+
+  // Switching tabs unmounts ProjectAssetLibrary; its pending download URL must be released eagerly.
+  await page.getByRole("button", { name: "Generator", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toHaveCount(0);
+  await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), downloadUrl)).toBe(true);
 });
 
 test("Godot source endpoint serves 16 full allowlisted modules and rejects traversal", async ({ request }) => {
