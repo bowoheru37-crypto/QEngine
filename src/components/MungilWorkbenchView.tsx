@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowDownToLine, CheckCircle2, Code2, FileUp, Play, RefreshCw, ShieldCheck, Upload } from 'lucide-react';
+import { ArrowDownToLine, Code2, Play, RefreshCw, ShieldCheck, Upload } from 'lucide-react';
 import { compileMungil, inspectMungilBytecode, runMungilBytecode, type MungilCompileResult } from '../lib/mungilToolchain';
 
 const STARTER = `// Mungil Language v0.1 — arithmetic VM / WASM starter
