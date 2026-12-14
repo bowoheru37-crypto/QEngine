@@ -776,7 +776,7 @@ test("Project Asset Library migrates uniquely matched legacy game asset names in
     "base64"
   );
   await input.setInputFiles({ name: "legacy-mobile.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByRole("button", { name: "legacy-mobile.png" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^legacy-mobile\\.png PNG/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Simpan graph" }).click();
   await expect(page.locator('p[role="status"]')).toContainText("1 referensi aset lama dipetakan");
