@@ -69,6 +69,7 @@ export function clampQ16(value: number, min: number, max: number): number {
   const v = value | 0;
   const lo = min | 0;
   const hi = max | 0;
+  if (lo > hi) throw new Error('Q16.16 clamp minimum must not exceed maximum.');
   return v < lo ? lo : v > hi ? hi : v;
 }
 
@@ -602,10 +603,10 @@ function decodeQebnBinary(bytes: Uint8Array): {
   if (payloadLen !== bytes.length - 16 || payloadLen > 32_768) {
     throw new Error('Ukuran payload QEBN tidak valid.');
   }
-  const expectedCrc = header.getUint32(12, true);
+  const expectedChecksum = header.getUint32(12, true);
   const payload = bytes.subarray(16);
-  const actualCrc = fnv1a(payload);
-  if (expectedCrc !== actualCrc) {
+  const actualChecksum = fnv1a(payload);
+  if (expectedChecksum !== actualChecksum) {
     throw new Error('Checksum biner QEBN tidak cocok (korup/terubah).');
   }
 
@@ -649,7 +650,7 @@ function decodeQebnBinary(bytes: Uint8Array): {
   return {
     constants,
     instructions,
-    checksumHex: actualCrc.toString(16).padStart(8, '0'),
+    checksumHex: actualChecksum.toString(16).padStart(8, '0'),
   };
 }
 
