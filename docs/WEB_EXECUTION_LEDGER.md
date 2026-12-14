@@ -958,3 +958,5 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - No new retry engine, streaming endpoint, output parser, or parallel game-generation function was introduced. The existing QEngine pipeline remains the single owner of those behaviors; no main-branch merge was performed.
 
 - Final source-review hardening: client rotation now constructs both generation and TTS SDK clients before publishing the new cache entry. If either constructor throws, the cache cannot expose a mixed-credential pair. Follow-up commit: `15a172c376b45d196bee921d15785475900b774a`. Exact-head CI is pending.
+
+- CI wiring follow-up: `server/geminiClient.test.ts` is now included in the existing `test:planning-adapter` suite as well as the focused `test:gemini-client` command, so the established planning/runtime workflow exercises the new lifecycle regression coverage. Commit: `f4ae28b141fb708e61b2617b73c7ada33baa630b`. Exact final-head CI remains pending.
