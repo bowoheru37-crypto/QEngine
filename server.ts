@@ -1053,6 +1053,8 @@ app.post('/api/ai/assist', rateLimit('ai-assist', 20, 10 * 60 * 1000), async (re
       ? '3D'
       : '2D';
     const targetFps = body.targetFps === 30 || body.targetFps === 60 ? body.targetFps : undefined;
+    const profile = QUALITY_PRESETS[qualityPreset];
+    const selectedTargetFps = targetFps ?? profile.targetFps;
     const qualityDirective = buildGeminiQualityPresetDirective(qualityPreset, dim, targetFps);
     const buildHeuristicSuggestion = () => ({
       recommendedDimension: dim,
@@ -1067,7 +1069,7 @@ app.post('/api/ai/assist', rateLimit('ai-assist', 20, 10 * 60 * 1000), async (re
         'GL Compatibility Rim Shader (mobile_fx.gdshader)',
         'Web Audio API Multi-Oscillator SFX Bank',
       ].slice(0, 8),
-      engineeringBrief: `${prompt} — Target: ${qualityPreset} (${dim}, DPR<=1.5, touch + keyboard, particle pooling).${includeGodot ? ' Include Godot project bundle: yes' : ''}`,
+      engineeringBrief: `${prompt} — Target: ${qualityPreset} (${dim}, DPR<=${profile.maxDpr}, ${selectedTargetFps} FPS, touch + keyboard, particle pooling).${includeGodot ? ' Include Godot project bundle: yes' : ''}`,
     });
 
     const assetSig = attachedAssets.map((a) => `${a.name}:${a.byteLength}:${a.role}`).join(',');
