@@ -3,7 +3,7 @@
 **Snapshot date:** 2026-12-14  
 **Repository:** `bowoheru37-crypto/QEngine`  
 **Active scope:** QEngine root web application through production readiness  
-**Current active work package:** W2-B — Asset Studio PNG/WebP/MP3/OGG/WAV library slice accepted; bounded asset ZIP bundle is in PR #48 pending exact-head validation; full project references, SVG, model and production operations remain open.  
+**Current active work package:** W2-B — Project Asset Studio, bounded asset ZIP, project graph + enabled-binary ZIP, and schema-based Scene/Map/Level JSON authoring are implemented in incremental units on PR #51; current editor/E2E exact-head validation is pending. Full visual authoring, legacy migration, expanded media and production operations remain open.  
 **Source of truth:** `main` is the baseline; implementation uses `integration/asset-workspace-mainline` and one open PR at a time. Merge is incremental per independently accepted work unit; W0–W7 and owner approval remain required for overall production release, not every unit.
 
 ## 1. Owner decision and scope lock
@@ -367,3 +367,20 @@ A bounded, independently tested sub-slice may be merged without waiting for all 
 - PR #46/#47 are merged as separate accepted units. PR #48 adds asset-only ZIP backup/import/export for PNG/WebP/MP3/OGG/WAV, manual ZIP preflight, CRC/SHA verification, bounds and atomic IndexedDB batch import. It does not preserve scene/game references or complete full project graph round-trip.
 - PR #48 exact-head validation is pending on the final documentation-updated SHA. Do not mark it ACCEPTED or merge until the full CI matrix, browser round-trip and Lighthouse thresholds pass on one exact final SHA.
 - Issue #36 remains OPEN; SVG/GIF/video/3D decoder/preview, dependencies, full project graph round-trip, low-resource device/heat tests and production operations remain open.
+
+
+## 26. Schema-based world document authoring — 2026-12-14
+
+- [x] Add starter Scene, Map and Level document creation in the Project Asset Library.
+- [x] Add JSON editing with canonical `validateWorldDocument` validation before persistence.
+- [x] Persist document changes through project graph revision compare-and-swap; reject stale-tab writes.
+- [x] Reload saved documents from project-scoped IndexedDB graph storage.
+- [x] Preserve canonical asset-reference closure; documents cannot save references to missing project assets.
+- [x] Integrate the editor into `src/components/ProjectAssetLibrary.tsx` without replacing Generator attachments or existing asset preview.
+- [x] Extend root browser E2E to create all three document kinds, persist/reload them, and retain them in graph ZIP round-trip.
+- [ ] Pass full exact-head Validate, Agent API Container, Secret Scanning and Chromium desktop/mobile E2E + Lighthouse on the final docs-synchronized PR #51 head.
+- [ ] Add visual scene hierarchy/manipulation, tile-map painting, level layout tools and runtime/game binding. The current JSON editor is not a visual editor.
+- [ ] Complete legacy project/assetManifest migration and verify cross-version round-trips.
+- [ ] Complete supported-media capability matrix, mobile/low-memory device testing, and production deployment/monitoring/backup/restore/rollback evidence.
+
+Implementation checkpoint: code SHA `494a8d02fecee7ca2a38667b69de19a088cb46b2`; exact-head CI pending. Issue #36 remains OPEN. Do not mark the editor or issue ACCEPTED until the final exact-head workflow evidence is recorded.
