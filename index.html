@@ -10,17 +10,15 @@
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="%BASE_URL%icon-192.png" />
-    <meta
-      name="description"
-      content="QEngine — One-prompt playable web game generator and Godot 4 ecosystem studio powered by Gemini and Firebase."
-    />
+    <meta name="description" content="QEngine — One-prompt playable web game generator and Godot 4 ecosystem studio powered by Gemini and Firebase." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="QEngine — Mobile Prompt Studio" />
-    <meta
-      property="og:description"
-      content="Generate playable HTML5 web games and Godot 4 project bundles from a single prompt."
-    />
+    <meta property="og:description" content="Generate playable HTML5 web games and Godot 4 project bundles from a single prompt." />
     <title>QEngine — Mobile Prompt Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" /></noscript>
     <style>
       :root { color-scheme: dark; background: #090d18; }
       * { box-sizing: border-box; }
@@ -39,12 +37,8 @@
       @media (prefers-reduced-motion: no-preference) { .qengine-boot-dot { animation: qengine-pulse 1.4s ease-in-out infinite; } @keyframes qengine-pulse { 50% { opacity: .35; } } }
     </style>
     <script>
-      window.addEventListener('error', function () {
-        document.documentElement.classList.add('qengine-runtime-error');
-      });
-      window.addEventListener('unhandledrejection', function () {
-        document.documentElement.classList.add('qengine-runtime-error');
-      });
+      window.addEventListener('error', function () { document.documentElement.classList.add('qengine-runtime-error'); });
+      window.addEventListener('unhandledrejection', function () { document.documentElement.classList.add('qengine-runtime-error'); });
     </script>
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-[#090d18] dark:text-[#edf3ff] antialiased">
