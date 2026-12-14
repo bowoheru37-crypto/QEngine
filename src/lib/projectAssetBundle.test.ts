@@ -217,8 +217,8 @@ describe('QEngine project asset bundle import/export', () => {
   it('imports a standard DEFLATE archive emitted by JSZip', async () => {
     const manifest = await bundleManifest();
     const zip = new JSZip();
-    zip.file(PROJECT_ASSET_BUNDLE_MANIFEST_PATH, JSON.stringify(manifest));
-    zip.file(manifest.assets[0].path, PNG_BYTES);
+    zip.file(PROJECT_ASSET_BUNDLE_MANIFEST_PATH, JSON.stringify(manifest), { createFolders: false });
+    zip.file(manifest.assets[0].path, PNG_BYTES, { createFolders: false });
     const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
     const inspected = preflightProjectAssetZip(bytes);
     assert.ok(inspected.every((entry) => entry.method === 8));
