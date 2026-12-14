@@ -137,7 +137,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           kind,
           format: parsed.format as QEngineAssetFormat,
           mimeType: parsed.mimeType,
-          sizeBytes: bytes.byteLength,
+          sizeBytes: file.size,
           sha256: await sha256Hex(fileBuffer),
           importedAt: new Date().toISOString(),
           source: 'user-import',

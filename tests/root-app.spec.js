@@ -186,9 +186,9 @@ test("Project Asset Studio imports, previews, downloads and deletes a project-sc
   await mockExternalServices(page);
   await page.route("**/api/games/generate-stream", route => {
     const body = [
-      'event: progress\\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
-      'event: complete\\ndata: ' + JSON.stringify({ game: fixture })
-    ].join("\\n\\n") + "\\n\\n";
+      'event: progress\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\n\n") + "\n\n";
     return route.fulfill({
       status: 200,
       contentType: "text/event-stream",
@@ -211,7 +211,7 @@ test("Project Asset Studio imports, previews, downloads and deletes a project-sc
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
   await input.setInputFiles({ name: "fixture.png", mimeType: "image/png", buffer: png });
 
-  await expect(page.getByRole("button", { name: /fixture\\.png/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "fixture.png" })).toBeVisible();
   const preview = page.locator('img[alt="fixture.png"]');
   await expect(preview).toBeVisible();
   await expect.poll(() => preview.evaluate((image) => image.complete && image.naturalWidth === 1 && image.naturalHeight === 1)).toBe(true);
