@@ -989,3 +989,16 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Lighthouse three-run scores 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,675.08 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction). Artifact `16725264887`.
 - Current PR #51 is draft. Documentation synchronization changes its head; rerun all applicable workflows on the final docs-synchronized head before merge.
 - Remaining Issue #36: full scene/map/level editor binding and round-trip, complete legacy migration, media expansion/capability matrix, mobile asset workflow coverage, low-resource device and production operations evidence.
+
+
+### PR #51 final documentation-synchronized exact-head CI — graph ZIP round-trip
+
+- Final tested PR code/documentation SHA: `c76d7611354a046fa90b622f3d47564b1876fe23`.
+- Validate QEngine Web — run `49235203833`: PASS (build/typecheck, lint, planning, world document contracts, asset manifest/project graph/graph bundle tests, PWA and production Docker smoke).
+- QEngine Web E2E — run `49235203905`: PASS (IndexedDB, legacy PWA, root app mobile/game/offline, graph ZIP export/delete/import/restore, Godot headless and three Lighthouse runs).
+- QEngine Agent API Container — run `49235203851`: PASS.
+- Secret Scanning — run `49235203906`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE: no Firestore config/rules/test path changed.
+- Lighthouse: Performance 100/100/100, Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100. Median LCP 1,525.02 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16726628977`.
+- The archive round-trip is accepted for the enabled PNG/WebP/WAV/MP3/OGG set. Cross-database operations remain compensating transactions rather than a single atomic IndexedDB transaction.
+- Issue #36 remains open for world-editor binding, complete migration, extended media, full mobile asset-workspace coverage, low-resource testing and production operations.
