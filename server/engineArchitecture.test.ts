@@ -79,7 +79,11 @@ test('QASM1 compiles to QEBN v1 + WebAssembly MVP with exact VM/WASM parity and 
 test('Engine architecture covers all 11 layers (0-10) and executes real kernels', () => {
   assert.equal(ENGINE_LAYERS.length, 11);
   assert.equal(TOTAL_ENGINE_SYSTEMS, 51);
-  assert.equal(QUALITY_PRESETS['low-entry-android'].totalBudgetMb, 192);
+  assert.equal(QUALITY_PRESETS['low-entry-android'].totalBudgetMb, 160);
+  assert.equal(QUALITY_PRESETS['low-entry-android'].targetFps, 30);
+  assert.equal(QUALITY_PRESETS['low-entry-android'].maxDpr, 1.0);
+  assert.equal(QUALITY_PRESETS['low-entry-android'].poolBudgetsMb.textures, 80);
+  assert.equal(QUALITY_PRESETS['low-entry-android'].poolBudgetsMb.mesh, 28);
   assert.equal(QUALITY_PRESETS['desktop-ultra'].totalBudgetMb, 16384);
 
   // Layer 0.1 Origin Rebasing across 1000km2 keeps local coords within [-500, 500]
@@ -105,7 +109,7 @@ test('Engine architecture covers all 11 layers (0-10) and executes real kernels'
   );
 
   // Layer 0.3 Memory Budgeting auto-evicts oldest unpinned asset
-  const alloc = new MemoryBudgetAllocator('low-entry-android'); // 32MB mesh budget
+  const alloc = new MemoryBudgetAllocator('low-entry-android'); // 28MB mesh budget
   alloc.allocate('m-a', 'mesh', 18 * 1024 * 1024, false);
   const second = alloc.allocate('m-b', 'mesh', 18 * 1024 * 1024, false);
   assert.deepEqual(second.evicted, ['m-a']);
@@ -170,7 +174,11 @@ test('Gemini quality preset directive & Godot subsystem matching + coalescing wo
 
   const dir3d = buildGeminiQualityPresetDirective('low-entry-android', '3D');
   assert.ok(dir3d.includes('Origin-rebased') || dir3d.includes('origin-rebased'));
-  assert.ok(dir3d.includes('192 MiB'));
+  assert.ok(dir3d.includes('160 MiB'));
+  assert.ok(dir3d.includes('Target FPS: 30, Max DPR: 1'));
+  assert.ok(buildGeminiQualityPresetDirective('low-entry-android', '2D', 60).includes('Target FPS: 60'));
+  assert.ok(buildGeminiQualityPresetDirective('mid-mobile', '2D', 30).includes('Target FPS: 30'));
+
 
   const dir2d = buildGeminiQualityPresetDirective('desktop-ultra', '2D');
   assert.ok(dir2d.includes('16384 MiB'));

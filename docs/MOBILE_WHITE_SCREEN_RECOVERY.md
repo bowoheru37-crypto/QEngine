@@ -1,6 +1,6 @@
 # QEngine Mobile White-Screen Recovery
 
-**Status:** Root cause confirmed from live production HTML; corrective patch prepared for governed review.  
+**Status:** Production deployment recovery merged and verified live (PR #66); low-entry Android optimization is being applied separately.  
 **Affected URL:** https://bowoheru37-crypto.github.io/QEngine/  
 **Target device:** Android / itel A70 (physical verification still required).
 
@@ -12,7 +12,7 @@ A live production scrape of the affected URL returned HTTP 200 but the served do
 - A module script pointing to `https://bowoheru37-crypto.github.io/src/main.tsx`.
 - Manifest and icon URLs rooted at `/`, outside the project-site path `/QEngine/`.
 
-The TypeScript/TSX source entry point is not a browser-ready production bundle. GitHub Pages serves static files and does not run Vite's development transform. The root-relative paths also resolve outside the project-site directory. Either failure prevents the application from mounting; together they explain the observed blank screen.
+The TypeScript/TSX source entry point is not a browser-ready production bundle. GitHub Pages serves static files and does not run Vite's development transform. The root-relative paths also resolve outside the project-site directory. These failures prevented the application from mounting. PR #66 now verifies the live compiled bundle after deployment; the live HTML, service worker, and manifest were subsequently confirmed reachable.
 
 ## Corrective changes in this patch
 
@@ -40,3 +40,14 @@ The TypeScript/TSX source entry point is not a browser-ready production bundle. 
 - [ ] The deployment workflow runs only after the reviewed change is merged to `main`.
 - [ ] Live HTML and every referenced CSS/JS asset return successful responses after deployment.
 - [ ] itel A70 renders QEngine instead of a white screen; physical verification is recorded separately.
+
+
+## Low-entry Android optimization follow-up
+
+The physical-device target is itel A70 / Android Chrome. The low-entry profile is being tightened to:
+- 30 FPS default for generated games, with 60 FPS remaining an explicit user choice.
+- DPR cap 1.0, MSAA 0, two PBR layers, 32 pooled particles and 12 active crowd agents.
+- 160 MiB planning budget split across texture (80), mesh (28), audio (20), simulation (20), and shader (12) pools. This is an engine asset-budget target, not a claim about total browser-process RAM.
+- No third-party Google Fonts request on the initial page path; use local system font stacks.
+- Playwright regression coverage at 320x640 for horizontal overflow, remote-font absence, and the default low-entry frame target.
+- Physical itel A70 acceptance remains outstanding and cannot be inferred from desktop CI.

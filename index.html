@@ -15,10 +15,6 @@
     <meta property="og:title" content="QEngine — Mobile Prompt Studio" />
     <meta property="og:description" content="Generate playable HTML5 web games and Godot 4 project bundles from a single prompt." />
     <title>QEngine — Mobile Prompt Studio</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" /></noscript>
     <style>
       :root { color-scheme: dark; background: #090d18; }
       * { box-sizing: border-box; }
@@ -32,13 +28,39 @@
       .qengine-boot-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
       .qengine-reload { display: inline-block; margin-top: 16px; padding: 11px 16px; border-radius: 10px; background: #a4f36c; color: #0b1420; font-weight: 700; text-decoration: none; }
       html.qengine-app-ready #qengine-boot-fallback { display: none; }
-      #qengine-runtime-fallback { display: none; position: fixed; z-index: 99999; inset: auto 12px 12px; padding: 16px; border: 1px solid #8b5c36; border-radius: 14px; background: #211a16; color: #fff; font: 14px/1.5 system-ui, sans-serif; }
+      #qengine-runtime-fallback { display: none; position: fixed; z-index: 99999; inset: auto 12px max(12px, env(safe-area-inset-bottom)); max-width: 560px; margin-inline: auto; padding: 16px; border: 1px solid #8b5c36; border-radius: 14px; background: #211a16; color: #fff; font: 14px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
       html.qengine-runtime-error #qengine-runtime-fallback { display: block; }
+      #qengine-runtime-detail { display: block; margin-top: 6px; color: #d6c4b4; font-size: 12px; }
       @media (prefers-reduced-motion: no-preference) { .qengine-boot-dot { animation: qengine-pulse 1.4s ease-in-out infinite; } @keyframes qengine-pulse { 50% { opacity: .35; } } }
     </style>
     <script>
-      window.addEventListener('error', function () { document.documentElement.classList.add('qengine-runtime-error'); });
-      window.addEventListener('unhandledrejection', function () { document.documentElement.classList.add('qengine-runtime-error'); });
+      (function () {
+        var root = document.documentElement;
+        function showBootError(detail) {
+          if (root.classList.contains('qengine-app-ready')) return;
+          root.classList.add('qengine-runtime-error');
+          var output = document.getElementById('qengine-runtime-detail');
+          if (output && detail) output.textContent = String(detail).slice(0, 240);
+        }
+        // Only report failures that prevent the application shell from mounting.
+        // Background requests and optional features must not cover a working app.
+        window.addEventListener('error', function (event) {
+          if (root.classList.contains('qengine-app-ready')) return;
+          var target = event.target;
+          var detail = event.message || '';
+          if (target && target !== window) {
+            var tag = target.tagName ? target.tagName.toLowerCase() : '';
+            if (tag !== 'script' && tag !== 'link') return;
+            detail = 'Gagal memuat resource: ' + (target.src || target.href || tag);
+          }
+          showBootError(detail || 'Aplikasi gagal dimulai. Periksa koneksi lalu muat ulang.');
+        }, true);
+        window.addEventListener('unhandledrejection', function (event) {
+          if (root.classList.contains('qengine-app-ready')) return;
+          var reason = event.reason;
+          showBootError(reason && reason.message ? reason.message : 'Proses awal aplikasi gagal. Periksa koneksi lalu muat ulang.');
+        });
+      })();
     </script>
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-[#090d18] dark:text-[#edf3ff] antialiased">
@@ -54,7 +76,8 @@
       </main>
     </div>
     <aside id="qengine-runtime-fallback" role="alert">
-      QEngine mengalami kendala saat menjalankan aplikasi. Muat ulang halaman untuk mencoba kembali.
+      QEngine gagal dimulai. Muat ulang halaman untuk mencoba kembali.
+      <span id="qengine-runtime-detail"></span>
       <a class="qengine-reload" href="./">Muat ulang QEngine</a>
     </aside>
     <script type="module" src="/src/main.tsx"></script>

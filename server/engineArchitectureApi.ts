@@ -40,9 +40,11 @@ export function parseQualityPreset(raw: unknown): QualityPresetId {
 
 export function buildGeminiQualityPresetDirective(
   preset: QualityPresetId,
-  dimension: '2D' | '3D'
+  dimension: '2D' | '3D',
+  requestedTargetFps?: 30 | 60
 ): string {
   const prof = QUALITY_PRESETS[preset];
+  const targetFps = requestedTargetFps === 30 || requestedTargetFps === 60 ? requestedTargetFps : prof.targetFps;
   const worldScaleHint =
     dimension === '3D'
       ? '- Layer 0.1 World Scale: Keep camera/player coordinates origin-rebased within a 1000m local cell ([-500, +500]) to eliminate 32-bit float vertex jitter on mobile GPUs.\n'
@@ -50,7 +52,7 @@ export function buildGeminiQualityPresetDirective(
 
   return [
     `ENGINE QUALITY PROFILE (${prof.label} · ${prof.targetDevice}):`,
-    `- Target FPS: ${prof.targetFps}, Max DPR: ${prof.maxDpr}, Max Pooled Particles: ${prof.maxPooledParticles}, Renderer Backend: ${prof.rendererBackend}, MSAA 3D: ${prof.msaa3d}.`,
+    `- Target FPS: ${targetFps}, Max DPR: ${prof.maxDpr}, Max Pooled Particles: ${prof.maxPooledParticles}, Renderer Backend: ${prof.rendererBackend}, MSAA 3D: ${prof.msaa3d}.`,
     `- Memory Budget: ${prof.totalBudgetMb} MiB total (${prof.poolBudgetsMb.textures} MiB textures, ${prof.poolBudgetsMb.mesh} MiB mesh, ${prof.poolBudgetsMb.audio} MiB audio). Zero per-frame object allocation in hot loops.`,
     `${worldScaleHint}- Layer 0.4 Deterministic Loop: Clamp delta-time (dt = Math.min((now - last) / 1000, 0.05)) and avoid unseeded drift in physics.`,
     '- Layer 10.2 Accessibility: Respect prefers-reduced-motion, legible HUD contrast, and >= 44px touch targets on 320px-360px portrait phones.',

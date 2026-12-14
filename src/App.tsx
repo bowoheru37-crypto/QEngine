@@ -32,8 +32,8 @@ const DEFAULT_ENGINE_SETTINGS_LOCAL: UserEngineSettings = {
   reducedMotion: false,
   colorBlindMode: 'none',
   highContrast: false,
-  targetFps: 60,
-  telemetryOptIn: true,
+  targetFps: 30,
+  telemetryOptIn: false,
 };
 
 const StudioDrawer = React.lazy(() => import('./components/StudioDrawer').then((module) => ({ default: module.StudioDrawer })));
@@ -112,32 +112,36 @@ export function App() {
   const [publicGames, setPublicGames] = useState<CloudGameDoc[]>([]);
   const [savingCloud, setSavingCloud] = useState(false);
 
-  const [localDrafts, setLocalDrafts] = useState<GeneratedGame[]>(() => {
+  // Defer potentially large local game JSON parsing until after the first paint.
+  const localDraftsHydratedRef = useRef(false);
+  const [localDrafts, setLocalDrafts] = useState<GeneratedGame[]>([]);
+
+  const readStoredLocalDrafts = useCallback((): GeneratedGame[] => {
     try {
-      const saved = localStorage.getItem('qengine-local-games');
+      const saved = window.localStorage.getItem('qengine-local-games');
       if (!saved) return [];
       const parsed = JSON.parse(saved) as unknown;
       if (!Array.isArray(parsed)) return [];
-      let migrated = false;
-      const drafts = parsed.map((value) => {
-        if (!value || typeof value !== 'object') return value as GeneratedGame;
-        const game = value as GeneratedGame;
-        const projectId = ensureAssetProjectId(game.projectId, game.id);
-        if (projectId !== game.projectId) migrated = true;
-        return { ...game, projectId };
-      });
-      if (migrated) {
-        try {
-          localStorage.setItem('qengine-local-games', JSON.stringify(drafts));
-        } catch {
-          // Keep migrated entries in memory; a later draft save retries persistence.
-        }
-      }
-      return drafts;
+      return parsed
+        .filter((value): value is GeneratedGame => Boolean(value) && typeof value === 'object')
+        .map((game) => ({
+          ...game,
+          projectId: ensureAssetProjectId(game.projectId, game.id),
+        }))
+        .slice(0, 8);
     } catch {
       return [];
     }
-  });
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (localDraftsHydratedRef.current) return;
+      localDraftsHydratedRef.current = true;
+      setLocalDrafts(readStoredLocalDrafts());
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [readStoredLocalDrafts]);
 
   const [engineSettings, setEngineSettings] = useState<UserEngineSettings>(() => {
     try {
@@ -421,6 +425,12 @@ export function App() {
   const safeHtmlGame = useMemo(() => preparePlayableHtml(activeGame.htmlGame), [activeGame.htmlGame]);
 
   const persistLocalDraft = (game: GeneratedGame) => {
+    // If a user generates immediately after first paint, hydrate existing drafts
+    // before writing so an early action cannot overwrite previously saved games.
+    if (!localDraftsHydratedRef.current) {
+      localDraftsHydratedRef.current = true;
+      setLocalDrafts(readStoredLocalDrafts());
+    }
     setLocalDrafts((prev) => {
       const projectGame = {
         ...game,
@@ -483,6 +493,7 @@ export function App() {
           visualStyle: 'Crisp Geometric Arcade',
           useSearchGrounding: Boolean(options?.useSearchGrounding),
           qualityPreset: engineSettings.qualityPreset,
+          targetFps: engineSettings.targetFps,
           assets: assetsToUse,
         }),
       });
@@ -585,6 +596,7 @@ export function App() {
         body: JSON.stringify({
           instruction: instruction.trim().slice(0, 1200),
           qualityPreset: engineSettings.qualityPreset,
+          targetFps: engineSettings.targetFps,
           assets: assetsToUse,
           currentGame: {
             title: activeGame.title,
