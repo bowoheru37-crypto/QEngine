@@ -7,6 +7,11 @@ import {
   serializeAssetManifest,
   validateAssetManifest,
 } from './assetManifest.ts';
+import {
+  collectWorldAssetReferences,
+  migrateLegacyGameAssetReferences,
+  reconcileProjectWorldReferences,
+} from './projectAssetReferences.ts';
 
 const asset = (overrides: Record<string, unknown> = {}) => ({
   id: 'asset_12345678-1234-1234-1234-123456789012',
