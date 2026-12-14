@@ -784,7 +784,7 @@ test("Project Asset Library migrates legacy assets when world documents create t
   await expect(page.getByRole("button", { name: /^preexisting-graph\.png PNG/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Simpan graph" }).click();
-  await expect(page.locator('p[role="status"]')).toContainText("1 referensi aset lama dipetakan");
+  await expect(page.getByText(/Snapshot graph tersimpan.*1 referensi aset lama dipetakan/)).toBeVisible();
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Ekspor graph ZIP" }).click();
