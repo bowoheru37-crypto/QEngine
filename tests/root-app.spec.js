@@ -869,7 +869,7 @@ test("Project Asset Library migrates uniquely matched legacy game asset names in
 test("low-entry Android cold start avoids remote fonts and fits a 320px viewport", async ({ page }) => {
   const fontRequests = [];
   page.on("request", request => {
-    if (/fonts\\.(googleapis|gstatic)\\.com/i.test(request.url())) fontRequests.push(request.url());
+    if (/fonts\.(googleapis|gstatic)\.com/i.test(request.url())) fontRequests.push(request.url());
   });
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
