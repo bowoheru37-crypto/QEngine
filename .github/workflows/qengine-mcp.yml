@@ -2,14 +2,22 @@ name: QEngine MCP Bridge
 
 on:
   push:
-    branches: [feat/mungil-engine-headless-integration]
+    branches: [feat/mungil-engine-headless-integration, integration/asset-workspace-mainline]
     paths:
       - "services/qengine-mcp/**"
+      - "docs/AI_PROVIDER_AND_CHATGPT_INTEGRATION.md"
+      - "docs/WEB_EXECUTION_LEDGER.md"
+      - "docs/superpowers/specs/**"
+      - "docs/superpowers/plans/**"
       - ".github/workflows/qengine-mcp.yml"
   pull_request:
     branches: [main]
     paths:
       - "services/qengine-mcp/**"
+      - "docs/AI_PROVIDER_AND_CHATGPT_INTEGRATION.md"
+      - "docs/WEB_EXECUTION_LEDGER.md"
+      - "docs/superpowers/specs/**"
+      - "docs/superpowers/plans/**"
       - ".github/workflows/qengine-mcp.yml"
   workflow_dispatch:
 
