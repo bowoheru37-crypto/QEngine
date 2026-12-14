@@ -289,7 +289,14 @@ export async function getStoredAsset(projectId: string, assetId: string): Promis
   const transaction = database.transaction(STORE_NAME, 'readonly');
   const request = transaction.objectStore(STORE_NAME).get([projectId, assetId]) as IDBRequest<StoredAssetRow | undefined>;
   const [row] = await Promise.all([requestValue(request), transactionComplete(transaction)]);
-  return row ? assertStoredRow(row, projectId, assetId) : null;
+  if (!row) return null;
+
+  const stored = assertStoredRow(row, projectId, assetId);
+  const actualChecksum = await sha256Hex(stored.blob);
+  if (actualChecksum !== stored.asset.sha256) {
+    throw new Error('ASSET_CHECKSUM_MISMATCH');
+  }
+  return stored;
 }
 
 export async function listStoredAssets(projectId: string): Promise<QEngineAssetRecord[]> {
