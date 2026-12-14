@@ -1106,7 +1106,19 @@ export_filter="all_resources"
             )}
             {activeTab === 'assets' && (
               <>
-              <ProjectAssetLibrary gameId={activeGame.id} projectId={activeGame.projectId} legacyAssetManifest={activeGame.assetManifest} />
+              <ProjectAssetLibrary
+                gameId={activeGame.id}
+                projectId={activeGame.projectId}
+                legacyAssetManifest={activeGame.assetManifest}
+                onRepairLegacyAssetReference={(entry) => {
+                  const updatedGame: GeneratedGame = {
+                    ...activeGame,
+                    assetManifest: (activeGame.assetManifest || []).filter((name) => name !== entry),
+                  };
+                  setActiveGame(updatedGame);
+                  persistLocalDraft(updatedGame);
+                }}
+              />
               <AssetStudioView
                 activeGame={activeGame}
                 onLoadStarter={() => loadStarterIntoState(false)}
