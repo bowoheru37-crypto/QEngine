@@ -493,6 +493,7 @@ export function App() {
           visualStyle: 'Crisp Geometric Arcade',
           useSearchGrounding: Boolean(options?.useSearchGrounding),
           qualityPreset: engineSettings.qualityPreset,
+          targetFps: engineSettings.targetFps,
           assets: assetsToUse,
         }),
       });
@@ -595,6 +596,7 @@ export function App() {
         body: JSON.stringify({
           instruction: instruction.trim().slice(0, 1200),
           qualityPreset: engineSettings.qualityPreset,
+          targetFps: engineSettings.targetFps,
           assets: assetsToUse,
           currentGame: {
             title: activeGame.title,
