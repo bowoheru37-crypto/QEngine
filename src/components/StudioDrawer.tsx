@@ -1,4 +1,3 @@
-import React from 'react';
 import { Archive, CloudUpload, Download, Film, Gamepad2, LogOut, Maximize2, Moon, Sun, Trash2, User, Volume2, X } from 'lucide-react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { GeneratedGame } from '../types/game';
