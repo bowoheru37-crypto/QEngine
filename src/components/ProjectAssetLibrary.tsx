@@ -402,7 +402,8 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
     if (!window.confirm(`Hapus ${selected.name} dari pustaka proyek?`)) return;
     try {
       const graph = await getStoredProjectGraph(projectId);
-      const isReferenced = graph?.documents.some((document) => document.assetIds.includes(selected.id));
+      const isReferenced = graph?.documents.some((document) => document.assetIds.includes(selected.id))
+        || graph?.assetManifest.references.some((reference) => reference.assetId === selected.id);
       if (isReferenced) throw new Error('PROJECT_GRAPH_ASSET_IN_USE');
       await deleteStoredAsset(projectId, selected.id);
       await refresh();
