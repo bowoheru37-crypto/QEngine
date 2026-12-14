@@ -925,3 +925,18 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Removed an unnecessary explicit WebAssembly instantiation-result annotation and retained TypeScript's overload inference from the explicit `ArrayBuffer` input. This avoids depending on a DOM declaration namespace spelling while preserving the typed `instance.exports` path.
 - Source follow-up commit: `4d483ca7a7bc7500a60886db036e54a9efae6996`.
 - Exact-head build/typecheck and regression execution remain pending; no acceptance status is changed.
+
+
+### QEngine MCP bridge hardening and Agent API contract alignment — 2026-12-15
+
+- Work remains on the canonical `integration/asset-workspace-mainline` branch; no directory restructuring, duplicate MCP service, parallel API, or main-branch write was introduced.
+- Updated the existing `services/qengine-mcp/src/mcp.mjs` adapter (rather than creating a second implementation). The adapter now validates the configured upstream origin, rejects credentials/path/query/fragment in the base URL, requires HTTPS outside localhost, rejects redirects, and uses the repository's Node 22 runtime baseline.
+- Replaced unbounded `response.text()` reads with incremental stream consumption and a strict 2 MiB byte ceiling before UTF-8 decoding. JSON shape and encoding failures are mapped to bounded, sanitized tool errors.
+- Added cancellation-aware timeout/backoff behavior. Only the idempotent health GET can retry (two retries after the initial attempt); generation POST is deliberately never retried automatically because the current API has no idempotency-key contract and duplicate generation would be unsafe.
+- Structured logs use an allowlist of operational metadata and omit prompts, tokens, response bodies, stacks and raw upstream error content. MCP schemas are strict and match `docs/QENGINE_AGENT_API_OPENAPI.yaml`; unsupported request properties are rejected.
+- Added four protocol regression tests in `services/qengine-mcp/test/protocol.test.mjs`: bounded health retries, no generation POST retry, streaming response-size enforcement/cancellation, and rejection of fields outside the canonical API schema.
+- Updated `services/qengine-mcp/README.md` and `docs/AI_PROVIDER_AND_CHATGPT_INTEGRATION.md` with the actual retry, streaming, API and refinement boundaries.
+- Important contract decision: the current Agent REST API exposes only `GET /api/agent/health` and `POST /api/agent/generate`. No `/api/agent/refine` route exists in the OpenAPI contract. Therefore `qengine_refine_game` is intentionally not advertised; the existing backend refinement pipeline remains authoritative until a versioned, authenticated endpoint and revision-conflict/idempotency semantics are implemented and tested.
+- Commits: `7fe8179b3b04a51864de39602293006c54dbd737` (MCP adapter), `22126449873025d4ea0c5e9edd564026fe9175da` (protocol regression tests), `01f0e4541a6a5a4b8be877e71fce65c6fe5df321` (MCP README), `0b7bb2ebd70d95864b11298a57f8f1df1e8a848e` (integration documentation).
+- Validation status: source and test changes are committed. GitHub Actions returned no workflow runs for the recorded implementation head at the time of inspection; no local execution was available through the GitHub connector. This slice is **IMPLEMENTED / CI-PENDING / NOT ACCEPTED** until the service protocol tests, exact-head repository validation, security checks and required PR workflows pass. No production deployment, live provider call, or physical Android test is claimed.
+- No merge was performed. Preserve the existing governed PR and require all acceptance checks on the final documentation-synchronized head before merge.
