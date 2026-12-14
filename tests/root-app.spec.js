@@ -387,6 +387,9 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   await expect(page.getByRole("button", { name: "quota-retry.png" })).toBeVisible();
   await expect(page.getByText(/Impor graph selesai: 1 aset baru, 0 aset yang sudah ada digunakan. Graph tersimpan revision 4/)).toBeVisible();
   await expect(page.locator('img[alt="quota-retry.png"]')).toBeVisible();
+  await expect(worldEditor.getByText("New Scene")).toBeVisible();
+  await expect(worldEditor.getByText("New Map")).toBeVisible();
+  await expect(worldEditor.getByText("New Level")).toBeVisible();
 
   // Delete once more, save an empty graph, then verify revision recovery after remount.
   page.once("dialog", dialog => dialog.accept());
