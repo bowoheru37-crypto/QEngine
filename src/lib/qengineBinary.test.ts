@@ -72,6 +72,8 @@ test('PRNG snapshot and restore reproduce the exact stream', () => {
   prng.restore(snapshot);
   assert.deepEqual([prng.nextUint32(), prng.nextUint32(), prng.nextUint32()], expected);
   assert.throws(() => prng.restore(Number.NaN), /snapshot/i);
+  const q16Sample = prng.nextRangeQ16(toQ16(-1), toQ16(1));
+  assert.ok(q16Sample >= toQ16(-1) && q16Sample < toQ16(1));
 });
 
 test('QEBN rejects modified payloads and excessive parameter arrays', () => {
@@ -86,6 +88,10 @@ test('QASM rejects malformed declarations and non-finite runtime parameters', ()
   assert.throws(
     () => compileQasm('const bad-name 1\nhalt r0'),
     /nama konstanta/i
+  );
+  assert.throws(
+    () => compileQasm('param speed 0x1\\nhalt r0'),
+    /integer desimal/i
   );
   assert.throws(
     () => compileQasm('load_param r0, 0\nhalt r0', [Number.POSITIVE_INFINITY]),
