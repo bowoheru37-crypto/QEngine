@@ -316,7 +316,7 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   const bundleDownloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Ekspor ZIP" }).click();
   const bundleDownload = await bundleDownloadPromise;
-  expect(bundleDownload.suggestedFilename()).toMatch(/^qengine-project-.*\\.zip$/);
+  expect(bundleDownload.suggestedFilename()).toMatch(/^qengine-project-.*\.zip$/);
   const bundlePath = await bundleDownload.path();
   expect(bundlePath).toBeTruthy();
   const bundleBytes = await readFile(bundlePath);

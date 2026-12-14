@@ -259,14 +259,14 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         }
         entries.push({ asset: item.asset, blob: item.blob });
         knownChecksums.add(item.asset.sha256);
-        setProgress(\`Menyiapkan aset bundle \${index + 1}/\${parsed.files.length}: \${item.asset.name}\`);
+        setProgress(`Menyiapkan aset bundle ${index + 1}/${parsed.files.length}: ${item.asset.name}`);
       }
 
       if (entries.length > 0) {
-        setProgress(\`Menyimpan \${entries.length} aset dalam satu transaksi IndexedDB…\`);
+        setProgress(`Menyimpan ${entries.length} aset dalam satu transaksi IndexedDB…`);
         await saveStoredAssets(projectId, entries, { signal: controller.signal });
       }
-      setProgress(\`Impor bundle selesai: \${entries.length} aset baru, \${duplicates} duplikat dilewati. Tidak ada penulisan parsial.\`);
+      setProgress(`Impor bundle selesai: ${entries.length} aset baru, ${duplicates} duplikat dilewati. Tidak ada penulisan parsial.`);
       await refresh();
     } catch (cause) {
       if (controller.signal.aborted) setProgress('Impor bundle dibatalkan; batch tidak disimpan.');
@@ -296,7 +296,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         const stored = await getStoredAsset(projectId, records[index].id);
         if (!stored) throw new Error('ASSET_STORAGE_RECORD_CORRUPT');
         blobs.set(stored.asset.id, stored.blob);
-        setProgress(\`Memverifikasi \${index + 1}/\${records.length}: \${stored.asset.name}\`);
+        setProgress(`Memverifikasi ${index + 1}/${records.length}: ${stored.asset.name}`);
       }
 
       const manifest = {
@@ -312,14 +312,14 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       const url = URL.createObjectURL(archive);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = \`qengine-project-\${projectId}.zip\`;
+      anchor.download = `qengine-project-${projectId}.zip`;
       const timerId = window.setTimeout(() => {
         pendingDownloadUrlsRef.current.delete(url);
         URL.revokeObjectURL(url);
       }, 30_000);
       pendingDownloadUrlsRef.current.set(url, timerId);
       anchor.click();
-      setProgress(\`Bundle ZIP berhasil dibuat (\${formatBytes(archive.size)}). Batas arsip \${formatBytes(MAX_PROJECT_ASSET_BUNDLE_BYTES)}.\`);
+      setProgress(`Bundle ZIP berhasil dibuat (${formatBytes(archive.size)}). Batas arsip ${formatBytes(MAX_PROJECT_ASSET_BUNDLE_BYTES)}.`);
     } catch (cause) {
       if (controller.signal.aborted) setProgress('Ekspor bundle dibatalkan.');
       else {
