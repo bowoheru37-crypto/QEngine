@@ -340,7 +340,7 @@ ${form.detail}
 
 ## 7. Final Report
 Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptance criteria, perintah dan hasil tes, risiko tersisa, deployment status, serta next steps. Jangan menyatakan selesai bila gate penting belum terpenuhi.`;
-  }, [form, attachedAssets]);
+  }, [form, attachedAssets, selectedPreset]);
 
   const wordCount = generatedPrompt.trim().split(/\s+/).length;
 
