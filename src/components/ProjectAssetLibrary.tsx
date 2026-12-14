@@ -93,6 +93,15 @@ function errorMessage(error: unknown): string {
     PROJECT_GRAPH_REVISION_CONFLICT: 'Snapshot graph berubah di tab lain. Muat ulang pustaka sebelum menyimpan kembali.',
     PROJECT_GRAPH_STORAGE_QUOTA: 'Penyimpanan browser penuh; snapshot graph tidak disimpan.',
     PROJECT_GRAPH_CHECKSUM_MISMATCH: 'Integritas snapshot graph gagal diverifikasi.',
+    PROJECT_GRAPH_REVISION_INVALID: 'Nomor revisi snapshot graph tidak valid.',
+    PROJECT_GRAPH_STORAGE_UNAVAILABLE: 'IndexedDB tidak tersedia; snapshot graph tidak dapat disimpan.',
+    PROJECT_GRAPH_STORAGE_BLOCKED: 'Penyimpanan graph sedang diblokir tab lain. Tutup tab proyek lama lalu coba lagi.',
+    PROJECT_GRAPH_STORAGE_ABORTED: 'Transaksi penyimpanan graph dibatalkan; snapshot tidak diperbarui.',
+    PROJECT_GRAPH_STORAGE_CORRUPT: 'Rekaman snapshot graph rusak dan tidak dapat dipulihkan otomatis.',
+    PROJECT_GRAPH_JSON_INVALID: 'Dokumen graph proyek bukan JSON yang valid.',
+    PROJECT_GRAPH_SIZE_LIMIT: 'Graph proyek melebihi batas ukuran aman 5 MiB.',
+    PROJECT_GRAPH_DOCUMENT_LIMIT: 'Graph proyek memiliki terlalu banyak dokumen scene/map/level.',
+    PROJECT_GRAPH_PROJECT_MISMATCH: 'ID proyek pada graph dan manifest aset tidak cocok.',
   };
   return messages[code] || code;
 }
@@ -314,6 +323,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           updatedAt,
           assets: records,
           references: current?.assetManifest.references.filter((reference) => reference.ownerType === 'game') || [],
+          ...(current?.assetManifest.legacyEntries ? { legacyEntries: current.assetManifest.legacyEntries } : {}),
         },
       }, { expectedRevision: current?.revision || 0 });
       setGraphRevision(graph.revision);
