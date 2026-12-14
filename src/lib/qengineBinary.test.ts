@@ -19,7 +19,9 @@ test('all canonical QASM presets compile to valid WASM with VM parity', async ()
     const result = await compileAndVerifyQasmWasm(preset.source, preset.defaultParams);
     assert.ok(result.bytecode.byteLength > 20);
     assert.ok(result.wasm.byteLength > 8);
-    const wasmCopy = new Uint8Array(result.wasm.byteLength);\n    wasmCopy.set(result.wasm);\n    assert.equal(WebAssembly.validate(wasmCopy.buffer as ArrayBuffer), true);
+    const wasmCopy = new Uint8Array(result.wasm.byteLength);
+    wasmCopy.set(result.wasm);
+    assert.equal(WebAssembly.validate(wasmCopy.buffer as ArrayBuffer), true);
     assert.equal(result.wasmSupported, true);
     assert.equal(result.parityOk, true);
     assert.ok(result.wasmResult !== null);
