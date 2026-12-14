@@ -939,3 +939,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Graph metadata and binary Blobs remain in separate IndexedDB databases; cross-database atomic commit/rollback is explicitly not claimed.
 - Asset deletion is rejected if a persisted world document still references that asset.
 - Candidate code SHA: `9300f406bdf20cefa4679f4d670939063d912d03`; exact-head Validate, Web E2E, Agent API Container and Secret Scanning must pass after documentation synchronization.
+
+
+### 2026-12-14 — Project graph size, integrity and deletion-reference hardening
+
+- Added a 5 MiB serialized-object preflight before graph schema traversal and sorted asset dependency paths for reproducible serialization.
+- Graph IndexedDB reads now await transaction completion before returning a verified record.
+- Asset deletion now checks both canonical world-document references and typed manifest references before removing bytes.
+- The Project Asset Library E2E now verifies snapshot save, workspace unmount/remount and revision recovery.
+- Latest code head before documentation-only changes: `eaebfdfaacf97e98582421f1254e25d4dbe597a2`. Exact-head CI remains pending for the final documentation-synchronized PR head.
+- Firebase Firestore Rules is path-filtered and does not apply to this PR's changed file set; no Firestore pass is claimed.
