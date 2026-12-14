@@ -15,6 +15,7 @@ import {
 import { MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES, inspectProjectAssetFile } from '../lib/projectAssetImport';
 import type { QEngineAssetFormat, QEngineAssetKind, QEngineAssetRecord } from '../types/assets';
 import { getAssetProjectId } from '../lib/assetProjectIdentity';
+import { getStoredProjectGraph, saveStoredProjectGraph } from '../lib/projectGraphStore';
 
 interface ProjectAssetLibraryProps {
   gameId?: string;
@@ -88,6 +89,10 @@ function errorMessage(error: unknown): string {
     ASSET_STORAGE_BATCH_ABORTED: 'Transaksi penyimpanan batch dibatalkan; tidak ada bagian impor yang dipertahankan.',
     ASSET_DUPLICATE_ID: 'ID aset ganda ditemukan pada bundle.',
     ASSET_STORAGE_RECORD_INVALID: 'Rekaman aset tidak lengkap.',
+    PROJECT_GRAPH_ASSET_IN_USE: 'Aset masih direferensikan oleh dokumen scene/map/level. Perbaiki referensi dokumen sebelum menghapus aset.',
+    PROJECT_GRAPH_REVISION_CONFLICT: 'Snapshot graph berubah di tab lain. Muat ulang pustaka sebelum menyimpan kembali.',
+    PROJECT_GRAPH_STORAGE_QUOTA: 'Penyimpanan browser penuh; snapshot graph tidak disimpan.',
+    PROJECT_GRAPH_CHECKSUM_MISMATCH: 'Integritas snapshot graph gagal diverifikasi.',
   };
   return messages[code] || code;
 }
@@ -101,18 +106,21 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
   const [storage, setStorage] = useState<{ usage: number; quota: number } | null>(null);
+  const [graphRevision, setGraphRevision] = useState<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const pendingDownloadUrlsRef = useRef<Map<string, number>>(new Map());
 
   const refresh = useCallback(async () => {
     if (!projectId) return;
     try {
-      const [nextAssets, estimate] = await Promise.all([
+      const [nextAssets, estimate, graph] = await Promise.all([
         listStoredAssets(projectId),
         getAssetStorageEstimate(),
+        getStoredProjectGraph(projectId),
       ]);
       setAssets(nextAssets);
       setStorage(estimate);
+      setGraphRevision(graph?.revision ?? 0);
       setSelectedId((current) => current && nextAssets.some((asset) => asset.id === current)
         ? current : nextAssets[0]?.id || null);
     } catch (cause) {
@@ -281,6 +289,43 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
     }
   };
 
+  const saveProjectGraphSnapshot = async () => {
+    if (!projectId || busy) return;
+    setBusy(true);
+    setError('');
+    setProgress('Memvalidasi aset dan menyimpan snapshot graph proyek…');
+    try {
+      const [records, current] = await Promise.all([
+        listStoredAssets(projectId),
+        getStoredProjectGraph(projectId),
+      ]);
+      const updatedAt = new Date().toISOString();
+      const graph = await saveStoredProjectGraph({
+        schemaVersion: 'qengine.project-graph/v1',
+        projectId,
+        name: current?.name || `Project ${projectId}`,
+        createdAt: current?.createdAt || updatedAt,
+        updatedAt,
+        revision: current?.revision || 0,
+        documents: current?.documents || [],
+        assetManifest: {
+          schemaVersion: 'qengine.assets/v1',
+          projectId,
+          updatedAt,
+          assets: records,
+          references: current?.assetManifest.references.filter((reference) => reference.ownerType === 'game') || [],
+        },
+      }, { expectedRevision: current?.revision || 0 });
+      setGraphRevision(graph.revision);
+      setProgress(`Snapshot graph tersimpan · revision ${graph.revision} · ${records.length} aset. Dokumen scene/map/level tetap mengikuti status ketersediaannya.`);
+    } catch (cause) {
+      setError(errorMessage(cause));
+      setProgress('');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const exportBundle = async () => {
     if (!projectId || busy) return;
     const controller = new AbortController();
@@ -356,6 +401,9 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
     if (!projectId || !selected) return;
     if (!window.confirm(`Hapus ${selected.name} dari pustaka proyek?`)) return;
     try {
+      const graph = await getStoredProjectGraph(projectId);
+      const isReferenced = graph?.documents.some((document) => document.assetIds.includes(selected.id));
+      if (isReferenced) throw new Error('PROJECT_GRAPH_ASSET_IN_USE');
       await deleteStoredAsset(projectId, selected.id);
       await refresh();
     } catch (cause) {
@@ -390,6 +438,10 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
             <input className="hidden" type="file" accept=".zip,application/zip" disabled={busy}
               onChange={(event) => { void importBundle(event.target.files?.[0] || null); event.currentTarget.value = ''; }} />
           </label>
+          <button type="button" onClick={() => { void saveProjectGraphSnapshot(); }} disabled={busy}
+            className="min-h-10 rounded-lg border border-emerald-500 px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-700">
+            Simpan graph
+          </button>
           <button type="button" onClick={() => { void exportBundle(); }} disabled={busy}
             className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700">
             Ekspor aset ZIP
@@ -400,6 +452,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       {progress && <p role="status" className="mt-3 text-xs text-slate-600 dark:text-slate-300">{progress}</p>}
       {busy && <button type="button" onClick={() => abortRef.current?.abort()} className="mt-2 min-h-9 rounded-lg border border-amber-500 px-3 text-xs font-semibold">Batalkan proses</button>}
       {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
+      <p className="mt-2 text-[11px] text-slate-500">Graph proyek: {graphRevision === null ? 'belum diperiksa' : graphRevision === 0 ? 'belum disimpan' : `tersimpan · revision ${graphRevision}`} · metadata disimpan terpisah dari Blob aset.</p>
       {storage && <p className="mt-2 text-[11px] text-slate-500">Estimasi penggunaan origin: {formatBytes(storage.usage)} / {formatBytes(storage.quota)} (indikatif browser).</p>}
       <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="min-h-24 rounded-xl border border-slate-200 dark:border-slate-800">
