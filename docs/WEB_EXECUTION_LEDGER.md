@@ -44,7 +44,7 @@ Statuses: `ACCEPTED` means the defined slice passed its evidence; `IN PROGRESS` 
 | W0 | Scope, branch ownership, baseline and no-repeat governance | ACCEPTED | Single branch/PR policy; PR #37 closed without merge; this ledger is canonical |
 | W1 | Repository, route, API, data and workflow inventory | IN PROGRESS | Continue from current main and current issue records; do not repeat old audits without a changed SHA or new failure |
 | W2-A | Canonical scene/map/level contracts | ACCEPTED (foundation slice) | PR #46 exact-head CI; `src/lib/worldDocuments.test.ts` |
-| W2-B | Asset library/storage/upload/preview/transfer integration | IN PROGRESS | Existing mainline Asset Studio and candidate Asset Workspace are distinct; integrate only after file-level review |
+| W2-B | Asset library/storage/upload/preview/transfer integration | IN PROGRESS | `qengine.assets/v1` typed manifest and project-scoped IndexedDB persistence are present and tested; user-facing workspace, safe transfer, full preview and round-trip journeys remain open |
 | W3 | Complete user journeys and responsive UX | IN PROGRESS | Existing Chromium desktop/mobile suite is a baseline, not complete issue #36 coverage |
 | W4 | Security, privacy, abuse and adversarial validation | IN PROGRESS | SVG, ZIP, IndexedDB quota/races, object URL lifecycle and dependency-resolution tests remain |
 | W5 | Performance, bundle and reliability | IN PROGRESS | Three-run Lighthouse CI passes on PR #46; still require feature-integrated budgets and real field/production evidence |
@@ -62,19 +62,19 @@ Statuses: `ACCEPTED` means the defined slice passed its evidence; `IN PROGRESS` 
 ## 5. Asset subsystem boundaries and known gaps
 
 Preserve two separate capabilities:
-1. Mainline generator attachments / Asset Studio: `src/lib/gameAssets.ts`, `server/assetPipeline.ts`, lazy Asset Studio UI.
-2. General project asset library: the historical candidate paths `src/lib/assetPipeline.ts`, `src/lib/assetStore.ts`, `src/lib/assetBundle.ts`, `src/components/AssetWorkspace.tsx`, and `src/types/assets.ts` are NOT present on `main` or `integration/asset-workspace-mainline` at the audited baseline. Do not treat the retired `dev/asset-pipeline` / `integration/ready-for-main` implementation as integrated. Recover selectively only after inspecting its exact commits/diffs and reconciling against current main.
+1. Generator attachments / Asset Studio: `src/lib/gameAssets.ts`, `server/assetPipeline.ts` and the lazy `src/components/AssetStudioView.tsx` path. This remains the generator/game attachment flow and must not be replaced.
+2. General project asset library foundation: `src/types/assets.ts`, `src/lib/assetManifest.ts`, `src/lib/assetStore.ts`, their contract/browser tests, and `tests/asset-store-harness.html`. The typed `qengine.assets/v1` manifest and project-scoped IndexedDB store are present on PR #46 and pass the recorded exact-head CI. They do not yet constitute a user-facing Asset Workspace: there is no accepted upload/list/preview/download/import/export UI connected to this store, no secure ZIP bundle module, and no real 3D renderer.
 
-They are complementary, not duplicate implementations. Do not merge quotas or replace one with the other. The world-document validator added by PR #46 is the canonical schema authority for scene/map/level data.
+These are complementary, not duplicate implementations. Keep generator attachments intact and integrate the separate project library using canonical contracts. `src/lib/worldDocuments.ts` remains the canonical schema authority for scene/map/level data. PR #37 and retired `dev/asset-pipeline` branches remain historical only; do not cherry-pick or merge them wholesale.
 
 Outstanding evidence-backed gaps:
-- Real GLB/glTF/FBX rendering and safe project-relative glTF dependency packaging/resolution.
-- Actual image/audio/video/model decoder fixtures and malformed-file handling.
-- ZIP import cancellation, transaction/rollback behavior and adversarial archive tests; private JSZip `_data.uncompressedSize` usage must be reviewed for version brittleness.
-- SVG sanitizer parser-grade/adversarial tests; regex-based sanitization is not accepted as a complete security boundary.
-- IndexedDB quota enforcement under multi-tab/concurrent writes and object URL cleanup.
-- Complete desktop/mobile Playwright coverage for upload, preview, import, cancel, delete, download and export.
-- Feature-integrated bundle budgets, performance evidence, production deployment and live-provider smoke where authorized.
+- Project-aware Asset Workspace UI and navigation connected to the tested IndexedDB store, with upload queue/progress, cancellation, supported preview, download, delete and actionable recovery states.
+- Actual browser QuotaExceededError under constrained quota and explicit recovery/cleanup behavior; object URL lifecycle tests.
+- Secure ZIP import/export: CRC verification, public bounded decompression/entry-count limits, path normalization, external-reference policy, cancellation and atomic rollback. Do not rely on private JSZip metadata such as `_data.uncompressedSize` as a security boundary.
+- Parser-grade SVG sanitization and adversarial active-content/external-resource fixtures; signature checks are not sanitization.
+- Real media decoder validation and safe preview lifecycle; lazy GLB/glTF/FBX geometry loading and project-relative glTF dependency resolution. Metadata parsing is not a geometry preview.
+- Full desktop/mobile Playwright workflows for project asset upload, preview, import, cancel, delete, download and export/round-trip.
+- Feature-integrated bundle/Lighthouse budgets, production hosting/provider configuration, live smoke, observability, backup/restore and rollback.
 - Scene/map/level validation is structural data validation only; do not describe it as a visual editor, renderer, physics simulation or runtime binding.
 
 ## 6. No-repeat execution protocol
@@ -99,13 +99,13 @@ At clearance:
 
 ## 7. Immediate next actions (ordered)
 
-1. Keep all changes on `integration/asset-workspace-mainline`; do not create another branch.
-2. Review candidate Asset Workspace modules individually against mainline, record keep/adapt/reject decisions and preserve current App/Auth/Asset Studio behavior.
-3. Integrate the asset data/storage layer behind the accepted world-document contracts; add tests for quotas, concurrency, import/export round trips and cancellation before UI wiring.
-4. Harden SVG and ZIP security and replace reliance on private ZIP metadata where a public, bounded validation strategy is available.
-5. Add real decoder/model preview capability only with pinned, maintained dependencies and fixtures; explicitly reject unsupported formats rather than showing misleading previews.
-6. Expand browser journeys, accessibility, bundle and performance checks; then verify deployment, provider, operations and rollback.
-7. Update this ledger and issue #36 after every meaningful batch; keep issue #36 open until all required evidence is accepted.
+1. Keep the single active web delivery path: `integration/asset-workspace-mainline` → PR #46 → `main`; do not create another web branch/PR.
+2. Establish and document a stable project identity for the project asset library, then wire `assetStore` into a project-aware Asset Workspace without replacing generator attachments or saved-game persistence.
+3. Build upload/list/preview/download/delete journeys first, with per-format truthful capability labels, bounded memory use, progress/cancel and actionable quota/error recovery; add desktop/mobile browser tests.
+4. Prove actual quota-exhaustion handling and object URL lifecycle; then implement a public-API, size/entry/ratio-bounded ZIP importer/exporter with CRC, path validation, cancellation and rollback tests.
+5. Add parser-grade SVG sanitization and real lazy-loaded decoders/model preview only when pinned dependencies and real fixtures provide defensible coverage. Resolve glTF dependencies safely; otherwise report unsupported.
+6. Preserve bundle guard/Lighthouse thresholds and all existing PWA, Generator, saved-game, Godot ZIP and API regressions. Then verify production hosting, approved provider smoke, monitoring, backup/restore and rollback.
+7. Update this ledger, checklist, roadmap, development log and issue #36 after every meaningful batch. Keep issue #36 open until all applicable criteria are accepted.
 
 ## 8. Deferred scope
 
@@ -381,3 +381,29 @@ The four mandatory workflows for ledger/documentation head `92ddb142c4aa72109986
 This includes the dedicated IndexedDB suite, legacy PWA, root desktop/mobile/game/offline E2E, Godot Web headless validation and three Lighthouse audits with threshold enforcement. Lighthouse artifact: `16704187393`.
 
 At that verified checkpoint PR #46 was open, unmerged, mergeable, 54 commits ahead and 0 behind `main`. The subsequent ledger-only correction creates a new tip and triggers a fresh full CI cycle. The new tip must be verified before any release decision. No merge or production deployment is claimed.
+
+
+## 21. Current PR #46 exact-head reconciliation — 2026-12-14
+
+**Current branch:** `integration/asset-workspace-mainline`  
+**Current PR:** [#46 — QEngine Web](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
+**Current PR head:** `4279ef8bcbe2bb9123ab485e4f39ae7ea988ba10`  
+**Main baseline:** `70129c3572738895812a901c0da77ff7310c8c0d`  
+**Comparison:** 55 commits ahead / 0 behind; 22 changed paths. PR is open, non-draft, unmerged and reported mergeable. This is not release authorization.
+
+### Exact-head CI evidence
+All four mandatory workflows and every reported job completed successfully on the exact PR head above:
+- Validate QEngine Web — run `49181192132`: PASS (Prompt Studio static checks; root production build/PWA checks).
+- QEngine Web E2E — run `49181192123`: PASS (Chromium desktop/mobile E2E job, including the dedicated IndexedDB suite, legacy PWA/root app journeys, Godot Web headless validation and three Lighthouse audits/thresholds).
+- QEngine Agent API Container — run `49181192120`: PASS (production API container build/smoke job).
+- Secret scanning — run `49181192125`: PASS (repository and commit-history scan job).
+
+### Current clearance
+- W0 single-branch delivery governance: ACCEPTED; PR #46 is the sole active QEngine Web integration PR. PR #37 is closed without merge and remains historical evidence.
+- W2-A world-document contract foundation: TESTED/accepted for the defined structural validation slice only.
+- W2-B typed `qengine.assets/v1` manifest and project-scoped IndexedDB persistence foundation: TESTED on the current code contained in PR #46. The store has compound project/asset keys, atomic metadata+Blob writes, manifest and SHA-256 checks, transaction-bound project count/byte limits, quota error mapping and AbortSignal cancellation tests.
+- Overall W2-B, W1, W3, W4, W5, W6 remain IN PROGRESS; W7 remains NOT STARTED. The UI integration, constrained-quota recovery, secure ZIP, parser-grade SVG, real media/model preview/dependency resolution, complete asset user journeys and production operations remain open.
+- Issue #36 remains OPEN. No merge to `main`, production deployment or production-readiness claim is made.
+
+### Next action
+Continue with project-identity design and project-aware Asset Workspace integration over the tested storage foundation, preserving the independent Generator attachment flow. Do not begin unrelated Mungil/native work before web production acceptance. Any new commit invalidates this exact-head evidence and requires a fresh full exact-head CI cycle.

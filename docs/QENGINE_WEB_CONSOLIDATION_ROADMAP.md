@@ -1,7 +1,7 @@
 # QEngine Web Consolidation Roadmap
 
 **Status:** Web-only delivery is the sole active scope. Production readiness is not yet accepted; see the authoritative web-first execution policy and W0–W7 release gates below. Historical implementation/CI milestones are retained as evidence, not as proof of current production readiness.
-**Active branch:** no open follow-up branch; Prompt Studio capability orchestration is integrated.
+**Active Web delivery path:** `integration/asset-workspace-mainline` → PR #46 → `main`. PR #37 is closed without merge and retained as historical evidence. Do not create parallel Web branches or PRs.
 **Primary application:** root Vite/React application, with `src/` as the maintained web application source; `apps/qengine-prompt-studio/` remains a legacy static PWA pending explicit parity and retirement gates.
 
 ## Product and architecture decisions
@@ -341,3 +341,26 @@ See `docs/WEB_EXECUTION_LEDGER.md` section 18 for exact paths, tests, failures c
 - Status: storage foundation TESTED only. The actual storage quota-exhaustion recovery, UI wiring, secure archive handling, parser-grade SVG sanitization, real media/model preview/dependency resolution and complete asset journeys remain open.
 - Next: integrate store into a project-aware Asset Workspace while preserving generator attachments; prove quota exhaustion/recovery and full upload/preview/download/delete journeys before secure ZIP and format previews.
 - This documentation sync creates a new tip and requires fresh exact-head CI.
+
+
+## Current execution checkpoint — 2026-12-14
+
+The current exact-head source of truth is [PR #46](https://github.com/bowoheru37-crypto/QEngine/pull/46), branch `integration/asset-workspace-mainline`, SHA `4279ef8bcbe2bb9123ab485e4f39ae7ea988ba10` (55 commits ahead / 0 behind main; 22 changed paths). PR #46 is open, non-draft and unmerged. All four mandatory exact-head workflows passed: Validate `49181192132`, Web E2E `49181192123`, Agent API Container `49181192120`, Secret Scanning `49181192125`. The latest CI checks the same SHA, not an earlier application-only checkpoint.
+
+### Current status
+
+- W0 — single-branch governance: ACCEPTED; route/API/data inventory and complete criterion traceability still have open items.
+- W2-A — canonical scene/map/level structural contracts: foundation TESTED.
+- W2-B — typed asset manifest and project-scoped IndexedDB persistence: foundation TESTED; project-aware Asset Workspace integration and all asset journeys remain incomplete.
+- W1, W3, W4, W5 and W6: IN PROGRESS. W7: NOT STARTED.
+- Issue #36 remains OPEN. No production deployment or release readiness is claimed.
+
+### Next dependency-ordered work
+
+1. Specify stable project identity/ownership and wire the existing IndexedDB store into an Asset Workspace without changing Generator attachments or saved-game persistence.
+2. Deliver file intake, listing, preview for explicitly supported types, download/delete, cancellation and quota/error recovery with responsive desktop/mobile E2E.
+3. Prove QuotaExceeded recovery and object URL lifecycle; implement secure ZIP import/export with CRC, bounded decompression, safe paths, external-reference policy, cancellation and rollback.
+4. Add parser-grade SVG sanitization and real lazy media/model decoders/dependency resolution only with maintained pinned dependencies and real fixtures. Do not present metadata summaries as model previews.
+5. Re-run bundle/Lighthouse gates, accessibility and reliability tests, then verify owner-approved production hosting, provider configuration, live smoke, monitoring, backup/restore and rollback.
+
+Any later commit invalidates the exact-head evidence above and requires a fresh full CI run. Do not merge until W0–W7 acceptance and owner release authorization.

@@ -797,3 +797,16 @@ The canonical world-document validator now enforces a 4,000,000-cell aggregate c
 - Lighthouse lab medians: Performance 99, Accessibility 100, Best Practices 100, SEO 100; LCP 1,678 ms, CLS 0.0032, TBT 0 ms; unused JS reduction 79.45%. Artifact `16703509273`, retained to 2026-12-27.
 - Status: storage foundation TESTED, not full feature accepted. Actual QuotaExceeded failure under constrained browser quota remains untested; UI integration, secure ZIP, parser-grade SVG, media decoding/model preview/dependency resolution and full asset journeys remain open. Issue #36 remains OPEN; no merge/deployment.
 - Next implementation slice: wire the tested store into a project-aware Asset Workspace with upload/list/preview/download/delete, keeping the generator attachment system distinct, then add quota-exhaustion and failure-recovery tests before ZIP work.
+
+
+### 2026-12-14 — Current PR #46 exact-head CI and work-clearance reconciliation
+
+- Scope: QEngine Web only; single active branch `integration/asset-workspace-mainline`, sole active Web integration PR #46.
+- Re-read the issue #36 acceptance criteria, current PR diff, branch list, W0–W7 ledger, checklist and current code/tests. Preserved PR #37 as closed historical evidence; did not reopen it or create a parallel branch/PR.
+- Current exact PR HEAD: `4279ef8bcbe2bb9123ab485e4f39ae7ea988ba10`; main baseline `70129c3572738895812a901c0da77ff7310c8c0d`; compare 55 commits ahead / 0 behind, 22 changed paths. PR #46 is open, non-draft, unmerged and mergeable.
+- Verified exact-head workflow runs: Validate QEngine Web `49181192132` PASS; QEngine Web E2E `49181192123` PASS; QEngine Agent API Container `49181192120` PASS; Secret scanning `49181192125` PASS. Each workflow's reported job(s) completed successfully.
+- Reconciled ledger, checklist and roadmap so that the tested `qengine.assets/v1` manifest and project-scoped IndexedDB store are recorded as a tested foundation, not confused with a completed Asset Workspace. Generator attachment handling remains separate.
+- Remaining issue #36 criteria: project identity and Workspace UI/navigation; upload/list/preview/download/delete journeys; real quota-exhaustion recovery and object URL cleanup; secure ZIP validation/CRC/bounded decompression/path/cancellation/rollback; parser-grade SVG sanitization; real media/model decoding and safe glTF dependency resolution; complete desktop/mobile asset journeys; production hosting/provider/config/monitoring/backup/restore/rollback.
+- No application code changed in this documentation reconciliation. No merge to main, production deployment or production-readiness claim is made. Issue #36 remains OPEN.
+- Next implementation batch: project-aware Asset Workspace integration over the existing tested store, preserving Generator attachments and saved-game persistence; then targeted quota/lifecycle tests and secure transfer/preview work.
+- This documentation commit creates a new PR head and invalidates prior exact-head evidence; rerun all four mandatory workflows on its resulting SHA before promoting any status.

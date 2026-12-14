@@ -3,8 +3,8 @@
 **Snapshot date:** 2026-12-14  
 **Repository:** `bowoheru37-crypto/QEngine`  
 **Active scope:** QEngine root web application through production readiness  
-**Current phase:** W0 — baseline and traceability (initial inventory; evidence reconciliation remains in progress)  
-**Source of truth:** `main`; do not treat a branch or draft PR as accepted until its exact head is verified.
+**Current active work package:** W2-B — connect the tested project-scoped asset manifest/store to a project-aware Asset Workspace; W0 inventory/reconciliation still has open items.  
+**Source of truth:** `main` is the baseline; active implementation is on `integration/asset-workspace-mainline` through PR #46. Only exact-head test evidence is current; production acceptance still requires W0–W7 and owner release approval.
 
 ## 1. Owner decision and scope lock
 
@@ -66,7 +66,8 @@ Deferred does not mean deleted or closed. Preserve issue history and resume only
 
 | PR | Subject | Disposition |
 |---|---|---|
-| #37 | Browser asset pipeline, base `main` | Draft; do not merge. Its integration head is 86 commits ahead and 4 behind `main` at this snapshot, with overlapping app, package, workflow, test and documentation paths. Reconcile deliberately before promotion. |
+| #37 | Browser asset pipeline, base `main` | CLOSED without merge; historical only. Do not reopen or merge wholesale. The divergent asset candidate was superseded by the single-branch PR #46 path. |
+| #46 | QEngine Web — single-branch integration and completion | Sole active Web integration PR; branch `integration/asset-workspace-mainline`, base `main`. Open, non-draft, unmerged and mergeable at exact head `4279ef8bcbe2bb9123ab485e4f39ae7ea988ba10`. Do not merge until all W0–W7 gates are accepted and owner authorizes release. |
 | #38 | Mungil VM hostile-bytecode hardening | Draft; deferred with Mungil work. |
 | #29 | Universal Generative Game Intelligence | Draft legacy workstream; deferred. Do not merge wholesale. |
 
@@ -268,3 +269,16 @@ The authoritative current evidence is recorded in `docs/WEB_EXECUTION_LEDGER.md`
 - Storage status: TESTED, not full acceptance. Actual disk QuotaExceeded behavior/recovery, Asset Workspace UI integration, secure ZIP, parser-grade SVG sanitization, real media/model preview and full asset workflow E2E remain open.
 - Issue #36 remains OPEN; no merge to main and no production-readiness claim.
 - Documentation updates after this code SHA require a new exact-head workflow run.
+
+
+## Current execution checkpoint — 2026-12-14 (supersedes earlier snapshots)
+
+- Active branch/PR: `integration/asset-workspace-mainline` / [PR #46](https://github.com/bowoheru37-crypto/QEngine/pull/46).
+- Exact PR head: `4279ef8bcbe2bb9123ab485e4f39ae7ea988ba10`; base `main` at `70129c3572738895812a901c0da77ff7310c8c0d`; compare 55 ahead / 0 behind; 22 changed paths.
+- PR #46 is open, non-draft, unmerged and mergeable. PR #37 is closed without merge. No merge or deployment is authorized by this checkpoint.
+- All four mandatory workflows passed on the exact PR head: Validate `49181192132`, Web E2E `49181192123`, Agent API Container `49181192120`, Secret Scanning `49181192125`. Every reported job completed successfully.
+- Implemented and tested foundation: canonical scene/map/level validation; typed `qengine.assets/v1` manifest; project-scoped IndexedDB storage with atomic metadata/Blob writes, SHA-256 verification, project/file ceilings, cross-tab count concurrency coverage and AbortSignal race coverage.
+- Not complete: Asset Workspace UI/navigation and project identity integration; real QuotaExceeded recovery; secure ZIP import/export/CRC/decompression/path/rollback/cancel; parser-grade SVG sanitization; real media/model decoders and glTF dependency resolution; complete upload/preview/delete/download/import/export desktop/mobile journeys; live production hosting/provider/operations and rollback.
+- Issue #36 remains OPEN. Storage foundation is TESTED, not full issue acceptance or production readiness.
+- Next batch: define stable project ID ownership and connect upload/list/preview/download/delete to the IndexedDB store, keeping existing Generator attachments distinct. Run quota recovery and object URL lifecycle tests, then secure archive/SVG work and full asset journeys.
+- Any new code or documentation commit requires another full exact-head CI run before its SHA can be marked verified.
