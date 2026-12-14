@@ -176,6 +176,8 @@ test('Gemini quality preset directive & Godot subsystem matching + coalescing wo
   assert.ok(dir3d.includes('Origin-rebased') || dir3d.includes('origin-rebased'));
   assert.ok(dir3d.includes('160 MiB'));
   assert.ok(dir3d.includes('Target FPS: 30, Max DPR: 1'));
+  assert.ok(buildGeminiQualityPresetDirective('low-entry-android', '2D', 60).includes('Target FPS: 60'));
+  assert.ok(buildGeminiQualityPresetDirective('mid-mobile', '2D', 30).includes('Target FPS: 30'));
 
 
   const dir2d = buildGeminiQualityPresetDirective('desktop-ultra', '2D');
