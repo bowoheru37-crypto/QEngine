@@ -245,7 +245,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
             </ul>
           )}
         </div>
-        <div className="min-h-32 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+        <div data-testid="project-asset-preview" className="min-h-32 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
           {selected ? <>
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><h3 className="truncate text-sm font-semibold">{selected.name}</h3><p className="text-[10px] text-slate-500">{selected.sha256.slice(0, 16)}… · {formatBytes(selected.sizeBytes)}</p></div><div className="flex gap-2"><button type="button" onClick={() => { void downloadSelected(); }} className="min-h-9 rounded-lg border px-3 text-xs font-semibold">Unduh</button><button type="button" onClick={() => { void removeSelected(); }} className="min-h-9 rounded-lg border border-rose-300 px-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Hapus</button></div></div>
             {previewUrl && selected.kind === 'image' && <img src={previewUrl} alt={selected.name} className="mt-3 max-h-52 max-w-full rounded-lg object-contain" />}

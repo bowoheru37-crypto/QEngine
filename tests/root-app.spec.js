@@ -218,13 +218,14 @@ test("Project Asset Studio imports, previews, downloads and deletes a project-sc
   await expect(preview).toBeVisible();
   await expect.poll(() => preview.evaluate((image) => image.complete && image.naturalWidth === 1 && image.naturalHeight === 1)).toBe(true);
 
+  const previewPanel = page.getByTestId("project-asset-preview");
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Unduh" }).click();
+  await previewPanel.getByRole("button", { name: "Unduh" }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("fixture.png");
 
   page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name: "Hapus" }).click();
+  await previewPanel.getByRole("button", { name: "Hapus" }).click();
   await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
 });
 
