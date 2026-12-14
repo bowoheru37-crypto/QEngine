@@ -313,25 +313,48 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   await expect.poll(() => preview.evaluate((image) => image.complete && image.naturalWidth === 1 && image.naturalHeight === 1)).toBe(true);
   const previewUrl = await preview.evaluate((image) => image.src);
 
+  const bundleDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Ekspor aset ZIP" }).click();
+  const bundleDownload = await bundleDownloadPromise;
+  expect(bundleDownload.suggestedFilename()).toMatch(/^qengine-assets-.*\.zip$/);
+  const bundlePath = await bundleDownload.path();
+  expect(bundlePath).toBeTruthy();
+  const bundleBytes = await readFile(bundlePath);
+
   const previewPanel = page.getByTestId("project-asset-preview");
   const downloadPromise = page.waitForEvent("download");
   await previewPanel.getByRole("button", { name: "Unduh" }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("quota-retry.png");
   const createdUrls = await page.evaluate(() => window.__qengineAssetUrlAudit.created);
-  const downloadUrl = createdUrls.find((url) => url !== previewUrl);
+  const downloadUrls = createdUrls.filter((url) => url !== previewUrl);
   expect(createdUrls).toContain(previewUrl);
-  expect(downloadUrl).toBeTruthy();
+  expect(downloadUrls).toHaveLength(2);
 
   page.once("dialog", dialog => dialog.accept());
   await previewPanel.getByRole("button", { name: "Hapus" }).click();
   await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
   await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), previewUrl)).toBe(true);
 
+  // Re-import the exported project ZIP to verify manifest, CRC, SHA and atomic storage end to end.
+  const zipInput = page.locator('input[type="file"][accept=".zip,application/zip"]');
+  await zipInput.setInputFiles({
+    name: bundleDownload.suggestedFilename(),
+    mimeType: "application/zip",
+    buffer: bundleBytes
+  });
+  await expect(page.getByRole("button", { name: "quota-retry.png" })).toBeVisible();
+  await expect(page.getByText(/Impor bundle selesai: 1 aset baru/)).toBeVisible();
+  page.once("dialog", dialog => dialog.accept());
+  await previewPanel.getByRole("button", { name: "Hapus" }).click();
+  await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
+
   // Switching tabs unmounts ProjectAssetLibrary and releases the pending download URL.
   await page.getByRole("button", { name: "Generator", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toHaveCount(0);
-  await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), downloadUrl)).toBe(true);
+  await expect.poll(() => page.evaluate((urls) =>
+    urls.every((url) => window.__qengineAssetUrlAudit.revoked.includes(url)), downloadUrls
+  )).toBe(true);
 
 });
 

@@ -5,7 +5,13 @@ import {
   getStoredAsset,
   listStoredAssets,
   saveStoredAsset,
+  saveStoredAssets,
 } from '../lib/assetStore';
+import {
+  createProjectAssetBundle,
+  MAX_PROJECT_ASSET_BUNDLE_BYTES,
+  parseProjectAssetBundle,
+} from '../lib/projectAssetBundle';
 import { MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES, inspectProjectAssetFile } from '../lib/projectAssetImport';
 import type { QEngineAssetFormat, QEngineAssetKind, QEngineAssetRecord } from '../types/assets';
 import { getAssetProjectId } from '../lib/assetProjectIdentity';
@@ -48,6 +54,40 @@ function errorMessage(error: unknown): string {
     ASSET_CHECKSUM_MISMATCH: 'Verifikasi checksum file gagal.',
     ASSET_STORAGE_UNAVAILABLE: 'IndexedDB tidak tersedia pada browser ini.',
     ASSET_MEDIA_STRUCTURE_INVALID: 'Struktur file media tidak lengkap atau rusak. File ditolak sebelum disimpan.',
+    ASSET_BUNDLE_ARCHIVE_LIMIT: 'Arsip ZIP harus berukuran maksimal 20 MB.',
+    ASSET_BUNDLE_EXPANSION_LIMIT: 'Isi arsip melewati batas 18 MB, batas per file, atau rasio kompresi aman.',
+    ASSET_BUNDLE_PATH_INVALID: 'Arsip berisi jalur file yang tidak aman atau tidak didukung.',
+    ASSET_BUNDLE_CRC_MISMATCH: 'Pemeriksaan CRC arsip gagal. Tidak ada aset yang diimpor.',
+    ASSET_BUNDLE_DIRECTORY_INVALID: 'Struktur direktori ZIP tidak valid atau tidak didukung.',
+    ASSET_BUNDLE_MANIFEST_INVALID: 'Manifest proyek di dalam ZIP tidak valid.',
+    ASSET_BUNDLE_DIRECTORY_MISMATCH: 'Isi ZIP tidak cocok dengan daftar aset pada manifest.',
+    ASSET_BUNDLE_REFERENCES_UNSUPPORTED: 'Bundle berisi referensi scene/game atau entri legacy yang belum dapat dipulihkan oleh pustaka lokal. Impor dibatalkan agar tautan tidak hilang.',
+    ASSET_BUNDLE_DEPENDENCIES_UNSUPPORTED: 'Bundle berisi dependensi eksternal yang belum didukung.',
+    ASSET_BUNDLE_FORMAT_UNSUPPORTED: 'Bundle berisi format yang belum aktif di pustaka proyek.',
+    ASSET_BUNDLE_ID_COLLISION: 'ID aset pada ZIP sudah dipakai oleh file lain dengan isi berbeda.',
+    ASSET_BUNDLE_ABORTED: 'Impor atau ekspor bundle dibatalkan.',
+    ASSET_BUNDLE_FILENAME_ENCODING: 'Nama file ZIP memakai encoding yang tidak didukung.',
+    ASSET_BUNDLE_ENCRYPTED: 'ZIP terenkripsi tidak didukung.',
+    ASSET_BUNDLE_ZIP64_UNSUPPORTED: 'ZIP64 belum didukung; gunakan arsip ZIP standar.',
+    ASSET_BUNDLE_FILE_TYPE_UNSUPPORTED: 'ZIP berisi direktori atau tautan simbolik yang tidak didukung.',
+    ASSET_BUNDLE_FLAGS_UNSUPPORTED: 'Fitur ZIP tertentu (misalnya enkripsi) tidak didukung.',
+    ASSET_BUNDLE_COMPRESSION_UNSUPPORTED: 'Metode kompresi ZIP tidak didukung.',
+    ASSET_BUNDLE_EXTRA_INVALID: 'Metadata tambahan ZIP tidak valid.',
+    ASSET_BUNDLE_FILENAME_OVERRIDE: 'ZIP dengan metadata pengganti nama file ditolak.',
+    ASSET_BUNDLE_LOCAL_HEADER_MISMATCH: 'Header file lokal dan direktori ZIP tidak cocok.',
+    ASSET_BUNDLE_LOCAL_HEADER_INVALID: 'Header lokal ZIP rusak.',
+    ASSET_BUNDLE_LOCAL_DATA_INVALID: 'Rentang data file ZIP tidak valid.',
+    ASSET_BUNDLE_DESCRIPTOR_INVALID: 'Data descriptor ZIP tidak cocok.',
+    ASSET_BUNDLE_RECORD_OVERLAP: 'Rentang file ZIP tumpang tindih atau tidak berurutan.',
+    ASSET_BUNDLE_DUPLICATE_PATH: 'ZIP berisi nama file ganda.',
+    ASSET_BUNDLE_MANIFEST_MISSING: 'Manifest qengine-project.json tidak ditemukan.',
+    ASSET_BUNDLE_ASSET_METADATA_MISMATCH: 'Metadata aset tidak cocok dengan struktur file sebenarnya.',
+    ASSET_BUNDLE_FILE_INVALID: 'File aset dalam bundle tidak valid atau terlalu besar.',
+    ASSET_BUNDLE_MANIFEST_LIMIT: 'Manifest bundle melebihi batas ukuran.',
+    ASSET_STORAGE_BATCH_WRITE_FAILED: 'Penyimpanan batch gagal; tidak ada bagian impor yang dipertahankan.',
+    ASSET_STORAGE_BATCH_ABORTED: 'Transaksi penyimpanan batch dibatalkan; tidak ada bagian impor yang dipertahankan.',
+    ASSET_DUPLICATE_ID: 'ID aset ganda ditemukan pada bundle.',
+    ASSET_STORAGE_RECORD_INVALID: 'Rekaman aset tidak lengkap.',
   };
   return messages[code] || code;
 }
@@ -187,6 +227,111 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
     }
   };
 
+  const importBundle = async (file: File | null) => {
+    if (!projectId || !file || busy) return;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setBusy(true);
+    setError('');
+    setProgress('Memeriksa struktur ZIP sebelum ekstraksi…');
+    try {
+      const parsed = await parseProjectAssetBundle(file, { signal: controller.signal });
+      if (controller.signal.aborted) throw new Error('ASSET_BUNDLE_ABORTED');
+
+      const existing = await listStoredAssets(projectId);
+      const existingById = new Map(existing.map((asset) => [asset.id, asset]));
+      const knownChecksums = new Set(existing.map((asset) => asset.sha256));
+      const entries: Array<{ asset: QEngineAssetRecord; blob: Blob }> = [];
+      let duplicates = 0;
+
+      for (let index = 0; index < parsed.files.length; index += 1) {
+        if (controller.signal.aborted) throw new Error('ASSET_BUNDLE_ABORTED');
+        const item = parsed.files[index];
+        const sameId = existingById.get(item.asset.id);
+        if (sameId) {
+          if (sameId.sha256 !== item.asset.sha256) throw new Error('ASSET_BUNDLE_ID_COLLISION');
+          duplicates += 1;
+          continue;
+        }
+        if (knownChecksums.has(item.asset.sha256)) {
+          duplicates += 1;
+          continue;
+        }
+        entries.push({ asset: item.asset, blob: item.blob });
+        knownChecksums.add(item.asset.sha256);
+        setProgress(`Menyiapkan aset bundle ${index + 1}/${parsed.files.length}: ${item.asset.name}`);
+      }
+
+      if (entries.length > 0) {
+        setProgress(`Menyimpan ${entries.length} aset dalam satu transaksi IndexedDB…`);
+        await saveStoredAssets(projectId, entries, { signal: controller.signal });
+      }
+      setProgress(`Impor bundle selesai: ${entries.length} aset baru, ${duplicates} duplikat dilewati. Tidak ada penulisan parsial.`);
+      await refresh();
+    } catch (cause) {
+      if (controller.signal.aborted) setProgress('Impor bundle dibatalkan; batch tidak disimpan.');
+      else {
+        setError(errorMessage(cause));
+        setProgress('');
+      }
+      await refresh();
+    } finally {
+      abortRef.current = null;
+      setBusy(false);
+    }
+  };
+
+  const exportBundle = async () => {
+    if (!projectId || busy) return;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setBusy(true);
+    setError('');
+    setProgress('Memverifikasi aset lokal sebelum membuat bundle…');
+    try {
+      const records = await listStoredAssets(projectId);
+      const blobs = new Map<string, Blob>();
+      for (let index = 0; index < records.length; index += 1) {
+        if (controller.signal.aborted) throw new Error('ASSET_BUNDLE_ABORTED');
+        const stored = await getStoredAsset(projectId, records[index].id);
+        if (!stored) throw new Error('ASSET_STORAGE_RECORD_CORRUPT');
+        blobs.set(stored.asset.id, stored.blob);
+        setProgress(`Memverifikasi ${index + 1}/${records.length}: ${stored.asset.name}`);
+      }
+
+      const manifest = {
+        schemaVersion: 'qengine.assets/v1' as const,
+        projectId,
+        updatedAt: new Date().toISOString(),
+        assets: records,
+        references: [],
+      };
+      const archive = await createProjectAssetBundle(manifest, blobs, { signal: controller.signal });
+      if (controller.signal.aborted) throw new Error('ASSET_BUNDLE_ABORTED');
+
+      const url = URL.createObjectURL(archive);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `qengine-assets-${projectId}.zip`;
+      const timerId = window.setTimeout(() => {
+        pendingDownloadUrlsRef.current.delete(url);
+        URL.revokeObjectURL(url);
+      }, 30_000);
+      pendingDownloadUrlsRef.current.set(url, timerId);
+      anchor.click();
+      setProgress(`Bundle ZIP berhasil dibuat (${formatBytes(archive.size)}). Batas bundle aset ${formatBytes(MAX_PROJECT_ASSET_BUNDLE_BYTES)}.`);
+    } catch (cause) {
+      if (controller.signal.aborted) setProgress('Ekspor bundle dibatalkan.');
+      else {
+        setError(errorMessage(cause));
+        setProgress('');
+      }
+    } finally {
+      abortRef.current = null;
+      setBusy(false);
+    }
+  };
+
   const downloadSelected = async () => {
     if (!projectId || !selected) return;
     try {
@@ -234,15 +379,26 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           <h2 className="text-base font-bold">Pustaka Aset Proyek</h2>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Penyimpanan lokal terpisah per proyek · maksimal 200 aset / 200 MB; batas impor 10 MB per file.</p>
         </div>
-        <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-[#a4f36c] px-3 text-xs font-bold text-[#09121e]">
-          {busy ? 'Mengimpor…' : 'Tambah aset'}
-          <input className="hidden" type="file" multiple accept={ACCEPT_ATTR} disabled={busy}
-            onChange={(event) => { void importFiles(event.target.files); event.currentTarget.value = ''; }} />
-        </label>
+        <div className="flex flex-wrap gap-2">
+          <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-[#a4f36c] px-3 text-xs font-bold text-[#09121e]">
+            Tambah aset
+            <input className="hidden" type="file" multiple accept={ACCEPT_ATTR} disabled={busy}
+              onChange={(event) => { void importFiles(event.target.files); event.currentTarget.value = ''; }} />
+          </label>
+          <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-slate-300 px-3 text-xs font-semibold dark:border-slate-700">
+            Impor aset ZIP
+            <input className="hidden" type="file" accept=".zip,application/zip" disabled={busy}
+              onChange={(event) => { void importBundle(event.target.files?.[0] || null); event.currentTarget.value = ''; }} />
+          </label>
+          <button type="button" onClick={() => { void exportBundle(); }} disabled={busy}
+            className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700">
+            Ekspor aset ZIP
+          </button>
+        </div>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">Format aktif: PNG, WebP, MP3, OGG, WAV (maksimal 10 MB per file, tanpa konversi Base64). Validasi format memakai allowlist dan signature; pratinjau media tetap parsial. SVG, arsip ZIP, dan model 3D belum diaktifkan karena sanitasi, pembatasan ekstraksi, pratinjau, dan alur dependensinya belum lolos penerimaan.</p>
+      <p className="mt-2 text-[11px] text-slate-500">Format aset aktif: PNG, WebP, MP3, OGG, WAV (maksimal 10 MB per file). Bundle aset ZIP memuat manifest qengine.assets/v1 dan hanya format tersebut; batas arsip 20 MB, hasil ekstraksi 18 MB, 200 aset, serta pemeriksaan path/CRC/SHA-256 sebelum satu transaksi IndexedDB. ZIP terenkripsi/ZIP64, referensi scene/legacy, dependensi, SVG, video, dan model 3D belum didukung.</p>
       {progress && <p role="status" className="mt-3 text-xs text-slate-600 dark:text-slate-300">{progress}</p>}
-      {busy && <button type="button" onClick={() => abortRef.current?.abort()} className="mt-2 min-h-9 rounded-lg border border-amber-500 px-3 text-xs font-semibold">Batalkan impor</button>}
+      {busy && <button type="button" onClick={() => abortRef.current?.abort()} className="mt-2 min-h-9 rounded-lg border border-amber-500 px-3 text-xs font-semibold">Batalkan proses</button>}
       {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
       {storage && <p className="mt-2 text-[11px] text-slate-500">Estimasi penggunaan origin: {formatBytes(storage.usage)} / {formatBytes(storage.quota)} (indikatif browser).</p>}
       <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
