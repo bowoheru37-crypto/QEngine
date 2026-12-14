@@ -24,6 +24,16 @@ export const Q16_ONE = 1 << Q16_SHIFT; // 65536
 export const Q16_MAX = 0x7fff_ffff;
 export const Q16_MIN = -0x8000_0000;
 
+/** Round a finite binary64 value to the nearest integer, ties to even (WASM f64.nearest). */
+function roundTiesToEven(value: number): number {
+  if (!Number.isFinite(value)) throw new Error('Cannot round a non-finite value.');
+  const floor = Math.floor(value);
+  const fraction = value - floor;
+  if (fraction < 0.5) return floor;
+  if (fraction > 0.5) return floor + 1;
+  return floor % 2 === 0 ? floor : floor + 1;
+}
+
 export function toQ16(value: number): number {
   if (!Number.isFinite(value)) throw new Error('Fixed-point input must be finite.');
   const scaled = Math.round(value * Q16_ONE);
@@ -34,17 +44,24 @@ export function fromQ16(fixed: number): number {
   return (fixed | 0) / Q16_ONE;
 }
 
-export function mulQ16(a: number, b: number): number {
-  const prod = BigInt(a | 0) * BigInt(b | 0);
-  const shifted = Number(prod >> BigInt(Q16_SHIFT));
-  return Math.max(Q16_MIN, Math.min(Q16_MAX, shifted)) | 0;
+function saturateQ16BigInt(value: bigint): number {
+  const min = BigInt(Q16_MIN);
+  const max = BigInt(Q16_MAX);
+  return Number(value < min ? min : value > max ? max : value);
 }
 
+/** Q16.16 multiply; signed results use arithmetic-shift (floor) semantics. */
+export function mulQ16(a: number, b: number): number {
+  const product = BigInt(a | 0) * BigInt(b | 0);
+  return saturateQ16BigInt(product >> BigInt(Q16_SHIFT));
+}
+
+/** Q16.16 division; quotient truncates toward zero, then saturates to int32. */
 export function divQ16(a: number, b: number): number {
-  if ((b | 0) === 0) throw new Error('Fixed-point division by zero.');
-  const num = BigInt(a | 0) << BigInt(Q16_SHIFT);
-  const quo = Number(num / BigInt(b | 0));
-  return Math.max(Q16_MIN, Math.min(Q16_MAX, quo)) | 0;
+  const denominator = b | 0;
+  if (denominator === 0) throw new Error('Fixed-point division by zero.');
+  const numerator = BigInt(a | 0) << BigInt(Q16_SHIFT);
+  return saturateQ16BigInt(numerator / BigInt(denominator));
 }
 
 export function clampQ16(value: number, min: number, max: number): number {
@@ -55,8 +72,11 @@ export function clampQ16(value: number, min: number, max: number): number {
 }
 
 export function lerpQ16(a: number, b: number, tQ16: number): number {
-  const t = clampQ16(tQ16, 0, Q16_ONE);
-  return ((a | 0) + mulQ16((b | 0) - (a | 0), t)) | 0;
+  const start = BigInt(a | 0);
+  const delta = BigInt(b | 0) - start;
+  const t = BigInt(clampQ16(tQ16, 0, Q16_ONE));
+  const interpolated = start + ((delta * t) >> BigInt(Q16_SHIFT));
+  return saturateQ16BigInt(interpolated);
 }
 
 // ==================== Layer 0.4: Seed-Locked Deterministic PRNG ====================
@@ -69,7 +89,9 @@ export class DeterministicPrng {
   }
 
   nextUint32(): number {
-    let t = (this.state += 0x6d2b79f5);
+    // Keep the state in the uint32 domain after every transition.
+    this.state = (this.state + 0x6d2b79f5) >>> 0;
+    let t = this.state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return (t ^ (t >>> 14)) >>> 0;
@@ -91,6 +113,9 @@ export class DeterministicPrng {
   }
 
   restore(savedState: number): void {
+    if (!Number.isInteger(savedState) || savedState < 0 || savedState > 0xffff_ffff) {
+      throw new Error('Invalid PRNG snapshot; expected an unsigned 32-bit integer.');
+    }
     this.state = savedState >>> 0;
   }
 }
@@ -204,6 +229,7 @@ function parseQasmSource(source: string): {
   constants: number[];
   instructions: QasmInstruction[];
 } {
+  if (typeof source !== 'string') throw new Error('QASM1 source must be a string.');
   if (new TextEncoder().encode(source).byteLength > MAX_QASM_BYTES) {
     throw new Error(`Ukuran QASM1 melebihi ${MAX_QASM_BYTES} byte.`);
   }
@@ -240,6 +266,12 @@ function parseQasmSource(source: string): {
 
     if (mnemonic === 'const') {
       if (parts.length !== 3) throw new Error(`Baris ${lineNo}: sintaks "const <nama> <nilai>".`);
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(parts[1])) {
+        throw new Error(`Baris ${lineNo}: nama konstanta "${parts[1]}" tidak valid.`);
+      }
+      if (!/^-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$/.test(parts[2])) {
+        throw new Error(`Baris ${lineNo}: nilai konstanta "${parts[2]}" tidak valid.`);
+      }
       const val = Number(parts[2]);
       if (!Number.isFinite(val)) throw new Error(`Baris ${lineNo}: nilai konstanta "${parts[2]}" tidak valid.`);
       if (constMap.has(parts[1])) throw new Error(`Baris ${lineNo}: konstanta "${parts[1]}" sudah dideklarasikan.`);
@@ -249,7 +281,9 @@ function parseQasmSource(source: string): {
 
     if (mnemonic === 'param') {
       // Optional metadata annotation line, validated cleanly
-      if (parts.length < 3) throw new Error(`Baris ${lineNo}: sintaks "param <nama> <slot>".`);
+      if (parts.length !== 3 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(parts[1])) {
+        throw new Error(`Baris ${lineNo}: sintaks "param <nama> <slot>" tidak valid.`);
+      }
       const slot = Number(parts[2]);
       if (!Number.isInteger(slot) || slot < 0 || slot >= MAX_PARAMS) {
         throw new Error(`Baris ${lineNo}: slot param harus 0..${MAX_PARAMS - 1}.`);
@@ -275,6 +309,9 @@ function parseQasmSource(source: string): {
         const constIdx = constMap.has(raw)
           ? constMap.get(raw)!
           : (() => {
+              if (!/^-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$/.test(raw)) {
+                throw new Error(`Baris ${lineNo}: konstanta "${raw}" tidak dikenal.`);
+              }
               const num = Number(raw);
               if (!Number.isFinite(num)) {
                 throw new Error(`Baris ${lineNo}: konstanta "${raw}" tidak dikenal.`);
@@ -412,7 +449,75 @@ function parseQasmSource(source: string): {
   return { constants, instructions };
 }
 
+function instructionArity(op: number): number {
+  switch (op) {
+    case QasmOpcode.HALT:
+      return 1;
+    case QasmOpcode.LOAD_K:
+    case QasmOpcode.MOV:
+    case QasmOpcode.LOAD_PARAM:
+    case QasmOpcode.NEG:
+    case QasmOpcode.SQRT:
+      return 2;
+    case QasmOpcode.ADD:
+    case QasmOpcode.SUB:
+    case QasmOpcode.MUL:
+    case QasmOpcode.DIV:
+    case QasmOpcode.REBASE:
+    case QasmOpcode.LOD_TIER:
+      return 3;
+    case QasmOpcode.FMA:
+    case QasmOpcode.CLAMP:
+      return 4;
+    default:
+      throw new Error(`Opcode QEBN tidak dikenal: 0x${op.toString(16)}.`);
+  }
+}
+
+function validateInstructionStream(
+  constants: number[],
+  instructions: QasmInstruction[]
+): void {
+  if (!Array.isArray(constants) || constants.length > MAX_CONSTANTS) {
+    throw new Error(`QEBN: jumlah konstanta harus 0..${MAX_CONSTANTS}.`);
+  }
+  if (!Array.isArray(instructions) || instructions.length === 0 || instructions.length > MAX_INSTRUCTIONS) {
+    throw new Error(`QEBN: jumlah instruksi harus 1..${MAX_INSTRUCTIONS}.`);
+  }
+  for (let i = 0; i < constants.length; i += 1) {
+    if (!Number.isFinite(constants[i])) throw new Error(`QEBN: konstanta k[${i}] bukan finite.`);
+  }
+  let haltCount = 0;
+  for (let pc = 0; pc < instructions.length; pc += 1) {
+    const inst = instructions[pc];
+    if (!inst || !Number.isInteger(inst.op)) throw new Error(`QEBN: instruksi ${pc} tidak valid.`);
+    const arity = instructionArity(inst.op);
+    if (!Array.isArray(inst.args) || inst.args.length !== arity) {
+      throw new Error(`QEBN: aritas operand opcode 0x${inst.op.toString(16)} tidak valid pada instruksi ${pc}.`);
+    }
+    for (let a = 0; a < arity; a += 1) {
+      const operand = inst.args[a];
+      if (!Number.isInteger(operand) || operand < 0 || operand > 0xff) {
+        throw new Error(`QEBN: operand ${a} instruksi ${pc} bukan byte valid.`);
+      }
+      if (inst.op === QasmOpcode.LOAD_K && a === 1) {
+        if (operand >= constants.length) throw new Error(`QEBN: indeks konstanta di luar batas pada instruksi ${pc}.`);
+      } else if (inst.op === QasmOpcode.LOAD_PARAM && a === 1) {
+        if (operand >= MAX_PARAMS) throw new Error(`QEBN: indeks parameter di luar batas pada instruksi ${pc}.`);
+      } else if (operand >= NUM_REGISTERS) {
+        throw new Error(`QEBN: register di luar batas pada instruksi ${pc}.`);
+      }
+    }
+    if (inst.op === QasmOpcode.HALT) {
+      haltCount += 1;
+      if (pc !== instructions.length - 1) throw new Error('QEBN: HALT harus menjadi instruksi terakhir.');
+    }
+  }
+  if (haltCount !== 1) throw new Error('QEBN: program harus memiliki tepat satu HALT terminal.');
+}
+
 function encodeQebnBinary(constants: number[], instructions: QasmInstruction[]): Uint8Array {
+  validateInstructionStream(constants, instructions);
   const instBytesLen = instructions.reduce((sum, item) => sum + 1 + item.args.length, 0);
   const payloadLen = 2 + constants.length * 8 + 2 + instBytesLen;
   const payload = new Uint8Array(payloadLen);
@@ -492,36 +597,11 @@ function decodeQebnBinary(bytes: Uint8Array): {
     throw new Error('Jumlah instruksi QEBN di luar batas.');
   }
 
-  const arityForOp = (op: number): number => {
-    switch (op) {
-      case QasmOpcode.HALT:
-        return 1;
-      case QasmOpcode.LOAD_K:
-      case QasmOpcode.MOV:
-      case QasmOpcode.LOAD_PARAM:
-      case QasmOpcode.NEG:
-      case QasmOpcode.SQRT:
-        return 2;
-      case QasmOpcode.ADD:
-      case QasmOpcode.SUB:
-      case QasmOpcode.MUL:
-      case QasmOpcode.DIV:
-      case QasmOpcode.REBASE:
-      case QasmOpcode.LOD_TIER:
-        return 3;
-      case QasmOpcode.FMA:
-      case QasmOpcode.CLAMP:
-        return 4;
-      default:
-        throw new Error(`Opcode QEBN tidak dikenal: 0x${op.toString(16)}.`);
-    }
-  };
-
   const instructions: QasmInstruction[] = [];
   for (let i = 0; i < instCount; i += 1) {
     if (offset >= payload.length) throw new Error('Stream instruksi QEBN terpotong.');
     const op = payload[offset++] as QasmOpcode;
-    const arity = arityForOp(op);
+    const arity = instructionArity(op);
     if (offset + arity > payload.length) throw new Error('Operand instruksi QEBN terpotong.');
     const args: number[] = [];
     for (let a = 0; a < arity; a += 1) {
@@ -532,6 +612,7 @@ function decodeQebnBinary(bytes: Uint8Array): {
   if (offset !== payload.length) {
     throw new Error('Data trailing tidak diharapkan pada biner QEBN.');
   }
+  validateInstructionStream(constants, instructions);
   return {
     constants,
     instructions,
@@ -544,6 +625,13 @@ function executeInstructionStream(
   instructions: QasmInstruction[],
   params: number[]
 ): number {
+  validateInstructionStream(constants, instructions);
+  if (!Array.isArray(params) || params.length > MAX_PARAMS) {
+    throw new Error(`QEBN VM: parameter count must be 0..${MAX_PARAMS}.`);
+  }
+  for (let i = 0; i < params.length; i += 1) {
+    if (!Number.isFinite(params[i])) throw new Error(`QEBN VM: parameter ${i} must be finite.`);
+  }
   const regs = new Float64Array(NUM_REGISTERS);
   const regCheck = (idx: number) => {
     if (idx < 0 || idx >= NUM_REGISTERS) throw new Error(`Register index r${idx} invalid.`);
@@ -613,8 +701,10 @@ function executeInstructionStream(
         const worldCoord = regs[regCheck(a[1])];
         const cellSize = regs[regCheck(a[2])];
         if (cellSize <= 0) throw new Error('Ukuran cell REBASE harus > 0.');
-        const cellIdx = Math.round(worldCoord / cellSize);
-        regs[regCheck(a[0])] = worldCoord - cellIdx * cellSize;
+        const quotient = worldCoord / cellSize;
+        if (!Number.isFinite(quotient)) throw new Error('Quotient REBASE bukan finite.');
+        const cellIdx = roundTiesToEven(quotient);
+        regs[regCheck(a[0])] = finiteCheck(worldCoord - cellIdx * cellSize, 'REBASE');
         break;
       }
       case QasmOpcode.LOD_TIER: {
@@ -674,6 +764,10 @@ function encodeQebnWasm(
   instructions: QasmInstruction[],
   params: number[]
 ): Uint8Array {
+  validateInstructionStream(constants, instructions);
+  if (!Array.isArray(params) || params.length > MAX_PARAMS || params.some(value => !Number.isFinite(value))) {
+    throw new Error(`QEBN WASM: parameters must be finite and limited to ${MAX_PARAMS}.`);
+  }
   // Exported function exec() -> f64 using 16 f64 local registers + 1 scratch f64 local (idx 16)
   const bodyOps: number[] = [];
 
@@ -720,7 +814,7 @@ function encodeQebnWasm(
           ...localGet(a[1]),
           ...localGet(a[2]),
           0xa3, // f64.div
-          0x9e, // f64.nearest
+          0x9e, // f64.nearest (ties-to-even, matching the VM)
           ...localGet(a[2]),
           0xa2, // f64.mul
           0xa1, // f64.sub
@@ -734,25 +828,27 @@ function encodeQebnWasm(
           ...localGet(a[2]),
           ...f64ConstBytes(0.25),
           0xa5, // f64.max
-          0xa3, // f64.div -> stored in scratch local 16
+          0xa3, // f64.div -> effective distance
           ...localSet(16),
-          // if effectiveDist < 35 -> 0 else if < 90 -> 1 else if < 220 -> 2 else 3
-          ...f64ConstBytes(0),
-          ...f64ConstBytes(1),
-          ...localGet(16),
-          ...f64ConstBytes(35),
-          0x63, // f64.lt
-          0x1b, // select
-          ...f64ConstBytes(2),
-          ...localGet(16),
-          ...f64ConstBytes(90),
-          0x63, // f64.lt
-          0x1b, // select
+          // Build tiers from the highest threshold downward. select chooses its first
+          // value when the condition is true: <220 ? 2 : 3, then <90 ? 1 : tier,
+          // then <35 ? 0 : tier. This mirrors the VM's ternary expression exactly.
           ...f64ConstBytes(3),
+          ...f64ConstBytes(2),
           ...localGet(16),
           ...f64ConstBytes(220),
           0x63, // f64.lt
           0x1b, // select
+          ...f64ConstBytes(1),
+          ...localGet(16),
+          ...f64ConstBytes(90),
+          0x63,
+          0x1b,
+          ...f64ConstBytes(0),
+          ...localGet(16),
+          ...f64ConstBytes(35),
+          0x63,
+          0x1b,
           ...localSet(a[0])
         );
         break;
@@ -832,6 +928,7 @@ export function disassembleQebn(bytes: Uint8Array): string[] {
 }
 
 export function runQebnVm(bytes: Uint8Array, params: number[] = []): number {
+  if (!(bytes instanceof Uint8Array)) throw new Error('QEBN VM expects Uint8Array bytecode.');
   const decoded = decodeQebnBinary(bytes);
   return executeInstructionStream(decoded.constants, decoded.instructions, params);
 }
@@ -871,20 +968,23 @@ export async function compileAndVerifyQasmWasm(
   let wasmSupported = false;
   let wasmResult: number | null = null;
 
-  if (typeof WebAssembly !== 'undefined' && typeof WebAssembly.instantiate === 'function') {
+  if (
+    typeof WebAssembly !== 'undefined' &&
+    typeof WebAssembly.instantiate === 'function' &&
+    WebAssembly.validate(compiled.wasm)
+  ) {
     wasmSupported = true;
-    const copy = new Uint8Array(compiled.wasm.length);
-    copy.set(compiled.wasm);
-    const instantiated = await WebAssembly.instantiate(copy.buffer, {});
+    const instantiated = await WebAssembly.instantiate(compiled.wasm, {});
     const execFn = (instantiated.instance.exports as { exec?: () => number }).exec;
     if (typeof execFn === 'function') {
-      wasmResult = execFn();
+      const result = execFn();
+      wasmResult = Number.isFinite(result) ? result : null;
     }
   }
 
   const parityOk =
     !wasmSupported ||
-    (wasmResult !== null && Math.abs(wasmResult - compiled.vmResult) < 1e-9);
+    (wasmResult !== null && Number.isFinite(compiled.vmResult) && Math.abs(wasmResult - compiled.vmResult) < 1e-9);
 
   return {
     ...compiled,
