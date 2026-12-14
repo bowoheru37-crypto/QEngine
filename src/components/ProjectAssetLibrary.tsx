@@ -443,6 +443,8 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         assetManifest,
       }, { expectedRevision: current?.revision || 0 });
       setGraphRevision(graph.revision);
+      setLegacyEntries(graph.assetManifest.legacyEntries || []);
+      setLegacySelections({});
       const unresolvedLegacy = assetManifest.legacyEntries?.length || 0;
       const migratedLegacy = new Set(assetManifest.references
         .filter((reference) => reference.ownerType === 'game' && reference.role === 'legacy-manifest')
