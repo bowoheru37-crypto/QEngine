@@ -919,3 +919,60 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - The OGG preview fixture correction passed the build/typecheck and allowed all new tests to execute. Two remaining test expectations were incorrect: a scene fixture violated its own canonical assetIds contract before reaching project-registry validation, and the unique-migration test included a duplicate filename that correctly made the match ambiguous.
 - Updated the missing-registry fixture to be internally valid but absent from the project registry, and removed the duplicate filename from the unique-match case; the separate ambiguity test remains.
 - No production code change was needed for these two failures. Re-run full applicable exact-head CI and inspect the new result.
+
+
+## 2026-12-14 — Versioned project graph envelope and revision-safe persistence
+
+- Added `qengine.project-graph/v1` with strict validation, project identity consistency, canonical world-document validation, duplicate document rejection, asset reference closure, deterministic serialization and a 5 MiB envelope bound.
+- Added project graph contract tests and included them in the world-document test command.
+- Added a separate IndexedDB graph metadata store with SHA-256 integrity checks and compare-and-swap revisions to prevent stale tabs overwriting newer graph snapshots.
+- Binary Blobs remain in the existing project-scoped asset store. Cross-database atomicity, UI integration, world-editor binding, graph-plus-binary archive transfer, legacy project migration and full browser round-trip are not yet implemented.
+- First exact-head Web E2E attempt caught TS1160 in a test fixture. Corrected the unterminated template literal; the earlier failed run is superseded and must not be counted as a pass.
+- Current branch head after code correction: `c9bef4059c191c9fab0eb5214d1984db92b74f05`. Re-run all applicable CI on the final PR head after docs are updated.
+
+
+### 2026-12-14 — Project Asset Library graph snapshot journey
+
+- Integrated the versioned graph store with Project Asset Library. Refresh reads the saved revision and the user can persist a graph metadata snapshot of the current project asset manifest.
+- Added a browser E2E path that saves a graph snapshot, navigates away, reopens the project asset workspace and confirms the saved revision is restored.
+- The current workspace does not yet author scene/map/level documents, so snapshots currently persist the graph envelope and asset manifest with the available world-document set (empty unless populated by a future editor integration).
+- Graph metadata and binary Blobs remain in separate IndexedDB databases; cross-database atomic commit/rollback is explicitly not claimed.
+- Asset deletion is rejected if a persisted world document still references that asset.
+- Candidate code SHA: `9300f406bdf20cefa4679f4d670939063d912d03`; exact-head Validate, Web E2E, Agent API Container and Secret Scanning must pass after documentation synchronization.
+
+
+### 2026-12-14 — Project graph size, integrity and deletion-reference hardening
+
+- Added a 5 MiB serialized-object preflight before graph schema traversal and sorted asset dependency paths for reproducible serialization.
+- Graph IndexedDB reads now await transaction completion before returning a verified record.
+- Asset deletion now checks both canonical world-document references and typed manifest references before removing bytes.
+- The Project Asset Library E2E now verifies snapshot save, workspace unmount/remount and revision recovery.
+- Latest code head before documentation-only changes: `eaebfdfaacf97e98582421f1254e25d4dbe597a2`. Exact-head CI remains pending for the final documentation-synchronized PR head.
+- Firebase Firestore Rules is path-filtered and does not apply to this PR's changed file set; no Firestore pass is claimed.
+
+
+### Exact-head CI acceptance — project graph snapshot candidate
+
+- Tested code SHA: `76e6dde99c04bd072d9c42e0d77c3765c4a24d6f`.
+- Validate QEngine Web — run `49232462131`: PASS (production build/typecheck, lint, planning adapter, world-document suite including project graph tests, asset manifest tests, PORT smoke and production Docker build/smoke).
+- QEngine Web E2E — run `49232462107`: PASS (project IndexedDB suite, legacy PWA, root application desktop/mobile/game/offline journeys, Project Asset Library graph snapshot save/remount/revision recovery, Godot headless export and all three Lighthouse audits/thresholds).
+- QEngine Agent API Container — run `49232462123`: PASS.
+- Secret Scanning — run `49232462078`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE to this PR's file set because `.github/workflows/firebase-rules.yml` is path-filtered to Firestore configuration/rules/test files, none of which are changed here.
+- Lighthouse results (three runs): Performance 99/99/100 (median 99); Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100. Median LCP 1,819.44 ms, CLS 0.00406, TBT 0 ms. Unused JS 30,779 bytes versus 143,445-byte baseline (78.54% reduction). Artifact `qengine-lighthouse-report`, ID `16725564249`.
+- This checkpoint validates the graph envelope, metadata store and Project Asset Library snapshot-save/reload journey. It does not accept editor/world-document authoring, graph-plus-binary ZIP round-trip, cross-database atomic rollback, legacy project migration, or production operations.
+- Any documentation synchronization after this checkpoint changes the PR head; rerun applicable workflows on the new final PR SHA before merge.
+
+
+### Final candidate exact-head verification — legacy-reference preservation fix
+
+- Exact code SHA: `d1cdedcbe51b6fa1f2f074d8edb746b7fee3e9cf`.
+- Validate QEngine Web — run `49232947735`: PASS.
+- QEngine Web E2E — run `49232947418`: PASS. Includes IndexedDB asset-store suite, legacy PWA, root app desktop/mobile/game/offline tests, project graph snapshot save/reload, Godot headless export and three-run Lighthouse thresholds.
+- QEngine Agent API Container — run `49232947312`: PASS.
+- Secret Scanning — run `49232947284`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE: workflow path filters do not match any changed PR file.
+- Three-run Lighthouse: Performance 100/100/100 (median 100); Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100. Median LCP 1,529.09 ms, CLS 0.00406, TBT 0 ms; unused JavaScript 30,779 bytes (78.54% reduction against 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16725902016`.
+- Latest fix preserves unresolved legacy entries in graph snapshots and maps graph persistence errors to actionable Indonesian UI messages.
+- This is exact-head CI acceptance for the graph snapshot foundation, not full Issue #36 completion. Editor/world document binding, graph-plus-binary ZIP round-trip, cross-database atomic rollback, legacy migration, expanded media and production operations remain open.
+- A docs-only synchronization follows this checkpoint; re-run applicable checks on its resulting PR head before merge.
