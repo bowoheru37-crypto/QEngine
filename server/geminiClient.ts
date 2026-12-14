@@ -21,8 +21,9 @@ function getGeminiApiKey(): string {
 function getClientsForActiveKey(apiKey: string): void {
   if (cachedApiKey === apiKey && cachedAiClient && cachedTtsClient) return;
 
-  cachedApiKey = apiKey;
-  cachedAiClient = new GoogleGenAI({
+  // Construct both clients before publishing the new cache entry. If either
+  // constructor throws, the cache cannot become a mixed-key generation/TTS pair.
+  const aiClient = new GoogleGenAI({
     apiKey,
     httpOptions: {
       headers: {
@@ -31,7 +32,7 @@ function getClientsForActiveKey(apiKey: string): void {
       },
     },
   });
-  cachedTtsClient = new GoogleGenAI({
+  const ttsClient = new GoogleGenAI({
     apiKey,
     apiVersion: 'v1beta',
     httpOptions: {
@@ -41,6 +42,10 @@ function getClientsForActiveKey(apiKey: string): void {
       },
     },
   });
+
+  cachedApiKey = apiKey;
+  cachedAiClient = aiClient;
+  cachedTtsClient = ttsClient;
 }
 
 export function getAiClient(): GoogleGenAI {
