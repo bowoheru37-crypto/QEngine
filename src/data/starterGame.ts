@@ -173,6 +173,7 @@ export const STARTER_GAME: GeneratedGame = {
     combo = 1;
     hp = 5;
     elapsed = 0;
+    damageCooldown = 0;
     shake = 0;
     shieldAngle = -Math.PI / 2;
     projectiles = [];
@@ -479,6 +480,7 @@ var shield_angle: float = -PI * 0.5
 var shield_arc: float = 1.55
 var elapsed: float = 0.0
 var spawn_timer: float = 1.25
+var damage_cooldown: float = 0.0
 var game_over: bool = false
 var projectiles: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
@@ -495,6 +497,7 @@ func _process(delta: float) -> void:
 		return
 
 	elapsed += delta
+	damage_cooldown = max(0.0, damage_cooldown - delta)
 	var turn := Input.get_axis("ui_left", "ui_right")
 	shield_angle += turn * 4.3 * delta
 
@@ -524,7 +527,9 @@ func _process(delta: float) -> void:
 			if p["is_orb"]:
 				score += 25 * combo
 			else:
-				hp -= 1
+				if damage_cooldown <= 0.0:
+					hp -= 1
+					damage_cooldown = 0.85
 				combo = 1
 				if hp <= 0:
 					game_over = true
@@ -555,6 +560,7 @@ func _reset_game() -> void:
 	combo = 1
 	hp = 5
 	elapsed = 0.0
+	damage_cooldown = 0.0
 	game_over = false
 	projectiles.clear()
 
