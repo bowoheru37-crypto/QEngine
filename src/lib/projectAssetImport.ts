@@ -140,7 +140,7 @@ function inspectWebp(bytes: Uint8Array): { width: number; height: number } | nul
         height: 1 + bytes[data + 7] + (bytes[data + 8] << 8) + (bytes[data + 9] << 16),
       };
     } else if (type === 'VP8L') {
-      if (size < 6 || bytes[data] !== 0x2f) return null;
+      if (size < 5 || bytes[data] !== 0x2f) return null;
       const packed = uint32le(bytes, data + 1);
       dimensions = {
         width: (packed & 0x3fff) + 1,

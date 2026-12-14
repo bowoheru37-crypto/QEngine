@@ -26,11 +26,11 @@ function webpLosslessFixture(width = 1, height = 1): Uint8Array {
   new DataView(bytes.buffer).setUint32(4, bytes.byteLength - 8, true);
   ascii(bytes, 8, 'WEBP');
   ascii(bytes, 12, 'VP8L');
-  new DataView(bytes.buffer).setUint32(16, 6, true);
+  new DataView(bytes.buffer).setUint32(16, 5, true);
   bytes[20] = 0x2f;
   const dimensions = ((width - 1) & 0x3fff) | (((height - 1) & 0x3fff) << 14);
   new DataView(bytes.buffer).setUint32(21, dimensions, true);
-  bytes[25] = 0x00;
+  bytes[25] = 0x00; // RIFF even-byte padding after the 5-byte VP8L bitstream header.
   return bytes;
 }
 
