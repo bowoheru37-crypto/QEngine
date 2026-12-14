@@ -833,22 +833,26 @@ function encodeQebnWasm(
           // Build tiers from the highest threshold downward. select chooses its first
           // value when the condition is true: <220 ? 2 : 3, then <90 ? 1 : tier,
           // then <35 ? 0 : tier. This mirrors the VM's ternary expression exactly.
-          ...f64ConstBytes(3),
           ...f64ConstBytes(2),
+          ...f64ConstBytes(3),
           ...localGet(16),
           ...f64ConstBytes(220),
           0x63, // f64.lt
-          0x1b, // select
+          0x1b, // select: <220 ? 2 : 3
+          ...localSet(17),
           ...f64ConstBytes(1),
+          ...localGet(17),
           ...localGet(16),
           ...f64ConstBytes(90),
           0x63,
-          0x1b,
+          0x1b, // select: <90 ? 1 : tier
+          ...localSet(17),
           ...f64ConstBytes(0),
+          ...localGet(17),
           ...localGet(16),
           ...f64ConstBytes(35),
           0x63,
-          0x1b,
+          0x1b, // select: <35 ? 0 : tier
           ...localSet(a[0])
         );
         break;
@@ -864,7 +868,7 @@ function encodeQebnWasm(
   const typeSec = wasmSection(1, [1, 0x60, 0, 1, 0x7c]); // () -> f64
   const funcSec = wasmSection(3, [1, 0]);
   const exportSec = wasmSection(7, [1, ...wasmString('exec'), 0, 0]);
-  const localsDecl = [1, 17, 0x7c]; // 17 f64 locals (r0..r15 + scratch r16)
+  const localsDecl = [1, 18, 0x7c]; // 18 f64 locals (r0..r15 + scratch r16..r17)
   const funcBody = [...localsDecl, ...bodyOps];
   const codeSec = wasmSection(10, [1, ...u32Leb(funcBody.length), ...funcBody]);
 
@@ -939,6 +943,9 @@ export function compileQasm(source: string, params: number[] = []): QebnCompileR
   const { checksumHex } = decodeQebnBinary(bytecode);
   const vmResult = executeInstructionStream(constants, instructions, params);
   const wasm = encodeQebnWasm(constants, instructions, params);
+  if (typeof WebAssembly !== 'undefined' && !WebAssembly.validate(wasm)) {
+    throw new Error('QEBN WASM emitter produced an invalid WebAssembly module.');
+  }
   const disassembly = disassembleQebn(bytecode);
 
   return {
@@ -970,10 +977,12 @@ export async function compileAndVerifyQasmWasm(
 
   if (
     typeof WebAssembly !== 'undefined' &&
-    typeof WebAssembly.instantiate === 'function' &&
-    WebAssembly.validate(compiled.wasm)
+    typeof WebAssembly.instantiate === 'function'
   ) {
     wasmSupported = true;
+    if (!WebAssembly.validate(compiled.wasm)) {
+      throw new Error('QEBN WASM emitter produced an invalid WebAssembly module.');
+    }
     const instantiated = await WebAssembly.instantiate(compiled.wasm, {});
     const execFn = (instantiated.instance.exports as { exec?: () => number }).exec;
     if (typeof execFn === 'function') {
