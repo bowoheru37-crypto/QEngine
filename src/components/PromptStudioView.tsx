@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Download, Loader2, Paperclip, Play, RotateCcw, Sparkles, X } from 'lucide-react';
 import { PROMPT_CAPABILITIES } from '../data/promptCapabilities';
-import { PROMPT_PRESETS } from '../data/promptPresets';
+import { PROMPT_PRESETS, searchPresetsByKeyword } from '../data/promptPresets';
 import { ACCEPTED_ASSET_ACCEPT_ATTR } from '../lib/gameAssets';
 
 import type { QualityPresetId } from '../lib/engineArchitecture';
@@ -121,11 +121,7 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
   const presetGenres = useMemo(() => ['Semua genre', ...Array.from(new Set(PROMPT_PRESETS.map((item) => item.genre))).sort()], []);
   const visiblePresets = useMemo(() => {
     const query = presetSearch.trim().toLocaleLowerCase('id');
-    return PROMPT_PRESETS.filter((item) => {
-      const matchesGenre = presetGenre === 'Semua genre' || item.genre === presetGenre;
-      const searchable = [item.label, item.description, item.genre, item.subgenre, ...item.tags].join(' ').toLocaleLowerCase('id');
-      return matchesGenre && (!query || searchable.includes(query));
-    }).slice(0, 12);
+    return searchPresetsByKeyword(query).filter((item) => presetGenre === 'Semua genre' || item.genre === presetGenre).slice(0, 12);
   }, [presetSearch, presetGenre]);
   const applySelectedPreset = () => {
     if (!selectedPreset) return;
