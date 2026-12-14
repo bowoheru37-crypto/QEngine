@@ -993,7 +993,7 @@ export_filter="all_resources"
                     type="file"
                     multiple
                     aria-label="Lampirkan file aset game"
-                    accept=".png,.webp,.svg,.json,.atlas,.tpsheet,.glb,.gltf,.fbx,.ogg,.webm,.mp3,.aac,.mid,.midi,.wav"
+                    accept=".png,.webp,.gif,.svg,.json,.atlas,.tpsheet,.glb,.gltf,.fbx,.ogg,.webm,.mp3,.aac,.mid,.midi,.wav"
                     onChange={(e) => {
                       void handleAttachAssetFiles(e.target.files);
                       e.target.value = '';

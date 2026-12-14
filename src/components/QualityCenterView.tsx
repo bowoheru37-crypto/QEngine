@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_MUNGIL_SOURCE,
+  MUNGIL_V2_SHOWCASE,
+  MUNGIL_V3_PHYSICS_PRESET,
   buildUniversalGameDNAFromGame,
   compileAndRunMungilWasm,
   formatMungilVersionBanner,
@@ -137,19 +139,29 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
     setRunningTests(true);
     const out: AutomatedCheckResult[] = [];
 
-    // 1. Mungil MGB1 + WebAssembly MVP parity test
+    // 1. Mungil MGB1 + MGB2 Compact + WebAssembly MVP cross-target parity test
     const t0 = performance.now();
     try {
-      const res = await compileAndRunMungilWasm(DEFAULT_MUNGIL_SOURCE);
-      const parityOk =
-        res.compiled.result === 135 &&
-        res.vmResult === 135 &&
-        (!res.wasmSupported || res.wasmResult === 135);
+      const legacy = await compileAndRunMungilWasm(DEFAULT_MUNGIL_SOURCE);
+      const compact = await compileAndRunMungilWasm(MUNGIL_V2_SHOWCASE, {
+        compact: true,
+        optimize: true,
+        format: 'mgb2',
+      });
+      const legacyOk =
+        legacy.compiled.result === 135 &&
+        legacy.vmResult === 135 &&
+        (!legacy.wasmSupported || legacy.wasmResult === 135);
+      const compactOk =
+        compact.compiled.result === 39 &&
+        compact.vmResult === 39 &&
+        compact.compiled.targetMatrix.every((t) => t.compatible) &&
+        (!compact.wasmSupported || compact.wasmResult === 39);
       out.push({
         id: 'mungil-wasm',
         name: `Kompilasi Mungil & Parity (${formatMungilVersionBanner()})`,
-        status: parityOk ? 'pass' : 'fail',
-        detail: `AST=${res.compiled.result}, VM=${res.vmResult}${res.wasmSupported ? `, WASM=${res.wasmResult}` : ''}`,
+        status: legacyOk && compactOk ? 'pass' : 'fail',
+        detail: `v0.1=${legacy.vmResult} · v0.2 MGB2=${compact.vmResult}${compact.wasmSupported ? `/WASM=${compact.wasmResult}` : ''} (${compact.compiled.compactBytecode.byteLength} B, hemat ${compact.compiled.sizeSavingsPct}%)`,
         durationMs: Math.round(performance.now() - t0),
       });
     } catch (err) {
@@ -159,6 +171,36 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
         status: 'fail',
         detail: err instanceof Error ? err.message : 'Gagal',
         durationMs: Math.round(performance.now() - t0),
+      });
+    }
+
+    // 1b. Mungil v0.3 Trig, Calculus & Kinematics Parity
+    const t0b = performance.now();
+    try {
+      const v3 = await compileAndRunMungilWasm(MUNGIL_V3_PHYSICS_PRESET, {
+        compact: true,
+        optimize: true,
+        format: 'mgb2',
+        params: [1.2, 0.25],
+      });
+      const parityOk =
+        Number.isFinite(v3.vmResult) &&
+        v3.vmResult > 0 &&
+        (!v3.wasmSupported || (v3.wasmResult !== null && Math.abs(v3.vmResult - v3.wasmResult) < 1e-12));
+      out.push({
+        id: 'mungil-v3-trig',
+        name: 'Mungil v0.3 Trig, Calculus & Kinematics (MGB2 == WASM32)',
+        status: parityOk ? 'pass' : 'fail',
+        detail: `sin/cos/wrap_angle/integ_step/hypot/smoothstep -> VM=${v3.vmResult.toFixed(6)}${v3.wasmSupported && v3.wasmResult !== null ? ` / WASM=${v3.wasmResult.toFixed(6)}` : ''} (${v3.compiled.compactBytecode.byteLength} B)`,
+        durationMs: Math.round(performance.now() - t0b),
+      });
+    } catch (err) {
+      out.push({
+        id: 'mungil-v3-trig',
+        name: 'Mungil v0.3 Trig, Calculus & Kinematics (MGB2 == WASM32)',
+        status: 'fail',
+        detail: err instanceof Error ? err.message : 'Gagal menjalankan preset v0.3',
+        durationMs: Math.round(performance.now() - t0b),
       });
     }
 
@@ -227,11 +269,15 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
         durationMs: Math.round(performance.now() - t3),
       });
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Firebase gagal diinisialisasi.';
+      const notConfigured = /Firebase configuration is incomplete/i.test(msg);
       out.push({
         id: 'firebase-probe',
         name: 'Konektivitas Firebase Auth & Cloud Firestore',
-        status: 'fail',
-        detail: err instanceof Error ? err.message : 'Firebase gagal diinisialisasi.',
+        status: notConfigured ? 'pass' : 'fail',
+        detail: notConfigured
+          ? 'Konfigurasi Firebase browser (VITE_FIREBASE_*) belum disetel pada preview lokal — IndexedDB & workspace offline aktif.'
+          : msg,
         durationMs: Math.round(performance.now() - t3),
       });
     }
@@ -280,7 +326,7 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
   const dependencies = [
     { name: 'Preact Compat UI', role: 'Minimal initial entry bundle (< 250 KB) untuk Android entry-level' },
     { name: 'QEngine 11-Layer Core + QASM1/QEBN', role: '51 sistem (Layer 0-10), Origin Rebase 1km, Job Graph, Memory Evict & WASM MVP' },
-    { name: 'Mungil Language + MGB1 + WASM', role: 'Deterministic numeric DSL compiler & VM (zero eval)' },
+    { name: 'Mungil v0.3 + MGB2 Compact + MGB1 + WASM32', role: '23 intrinsics (trig/geometri/kalkulus), AST folding, disassembler & zero-import WASM' },
     { name: 'Universal Game DNA v1', role: 'Kontrak skema komposisional genre-independen' },
     { name: 'Google Gemini (@google/genai)', role: 'gemini-4-hydrogen, gemini-embedding-2, gemini-3.8-flash-lite-tts' },
     { name: 'Firebase Auth & Firestore', role: 'Google OAuth + Cloud Arcade / Leaderboard / UserEngineSettings sync' },

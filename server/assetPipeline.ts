@@ -28,7 +28,7 @@ export function sanitizeIncomingAssets(raw: unknown): BundledGameAsset[] {
     try {
       const parsed = parseBundledGameAssetBytes(name, bytes, accepted.length);
       if (
-        (parsed.format === 'png' || parsed.format === 'webp' || parsed.format === 'svg') &&
+        (parsed.format === 'png' || parsed.format === 'webp' || parsed.format === 'gif' || parsed.format === 'svg') &&
         item.role === 'spritesheet'
       ) {
         parsed.role = 'spritesheet';
@@ -187,7 +187,7 @@ export function injectBundledAssetsIntoHtml(html: string, assets: BundledGameAss
     var entry = rawList[i];
     map[entry.id] = entry;
     map[entry.name] = entry;
-    if ((entry.format === 'png' || entry.format === 'webp' || entry.format === 'svg') && entry.dataUrl) {
+    if ((entry.format === 'png' || entry.format === 'webp' || entry.format === 'gif' || entry.format === 'svg') && entry.dataUrl) {
       try {
         var img = new Image();
         img.setAttribute('src', entry.dataUrl);

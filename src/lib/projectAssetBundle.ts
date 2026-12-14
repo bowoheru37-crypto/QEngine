@@ -17,7 +17,7 @@ export const MAX_PROJECT_ASSET_BUNDLE_UNCOMPRESSED_BYTES = 18 * 1024 * 1024;
 export const MAX_PROJECT_ASSET_BUNDLE_ENTRIES = MAX_PROJECT_ASSET_COUNT + 2;
 export const MAX_PROJECT_ASSET_BUNDLE_RATIO = 100;
 
-const SUPPORTED_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'mp3', 'ogg', 'wav']);
+const SUPPORTED_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'mp3', 'ogg', 'wav']);
 const FIXED_ZIP_DATE = new Date('2000-01-01T00:00:00.000Z');
 
 export interface ProjectAssetBundleEntry {

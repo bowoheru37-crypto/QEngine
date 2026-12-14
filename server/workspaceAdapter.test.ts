@@ -52,12 +52,24 @@ test('workspaceAdapter parses and updates Godot .tscn nodes cleanly', () => {
   assert.equal(reParsed.find((n) => n.name === 'Camera3D')?.properties.fov, '80');
 });
 
-test('workspaceAdapter compiles Mungil MGB1 + WebAssembly MVP with exact parity and validates virtual workspace', async () => {
+test('workspaceAdapter compiles Mungil MGB1 + MGB2 Compact + WebAssembly MVP with exact parity and validates virtual workspace', async () => {
   const res = await compileAndRunMungilWasm('fn main() -> f64 { return (100 + 35) * 1; }');
   assert.equal(res.compiled.result, 135);
   assert.equal(res.vmResult, 135);
   if (res.wasmSupported) {
     assert.equal(res.wasmResult, 135);
+  }
+
+  const resV2 = await compileAndRunMungilWasm('cap time.dt;\nfn main(dt: f64) -> f64 { return clamp(10 + 40 * dt, 0, 50); }', {
+    compact: true,
+    optimize: true,
+    format: 'mgb2',
+    params: [0.5],
+  });
+  assert.equal(resV2.inspection.magic, 'MGB2');
+  assert.equal(resV2.vmResult, 30);
+  if (resV2.wasmSupported) {
+    assert.equal(resV2.wasmResult, 30);
   }
 
   const files = buildWorkspaceFiles(sample3DGame);
@@ -95,4 +107,97 @@ test('workspaceAdapter parses binary GLB header and JSON chunk cleanly', () => {
   assert.equal(info.meshCount, 1);
   assert.equal(info.materialCount, 1);
   assert.equal(info.warnings.length, 0);
+  assert.equal(info.hasRealGeometry, false);
 });
+
+test('workspaceAdapter decodes real GLB BIN chunk geometry and embedded glTF base64 buffers', () => {
+  const positions = new Float32Array([
+    0, 2, 0,
+    -2, 0, 0,
+    2, 0, 0,
+    0, 0, 2,
+  ]);
+  const indices = new Uint16Array([
+    0, 1, 2,
+    0, 2, 3,
+  ]);
+  const binRawLen = positions.byteLength + indices.byteLength;
+  const binPad = (4 - (binRawLen % 4)) % 4;
+  const binChunkLen = binRawLen + binPad;
+
+  const json = JSON.stringify({
+    asset: { version: '2.0', generator: 'QEngine Test' },
+    meshes: [{ name: 'Prism', primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+    buffers: [{ byteLength: binRawLen }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: positions.byteLength },
+      { buffer: 0, byteOffset: positions.byteLength, byteLength: indices.byteLength },
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 4, type: 'VEC3' },
+      { bufferView: 1, componentType: 5123, count: 6, type: 'SCALAR' },
+    ],
+  });
+  const jsonBytes = new TextEncoder().encode(json);
+  const jsonPad = (4 - (jsonBytes.byteLength % 4)) % 4;
+  const jsonChunkLen = jsonBytes.byteLength + jsonPad;
+  const buf = new ArrayBuffer(12 + 8 + jsonChunkLen + 8 + binChunkLen);
+  const view = new DataView(buf);
+  const u8 = new Uint8Array(buf);
+  u8.set([0x67, 0x6c, 0x54, 0x46], 0);
+  view.setUint32(4, 2, true);
+  view.setUint32(8, buf.byteLength, true);
+  view.setUint32(12, jsonChunkLen, true);
+  view.setUint32(16, 0x4e4f534a, true);
+  u8.set(jsonBytes, 20);
+  for (let i = 0; i < jsonPad; i += 1) u8[20 + jsonBytes.byteLength + i] = 0x20;
+  const binHdr = 20 + jsonChunkLen;
+  view.setUint32(binHdr, binChunkLen, true);
+  view.setUint32(binHdr + 4, 0x004e4942, true);
+  u8.set(new Uint8Array(positions.buffer), binHdr + 8);
+  u8.set(new Uint8Array(indices.buffer), binHdr + 8 + positions.byteLength);
+
+  const info = parseGlbOrGltfInfo(buf, 'prism.glb');
+  assert.equal(info.hasRealGeometry, true);
+  assert.ok(info.decodedMesh);
+  assert.equal(info.decodedMesh.vertexCount, 4);
+  assert.equal(info.decodedMesh.triangleCount, 2);
+  assert.equal(info.warnings.length, 0);
+
+  // Embedded base64 .gltf check
+  const gltfBufBytes = new Uint8Array(binRawLen);
+  gltfBufBytes.set(new Uint8Array(positions.buffer), 0);
+  gltfBufBytes.set(new Uint8Array(indices.buffer), positions.byteLength);
+  const b64 = Buffer.from(gltfBufBytes).toString('base64');
+  const gltfJson = JSON.stringify({
+    asset: { version: '2.0' },
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+    buffers: [{ uri: `data:application/octet-stream;base64,${b64}`, byteLength: binRawLen }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: positions.byteLength },
+      { buffer: 0, byteOffset: positions.byteLength, byteLength: indices.byteLength },
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 4, type: 'VEC3' },
+      { bufferView: 1, componentType: 5123, count: 6, type: 'SCALAR' },
+    ],
+  });
+  const gltfInfo = parseGlbOrGltfInfo(gltfJson, 'prism.gltf');
+  assert.equal(gltfInfo.hasRealGeometry, true);
+  assert.equal(gltfInfo.decodedMesh?.triangleCount, 2);
+
+  // Missing external .bin dependency reports explicit warning
+  const missingExt = parseGlbOrGltfInfo(
+    JSON.stringify({
+      asset: { version: '2.0' },
+      buffers: [{ uri: 'external.bin', byteLength: 64 }],
+      images: [{ uri: 'albedo.png' }],
+      meshes: [],
+    }),
+    'external.gltf'
+  );
+  assert.equal(missingExt.hasRealGeometry, false);
+  assert.deepEqual(missingExt.externalDependencies, ['albedo.png', 'external.bin']);
+  assert.ok(missingExt.warnings.some((w) => /external\.bin/.test(w)));
+});
+

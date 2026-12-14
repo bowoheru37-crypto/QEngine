@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Code2,
   Cpu,
+  Download,
   FileCode2,
   FolderTree,
   Layers,
@@ -15,15 +16,19 @@ import {
   Sparkles,
   Terminal,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { preparePlayableHtml } from '../lib/playableHtml';
 import {
   DEFAULT_MUNGIL_SOURCE,
   DEFAULT_QASM_SOURCE,
+  MUNGIL_V2_SHOWCASE,
+  MUNGIL_V3_PHYSICS_PRESET,
   applyWorkspaceEditToGame,
   buildWorkspaceFiles,
   compileAndRunMungilWasm,
+  disassembleMgbBytecode,
   formatMungilVersionBanner,
   parseGodotSceneNodes,
   runStaticDiagnostics,
@@ -75,7 +80,13 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
     instructions?: number;
     vmResult?: number;
     wasmResult?: number | null;
+    sizeSummary?: string;
+    portabilityLine?: string;
+    disassembly?: string[];
+    compactBytes?: Uint8Array;
+    wasmBytes?: Uint8Array;
   } | null>(null);
+  const [mungilParams, setMungilParams] = useState<string>('1.0471975511965976, 0.25');
   const [debugPrompt, setDebugPrompt] = useState('');
 
   const hasProject = Boolean(activeGame.htmlGame?.trim());
@@ -133,24 +144,107 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
     onUpdateGame(applyWorkspaceEditToGame(activeGame, currentFile.path, value));
   };
 
+  const parseParamsInput = (raw: string): number[] =>
+    raw
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => Number(part))
+      .filter((num) => Number.isFinite(num));
+
+  const downloadBinaryBlob = (bytes: Uint8Array, fileName: string, mime: string) => {
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    const blob = new Blob([copy], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const handleRunMungil = async () => {
     try {
-      const res = await compileAndRunMungilWasm(mungilSource);
-      const hexPreview = Array.from(res.compiled.bytecode.slice(0, 18))
+      const params = parseParamsInput(mungilParams);
+      const res = await compileAndRunMungilWasm(mungilSource, {
+        compact: true,
+        optimize: true,
+        format: 'mgb2',
+        params,
+      });
+      const hexPreview = Array.from(res.compiled.compactBytecode.slice(0, 18))
         .map((b) => b.toString(16).padStart(2, '0'))
         .join(' ');
-      const message = `${formatMungilVersionBanner()} · VM=${res.vmResult}${res.wasmSupported ? ` · WASM=${res.wasmResult}` : ''} (${res.compiled.instructionCount} ops)`;
+      const disasm = disassembleMgbBytecode(res.compiled.compactBytecode);
+      const mgb2Bytes = res.compiled.compactBytecode.byteLength;
+      const capText = res.compiled.capabilities.length
+        ? `caps: ${res.compiled.capabilities.join(', ')}`
+        : 'zero-cap pure math';
+      const targets = res.compiled.targetMatrix
+        .filter((t) => t.compatible)
+        .map((t) => t.target)
+        .join(' · ');
+      const message = `${formatMungilVersionBanner()} · VM=${res.vmResult}${res.wasmSupported ? ` · WASM=${res.wasmResult}` : ''} (${res.compiled.compactInstructionCount} ops, fuel ${res.compiled.fuelUsed})`;
+      const sizeSummary = `MGB2 ${mgb2Bytes} B vs MGB1 ~${res.compiled.mgb1EquivalentBytes} B (-${res.compiled.sizeSavingsPct}%) · WASM32 ${res.compiled.wasmBytes} B`;
+      const portabilityLine = `Portabilitas: ${targets} · ${capText}`;
       setWasmOutput({
         ok: true,
         message,
         hexPreview,
-        instructions: res.compiled.instructionCount,
+        instructions: res.compiled.compactInstructionCount,
         vmResult: res.vmResult,
         wasmResult: res.wasmResult,
+        sizeSummary,
+        portabilityLine,
+        disassembly: disasm.lines.slice(0, 32),
+        compactBytes: res.compiled.compactBytecode,
+        wasmBytes: res.compiled.wasm,
       });
-      onAddLog({ level: 'info', source: 'wasm', message });
+      onAddLog({ level: 'info', source: 'wasm', message: `${message} | ${sizeSummary}` });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Kompilasi Mungil gagal.';
+      setWasmOutput({ ok: false, message: msg });
+      onAddLog({ level: 'error', source: 'wasm', message: msg });
+    }
+  };
+
+  const handleImportMungilOrBinary = async (ev: React.ChangeEvent<HTMLInputElement>) => {
+    const file = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!file) return;
+    try {
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith('.mgl')) {
+        const text = await file.text();
+        setMungilSource(text);
+        openFileTab('logic.mgl');
+        setWasmOutput(null);
+        onAddLog({ level: 'info', source: 'wasm', message: `Sumber Mungil ${file.name} dimuat ke editor.` });
+        return;
+      }
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const disasm = disassembleMgbBytecode(buf);
+      const { inspectMungilBytecode } = await import('../lib/mungilToolchain');
+      const params = parseParamsInput(mungilParams);
+      const inspected = inspectMungilBytecode(buf, { params });
+      const hexPreview = Array.from(buf.slice(0, 18))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join(' ');
+      setWasmOutput({
+        ok: true,
+        message: `Inspeksi Biner ${file.name} (${inspected.magic} v${inspected.version}) · VM=${inspected.result} · fuel ${inspected.fuelUsed}`,
+        hexPreview,
+        sizeSummary: `${inspected.byteLength} B · ${inspected.constPoolCount} consts · ${inspected.instructionCount}B code`,
+        portabilityLine: inspected.capabilities.length ? `Capabilities: ${inspected.capabilities.join(', ')}` : 'Zero host capabilities',
+        disassembly: disasm.lines.slice(0, 32),
+        compactBytes: buf,
+      });
+      onAddLog({ level: 'info', source: 'wasm', message: `Biner ${file.name} (${inspected.magic}) diverifikasi: VM=${inspected.result}` });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal membaca file Mungil/MGB.';
       setWasmOutput({ ok: false, message: msg });
       onAddLog({ level: 'error', source: 'wasm', message: msg });
     }
@@ -353,14 +447,57 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
                 {currentFile?.label} {!currentFile?.editable ? '(Read-Only Adapter)' : ''}
               </span>
               {currentFile?.path === 'logic.mgl' && (
-                <button
-                  type="button"
-                  onClick={() => void handleRunMungil()}
-                  className="min-h-[36px] px-3 rounded-lg bg-[#a4f36c] text-[#09121e] font-bold inline-flex items-center gap-1.5"
-                >
-                  <Cpu className="w-3.5 h-3.5" />
-                  <span>Compile MGB1 + WASM</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMungilSource(DEFAULT_MUNGIL_SOURCE);
+                      setWasmOutput(null);
+                    }}
+                    className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    Preset v0.1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMungilSource(MUNGIL_V2_SHOWCASE);
+                      setWasmOutput(null);
+                    }}
+                    className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    Preset v0.2 Compact
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMungilSource(MUNGIL_V3_PHYSICS_PRESET);
+                      setWasmOutput(null);
+                    }}
+                    className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    Preset v0.3 Trig &amp; Physics
+                  </button>
+                  <label className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer">
+                    <Upload className="w-3 h-3" />
+                    <span>Impor .mgl/.mgb</span>
+                    <input
+                      type="file"
+                      aria-label="Impor sumber Mungil atau biner MGB"
+                      accept=".mgl,.mgb,.mgb1,.mgb2"
+                      onChange={(e) => void handleImportMungilOrBinary(e)}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void handleRunMungil()}
+                    className="min-h-[36px] px-3 rounded-lg bg-[#a4f36c] text-[#09121e] font-bold inline-flex items-center gap-1.5"
+                  >
+                    <Cpu className="w-3.5 h-3.5" />
+                    <span>Compile MGB2 + WASM</span>
+                  </button>
+                </div>
               )}
               {currentFile?.path === 'logic.qasm' && (
                 <button
@@ -374,6 +511,20 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
               )}
             </div>
 
+            {currentFile?.path === 'logic.mgl' && (
+              <label className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="shrink-0 font-semibold">Argumen main(...)</span>
+                <input
+                  type="text"
+                  aria-label="Parameter input Mungil"
+                  value={mungilParams}
+                  onChange={(e) => setMungilParams(e.target.value)}
+                  placeholder="mis. 1.047, 0.25"
+                  className="flex-1 min-h-[34px] rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] px-2.5 font-mono text-xs"
+                />
+              </label>
+            )}
+
             <textarea
               aria-label={`Editor kode ${currentFile?.path || 'file'}`}
               value={currentFile?.content || ''}
@@ -386,15 +537,55 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
 
             {(currentFile?.path === 'logic.mgl' || currentFile?.path === 'logic.qasm') && wasmOutput && (
               <div
-                className={`rounded-xl border p-3 text-xs space-y-1 ${
+                className={`rounded-xl border p-3 text-xs space-y-2 ${
                   wasmOutput.ok
                     ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-[#a4f36c]'
                     : 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300'
                 }`}
               >
                 <div className="font-bold">{wasmOutput.message}</div>
+                {wasmOutput.sizeSummary && (
+                  <div className="font-mono text-[11px]">{wasmOutput.sizeSummary}</div>
+                )}
+                {wasmOutput.portabilityLine && (
+                  <div className="text-[11px] opacity-90">{wasmOutput.portabilityLine}</div>
+                )}
                 {wasmOutput.hexPreview && (
                   <div className="font-mono text-[11px] opacity-80">Binary Hex: {wasmOutput.hexPreview}</div>
+                )}
+                {wasmOutput.ok && (wasmOutput.compactBytes || wasmOutput.wasmBytes) && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {wasmOutput.compactBytes && (
+                      <button
+                        type="button"
+                        onClick={() => downloadBinaryBlob(wasmOutput.compactBytes!, 'logic.mgb2', 'application/octet-stream')}
+                        className="min-h-[32px] px-2.5 rounded-lg border border-emerald-500/40 text-[11px] font-bold inline-flex items-center gap-1"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Unduh .mgb2</span>
+                      </button>
+                    )}
+                    {wasmOutput.wasmBytes && (
+                      <button
+                        type="button"
+                        onClick={() => downloadBinaryBlob(wasmOutput.wasmBytes!, 'logic.wasm', 'application/wasm')}
+                        className="min-h-[32px] px-2.5 rounded-lg border border-emerald-500/40 text-[11px] font-bold inline-flex items-center gap-1"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Unduh .wasm</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+                {wasmOutput.disassembly && wasmOutput.disassembly.length > 0 && (
+                  <details className="pt-1">
+                    <summary className="cursor-pointer text-[11px] font-semibold">
+                      Disassembly Bytecode ({wasmOutput.disassembly.length} baris)
+                    </summary>
+                    <pre className="mt-1.5 max-h-36 overflow-auto rounded-lg bg-[#070b14] text-slate-200 p-2 text-[10px] font-mono leading-relaxed">
+                      {wasmOutput.disassembly.join('\n')}
+                    </pre>
+                  </details>
                 )}
               </div>
             )}

@@ -13,12 +13,13 @@ const MAX_IMAGE_PIXELS = 64_000_000;
 const MIME_BY_FORMAT: Partial<Record<GameAssetFormat, string>> = {
   png: 'image/png',
   webp: 'image/webp',
+  gif: 'image/gif',
   mp3: 'audio/mpeg',
   ogg: 'audio/ogg',
   wav: 'audio/wav',
 };
 
-const SUPPORTED_FORMATS = new Set<GameAssetFormat>(['png', 'webp', 'mp3', 'ogg', 'wav']);
+const SUPPORTED_FORMATS = new Set<GameAssetFormat>(['png', 'webp', 'gif', 'mp3', 'ogg', 'wav']);
 
 export interface ProjectAssetImportInfo {
   name: string;
@@ -170,6 +171,71 @@ function inspectWebp(bytes: Uint8Array): { width: number; height: number } | nul
   return dimensions;
 }
 
+function inspectGif(bytes: Uint8Array): { width: number; height: number } | null {
+  if (bytes.byteLength < 20) return null;
+  const sig = ascii(bytes, 0, 6);
+  if (sig !== 'GIF87a' && sig !== 'GIF89a') return null;
+
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const width = view.getUint16(6, true);
+  const height = view.getUint16(8, true);
+  if (width <= 0 || height <= 0) return null;
+
+  const packed = bytes[10];
+  let offset = 13;
+  if (packed & 0x80) {
+    offset += 3 * (1 << ((packed & 0x07) + 1));
+  }
+  if (offset >= bytes.byteLength) return null;
+
+  let frames = 0;
+  let blocks = 0;
+  let sawTrailer = false;
+
+  const skipSubBlocks = (): boolean => {
+    while (offset < bytes.byteLength) {
+      const size = bytes[offset++];
+      if (size === 0) return true;
+      offset += size;
+      if (offset > bytes.byteLength) return false;
+    }
+    return false;
+  };
+
+  while (offset < bytes.byteLength && blocks < 8192) {
+    blocks += 1;
+    const introducer = bytes[offset++];
+    if (introducer === 0x3b) {
+      sawTrailer = true;
+      break;
+    }
+    if (introducer === 0x21) {
+      if (offset >= bytes.byteLength) return null;
+      offset += 1;
+      if (!skipSubBlocks()) return null;
+      continue;
+    }
+    if (introducer === 0x2c) {
+      if (offset + 9 >= bytes.byteLength) return null;
+      const imgPacked = bytes[offset + 8];
+      offset += 9;
+      if (imgPacked & 0x80) {
+        offset += 3 * (1 << ((imgPacked & 0x07) + 1));
+      }
+      if (offset >= bytes.byteLength) return null;
+      const minCodeSize = bytes[offset++];
+      if (minCodeSize < 2 || minCodeSize > 12) return null;
+      if (!skipSubBlocks()) return null;
+      frames += 1;
+      continue;
+    }
+    return null;
+  }
+
+  if (!sawTrailer || frames < 1 || offset !== bytes.byteLength) return null;
+  return { width, height };
+}
+
 function inspectWav(bytes: Uint8Array): { durationMs: number } | null {
   if (
     bytes.byteLength < 46
@@ -315,12 +381,16 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
 
   const mimeType = MIME_BY_FORMAT[detected.format];
   if (!mimeType) throw new Error('ASSET_FORMAT_UNSUPPORTED');
-  const kind: QEngineAssetKind = detected.format === 'png' || detected.format === 'webp'
+  const kind: QEngineAssetKind = (detected.format === 'png' || detected.format === 'webp' || detected.format === 'gif')
     ? 'image'
     : 'audio';
 
-  if (detected.format === 'png' || detected.format === 'webp') {
-    const dimensions = detected.format === 'png' ? inspectPng(bytes) : inspectWebp(bytes);
+  if (detected.format === 'png' || detected.format === 'webp' || detected.format === 'gif') {
+    const dimensions = detected.format === 'png'
+      ? inspectPng(bytes)
+      : detected.format === 'webp'
+      ? inspectWebp(bytes)
+      : inspectGif(bytes);
     if (!dimensions) throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
     if (
       dimensions.width > MAX_IMAGE_DIMENSION

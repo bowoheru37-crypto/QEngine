@@ -406,3 +406,38 @@ This section supersedes older checkpoints above where branch/PR state differs.
 - [ ] Record W0–W7 traceability and owner release sign-off on one final production release SHA.
 
 **Disposition:** PR #58 is complete and merged as an independently accepted web slice. Issue #36 remains OPEN; the overall web ecosystem is not yet production-released. Do not close the issue or mark W0–W7 complete until the remaining evidence above exists.
+
+---
+
+## 27. Repository Audit & 3-Run Forward Development Roadmap (2026-12-14)
+
+### Audit Inventory (Existing Completed Foundations — Preserved, Not Duplicated)
+- **Root App & Bundle Discipline:** Preact-compat Vite SPA (`src/App.tsx`, ~74.5 KB entry bundle verified via `scripts/report-web-bundle.mjs`), Express backend (`server.ts`), Gemini routing (`server/geminiClient.ts`, `server/aiProvider.ts`), Firebase rules & client (`firestore.rules`, `src/firebase.ts`, `src/lib/gameRepository.ts`).
+- **Asset Pipelines:** Separate 15-format Generator attachment flow (`src/lib/gameAssets.ts`, `server/assetPipeline.ts`, `PromptStudioView.tsx`, `AssetStudioView.tsx`) AND project-scoped IndexedDB store + ZIP/graph bundles (`src/lib/assetStore.ts`, `src/lib/assetBundle.ts`, `src/lib/projectGraph.ts`, `src/components/ProjectAssetLibrary.tsx`) + canonical World Documents (`src/lib/worldDocuments.ts`).
+- **11-Layer Core & IDE:** `src/lib/engineArchitecture.ts` (51 systems, origin rebasing, job graph, memory allocator, deterministic clock), `src/lib/qengineBinary.ts` (`QASM1` -> `QEBN v1` + WASM), `WebIdeView.tsx`, `WorkflowEditorView.tsx`, `QualityCenterView.tsx`, `GodotExplorerView.tsx`.
+- **Audit Gaps Identified:**
+  1. `src/lib/mungilToolchain.ts` was limited to v0.1 raw arithmetic (`9 bytes` per f64 literal, 16-byte header, dead `->` branch in `tokenize`, no variables/control-flow/functions/intrinsics/fuel-halting/portability ABI).
+  2. Visual authoring & live HTML5 runtime binding for Scene/Map/Level documents remain schema-JSON only.
+  3. Parser-grade SVG sanitization (needs maintained XML/DOM sanitizer dependency) & real GLB/glTF dependency resolution remain open.
+  4. Full 320px/200%-zoom accessibility, low-resource thermal testing, and production hosting/observability gates remain open.
+
+### 3-Run Forward Plan
+
+- **Run 1 (Completed & Verified 2026-12-14): Mungil v0.2 Compact ISA (`MGB2`), WASM32 Control-Flow/Intrinsics & Cross-Platform Portability + IDE Integration**
+  - Preserve 100% `MGB1` v1 backward compatibility; fix dead tokenizer branch.
+  - Implement constant folding, algebraic strength reduction, dead-branch elimination, deduplicated constant pool, 1-to-2 byte small integer/local opcodes (`MGB2`, ~44–75% byte reduction), immutable-by-default `let` / `let mut`, pure helper `fn`, `if/else`, fuel-metered `while`/`for`, capability declarations (`cap`), and 12 deterministic math/engine intrinsics with bit-exact WASM32 MVP + VM parity.
+  - Expose Mungil v0.2 size savings, portability matrix (`wasm32-mvp`, `mgb2-vm`, `qengine-fixed-step`), and preset switcher in `WebIdeView.tsx` and self-tests in `QualityCenterView.tsx`.
+  - Verified Run 1 results: `17/17` tests pass in `mungilToolchain.test.ts` + `workspaceAdapter.test.ts`; `planning-adapter`, `world-documents`, and `asset-manifest` test suites pass; initial entry bundle stays at `74,519 B`; `WebIdeView` compiles `MUNGIL_V2_SHOWCASE` into `100 B` `MGB2` (`-44.1%` vs `MGB1`) + `249 B` `WASM32` (`VM=39`, `WASM=39`) and `QualityCenterView` parity self-tests pass in live Chromium with 0 console errors.
+
+- **Run 2 (Implemented & Verified 2026-12-14): SVG Sanitization, GIF Support, Real GLB/glTF 3D Decoder, Mungil v0.3 Trig/Calculus & Visual World/Workflow Binding**
+  - **SVG Security & GIF Support:** Added `dompurify` (+ server-only `linkedom` via Node `process.getBuiltinModule`) in `src/lib/svgSanitizer.ts` with fail-closed `isSupported` checks and `<!DOCTYPE ... [...]>` handling; expanded asset intake (`types/game.ts`, `gameAssets.ts`, `projectAssetImport.ts`, `projectAssetBundle.ts`, `projectGraphBundle.ts`, `ProjectAssetLibrary.tsx`, `server/assetPipeline.ts`) with validated `GIF87a`/`GIF89a` support (preserving unsupported errors for SVG/GLB in `projectAssetImport`).
+  - **Real GLB / glTF 2.0 Decoder & 3D Renderer:** Extended `parseGlbOrGltfInfo` in `src/lib/workspaceAdapter.ts` to decode binary `BIN` (`0x004e4942`) chunks and embedded `data:...;base64` buffers (`POSITION` VEC3 + `INDICES` U8/U16/U32) and report unresolved external dependencies; upgraded `AssetStudioView.tsx` sample GLB + canvas renderer (Lambert directional shading, backface culling, depth sort, zoom slider, wireframe toggle) and added GIF thumbnail/canvas preview.
+  - **Mungil v0.3.0 & Web IDE Binary I/O:** Added 11 pure IEEE-754 math/trig/geometry/calculus intrinsics (`sin`, `cos`, `tan`, `atan2`, `hypot`, `dot2`, `dist2`, `wrap_angle`, `smoothstep`, `deriv_step`, `integ_step`) with `MGB2` VM == `WASM32` bit-exact parity (`< 1e-12`), `MUNGIL_V3_PHYSICS_PRESET`, `disassembleMgbBytecode`, and binary `.mgb2`/`.wasm` download + `.mgb`/`.mgl` import in `WebIdeView.tsx`.
+  - **Visual Authoring & Live Runtime Binding:** Added Visual/JSON bidirectional Scene (top-down node canvas), Map (tile brush painter), and Level (spawn arena) authoring plus inline delete confirmation in `ProjectWorldDocumentsEditor.tsx`; added live Mungil v0.3 runtime simulation + DNA override commit in `WorkflowEditorView.tsx`; added v0.3 parity check & clear env-guarded Firebase preview status in `QualityCenterView.tsx`.
+  - **Unit & Bundle Verification:** `npm run test:planning-adapter` (`88/88` pass), `npm run test:world-documents` (`14/14` pass), `npm run test:asset-manifest` (`57/57` pass across 7 suites), `src/lib/svgSanitizer.test.ts` (`4/4` pass), `QENGINE_BUNDLE_ANALYSIS=1 npm run build && node scripts/report-web-bundle.mjs` (`entryGeneratedBytes: 74,642 B`).
+
+- **Run 3 (Planned Final): Cross-Device Accessibility, PWA Offline Matrix & Production Release Gates**
+  - Verify 320 CSS px reflow, 200% zoom, keyboard-only navigation, reduced motion/high contrast across all studio tabs and mobile portrait gameplay (`360x740` / `390x844`).
+  - Complete remaining media fixtures (MP4/WebM/FBX geometry decoding beyond headers), external `.gltf` `.bin`/texture archive resolution, physical-device thermal/quota stress tests, and W6 production hosting/Firebase/CORS/observability/rollback gates.
+
+

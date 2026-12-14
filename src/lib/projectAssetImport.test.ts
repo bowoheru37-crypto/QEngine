@@ -75,6 +75,27 @@ function wavPcmFixture(dataBytes = 8_820): Uint8Array {
   return bytes;
 }
 
+function gifFixture(width = 1, height = 1): Uint8Array {
+  const bytes = new Uint8Array([
+    // Header: GIF89a
+    0x47, 0x49, 0x46, 0x38, 0x39, 0x61,
+    // Logical screen descriptor: width, height (LE), flags=0x80 (GCT=2 entries), bg=0, aspect=0
+    width & 0xff, (width >> 8) & 0xff,
+    height & 0xff, (height >> 8) & 0xff,
+    0x80, 0x00, 0x00,
+    // Global color table (2 RGB entries = 6 bytes)
+    0x00, 0x00, 0x00, 0xff, 0xff, 0xff,
+    // Image descriptor (0x2c) + L/T/W/H + flags=0
+    0x2c, 0x00, 0x00, 0x00, 0x00,
+    width & 0xff, (width >> 8) & 0xff,
+    height & 0xff, (height >> 8) & 0xff,
+    0x00,
+    // LZW minimum code size + sub-block len 2 + data + block terminator + trailer (0x3b)
+    0x02, 0x02, 0x44, 0x01, 0x00, 0x3b,
+  ]);
+  return bytes;
+}
+
 describe('project library file intake', () => {
   it('accepts a structurally complete PNG and returns bounded dimensions', () => {
     const result = inspectProjectAssetFile('sprite.png', pngFixture(32, 16));
@@ -88,6 +109,17 @@ describe('project library file intake', () => {
     assert.deepEqual(result, {
       name: 'sprite.webp', format: 'webp', mimeType: 'image/webp', kind: 'image', width: 24, height: 12,
     });
+  });
+
+  it('accepts a structurally complete GIF89a image and rejects truncated GIF payloads', () => {
+    const result = inspectProjectAssetFile('anim.gif', gifFixture(16, 16));
+    assert.deepEqual(result, {
+      name: 'anim.gif', format: 'gif', mimeType: 'image/gif', kind: 'image', width: 16, height: 16,
+    });
+    assert.throws(
+      () => inspectProjectAssetFile('broken.gif', gifFixture(16, 16).subarray(0, 12)),
+      /ASSET_MEDIA_STRUCTURE_INVALID/
+    );
   });
 
   it('accepts structurally valid MP3, OGG/Opus and PCM WAV headers', () => {

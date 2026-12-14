@@ -815,21 +815,14 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - This verifies schema-based JSON authoring and graph archive restore for Scene/Map/Level. Visual scene manipulation, tile painting, level layout tools and game-runtime binding remain unimplemented.
 - Issue #36 remains OPEN for legacy migration, broader media/preview, full mobile asset-workspace and production operations.
 
+---
 
-## 2026-12-15 — physical Android regression batch (in progress)
+## 34. Run 2 milestone — SVG sanitization, GIF pipeline, real GLB/glTF 3D decoder, Mungil v0.3 & Visual World/Workflow binding (2026-12-14)
 
-- Audit: `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`.
-- Confirmed root causes: proof URLs ignored the `/QEngine/` base path; Godot Explorer depended on Express API routes absent from static Pages; mobile Firebase used popup-only sign-in and swallowed actionable errors; FPS UI defaulted to an unmeasured 60; starter game touch movement and opening difficulty were too aggressive for entry-level mobile.
-- Implemented candidate fixes on `integration/asset-workspace-mainline`: base-aware proof assets, build-generated static Godot index, raw source inspector, mobile Google redirect/auth handoff, truthful FPS display, and more forgiving/touch-aware starter game.
-- Added Playwright regression cases. This batch remains **IN PROGRESS** pending exact-head build/typecheck/lint/E2E, production Pages resource checks, and physical itel A70 retest. Firebase Authorized Domains/provider configuration remains an external owner-side gate.
+- **Parser-grade SVG sanitization & GIF media:** Added `dompurify` (+ server-only `linkedom` shim) in `src/lib/svgSanitizer.ts` with fail-closed `isSupported` enforcement and doctype stripping; added validated `GIF87a`/`GIF89a` support across generator/library/ZIP/server routes while preserving `ASSET_FORMAT_UNSUPPORTED` for raw SVG/GLB project binary uploads pending full external-resource sandboxing.
+- **Real GLB / glTF 2.0 geometry decoder:** `src/lib/workspaceAdapter.ts` decodes binary GLB `BIN` chunks and embedded base64 `.gltf` buffers (`VEC3` positions + `U8`/`U16`/`U32` indices), surfacing unresolved external URIs cleanly; `src/components/AssetStudioView.tsx` renders decoded triangles with Lambert shading, backface culling, zoom slider, wireframe mode, and interactive orbit drag (procedural wireframe shown only for metadata-only models).
+- **Mungil v0.3.0 & Web IDE Binary I/O:** `src/lib/mungilToolchain.ts` adds 11 trig/geometry/calculus intrinsics with bit-exact `MGB2` == `WASM32` parity (`< 1e-12`), `MUNGIL_V3_PHYSICS_PRESET`, and `disassembleMgbBytecode`; `src/components/WebIdeView.tsx` adds `.mgb2`/`.wasm` binary export, `.mgl`/`.mgb` import, host param runner, and disassembly view.
+- **Visual World Authoring & Workflow Runtime:** `src/components/ProjectWorldDocumentsEditor.tsx` adds interactive Visual Scene/Map/Level editors synced to canonical schema JSON + inline delete confirmation; `src/components/WorkflowEditorView.tsx` binds live Mungil v0.3 tick simulation and cross-modal cue activation to Universal Game DNA overrides; `src/components/QualityCenterView.tsx` adds the v0.3 parity check and clear env-guarded Firebase preview status.
+- **Tests executed:** `npm run test:planning-adapter` (`88/88`), `npm run test:world-documents` (`14/14`), `npm run test:asset-manifest` (`57/57`), `src/lib/svgSanitizer.test.ts` (`4/4`), plus `QENGINE_BUNDLE_ANALYSIS=1 npm run build && node scripts/report-web-bundle.mjs` (`entryGeneratedBytes: 74,642 B`).
+- **Remaining open boundaries:** Issue #36 stays OPEN for full FBX/MP4/WebM decoding, project-relative `.gltf` multi-file resolution, physical device tests, and W6–W7 production hosting/rules/rollback acceptance.
 
-
-## 2026-12-15 — screenshot-driven itel A70 recovery batch (repository/deployment complete)
-
-- PR #68 merged: `f8877e3c5fb2833f2bddd72b9e497e724eb4005f`.
-- Root fixes: Pages base-aware proof media, build-generated static Godot index and raw source inspector, mobile Firebase redirect/auth handoff and actionable errors, fairer touch-aware Orbital Core Defender, honest FPS telemetry.
-- Exact-head CI passed: Validate, Pages build artifact, Chromium mobile/desktop E2E, headless Godot export, Agent API container, Secret Scanning.
-- Production Pages deployment and expanded live smoke test passed, including `data/godot-ecosystem.json` and all six proof assets. Static index reports 6,871 source files and eight subsystems.
-- Lighthouse (3 runs): Performance 99; Accessibility/Best Practices/SEO 100; median LCP 1,670 ms, CLS 0, TBT 0 ms; unused JS reduction 78.7%.
-- **Repository and deployment scope complete. Physical acceptance remains open** pending retest on the user's itel A70, especially touch/gameplay, video playback, Godot Explorer source loading and Google sign-in. Firebase Console Authorized Domains/provider settings require owner-side verification.
-- Detailed evidence: `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`.

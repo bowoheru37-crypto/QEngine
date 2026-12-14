@@ -8,9 +8,12 @@ import type {
   MidiNoteTuple,
 } from '../types/game';
 
+import { sanitizeSvgBytes } from './svgSanitizer';
+
 export const ACCEPTED_ASSET_EXTENSIONS = [
   '.png',
   '.webp',
+  '.gif',
   '.svg',
   '.json',
   '.atlas',
@@ -34,6 +37,7 @@ export const MAX_ATTACHED_ASSETS = 8;
 const MIME_BY_FORMAT: Record<GameAssetFormat, string> = {
   png: 'image/png',
   webp: 'image/webp',
+  gif: 'image/gif',
   svg: 'image/svg+xml',
   'atlas-json': 'application/json',
   'atlas-txt': 'text/plain',
@@ -76,6 +80,8 @@ export function detectFormatAndRole(fileName: string): {
       return { format: 'png', role: isSheetHint ? 'spritesheet' : 'sprite', godotFolder: 'sprites' };
     case '.webp':
       return { format: 'webp', role: isSheetHint ? 'spritesheet' : 'sprite', godotFolder: 'sprites' };
+    case '.gif':
+      return { format: 'gif', role: isSheetHint ? 'spritesheet' : 'sprite', godotFolder: 'sprites' };
     case '.svg':
       return { format: 'svg', role: isSheetHint ? 'spritesheet' : 'sprite', godotFolder: 'sprites' };
     case '.json':
@@ -144,7 +150,7 @@ export function dataUrlToBytes(dataUrl: string): Uint8Array | null {
 
 export function parseImageDimensionsFromBytes(
   bytes: Uint8Array,
-  format: 'png' | 'webp' | 'svg'
+  format: 'png' | 'webp' | 'gif' | 'svg'
 ): { width: number; height: number } | null {
   if (format === 'png') {
     if (
@@ -158,6 +164,19 @@ export function parseImageDimensionsFromBytes(
       const width = view.getUint32(16, false);
       const height = view.getUint32(20, false);
       if (width > 0 && height > 0) return { width, height };
+    }
+    return null;
+  }
+
+  if (format === 'gif') {
+    if (bytes.byteLength >= 10) {
+      const sig = String.fromCharCode(...bytes.subarray(0, 6));
+      if (sig === 'GIF87a' || sig === 'GIF89a') {
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const width = view.getUint16(6, true);
+        const height = view.getUint16(8, true);
+        if (width > 0 && height > 0) return { width, height };
+      }
     }
     return null;
   }
@@ -389,6 +408,23 @@ export function parse3DModelSummary(bytes: Uint8Array, format: 'glb' | 'gltf' | 
     const materials = Array.isArray(jsonPayload?.materials) ? (jsonPayload.materials as Array<{ name?: string }>) : [];
     const nodes = Array.isArray(jsonPayload?.nodes) ? (jsonPayload.nodes as Array<{ name?: string }>) : [];
     const animations = Array.isArray(jsonPayload?.animations) ? jsonPayload.animations : [];
+    const buffers = Array.isArray(jsonPayload?.buffers) ? (jsonPayload.buffers as Array<{ uri?: unknown }>) : [];
+    const images = Array.isArray(jsonPayload?.images) ? (jsonPayload.images as Array<{ uri?: unknown }>) : [];
+
+    const externalUris: string[] = [];
+    for (const entry of [...buffers, ...images]) {
+      if (typeof entry?.uri === 'string' && !entry.uri.startsWith('data:')) {
+        externalUris.push(entry.uri);
+      }
+    }
+    if (externalUris.length > 0) {
+      const unsafe = externalUris.filter((u) => /^[a-z]+:/i.test(u) || u.startsWith('/') || u.includes('..'));
+      if (unsafe.length > 0) {
+        warnings.push(`URI eksternal tidak aman pada glTF (${unsafe.slice(0, 2).join(', ')}) ditolak.`);
+      } else {
+        warnings.push(`Model merujuk ${externalUris.length} file eksternal (${externalUris.slice(0, 3).join(', ')}) yang perlu dibundel.`);
+      }
+    }
 
     return {
       format: format === 'glb' ? 'GLB' : 'glTF',
@@ -640,10 +676,19 @@ export function isGameAssetBytesMatchingFormat(format: GameAssetFormat, bytes: U
     }
     case 'webp':
       return bytes.byteLength >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP';
+    case 'gif': {
+      if (bytes.byteLength < 10) return false;
+      const sig = ascii(0, 6);
+      if (sig !== 'GIF87a' && sig !== 'GIF89a') return false;
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      return view.getUint16(6, true) > 0 && view.getUint16(8, true) > 0;
+    }
     case 'svg': {
       try {
         const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).trimStart();
-        return /^(?:<\?xml[^>]*>\s*)?<svg(?:\s|>)/i.test(text) && /<\/svg>\s*$/i.test(text);
+        const withoutPreamble = text
+          .replace(/^(?:<\?xml[^>]*>\s*|<!--[\s\S]*?-->\s*|<!DOCTYPE\b[^[>]*(?:\[[\s\S]*?\])?\s*>\s*)*/i, '');
+        return /^<svg(?:\s|>)/i.test(withoutPreamble) && /<\/svg>\s*$/i.test(withoutPreamble);
       } catch {
         return false;
       }
@@ -733,8 +778,12 @@ export function parseBundledGameAssetBytes(
   }
 
   const { format, role, godotFolder } = detected;
+  let safeBytes = bytes;
+  if (format === 'svg') {
+    safeBytes = sanitizeSvgBytes(bytes);
+  }
   const mimeType = MIME_BY_FORMAT[format];
-  const base64 = bytesToBase64(bytes);
+  const base64 = bytesToBase64(safeBytes);
   const dataUrl = `data:${mimeType};base64,${base64}`;
   const id = buildAssetId(safeName, index);
   const godotPath = `assets/${godotFolder}/${safeName}`;
@@ -745,14 +794,14 @@ export function parseBundledGameAssetBytes(
     role,
     format,
     mimeType,
-    byteLength: bytes.byteLength,
+    byteLength: safeBytes.byteLength,
     dataUrl,
     godotPath,
-    summary: `${format.toUpperCase()} (${(bytes.byteLength / 1024).toFixed(1)} KB)`,
+    summary: `${format.toUpperCase()} (${(safeBytes.byteLength / 1024).toFixed(1)} KB)`,
   };
 
-  if (format === 'png' || format === 'webp' || format === 'svg') {
-    const dims = parseImageDimensionsFromBytes(bytes, format);
+  if (format === 'png' || format === 'webp' || format === 'gif' || format === 'svg') {
+    const dims = parseImageDimensionsFromBytes(safeBytes, format);
     if (dims) {
       asset.width = dims.width;
       asset.height = dims.height;

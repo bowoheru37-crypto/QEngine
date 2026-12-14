@@ -1,11 +1,27 @@
 import {
   MUNGIL_BYTECODE_VERSION,
+  MUNGIL_COMPACT_BYTECODE_VERSION,
   MUNGIL_LANGUAGE_VERSION,
+  MUNGIL_V2_SHOWCASE,
+  MUNGIL_V3_PHYSICS_PRESET,
+  analyzeMungilPortability,
   compileMungil,
+  compileMungilOptimized,
+  disassembleMgbBytecode,
   inspectMungilBytecode,
+  type MungilBytecodeInspection,
+  type MungilCompileOptions,
   type MungilCompileResult,
 } from './mungilToolchain';
 import type { GeneratedGame } from '../types/game';
+
+export {
+  MUNGIL_V2_SHOWCASE,
+  MUNGIL_V3_PHYSICS_PRESET,
+  analyzeMungilPortability,
+  compileMungilOptimized,
+  disassembleMgbBytecode,
+};
 
 export type WorkspaceFileLanguage = 'html' | 'ini' | 'gdscript' | 'shader' | 'mungil' | 'qasm' | 'json';
 
@@ -43,6 +59,15 @@ export interface ConsoleLogEntry {
   message: string;
 }
 
+export interface DecodedGlbMesh {
+  vertices: Float32Array;
+  indices: Uint32Array;
+  vertexCount: number;
+  triangleCount: number;
+  boundsRadius: number;
+  truncated: boolean;
+}
+
 export interface ParsedGlbInfo {
   fileName: string;
   format: 'GLB' | 'glTF' | 'Procedural';
@@ -58,6 +83,9 @@ export interface ParsedGlbInfo {
   nodeNames: string[];
   generator?: string;
   warnings: string[];
+  externalDependencies: string[];
+  hasRealGeometry: boolean;
+  decodedMesh?: DecodedGlbMesh;
   previewPolygons: Array<{ points: Array<[number, number, number]>; color: string }>;
 }
 
@@ -618,14 +646,22 @@ export function runStaticDiagnostics(game: GeneratedGame): DiagnosticCheckItem[]
   return checks;
 }
 
-export async function compileAndRunMungilWasm(source: string): Promise<{
+export async function compileAndRunMungilWasm(
+  source: string,
+  options?: MungilCompileOptions
+): Promise<{
   compiled: MungilCompileResult;
+  inspection: MungilBytecodeInspection;
   vmResult: number;
   wasmResult: number | null;
   wasmSupported: boolean;
 }> {
-  const compiled = compileMungil(source);
-  const vmResult = inspectMungilBytecode(compiled.bytecode).result;
+  const compiled = compileMungil(source, options);
+  const inspection = inspectMungilBytecode(compiled.bytecode, {
+    params: options?.params,
+    fuelLimit: options?.fuelLimit,
+  });
+  const vmResult = inspection.result;
   let wasmResult: number | null = null;
   let wasmSupported = false;
 
@@ -634,17 +670,17 @@ export async function compileAndRunMungilWasm(source: string): Promise<{
     const wasmCopy = new Uint8Array(compiled.wasm.length);
     wasmCopy.set(compiled.wasm);
     const instantiated = await WebAssembly.instantiate(wasmCopy.buffer, {});
-    const runFn = (instantiated.instance.exports as { run?: () => number }).run;
+    const runFn = (instantiated.instance.exports as { run?: (...args: number[]) => number }).run;
     if (typeof runFn === 'function') {
-      wasmResult = runFn();
+      wasmResult = runFn(...(options?.params ?? []));
     }
   }
 
-  return { compiled, vmResult, wasmResult, wasmSupported };
+  return { compiled, inspection, vmResult, wasmResult, wasmSupported };
 }
 
 export function formatMungilVersionBanner(): string {
-  return `Mungil v${MUNGIL_LANGUAGE_VERSION} · MGB1 v${MUNGIL_BYTECODE_VERSION}`;
+  return `Mungil v${MUNGIL_LANGUAGE_VERSION} · MGB${MUNGIL_COMPACT_BYTECODE_VERSION} Compact + MGB${MUNGIL_BYTECODE_VERSION} / WASM32`;
 }
 
 export function generateAssetSvgThumbnail(label: string, accentHex = '#a4f36c', kind = 'mesh'): string {
@@ -669,9 +705,286 @@ export function generateAssetSvgThumbnail(label: string, accentHex = '#a4f36c', 
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
+const MAX_PREVIEW_TRIS = 2400;
+
+function decodeDataUriBase64(uri: string): Uint8Array | null {
+  const match = uri.match(/^data:[^;,]+(?:;[^;,]+)*;base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!match) return null;
+  const cleaned = match[1].replace(/\s+/g, '');
+  if (typeof atob === 'function') {
+    const bin = atob(cleaned);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  const buf = (globalThis as { Buffer?: { from: (s: string, enc: string) => Uint8Array } }).Buffer;
+  if (buf) {
+    return Uint8Array.from(buf.from(cleaned, 'base64'));
+  }
+  return null;
+}
+
+interface GltfBufferDef {
+  uri?: string;
+  byteLength?: number;
+}
+
+interface GltfBufferViewDef {
+  buffer?: number;
+  byteOffset?: number;
+  byteLength?: number;
+  byteStride?: number;
+}
+
+interface GltfAccessorDef {
+  bufferView?: number;
+  byteOffset?: number;
+  componentType?: number;
+  count?: number;
+  type?: string;
+  normalized?: boolean;
+}
+
+interface GltfPrimitiveDef {
+  attributes?: Record<string, number>;
+  indices?: number;
+  mode?: number;
+}
+
+interface GltfMeshDef {
+  name?: string;
+  primitives?: GltfPrimitiveDef[];
+}
+
+function componentByteSize(componentType: number): number {
+  switch (componentType) {
+    case 5120:
+    case 5121:
+      return 1;
+    case 5122:
+    case 5123:
+      return 2;
+    case 5125:
+    case 5126:
+      return 4;
+    default:
+      return 0;
+  }
+}
+
+function readScalarComponent(view: DataView, offset: number, componentType: number, normalized = false): number {
+  switch (componentType) {
+    case 5126:
+      return view.getFloat32(offset, true);
+    case 5120: {
+      const v = view.getInt8(offset);
+      return normalized ? Math.max(-1, v / 127) : v;
+    }
+    case 5121: {
+      const v = view.getUint8(offset);
+      return normalized ? v / 255 : v;
+    }
+    case 5122: {
+      const v = view.getInt16(offset, true);
+      return normalized ? Math.max(-1, v / 32767) : v;
+    }
+    case 5123: {
+      const v = view.getUint16(offset, true);
+      return normalized ? v / 65535 : v;
+    }
+    case 5125:
+      return view.getUint32(offset, true);
+    default:
+      return 0;
+  }
+}
+
+function decodeGltfGeometry(
+  jsonPayload: Record<string, unknown> | null,
+  binChunk: Uint8Array | null,
+  warnings: string[],
+  externalDependencies: string[]
+): DecodedGlbMesh | undefined {
+  if (!jsonPayload) return undefined;
+
+  const bufferDefs = Array.isArray(jsonPayload.buffers) ? (jsonPayload.buffers as GltfBufferDef[]) : [];
+  const bufferViews = Array.isArray(jsonPayload.bufferViews) ? (jsonPayload.bufferViews as GltfBufferViewDef[]) : [];
+  const accessors = Array.isArray(jsonPayload.accessors) ? (jsonPayload.accessors as GltfAccessorDef[]) : [];
+  const meshes = Array.isArray(jsonPayload.meshes) ? (jsonPayload.meshes as GltfMeshDef[]) : [];
+  const images = Array.isArray(jsonPayload.images) ? (jsonPayload.images as Array<{ uri?: string }>) : [];
+
+  for (const img of images) {
+    if (typeof img?.uri === 'string' && !img.uri.startsWith('data:')) {
+      externalDependencies.push(img.uri);
+    }
+  }
+
+  const resolvedBuffers: Array<Uint8Array | null> = bufferDefs.map((buf, idx) => {
+    if (!buf?.uri) {
+      return idx === 0 ? binChunk : null;
+    }
+    if (buf.uri.startsWith('data:')) {
+      const decoded = decodeDataUriBase64(buf.uri);
+      if (!decoded) warnings.push(`Buffer glTF data URI #${idx} gagal didekode.`);
+      return decoded;
+    }
+    externalDependencies.push(buf.uri);
+    return null;
+  });
+
+  if (externalDependencies.length > 0) {
+    warnings.push(
+      `Dependensi eksternal belum dibundel (${externalDependencies.slice(0, 3).join(', ')}${
+        externalDependencies.length > 3 ? ` +${externalDependencies.length - 3}` : ''
+      }).`
+    );
+  }
+
+  if (meshes.length === 0 || accessors.length === 0 || bufferViews.length === 0) {
+    return undefined;
+  }
+
+  const rawVerts: number[] = [];
+  const rawIndices: number[] = [];
+  let truncated = false;
+
+  for (const mesh of meshes.slice(0, 4)) {
+    const primitives = Array.isArray(mesh.primitives) ? mesh.primitives : [];
+    for (const prim of primitives) {
+      if (prim.mode !== undefined && prim.mode !== 4) continue;
+      const posAccessorIdx = prim.attributes?.POSITION;
+      if (typeof posAccessorIdx !== 'number') continue;
+      const posAcc = accessors[posAccessorIdx];
+      if (!posAcc || posAcc.type !== 'VEC3' || typeof posAcc.bufferView !== 'number') continue;
+
+      const posViewDef = bufferViews[posAcc.bufferView];
+      if (!posViewDef || typeof posViewDef.buffer !== 'number') continue;
+      const posBuf = resolvedBuffers[posViewDef.buffer];
+      if (!posBuf) continue;
+
+      const compType = posAcc.componentType ?? 5126;
+      const compBytes = componentByteSize(compType);
+      const count = Math.max(0, Math.min(posAcc.count ?? 0, MAX_PREVIEW_TRIS * 3));
+      if (compBytes === 0 || count < 3) continue;
+
+      const posStride = Math.max(posViewDef.byteStride ?? compBytes * 3, compBytes * 3);
+      const posBase = (posViewDef.byteOffset ?? 0) + (posAcc.byteOffset ?? 0);
+      const dataView = new DataView(posBuf.buffer, posBuf.byteOffset, posBuf.byteLength);
+
+      const vertBase = rawVerts.length / 3;
+      let readableVerts = 0;
+      for (let v = 0; v < count; v += 1) {
+        const off = posBase + v * posStride;
+        if (off + compBytes * 3 > posBuf.byteLength) break;
+        const x = readScalarComponent(dataView, off, compType, Boolean(posAcc.normalized));
+        const y = readScalarComponent(dataView, off + compBytes, compType, Boolean(posAcc.normalized));
+        const z = readScalarComponent(dataView, off + compBytes * 2, compType, Boolean(posAcc.normalized));
+        rawVerts.push(
+          Number.isFinite(x) ? x : 0,
+          Number.isFinite(y) ? y : 0,
+          Number.isFinite(z) ? z : 0
+        );
+        readableVerts += 1;
+      }
+
+      if (readableVerts < 3) continue;
+
+      const triRemaining = MAX_PREVIEW_TRIS - Math.floor(rawIndices.length / 3);
+      if (triRemaining <= 0) {
+        truncated = true;
+        break;
+      }
+
+      if (typeof prim.indices === 'number' && accessors[prim.indices]) {
+        const idxAcc = accessors[prim.indices];
+        const idxViewDef = typeof idxAcc.bufferView === 'number' ? bufferViews[idxAcc.bufferView] : undefined;
+        const idxBuf = idxViewDef && typeof idxViewDef.buffer === 'number' ? resolvedBuffers[idxViewDef.buffer] : null;
+        if (idxAcc && idxViewDef && idxBuf) {
+          const idxComp = idxAcc.componentType ?? 5123;
+          const idxCompSize = componentByteSize(idxComp);
+          const idxCount = Math.min(idxAcc.count ?? 0, triRemaining * 3);
+          if ((idxAcc.count ?? 0) > triRemaining * 3) truncated = true;
+          if (idxCompSize > 0 && idxCount >= 3) {
+            const idxStride = Math.max(idxViewDef.byteStride ?? idxCompSize, idxCompSize);
+            const idxBase = (idxViewDef.byteOffset ?? 0) + (idxAcc.byteOffset ?? 0);
+            const idxView = new DataView(idxBuf.buffer, idxBuf.byteOffset, idxBuf.byteLength);
+            const usableCount = idxCount - (idxCount % 3);
+            for (let k = 0; k < usableCount; k += 3) {
+              const o0 = idxBase + k * idxStride;
+              const o1 = idxBase + (k + 1) * idxStride;
+              const o2 = idxBase + (k + 2) * idxStride;
+              if (o2 + idxCompSize > idxBuf.byteLength) break;
+              const a = readScalarComponent(idxView, o0, idxComp);
+              const b = readScalarComponent(idxView, o1, idxComp);
+              const c = readScalarComponent(idxView, o2, idxComp);
+              if (a < readableVerts && b < readableVerts && c < readableVerts) {
+                rawIndices.push(vertBase + a, vertBase + b, vertBase + c);
+              }
+            }
+          }
+        }
+      } else {
+        const seqLimit = Math.min(readableVerts - (readableVerts % 3), triRemaining * 3);
+        if (readableVerts > triRemaining * 3) truncated = true;
+        for (let k = 0; k < seqLimit; k += 3) {
+          rawIndices.push(vertBase + k, vertBase + k + 1, vertBase + k + 2);
+        }
+      }
+    }
+    if (truncated) break;
+  }
+
+  const vertexCount = rawVerts.length / 3;
+  const triangleCount = Math.floor(rawIndices.length / 3);
+  if (vertexCount < 3 || triangleCount < 1) {
+    return undefined;
+  }
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+
+  for (let i = 0; i < rawVerts.length; i += 3) {
+    const x = rawVerts[i];
+    const y = rawVerts[i + 1];
+    const z = rawVerts[i + 2];
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (z < minZ) minZ = z;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+    if (z > maxZ) maxZ = z;
+  }
+
+  const cx = (minX + maxX) * 0.5;
+  const cy = (minY + maxY) * 0.5;
+  const cz = (minZ + maxZ) * 0.5;
+  const halfExtent = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1e-4) * 0.5;
+  const normVerts = new Float32Array(rawVerts.length);
+  for (let i = 0; i < rawVerts.length; i += 3) {
+    normVerts[i] = (rawVerts[i] - cx) / halfExtent;
+    normVerts[i + 1] = (rawVerts[i + 1] - cy) / halfExtent;
+    normVerts[i + 2] = (rawVerts[i + 2] - cz) / halfExtent;
+  }
+
+  return {
+    vertices: normVerts,
+    indices: Uint32Array.from(rawIndices.slice(0, triangleCount * 3)),
+    vertexCount,
+    triangleCount,
+    boundsRadius: Number(halfExtent.toFixed(3)),
+    truncated,
+  };
+}
+
 export function parseGlbOrGltfInfo(data: ArrayBuffer | string, fileName: string): ParsedGlbInfo {
   const warnings: string[] = [];
+  const externalDependencies: string[] = [];
   let jsonPayload: Record<string, unknown> | null = null;
+  let binChunk: Uint8Array | null = null;
   let version: number | undefined;
   let byteLength = 0;
   let format: ParsedGlbInfo['format'] = 'glTF';
@@ -690,17 +1003,33 @@ export function parseGlbOrGltfInfo(data: ArrayBuffer | string, fileName: string)
       format = 'GLB';
       const view = new DataView(data);
       version = view.getUint32(4, true);
-      const chunkLength = view.getUint32(12, true);
-      const chunkType = view.getUint32(16, true);
-      if (chunkType === 0x4e4f534a && 20 + chunkLength <= bytes.byteLength) {
-        const jsonStr = new TextDecoder().decode(bytes.subarray(20, 20 + chunkLength));
-        try {
-          jsonPayload = JSON.parse(jsonStr) as Record<string, unknown>;
-        } catch {
-          warnings.push('Chunk JSON GLB tidak dapat di-parse.');
+      let offset = 12;
+      let sawJson = false;
+      while (offset + 8 <= bytes.byteLength) {
+        const chunkLength = view.getUint32(offset, true);
+        const chunkType = view.getUint32(offset + 4, true);
+        const dataStart = offset + 8;
+        const dataEnd = dataStart + chunkLength;
+        if (dataEnd > bytes.byteLength) {
+          warnings.push('Chunk GLB terpotong melewati panjang berkas.');
+          break;
         }
-      } else {
-        warnings.push('Header chunk JSON GLB tidak standar.');
+        if (chunkType === 0x4e4f534a && !sawJson) {
+          sawJson = true;
+          const jsonStr = new TextDecoder().decode(bytes.subarray(dataStart, dataEnd));
+          try {
+            jsonPayload = JSON.parse(jsonStr) as Record<string, unknown>;
+          } catch {
+            warnings.push('Chunk JSON GLB tidak dapat di-parse.');
+          }
+        } else if (chunkType === 0x004e4942 && !binChunk) {
+          binChunk = bytes.subarray(dataStart, dataEnd);
+        }
+        const paddedLen = (chunkLength + 3) & ~3;
+        offset = dataStart + paddedLen;
+      }
+      if (!sawJson) {
+        warnings.push('Chunk JSON GLB tidak ditemukan.');
       }
     } else {
       warnings.push('Magic bytes "glTF" tidak ditemukan pada berkas biner.');
@@ -714,9 +1043,30 @@ export function parseGlbOrGltfInfo(data: ArrayBuffer | string, fileName: string)
   const scenes = Array.isArray(jsonPayload?.scenes) ? jsonPayload.scenes : [];
   const assetMeta = jsonPayload?.asset as { version?: string; generator?: string } | undefined;
 
+  const decodedMesh = decodeGltfGeometry(jsonPayload, binChunk, warnings, externalDependencies);
+
   if (byteLength > 2 * 1024 * 1024) {
     warnings.push('Ukuran aset > 2 MB: disarankan kompresi mesh/tekstur untuk perangkat Android entry-level.');
   }
+
+  const previewPolygons: ParsedGlbInfo['previewPolygons'] = decodedMesh
+    ? Array.from({ length: Math.min(16, decodedMesh.triangleCount) }, (_, t) => {
+        const i0 = decodedMesh.indices[t * 3] * 3;
+        const i1 = decodedMesh.indices[t * 3 + 1] * 3;
+        const i2 = decodedMesh.indices[t * 3 + 2] * 3;
+        return {
+          points: [
+            [decodedMesh.vertices[i0], decodedMesh.vertices[i0 + 1], decodedMesh.vertices[i0 + 2]],
+            [decodedMesh.vertices[i1], decodedMesh.vertices[i1 + 1], decodedMesh.vertices[i1 + 2]],
+            [decodedMesh.vertices[i2], decodedMesh.vertices[i2 + 1], decodedMesh.vertices[i2 + 2]],
+          ],
+          color: t % 2 === 0 ? '#a4f36c' : '#38bdf8',
+        };
+      })
+    : [
+        { points: [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], color: '#a4f36c' },
+        { points: [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1]], color: '#38bdf8' },
+      ];
 
   return {
     fileName,
@@ -733,9 +1083,9 @@ export function parseGlbOrGltfInfo(data: ArrayBuffer | string, fileName: string)
     nodeNames: nodes.map((n, idx) => n.name || `Node_${idx}`).slice(0, 12),
     generator: assetMeta?.generator,
     warnings,
-    previewPolygons: [
-      { points: [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], color: '#a4f36c' },
-      { points: [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1]], color: '#38bdf8' },
-    ],
+    externalDependencies,
+    hasRealGeometry: Boolean(decodedMesh && decodedMesh.triangleCount > 0),
+    decodedMesh,
+    previewPolygons,
   };
 }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -6,13 +6,19 @@ import {
   GitBranch,
   Link2,
   Loader2,
+  Pause,
   Play,
   Plus,
+  RotateCcw,
+  Save,
+  StepForward,
   Trash2,
   Zap,
 } from 'lucide-react';
 import {
+  MUNGIL_V3_PHYSICS_PRESET,
   buildUniversalGameDNAFromGame,
+  compileAndRunMungilWasm,
   slugifyId,
   type UniversalDnaCrossModalEventLike,
   type UniversalDnaNodeLike,
@@ -64,6 +70,92 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
   const mechanics = effectiveDna.gameplay.mechanics;
   const edges = effectiveDna.gameplay.mechanicEdges || [];
   const crossModalEvents = effectiveDna.audioVisual.events || [];
+
+  const [simTick, setSimTick] = useState(0);
+  const [simAutoPlay, setSimAutoPlay] = useState(false);
+  const [simTickRateHz, setSimTickRateHz] = useState<number>(
+    effectiveDna.world.simulation?.tickRateHz || 60
+  );
+  const [simState, setSimState] = useState<{
+    tick: number;
+    vmResult: number;
+    wasmResult: number | null;
+    fuelUsed: number;
+    activeNodeId: string;
+    activeEdgeLabel: string;
+    firedCueId: string;
+    firedCueText: string;
+  } | null>(null);
+
+  const stepSimulation = useCallback(
+    async (targetTick: number) => {
+      try {
+        const dt = Number((1 / Math.max(15, Math.min(120, simTickRateHz))).toFixed(4));
+        const angle = Number((targetTick * 0.35).toFixed(3));
+        const res = await compileAndRunMungilWasm(MUNGIL_V3_PHYSICS_PRESET, {
+          compact: true,
+          optimize: true,
+          format: 'mgb2',
+          params: [angle, dt],
+        });
+        const nodeIdx = mechanics.length > 0 ? targetTick % mechanics.length : 0;
+        const activeNode = mechanics[nodeIdx];
+        const edge = activeNode
+          ? edges.find((e) => e.from === activeNode.id) || edges[targetTick % Math.max(1, edges.length)]
+          : undefined;
+        const cueEv =
+          crossModalEvents.length > 0 ? crossModalEvents[targetTick % crossModalEvents.length] : undefined;
+
+        setSimTick(targetTick);
+        if (activeNode) setSelectedNodeId(activeNode.id);
+        setSimState({
+          tick: targetTick,
+          vmResult: res.vmResult,
+          wasmResult: res.wasmResult,
+          fuelUsed: res.inspection.fuelUsed,
+          activeNodeId: activeNode?.id || 'main',
+          activeEdgeLabel: edge ? `${edge.from} -[${edge.event || 'flow'}]-> ${edge.to}` : 'single-node-loop',
+          firedCueId: cueEv?.id || '',
+          firedCueText: cueEv
+            ? `${cueEv.trigger} -> ${cueEv.cues.map((c) => `${c.channel}:${c.action}`).join(' + ')}`
+            : 'Standby (belum ada cross-modal cue)',
+        });
+      } catch (err) {
+        setSimAutoPlay(false);
+        onNotify('err', err instanceof Error ? err.message : 'Simulasi Mungil workflow gagal.');
+      }
+    },
+    [crossModalEvents, edges, mechanics, onNotify, simTickRateHz]
+  );
+
+  useEffect(() => {
+    if (!simAutoPlay) return;
+    const id = window.setInterval(() => {
+      setSimTick((prev) => {
+        const next = prev + 1;
+        void stepSimulation(next);
+        return next;
+      });
+    }, 650);
+    return () => window.clearInterval(id);
+  }, [simAutoPlay, stepSimulation]);
+
+  const handleSaveRuntimeBinding = () => {
+    updateDna((cur) => ({
+      ...cur,
+      world: {
+        ...cur.world,
+        simulation: {
+          mode: 'event-driven',
+          timeModel: 'tick-based',
+          tickRateHz: simTickRateHz,
+          determinism: 'strict',
+          ...(cur.world.simulation?.systems ? { systems: cur.world.simulation.systems } : {}),
+        },
+      },
+    }));
+    onNotify('ok', `Binding runtime (${simTickRateHz} Hz deterministic + ${mechanics.length} node) disimpan ke Game DNA.`);
+  };
 
   const updateDna = (updater: (cur: UniversalGameDnaDocument) => UniversalGameDnaDocument) => {
     const next = updater(effectiveDna);
@@ -274,6 +366,95 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
         </div>
       </div>
 
+      {/* Live Workflow + Mungil v0.3 Runtime Simulator */}
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 space-y-3" aria-label="Simulasi Runtime Workflow dan Mungil">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-bold inline-flex items-center gap-1.5">
+              <Zap className="w-4 h-4 text-sky-400" />
+              <span>Simulasi Runtime Workflow + Mungil v0.3 (MGB2 / WASM32)</span>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Jalankan tick kinematika Mungil terhadap node mekanik &amp; event lintas-modal DNA secara deterministik.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-[11px] font-semibold inline-flex items-center gap-1.5">
+              <span>Tick Hz:</span>
+              <input
+                type="number"
+                min={15}
+                max={120}
+                value={simTickRateHz}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n)) setSimTickRateHz(Math.max(15, Math.min(120, Math.round(n))));
+                }}
+                className="w-16 min-h-[34px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-2 font-mono text-xs"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => void stepSimulation(simTick + 1)}
+              className="min-h-[36px] px-3 rounded-lg bg-[#a4f36c] text-[#09121e] text-xs font-bold inline-flex items-center gap-1"
+            >
+              <StepForward className="w-3.5 h-3.5" />
+              <span>Step Simulasi (+1 Tick)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSimAutoPlay((v) => !v)}
+              className="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1"
+            >
+              {simAutoPlay ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              <span>{simAutoPlay ? 'Jeda' : 'Auto Play'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSimAutoPlay(false);
+                setSimTick(0);
+                setSimState(null);
+              }}
+              className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveRuntimeBinding}
+              className="min-h-[36px] px-3 rounded-lg border border-emerald-400/50 text-emerald-700 dark:text-[#a4f36c] text-xs font-bold inline-flex items-center gap-1"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>Simpan Override ke DNA</span>
+            </button>
+          </div>
+        </div>
+
+        {simState && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 p-3 text-xs">
+            <div>
+              <div className="text-[10px] text-slate-500">Tick #{simState.tick} · Mungil Parity</div>
+              <div className="font-mono font-bold text-emerald-600 dark:text-[#a4f36c]">
+                VM={simState.vmResult.toFixed(4)} {simState.wasmResult !== null ? `· WASM=${simState.wasmResult.toFixed(4)}` : ''}
+              </div>
+              <div className="text-[10px] text-slate-400">Fuel terpakai: {simState.fuelUsed}</div>
+            </div>
+            <div>
+              <div className="text-[10px] text-slate-500">Node &amp; Edge Aktif</div>
+              <div className="font-mono font-semibold text-sky-500 truncate">{simState.activeNodeId}</div>
+              <div className="text-[10px] text-slate-400 truncate">{simState.activeEdgeLabel}</div>
+            </div>
+            <div>
+              <div className="text-[10px] text-slate-500">Cross-Modal Cue Terpicu</div>
+              <div className="font-mono text-[11px] text-amber-500 break-words">{simState.firedCueText}</div>
+            </div>
+          </div>
+        )}
+      </section>
+
       {validationResult && (
         <div
           className={`rounded-2xl border p-3.5 text-xs ${
@@ -355,6 +536,7 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
                 const pos = nodePositions.get(node.id);
                 if (!pos) return null;
                 const active = selectedNodeId === node.id;
+                const simActive = simState?.activeNodeId === node.id;
                 return (
                   <g
                     key={node.id}
@@ -368,14 +550,14 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
                       height={40}
                       rx={8}
                       fill="#0e1625"
-                      stroke={active ? '#a4f36c' : '#334155'}
-                      strokeWidth={active ? 2.2 : 1.2}
+                      stroke={simActive ? '#38bdf8' : active ? '#a4f36c' : '#334155'}
+                      strokeWidth={simActive || active ? 2.4 : 1.2}
                     />
                     <text x={pos.x} y={pos.y - 2} fill="#edf3ff" fontSize="10" fontWeight="bold" textAnchor="middle">
                       {node.id.slice(0, 18)}
                     </text>
-                    <text x={pos.x} y={pos.y + 11} fill="#a4f36c" fontSize="8.5" textAnchor="middle">
-                      {node.type.slice(0, 18)}
+                    <text x={pos.x} y={pos.y + 11} fill={simActive ? '#38bdf8' : '#a4f36c'} fontSize="8.5" textAnchor="middle">
+                      {simActive ? 'ACTIVE · ' + node.type.slice(0, 11) : node.type.slice(0, 18)}
                     </text>
                   </g>
                 );
@@ -467,14 +649,27 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
             </div>
 
             <div className="space-y-2 max-h-48 overflow-y-auto">
-              {crossModalEvents.map((ev) => (
-                <div key={ev.id} className="rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 text-xs space-y-1">
-                  <div className="font-mono font-bold text-sky-400">{ev.trigger}</div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {ev.cues.map((c) => `${c.channel}:${c.action}`).join(' · ')}
+              {crossModalEvents.map((ev) => {
+                const isFired = simState?.firedCueId === ev.id;
+                return (
+                  <div
+                    key={ev.id}
+                    className={`rounded-xl border p-2.5 text-xs space-y-1 transition-colors ${
+                      isFired
+                        ? 'border-amber-400 bg-amber-500/10'
+                        : 'border-slate-200 dark:border-slate-800'
+                    }`}
+                  >
+                    <div className="font-mono font-bold text-sky-400 flex items-center justify-between gap-2">
+                      <span>{ev.trigger}</span>
+                      {isFired && <span className="text-[10px] text-amber-400">TERPICU</span>}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {ev.cues.map((c) => `${c.channel}:${c.action}`).join(' · ')}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <form onSubmit={handleAddCrossModalEvent} className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">

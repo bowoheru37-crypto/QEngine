@@ -44,6 +44,7 @@ export type GameAssetRole =
 export type GameAssetFormat =
   | 'png'
   | 'webp'
+  | 'gif'
   | 'svg'
   | 'atlas-json'
   | 'atlas-txt'

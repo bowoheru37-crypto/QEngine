@@ -41,8 +41,8 @@ function migrateProjectGameReferences(
   return migrateLegacyGameAssetReferences(manifest, gameId, legacyEntries, updatedAt);
 }
 
-const ACCEPTED_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'mp3', 'ogg', 'wav']);
-const ACCEPT_ATTR = '.png,.webp,.mp3,.ogg,.wav';
+const ACCEPTED_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'mp3', 'ogg', 'wav']);
+const ACCEPT_ATTR = '.png,.webp,.gif,.mp3,.ogg,.wav';
 
 function createAssetId(): string {
   const random = new Uint8Array(16);
@@ -720,7 +720,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           </button>
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">Format aktif: PNG, WebP, MP3, OGG, WAV (maksimal 10 MB per file). ZIP aset tetap untuk transfer asset-only. ZIP graph memuat qengine.project-graph/v1, manifest bertipe, dokumen scene/map/level, dan seluruh Blob aset; path, ukuran, CRC, SHA-256, serta penutupan referensi diverifikasi sebelum penyimpanan. Graph metadata dan Blob memakai dua database IndexedDB dengan rollback kompensasi, bukan satu transaksi lintas database. Batas arsip 20 MB, hasil ekstraksi 18 MB, 200 aset. ZIP terenkripsi/ZIP64, dependensi eksternal, SVG, video, dan model 3D belum didukung.</p>
+      <p className="mt-2 text-[11px] text-slate-500">Format aktif: PNG, WebP, GIF, MP3, OGG, WAV (maksimal 10 MB per file). ZIP aset tetap untuk transfer asset-only. ZIP graph memuat qengine.project-graph/v1, manifest bertipe, dokumen scene/map/level, dan seluruh Blob aset; path, ukuran, CRC, SHA-256, serta penutupan referensi diverifikasi sebelum penyimpanan. Graph metadata dan Blob memakai dua database IndexedDB dengan rollback kompensasi, bukan satu transaksi lintas database. Batas arsip 20 MB, hasil ekstraksi 18 MB, 200 aset. ZIP terenkripsi/ZIP64, dependensi eksternal, SVG, video, dan model 3D belum didukung.</p>
 
       {legacyEntries.length > 0 && (
         <section data-testid="legacy-asset-repair" aria-labelledby="legacy-asset-repair-title"

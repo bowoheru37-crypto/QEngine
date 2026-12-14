@@ -32,6 +32,7 @@ import {
 import {
   ACCEPTED_ASSET_ACCEPT_ATTR,
   buildSampleMidiBuffer,
+  dataUrlToBytes,
   parseBundledGameAssetBytes,
   playMidiEventsWithWebAudio,
 } from '../lib/gameAssets';
@@ -50,19 +51,70 @@ interface AssetStudioViewProps {
 }
 
 function buildMinimalSampleGlbBuffer(): ArrayBuffer {
+  // 8-vertex 3D Orbital Interceptor geometry packed into real GLB BIN chunk
+  const positions = new Float32Array([
+    0, 0.25, 1.35,    // 0: nose tip
+    0, 0.55, -0.25,   // 1: canopy top
+    -1.25, -0.1, -0.75, // 2: left wingtip
+    1.25, -0.1, -0.75,  // 3: right wingtip
+    0, -0.35, -0.65,  // 4: ventral keel
+    -0.38, 0.12, -0.95, // 5: left thruster
+    0.38, 0.12, -0.95,  // 6: right thruster
+    0, 0.85, -0.9,    // 7: dorsal stabilizer fin
+  ]);
+  const indices = new Uint16Array([
+    0, 2, 1,  0, 1, 3,
+    0, 4, 2,  0, 3, 4,
+    1, 2, 5,  1, 6, 3,
+    1, 5, 7,  1, 7, 6,
+    2, 4, 5,  3, 6, 4,
+    5, 4, 6,  5, 6, 7,
+  ]);
+  const posBytes = positions.byteLength;
+  const idxBytes = indices.byteLength;
+  const rawBinLen = posBytes + idxBytes;
+  const binPad = (4 - (rawBinLen % 4)) % 4;
+  const binChunkLen = rawBinLen + binPad;
+
   const json = JSON.stringify({
-    asset: { version: '2.0', generator: 'QEngine Procedural Sample GLB' },
+    asset: { version: '2.0', generator: 'QEngine GLB Mesh Sample' },
     scenes: [{ name: 'MainScene', nodes: [0] }],
-    nodes: [{ name: 'OrbitalCoreMesh', mesh: 0 }],
-    meshes: [{ name: 'OctaShipMesh' }],
+    nodes: [{ name: 'OrbitalInterceptorNode', mesh: 0 }],
+    meshes: [
+      {
+        name: 'OrbitalInterceptorMesh',
+        primitives: [{ attributes: { POSITION: 0 }, indices: 1, mode: 4, material: 0 }],
+      },
+    ],
     materials: [{ name: 'NeonRimPBR' }],
     textures: [],
+    buffers: [{ byteLength: rawBinLen }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: posBytes, target: 34962 },
+      { buffer: 0, byteOffset: posBytes, byteLength: idxBytes, target: 34963 },
+    ],
+    accessors: [
+      {
+        bufferView: 0,
+        componentType: 5126,
+        count: positions.length / 3,
+        type: 'VEC3',
+        min: [-1.25, -0.35, -0.95],
+        max: [1.25, 0.85, 1.35],
+      },
+      {
+        bufferView: 1,
+        componentType: 5123,
+        count: indices.length,
+        type: 'SCALAR',
+      },
+    ],
   });
   const enc = new TextEncoder();
   const rawJson = enc.encode(json);
-  const padLen = (4 - (rawJson.byteLength % 4)) % 4;
-  const chunkLen = rawJson.byteLength + padLen;
-  const totalLen = 12 + 8 + chunkLen;
+  const jsonPad = (4 - (rawJson.byteLength % 4)) % 4;
+  const jsonChunkLen = rawJson.byteLength + jsonPad;
+  const totalLen = 12 + 8 + jsonChunkLen + 8 + binChunkLen;
   const buf = new ArrayBuffer(totalLen);
   const view = new DataView(buf);
   const out = new Uint8Array(buf);
@@ -72,11 +124,25 @@ function buildMinimalSampleGlbBuffer(): ArrayBuffer {
   out[3] = 0x46;
   view.setUint32(4, 2, true);
   view.setUint32(8, totalLen, true);
-  view.setUint32(12, chunkLen, true);
+  view.setUint32(12, jsonChunkLen, true);
   view.setUint32(16, 0x4e4f534a, true);
   out.set(rawJson, 20);
-  for (let i = 0; i < padLen; i += 1) out[20 + rawJson.byteLength + i] = 0x20;
+  for (let i = 0; i < jsonPad; i += 1) out[20 + rawJson.byteLength + i] = 0x20;
+
+  const binHeaderOff = 20 + jsonChunkLen;
+  view.setUint32(binHeaderOff, binChunkLen, true);
+  view.setUint32(binHeaderOff + 4, 0x004e4942, true);
+  out.set(new Uint8Array(positions.buffer), binHeaderOff + 8);
+  out.set(new Uint8Array(indices.buffer), binHeaderOff + 8 + posBytes);
   return buf;
+}
+
+function shadeHexColor(hex: string, factor: number, alpha = 0.88): string {
+  const normalized = hex.startsWith('#') && hex.length === 7 ? hex : '#a4f36c';
+  const r = Math.round(parseInt(normalized.slice(1, 3), 16) * factor);
+  const g = Math.round(parseInt(normalized.slice(3, 5), 16) * factor);
+  const b = Math.round(parseInt(normalized.slice(5, 7), 16) * factor);
+  return `rgba(${Math.max(0, Math.min(255, r))}, ${Math.max(0, Math.min(255, g))}, ${Math.max(0, Math.min(255, b))}, ${alpha})`;
 }
 
 function buildSampleSpritesheetAssets(): [BundledGameAsset, BundledGameAsset] {
@@ -127,6 +193,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [autoSpin, setAutoSpin] = useState(true);
   const [yaw, setYaw] = useState(0.6);
   const [pitch, setPitch] = useState(0.42);
+  const [zoom, setZoom] = useState(1.1);
   const [tintHex, setTintHex] = useState('#a4f36c');
   const [glbInfo, setGlbInfo] = useState<ParsedGlbInfo | null>(null);
   const [selectedAssetIdx, setSelectedAssetIdx] = useState(0);
@@ -172,12 +239,27 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     setMidiPlaying(false);
   }, [selectedImported?.id]);
 
+  // Decode GLB / glTF geometry automatically when a 3D model asset is selected
+  useEffect(() => {
+    const asset = selectedImported;
+    if (!asset || (asset.format !== 'glb' && asset.format !== 'gltf')) return;
+    const bytes = dataUrlToBytes(asset.dataUrl);
+    if (!bytes) return;
+    const parsed = asset.format === 'gltf'
+      ? parseGlbOrGltfInfo(new TextDecoder().decode(bytes), asset.name)
+      : parseGlbOrGltfInfo(bytes.slice().buffer, asset.name);
+    setGlbInfo(parsed);
+    if (parsed.decodedMesh) {
+      setValTriangles(parsed.decodedMesh.triangleCount);
+    }
+  }, [selectedImported]);
+
   // Animated 2D Sprite / Spritesheet frame slicer canvas
   useEffect(() => {
     const asset = selectedImported;
     const canvas = spriteCanvasRef.current;
     if (!asset || !canvas) return;
-    if (asset.format !== 'png' && asset.format !== 'webp' && asset.format !== 'svg') return;
+    if (asset.format !== 'png' && asset.format !== 'webp' && asset.format !== 'gif' && asset.format !== 'svg') return;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -303,24 +385,35 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     let frameId = 0;
     let angle = yaw;
 
-    const vertices: Array<[number, number, number]> = [
-      [0, 1.35, 0],
-      [-1, 0, 1],
-      [1, 0, 1],
-      [1, 0, -1],
-      [-1, 0, -1],
-      [0, -1.1, 0],
-    ];
-    const faces: Array<[number, number, number]> = [
-      [0, 1, 2],
-      [0, 2, 3],
-      [0, 3, 4],
-      [0, 4, 1],
-      [5, 2, 1],
-      [5, 3, 2],
-      [5, 4, 3],
-      [5, 1, 4],
-    ];
+    const fallbackVertices = new Float32Array([
+      0, 1.25, 0,
+      -1, 0, 1,
+      1, 0, 1,
+      1, 0, -1,
+      -1, 0, -1,
+      0, -1.05, 0,
+    ]);
+    const fallbackIndices = new Uint32Array([
+      0, 1, 2,  0, 2, 3,  0, 3, 4,  0, 4, 1,
+      5, 2, 1,  5, 3, 2,  5, 4, 3,  5, 1, 4,
+    ]);
+
+    const meshVerts = glbInfo?.decodedMesh ? glbInfo.decodedMesh.vertices : fallbackVertices;
+    const meshIndices = glbInfo?.decodedMesh ? glbInfo.decodedMesh.indices : fallbackIndices;
+    const triCount = Math.floor(meshIndices.length / 3);
+    const vertCount = Math.floor(meshVerts.length / 3);
+
+    const projX = new Float32Array(vertCount);
+    const projY = new Float32Array(vertCount);
+    const projZ = new Float32Array(vertCount);
+    const rotX = new Float32Array(vertCount);
+    const rotY = new Float32Array(vertCount);
+    const rotZ = new Float32Array(vertCount);
+
+    const lightLen = Math.hypot(0.45, 0.72, 0.52);
+    const lx = 0.45 / lightLen;
+    const ly = 0.72 / lightLen;
+    const lz = 0.52 / lightLen;
 
     const render = () => {
       if (autoSpin) angle += 0.015;
@@ -334,8 +427,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       for (let gx = -4; gx <= 4; gx += 1) {
         const x1 = w / 2 + gx * 28;
         ctx.beginPath();
-        ctx.moveTo(x1, h * 0.72);
-        ctx.lineTo(w / 2 + gx * 12, h * 0.48);
+        ctx.moveTo(x1, h * 0.78);
+        ctx.lineTo(w / 2 + gx * 12, h * 0.5);
         ctx.stroke();
       }
 
@@ -343,45 +436,69 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const sinY = Math.sin(angle);
       const cosX = Math.cos(pitch);
       const sinX = Math.sin(pitch);
+      const fovScale = 215 * zoom;
 
-      const projected = vertices.map(([vx, vy, vz]) => {
+      for (let i = 0; i < vertCount; i += 1) {
+        const vx = meshVerts[i * 3];
+        const vy = meshVerts[i * 3 + 1];
+        const vz = meshVerts[i * 3 + 2];
         const x1 = vx * cosY - vz * sinY;
         const z1 = vx * sinY + vz * cosY;
         const y2 = vy * cosX - z1 * sinX;
-        const z2 = vy * sinX + z1 * cosX + 4.2;
-        const scale = 210 / z2;
-        return {
-          x: w / 2 + x1 * scale,
-          y: h / 2 - y2 * scale,
-          z: z2,
-        };
-      });
+        const z2 = vy * sinX + z1 * cosX + 4.1;
+        const scale = fovScale / Math.max(0.6, z2);
+        rotX[i] = x1;
+        rotY[i] = y2;
+        rotZ[i] = z2;
+        projX[i] = w / 2 + x1 * scale;
+        projY[i] = h / 2 - y2 * scale;
+        projZ[i] = z2;
+      }
 
-      const sortedFaces = faces
-        .map((f, idx) => ({
-          f,
-          idx,
-          depth: (projected[f[0]].z + projected[f[1]].z + projected[f[2]].z) / 3,
-        }))
-        .sort((a, b) => b.depth - a.depth);
+      const triOrder: Array<{ t: number; depth: number; light: number }> = [];
+      for (let t = 0; t < triCount; t += 1) {
+        const a = meshIndices[t * 3];
+        const b = meshIndices[t * 3 + 1];
+        const c = meshIndices[t * 3 + 2];
+        const abx = rotX[b] - rotX[a];
+        const aby = rotY[b] - rotY[a];
+        const abz = rotZ[b] - rotZ[a];
+        const acx = rotX[c] - rotX[a];
+        const acy = rotY[c] - rotY[a];
+        const acz = rotZ[c] - rotZ[a];
+        const nx = aby * acz - abz * acy;
+        const ny = abz * acx - abx * acz;
+        const nz = abx * acy - aby * acx;
+        if (!wireframe && nz > 0.05) {
+          // Cull faces pointing away when shaded unless nearly edge-on
+          continue;
+        }
+        const nLen = Math.hypot(nx, ny, nz) || 1;
+        const ndotl = Math.abs((nx * lx + ny * ly + nz * lz) / nLen);
+        const light = 0.28 + 0.72 * ndotl;
+        triOrder.push({
+          t,
+          depth: (projZ[a] + projZ[b] + projZ[c]) / 3,
+          light,
+        });
+      }
+      triOrder.sort((p, q) => q.depth - p.depth);
 
-      for (const { f, idx } of sortedFaces) {
-        const a = projected[f[0]];
-        const b = projected[f[1]];
-        const c = projected[f[2]];
+      for (const item of triOrder) {
+        const a = meshIndices[item.t * 3];
+        const b = meshIndices[item.t * 3 + 1];
+        const c = meshIndices[item.t * 3 + 2];
         ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.lineTo(c.x, c.y);
+        ctx.moveTo(projX[a], projY[a]);
+        ctx.lineTo(projX[b], projY[b]);
+        ctx.lineTo(projX[c], projY[c]);
         ctx.closePath();
         ctx.fillStyle = wireframe
           ? `${tintHex}1f`
-          : idx % 2 === 0
-          ? `${tintHex}aa`
-          : 'rgba(56, 189, 248, 0.72)';
+          : shadeHexColor(tintHex, item.light, 0.9);
         ctx.fill();
-        ctx.strokeStyle = tintHex;
-        ctx.lineWidth = wireframe ? 1.8 : 1;
+        ctx.strokeStyle = wireframe ? tintHex : 'rgba(15, 23, 42, 0.45)';
+        ctx.lineWidth = wireframe ? 1.35 : 0.75;
         ctx.stroke();
       }
 
@@ -392,7 +509,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
 
     render();
     return () => cancelAnimationFrame(frameId);
-  }, [wireframe, autoSpin, yaw, pitch, tintHex, selectedAssetIdx]);
+  }, [wireframe, autoSpin, yaw, pitch, zoom, tintHex, selectedAssetIdx, glbInfo]);
 
   const appendParsedAsset = (asset: BundledGameAsset) => {
     if (onAppendAsset) {
@@ -517,9 +634,9 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     <div className="space-y-4 pb-8">
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-bold">Asset Inspector (15 Format — kemampuan preview bervariasi)</h2>
+          <h2 className="text-base font-bold">Asset Inspector (16 Format — kemampuan preview bervariasi)</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Impor dan inspeksi Sprite, Spritesheet, Atlas, model 3D, audio, dan MIDI. Dukungan validasi, metadata, pemutaran, dan preview berbeda menurut format.
+            Impor dan inspeksi Sprite (PNG, WebP, GIF, SVG), Spritesheet, Atlas, model 3D (GLB/glTF mesh decode), audio, dan MIDI.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -613,7 +730,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                         onClick={() => setSelectedImportedId(asset.id)}
                         className="flex-1 min-w-0 text-left flex items-center gap-2.5"
                       >
-                        {(asset.format === 'png' || asset.format === 'webp' || asset.format === 'svg') ? (
+                        {(asset.format === 'png' || asset.format === 'webp' || asset.format === 'gif' || asset.format === 'svg') ? (
                           <img
                             src={asset.dataUrl}
                             alt={asset.name}
@@ -696,7 +813,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                 </span>
               </div>
 
-              {(selectedImported.format === 'png' || selectedImported.format === 'webp' || selectedImported.format === 'svg') && (
+              {(selectedImported.format === 'png' || selectedImported.format === 'webp' || selectedImported.format === 'gif' || selectedImported.format === 'svg') && (
                 <div className="space-y-3">
                   <canvas
                     ref={spriteCanvasRef}
@@ -867,14 +984,35 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
 
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold inline-flex items-center gap-1.5">
-                <Box className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" />
-                <span>Procedural 3D Demo Viewport</span>
-              </span>
-              <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                Demo ini menggambar mesh procedural bawaan. File GLB/glTF/FBX yang diimpor saat ini hanya dibaca metadatanya; geometri model belum dirender.
-              </p>
+              <div className="min-w-0 space-y-0.5">
+                <span className="text-xs font-bold inline-flex items-center gap-1.5">
+                  <Box className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" />
+                  <span>
+                    {glbInfo?.decodedMesh
+                      ? `Viewport 3D GLB/glTF (${glbInfo.decodedMesh.vertexCount} verts · ${glbInfo.decodedMesh.triangleCount} tris)`
+                      : 'Procedural 3D Demo Viewport'}
+                  </span>
+                </span>
+                <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                  {glbInfo?.decodedMesh
+                    ? 'Merender geometri biner asli yang didekode dari buffer GLB/glTF dengan normalisasi bounds & pencahayaan Lambert.'
+                    : 'Menampilkan mesh procedural bawaan bila aset 3D belum menyertakan buffer geometri GLB/glTF biner.'}
+                </p>
+              </div>
               <div className="flex flex-wrap items-center gap-1.5">
+                <label className="inline-flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
+                  <span className="text-slate-500">Zoom</span>
+                  <input
+                    type="range"
+                    aria-label="Zoom viewport 3D"
+                    min={0.6}
+                    max={2.0}
+                    step={0.1}
+                    value={zoom}
+                    onChange={(e) => setZoom(Number(e.target.value))}
+                    className="w-16 accent-[#a4f36c]"
+                  />
+                </label>
                 <button
                   type="button"
                   onClick={() => setWireframe((w) => !w)}
@@ -917,16 +1055,29 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                     {(glbInfo.byteLength / 1024).toFixed(2)} KB
                   </span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
                   <div>Meshes: {glbInfo.meshCount}</div>
                   <div>Materials: {glbInfo.materialCount}</div>
                   <div>Nodes: {glbInfo.nodeCount}</div>
                   <div>Textures: {glbInfo.textureCount}</div>
+                  <div>
+                    Geometri: {glbInfo.decodedMesh ? `${glbInfo.decodedMesh.triangleCount} tris` : 'Metadata saja'}
+                  </div>
                 </div>
+                {glbInfo.decodedMesh?.truncated && (
+                  <div className="text-[11px] text-amber-500 inline-flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>Preview dibatasi 2.400 segitiga teratas demi kelancaran mobile.</span>
+                  </div>
+                )}
                 {glbInfo.warnings.length === 0 ? (
                   <div className="text-sky-700 dark:text-sky-300 inline-flex items-start gap-1.5 text-[11px]">
                     <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                    <span>Parser tidak melaporkan peringatan pada metadata yang dibacanya. Ini bukan validasi lengkap geometri, buffer, dependency, atau anggaran performa model.</span>
+                    <span>
+                      {glbInfo.decodedMesh
+                        ? `Buffer BIN & aksesor POSITION (${glbInfo.decodedMesh.vertexCount} vertex, radius bounds ${glbInfo.decodedMesh.boundsRadius}) tervalidasi.`
+                        : 'Parser tidak melaporkan peringatan pada metadata yang dibacanya.'}
+                    </span>
                   </div>
                 ) : (
                   <div className="text-amber-500 inline-flex items-center gap-1 text-[11px]">

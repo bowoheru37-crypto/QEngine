@@ -28,7 +28,7 @@ import {
   type QEngineProjectGraphV1,
 } from './projectGraph';
 
-const SUPPORTED_GRAPH_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'mp3', 'ogg', 'wav']);
+const SUPPORTED_GRAPH_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'mp3', 'ogg', 'wav']);
 const FIXED_ZIP_DATE = new Date('2000-01-01T00:00:00.000Z');
 
 export interface ProjectGraphBundleFile {
