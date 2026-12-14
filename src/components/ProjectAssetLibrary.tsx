@@ -14,6 +14,7 @@ import { getAssetProjectId } from '../lib/assetProjectIdentity';
 
 interface ProjectAssetLibraryProps {
   gameId?: string;
+  projectId?: string;
 }
 
 const ACCEPTED_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'mp3', 'ogg', 'wav']);
@@ -51,8 +52,8 @@ function errorMessage(error: unknown): string {
   return messages[code] || code;
 }
 
-export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId }) => {
-  const projectId = getAssetProjectId(gameId);
+export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId, projectId: explicitProjectId }) => {
+  const projectId = getAssetProjectId(gameId, explicitProjectId);
   const [assets, setAssets] = useState<QEngineAssetRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);

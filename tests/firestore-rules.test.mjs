@@ -14,6 +14,7 @@ let testEnv;
 function gameData(ownerId = 'alice', isPublic = false, godotModules = validModules) {
   return {
     ownerId,
+    projectId: 'project_0123456789abcdef0123456789abcdef',
     ownerName: ownerId === 'alice' ? 'Alice' : 'Bob',
     title: 'Rules fixture',
     prompt: 'A deterministic game fixture',
@@ -68,6 +69,26 @@ test('verified owner can create, update and delete a private game; other users c
     updatedAt: serverTimestamp()
   }));
   await assertSucceeds(deleteDoc(gameRef));
+});
+
+test('legacy games can acquire one stable project ID but cannot change it later', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice', { email_verified: true }).firestore();
+  const legacy = gameData('alice', false);
+  delete legacy.projectId;
+  const legacyRef = doc(aliceDb, 'games', 'legacy-project-id');
+  await assertSucceeds(setDoc(legacyRef, legacy));
+
+  const projectId = 'project_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  await assertSucceeds(updateDoc(legacyRef, { projectId, updatedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(legacyRef, { title: 'Updated without changing project identity', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(legacyRef, {
+    projectId: 'project_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    updatedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(legacyRef, {
+    projectId: 'invalid-project-id',
+    updatedAt: serverTimestamp()
+  }));
 });
 
 test('public games are readable anonymously and verified players can only write their own score', async () => {

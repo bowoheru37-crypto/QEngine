@@ -20,6 +20,7 @@ import type {
   GeneratedGame,
   GodotEcosystemStats,
 } from './types/game';
+import { createAssetProjectId, ensureAssetProjectId } from './lib/assetProjectIdentity';
 import type { ConsoleLogEntry, UniversalGameDnaDocument } from './lib/workspaceAdapter';
 import type { UserEngineSettings } from './lib/engineArchitecture';
 
@@ -114,7 +115,25 @@ export function App() {
   const [localDrafts, setLocalDrafts] = useState<GeneratedGame[]>(() => {
     try {
       const saved = localStorage.getItem('qengine-local-games');
-      return saved ? (JSON.parse(saved) as GeneratedGame[]) : [];
+      if (!saved) return [];
+      const parsed = JSON.parse(saved) as unknown;
+      if (!Array.isArray(parsed)) return [];
+      let migrated = false;
+      const drafts = parsed.map((value) => {
+        if (!value || typeof value !== 'object') return value as GeneratedGame;
+        const game = value as GeneratedGame;
+        const projectId = ensureAssetProjectId(game.projectId, game.id);
+        if (projectId !== game.projectId) migrated = true;
+        return { ...game, projectId };
+      });
+      if (migrated) {
+        try {
+          localStorage.setItem('qengine-local-games', JSON.stringify(drafts));
+        } catch {
+          // Keep migrated entries in memory; a later draft save retries persistence.
+        }
+      }
+      return drafts;
     } catch {
       return [];
     }
@@ -403,7 +422,11 @@ export function App() {
 
   const persistLocalDraft = (game: GeneratedGame) => {
     setLocalDrafts((prev) => {
-      const next = [game, ...prev.filter((g) => g.title !== game.title)].slice(0, 8);
+      const projectGame = {
+        ...game,
+        projectId: ensureAssetProjectId(game.projectId, game.id),
+      };
+      const next = [projectGame, ...prev.filter((g) => g.projectId !== projectGame.projectId)].slice(0, 8);
       try {
         localStorage.setItem('qengine-local-games', JSON.stringify(next));
       } catch {
@@ -499,6 +522,7 @@ export function App() {
           const generated: GeneratedGame = {
             ...payload.game,
             bundledAssets: payload.game.bundledAssets ?? assetsToUse,
+            projectId: createAssetProjectId(),
             promptUsed: promptToUse,
           };
           setActiveGame(generated);
@@ -614,7 +638,7 @@ export function App() {
   const loadStarterIntoState = async (enterWorkspace: boolean) => {
     try {
       const { STARTER_GAME } = await import('./data/starterGame');
-      setActiveGame(STARTER_GAME);
+      setActiveGame({ ...STARTER_GAME, projectId: createAssetProjectId() });
       setCustomDna(undefined);
       setGameScore(0);
       setIframeKey((k) => k + 1);
@@ -683,9 +707,14 @@ export function App() {
         import('./firebase'),
         import('./lib/gameRepository'),
       ]);
-      const savedId = await repository.saveGameToCloud(activeGame, true);
+      const gameToSave = {
+        ...activeGame,
+        projectId: ensureAssetProjectId(activeGame.projectId, activeGame.id),
+      };
+      const savedId = await repository.saveGameToCloud(gameToSave, true);
       setActiveGame((prev) => ({
         ...prev,
+        projectId: gameToSave.projectId,
         id: savedId,
         ownerId: firebaseModule.auth.currentUser?.uid,
         isPublic: true,
@@ -745,6 +774,7 @@ export function App() {
 
   const toGeneratedGame = (doc: CloudGameDoc): GeneratedGame => ({
     id: doc.id,
+    projectId: ensureAssetProjectId(doc.projectId, doc.id),
     ownerId: doc.ownerId,
     ownerName: doc.ownerName,
     title: doc.title,
@@ -1028,7 +1058,10 @@ export_filter="all_resources"
                 loading={!authReady}
                 isSignedIn={Boolean(user)}
                 onPlayGame={(game) => {
-                  setActiveGame(game);
+                  setActiveGame({
+                    ...game,
+                    projectId: ensureAssetProjectId(game.projectId, game.id),
+                  });
                   setCustomDna(undefined);
                   setGameScore(0);
                   setIframeKey((key) => key + 1);
@@ -1059,7 +1092,10 @@ export_filter="all_resources"
                 onClearLogs={() => setConsoleLogs([])}
                 onAddLog={appendConsoleLog}
                 onUpdateGame={(updated) => {
-                  setActiveGame(updated);
+                  setActiveGame((previous) => ({
+                    ...updated,
+                    projectId: ensureAssetProjectId(updated.projectId ?? previous.projectId, updated.id ?? previous.id),
+                  }));
                   setIframeKey((k) => k + 1);
                 }}
                 onLoadStarter={() => loadStarterIntoState(false)}
@@ -1069,7 +1105,7 @@ export_filter="all_resources"
             )}
             {activeTab === 'assets' && (
               <>
-              <ProjectAssetLibrary gameId={activeGame.id} />
+              <ProjectAssetLibrary gameId={activeGame.id} projectId={activeGame.projectId} />
               <AssetStudioView
                 activeGame={activeGame}
                 onLoadStarter={() => loadStarterIntoState(false)}
@@ -1252,7 +1288,15 @@ export_filter="all_resources"
               setMenuOpen(false);
               await loadStarterIntoState(true);
             }}
-            onPlaySaved={(game) => { setActiveGame(game); setIframeKey((k) => k + 1); setView('workspace'); setMenuOpen(false); }}
+            onPlaySaved={(game) => {
+              setActiveGame({
+                ...game,
+                projectId: ensureAssetProjectId(game.projectId, game.id),
+              });
+              setIframeKey((k) => k + 1);
+              setView('workspace');
+              setMenuOpen(false);
+            }}
             onDeleteCloud={(id) => { void handleDeleteCloud(id); }}
             onShowProof={() => { setMenuOpen(false); setProofOpen(true); }}
             onToggleTheme={() => setDark((d) => !d)}

@@ -113,6 +113,8 @@ export interface BundledGameAsset {
 
 export interface GeneratedGame {
   id?: string;
+  /** Stable local namespace for project assets; independent of the Cloud document ID. */
+  projectId?: string;
   title: string;
   dimension?: '2D' | '3D';
   genre: string;
@@ -138,6 +140,8 @@ export interface GeneratedGame {
 
 export interface CloudGameDoc {
   id: string;
+  /** Optional for legacy Cloud documents; migrated to a stable value on the next owner save. */
+  projectId?: string;
   ownerId: string;
   ownerName: string;
   title: string;
