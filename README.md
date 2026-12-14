@@ -100,3 +100,10 @@ Current focus is browser games, the website and PWA. Godot Web packaging is supp
 ## Licensing
 
 See LICENSE and THIRD_PARTY_NOTICES.md. The MungilEngine plugin pack has no confirmed redistribution license; do not publish its contents until permission is verified.
+
+
+## Mungil Language development
+
+- [Persistent Mungil Language development handoff](docs/MUNGIL_LANGUAGE_HANDOFF.md) — authoritative continuation point, completed-work inventory, architecture constraints, verification ledger, and unfinished milestones.
+- [Chronological development log](docs/DEVELOPMENT_LOG.md) — dated implementation, testing, CI, and deployment history.
+- [Typed functions design](docs/superpowers/specs/2026-12-14-mungil-functions-design.md) — current next implementation contract.
