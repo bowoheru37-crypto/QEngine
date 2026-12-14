@@ -9,5 +9,5 @@ if (!stats.available || stats.totalFiles <= 0) {
 const outputDir = path.resolve(process.cwd(), 'public', 'data');
 await mkdir(outputDir, { recursive: true });
 const outputPath = path.join(outputDir, 'godot-ecosystem.json');
-await writeFile(outputPath, JSON.stringify({ ...stats, generatedAt: new Date().toISOString() }) + '\\n', 'utf8');
-process.stdout.write(`Generated ${stats.totalFiles} Godot source entries into public/data/godot-ecosystem.json\\n`);
+await writeFile(outputPath, JSON.stringify({ ...stats, generatedAt: new Date().toISOString() }) + '\n', 'utf8');
+process.stdout.write(`Generated ${stats.totalFiles} Godot source entries into public/data/godot-ecosystem.json\n`);
