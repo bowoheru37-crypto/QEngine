@@ -929,3 +929,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Binary Blobs remain in the existing project-scoped asset store. Cross-database atomicity, UI integration, world-editor binding, graph-plus-binary archive transfer, legacy project migration and full browser round-trip are not yet implemented.
 - First exact-head Web E2E attempt caught TS1160 in a test fixture. Corrected the unterminated template literal; the earlier failed run is superseded and must not be counted as a pass.
 - Current branch head after code correction: `c9bef4059c191c9fab0eb5214d1984db92b74f05`. Re-run all applicable CI on the final PR head after docs are updated.
+
+
+### 2026-12-14 — Project Asset Library graph snapshot journey
+
+- Integrated the versioned graph store with Project Asset Library. Refresh reads the saved revision and the user can persist a graph metadata snapshot of the current project asset manifest.
+- Added a browser E2E path that saves a graph snapshot, navigates away, reopens the project asset workspace and confirms the saved revision is restored.
+- The current workspace does not yet author scene/map/level documents, so snapshots currently persist the graph envelope and asset manifest with the available world-document set (empty unless populated by a future editor integration).
+- Graph metadata and binary Blobs remain in separate IndexedDB databases; cross-database atomic commit/rollback is explicitly not claimed.
+- Asset deletion is rejected if a persisted world document still references that asset.
+- Candidate code SHA: `9300f406bdf20cefa4679f4d670939063d912d03`; exact-head Validate, Web E2E, Agent API Container and Secret Scanning must pass after documentation synchronization.
