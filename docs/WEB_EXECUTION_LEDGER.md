@@ -657,3 +657,12 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - CI exposed a malformed template literal in the new test fixture (TS1160). Corrected in commit `c9bef4059c191c9fab0eb5214d1984db92b74f05`. The failed run on the previous head is not evidence for the corrected head.
 - Current PR #50 head: `c9bef4059c191c9fab0eb5214d1984db92b74f05`; branch comparison: 8 commits ahead / 0 behind `main`. PR reports mergeable=true and remains draft. Exact-head CI must be rechecked after this documentation update.
 - Required next work: integrate graph save/load into the project workspace; add deterministic graph-plus-assets archive round-trip; implement migration and rollback/recovery semantics across graph and binary storage; add browser E2E for save, reload, restore, tamper and stale-revision conflict; then rerun all required workflows on the final PR SHA.
+
+
+### Project graph workspace integration follow-up — 2026-12-14
+
+- Wired `ProjectAssetLibrary` to the graph metadata store: workspace refresh reads the stored graph revision; the new “Simpan graph” action snapshots the current project asset manifest and retained world documents; reopening the workspace shows the persisted revision.
+- Asset Blobs remain in the separate project asset database. The snapshot operation is not an atomic transaction across graph metadata and asset bytes; a crash or quota failure between stores can leave the graph snapshot stale. The UI reports save failure rather than claiming success.
+- Deletion is blocked when a stored world document still references the selected asset. Full reference-aware graph archive transfer and cross-database compensation remain open.
+- Added a Playwright assertion to save a graph snapshot, unmount/remount the workspace and verify the same revision is recovered.
+- Final candidate code head before documentation refresh: `9300f406bdf20cefa4679f4d670939063d912d03`. Re-run exact-head CI after this documentation commit; prior runs do not validate the final SHA.
