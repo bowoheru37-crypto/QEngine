@@ -35,14 +35,26 @@ async function fixture() {
     schemaVersion: 'qengine.project-graph/v1',
     projectId: 'project_bundle_test', name: 'Bundle Test', createdAt: NOW, updatedAt: NOW,
     revision: 2,
-    documents: [{
-      schemaVersion: 'qengine.scene/v1', id: 'scene_main', name: 'Main',
-      assetIds: [ASSET_ID],
-      nodes: [{
-        id: 'root', name: 'Root', type: 'mesh', assetId: ASSET_ID,
-        position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], visible: true,
-      }],
-    }],
+    documents: [
+      {
+        schemaVersion: 'qengine.scene/v1', id: 'scene_main', name: 'Main',
+        assetIds: [ASSET_ID],
+        nodes: [{
+          id: 'root', name: 'Root', type: 'mesh', assetId: ASSET_ID,
+          position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], visible: true,
+        }],
+      },
+      {
+        schemaVersion: 'qengine.map/v1', id: 'map_main', name: 'World Map',
+        width: 2, height: 2, tileSize: 16, assetIds: [],
+        layers: [{ id: 'ground', name: 'Ground', visible: true, opacity: 1, tiles: [0, 1, -1, 2] }],
+      },
+      {
+        schemaVersion: 'qengine.level/v1', id: 'level_main', name: 'First Level',
+        assetIds: [ASSET_ID],
+        entities: [{ id: 'player', type: 'character.player', x: 0, y: 10, rotation: 0, assetId: ASSET_ID }],
+      },
+    ],
     assetManifest: {
       schemaVersion: 'qengine.assets/v1', projectId: 'project_bundle_test', updatedAt: NOW,
       assets: [asset], references: [],
@@ -57,7 +69,7 @@ describe('QEngine project graph archive round-trip', () => {
     const archive = await createProjectGraphBundle(graph, new Map([[asset.id, blob]]));
     const parsed = await parseProjectGraphBundle(archive);
     assert.equal(parsed.graph.projectId, graph.projectId);
-    assert.equal(parsed.graph.documents[0].id, 'scene_main');
+    assert.deepEqual(parsed.graph.documents.map((document) => document.id), ['level_main', 'map_main', 'scene_main']);
     assert.deepEqual(parsed.graph.assetManifest.references, graph.assetManifest.references);
     assert.equal(parsed.files.length, 1);
     assert.equal(parsed.files[0].asset.id, asset.id);
