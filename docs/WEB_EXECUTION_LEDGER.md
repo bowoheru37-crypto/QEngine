@@ -846,7 +846,7 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 ## 2026-12-15 — Advanced prompt preset library (implementation checkpoint)
 
 - Workstream: bounded Prompt Preset Library expansion on the canonical `integration/asset-workspace-mainline` branch, based on `main` SHA `495c90942a0a934638d7a4b9db6159b13b4531fd`. The branch ref was absent during this session and was recreated from the current `main` ref; no second Web integration branch was created.
-- Implemented `src/data/promptPresets.ts`: expanded the four-entry legacy list into a typed, structured catalogue of 24 game concepts spanning action, RPG, platformer, strategy, tower defense, puzzle, racing, survival, horror, visual novel, card game, idle, simulation, shooter, adventure, fighting, rhythm, metroidvania, roguelike, city builder, sports and educational play.
+- Implemented `src/data/promptPresets.ts`: expanded the four-entry legacy list into a typed, structured catalogue of 30 game concepts spanning action, RPG, platformer, strategy, tower defense, puzzle, racing, survival, horror, visual novel, card game, idle, simulation, shooter, adventure, fighting, rhythm, metroidvania, roguelike, city builder, sports and educational play.
 - Preset metadata now includes stable IDs, subgenre, dimension, art direction, camera, player modes, core loop, mechanics, systems, controls, renderer preference, device tier, performance notes, quality gates, implementation notes and agent assignments. Legacy `label` and `prompt` remain available for `src/App.tsx`.
 - Prompt composition adds repository-first implementation rules, truthful exporter capability checks, touch/accessibility requirements, low-entry Android performance budgets, bounded simulation/entity rules, security/data validation, test requirements and explicit implemented/tested/partial/unsupported reporting. Export targets are request metadata only and do not assert exporter availability.
 - Added `src/data/promptPresets.test.ts` for ID uniqueness, legacy lookup compatibility, prompt completeness, multi-term search, combined filter semantics and facets. Added it to `test:planning-adapter` in `package.json`.
@@ -862,3 +862,14 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Added a regression test that checks the prompt getter and generated implementation/performance sections.
 - Follow-up commits: lazy prompt composition `9c21fdfeb21724c25145fd96d9850d50702ea1de`; lazy-composition test `0e27cc6eebef1390d71f3e235c4780715a0c64d5`.
 - Exact current branch source/test are committed. Final ledger synchronization follows; CI for the final ledger head must be checked independently.
+
+
+### Prompt Studio preset catalogue integration — 2026-12-15
+
+- Added a searchable, genre-filterable preset browser to `src/components/PromptStudioView.tsx`, reusing the catalogue's full-text `searchPresetsByKeyword` helper.
+- Shows a bounded maximum of 12 results at a time to keep the mobile UI compact; the search covers preset labels, descriptions, genres, subgenres, tags, mechanics and systems.
+- Added selected-preset preview and an explicit Apply action. Applying a preset fills the project brief, gameplay features, art/camera direction and low-entry Android resource profile without automatically submitting or replacing user work outside the selected fields.
+- The generated engineering prompt now includes the selected preset's detailed lazy-composed prompt, metadata, controls, performance notes and quality gates. Reset clears the preset selection and filters.
+- Responsive layout uses a single-column card list on narrow screens, large touch-friendly actions and local filtering without network requests or new dependencies.
+- Validation: exact-head CI was triggered after these changes; final build, typecheck, browser E2E and secret-scan results must be checked on the latest PR head before acceptance. No local execution or physical itel A70 test is claimed.
+- Scope: this integrates the 30-preset catalogue into Prompt Studio; it does not change the game runtime, exporters, or claim native APK generation.
