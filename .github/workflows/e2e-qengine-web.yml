@@ -2,7 +2,7 @@ name: QEngine Web E2E
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/asset-workspace-mainline]
     paths:
       - "apps/qengine-prompt-studio/**"
       - "src/**"
@@ -18,7 +18,7 @@ on:
       - "package.json"
       - ".github/workflows/e2e-qengine-web.yml"
   pull_request:
-    branches: [main]
+    branches: [main, integration/asset-workspace-mainline]
   workflow_dispatch:
 
 permissions:
