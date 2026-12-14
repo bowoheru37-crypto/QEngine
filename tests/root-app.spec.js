@@ -349,6 +349,16 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   await previewPanel.getByRole("button", { name: "Hapus" }).click();
   await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
 
+  // Save a versioned graph snapshot, unmount the workspace, and verify the
+  // persisted revision is recovered when the same project is opened again.
+  await page.getByRole("button", { name: "Simpan graph" }).click();
+  await expect(page.getByText(/Snapshot graph tersimpan · revision 1 · 0 aset/)).toBeVisible();
+  await page.getByRole("button", { name: "Generator", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+  await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toBeVisible();
+  await expect(page.getByText(/Graph proyek: tersimpan · revision 1/)).toBeVisible();
+
   // Switching tabs unmounts ProjectAssetLibrary and releases the pending download URL.
   await page.getByRole("button", { name: "Generator", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toHaveCount(0);
