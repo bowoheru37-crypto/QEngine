@@ -1098,3 +1098,15 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Post-merge push checks: Secret Scanning PASS; Validate was still running at the last poll. Recheck before treating all post-merge checks as complete.
 - Re-inspected SVG trust boundary and dependencies. No maintained XML parser is present in package dependencies or bun lockfile. A parser-grade sanitizer must not be approximated with regex; dependency/lockfile integration is a prerequisite.
 - No application source changes were made. Issue #36 remains OPEN. Next bounded implementation unit is parser-backed SVG sanitization, followed by adversarial tests and explicit SVG capability gates for browser preview/server ingestion.
+
+
+## 2026-12-15 — itel A70 screenshot-driven regression batch
+
+- User-provided physical-device screenshots exposed: proof media path failures, static-hosting mismatch in Godot Explorer, Google sign-in failure with generic error handling, misleading default 60 FPS, and fast early-game death / touch-aim concerns in Orbital Core Defender.
+- Source inspection confirmed proof assets exist in `public/proof/`, but ProofGallery used origin-root URLs incompatible with the `/QEngine/` project-site base.
+- Godot Explorer depended on Express `/api/godot/*` routes that are unavailable on GitHub Pages. Added a build-time static metadata index generated from the real `engine/godot/` tree and direct raw-source reads for selected files.
+- Starter game adjusted for low-entry mobile: five HP, wider shield, slower first wave and speed ramp, damage grace, touch pointer movement; Godot sample FPS aligned to 30.
+- Quality Center no longer reports an unmeasured 60 FPS and now labels browser cadence separately from game FPS. Godot source count comes from the generated static index.
+- Google sign-in now uses redirect on mobile, restores lazy auth bootstrap after redirect, and surfaces actionable Firebase error messages. Firebase Console Authorized Domains/provider settings remain owner-side verification items.
+- Added browser regressions for mobile starter gameplay, proof image loading, static Godot index, and honest FPS state. Exact-head CI and live Pages verification are pending; do not mark this batch accepted until those checks pass.
+- Full evidence and limitations: `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`.
