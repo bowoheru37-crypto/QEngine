@@ -781,6 +781,12 @@ function f64ConstBytes(val: number): number[] {
   return [0x44, ...new Uint8Array(buf)];
 }
 
+function copyToArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer as ArrayBuffer;
+}
+
 function localGet(idx: number): number[] {
   return [0x20, ...u32Leb(idx)];
 }
@@ -973,7 +979,7 @@ export function compileQasm(source: string, params: number[] = []): QebnCompileR
   const { checksumHex } = decodeQebnBinary(bytecode);
   const vmResult = executeInstructionStream(constants, instructions, params);
   const wasm = encodeQebnWasm(constants, instructions, params);
-  if (typeof WebAssembly !== 'undefined' && !WebAssembly.validate(wasm)) {
+  if (typeof WebAssembly !== 'undefined' && !WebAssembly.validate(copyToArrayBuffer(wasm))) {
     throw new Error('QEBN WASM emitter produced an invalid WebAssembly module.');
   }
   const disassembly = disassembleQebn(bytecode);
@@ -1010,10 +1016,12 @@ export async function compileAndVerifyQasmWasm(
     typeof WebAssembly.instantiate === 'function'
   ) {
     wasmSupported = true;
-    if (!WebAssembly.validate(compiled.wasm)) {
+    const wasmBuffer = copyToArrayBuffer(compiled.wasm);
+    if (!WebAssembly.validate(wasmBuffer)) {
       throw new Error('QEBN WASM emitter produced an invalid WebAssembly module.');
     }
-    const instantiated = await WebAssembly.instantiate(compiled.wasm, {});
+    const instantiated: WebAssembly.WebAssemblyInstantiatedSource =
+      await WebAssembly.instantiate(wasmBuffer, {});
     const execFn = (instantiated.instance.exports as { exec?: () => number }).exec;
     if (typeof execFn === 'function') {
       const result = execFn();
