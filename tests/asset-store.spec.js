@@ -257,6 +257,60 @@ test("aborts when the signal changes state while the transaction listener is att
   expect(totals).toEqual({ count: 0, sizeBytes: 0 });
 });
 
+test("maps a real browser storage quota exhaustion to a recoverable error without partial writes", async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  const origin = new URL(page.url()).origin;
+  try {
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1 });
+    const quota = await cdp.send("Storage.getUsageAndQuota", { origin });
+    expect(quota.overrideActive).toBe(true);
+    expect(quota.quota).toBe(1);
+
+    const result = await page.evaluate(async () => {
+      const api = window.qengineAssetStore;
+      const bytes = new Uint8Array(64 * 1024).fill(0x5a);
+      const blob = new Blob([bytes], { type: "image/png" });
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const sha256 = Array.from(new Uint8Array(digest))
+        .map(value => value.toString(16).padStart(2, "0"))
+        .join("");
+      const assetId = "asset_quota-0001";
+      const asset = {
+        id: assetId,
+        name: "quota.png",
+        path: "assets/image/" + assetId + ".png",
+        kind: "image",
+        format: "png",
+        mimeType: "image/png",
+        sizeBytes: blob.size,
+        sha256,
+        importedAt: new Date().toISOString(),
+        source: "user-import",
+        validation: "validated",
+        preview: { available: true, mode: "image" },
+        dependencies: []
+      };
+
+      try {
+        await api.saveStoredAsset("project_quota_failure", asset, blob);
+        return { error: "NO_ERROR", rows: await api.listStoredAssets("project_quota_failure") };
+      } catch (error) {
+        return {
+          error: error instanceof Error ? error.message : String(error),
+          rows: await api.listStoredAssets("project_quota_failure").catch(() => [])
+        };
+      }
+    });
+
+    expect(result.error).toBe("ASSET_STORAGE_QUOTA_EXCEEDED");
+    expect(result.rows).toHaveLength(0);
+  } finally {
+    // Omit quotaSize to restore the browser's normal origin quota for this test context.
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin });
+    await cdp.detach();
+  }
+});
+
 test("detects same-size blob corruption when reading a stored asset", async ({ page }) => {
   const result = await page.evaluate(async () => {
     const api = window.qengineAssetStore;
