@@ -12,7 +12,13 @@ function referenceKey(reference: QEngineAssetReference): string {
 function sortedReferences(references: readonly QEngineAssetReference[]): QEngineAssetReference[] {
   const unique = new Map<string, QEngineAssetReference>();
   for (const reference of references) unique.set(referenceKey(reference), reference);
-  return [...unique.values()].sort((a, b) => referenceKey(a).localeCompare(referenceKey(b)));
+  // Use locale-independent UTF-16 code-unit ordering so manifests serialize identically
+  // across browsers, Node runtimes, and CI machines with different locale settings.
+  return [...unique.values()].sort((a, b) => {
+    const left = referenceKey(a);
+    const right = referenceKey(b);
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
 }
 
 /**
