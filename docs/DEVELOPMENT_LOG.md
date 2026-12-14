@@ -806,3 +806,11 @@ Apply these standards pragmatically:
 - Commits: `cad83dbbcc01196f3b7ee23d3f83c6ad785f9500` (implementation), `36e0fd1b76b2be6cb2efeaf3241efa9452f28a7c` (tests).
 - Validation: exact-head CI has not yet run on the resulting commit. Do not claim this change passes until Validate, E2E and secret-scan workflows finish on the exact final SHA.
 - Next: inspect exact-head CI; fix any type/test issues before proceeding to function declarations, calls, parameter and return-type semantics.
+
+
+### 2026-12-14 — Typed function milestone design
+
+- Exact-head validation completed for optimizer hardening head `5a55f1b39ee7e028aa888b2c849fc064a16556cf`: Validate push `49339786220`, Validate PR `49339795425`, E2E PR `49339795432`, and secret scans `49339786146` / `49339795475` all passed.
+- Added `docs/superpowers/specs/2026-12-14-mungil-functions-design.md` (commit `2d44f6251a4cb425cab3efcf91e58fcd7f1246f4`) defining the first bounded typed-functions slice: explicit signatures, positional calls, implicit block return, earlier-declaration calls and direct recursion only; no closures, captures, forward/mutual recursion, host capabilities or bytecode opcodes.
+- Design establishes independent function/parameter/call-depth budgets and acceptance tests for arity, type safety, recursion limits, evaluation order and hostile IR graphs.
+- This is a design checkpoint, not implementation completion. Next: implement the function/call IR and structural checker first, then parser and runtime in separately testable increments. Preserve MGB1 v0.1 and rerun exact-head CI after source changes.
