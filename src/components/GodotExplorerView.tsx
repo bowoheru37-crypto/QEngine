@@ -60,6 +60,7 @@ export const GodotExplorerView: React.FC<GodotExplorerViewProps> = ({
         ].map((stat) => (
           <div
             key={stat.label}
+            data-testid={stat.label === "Total File Godot" ? "godot-stat-total-files" : undefined}
             className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4"
           >
             <div className="text-xs text-slate-500 dark:text-slate-400">{stat.label}</div>
