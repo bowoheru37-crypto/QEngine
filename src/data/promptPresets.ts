@@ -700,10 +700,16 @@ const composePrompt = (item: PresetDefinition): string => {
   ].join('\n');
 };
 
-export const PROMPT_PRESETS: PromptPreset[] = DEFINITIONS.map((definition) => ({
-  ...definition,
-  prompt: composePrompt(definition),
-}));
+export const PROMPT_PRESETS: PromptPreset[] = DEFINITIONS.map((definition) => {
+  // Keep catalogue metadata eager but compose the long prompt only on selection.
+  const entry: PromptPreset = { ...definition, prompt: '' };
+  Object.defineProperty(entry, 'prompt', {
+    enumerable: true,
+    configurable: false,
+    get: () => composePrompt(definition),
+  });
+  return entry;
+});
 
 export const getPresetById = (id: string): PromptPreset | undefined =>
   PROMPT_PRESETS.find((item) => item.id === id);
