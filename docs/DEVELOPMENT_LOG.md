@@ -1133,3 +1133,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - No feature is marked production-complete based solely on implementation presence. Required next work: inspect SARIF and credential hygiene; run complete build/typecheck/lint/test suites on final PR head; adversarial SVG/GIF/GLB/glTF validation; MGB1 backward-compatibility and MGB2/WASM32 parity/fuel tests; prompt-to-playable browser E2E; constrained-device and physical itel A70 retest; production hosting, monitoring, backup/restore and rollback evidence.
 - Architecture and scope: preserve QDAS-001 directories; browser-first low-entry Android target; no unsupported claims for FBX, native platforms, multiplayer/streaming, CAD/EDA or other not-yet-proven domains.
 
+
+
+## 2026-12-15 — Reuse compiled Mungil runtime for workflow simulation
+
+- Found a low-resource performance issue in `WorkflowEditorView`: every simulation tick called `compileAndRunMungilWasm`, which reparsed source, reran optimization, re-emitted MGB2/WASM and instantiated a fresh WebAssembly instance.
+- Added `prepareMungilWasmRunner` to compile and instantiate once, then reuse the same validated MGB2 program and WASM instance for repeated parameterized ticks. The existing one-shot `compileAndRunMungilWasm` API now delegates to the prepared runner to preserve behavior.
+- Updated Workflow Editor to prepare the runtime once, reuse it for manual/automatic ticks, avoid async compilation in the tick loop, and disable manual stepping until initialization completes.
+- Added regression coverage for repeated changing parameters and VM/WASM result parity in `server/workspaceAdapter.test.ts`.
+- Exact-head typecheck, planning-adapter test, browser E2E and performance validation are pending for the final PR head. This is a code-level optimization; no physical itel A70 performance claim is made until retested on-device.
+
