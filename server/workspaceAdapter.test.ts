@@ -4,6 +4,7 @@ import {
   buildUniversalGameDNAFromGame,
   buildWorkspaceFiles,
   compileAndRunMungilWasm,
+  prepareMungilWasmRunner,
   parseGlbOrGltfInfo,
   parseGodotSceneNodes,
   runStaticDiagnostics,
@@ -77,6 +78,29 @@ test('workspaceAdapter compiles Mungil MGB1 + MGB2 Compact + WebAssembly MVP wit
   assert.ok(files.some((f) => f.path === 'game.dna.json'));
   const diagnostics = runStaticDiagnostics(sample3DGame);
   assert.ok(diagnostics.every((d) => d.severity === 'ok'));
+});
+
+test('prepared Mungil WASM runner reuses one compiled program across changing tick parameters', async () => {
+  const runner = await prepareMungilWasmRunner(
+    'cap time.dt;\\nfn main(dt: f64) -> f64 { return clamp(10 + 40 * dt, 0, 50); }',
+    { compact: true, optimize: true, format: 'mgb2', params: [0.5] }
+  );
+
+  const first = runner.run([0.5]);
+  const second = runner.run([0.25]);
+  const third = runner.run([0]);
+
+  assert.equal(runner.compiled.bytecodeVersion, 2);
+  assert.equal(first.vmResult, 30);
+  assert.equal(second.vmResult, 20);
+  assert.equal(third.vmResult, 10);
+  assert.equal(first.inspection.magic, 'MGB2');
+  assert.equal(second.inspection.magic, 'MGB2');
+  if (runner.wasmSupported) {
+    assert.equal(first.wasmResult, 30);
+    assert.equal(second.wasmResult, 20);
+    assert.equal(third.wasmResult, 10);
+  }
 });
 
 test('workspaceAdapter parses binary GLB header and JSON chunk cleanly', () => {
