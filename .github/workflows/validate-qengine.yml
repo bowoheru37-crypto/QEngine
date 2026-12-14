@@ -112,7 +112,7 @@ jobs:
         run: bun run test:planning-adapter
       - name: Test canonical world document contracts
         run: bun run test:world-documents
-      - name: Test canonical asset manifest contracts
+      - name: Test canonical asset manifest and project identity contracts
         run: bun run test:asset-manifest
       - name: Smoke-test platform PORT in production mode
         run: |
