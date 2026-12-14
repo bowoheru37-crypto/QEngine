@@ -1024,8 +1024,7 @@ export async function compileAndVerifyQasmWasm(
     if (!WebAssembly.validate(wasmBuffer)) {
       throw new Error('QEBN WASM emitter produced an invalid WebAssembly module.');
     }
-    const instantiated: WebAssembly.WebAssemblyInstantiatedSource =
-      await WebAssembly.instantiate(wasmBuffer, {});
+    const instantiated = await WebAssembly.instantiate(wasmBuffer, {});
     const execFn = (instantiated.instance.exports as { exec?: () => number }).exec;
     if (typeof execFn === 'function') {
       const result = execFn();
