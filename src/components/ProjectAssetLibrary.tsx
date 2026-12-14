@@ -70,7 +70,6 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       setStorage(estimate);
       setSelectedId((current) => current && nextAssets.some((asset) => asset.id === current)
         ? current : nextAssets[0]?.id || null);
-      setError('');
     } catch (cause) {
       setError(errorMessage(cause));
     }
