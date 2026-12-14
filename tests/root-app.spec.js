@@ -385,14 +385,14 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
     buffer: graphBytes
   });
   await expect(page.getByRole("button", { name: "quota-retry.png" })).toBeVisible();
-  await expect(page.getByText(/Impor graph selesai: 1 aset baru, 0 aset yang sudah ada digunakan. Graph tersimpan revision 3/)).toBeVisible();
+  await expect(page.getByText(/Impor graph selesai: 1 aset baru, 0 aset yang sudah ada digunakan. Graph tersimpan revision 4/)).toBeVisible();
   await expect(page.locator('img[alt="quota-retry.png"]')).toBeVisible();
 
   // Delete once more, save an empty graph, then verify revision recovery after remount.
   page.once("dialog", dialog => dialog.accept());
   await previewPanel.getByRole("button", { name: "Hapus" }).click();
   await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
-  await expect(page.getByText(/Graph proyek: tersimpan · revision 4/)).toBeVisible();
+  await expect(page.getByText(/Graph proyek: tersimpan · revision 5/)).toBeVisible();
   await page.getByRole("button", { name: "Simpan graph" }).click();
   await expect(page.getByText(/Snapshot graph tersimpan · revision 6 · 0 aset/)).toBeVisible();
   await page.getByRole("button", { name: "Generator", exact: true }).click();
