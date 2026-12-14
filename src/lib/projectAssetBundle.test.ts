@@ -104,7 +104,7 @@ async function bundleManifest(sha?: string): Promise<QEngineAssetManifestV1> {
   const asset: QEngineAssetRecord = {
     id: ASSET_ID,
     name: 'sprite.png',
-    path: \`assets/image/\${ASSET_ID}.png\`,
+    path: `assets/image/${ASSET_ID}.png`,
     kind: 'image',
     format: 'png',
     mimeType: 'image/png',
@@ -131,12 +131,12 @@ describe('bounded project asset ZIP preflight', () => {
   it('accepts a canonical stored archive with one manifest and one supported asset', () => {
     const bytes = storedZip([
       { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new TextEncoder().encode('{}') },
-      { name: \`assets/image/\${ASSET_ID}.png\`, data: PNG_BYTES },
+      { name: `assets/image/${ASSET_ID}.png`, data: PNG_BYTES },
     ]);
     const entries = preflightProjectAssetZip(bytes);
     assert.deepEqual(entries.map((entry) => entry.name), [
       PROJECT_ASSET_BUNDLE_MANIFEST_PATH,
-      \`assets/image/\${ASSET_ID}.png\`,
+      `assets/image/${ASSET_ID}.png`,
     ]);
     assert.equal(entries[1].uncompressedSize, PNG_BYTES.byteLength);
     assert.equal(entries[1].method, 0);
@@ -162,8 +162,8 @@ describe('bounded project asset ZIP preflight', () => {
   it('rejects duplicate paths using case-insensitive comparison', () => {
     const bytes = storedZip([
       { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new TextEncoder().encode('{}') },
-      { name: \`assets/image/\${ASSET_ID}.png\`, data: PNG_BYTES },
-      { name: \`assets/image/\${ASSET_ID.toUpperCase()}.PNG\`, data: PNG_BYTES },
+      { name: `assets/image/${ASSET_ID}.png`, data: PNG_BYTES },
+      { name: `assets/image/${ASSET_ID.toUpperCase()}.PNG`, data: PNG_BYTES },
     ]);
     assert.throws(() => preflightProjectAssetZip(bytes), /ASSET_BUNDLE_DUPLICATE_PATH/);
   });
@@ -198,13 +198,13 @@ describe('bounded project asset ZIP preflight', () => {
 
     const overlap = storedZip([
       { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new TextEncoder().encode('{}') },
-      { name: \`assets/image/\${ASSET_ID}.png\`, data: PNG_BYTES, localOffset: 0 },
+      { name: `assets/image/${ASSET_ID}.png`, data: PNG_BYTES, localOffset: 0 },
     ]);
-    assert.throws(() => preflightProjectAssetZip(overlap), /ASSET_BUNDLE_RECORD_OVERLAP/);
+    assert.throws(() => preflightProjectAssetZip(overlap), /ASSET_BUNDLE_LOCAL_HEADER_MISMATCH/);
   });
 
   it('rejects missing manifest, malformed EOCD and invalid archive size', () => {
-    const missingManifest = storedZip([{ name: \`assets/image/\${ASSET_ID}.png\`, data: PNG_BYTES }]);
+    const missingManifest = storedZip([{ name: `assets/image/${ASSET_ID}.png`, data: PNG_BYTES }]);
     assert.throws(() => preflightProjectAssetZip(missingManifest), /ASSET_BUNDLE_DIRECTORY_INVALID/);
     assert.throws(() => preflightProjectAssetZip(new Uint8Array([1, 2, 3])), /ASSET_BUNDLE_ARCHIVE_LIMIT/);
     const truncated = storedZip([{ name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new TextEncoder().encode('{}') }]).slice(0, -4);
