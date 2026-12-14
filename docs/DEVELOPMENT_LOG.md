@@ -768,3 +768,12 @@ Apply these standards pragmatically:
 - Compatibility: MGB1 compiler, bytecode encoding, VM and browser workbench remain unchanged.
 - Validation: GitHub returned no workflow runs for the exact PR head `562c588d26b8514e586d783d665373dee68c2f6a` when queried. Tests/build are therefore pending and not claimed as passing.
 - Next: run `npm run test:planning-adapter` and `npm run build` on the exact head; resolve all failures before typed parser/lowering work. Keep PR #38 draft and do not merge until its branch reconciliation and exact-head acceptance gates are satisfied.
+
+
+### 2026-12-14 — Typed source parser connected to Typed IR (validation pending)
+
+- Added an isolated typed-source frontend in `src/lib/mungilTypedParser.ts`; it parses numeric and boolean literals, lexical block scopes, typed/inferred `let` bindings, parentheses, arithmetic, comparisons, equality and boolean operators into the existing Typed IR.
+- Added bounded UTF-8 source size, token count, AST node count, nesting depth and binding count. Parser diagnostics include stable codes and source offsets; unbound/duplicate declarations and invalid operator combinations are rejected before any execution.
+- Added `server/mungilTypedParser.test.ts` for parsing, precedence, booleans, diagnostics and resource-limit regressions; registered the test in `test:planning-adapter`.
+- Compatibility: the v0.1 MGB1 compiler, encoder/decoder, VM and browser workbench are untouched. This parser produces checked Typed IR only; it does not yet emit executable bytecode or claim runtime integration.
+- Validation: pending exact-head GitHub Actions; no test/build success is claimed until workflows report success.
