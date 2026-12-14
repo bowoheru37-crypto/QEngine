@@ -32,3 +32,12 @@ test("enforces source, token, node and nesting limits", () => {
   assert.equal(parseMungilTypedSource("{ 1 }",{maxNodes:1}).ok,false);
   assert.equal(parseMungilTypedSource("((((1))))",{maxDepth:2}).ok,false);
 });
+
+
+test("parses unary minus and folds negative numeric literals", () => {
+  const negative=parseMungilTypedSource("{ let x: f64 = -2; x * -3 }");
+  assert.equal(negative.ok,true);
+  assert.equal(negative.ir?.kind,"block");
+  const invalid=parseMungilTypedSource("-true");
+  assert.equal(invalid.ok,false);
+});
