@@ -493,7 +493,9 @@ export async function parseProjectAssetBundle(
 export async function createProjectAssetBundle(
   manifestValue: unknown,
   blobsByAssetId: ReadonlyMap<string, Blob>,
+  options: { signal?: AbortSignal } = {},
 ): Promise<Blob> {
+  if (options.signal?.aborted) zipFail('ASSET_BUNDLE_ABORTED');
   const manifest = validateAssetManifest(manifestValue);
   validateSupportedManifest(manifest);
   if (manifest.assets.length > MAX_PROJECT_ASSET_COUNT) zipFail('ASSET_BUNDLE_ENTRY_LIMIT');
@@ -510,6 +512,7 @@ export async function createProjectAssetBundle(
 
   let totalBytes = new TextEncoder().encode(serializedManifest).byteLength;
   for (const asset of manifest.assets) {
+    if (options.signal?.aborted) zipFail('ASSET_BUNDLE_ABORTED');
     const blob = blobsByAssetId.get(asset.id);
     if (!blob || blob.size !== asset.sizeBytes || blob.size > MAX_ASSET_FILE_BYTES
       || blob.size > MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES) {
@@ -517,6 +520,7 @@ export async function createProjectAssetBundle(
     }
     const bytes = new Uint8Array(await blob.arrayBuffer());
     if (await sha256Hex(bytes) !== asset.sha256) zipFail('ASSET_CHECKSUM_MISMATCH');
+    if (options.signal?.aborted) zipFail('ASSET_BUNDLE_ABORTED');
     assertImportedFileMatchesAsset(asset, bytes);
     totalBytes += bytes.byteLength;
     if (totalBytes > MAX_PROJECT_ASSET_BUNDLE_UNCOMPRESSED_BYTES
@@ -526,11 +530,13 @@ export async function createProjectAssetBundle(
     zip.file(asset.path, blob, { createFolders: false, date: FIXED_ZIP_DATE });
   }
 
+  if (options.signal?.aborted) zipFail('ASSET_BUNDLE_ABORTED');
   const archive = await zip.generateAsync({
     type: 'blob',
     compression: 'STORE',
     mimeType: 'application/zip',
   });
+  if (options.signal?.aborted) zipFail('ASSET_BUNDLE_ABORTED');
   if (archive.size > MAX_PROJECT_ASSET_BUNDLE_BYTES) zipFail('ASSET_BUNDLE_ARCHIVE_LIMIT');
   return archive;
 }

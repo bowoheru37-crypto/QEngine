@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import JSZip from 'jszip';
 import {
   calculateProjectAssetZipCrc32,
   createProjectAssetBundle,
@@ -213,6 +214,20 @@ describe('bounded project asset ZIP preflight', () => {
 });
 
 describe('QEngine project asset bundle import/export', () => {
+  it('imports a standard DEFLATE archive emitted by JSZip', async () => {
+    const manifest = await bundleManifest();
+    const zip = new JSZip();
+    zip.file(PROJECT_ASSET_BUNDLE_MANIFEST_PATH, JSON.stringify(manifest));
+    zip.file(manifest.assets[0].path, PNG_BYTES);
+    const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const inspected = preflightProjectAssetZip(bytes);
+    assert.ok(inspected.every((entry) => entry.method === 8));
+    const parsed = await parseProjectAssetBundle(new Blob([bytes]));
+    assert.equal(parsed.files.length, 1);
+    assert.equal(parsed.files[0].asset.sha256, manifest.assets[0].sha256);
+    assert.deepEqual(Array.from(new Uint8Array(await parsed.files[0].blob.arrayBuffer())), Array.from(PNG_BYTES));
+  });
+
   it('round-trips a supported asset with stable metadata, checksum and bytes', async () => {
     const manifest = await bundleManifest();
     const archive = await createProjectAssetBundle(manifest, new Map([[ASSET_ID, new Blob([PNG_BYTES], { type: 'image/png' })]]));
