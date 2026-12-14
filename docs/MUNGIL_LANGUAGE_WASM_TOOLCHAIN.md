@@ -95,8 +95,8 @@ The dedicated test suite `server/mungilToolchain.test.ts` covers arithmetic prec
 
 The next stages require separate designs and acceptance evidence:
 
-1. Language foundations: variables, lexical scopes, typed values, diagnostics, source maps, modules, standard library and stable grammar.
-2. Compiler infrastructure: typed IR, optimization passes, deterministic builds, debug metadata, disassembler, assembler and versioned package manifest.
+1. Language foundations: an experimental typed-source slice now supports `f64` / `bool`, lexical `let` bindings, nested scopes, shadowing and structured diagnostics. Functions/calls, modules/imports, strings, collections, user-defined types, control flow, source maps and a stable standard library remain unfinished.
+2. Compiler infrastructure: typed IR validation, bounded source parsing, constant folding and a fuel-bounded typed interpreter now exist as a separate experimental path documented in [MUNGIL_TYPED_LANGUAGE.md](./MUNGIL_TYPED_LANGUAGE.md). Typed-to-MGB1 code generation, a separately versioned compact bytecode, debug metadata, assembler and package manifest remain unfinished.
 3. Runtime: sandboxed WASM execution, fuel/instruction budgets, memory quotas, capability-based host ABI, cancellation and deterministic replay.
 4. Game APIs: input, scene graph, entity/component model, math, vectors, matrices, transforms, camera, animation, audio, events and fixed-step simulation.
 5. Physics: collision shapes, broadphase/narrowphase, integration, constraints, deterministic stepping and cross-runtime conformance tests.
