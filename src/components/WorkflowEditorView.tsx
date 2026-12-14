@@ -72,7 +72,6 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
   const edges = effectiveDna.gameplay.mechanicEdges || [];
   const crossModalEvents = effectiveDna.audioVisual.events || [];
 
-  const [simTick, setSimTick] = useState(0);
   const simTickRef = useRef(0);
   const [runtimeRunner, setRuntimeRunner] = useState<PreparedMungilWasmRunner | null>(null);
   const [simAutoPlay, setSimAutoPlay] = useState(false);
@@ -152,7 +151,6 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
     const id = window.setInterval(() => {
       const next = simTickRef.current + 1;
       simTickRef.current = next;
-      setSimTick(next);
       stepSimulation(next, runtimeRunner);
     }, 650);
     return () => window.clearInterval(id);
@@ -419,7 +417,6 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
                 if (!runtimeRunner) return;
                 const next = simTickRef.current + 1;
                 simTickRef.current = next;
-                setSimTick(next);
                 stepSimulation(next, runtimeRunner);
               }}
               className="min-h-[36px] px-3 rounded-lg bg-[#a4f36c] text-[#09121e] text-xs font-bold inline-flex items-center gap-1"
@@ -440,7 +437,6 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
               onClick={() => {
                 setSimAutoPlay(false);
                 simTickRef.current = 0;
-                setSimTick(0);
                 setSimState(null);
               }}
               className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1"
