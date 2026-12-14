@@ -64,7 +64,7 @@ jobs:
           test -s dist/manifest.webmanifest
           test -d dist/assets
           grep -q '/QEngine/assets/' dist/index.html
-          if grep -Eq 'src/main\\.tsx|href="/src/|src="/src/' dist/index.html; then
+          if grep -Eq 'src/main[.]tsx|href="/src/|src="/src/' dist/index.html; then
             echo "Uncompiled source entry point found in production HTML" >&2
             exit 1
           fi
