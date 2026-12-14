@@ -986,14 +986,14 @@ test("Web IDE compiles, exports and re-imports Mungil source and MGB2 bytecode",
   const mgbPath = await mgbDownload.path();
   expect(mgbPath).toBeTruthy();
 
-  await page.getByLabel("Impor sumber Mungil atau biner MGB").setInputFiles(mgbPath);
-  await expect(page.getByText(/Inspeksi Biner logic\\.mgb2 \\(MGB2 v2\\)/)).toBeVisible();
-  await expect(page.getByText(/Disassembly Bytecode/)).toBeVisible();
-
   const wasmDownloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Unduh .wasm" }).click();
   const wasmDownload = await wasmDownloadPromise;
   expect(wasmDownload.suggestedFilename()).toBe("logic.wasm");
   const wasmBytes = await readFile(await wasmDownload.path());
   expect(wasmBytes.subarray(0, 4)).toEqual(Buffer.from([0x00, 0x61, 0x73, 0x6d]));
+
+  await page.getByLabel("Impor sumber Mungil atau biner MGB").setInputFiles(mgbPath);
+  await expect(page.getByText(/Inspeksi Biner logic\\.mgb2 \\(MGB2 v2\\)/)).toBeVisible();
+  await expect(page.getByText(/Disassembly Bytecode/)).toBeVisible();
 });
