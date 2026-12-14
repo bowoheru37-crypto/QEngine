@@ -637,9 +637,9 @@ test("Project Asset Studio remains usable on a narrow mobile viewport", async ({
   await mockExternalServices(page);
   await page.route("**/api/games/generate-stream", route => {
     const body = [
-      'event: progress\\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
-      'event: complete\\ndata: ' + JSON.stringify({ game: fixture })
-    ].join("\\n\\n") + "\\n\\n";
+      'event: progress\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\n\n") + "\n\n";
     return route.fulfill({
       status: 200,
       contentType: "text/event-stream",
