@@ -631,7 +631,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           </button>
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">Format aset aktif: PNG, WebP, MP3, OGG, WAV (maksimal 10 MB per file). Bundle aset ZIP memuat manifest qengine.assets/v1 dan hanya format tersebut; batas arsip 20 MB, hasil ekstraksi 18 MB, 200 aset, serta pemeriksaan path/CRC/SHA-256 sebelum satu transaksi IndexedDB. ZIP terenkripsi/ZIP64, referensi scene/legacy, dependensi, SVG, video, dan model 3D belum didukung.</p>
+      <p className="mt-2 text-[11px] text-slate-500">Format aktif: PNG, WebP, MP3, OGG, WAV (maksimal 10 MB per file). ZIP aset tetap untuk transfer asset-only. ZIP graph memuat qengine.project-graph/v1, manifest bertipe, dokumen scene/map/level, dan seluruh Blob aset; path, ukuran, CRC, SHA-256, serta penutupan referensi diverifikasi sebelum penyimpanan. Graph metadata dan Blob memakai dua database IndexedDB dengan rollback kompensasi, bukan satu transaksi lintas database. Batas arsip 20 MB, hasil ekstraksi 18 MB, 200 aset. ZIP terenkripsi/ZIP64, dependensi eksternal, SVG, video, dan model 3D belum didukung.</p>
       {progress && <p role="status" className="mt-3 text-xs text-slate-600 dark:text-slate-300">{progress}</p>}
       {busy && <button type="button" onClick={() => abortRef.current?.abort()} className="mt-2 min-h-9 rounded-lg border border-amber-500 px-3 text-xs font-semibold">Batalkan proses</button>}
       {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
