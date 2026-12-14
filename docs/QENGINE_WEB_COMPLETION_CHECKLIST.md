@@ -7,6 +7,7 @@
 - Run 2 features are implemented but not ACCEPTED until exact-head CI, adversarial media fixtures, MGB1/MGB2/WASM parity and malformed-bytecode tests, mobile low-memory tests, and runtime-bound prompt-to-playable acceptance pass.
 - Workflow simulation now prepares the Mungil MGB2/WASM runner once and reuses it across simulation ticks; regression coverage was added for changing parameters and VM/WASM parity. Exact-head CI is pending, and physical itel A70 performance remains unverified.
 - The DOMPurify/linkedom SVG sanitizer regression suite is now part of `test:planning-adapter`, so SVG security cases run in required CI rather than relying only on a prior manual invocation. Exact-head result is pending.
+- The GLB/glTF preview decoder now validates accessor offsets/counts/strides and both declared bufferView/buffer bounds before reading positions or indices; malformed out-of-range accessor regression coverage is included. Exact-head CI is pending; full glTF conformance/external URI packaging remain open.
 - Production target remains browser-first and mobile-first. Physical itel A70 verification, complete asset formats/dependency resolution, gameplay/runtime binding, offline reliability, hosting/observability/rollback and owner sign-off remain open.
 - Preserve QDAS-001 directory layout; do not claim all issue scopes complete merely because code exists.
 
