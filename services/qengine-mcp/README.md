@@ -7,7 +7,7 @@ A standalone, stateless Streamable HTTP MCP service that exposes the secured QEn
 - `qengine_health`: reads QEngine provider readiness through `GET /api/agent/health`.
 - `qengine_generate_game`: generates a self-contained HTML5 game through `POST /api/agent/generate`.
 
-The generation tool returns the full HTML source and QEngine's static-preflight report. Static preflight is not browser runtime, gameplay, or physical-device acceptance.
+The generation tool returns the full HTML source and QEngine's static-preflight report. Static preflight is not browser runtime, gameplay, or physical-device acceptance. The MCP schema intentionally mirrors the canonical OpenAPI request contract; unsupported fields are rejected rather than silently forwarded. Refinement is not exposed as an MCP tool because the current Agent REST API does not define a refinement endpoint. The existing QEngine refinement pipeline remains owned by the backend.
 
 ## Required environment
 
@@ -44,7 +44,10 @@ After Render assigns the hostname, set `MCP_ALLOWED_HOST` to that exact hostname
 - Bearer authentication is checked before any MCP protocol request.
 - Host header must exactly match the configured service hostname.
 - Origin values are syntax-checked; cross-origin remote MCP clients are supported.
-- MCP request bodies are capped at 4 MiB; upstream responses are capped at 2 MiB.
+- MCP request bodies are capped at 4 MiB; upstream responses are streamed and capped at 2 MiB before decoding.
+- Health GET requests may retry twice for transient failures; generation POST requests are never automatically retried, avoiding duplicate generation without an idempotency contract.
+- Upstream redirects are rejected; the upstream base URL must be an HTTPS origin (HTTP is permitted only for localhost development).
+- Logs contain allowlisted operational metadata only, never prompts, credentials, response bodies, or raw upstream error messages.
 - Generation calls have a 120-second timeout.
 - The service does not log prompts, bearer tokens, or generated HTML.
 - This is a stateless bridge; no game source is persisted by this service.
