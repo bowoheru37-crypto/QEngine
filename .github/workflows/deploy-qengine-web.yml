@@ -68,6 +68,23 @@ jobs:
             echo "Uncompiled source entry point found in production HTML" >&2
             exit 1
           fi
+          node --input-type=module <<'NODE'
+          import { readFileSync, existsSync } from 'node:fs';
+          const html = readFileSync('dist/index.html', 'utf8');
+          const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+            .map((match) => match[1])
+            .filter((url) => url.startsWith('/QEngine/assets/'));
+          const scripts = refs.filter((url) => url.endsWith('.js'));
+          const styles = refs.filter((url) => url.endsWith('.css'));
+          if (!scripts.length || !styles.length) {
+            throw new Error('Production HTML must reference at least one compiled JS bundle and CSS bundle.');
+          }
+          for (const url of refs) {
+            const localPath = 'dist/' + url.slice('/QEngine/'.length);
+            if (!existsSync(localPath)) throw new Error('Missing referenced production asset: ' + localPath);
+          }
+          console.log('Verified ' + scripts.length + ' JS and ' + styles.length + ' CSS production asset references.');
+          NODE
           touch dist/.nojekyll
           echo "Production artifact verified: compiled assets and /QEngine/ base path."
       - name: Upload GitHub Pages artifact
@@ -76,8 +93,8 @@ jobs:
           path: dist
 
   deploy:
-    name: Deploy GitHub Pages
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: Deploy and smoke-test GitHub Pages
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -87,3 +104,41 @@ jobs:
       - name: Publish verified artifact
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify live site serves the compiled application
+        shell: bash
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          SITE_URL="${SITE_URL%/}/"
+          html_file="$(mktemp)"
+          trap 'rm -f "$html_file"' EXIT
+
+          for attempt in $(seq 1 24); do
+            if curl --fail --silent --show-error --location --max-time 20 "$SITE_URL" -o "$html_file"; then
+              if grep -Eq '/QEngine/assets/[^"]+[.]js' "$html_file"; then
+                break
+              fi
+            fi
+            if [ "$attempt" -eq 24 ]; then
+              echo "Live Pages HTML did not expose the compiled Vite JS bundle." >&2
+              grep -Eo '<script[^>]+src="[^"]+"' "$html_file" || true
+              exit 1
+            fi
+            sleep 5
+          done
+
+          if grep -Eq 'src/main[.]tsx|src="/src/|href="/src/' "$html_file"; then
+            echo "Live Pages is serving an uncompiled source entry point." >&2
+            exit 1
+          fi
+
+          js_path="$(grep -Eo '/QEngine/assets/[^"]+[.]js' "$html_file" | head -n 1)"
+          css_path="$(grep -Eo '/QEngine/assets/[^"]+[.]css' "$html_file" | head -n 1)"
+          test -n "$js_path"
+          test -n "$css_path"
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "${SITE_URL%/}${js_path#/QEngine}" -o /dev/null
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "${SITE_URL%/}${css_path#/QEngine}" -o /dev/null
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "${SITE_URL%/}/sw.js" -o /dev/null
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "${SITE_URL%/}/manifest.webmanifest" -o /dev/null
+          echo "Live Pages smoke test passed: compiled JS, CSS, service worker and manifest are reachable."
