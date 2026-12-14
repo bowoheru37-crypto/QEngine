@@ -822,3 +822,14 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Confirmed root causes: proof URLs ignored the `/QEngine/` base path; Godot Explorer depended on Express API routes absent from static Pages; mobile Firebase used popup-only sign-in and swallowed actionable errors; FPS UI defaulted to an unmeasured 60; starter game touch movement and opening difficulty were too aggressive for entry-level mobile.
 - Implemented candidate fixes on `integration/asset-workspace-mainline`: base-aware proof assets, build-generated static Godot index, raw source inspector, mobile Google redirect/auth handoff, truthful FPS display, and more forgiving/touch-aware starter game.
 - Added Playwright regression cases. This batch remains **IN PROGRESS** pending exact-head build/typecheck/lint/E2E, production Pages resource checks, and physical itel A70 retest. Firebase Authorized Domains/provider configuration remains an external owner-side gate.
+
+
+## 2026-12-15 — screenshot-driven itel A70 recovery batch (repository/deployment complete)
+
+- PR #68 merged: `f8877e3c5fb2833f2bddd72b9e497e724eb4005f`.
+- Root fixes: Pages base-aware proof media, build-generated static Godot index and raw source inspector, mobile Firebase redirect/auth handoff and actionable errors, fairer touch-aware Orbital Core Defender, honest FPS telemetry.
+- Exact-head CI passed: Validate, Pages build artifact, Chromium mobile/desktop E2E, headless Godot export, Agent API container, Secret Scanning.
+- Production Pages deployment and expanded live smoke test passed, including `data/godot-ecosystem.json` and all six proof assets. Static index reports 6,871 source files and eight subsystems.
+- Lighthouse (3 runs): Performance 99; Accessibility/Best Practices/SEO 100; median LCP 1,670 ms, CLS 0, TBT 0 ms; unused JS reduction 78.7%.
+- **Repository and deployment scope complete. Physical acceptance remains open** pending retest on the user's itel A70, especially touch/gameplay, video playback, Godot Explorer source loading and Google sign-in. Firebase Console Authorized Domains/provider settings require owner-side verification.
+- Detailed evidence: `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`.
