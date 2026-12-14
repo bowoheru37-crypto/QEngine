@@ -814,3 +814,11 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Lighthouse: three runs all scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,536.01 ms, CLS 0.004061, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16727173790`.
 - This verifies schema-based JSON authoring and graph archive restore for Scene/Map/Level. Visual scene manipulation, tile painting, level layout tools and game-runtime binding remain unimplemented.
 - Issue #36 remains OPEN for legacy migration, broader media/preview, full mobile asset-workspace and production operations.
+
+
+## 2026-12-15 — physical Android regression batch (in progress)
+
+- Audit: `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`.
+- Confirmed root causes: proof URLs ignored the `/QEngine/` base path; Godot Explorer depended on Express API routes absent from static Pages; mobile Firebase used popup-only sign-in and swallowed actionable errors; FPS UI defaulted to an unmeasured 60; starter game touch movement and opening difficulty were too aggressive for entry-level mobile.
+- Implemented candidate fixes on `integration/asset-workspace-mainline`: base-aware proof assets, build-generated static Godot index, raw source inspector, mobile Google redirect/auth handoff, truthful FPS display, and more forgiving/touch-aware starter game.
+- Added Playwright regression cases. This batch remains **IN PROGRESS** pending exact-head build/typecheck/lint/E2E, production Pages resource checks, and physical itel A70 retest. Firebase Authorized Domains/provider configuration remains an external owner-side gate.
