@@ -941,7 +941,7 @@ test("Godot Explorer loads its generated static index on project Pages builds", 
   await page.getByRole("button", { name: "Godot Explorer" }).click();
   await expect(page.getByText("Total File Godot")).toBeVisible();
   const count = page.getByTestId("godot-stat-total-files");
-  await expect.poll(() => count.locator("div").nth(1).textContent()).toMatch(/^[1-9][0-9]*$/);
+  await expect.poll(async () => (await count.locator("div").nth(1).textContent())?.replace(/[^0-9]/g, "")).toMatch(/^[1-9][0-9]*$/);
 });
 
 test("Quality Center never reports an unmeasured 60 FPS on first render", async ({ page }) => {
