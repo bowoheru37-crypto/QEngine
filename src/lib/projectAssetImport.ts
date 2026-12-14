@@ -1,14 +1,14 @@
 import {
   detectFormatAndRole,
-  inspectAudioDurationHeader,
   isGameAssetBytesMatchingFormat,
-  parseImageDimensionsFromBytes,
   sanitizeAssetFileName,
 } from './gameAssets';
 import type { GameAssetFormat } from '../types/game';
 import type { QEngineAssetFormat, QEngineAssetKind } from '../types/assets';
 
 export const MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_IMAGE_DIMENSION = 16_384;
+const MAX_IMAGE_PIXELS = 64_000_000;
 
 const MIME_BY_FORMAT: Partial<Record<GameAssetFormat, string>> = {
   png: 'image/png',
@@ -30,10 +30,269 @@ export interface ProjectAssetImportInfo {
   durationMs?: number;
 }
 
+function ascii(bytes: Uint8Array, offset: number, length: number): string {
+  if (offset < 0 || length < 0 || offset + length > bytes.byteLength) return '';
+  let value = '';
+  for (let i = offset; i < offset + length; i += 1) value += String.fromCharCode(bytes[i]);
+  return value;
+}
+
+function uint32be(bytes: Uint8Array, offset: number): number {
+  if (offset < 0 || offset + 4 > bytes.byteLength) return -1;
+  return new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0, false);
+}
+
+function uint32le(bytes: Uint8Array, offset: number): number {
+  if (offset < 0 || offset + 4 > bytes.byteLength) return -1;
+  return new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0, true);
+}
+
+function inspectPng(bytes: Uint8Array): { width: number; height: number } | null {
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.byteLength < 45 || !signature.every((value, index) => bytes[index] === value)) return null;
+
+  let offset = 8;
+  let chunkCount = 0;
+  let width = 0;
+  let height = 0;
+  let sawHeader = false;
+  let sawImageData = false;
+  let sawEnd = false;
+
+  while (offset + 12 <= bytes.byteLength && chunkCount < 4096) {
+    chunkCount += 1;
+    const chunkLength = uint32be(bytes, offset);
+    if (chunkLength < 0 || chunkLength > bytes.byteLength - offset - 12) return null;
+    const type = ascii(bytes, offset + 4, 4);
+    const dataOffset = offset + 8;
+
+    if (!sawHeader) {
+      if (type !== 'IHDR' || chunkLength !== 13) return null;
+      width = uint32be(bytes, dataOffset);
+      height = uint32be(bytes, dataOffset + 4);
+      const bitDepth = bytes[dataOffset + 8];
+      const colorType = bytes[dataOffset + 9];
+      const compression = bytes[dataOffset + 10];
+      const filter = bytes[dataOffset + 11];
+      const interlace = bytes[dataOffset + 12];
+      const validDepths: Record<number, number[]> = {
+        0: [1, 2, 4, 8, 16],
+        2: [8, 16],
+        3: [1, 2, 4, 8],
+        4: [8, 16],
+        6: [8, 16],
+      };
+      if (
+        width <= 0 || height <= 0
+        || !validDepths[colorType]?.includes(bitDepth)
+        || compression !== 0 || filter !== 0 || (interlace !== 0 && interlace !== 1)
+      ) return null;
+      sawHeader = true;
+    } else if (type === 'IHDR') {
+      return null;
+    }
+
+    if (type === 'IDAT') {
+      if (chunkLength <= 0) return null;
+      sawImageData = true;
+    }
+
+    offset += chunkLength + 12;
+    if (type === 'IEND') {
+      if (chunkLength !== 0 || !sawImageData) return null;
+      sawEnd = true;
+      break;
+    }
+  }
+
+  if (!sawHeader || !sawImageData || !sawEnd || offset !== bytes.byteLength) return null;
+  return { width, height };
+}
+
+function inspectWebp(bytes: Uint8Array): { width: number; height: number } | null {
+  if (
+    bytes.byteLength < 26
+    || ascii(bytes, 0, 4) !== 'RIFF'
+    || ascii(bytes, 8, 4) !== 'WEBP'
+    || uint32le(bytes, 4) !== bytes.byteLength - 8
+  ) return null;
+
+  let offset = 12;
+  let count = 0;
+  let dimensions: { width: number; height: number } | null = null;
+  let hasEncodedImage = false;
+
+  while (offset < bytes.byteLength && count < 64) {
+    count += 1;
+    if (offset + 8 > bytes.byteLength) return null;
+    const type = ascii(bytes, offset, 4);
+    const size = uint32le(bytes, offset + 4);
+    if (size < 0 || size > bytes.byteLength - offset - 8) return null;
+    const data = offset + 8;
+    const end = data + size;
+    const paddedEnd = end + (size & 1);
+    if (paddedEnd > bytes.byteLength) return null;
+
+    if (type === 'VP8X') {
+      if (size < 10) return null;
+      dimensions = {
+        width: 1 + bytes[data + 4] + (bytes[data + 5] << 8) + (bytes[data + 6] << 16),
+        height: 1 + bytes[data + 7] + (bytes[data + 8] << 8) + (bytes[data + 9] << 16),
+      };
+    } else if (type === 'VP8L') {
+      if (size < 5 || bytes[data] !== 0x2f) return null;
+      const packed = uint32le(bytes, data + 1);
+      dimensions = {
+        width: (packed & 0x3fff) + 1,
+        height: ((packed >>> 14) & 0x3fff) + 1,
+      };
+      hasEncodedImage = true;
+    } else if (type === 'VP8 ') {
+      if (
+        size < 11
+        || bytes[data + 3] !== 0x9d
+        || bytes[data + 4] !== 0x01
+        || bytes[data + 5] !== 0x2a
+      ) return null;
+      const view = new DataView(bytes.buffer, bytes.byteOffset + data + 6, 4);
+      dimensions = {
+        width: view.getUint16(0, true) & 0x3fff,
+        height: view.getUint16(2, true) & 0x3fff,
+      };
+      hasEncodedImage = true;
+    }
+
+    offset = paddedEnd;
+  }
+
+  if (offset !== bytes.byteLength || count >= 64 || !hasEncodedImage || !dimensions
+    || dimensions.width <= 0 || dimensions.height <= 0) return null;
+  return dimensions;
+}
+
+function inspectWav(bytes: Uint8Array): { durationMs: number } | null {
+  if (
+    bytes.byteLength < 46
+    || ascii(bytes, 0, 4) !== 'RIFF'
+    || ascii(bytes, 8, 4) !== 'WAVE'
+    || uint32le(bytes, 4) !== bytes.byteLength - 8
+  ) return null;
+
+  let offset = 12;
+  let format: { channels: number; sampleRate: number; byteRate: number; blockAlign: number; bits: number; encoding: number } | null = null;
+  let dataBytes = 0;
+  let chunkCount = 0;
+
+  while (offset + 8 <= bytes.byteLength && chunkCount < 128) {
+    chunkCount += 1;
+    const type = ascii(bytes, offset, 4);
+    const size = uint32le(bytes, offset + 4);
+    if (size < 0 || size > bytes.byteLength - offset - 8) return null;
+    const data = offset + 8;
+    const end = data + size;
+    const paddedEnd = end + (size & 1);
+    if (paddedEnd > bytes.byteLength) return null;
+
+    if (type === 'fmt ') {
+      if (size < 16) return null;
+      const view = new DataView(bytes.buffer, bytes.byteOffset + data, size);
+      format = {
+        encoding: view.getUint16(0, true),
+        channels: view.getUint16(2, true),
+        sampleRate: view.getUint32(4, true),
+        byteRate: view.getUint32(8, true),
+        blockAlign: view.getUint16(12, true),
+        bits: view.getUint16(14, true),
+      };
+    } else if (type === 'data') {
+      dataBytes += size;
+      if (!Number.isSafeInteger(dataBytes)) return null;
+    }
+
+    offset = paddedEnd;
+  }
+
+  if (offset !== bytes.byteLength || chunkCount >= 128 || !format || dataBytes <= 0) return null;
+  const { encoding, channels, sampleRate, byteRate, blockAlign, bits } = format;
+  if (
+    (encoding !== 1 && encoding !== 3)
+    || channels < 1 || channels > 8
+    || sampleRate < 8_000 || sampleRate > 192_000
+    || ![8, 16, 24, 32].includes(bits)
+    || (encoding === 3 && bits !== 32)
+  ) return null;
+
+  const expectedAlign = channels * (bits / 8);
+  if (
+    blockAlign !== expectedAlign
+    || byteRate !== sampleRate * blockAlign
+    || dataBytes % blockAlign !== 0
+  ) return null;
+
+  return { durationMs: Math.max(1, Math.round((dataBytes / byteRate) * 1000)) };
+}
+
+function hasMp3Frame(bytes: Uint8Array, startOffset: number): boolean {
+  const mpeg1Layer1 = [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448];
+  const mpeg1Layer2 = [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384];
+  const mpeg1Layer3 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  const mpeg2Layer1 = [0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256];
+  const mpeg2Layer23 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+
+  for (let offset = startOffset; offset < Math.min(bytes.byteLength - 3, startOffset + 64); offset += 1) {
+    if (bytes[offset] !== 0xff || (bytes[offset + 1] & 0xe0) !== 0xe0) continue;
+    const version = (bytes[offset + 1] >>> 3) & 0x03;
+    const layer = (bytes[offset + 1] >>> 1) & 0x03;
+    const bitrateIndex = (bytes[offset + 2] >>> 4) & 0x0f;
+    const sampleIndex = (bytes[offset + 2] >>> 2) & 0x03;
+    const padding = (bytes[offset + 2] >>> 1) & 0x01;
+    if (version === 1 || layer === 0 || bitrateIndex === 0 || bitrateIndex === 15 || sampleIndex === 3) continue;
+
+    const bitrateTable = version === 3
+      ? (layer === 3 ? mpeg1Layer1 : layer === 2 ? mpeg1Layer2 : mpeg1Layer3)
+      : (layer === 3 ? mpeg2Layer1 : mpeg2Layer23);
+    const bitrate = bitrateTable[bitrateIndex] * 1000;
+    const baseRates = [44_100, 48_000, 32_000];
+    const sampleRate = version === 3 ? baseRates[sampleIndex]
+      : version === 2 ? baseRates[sampleIndex] / 2 : baseRates[sampleIndex] / 4;
+    const frameLength = layer === 3
+      ? Math.floor((12 * bitrate / sampleRate + padding) * 4)
+      : Math.floor((version === 3 ? 144 : 72) * bitrate / sampleRate) + padding;
+    if (frameLength >= 4 && offset + frameLength <= bytes.byteLength) return true;
+  }
+  return false;
+}
+
+function isMp3Payload(bytes: Uint8Array): boolean {
+  if (ascii(bytes, 0, 3) !== 'ID3') return hasMp3Frame(bytes, 0);
+  if (bytes.byteLength < 10 || bytes[3] < 2 || bytes[3] > 4) return false;
+  if ((bytes[6] | bytes[7] | bytes[8] | bytes[9]) & 0x80) return false;
+  const tagSize = (bytes[6] << 21) | (bytes[7] << 14) | (bytes[8] << 7) | bytes[9];
+  const hasFooter = bytes[3] === 4 && (bytes[5] & 0x10) !== 0;
+  const frameOffset = 10 + tagSize + (hasFooter ? 10 : 0);
+  return frameOffset < bytes.byteLength && hasMp3Frame(bytes, frameOffset);
+}
+
+function isOggAudioPayload(bytes: Uint8Array): boolean {
+  if (bytes.byteLength < 28 || ascii(bytes, 0, 4) !== 'OggS' || bytes[4] !== 0) return false;
+  const segmentCount = bytes[26];
+  if (segmentCount === 0 || 27 + segmentCount > bytes.byteLength) return false;
+  let bodySize = 0;
+  for (let i = 0; i < segmentCount; i += 1) bodySize += bytes[27 + i];
+  const bodyOffset = 27 + segmentCount;
+  if (bodySize <= 0 || bodyOffset + bodySize > bytes.byteLength) return false;
+
+  const body = bytes.subarray(bodyOffset, bodyOffset + bodySize);
+  const isOpus = ascii(body, 0, 8) === 'OpusHead' && body.byteLength >= 19;
+  const isVorbis = body[0] === 0x01 && ascii(body, 1, 6) === 'vorbis' && body.byteLength >= 30;
+  const isOggFlac = body[0] === 0x7f && ascii(body, 1, 4) === 'FLAC' && body.byteLength >= 9;
+  return isOpus || isVorbis || isOggFlac;
+}
+
 /**
  * Validates project-library files without invoking the Generator's 350 KB
- * Base64/data-URI attachment parser. Validation remains partial: safe preview
- * decoding and unsupported active formats remain separate acceptance gates.
+ * Base64/data-URI attachment parser. This checks bounded container/header
+ * structure, not full media decoding; browser preview errors remain visible.
  */
 export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): ProjectAssetImportInfo {
   const safeName = sanitizeAssetFileName(fileName);
@@ -60,14 +319,15 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
     ? 'image'
     : 'audio';
 
-  if (kind === 'image') {
-    const dimensions = parseImageDimensionsFromBytes(bytes, detected.format as 'png' | 'webp');
-    if (!dimensions
-      || dimensions.width > 16_384
-      || dimensions.height > 16_384
-      || dimensions.width * dimensions.height > 64_000_000) {
-      throw new Error('ASSET_IMAGE_DIMENSIONS_INVALID');
-    }
+  if (detected.format === 'png' || detected.format === 'webp') {
+    const dimensions = detected.format === 'png' ? inspectPng(bytes) : inspectWebp(bytes);
+    if (!dimensions) throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
+    if (
+      dimensions.width > MAX_IMAGE_DIMENSION
+      || dimensions.height > MAX_IMAGE_DIMENSION
+      || dimensions.width * dimensions.height > MAX_IMAGE_PIXELS
+    ) throw new Error('ASSET_IMAGE_DIMENSIONS_INVALID');
+
     return {
       name: safeName,
       format: detected.format as QEngineAssetFormat,
@@ -78,12 +338,20 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
     };
   }
 
-  const durationSec = inspectAudioDurationHeader(bytes, detected.format);
+  if (detected.format === 'mp3' && !isMp3Payload(bytes)) {
+    throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
+  }
+  if (detected.format === 'ogg' && !isOggAudioPayload(bytes)) {
+    throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
+  }
+  const wav = detected.format === 'wav' ? inspectWav(bytes) : null;
+  if (detected.format === 'wav' && !wav) throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
+
   return {
     name: safeName,
     format: detected.format as QEngineAssetFormat,
     mimeType,
     kind,
-    ...(durationSec && durationSec > 0 ? { durationMs: Math.round(durationSec * 1000) } : {}),
+    ...(wav ? { durationMs: wav.durationMs } : {}),
   };
 }
