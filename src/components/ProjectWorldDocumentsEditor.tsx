@@ -12,6 +12,8 @@ import { listStoredAssets } from '../lib/assetStore';
 
 interface ProjectWorldDocumentsEditorProps {
   projectId: string;
+  revisionSignal: number | null;
+  onRevisionChange: (revision: number) => void;
 }
 
 type DocumentKind = 'scene' | 'map' | 'level';
@@ -55,7 +57,7 @@ function documentKey(document: QEngineWorldDocumentV1): string {
   return document.schemaVersion + ':' + document.id;
 }
 
-export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorProps> = ({ projectId }) => {
+export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorProps> = ({ projectId, revisionSignal, onRevisionChange }) => {
   const [documents, setDocuments] = useState<QEngineWorldDocumentV1[]>([]);
   const [selectedKey, setSelectedKey] = useState('');
   const [editorText, setEditorText] = useState('');
@@ -81,7 +83,7 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
 
   useEffect(() => {
     void load().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'PROJECT_GRAPH_LOAD_FAILED'));
-  }, [load]);
+  }, [load, revisionSignal]);
 
   useEffect(() => {
     if (selected) setEditorText(JSON.stringify(selected, null, 2));
@@ -126,6 +128,7 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
       }, { expectedRevision: currentRevision });
       setDocuments(saved.documents);
       setRevision(saved.revision);
+      onRevisionChange(saved.revision);
       setSelectedKey((key) => saved.documents.some((document) => documentKey(document) === key)
         ? key : saved.documents[0] ? documentKey(saved.documents[0]) : '');
       setStatus(`Graph tersimpan · revision ${saved.revision} · ${saved.documents.length} dokumen.`);
