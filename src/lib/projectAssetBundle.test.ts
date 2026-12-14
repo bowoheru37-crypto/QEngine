@@ -1,0 +1,281 @@
+import { Buffer } from 'node:buffer';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  calculateProjectAssetZipCrc32,
+  createProjectAssetBundle,
+  parseProjectAssetBundle,
+  preflightProjectAssetZip,
+  PROJECT_ASSET_BUNDLE_MANIFEST_PATH,
+} from './projectAssetBundle.ts';
+import type { QEngineAssetManifestV1, QEngineAssetRecord } from '../types/assets';
+
+interface ZipEntryInput {
+  name: string;
+  data: Uint8Array;
+  localName?: string;
+  flags?: number;
+  method?: number;
+  crc32?: number;
+  compressedSize?: number;
+  uncompressedSize?: number;
+  localOffset?: number;
+  madeBy?: number;
+  externalAttributes?: number;
+}
+
+function crc32(bytes: Uint8Array): number {
+  return calculateProjectAssetZipCrc32(bytes);
+}
+
+function storedZip(entries: ZipEntryInput[]): Uint8Array {
+  const localParts: Buffer[] = [];
+  const centralParts: Buffer[] = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const localName = Buffer.from(entry.localName ?? entry.name, 'utf8');
+    const centralName = Buffer.from(entry.name, 'utf8');
+    const data = Buffer.from(entry.data);
+    const flags = entry.flags ?? 0x0800;
+    const method = entry.method ?? 0;
+    const checksum = entry.crc32 ?? crc32(data);
+    const compressedSize = entry.compressedSize ?? data.byteLength;
+    const uncompressedSize = entry.uncompressedSize ?? data.byteLength;
+    const localOffset = entry.localOffset ?? offset;
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(flags, 6);
+    local.writeUInt16LE(method, 8);
+    local.writeUInt32LE(checksum, 14);
+    local.writeUInt32LE(compressedSize, 18);
+    local.writeUInt32LE(uncompressedSize, 22);
+    local.writeUInt16LE(localName.byteLength, 26);
+    local.writeUInt16LE(0, 28);
+    localParts.push(local, localName, data);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(entry.madeBy ?? 20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(flags, 8);
+    central.writeUInt16LE(method, 10);
+    central.writeUInt32LE(checksum, 16);
+    central.writeUInt32LE(compressedSize, 20);
+    central.writeUInt32LE(uncompressedSize, 24);
+    central.writeUInt16LE(centralName.byteLength, 28);
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt32LE(entry.externalAttributes ?? 0, 38);
+    central.writeUInt32LE(localOffset, 42);
+    centralParts.push(central, centralName);
+
+    offset += local.byteLength + localName.byteLength + data.byteLength;
+  }
+
+  const localBytes = Buffer.concat(localParts);
+  const centralBytes = Buffer.concat(centralParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralBytes.byteLength, 12);
+  eocd.writeUInt32LE(localBytes.byteLength, 16);
+  eocd.writeUInt16LE(0, 20);
+  return Uint8Array.from(Buffer.concat([localBytes, centralBytes, eocd]));
+}
+
+const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+const PNG_BYTES = Uint8Array.from(Buffer.from(PNG_BASE64, 'base64'));
+const ASSET_ID = 'asset_12345678-1234-1234-1234-123456789012';
+const NOW = '2026-12-14T00:00:00.000Z';
+
+async function sha256(bytes: Uint8Array): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, '0')).join('');
+}
+
+async function bundleManifest(sha = await sha256(PNG_BYTES)): Promise<QEngineAssetManifestV1> {
+  const asset: QEngineAssetRecord = {
+    id: ASSET_ID,
+    name: 'sprite.png',
+    path: \`assets/image/\${ASSET_ID}.png\`,
+    kind: 'image',
+    format: 'png',
+    mimeType: 'image/png',
+    sizeBytes: PNG_BYTES.byteLength,
+    sha256: sha,
+    importedAt: NOW,
+    source: 'user-import',
+    validation: 'partial',
+    preview: { available: true, mode: 'image' },
+    dependencies: [],
+    width: 1,
+    height: 1,
+  };
+  return {
+    schemaVersion: 'qengine.assets/v1',
+    projectId: 'project_bundle_test',
+    updatedAt: NOW,
+    assets: [asset],
+    references: [],
+  };
+}
+
+describe('bounded project asset ZIP preflight', () => {
+  it('accepts a canonical stored archive with one manifest and one supported asset', () => {
+    const bytes = storedZip([
+      { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new TextEncoder().encode('{}') },
+      { name: \`assets/image/\${ASSET_ID}.png\`, data: PNG_BYTES },
+    ]);
+    const entries = preflightProjectAssetZip(bytes);
+    assert.deepEqual(entries.map((entry) => entry.name), [
+      PROJECT_ASSET_BUNDLE_MANIFEST_PATH,
+      \`assets/image/\${ASSET_ID}.png\`,
+    ]);
+    assert.equal(entries[1].uncompressedSize, PNG_BYTES.byteLength);
+    assert.equal(entries[1].method, 0);
+  });
+
+  it('rejects traversal, absolute, backslash and encoded-separator paths', () => {
+    const unsafe = [
+      '../payload.bin',
+      '/assets/image/payload.png',
+      'assets\\image\\payload.png',
+      'assets/image/%2e%2e/payload.png',
+      'assets/audio/%2froot.ogg',
+    ];
+    for (const name of unsafe) {
+      const bytes = storedZip([
+        { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new TextEncoder().encode('{}') },
+        { name, data: PNG_BYTES },
+      ]);
+      assert.throws(() => preflightProjectAssetZip(bytes), /ASSET_BUNDLE_PATH_INVALID/, name);
+    }
+  });
+
+  it('rejects duplicate paths using case-insensitive comparison', () => {
+    const bytes = storedZip([
+      { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new TextEncoder().encode('{}') },
+      { name: \`assets/image/\${ASSET_ID}.png\`, data: PNG_BYTES },
+      { name: \`assets/image/\${ASSET_ID.toUpperCase()}.PNG\`, data: PNG_BYTES },
+    ]);
+    assert.throws(() => preflightProjectAssetZip(bytes), /ASSET_BUNDLE_DUPLICATE_PATH/);
+  });
+
+  it('rejects encrypted entries, unsupported compression and symlinks', () => {
+    const base = { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new TextEncoder().encode('{}') };
+    assert.throws(() => preflightProjectAssetZip(storedZip([{ ...base, flags: 0x0801 }])), /ASSET_BUNDLE_FLAGS_UNSUPPORTED/);
+    assert.throws(() => preflightProjectAssetZip(storedZip([{ ...base, method: 12 }])), /ASSET_BUNDLE_COMPRESSION_UNSUPPORTED/);
+    assert.throws(() => preflightProjectAssetZip(storedZip([{
+      ...base,
+      madeBy: (3 << 8) | 20,
+      externalAttributes: 0xa000 << 16,
+    }])), /ASSET_BUNDLE_FILE_TYPE_UNSUPPORTED/);
+  });
+
+  it('rejects ZIP64 sentinels and unbounded expansion ratios', () => {
+    const base = { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new Uint8Array([1, 2, 3]) };
+    const zip64 = storedZip([{ ...base, uncompressedSize: 0xffffffff }]);
+    assert.throws(() => preflightProjectAssetZip(zip64), /ASSET_BUNDLE_ZIP64_UNSUPPORTED/);
+
+    const ratio = storedZip([{ ...base, method: 8, compressedSize: 1, uncompressedSize: 100_000 }]);
+    assert.throws(() => preflightProjectAssetZip(ratio), /ASSET_BUNDLE_EXPANSION_LIMIT/);
+  });
+
+  it('rejects local/central filename disagreement and overlapping local records', () => {
+    const mismatch = storedZip([{
+      name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH,
+      localName: 'qengine-other.json',
+      data: new TextEncoder().encode('{}'),
+    }]);
+    assert.throws(() => preflightProjectAssetZip(mismatch), /ASSET_BUNDLE_LOCAL_HEADER_MISMATCH/);
+
+    const overlap = storedZip([
+      { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new TextEncoder().encode('{}') },
+      { name: \`assets/image/\${ASSET_ID}.png\`, data: PNG_BYTES, localOffset: 0 },
+    ]);
+    assert.throws(() => preflightProjectAssetZip(overlap), /ASSET_BUNDLE_RECORD_OVERLAP/);
+  });
+
+  it('rejects missing manifest, malformed EOCD and invalid archive size', () => {
+    const missingManifest = storedZip([{ name: \`assets/image/\${ASSET_ID}.png\`, data: PNG_BYTES }]);
+    assert.throws(() => preflightProjectAssetZip(missingManifest), /ASSET_BUNDLE_DIRECTORY_INVALID/);
+    assert.throws(() => preflightProjectAssetZip(new Uint8Array([1, 2, 3])), /ASSET_BUNDLE_ARCHIVE_LIMIT/);
+    const truncated = storedZip([{ name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new TextEncoder().encode('{}') }]).slice(0, -4);
+    assert.throws(() => preflightProjectAssetZip(truncated), /ASSET_BUNDLE_DIRECTORY_INVALID/);
+  });
+});
+
+describe('QEngine project asset bundle import/export', () => {
+  it('round-trips a supported asset with stable metadata, checksum and bytes', async () => {
+    const manifest = await bundleManifest();
+    const archive = await createProjectAssetBundle(manifest, new Map([[ASSET_ID, new Blob([PNG_BYTES], { type: 'image/png' })]]));
+    const parsed = await parseProjectAssetBundle(archive);
+    assert.equal(parsed.manifest.schemaVersion, 'qengine.assets/v1');
+    assert.equal(parsed.manifest.projectId, manifest.projectId);
+    assert.equal(parsed.files.length, 1);
+    assert.equal(parsed.files[0].asset.id, ASSET_ID);
+    assert.equal(parsed.files[0].asset.source, 'project-import');
+    assert.deepEqual(
+      Array.from(new Uint8Array(await parsed.files[0].blob.arrayBuffer())),
+      Array.from(PNG_BYTES),
+    );
+  });
+
+  it('rejects CRC tampering even when the local and central headers agree', async () => {
+    const manifest = await bundleManifest();
+    const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest));
+    const tamperedCrc = crc32(PNG_BYTES) ^ 0x01;
+    const bytes = storedZip([
+      { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: manifestBytes },
+      { name: manifest.assets[0].path, data: PNG_BYTES, crc32: tamperedCrc },
+    ]);
+    await assert.rejects(() => parseProjectAssetBundle(new Blob([bytes])), /ASSET_BUNDLE_CRC_MISMATCH/);
+  });
+
+  it('rejects checksum mismatch and bundle references not yet persisted by the local library', async () => {
+    const wrongManifest = await bundleManifest('0'.repeat(64));
+    const wrongArchive = await createProjectAssetBundle(
+      { ...wrongManifest, assets: [] },
+      new Map(),
+    );
+    const altered = await parseProjectAssetBundle(wrongArchive).catch((error: unknown) =>
+      error instanceof Error ? error.message : String(error),
+    );
+    assert.equal(altered, 'ASSET_BUNDLE_DIRECTORY_MISMATCH');
+
+    const referenced = await bundleManifest();
+    referenced.references = [{
+      assetId: ASSET_ID,
+      ownerType: 'game',
+      ownerId: 'game_main',
+      role: 'sprite',
+    }];
+    await assert.rejects(() => createProjectAssetBundle(referenced, new Map()), /ASSET_BUNDLE_REFERENCES_UNSUPPORTED/);
+  });
+
+  it('rejects additional unreferenced entries instead of silently importing payloads', async () => {
+    const manifest = await bundleManifest();
+    const bytes = storedZip([
+      { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new TextEncoder().encode(JSON.stringify(manifest)) },
+      { name: manifest.assets[0].path, data: PNG_BYTES },
+      { name: 'assets/audio/extra.ogg', data: new Uint8Array([1, 2, 3]) },
+    ]);
+    await assert.rejects(() => parseProjectAssetBundle(new Blob([bytes])), /ASSET_BUNDLE_DIRECTORY_MISMATCH/);
+  });
+
+  it('honors an already-aborted signal before reading archive data', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await assert.rejects(
+      () => parseProjectAssetBundle(new Blob([new Uint8Array([1])]), { signal: controller.signal }),
+      /ASSET_BUNDLE_ARCHIVE_LIMIT/,
+    );
+  });
+});
