@@ -644,3 +644,16 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 4. Extend archive transfer only after the graph envelope is validated; preserve existing asset-only ZIP compatibility and add graph round-trip, tamper, cancellation, quota and rollback tests.
 5. Add UI flows for saving/restoring project graph documents and actionable unresolved-reference repair.
 6. Complete mobile/accessibility, decoder/security, production operations and final W0–W7 release gates. Unsupported SVG/GIF/video/3D capabilities remain disabled until separately accepted.
+
+
+## 29. Versioned project graph contract and revision-safe persistence — 2026-12-14
+
+- Implemented on the sole active integration branch and PR #50. Project graph envelope: `src/lib/projectGraph.ts`, schema `qengine.project-graph/v1`.
+- The envelope validates project identity, bounded name/timestamps/revision, document cardinality, canonical scene/map/level documents, duplicate world document IDs, asset-manifest project identity, and asset-reference closure.
+- Canonical serialization sorts world documents, assets and references using locale-independent code-unit ordering. JSON parsing/serialization is bounded to 5 MiB.
+- Added tests in `src/lib/projectGraph.test.ts` and wired them into `test:world-documents`.
+- Added `src/lib/projectGraphStore.ts`, a separate IndexedDB metadata store with SHA-256 integrity verification and compare-and-swap revision checks. Binary Blob payloads remain in the existing `qengine-project-assets` store; graph metadata and binary asset writes are not yet one cross-database atomic transaction.
+- This is a validated persistence foundation, not complete end-user save/restore: ProjectAssetLibrary is not yet wired to load/save graph snapshots; scene/map/level editor documents are not yet bound to this store; graph-plus-binary ZIP import/export and legacy project migration remain open.
+- CI exposed a malformed template literal in the new test fixture (TS1160). Corrected in commit `c9bef4059c191c9fab0eb5214d1984db92b74f05`. The failed run on the previous head is not evidence for the corrected head.
+- Current PR #50 head: `c9bef4059c191c9fab0eb5214d1984db92b74f05`; branch comparison: 8 commits ahead / 0 behind `main`. PR reports mergeable=true and remains draft. Exact-head CI must be rechecked after this documentation update.
+- Required next work: integrate graph save/load into the project workspace; add deterministic graph-plus-assets archive round-trip; implement migration and rollback/recovery semantics across graph and binary storage; add browser E2E for save, reload, restore, tamper and stale-revision conflict; then rerun all required workflows on the final PR SHA.
