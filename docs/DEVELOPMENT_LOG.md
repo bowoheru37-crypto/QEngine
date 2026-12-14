@@ -1016,3 +1016,15 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Firebase Firestore Rules — NOT APPLICABLE: no Firestore path changes.
 - Lighthouse: all three runs scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,680.10 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16727271810`.
 - The exact-head evidence now supports the Issue #36 scene/map/level deterministic graph round-trip and graph-plus-enabled-binary ZIP criteria. Complete legacy migration and authoring/editor integration remain separate acceptance items.
+
+
+## 2026-12-14 — Schema-based Scene / Map / Level authoring UI
+
+- Implementation commit: `c7104b73acbf09ea793294a949085f55c0c34294` added `src/components/ProjectWorldDocumentsEditor.tsx`.
+- Integration commit: `1391cb18d70f1ec61f1cfe15fcc12c0f97045454` wired the editor into `src/components/ProjectAssetLibrary.tsx`.
+- Browser E2E commit: `b2fc9e277ab4f030199aa66ec8bb1c6c86eaaf7c` added creation, persistence and reload coverage for all three canonical world-document kinds.
+- Revision assertion correction: `494a8d02fecee7ca2a38667b69de19a088cb46b2`.
+- UI capabilities: create schema-valid starter Scene/Map/Level documents, edit JSON, validate canonical schema and project asset references, save with graph revision compare-and-swap, delete with confirmation, reload persisted documents and display actionable conflict/validation errors.
+- The editor is intentionally data/schema-driven. It does not claim visual scene hierarchy manipulation, tile painting, physics, runtime binding or live game simulation.
+- The code SHA's production build and TypeScript check passed; secret scanning passed. The E2E attempt was cancelled during rapid commits, and remaining workflow jobs had not completed at the time of the implementation checkpoint. No acceptance claim is made until all required checks pass on the final docs-synchronized PR head.
+- Issue #36 remains OPEN. Next work after exact-head CI: fix any test failures, then continue visual authoring/runtime binding, legacy migration, broader preview/media support, mobile/low-resource validation and production operations evidence.
