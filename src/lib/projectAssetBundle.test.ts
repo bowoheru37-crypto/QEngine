@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import {
   calculateProjectAssetZipCrc32,
+  extractZipEntryBounded,
   createProjectAssetBundle,
   parseProjectAssetBundle,
   preflightProjectAssetZip,
