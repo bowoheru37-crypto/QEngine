@@ -100,7 +100,7 @@ async function sha256(bytes: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, '0')).join('');
 }
 
-async function bundleManifest(sha = await sha256(PNG_BYTES)): Promise<QEngineAssetManifestV1> {
+async function bundleManifest(sha?: string): Promise<QEngineAssetManifestV1> {
   const asset: QEngineAssetRecord = {
     id: ASSET_ID,
     name: 'sprite.png',
@@ -109,7 +109,7 @@ async function bundleManifest(sha = await sha256(PNG_BYTES)): Promise<QEngineAss
     format: 'png',
     mimeType: 'image/png',
     sizeBytes: PNG_BYTES.byteLength,
-    sha256: sha,
+    sha256: sha || await sha256(PNG_BYTES),
     importedAt: NOW,
     source: 'user-import',
     validation: 'partial',
@@ -175,7 +175,7 @@ describe('bounded project asset ZIP preflight', () => {
     assert.throws(() => preflightProjectAssetZip(storedZip([{
       ...base,
       madeBy: (3 << 8) | 20,
-      externalAttributes: 0xa000 << 16,
+      externalAttributes: 0xa000 * 65_536,
     }])), /ASSET_BUNDLE_FILE_TYPE_UNSUPPORTED/);
   });
 
@@ -241,14 +241,14 @@ describe('QEngine project asset bundle import/export', () => {
 
   it('rejects checksum mismatch and bundle references not yet persisted by the local library', async () => {
     const wrongManifest = await bundleManifest('0'.repeat(64));
-    const wrongArchive = await createProjectAssetBundle(
-      { ...wrongManifest, assets: [] },
-      new Map(),
+    const wrongArchive = storedZip([
+      { name: PROJECT_ASSET_BUNDLE_MANIFEST_PATH, data: new TextEncoder().encode(JSON.stringify(wrongManifest)) },
+      { name: wrongManifest.assets[0].path, data: PNG_BYTES },
+    ]);
+    await assert.rejects(
+      () => parseProjectAssetBundle(new Blob([wrongArchive])),
+      /ASSET_CHECKSUM_MISMATCH/,
     );
-    const altered = await parseProjectAssetBundle(wrongArchive).catch((error: unknown) =>
-      error instanceof Error ? error.message : String(error),
-    );
-    assert.equal(altered, 'ASSET_BUNDLE_DIRECTORY_MISMATCH');
 
     const referenced = await bundleManifest();
     referenced.references = [{
@@ -275,7 +275,7 @@ describe('QEngine project asset bundle import/export', () => {
     controller.abort();
     await assert.rejects(
       () => parseProjectAssetBundle(new Blob([new Uint8Array([1])]), { signal: controller.signal }),
-      /ASSET_BUNDLE_ARCHIVE_LIMIT/,
+      /ASSET_BUNDLE_ABORTED/,
     );
   });
 });
