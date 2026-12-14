@@ -872,3 +872,14 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Render workspace inspection found no QEngine service, project or Blueprint. No production deployment/resources were created. Hosting, Firebase, Upstash, approved Gemini live smoke/cost, observability, backup/restore and rollback remain open.
 - Issue #36 remains OPEN. W0 is accepted for branch governance only; W1, W2-B, W3, W4, W5 and W6 remain in progress or blocked; W7 is not started. PR #46 is mergeable at Git level but is not eligible for release merge until gates and owner authorization are complete.
 - Next: finish inventory/traceability, archive/SVG/decoder and full asset journey security work, then verify owner-approved production topology. Any further commit creates a new exact head and requires all five workflows to rerun.
+
+
+---
+
+## Incremental merge-policy update — 2026-12-14
+
+- Owner direction: promote a single independently completed web work unit as soon as its scoped acceptance tests, security/performance checks and exact-head CI pass; do not wait for all W0–W7.
+- Keep one long-lived branch, `integration/asset-workspace-mainline`, and one Web PR open at a time. Batch minor activities and avoid creating a branch or PR per small task.
+- A merged PR closes normally in GitHub; synchronize the same integration branch to the updated `main`, then open another PR only when a substantial tested acceptance unit is ready.
+- Accepted current unit: project-local Asset Studio MVP for PNG/WebP/MP3/OGG/WAV with project identity, IndexedDB storage, SHA-256 and quotas, upload/list/preview/download/delete, controlled quota failure/retry and Object URL cleanup, plus canonical world-document/asset contracts.
+- PR #46 exact head `ee7fe38c2c58e00e7f82a92a058046ee93c876e2` passed all five required workflows on that same SHA. Issue #36 remains open for ZIP/SVG/video/3D preview and production operations.

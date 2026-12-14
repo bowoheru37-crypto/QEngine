@@ -3,8 +3,8 @@
 **Snapshot date:** 2026-12-14  
 **Repository:** `bowoheru37-crypto/QEngine`  
 **Active scope:** QEngine root web application through production readiness  
-**Current active work package:** W2-B — connect the tested project-scoped asset manifest/store to a project-aware Asset Workspace; W0 inventory/reconciliation still has open items.  
-**Source of truth:** `main` is the baseline; active implementation is on `integration/asset-workspace-mainline` through PR #46. Only exact-head test evidence is current; production acceptance still requires W0–W7 and owner release approval.
+**Current active work package:** W2-B — project Asset Studio supported-format local-library slice accepted; archive, SVG, model, full decoder and production operations remain open.  
+**Source of truth:** `main` is the baseline; implementation uses `integration/asset-workspace-mainline` and one open PR at a time. Merge is incremental per independently accepted work unit; W0–W7 and owner approval remain required for overall production release, not every unit.
 
 ## 1. Owner decision and scope lock
 
@@ -67,7 +67,7 @@ Deferred does not mean deleted or closed. Preserve issue history and resume only
 | PR | Subject | Disposition |
 |---|---|---|
 | #37 | Browser asset pipeline, base `main` | CLOSED without merge; historical only. Do not reopen or merge wholesale. The divergent asset candidate was superseded by the single-branch PR #46 path. |
-| #46 | QEngine Web — single-branch integration and completion | Sole active Web integration PR; branch `integration/asset-workspace-mainline`, base `main`. Open, non-draft, unmerged and mergeable at exact head `4279ef8bcbe2bb9123ab485e4f39ae7ea988ba10`. Do not merge until all W0–W7 gates are accepted and owner authorizes release. |
+| #46 | QEngine Web — incremental single-branch delivery | Sole active Web PR; `integration/asset-workspace-mainline` → `main`. Promote only a completed, exact-head-tested unit; keep Issue #36 open for remaining criteria. Reuse this branch and create the next PR only after the current PR merges and another meaningful unit is ready. |
 | #38 | Mungil VM hostile-bytecode hardening | Draft; deferred with Mungil work. |
 | #29 | Universal Generative Game Intelligence | Draft legacy workstream; deferred. Do not merge wholesale. |
 
@@ -351,3 +351,8 @@ W0 governance is accepted only for one-branch/one-PR control; W1 inventory is in
 The connected Render workspace has no QEngine service, project or Blueprint. No production deployment was made. Firebase live auth/key restrictions, Upstash production configuration, approved Gemini live smoke/cost boundaries, domain/HTTPS/CORS, monitoring, backup/restore and rollback require owner-controlled setup and evidence.
 
 PR #46 is open, non-draft, unmerged, and GitHub reports mergeable/clean. This is not production acceptance. Do not merge or close issue #36 until remaining criteria are accepted on one final SHA and release authorization is recorded.
+
+
+## Incremental acceptance clarification — 2026-12-14
+
+A bounded, independently tested sub-slice may be merged without waiting for all W0–W7 work. The umbrella issue and broader work package remain open until every original criterion is met. Keep one long-lived integration branch, batch minor tasks, and keep only one Web PR open at a time. After merge, synchronize the same branch to `main`; open the next PR only when a substantial tested unit is ready.

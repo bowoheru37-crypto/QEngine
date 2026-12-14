@@ -14,8 +14,8 @@
 ## 1. Non-negotiable branch policy
 
 1. All QEngine Web implementation, fixes, tests and documentation updates go to `integration/asset-workspace-mainline`.
-2. PR #46 is the only active web integration/release PR. Do not create another web branch or PR.
-3. Do not commit directly to `main`; do not merge the active PR until the agreed web release gates are complete and the owner authorizes the release.
+2. Keep one Web PR open at a time and reuse `integration/asset-workspace-mainline`. Do not create a new branch per activity or parallel PRs; batch small related tasks. After an accepted unit is merged and GitHub closes its PR, synchronize the same branch to `main` and open the next PR only when another meaningful unit is ready.
+3. Do not commit directly to `main`; merge a bounded, independently accepted work unit when its scoped tests and exact-head CI pass. W0–W7 and owner approval remain mandatory for overall production release, not for every incremental unit.
 4. Do not reopen or merge PR #37. Its 86-ahead/7-behind divergent snapshot has been superseded. Preserve its branch and discussion as read-only history; selectively recover a file only after comparison against current main and tests.
 5. Documentation, issue checklists, test fixes and application changes all use the same branch and PR. No parallel documentation-only PRs.
 6. A new commit invalidates exact-head CI evidence. Re-run the required suite on the final head before calling the PR merge-ready.
@@ -44,7 +44,7 @@ Statuses: `ACCEPTED` means the defined slice passed its evidence; `IN PROGRESS` 
 | W0 | Scope, branch ownership, baseline and no-repeat governance | ACCEPTED | Single branch/PR policy; PR #37 closed without merge; this ledger is canonical |
 | W1 | Repository, route, API, data and workflow inventory | IN PROGRESS | Continue from current main and current issue records; do not repeat old audits without a changed SHA or new failure |
 | W2-A | Canonical scene/map/level contracts | ACCEPTED (foundation slice) | PR #46 exact-head CI; `src/lib/worldDocuments.test.ts` |
-| W2-B | Asset library/storage/upload/preview/transfer integration | IN PROGRESS | `qengine.assets/v1` typed manifest and project-scoped IndexedDB persistence are present and tested; user-facing workspace, safe transfer, full preview and round-trip journeys remain open |
+| W2-B | Asset library/storage/upload/preview/transfer integration | IN PROGRESS (incremental slices) | Project-local Asset Studio MVP accepted as a sub-slice; secure transfer, additional decoders/formats, real model preview and round-trip journeys remain open |
 | W3 | Complete user journeys and responsive UX | IN PROGRESS | Existing Chromium desktop/mobile suite is a baseline, not complete issue #36 coverage |
 | W4 | Security, privacy, abuse and adversarial validation | IN PROGRESS | SVG, ZIP, IndexedDB quota/races, object URL lifecycle and dependency-resolution tests remain |
 | W5 | Performance, bundle and reliability | IN PROGRESS | Three-run Lighthouse CI passes on PR #46; still require feature-integrated budgets and real field/production evidence |
@@ -539,3 +539,41 @@ Read-only Render inspection returned no services, projects or Blueprints; no res
 Issue #36 remains OPEN. PR #46 remains the sole active web PR. GitHub mergeability is not release acceptance. Do not merge until applicable W0-W7 criteria are accepted on a final exact SHA and owner release authorization is recorded.
 
 Next: complete W0/W1 traceability; finish archive/SVG/decoder security and full asset journeys; complete owner-approved production topology and operations; rerun all five workflows after every subsequent commit.
+
+
+## 25. Incremental work-unit acceptance and merge checkpoint — 2026-12-14
+
+### Delivery policy
+
+- One long-lived Web integration branch: `integration/asset-workspace-mainline`.
+- One Web PR open at a time. Do not create a new branch per activity or parallel PRs; batch small related tasks into a coherent acceptance unit.
+- Merge a bounded unit as soon as its own acceptance criteria, relevant security/performance checks and full exact-head CI pass. Do not wait for unrelated W0–W7 work.
+- GitHub closes a PR after merge. Synchronize the same branch to the updated `main` baseline and open the next PR only when another meaningful, tested unit is ready.
+- Keep Issue #36 and overall production readiness open until all original acceptance criteria and owner-controlled deployment/operations gates are met.
+
+### Accepted unit on current PR
+
+**Unit:** Project-local Asset Studio MVP for supported image/audio formats, together with the canonical asset/world contracts required by this implementation.
+
+Included acceptance:
+- Versioned `qengine.assets/v1` metadata and stable project identity.
+- Project-isolated IndexedDB Blob+metadata persistence, SHA-256 verification, per-file/project ceilings, transaction-safe count/byte checks and cancellation handling.
+- Explicitly limited ingestion of PNG, WebP, MP3, OGG and WAV; format/signature and image-dimension checks; no Base64 expansion into localStorage.
+- Project UI for upload, list, image/audio preview, download and delete.
+- Controlled Chromium quota-exhaustion test, aborted-write/no-partial-record assertion, quota restoration/retry, and preview/download Object URL cleanup.
+- Canonical scene/map/level validation and asset-reference contract tests.
+
+### Exact-head verification
+
+PR #46 head: `ee7fe38c2c58e00e7f82a92a058046ee93c876e2`; comparison to `main`: 85 ahead / 0 behind; 33 changed paths. Five required workflows all completed successfully on this exact SHA:
+- Validate QEngine Web — run 49201167242 — PASS (includes Root React production build/PWA and Prompt Studio static checks).
+- QEngine Web E2E — run 49201167226 — PASS.
+- QEngine Agent API Container — run 49201167229 — PASS.
+- Firebase Firestore Rules — run 49201167228 — PASS.
+- Secret scanning — run 49201167305 — PASS.
+
+### Explicitly not included in this acceptance
+
+ZIP import/export, parser-grade SVG sanitization, video and real GLB/glTF/FBX geometry preview/dependency resolution, broad decoder coverage, physical low-resource device acceptance, hosting/provider provisioning, live production smoke, monitoring, backup/restore and rollback remain open. SVG, ZIP, video and model formats remain disabled. Issue #36 stays OPEN; this unit is not a production-readiness declaration.
+
+**Promotion rule:** this unit may be merged independently because its scoped behavior and exact PR head have passed; subsequent work continues on the same long-lived branch with a new PR only after the current one closes and the next substantial unit is ready.

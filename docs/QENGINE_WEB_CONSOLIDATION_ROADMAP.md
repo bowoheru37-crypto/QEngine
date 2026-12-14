@@ -1,7 +1,7 @@
 # QEngine Web Consolidation Roadmap
 
-**Status:** Web-only delivery is the sole active scope. Production readiness is not yet accepted; see the authoritative web-first execution policy and W0–W7 release gates below. Historical implementation/CI milestones are retained as evidence, not as proof of current production readiness.
-**Active Web delivery path:** `integration/asset-workspace-mainline` → PR #46 → `main`. PR #37 is closed without merge and retained as historical evidence. Do not create parallel Web branches or PRs.
+**Status:** Web-only delivery is the sole active scope. Incremental merges are permitted per independently accepted work unit; W0–W7 remain the overall production-readiness gates. Historical implementation/CI milestones are retained as evidence, not as proof of current production readiness.
+**Active Web delivery path:** reuse `integration/asset-workspace-mainline`; keep one Web PR open at a time, merge bounded accepted units, then synchronize this branch to the new `main` before opening the next meaningful PR. PR #37 is closed without merge and retained as historical evidence. Do not create parallel Web branches.
 **Primary application:** root Vite/React application, with `src/` as the maintained web application source; `apps/qengine-prompt-studio/` remains a legacy static PWA pending explicit parity and retirement gates.
 
 ## Product and architecture decisions
@@ -437,3 +437,8 @@ A read-only Render check found no QEngine service, project or Blueprint. No prod
 W0 governance is accepted only for one-branch control; W1 is in progress; W2-A is a foundation slice; W2-B/W3/W4/W5/W6 remain in progress or blocked; W7 has not started. Issue #36 remains OPEN. Do not merge merely because GitHub says mergeable/clean. Merge only after W0-W7 acceptance on the final exact SHA and owner release approval.
 
 Next: complete route/API/data traceability, secure archive/SVG/decoder work, accessibility and low-resource mobile validation, then owner-approved production deployment and operations.
+
+
+## Incremental promotion policy — 2026-12-14
+
+Merge a bounded unit to `main` when its own acceptance criteria, security/performance checks and exact-head CI pass. Do not wait for unrelated W0–W7 work to finish. Keep the umbrella issue and broad work package open until every original criterion is met. To minimize GitHub overhead, batch minor tasks and retain one long-lived branch; keep one PR open at a time and open the next PR only after the previous one merges and a new meaningful slice is ready.

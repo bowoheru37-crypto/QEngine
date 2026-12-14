@@ -1,6 +1,6 @@
 # QEngine Integration Governance
 
-**Current policy:** one active QEngine Web integration branch and one active QEngine Web PR until web production acceptance.  
+**Current policy:** one long-lived QEngine Web integration branch; promote independently completed work units incrementally through one open PR at a time.  
 **Canonical live status:** [`docs/WEB_EXECUTION_LEDGER.md`](WEB_EXECUTION_LEDGER.md)  
 **Current branch:** `integration/asset-workspace-mainline`  
 **Current PR:** [#46](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
@@ -9,8 +9,8 @@
 ## 1. Single-branch ownership
 
 - All QEngine Web implementation, tests, fixes, security work, performance work and documentation updates MUST be committed to `integration/asset-workspace-mainline`.
-- PR #46 is the only active web integration PR. Do not create parallel web branches or PRs, including separate documentation/test/security PRs.
-- Do not commit directly to `main`. Do not merge PR #46 until all mandatory web release gates are accepted and the owner authorizes release.
+- Keep one active Web PR at a time. Do not create a new branch per activity or parallel PRs for minor code, test, security or documentation tasks. Batch closely related work into a coherent acceptance unit.
+- Do not commit directly to `main`. Merge an independently complete unit once its scoped acceptance, relevant security/performance tests and exact-head CI pass. W0–W7 remain the full production/release definition of done, not a global blocker for each safe incremental merge.
 - PR #37 is closed without merge and is superseded. Preserve its branch and discussion as historical evidence; do not reopen or merge it. Selectively recover a file only after comparing it against current main and adding tests on the active branch.
 - Merged PRs #42, #43, #44 and #45 are historical completed documentation/governance batches. Do not repeat them absent changed requirements or new failures.
 - Do not delete or rewrite historical branches/commits merely to make the branch list look clean. The policy is one active workstream, not destruction of audit history.
@@ -30,15 +30,17 @@
 
 ## 3. Work promotion and clearance
 
-1. Before work, read the canonical ledger, current issue acceptance criteria, active PR diff and exact main/head SHA.
-2. Search existing source, tests and history. Identify the canonical implementation and test before editing.
-3. Select one unmet acceptance criterion and define observable behavior, edge cases, security/performance constraints and exact test.
-4. Make the smallest coherent change on the single active branch. Reuse canonical schemas and helpers; avoid parallel implementations.
-5. Run focused tests; fix failures at source. Do not weaken tests or thresholds to get a green build.
-6. Update the same issue, active PR and ledger. Record changed paths, exact SHA, commands, workflow IDs, job conclusions, failures and next action.
-7. Any commit invalidates previous exact-head CI. Re-run the mandatory matrix on the final coherent head.
-8. Only `ACCEPTED` means done. `IMPLEMENTED` and `TESTED` are not acceptance.
-9. Merge the single active PR to main only after all W0–W7 mandatory gates pass and the owner authorizes release.
+1. Before work, inspect the canonical ledger, issue acceptance criteria, current PR diff and exact `main` / head SHA.
+2. Search source, tests and history for an existing canonical implementation before adding code.
+3. Select one bounded unmet acceptance criterion and define observable behavior, edge cases, security/performance constraints and executable tests.
+4. Implement the smallest coherent unit on `integration/asset-workspace-mainline`. Reuse schemas/helpers; do not duplicate pipelines or add dependencies without need.
+5. Run focused tests, then the required repository CI matrix. Fix failures at source; never weaken tests or thresholds.
+6. Record paths, exact SHA, commands, workflow IDs, per-job outcomes, failures and remaining gaps in the ledger and issue.
+7. A new commit invalidates earlier exact-head evidence. Merge decisions use only checks attached to the exact PR head.
+8. Use `ACCEPTED` only for the specific scope whose criteria and evidence are complete. A parent issue/work package may remain `IN PROGRESS` while a sub-slice is accepted.
+9. Merge one accepted, internally coherent unit at a time. Do not include unrelated or unfinished work merely because it shares the same long-lived branch.
+10. GitHub closes a PR after merge. Reuse the same long-lived integration branch; synchronize it with the new `main` baseline after merge. Open the next PR only when another meaningful acceptance unit is ready. This keeps PR count low without trying to reuse a closed PR.
+11. W0–W7 and owner release authorization are mandatory before declaring the overall web project production-ready or closing its umbrella issue; they are not required for a bounded unit whose own acceptance is complete.
 
 ## 4. Asset architecture boundaries
 
