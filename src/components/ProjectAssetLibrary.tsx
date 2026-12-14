@@ -140,7 +140,7 @@ function errorMessage(error: unknown): string {
   return messages[code] || code;
 }
 
-export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId, projectId: explicitProjectId, legacyAssetManifest }) => {
+export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId, projectId: explicitProjectId, legacyAssetManifest, onRepairLegacyAssetReference }) => {
   const projectId = getAssetProjectId(gameId, explicitProjectId);
   const [assets, setAssets] = useState<QEngineAssetRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
