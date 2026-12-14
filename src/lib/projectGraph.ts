@@ -33,6 +33,16 @@ function stableCompare(left: string, right: string): number {
 
 /** Validate the complete project graph and close every world-document asset reference. */
 export function validateProjectGraph(value: unknown): QEngineProjectGraphV1 {
+  let rawJson: string;
+  try {
+    rawJson = JSON.stringify(value);
+  } catch {
+    throw new Error('PROJECT_GRAPH_JSON_INVALID');
+  }
+  if (typeof rawJson !== 'string') throw new Error('PROJECT_GRAPH_JSON_INVALID');
+  if (new TextEncoder().encode(rawJson).byteLength > MAX_PROJECT_GRAPH_BYTES) {
+    throw new Error('PROJECT_GRAPH_SIZE_LIMIT');
+  }
   if (!isRecord(value) || value.schemaVersion !== QENGINE_PROJECT_GRAPH_SCHEMA) {
     throw new Error('PROJECT_GRAPH_SCHEMA_INVALID');
   }
@@ -72,7 +82,9 @@ export function validateProjectGraph(value: unknown): QEngineProjectGraphV1 {
   );
   const normalizedManifest: QEngineAssetManifestV1 = {
     ...reconciledManifest,
-    assets: [...reconciledManifest.assets].sort((a, b) => stableCompare(a.id, b.id)),
+    assets: [...reconciledManifest.assets]
+      .map((asset) => ({ ...asset, dependencies: [...asset.dependencies].sort(stableCompare) }))
+      .sort((a, b) => stableCompare(a.id, b.id)),
     references: [...reconciledManifest.references].sort((a, b) => {
       const left = [a.assetId, a.ownerType, a.ownerId, a.role].join('\u0000');
       const right = [b.assetId, b.ownerType, b.ownerId, b.role].join('\u0000');
