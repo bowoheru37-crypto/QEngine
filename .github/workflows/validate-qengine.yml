@@ -101,7 +101,7 @@ jobs:
           assert "navigator.serviceWorker.register" in main
           assert "import.meta.env.BASE_URL" in main
           assert "getRegistrations" not in html and "caches.delete" not in html
-          assert 'rel="preload"' in html and "fonts.googleapis.com/css2" in html
+          assert "fonts.googleapis.com" not in html and "fonts.gstatic.com" not in html
           robots = (root / "robots.txt").read_text(encoding="utf-8")
           assert "User-agent: *" in robots and "Disallow: /api/" in robots
           assert not Path("firebase-applet-config.json").exists()
