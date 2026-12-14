@@ -7,6 +7,7 @@ export type TypedExpr =
   | { kind: "number"; value: number; type: "f64" }
   | { kind: "boolean"; value: boolean; type: "bool" }
   | { kind: "variable"; name: string; type: MungilType }
+  | { kind: "unary"; op: "-"; value: TypedExpr; type: "f64" }
   | { kind: "binary"; op: "+" | "-" | "*" | "/" | "==" | "<" | "&&" | "||"; left: TypedExpr; right: TypedExpr; type: MungilType }
   | { kind: "let"; name: string; value: TypedExpr; type: MungilType }
   | { kind: "block"; expressions: TypedExpr[]; type: MungilType };
@@ -55,6 +56,12 @@ export function checkTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Typed
       if (actual === undefined) diagnostics.push(fail("IR_UNBOUND", `Unbound variable '${node.name}'.`, path));
       else if (actual !== node.type) diagnostics.push(fail("IR_ANNOTATION", "Variable annotation does not match its binding.", path));
       return actual ?? node.type;
+    }
+    if (node.kind === "unary") {
+      const actual = visit(node.value, env, scope, depth + 1, path + ".value");
+      if (actual !== "f64") diagnostics.push(fail("IR_OPERAND_TYPE", "Unary minus requires an f64 operand.", path));
+      if (node.type !== "f64") diagnostics.push(fail("IR_ANNOTATION", "Unary result annotation is incorrect.", path));
+      return "f64";
     }
     if (node.kind === "let") {
       if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(node.name)) {
@@ -106,7 +113,11 @@ export function checkTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Typed
 
 /** Fold pure finite literals; division by zero remains an explicit runtime operation. */
 export function optimizeTypedIR(root: TypedExpr): TypedExpr {
-  if (root.kind === "let") return { ...root, value: optimizeTypedIR(root.value) };
+  if (root.kind === "let" || root.kind === "unary") {
+    const value = optimizeTypedIR(root.value);
+    if (root.kind === "unary" && value.kind === "number") return { kind: "number", value: -value.value, type: "f64" };
+    return { ...root, value };
+  }
   if (root.kind === "block") return { ...root, expressions: root.expressions.map(optimizeTypedIR) };
   if (root.kind !== "binary") return root;
   const left = optimizeTypedIR(root.left), right = optimizeTypedIR(root.right);
