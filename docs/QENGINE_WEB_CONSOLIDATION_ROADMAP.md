@@ -364,3 +364,27 @@ The current exact-head source of truth is [PR #46](https://github.com/bowoheru37
 5. Re-run bundle/Lighthouse gates, accessibility and reliability tests, then verify owner-approved production hosting, provider configuration, live smoke, monitoring, backup/restore and rollback.
 
 Any later commit invalidates the exact-head evidence above and requires a fresh full CI run. Do not merge until W0–W7 acceptance and owner release authorization.
+
+ 
+## Current roadmap execution checkpoint — 2026-12-14
+
+The latest verified implementation checkpoint is [PR #46](https://github.com/bowoheru37-crypto/QEngine/pull/46), branch `integration/asset-workspace-mainline`, code SHA `c01501a2f6265fc9783dcc233b8059b7f050eb9d` (76 commits ahead / 0 behind main, 33 changed paths). PR #46 is open, non-draft, unmerged and mergeable. All five exact-head workflows passed: Validate `49194169678`, Web E2E `49194169693`, API Container `49194169719`, Firebase Rules `49194169707`, Secret Scanning `49194169701`.
+
+### Delivered and verified
+
+- Stable project identity across generated/starter games, local drafts and Cloud saves; legacy Cloud identity mapping and one-time Firestore migration lock.
+- Project Asset Studio wired to the project-scoped IndexedDB store.
+- Dedicated no-Base64 project importer for PNG/WebP/MP3/OGG/WAV, capped at 10 MB/file; safe-name, format allowlist, signature, image-dimension and SHA-256 checks before Blob persistence.
+- Unit contracts and Chromium E2E for an active project image: upload, actual preview render, download, delete.
+- IndexedDB integrity/isolation/cancellation tests, PWA, root responsive/offline application, Godot headless export, production build/Docker/API/Firestore/secret scanning and Lighthouse/Vitals all passed on the exact code SHA.
+
+### Remaining dependency order
+
+1. Test real constrained quota exhaustion/recovery, quota messaging and object-URL cleanup on delete, unmount and project switching.
+2. Expand malformed and truncated PNG/WebP/audio fixtures, multi-file duplicate/cancel, failed mid-batch atomicity and mobile asset interaction.
+3. Build ZIP only after public-API CRC, decompression/entry/ratio limits, path validation, external-link policy, cancel and rollback are designed/tested. Never trust archive metadata as the sole security boundary.
+4. Build SVG support only after parser-grade sanitization and active/external-resource adversarial coverage.
+5. Add real lazy model/media decoders and glTF dependency packaging only with pinned dependencies and genuine fixtures; do not call metadata inspection a preview.
+6. Complete production provider/hosting configuration, approved live smoke, observability, backup/restore, rollback and release checklist.
+
+W0/W2 foundation slices and the PNG Asset Studio user journey are tested; overall web production acceptance and issue #36 remain IN PROGRESS. ZIP/SVG/model-preview gates remain closed. No merge/deployment or production-readiness claim is made. Any later commit, including this documentation update, requires a fresh five-workflow exact-head CI run. 

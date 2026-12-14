@@ -282,3 +282,19 @@ The authoritative current evidence is recorded in `docs/WEB_EXECUTION_LEDGER.md`
 - Issue #36 remains OPEN. Storage foundation is TESTED, not full issue acceptance or production readiness.
 - Next batch: define stable project ID ownership and connect upload/list/preview/download/delete to the IndexedDB store, keeping existing Generator attachments distinct. Run quota recovery and object URL lifecycle tests, then secure archive/SVG work and full asset journeys.
 - Any new code or documentation commit requires another full exact-head CI run before its SHA can be marked verified.
+
+ 
+## Current acceptance checkpoint — 2026-12-14 — supersedes earlier snapshots
+
+- Active delivery path: `integration/asset-workspace-mainline` → [PR #46](https://github.com/bowoheru37-crypto/QEngine/pull/46) → `main`. PR #37 remains closed without merge.
+- Tested code SHA: `c01501a2f6265fc9783dcc233b8059b7f050eb9d`; main baseline `70129c3572738895812a901c0da77ff7310c8c0d`; 76 commits ahead / 0 behind; 33 changed paths. PR #46 is open, non-draft, unmerged and mergeable.
+- Exact-head gates all PASS: Validate `49194169678`; Web E2E `49194169693`; API Container `49194169719`; Firebase Rules `49194169707`; Secret Scanning `49194169701`.
+- Stable game/project ID is implemented for generated/starter games, local draft migration and Cloud saves. Legacy Cloud records receive a deterministic namespace; Firestore permits one-time establishment and prevents subsequent projectId replacement.
+- Project Asset Studio UI is connected to the project-scoped IndexedDB store. Dedicated importer accepts PNG/WebP/MP3/OGG/WAV, uses a 10 MB/file UI cap, safe filename/allowlist/signature checks, bounded image dimensions, ArrayBuffer SHA-256 and direct Blob storage (no Base64 expansion).
+- Acceptance evidence now includes importer unit tests plus Chromium project asset journey: generate active project → return to home retaining that project → open Asset Studio → upload image → verify rendered preview → download → delete. IndexedDB, PWA, root responsive/offline journeys, Godot headless and three Lighthouse/Web Vitals gates passed on the same SHA.
+- The new importer/E2E batch required three targeted fixes (stale `bytes` reference, navigation from workspace to home, and ambiguous global Download selector). All fixes are present in the tested SHA; the final exact-head run is green.
+- Accepted slice: stable project identity and the tested PNG project upload/preview/download/delete journey. Do not mark issue #36 complete or claim full production readiness.
+- Still OPEN: real constrained-quota recovery and object URL lifecycle tests; broader WebP/audio malformed-media and cancel/rollback tests; secure ZIP import/export (CRC, path traversal, zip-bomb/resource bounds, external refs, cancel/atomic rollback); parser-grade SVG sanitization; real model/media decoders and glTF dependency resolution; full mobile/desktop asset journeys; production hosting/provider/live smoke/monitoring/backup/restore/rollback.
+- ZIP, SVG and 3D preview remain explicitly unsupported until their separate security and decoder gates pass.
+- Issue #36 remains OPEN; no merge/deployment is authorized by this checkpoint.
+- Documentation commit below invalidates the tested code SHA as the PR HEAD; rerun all five workflows on the resulting documentation SHA before marking that HEAD verified.

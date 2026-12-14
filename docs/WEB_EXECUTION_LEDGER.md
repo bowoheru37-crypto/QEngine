@@ -407,3 +407,49 @@ All four mandatory workflows and every reported job completed successfully on th
 
 ### Next action
 Continue with project-identity design and project-aware Asset Workspace integration over the tested storage foundation, preserving the independent Generator attachment flow. Do not begin unrelated Mungil/native work before web production acceptance. Any new commit invalidates this exact-head evidence and requires a fresh full exact-head CI cycle.
+
+ 
+## 22. Current exact-head checkpoint — project identity + Asset Studio import E2E — 2026-12-14
+
+**Branch:** `integration/asset-workspace-mainline`  
+**PR:** [#46 — QEngine Web](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
+**Tested code SHA:** `c01501a2f6265fc9783dcc233b8059b7f050eb9d`  
+**Main baseline:** `70129c3572738895812a901c0da77ff7310c8c0d`  
+**Comparison:** 76 commits ahead / 0 behind; 33 changed paths. PR is open, non-draft, unmerged and mergeable. This is not release authorization.
+
+### Exact-head workflow evidence
+
+All five required workflows completed successfully on this exact SHA:
+
+- Validate QEngine Web — run `49194169678`: PASS (Prompt Studio static checks; root React production build, TypeScript, lint, PWA, planning/world-document/asset identity/import contracts, platform PORT smoke and production Docker smoke).
+- QEngine Web E2E — run `49194169693`: PASS (project-scoped IndexedDB suite; legacy PWA; root desktop/mobile/game/offline journeys; new Project Asset Studio import → image preview → download → delete journey; Godot 4 headless export; three Lighthouse audits and Web Vitals threshold enforcement).
+- QEngine Agent API Container — run `49194169719`: PASS (production container build and health/secured agent API smoke).
+- Firebase Firestore Rules — run `49194169707`: PASS (emulator rules suite, including legacy projectId migration and immutable ownership mapping).
+- Secret scanning — run `49194169701`: PASS (repository and commit-history scan).
+
+### Implemented and tested in this checkpoint
+
+- Stable project identity is carried by generated/starter games and persisted in local drafts/cloud saves. Legacy Cloud records receive a deterministic bounded namespace. Firestore permits an owner to establish a missing projectId once, then locks it against replacement. Project asset data remains separate from Generator attachments and saved-game payloads.
+- Project Asset Studio imports PNG, WebP, MP3, OGG and WAV through a dedicated intake path, independently of the Generator's 350 KB Base64 attachment parser. UI cap is 10 MB/file; MIME is derived from the allowlist, filename is sanitized, signature is checked, image dimensions are bounded to 16,384 per axis and 64 million pixels, SHA-256 is computed from the file ArrayBuffer, and the original file is stored as a Blob without Base64 expansion.
+- The IndexedDB layer keeps project-scoped compound keys, atomic metadata/Blob writes, manifest and checksum verification on write/read, project/file ceilings, duplicate checksum skip, AbortSignal cancellation and typed quota errors.
+- Added unit coverage for project identity and import allowlist/signature/size/dimension handling; added browser E2E for project-scoped upload, actual image rendering, download and deletion.
+- Three corrective iterations were needed in the new importer/E2E batch: replace a stale byte variable after removing Base64 conversion; navigate back from game workspace before selecting the Asset Studio tab; scope Download/Delete to the selected preview panel to avoid ambiguous page-wide buttons. The final correction is included in the exact SHA above and the full E2E now passes.
+
+### Clearance and remaining blockers
+
+- Stable identity integration and the tested PNG project-library path: TESTED on this exact SHA.
+- This is not full issue #36 acceptance or production readiness. Real disk `QuotaExceededError` under constrained browser quota and recovery, full object-URL lifecycle/leak tests, full multi-file/mobile media workflows, and import/export round-trip are still open.
+- ZIP remains disabled pending CRC validation, strict path normalization, entry-count and decompressed-size/ratio bounds, external-reference policy, cancellation and atomic rollback tests using public library APIs.
+- SVG remains disabled pending parser-grade sanitization plus active-content and external-resource fixtures.
+- Model 3D (GLB/glTF/FBX) remains unsupported for preview until a real lazy-loaded decoder and safe project-relative glTF dependency resolution are tested. Audio/image decoder and malformed media fixture coverage also needs expansion; metadata/signature validation is not equivalent to full media decoding.
+- Production hosting/provider configuration, live smoke, observability, backup/restore and rollback remain unverified. Do not merge or claim production readiness.
+- Issue #36 remains OPEN; PR #46 remains the sole active web delivery path. PR #37 stays closed without merge.
+
+### Next dependency-ordered actions
+
+1. Add constrained-quota failure/recovery tests and object-URL cleanup/unmount/project-switch lifecycle tests.
+2. Expand file fixtures and browser tests for WebP and audio, malformed/truncated payloads, duplicate behavior, cancellation mid-batch and transaction rollback.
+3. Design secure ZIP import/export against explicit archive resource/path policy; keep ZIP disabled until every adversarial test passes.
+4. Add parser-grade SVG and real lazy model/media preview only with pinned maintained dependencies and real fixtures.
+5. Complete mobile/desktop asset user journeys, accessibility, bundle/performance and reliability review; then verify owner-approved production hosting, monitoring, backup/restore and rollback.
+6. Keep all work on this branch and update issue #36, checklist, roadmap and ledger on each meaningful batch. Any subsequent commit invalidates this exact-head evidence and requires all five workflows to rerun on the new SHA.
