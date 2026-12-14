@@ -144,6 +144,7 @@ describe('project world and legacy asset reference reconciliation', () => {
     kind: 'audio',
     format: 'ogg',
     mimeType: 'audio/ogg',
+    preview: { available: true, mode: 'audio' },
   });
 
   const baseManifest = () => ({

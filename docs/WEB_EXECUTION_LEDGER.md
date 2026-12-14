@@ -610,3 +610,6 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 **Acceptance boundary:** this is the reference-contract/migration foundation only. It does not yet persist scene/map/level documents, expand the asset-only ZIP into a complete project graph bundle, modify Firestore game documents, or claim runtime scene binding. Those remain separate acceptance work. SVG/GIF/video/3D remain unsupported.
 
 **Verification:** awaiting exact-head Validate, Web E2E, Agent API Container, Firestore Rules and Secret Scanning workflows. Do not reuse CI evidence from `c8879ed` or mark Issue #36 complete before all applicable checks pass.
+
+
+**First exact-head CI attempt — 2026-12-14:** build/typecheck and canonical world-document tests passed; the asset-manifest suite reported six failures caused by the new audio test fixture retaining the default image preview mode. This was fixture metadata, not a production-code failure. Correct the fixture to `preview.mode: 'audio'` and rerun the complete exact-head matrix; no earlier green evidence is reusable.

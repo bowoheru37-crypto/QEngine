@@ -908,3 +908,8 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added regression tests for world reference extraction, missing assets, duplicate owners, stale reference cleanup, exact migration and ambiguity handling.
 - Scope is deliberately limited to reference-contract foundation. Full project graph ZIP persistence/import/export, live game persistence, scene editor/runtime binding and unsupported media formats remain open.
 - Exact-head CI is required before this batch can be treated as accepted. Update this entry with commit SHA and actual workflow outcomes after the run.
+
+
+### CI repair note — 2026-12-14
+- First PR #49 exact-head validation completed the production build/typecheck and canonical world-document tests successfully, but the asset-manifest suite failed six new reference tests because the OGG test asset fixture inherited `preview.mode: 'image'` instead of `audio`.
+- Corrected the OGG fixture metadata to the canonical audio preview mode. This is a test-fixture correction; the next commit must rerun all required workflows and re-establish exact-head evidence.
