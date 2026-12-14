@@ -1,5 +1,7 @@
 import {
   ASSET_FORMAT_TO_MIME,
+  isQEngineAssetFormat,
+  isQEngineAssetKind,
   isValidAssetKindFormatCombination,
   type QEngineAssetKind,
   type QEngineAssetManifestV1,
@@ -63,20 +65,20 @@ function validateAsset(value: unknown): QEngineAssetRecord {
   const id = value.id;
   const name = value.name;
   const path = value.path;
-  const kind = value.kind as QEngineAssetKind;
+  const kind = value.kind;
   const format = value.format;
 
   if (typeof id !== 'string' || !ASSET_ID.test(id)) fail('ASSET_ID_INVALID');
   if (typeof name !== 'string' || !name.trim() || name.length > 120 || /[\/\\\u0000-\u001f\u007f]/.test(name)) {
     fail('ASSET_NAME_INVALID');
   }
-  if (typeof format !== 'string' || !Object.hasOwn(ASSET_FORMAT_TO_MIME, format)) fail('ASSET_FORMAT_INVALID');
-  if (typeof kind !== 'string' || !Object.hasOwn(PREVIEW_BY_KIND, kind)
+  if (!isQEngineAssetFormat(format)) fail('ASSET_FORMAT_INVALID');
+  if (!isQEngineAssetKind(kind) || !Object.hasOwn(PREVIEW_BY_KIND, kind)
     || !isValidAssetKindFormatCombination(kind, format)) {
     fail('ASSET_KIND_FORMAT_MISMATCH');
   }
   if (typeof path !== 'string' || path !== 'assets/' + kind + '/' + id + '.' + format) fail('ASSET_PATH_INVALID');
-  if (value.mimeType !== ASSET_FORMAT_TO_MIME[format as keyof typeof ASSET_FORMAT_TO_MIME]) fail('ASSET_MIME_MISMATCH');
+  if (value.mimeType !== ASSET_FORMAT_TO_MIME[format]) fail('ASSET_MIME_MISMATCH');
   if (!Number.isSafeInteger(value.sizeBytes) || Number(value.sizeBytes) <= 0 || Number(value.sizeBytes) > MAX_ASSET_FILE_BYTES) {
     fail('ASSET_SIZE_INVALID');
   }
