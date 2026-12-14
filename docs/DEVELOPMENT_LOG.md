@@ -1055,3 +1055,16 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Lighthouse: three runs all scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,536.01 ms, CLS 0.004061, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16727173790`.
 - This verifies schema-based JSON authoring and graph archive restore for Scene/Map/Level. Visual scene manipulation, tile painting, level layout tools and game-runtime binding remain unimplemented.
 - Issue #36 remains OPEN for legacy migration, broader media/preview, full mobile asset-workspace and production operations.
+
+
+### 2026-12-14 — PR #58 legacy-reference repair regression correction
+
+- Scope: QEngine Web Project Asset Library; no directory restructuring and no production/deployment configuration changes.
+- Root cause: after a legacy reference was explicitly repaired and the project graph persisted the resolved state, subsequent graph snapshot/export paths re-applied the immutable `legacyAssetManifest` prop. This reintroduced already-resolved legacy entries into the exported graph.
+- Fix: treat an existing persisted project graph as authoritative. Seed legacy entries from the game prop only when the graph is first created; subsequent saves and exports preserve the persisted graph state. This prevents a repaired entry from reappearing while retaining first-save migration behavior.
+- E2E selector correction: use a properly escaped, unique accessible-name pattern for the uploaded PNG row instead of a broad filename match that can match both the library asset and the legacy repair option.
+- Changed paths: `src/components/ProjectAssetLibrary.tsx`, `tests/root-app.spec.js`.
+- Commits created during this correction: `9fe90ee14d6cb92d42147f5755f330d2848fb5ba`, `79fd2dbca160984d88f2d465716f645525fcb39b`, and final selector follow-up `d46ad59a906048ba2dbcd25b6b309224440977c4`. Verify current PR head before assigning CI evidence.
+- Previous exact-head CI on `a906ee6c44725ea8eb6e8c337d48c2db7aa6e8cc`: Validate QEngine Web PASS; Secret scanning PASS; QEngine Web E2E FAIL in the two legacy asset tests. Lighthouse remained within thresholds (Performance 99, Accessibility/Best Practices/SEO 100; median LCP 1,669.96 ms; CLS 0.00406; TBT 0 ms).
+- Validation for the corrected head: PENDING. No merge/readiness claim until all required exact-head workflows, including Chromium desktop/mobile E2E and secret scanning, pass.
+- Next: inspect exact-head workflow runs and job logs; if green, re-run mergeability/status and review issue #36 remaining gates. Keep PR #58 draft until accepted.
