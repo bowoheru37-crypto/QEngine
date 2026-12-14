@@ -750,11 +750,11 @@ test("Project Asset Library migrates legacy assets when world documents create t
   await mockExternalServices(page);
   await page.route("**/api/games/generate-stream", route => {
     const body = [
-      'event: progress\\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
-      'event: complete\\ndata: ' + JSON.stringify({
+      'event: progress\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\ndata: ' + JSON.stringify({
         game: { ...fixture, id: "legacy_existing_graph_fixture", assetManifest: ["preexisting-graph.png"] }
       })
-    ].join("\\n\\n") + "\\n\\n";
+    ].join("\n\n") + "\n\n";
     return route.fulfill({
       status: 200,
       contentType: "text/event-stream",
@@ -781,7 +781,7 @@ test("Project Asset Library migrates legacy assets when world documents create t
     "base64"
   );
   await input.setInputFiles({ name: "preexisting-graph.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByRole("button", { name: /^preexisting-graph\\.png PNG/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^preexisting-graph\.png PNG/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Simpan graph" }).click();
   await expect(page.locator('p[role="status"]')).toContainText("1 referensi aset lama dipetakan");
