@@ -16,6 +16,7 @@ import { MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES, inspectProjectAssetFile } from '
 import type { QEngineAssetFormat, QEngineAssetKind, QEngineAssetRecord } from '../types/assets';
 import { getAssetProjectId } from '../lib/assetProjectIdentity';
 import { getStoredProjectGraph, saveStoredProjectGraph } from '../lib/projectGraphStore';
+import { createProjectGraphBundle, parseProjectGraphBundle } from '../lib/projectGraphBundle';
 
 interface ProjectAssetLibraryProps {
   gameId?: string;
@@ -102,6 +103,19 @@ function errorMessage(error: unknown): string {
     PROJECT_GRAPH_SIZE_LIMIT: 'Graph proyek melebihi batas ukuran aman 5 MiB.',
     PROJECT_GRAPH_DOCUMENT_LIMIT: 'Graph proyek memiliki terlalu banyak dokumen scene/map/level.',
     PROJECT_GRAPH_PROJECT_MISMATCH: 'ID proyek pada graph dan manifest aset tidak cocok.',
+    PROJECT_GRAPH_BUNDLE_GRAPH_MISSING: 'ZIP tidak memuat dokumen graph proyek.',
+    PROJECT_GRAPH_BUNDLE_MANIFEST_MISMATCH: 'Manifest aset dan graph proyek di dalam ZIP tidak cocok.',
+    PROJECT_GRAPH_BUNDLE_DIRECTORY_MISMATCH: 'Isi ZIP tidak sesuai dengan manifest graph proyek.',
+    PROJECT_GRAPH_BUNDLE_FORMAT_UNSUPPORTED: 'Graph ZIP berisi format aset yang belum diaktifkan.',
+    PROJECT_GRAPH_BUNDLE_DEPENDENCIES_UNSUPPORTED: 'Graph ZIP berisi dependensi eksternal yang belum didukung.',
+    PROJECT_GRAPH_BUNDLE_FILE_INVALID: 'Payload aset pada graph ZIP hilang atau ukurannya tidak cocok.',
+    PROJECT_GRAPH_BUNDLE_EXPANSION_LIMIT: 'Graph ZIP melampaui batas ukuran hasil ekstraksi.',
+    PROJECT_GRAPH_BUNDLE_ARCHIVE_LIMIT: 'Ukuran graph ZIP melampaui batas aman.',
+    PROJECT_GRAPH_BUNDLE_GRAPH_LIMIT: 'Dokumen graph ZIP melampaui batas 5 MiB.',
+    PROJECT_GRAPH_BUNDLE_MANIFEST_LIMIT: 'Manifest graph ZIP melampaui batas aman.',
+    PROJECT_GRAPH_BUNDLE_ABORTED: 'Impor/ekspor graph ZIP dibatalkan.',
+    PROJECT_GRAPH_IMPORT_ROLLBACK_FAILED: 'Impor graph gagal dan sebagian aset baru tidak dapat dibersihkan. Periksa pustaka aset sebelum mencoba lagi.',
+    PROJECT_GRAPH_BUNDLE_ID_COLLISION: 'ID aset pada graph ZIP sudah digunakan untuk konten berbeda di proyek ini.',
   };
   return messages[code] || code;
 }
@@ -298,6 +312,79 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
     }
   };
 
+  const importGraphBundle = async (file: File | null) => {
+    if (!projectId || !file || busy) return;
+    if (!window.confirm('Impor graph akan mengganti dokumen scene/map/level proyek ini dan menambahkan aset yang belum ada. Lanjutkan?')) return;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setBusy(true);
+    setError('');
+    setProgress('Memeriksa graph ZIP, manifest, referensi, CRC dan SHA-256 sebelum penyimpanan…');
+    try {
+      const parsed = await parseProjectGraphBundle(file, { signal: controller.signal });
+      if (controller.signal.aborted) throw new Error('PROJECT_GRAPH_BUNDLE_ABORTED');
+      if (parsed.graph.projectId !== projectId) throw new Error('PROJECT_GRAPH_PROJECT_MISMATCH');
+
+      const [existing, current] = await Promise.all([
+        listStoredAssets(projectId),
+        getStoredProjectGraph(projectId),
+      ]);
+      const existingById = new Map(existing.map((asset) => [asset.id, asset]));
+      const additions: Array<{ asset: QEngineAssetRecord; blob: Blob }> = [];
+      let duplicates = 0;
+      for (const item of parsed.files) {
+        if (controller.signal.aborted) throw new Error('PROJECT_GRAPH_BUNDLE_ABORTED');
+        const sameId = existingById.get(item.asset.id);
+        if (sameId) {
+          if (sameId.sha256 !== item.asset.sha256) throw new Error('PROJECT_GRAPH_BUNDLE_ID_COLLISION');
+          duplicates += 1;
+        } else {
+          additions.push(item);
+        }
+      }
+
+      if (additions.length > 0) {
+        setProgress(`Menyimpan ${additions.length} aset graph dalam satu transaksi IndexedDB…`);
+        await saveStoredAssets(projectId, additions, { signal: controller.signal });
+      }
+      try {
+        if (controller.signal.aborted) throw new Error('PROJECT_GRAPH_BUNDLE_ABORTED');
+        const updatedAt = new Date().toISOString();
+        const mergedAssets = parsed.graph.assetManifest.assets.map((asset) => existingById.get(asset.id) || asset);
+        const saved = await saveStoredProjectGraph({
+          ...parsed.graph,
+          updatedAt,
+          revision: current?.revision || 0,
+          assetManifest: {
+            ...parsed.graph.assetManifest,
+            updatedAt,
+            assets: mergedAssets,
+          },
+        }, { expectedRevision: current?.revision || 0 });
+        setGraphRevision(saved.revision);
+      } catch (cause) {
+        const rollback = await Promise.allSettled(additions.map((item) => deleteStoredAsset(projectId, item.asset.id)));
+        if (rollback.some((result) => result.status === 'rejected')) {
+          throw new Error('PROJECT_GRAPH_IMPORT_ROLLBACK_FAILED');
+        }
+        throw cause;
+      }
+
+      setProgress(`Impor graph selesai: ${additions.length} aset baru, ${duplicates} aset yang sudah ada digunakan. Graph tersimpan revision ${(current?.revision || 0) + 1}.`);
+      await refresh();
+    } catch (cause) {
+      if (controller.signal.aborted) setProgress('Impor graph dibatalkan; batch aset tidak dipertahankan.');
+      else {
+        setError(errorMessage(cause));
+        setProgress('');
+      }
+      await refresh();
+    } finally {
+      abortRef.current = null;
+      setBusy(false);
+    }
+  };
+
   const saveProjectGraphSnapshot = async () => {
     if (!projectId || busy) return;
     setBusy(true);
@@ -387,6 +474,69 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
     }
   };
 
+  const exportGraphBundle = async () => {
+    if (!projectId || busy) return;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setBusy(true);
+    setError('');
+    setProgress('Memverifikasi dokumen graph dan Blob aset sebelum ekspor ZIP…');
+    try {
+      const [records, current] = await Promise.all([
+        listStoredAssets(projectId),
+        getStoredProjectGraph(projectId),
+      ]);
+      const blobs = new Map<string, Blob>();
+      for (let index = 0; index < records.length; index += 1) {
+        if (controller.signal.aborted) throw new Error('PROJECT_GRAPH_BUNDLE_ABORTED');
+        const stored = await getStoredAsset(projectId, records[index].id);
+        if (!stored) throw new Error('ASSET_STORAGE_RECORD_CORRUPT');
+        blobs.set(stored.asset.id, stored.blob);
+        setProgress(`Memverifikasi graph dan aset ${index + 1}/${records.length}: ${stored.asset.name}`);
+      }
+      const updatedAt = new Date().toISOString();
+      const graph = {
+        schemaVersion: 'qengine.project-graph/v1' as const,
+        projectId,
+        name: current?.name || `Project ${projectId}`,
+        createdAt: current?.createdAt || updatedAt,
+        updatedAt,
+        revision: current?.revision || 0,
+        documents: current?.documents || [],
+        assetManifest: {
+          schemaVersion: 'qengine.assets/v1' as const,
+          projectId,
+          updatedAt,
+          assets: records,
+          references: current?.assetManifest.references.filter((reference) => reference.ownerType === 'game') || [],
+          ...(current?.assetManifest.legacyEntries ? { legacyEntries: current.assetManifest.legacyEntries } : {}),
+        },
+      };
+      const archive = await createProjectGraphBundle(graph, blobs, { signal: controller.signal });
+      if (controller.signal.aborted) throw new Error('PROJECT_GRAPH_BUNDLE_ABORTED');
+      const url = URL.createObjectURL(archive);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `qengine-project-${projectId}.zip`;
+      const timerId = window.setTimeout(() => {
+        pendingDownloadUrlsRef.current.delete(url);
+        URL.revokeObjectURL(url);
+      }, 30_000);
+      pendingDownloadUrlsRef.current.set(url, timerId);
+      anchor.click();
+      setProgress(`Graph proyek dan ${records.length} aset berhasil diekspor (${formatBytes(archive.size)}).`);
+    } catch (cause) {
+      if (controller.signal.aborted) setProgress('Ekspor graph dibatalkan.');
+      else {
+        setError(errorMessage(cause));
+        setProgress('');
+      }
+    } finally {
+      abortRef.current = null;
+      setBusy(false);
+    }
+  };
+
   const downloadSelected = async () => {
     if (!projectId || !selected) return;
     try {
@@ -415,6 +565,19 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       const isReferenced = graph?.documents.some((document) => document.assetIds.includes(selected.id))
         || graph?.assetManifest.references.some((reference) => reference.assetId === selected.id);
       if (isReferenced) throw new Error('PROJECT_GRAPH_ASSET_IN_USE');
+      if (graph?.assetManifest.assets.some((asset) => asset.id === selected.id)) {
+        const updatedAt = new Date().toISOString();
+        const updatedGraph = await saveStoredProjectGraph({
+          ...graph,
+          updatedAt,
+          assetManifest: {
+            ...graph.assetManifest,
+            updatedAt,
+            assets: graph.assetManifest.assets.filter((asset) => asset.id !== selected.id),
+          },
+        }, { expectedRevision: graph.revision });
+        setGraphRevision(updatedGraph.revision);
+      }
       await deleteStoredAsset(projectId, selected.id);
       await refresh();
     } catch (cause) {
@@ -449,6 +612,11 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
             <input className="hidden" type="file" accept=".zip,application/zip" disabled={busy}
               onChange={(event) => { void importBundle(event.target.files?.[0] || null); event.currentTarget.value = ''; }} />
           </label>
+          <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-indigo-400 px-3 text-xs font-semibold dark:border-indigo-700">
+            Impor graph ZIP
+            <input className="hidden" type="file" accept=".zip,application/zip" disabled={busy}
+              onChange={(event) => { void importGraphBundle(event.target.files?.[0] || null); event.currentTarget.value = ''; }} />
+          </label>
           <button type="button" onClick={() => { void saveProjectGraphSnapshot(); }} disabled={busy}
             className="min-h-10 rounded-lg border border-emerald-500 px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-700">
             Simpan graph
@@ -456,6 +624,10 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           <button type="button" onClick={() => { void exportBundle(); }} disabled={busy}
             className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700">
             Ekspor aset ZIP
+          </button>
+          <button type="button" onClick={() => { void exportGraphBundle(); }} disabled={busy}
+            className="min-h-10 rounded-lg border border-indigo-400 px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 dark:border-indigo-700">
+            Ekspor graph ZIP
           </button>
         </div>
       </div>
