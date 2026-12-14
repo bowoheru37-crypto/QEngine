@@ -18,7 +18,9 @@ const ASSET_ID = 'asset_12345678-1234-1234-1234-123456789012';
 const NOW = '2026-12-14T00:00:00.000Z';
 
 async function sha256(bytes: Uint8Array): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const owned = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(owned).set(bytes);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', owned);
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
 }
 
