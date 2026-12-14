@@ -881,3 +881,27 @@ test("low-entry Android cold start avoids remote fonts and fits a 320px viewport
   await page.getByRole("button", { name: "Preset & Akses" }).click();
   await expect(page.locator("#target-fps-select")).toHaveValue("30");
 });
+
+
+test("optional runtime rejections do not cover an already mounted app", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
+  await page.evaluate(() => {
+    const event = new Event("unhandledrejection");
+    Object.defineProperty(event, "reason", { value: new Error("optional background task failed") });
+    window.dispatchEvent(event);
+  });
+  await expect(page.locator("#qengine-runtime-fallback")).toBeHidden();
+});
+
+test("mobile studio drawer keeps its action footer reachable while the list scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
+  await page.getByRole("button", { name: "Menu lainnya" }).click();
+  const drawer = page.locator("aside").filter({ hasText: "Menu Studio" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.locator(".overscroll-contain")).toHaveCSS("overflow-y", "auto");
+  await expect(drawer.getByRole("button", { name: /Mode Terang|Mode Gelap/ })).toBeVisible();
+  expect(await page.locator("body").evaluate(element => element.scrollWidth <= window.innerWidth)).toBe(true);
+});
