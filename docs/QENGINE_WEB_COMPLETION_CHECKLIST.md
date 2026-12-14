@@ -3,7 +3,7 @@
 **Snapshot date:** 2026-12-14  
 **Repository:** `bowoheru37-crypto/QEngine`  
 **Active scope:** QEngine root web application through production readiness  
-**Current active work package:** W2-B — Project Asset Studio, bounded asset ZIP, project graph + enabled-binary ZIP, and schema-based Scene/Map/Level JSON authoring are implemented in incremental units on PR #51; current editor/E2E exact-head validation is pending. Full visual authoring, legacy migration, expanded media and production operations remain open.  
+**Current active work package:** W2-B — Project Asset Studio, bounded asset ZIP, project graph + enabled-binary ZIP, and schema-based Scene/Map/Level JSON authoring are implemented in incremental units on PR #51; schema-based Scene/Map/Level JSON authoring and graph ZIP restore are implemented and exact-head tested on `1ced668352f88ee0234a172d2ea1e6cd8b2c9b7e`. Full visual authoring, runtime binding, legacy migration, expanded media and production operations remain open; a docs-only head must be rechecked.  
 **Source of truth:** `main` is the baseline; implementation uses `integration/asset-workspace-mainline` and one open PR at a time. Merge is incremental per independently accepted work unit; W0–W7 and owner approval remain required for overall production release, not every unit.
 
 ## 1. Owner decision and scope lock
@@ -378,9 +378,9 @@ A bounded, independently tested sub-slice may be merged without waiting for all 
 - [x] Preserve canonical asset-reference closure; documents cannot save references to missing project assets.
 - [x] Integrate the editor into `src/components/ProjectAssetLibrary.tsx` without replacing Generator attachments or existing asset preview.
 - [x] Extend root browser E2E to create all three document kinds, persist/reload them, and retain them in graph ZIP round-trip.
-- [ ] Pass full exact-head Validate, Agent API Container, Secret Scanning and Chromium desktop/mobile E2E + Lighthouse on the final docs-synchronized PR #51 head.
+- [x] Exact-head Validate `49236553081`, Web E2E `49236553109`, Agent API Container `49236553144` and Secret Scanning `49236553091` passed on code SHA `1ced668352f88ee0234a172d2ea1e6cd8b2c9b7e`; three-run Lighthouse passed all thresholds (median Performance 100, LCP 1,517.69 ms, CLS 0.004061, TBT 0 ms). Rerun on the final docs-synchronized head before merge.
 - [ ] Add visual scene hierarchy/manipulation, tile-map painting, level layout tools and runtime/game binding. The current JSON editor is not a visual editor.
 - [ ] Complete legacy project/assetManifest migration and verify cross-version round-trips.
 - [ ] Complete supported-media capability matrix, mobile/low-memory device testing, and production deployment/monitoring/backup/restore/rollback evidence.
 
-Implementation checkpoint: code SHA `494a8d02fecee7ca2a38667b69de19a088cb46b2`; exact-head CI pending. Issue #36 remains OPEN. Do not mark the editor or issue ACCEPTED until the final exact-head workflow evidence is recorded.
+Implementation checkpoint: exact tested code SHA `1ced668352f88ee0234a172d2ea1e6cd8b2c9b7e`; Validate, Web E2E, Agent API Container and Secret Scanning all PASS (run IDs recorded above). The editor is schema-based JSON authoring only, not a visual editor. Current PR #51 is draft; a documentation-only commit requires fresh exact-head CI. Issue #36 remains OPEN. Do not mark the editor or issue ACCEPTED until the final exact-head workflow evidence is recorded.
