@@ -82,9 +82,10 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
     void refresh();
   }, [refresh]);
 
-  useEffect(() => () => {
+  useEffect(() => {
     abortRef.current?.abort();
-  }, []);
+    return () => abortRef.current?.abort();
+  }, [projectId]);
 
   const selected = assets.find((asset) => asset.id === selectedId) || null;
 
@@ -116,6 +117,8 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
     setBusy(true);
     setError('');
     let imported = 0;
+    let duplicates = 0;
+    const knownChecksums = new Set(assets.map((asset) => asset.sha256));
     try {
       for (let index = 0; index < incoming.length; index += 1) {
         if (controller.signal.aborted) break;
@@ -146,14 +149,20 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           ...(parsed.width ? { width: parsed.width, height: parsed.height } : {}),
           ...(parsed.durationSec ? { durationMs: parsed.durationSec * 1000 } : {}),
         };
+        if (knownChecksums.has(record.sha256)) {
+          duplicates += 1;
+          setProgress(`Duplikat dilewati: ${file.name}`);
+          continue;
+        }
         setProgress(`Menyimpan ${index + 1}/${incoming.length}: ${file.name}`);
         const blobBuffer = new ArrayBuffer(bytes.byteLength);
         new Uint8Array(blobBuffer).set(bytes);
         await saveStoredAsset(projectId, record, new Blob([blobBuffer], { type: parsed.mimeType }), { signal: controller.signal });
         imported += 1;
+        knownChecksums.add(record.sha256);
       }
       if (controller.signal.aborted) setProgress(`Dibatalkan. ${imported} file berhasil disimpan.`);
-      else setProgress(`${imported} file berhasil diimpor.`);
+      else setProgress(`${imported} file berhasil diimpor; ${duplicates} duplikat dilewati.`);
       await refresh();
     } catch (cause) {
       if (controller.signal.aborted) {
