@@ -39,5 +39,5 @@ test("rejects division by zero and non-finite arithmetic", () => {
 
 test("enforces deterministic fuel and depth budgets", () => {
   assert.throws(() => run("{ 1 + 2 + 3 }", { maxSteps: 2 }), /Batas node|IR_NODE_LIMIT/i);
-  assert.throws(() => run("{ (((1))) }", { maxDepth: 2 }), /IR_DEPTH_LIMIT/i);
+  assert.throws(() => run("{ { { 1 } } }", { maxDepth: 2 }), /IR_DEPTH_LIMIT/i);
 });
