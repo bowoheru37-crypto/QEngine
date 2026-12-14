@@ -62,6 +62,7 @@ test('Q16.16 arithmetic saturates and handles signed edge cases', () => {
   assert.equal(lerpQ16(-0x80000000, 0x7fffffff, 0x8000), -1);
   assert.equal(mulQ16(0x7fffffff, 0x7fffffff), 0x7fffffff);
   assert.throws(() => divQ16(toQ16(1), 0), /division by zero/i);
+  assert.throws(() => clampQ16(0, 1, 0), /minimum/i);
 });
 
 test('PRNG snapshot and restore reproduce the exact stream', () => {
