@@ -45,9 +45,13 @@ export function checkTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Typed
     }
     if (node.kind === "number") {
       if (!Number.isFinite(node.value)) diagnostics.push(fail("IR_NON_FINITE", "Numeric literal must be finite.", path));
+      if (node.type !== "f64") diagnostics.push(fail("IR_ANNOTATION", "Numeric literal annotation must be f64.", path));
       return "f64";
     }
-    if (node.kind === "boolean") return "bool";
+    if (node.kind === "boolean") {
+      if (node.type !== "bool") diagnostics.push(fail("IR_ANNOTATION", "Boolean literal annotation must be bool.", path));
+      return "bool";
+    }
     if (node.kind === "variable") {
       if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(node.name)) {
         diagnostics.push(fail("IR_INVALID_NAME", "Variable name is not a valid Mungil identifier.", path));
@@ -90,6 +94,10 @@ export function checkTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Typed
     }
     const left = visit(node.left, env, scope, depth + 1, path + ".left");
     const right = visit(node.right, env, scope, depth + 1, path + ".right");
+    if (!["+", "-", "*", "/", "==", "<", "&&", "||"].includes(node.op)) {
+      diagnostics.push(fail("IR_UNKNOWN_OPERATOR", "Typed IR contains an unsupported operator.", path));
+      return node.type;
+    }
     let result: MungilType = "f64";
     if (node.op === "&&" || node.op === "||") {
       if (left !== "bool" || right !== "bool") diagnostics.push(fail("IR_OPERAND_TYPE", `Operator '${node.op}' requires bool operands.`, path));
