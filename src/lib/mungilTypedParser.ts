@@ -91,7 +91,15 @@ class TypedParser {
   private equality() { return this.binary(() => this.comparison(), ["=="]); }
   private comparison() { return this.binary(() => this.additive(), ["<"]); }
   private additive() { return this.binary(() => this.multiplicative(), ["+","-"]); }
-  private multiplicative() { return this.binary(() => this.primary(), ["*","/"]); }
+  private multiplicative() { return this.binary(() => this.unary(), ["*","/"]); }
+  private unary(): TypedExpr {
+    if (this.peek().value === "-") {
+      this.take("-");
+      const value = this.nested(() => this.unary());
+      return this.node({kind:"unary",op:"-",value,type:"f64"});
+    }
+    return this.primary();
+  }
   private primary(): TypedExpr {
     return this.nested(() => {
       const token=this.peek();
