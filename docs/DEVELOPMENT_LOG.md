@@ -1151,3 +1151,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added the four DOMPurify/linkedom sanitizer regression tests to the required planning-adapter suite. This ensures clean SVG preservation, script/event/foreignObject/unsafe URI removal, sanitized asset data URL generation and invalid-input rejection are exercised in the automated gate.
 - No dependency or lockfile changes were required. Exact-head CI is pending.
 
+
+
+## 2026-12-15 — Harden GLB/glTF preview accessor bounds
+
+- Audited the embedded GLB/glTF geometry decoder and found that it checked reads against the underlying byte array but did not enforce the declared `bufferView.byteLength` and declared `buffer.byteLength`. A malformed accessor could therefore read bytes outside its declared view while still remaining inside the file buffer.
+- Added safe accessor-range validation for non-negative safe-integer offsets/counts/lengths, component alignment, valid stride bounds, full accessor extent and declared buffer/view limits before reading vertex/index data.
+- Restricted index accessor interpretation to glTF scalar unsigned index component types (U8/U16/U32); invalid accessors are skipped with explicit warnings rather than throwing during preview.
+- Added a malformed embedded-glTF fixture proving that a POSITION accessor extending beyond its declared bufferView is rejected and does not produce real geometry.
+- Exact-head CI and broader malformed/truncated GLB fixture coverage remain pending; this does not claim full glTF conformance or external dependency resolution.
+
