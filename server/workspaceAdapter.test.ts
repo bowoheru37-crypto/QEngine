@@ -4,6 +4,7 @@ import {
   buildUniversalGameDNAFromGame,
   buildWorkspaceFiles,
   compileAndRunMungilWasm,
+  prepareMungilWasmRunner,
   parseGlbOrGltfInfo,
   parseGodotSceneNodes,
   runStaticDiagnostics,
@@ -79,6 +80,29 @@ test('workspaceAdapter compiles Mungil MGB1 + MGB2 Compact + WebAssembly MVP wit
   assert.ok(diagnostics.every((d) => d.severity === 'ok'));
 });
 
+test('prepared Mungil WASM runner reuses one compiled program across changing tick parameters', async () => {
+  const runner = await prepareMungilWasmRunner(
+    'cap time.dt;\nfn main(dt: f64) -> f64 { return clamp(10 + 40 * dt, 0, 50); }',
+    { compact: true, optimize: true, format: 'mgb2', params: [0.5] }
+  );
+
+  const first = runner.run([0.5]);
+  const second = runner.run([0.25]);
+  const third = runner.run([0]);
+
+  assert.equal(runner.compiled.bytecodeVersion, 2);
+  assert.equal(first.vmResult, 30);
+  assert.equal(second.vmResult, 20);
+  assert.equal(third.vmResult, 10);
+  assert.equal(first.inspection.magic, 'MGB2');
+  assert.equal(second.inspection.magic, 'MGB2');
+  if (runner.wasmSupported) {
+    assert.equal(first.wasmResult, 30);
+    assert.equal(second.wasmResult, 20);
+    assert.equal(third.wasmResult, 10);
+  }
+});
+
 test('workspaceAdapter parses binary GLB header and JSON chunk cleanly', () => {
   const json = JSON.stringify({
     asset: { version: '2.0', generator: 'TestGen' },
@@ -108,6 +132,26 @@ test('workspaceAdapter parses binary GLB header and JSON chunk cleanly', () => {
   assert.equal(info.materialCount, 1);
   assert.equal(info.warnings.length, 0);
   assert.equal(info.hasRealGeometry, false);
+});
+
+test('workspaceAdapter rejects glTF accessors that escape declared bufferView bounds', () => {
+  const positions = new Float32Array([
+    0, 0, 0,
+    1, 0, 0,
+    0, 1, 0,
+  ]);
+  const positionBytes = Buffer.from(positions.buffer);
+  const payload = {
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: positionBytes.byteLength, uri: `data:application/octet-stream;base64,${positionBytes.toString('base64')}` }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 8 }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+  };
+
+  const info = parseGlbOrGltfInfo(JSON.stringify(payload), 'truncated-accessor.gltf');
+  assert.equal(info.hasRealGeometry, false);
+  assert.ok(info.warnings.some((warning) => /POSITION.*bufferView.*buffer/i.test(warning)));
 });
 
 test('workspaceAdapter decodes real GLB BIN chunk geometry and embedded glTF base64 buffers', () => {

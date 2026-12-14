@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   Archive,
   Box,
-  CheckCircle2,
   Download,
   FileCode2,
   Film,

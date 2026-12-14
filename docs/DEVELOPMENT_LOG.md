@@ -1121,3 +1121,55 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Lighthouse: three runs at Performance 99, Accessibility/Best Practices/SEO 100; median LCP 1,670 ms, CLS 0, TBT 0 ms; unused JS 30,557 bytes (78.7% reduction vs baseline).
 - Physical itel A70 retest remains open. Google login still requires user-device verification; Firebase Console authorized-domain/provider settings are outside repository access.
 - Full evidence: `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`.
+
+
+## 2026-12-15 — Latest main audit, CI recovery and low-resource production track
+
+- Audited main SHA `0a66dab0ebbb48fc8105384098adc4ff5158248c` (parent `06563e45ed9cf9b44e02d00e49edfdc880e1c89b`; unsigned). The commit changes 26 files (+5,532/-385).
+- Exact-head CI evidence: Chromium desktop/mobile E2E PASS; GitHub Pages build/deploy smoke PASS; Root Validate FAIL at PWA preflight because `firebase-applet-config.json` existed at repository root; full-history Gitleaks FAIL. Downstream build/typecheck/lint/asset suites were skipped after the preflight assertion. The scan artifact exists but the precise SARIF finding has not yet been inspected.
+- Confirmed `src/firebase.ts` is already environment-driven and `.env.example` defines public `VITE_FIREBASE_*` settings. Removed the redundant root applet config on `integration/asset-workspace-mainline`; this does not remove the historical blob from Git history and does not by itself resolve the Gitleaks failure.
+- Restored the canonical integration branch from the audited main SHA because it was absent. Recovery commit `733ab5e56273a378635fac7887160f1f3bd5d62c`; documentation reconciliation commits `dedd9c2119e0290d0dc5099bebd83265c7c6be3c` and `0c91942f2de23f178bd9353a525379e307e47763`.
+- Reconciled `docs/WEB_EXECUTION_LEDGER.md` and `docs/QENGINE_WEB_COMPLETION_CHECKLIST.md` with exact main SHA, CI failures, current branch, implementation-vs-acceptance distinction and remaining gates.
+- No feature is marked production-complete based solely on implementation presence. Required next work: inspect SARIF and credential hygiene; run complete build/typecheck/lint/test suites on final PR head; adversarial SVG/GIF/GLB/glTF validation; MGB1 backward-compatibility and MGB2/WASM32 parity/fuel tests; prompt-to-playable browser E2E; constrained-device and physical itel A70 retest; production hosting, monitoring, backup/restore and rollback evidence.
+- Architecture and scope: preserve QDAS-001 directories; browser-first low-entry Android target; no unsupported claims for FBX, native platforms, multiplayer/streaming, CAD/EDA or other not-yet-proven domains.
+
+
+
+## 2026-12-15 — Reuse compiled Mungil runtime for workflow simulation
+
+- Found a low-resource performance issue in `WorkflowEditorView`: every simulation tick called `compileAndRunMungilWasm`, which reparsed source, reran optimization, re-emitted MGB2/WASM and instantiated a fresh WebAssembly instance.
+- Added `prepareMungilWasmRunner` to compile and instantiate once, then reuse the same validated MGB2 program and WASM instance for repeated parameterized ticks. The existing one-shot `compileAndRunMungilWasm` API now delegates to the prepared runner to preserve behavior.
+- Updated Workflow Editor to prepare the runtime once, reuse it for manual/automatic ticks, avoid async compilation in the tick loop, and disable manual stepping until initialization completes.
+- Added regression coverage for repeated changing parameters and VM/WASM result parity in `server/workspaceAdapter.test.ts`.
+- Exact-head typecheck, planning-adapter test, browser E2E and performance validation are pending for the final PR head. This is a code-level optimization; no physical itel A70 performance claim is made until retested on-device.
+
+
+
+## 2026-12-15 — Promote SVG sanitizer regression suite into required CI
+
+- Found that `src/lib/svgSanitizer.test.ts` existed and had prior manual test evidence but was not included in the repository's required `test:planning-adapter` CI command.
+- Added the four DOMPurify/linkedom sanitizer regression tests to the required planning-adapter suite. This ensures clean SVG preservation, script/event/foreignObject/unsafe URI removal, sanitized asset data URL generation and invalid-input rejection are exercised in the automated gate.
+- No dependency or lockfile changes were required. Exact-head CI is pending.
+
+
+
+## 2026-12-15 — Harden GLB/glTF preview accessor bounds
+
+- Audited the embedded GLB/glTF geometry decoder and found that it checked reads against the underlying byte array but did not enforce the declared `bufferView.byteLength` and declared `buffer.byteLength`. A malformed accessor could therefore read bytes outside its declared view while still remaining inside the file buffer.
+- Added safe accessor-range validation for non-negative safe-integer offsets/counts/lengths, component alignment, valid stride bounds, full accessor extent and declared buffer/view limits before reading vertex/index data.
+- Restricted index accessor interpretation to glTF scalar unsigned index component types (U8/U16/U32); invalid accessors are skipped with explicit warnings rather than throwing during preview.
+- Added a malformed embedded-glTF fixture proving that a POSITION accessor extending beyond its declared bufferView is rejected and does not produce real geometry.
+- Exact-head CI and broader malformed/truncated GLB fixture coverage remain pending; this does not claim full glTF conformance or external dependency resolution.
+
+
+
+## 2026-12-15 — Unused-symbol gate and exact-head validation checkpoint
+
+- Enabled TypeScript `noUnusedLocals` and `noUnusedParameters` in `tsconfig.json`. The first check identified five unused symbols: `MAX_CONCEPT_PROMPT_LENGTH` import, `CheckCircle2` import, default `React` imports in `ProofGallery` and `StudioDrawer`, and unused `simTick` state in Workflow Editor. Removed all five while retaining the tick ref used by the simulation loop.
+- Exact source head `a3ebcd751c2f60003ca88ab2aaad3effd80fa318` passed Root Validate run `49381131925`: PWA preflight, production build/typecheck with unused-symbol checks, lint, planning-adapter tests (prepared Mungil runner, SVG sanitizer and malformed glTF accessor regressions), world-document tests, asset-manifest tests, production PORT smoke and Docker image smoke.
+- Headless QEngine Agent API run `49381131601`: PASS.
+- Secret Scanning run `49381132079`: PASS.
+- GitHub Pages project-site build/artifact verification run `49381132082`: PASS; deployment step was skipped because this is a pull-request validation, not a main deployment.
+- Chromium desktop/mobile E2E run `49381131691`: IN PROGRESS at this checkpoint. It had passed app build, shared Redis integration, dependency install, Playwright Chromium install and project-scoped IndexedDB tests; legacy PWA/root mobile-game-offline E2E, Godot headless and Lighthouse remained queued/running.
+- This evidence is exact to the recorded source SHA. The documentation synchronization commit that follows requires a final exact-head CI rerun; no stale result is carried forward.
+

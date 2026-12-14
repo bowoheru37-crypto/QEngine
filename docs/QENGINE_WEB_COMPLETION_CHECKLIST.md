@@ -1,3 +1,19 @@
+# Latest audit reconciliation — 2026-12-15
+
+- Audited main: `0a66dab0ebbb48fc8105384098adc4ff5158248c`.
+- Mainline E2E and Pages deploy checks passed; root Validate failed at the explicit PWA assertion forbidding root `firebase-applet-config.json`; full-history Gitleaks failed. Build/typecheck and downstream tests were skipped after the preflight failure.
+- Recovery branch `integration/asset-workspace-mainline` has been restored from that exact main SHA. The unreferenced root applet config was removed on the branch; Firebase client code already reads public `VITE_FIREBASE_*` environment variables.
+- This does not erase the file from Git history or clear Gitleaks. Inspect the SARIF finding, determine whether any credential requires rotation, and rerun the full-history scan after remediation.
+- Run 2 features are implemented but not ACCEPTED until exact-head CI, adversarial media fixtures, MGB1/MGB2/WASM parity and malformed-bytecode tests, mobile low-memory tests, and runtime-bound prompt-to-playable acceptance pass.
+- Workflow simulation now prepares the Mungil MGB2/WASM runner once and reuses it across simulation ticks; regression coverage was added for changing parameters and VM/WASM parity. Exact-head CI is pending, and physical itel A70 performance remains unverified.
+- The DOMPurify/linkedom SVG sanitizer regression suite is now part of `test:planning-adapter`, so SVG security cases run in required CI rather than relying only on a prior manual invocation. Exact-head result is pending.
+- The GLB/glTF preview decoder now validates accessor offsets/counts/strides and both declared bufferView/buffer bounds before reading positions or indices; malformed out-of-range accessor regression coverage is included. Exact-head CI is pending; full glTF conformance/external URI packaging remain open.
+- TypeScript now enforces `noUnusedLocals` and `noUnusedParameters`; five unused imports/state symbols identified by the first run were removed. Exact-head build/typecheck, lint, planning-adapter (including Mungil runner/SVG/glTF regressions), world-document and asset-manifest tests, production PORT/Docker smoke, Agent API, Pages artifact build and Secret Scanning passed on `a3ebcd751c2f60003ca88ab2aaad3effd80fa318`. Chromium/mobile E2E, Godot headless and Lighthouse were still in progress; rerun all required checks after documentation sync.
+- Production target remains browser-first and mobile-first. Physical itel A70 verification, complete asset formats/dependency resolution, gameplay/runtime binding, offline reliability, hosting/observability/rollback and owner sign-off remain open.
+- Preserve QDAS-001 directory layout; do not claim all issue scopes complete merely because code exists.
+
+---
+
 # QEngine Web Completion Checklist
 
 **Snapshot date:** 2026-12-14  

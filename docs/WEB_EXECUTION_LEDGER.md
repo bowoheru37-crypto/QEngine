@@ -1,3 +1,18 @@
+## CURRENT EXECUTION AUTHORITY — 2026-12-15 (latest main audit and recovery)
+
+- Audited main SHA `0a66dab0ebbb48fc8105384098adc4ff5158248c`; its parent is `06563e45ed9cf9b44e02d00e49edfdc880e1c89b`. Commit is unsigned.
+- Mainline exact-head checks observed: Chromium desktop/mobile E2E PASS; GitHub Pages build/deploy smoke PASS; root Validate FAIL at the PWA preflight because root `firebase-applet-config.json` existed; full-history Gitleaks FAIL. Root build/typecheck and later suites were skipped after the preflight failure. No successful exact-head acceptance is inferred.
+- `src/firebase.ts` already uses environment-driven `VITE_FIREBASE_*` configuration and `.env.example` documents the public browser variables. The root applet config file is not imported by that module. It has been removed on the governed integration branch to satisfy the existing static-root policy; the historical commit remains in Git history and must be handled by the Gitleaks evidence/credential hygiene process, not hidden by broad allowlisting.
+- Canonical `integration/asset-workspace-mainline` was absent at audit time and has been restored from the audited main SHA. Recovery commit: `733ab5e56273a378635fac7887160f1f3bd5d62c` removes only the root applet config file. Follow-up docs synchronization is being committed on this same branch.
+- TypeScript unused-symbol enforcement is now enabled; five unused imports/state symbols were removed. Exact source SHA `a3ebcd751c2f60003ca88ab2aaad3effd80fa318` passed Root Validate, Agent API, Secret Scanning and Pages artifact build; Chromium/mobile E2E, Godot headless and Lighthouse were still in progress. Documentation synchronization invalidates exact-head status and requires a final rerun.
+- Security/decoder hardening in this integration batch: GLB/glTF accessor reads now enforce declared bufferView/buffer bounds, offsets, counts, strides and alignment; malformed accessor regression coverage was added. Existing SVG sanitizer adversarial tests are now part of the required planning-adapter CI suite. Exact-head validation is pending.
+- Low-resource runtime improvement in this integration batch: Workflow Editor now prepares the Mungil MGB2/WASM runner once and reuses the compiled bytecode/instantiated WASM module across ticks; a repeated-parameter parity regression test was added. Exact-head CI is pending; no physical-device performance claim is made.
+- Latest accepted evidence does not extend to the new Run 2 changes. Re-run all exact-head checks after this bounded fix; no build/typecheck/test result is carried forward from an earlier SHA.
+- Mainline Run 2 implementation is present but not accepted: SVG sanitizer, GIF intake/propagation, GLB/glTF embedded geometry preview, Mungil v0.3/MGB2/WASM32, Web IDE binary import/export, world-document authoring and workflow simulation. Issue #36 and Mungil issues remain open pending adversarial, compatibility, low-resource and production acceptance.
+- Scope guard: target prompt-to-playable browser game workflow on low-resource Android, while keeping the current root web application authoritative. Preserve QDAS-001 directories. Do not mark FBX, full external glTF dependency resolution, multiplayer/streaming, native desktop/mobile, CAD/EDA, or production hosting complete without concrete implementation and exact-head evidence.
+
+---
+
 ## CURRENT EXECUTION AUTHORITY — 2026-12-15 (post-PR #63)
 
 - Main and canonical integration branch baseline: `3de0e037a50139aa1422b5014ded5d2c92d32d4c` (PR #63 squash merge).

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -18,7 +18,8 @@ import {
 import {
   MUNGIL_V3_PHYSICS_PRESET,
   buildUniversalGameDNAFromGame,
-  compileAndRunMungilWasm,
+  prepareMungilWasmRunner,
+  type PreparedMungilWasmRunner,
   slugifyId,
   type UniversalDnaCrossModalEventLike,
   type UniversalDnaNodeLike,
@@ -71,7 +72,8 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
   const edges = effectiveDna.gameplay.mechanicEdges || [];
   const crossModalEvents = effectiveDna.audioVisual.events || [];
 
-  const [simTick, setSimTick] = useState(0);
+  const simTickRef = useRef(0);
+  const [runtimeRunner, setRuntimeRunner] = useState<PreparedMungilWasmRunner | null>(null);
   const [simAutoPlay, setSimAutoPlay] = useState(false);
   const [simTickRateHz, setSimTickRateHz] = useState<number>(
     effectiveDna.world.simulation?.tickRateHz || 60
@@ -87,17 +89,34 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
     firedCueText: string;
   } | null>(null);
 
+  useEffect(() => {
+    let cancelled = false;
+    void prepareMungilWasmRunner(MUNGIL_V3_PHYSICS_PRESET, {
+      compact: true,
+      optimize: true,
+      format: 'mgb2',
+      params: [0, 1 / 60],
+    })
+      .then((runner) => {
+        if (!cancelled) setRuntimeRunner(runner);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setSimAutoPlay(false);
+          onNotify('err', err instanceof Error ? err.message : 'Persiapan runtime Mungil gagal.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [onNotify]);
+
   const stepSimulation = useCallback(
-    async (targetTick: number) => {
+    (targetTick: number, runner: PreparedMungilWasmRunner) => {
       try {
         const dt = Number((1 / Math.max(15, Math.min(120, simTickRateHz))).toFixed(4));
         const angle = Number((targetTick * 0.35).toFixed(3));
-        const res = await compileAndRunMungilWasm(MUNGIL_V3_PHYSICS_PRESET, {
-          compact: true,
-          optimize: true,
-          format: 'mgb2',
-          params: [angle, dt],
-        });
+        const res = runner.run([angle, dt]);
         const nodeIdx = mechanics.length > 0 ? targetTick % mechanics.length : 0;
         const activeNode = mechanics[nodeIdx];
         const edge = activeNode
@@ -106,7 +125,6 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
         const cueEv =
           crossModalEvents.length > 0 ? crossModalEvents[targetTick % crossModalEvents.length] : undefined;
 
-        setSimTick(targetTick);
         if (activeNode) setSelectedNodeId(activeNode.id);
         setSimState({
           tick: targetTick,
@@ -129,16 +147,14 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
   );
 
   useEffect(() => {
-    if (!simAutoPlay) return;
+    if (!simAutoPlay || !runtimeRunner) return;
     const id = window.setInterval(() => {
-      setSimTick((prev) => {
-        const next = prev + 1;
-        void stepSimulation(next);
-        return next;
-      });
+      const next = simTickRef.current + 1;
+      simTickRef.current = next;
+      stepSimulation(next, runtimeRunner);
     }, 650);
     return () => window.clearInterval(id);
-  }, [simAutoPlay, stepSimulation]);
+  }, [runtimeRunner, simAutoPlay, stepSimulation]);
 
   const handleSaveRuntimeBinding = () => {
     updateDna((cur) => ({
@@ -396,7 +412,13 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
             </label>
             <button
               type="button"
-              onClick={() => void stepSimulation(simTick + 1)}
+              disabled={!runtimeRunner}
+              onClick={() => {
+                if (!runtimeRunner) return;
+                const next = simTickRef.current + 1;
+                simTickRef.current = next;
+                stepSimulation(next, runtimeRunner);
+              }}
               className="min-h-[36px] px-3 rounded-lg bg-[#a4f36c] text-[#09121e] text-xs font-bold inline-flex items-center gap-1"
             >
               <StepForward className="w-3.5 h-3.5" />
@@ -414,7 +436,7 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
               type="button"
               onClick={() => {
                 setSimAutoPlay(false);
-                setSimTick(0);
+                simTickRef.current = 0;
                 setSimState(null);
               }}
               className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1"
