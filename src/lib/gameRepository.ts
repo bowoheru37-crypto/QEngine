@@ -107,9 +107,6 @@ export async function saveGameToCloud(
       .slice(0, 16)
       .map((m) => m.slice(0, 160)),
     announcerLine: (game.announcerLine || '').slice(0, 400),
-    ...(Array.isArray(game.assetManifest)
-      ? { assetManifest: game.assetManifest.slice(0, 200).map((entry) => String(entry).slice(0, 240)) }
-      : {}),
     isPublic,
   };
 
