@@ -777,3 +777,11 @@ Apply these standards pragmatically:
 - Added `server/mungilTypedParser.test.ts` for parsing, precedence, booleans, diagnostics and resource-limit regressions; registered the test in `test:planning-adapter`.
 - Compatibility: the v0.1 MGB1 compiler, encoder/decoder, VM and browser workbench are untouched. This parser produces checked Typed IR only; it does not yet emit executable bytecode or claim runtime integration.
 - Validation: pending exact-head GitHub Actions; no test/build success is claimed until workflows report success.
+
+
+### 2026-12-14 — Typed IR unary arithmetic support
+
+- Extended the isolated Typed IR with unary numeric negation, including strict f64 operand validation and finite-literal constant folding.
+- Connected unary-minus syntax to the typed parser so negative literals and negative subexpressions are represented explicitly.
+- Added parser regression coverage for negative binding values, negative operands and invalid boolean negation.
+- MGB1 v0.1 remains unchanged. Exact-head CI and runtime validation remain pending.
