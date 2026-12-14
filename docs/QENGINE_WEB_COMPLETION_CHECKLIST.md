@@ -1,3 +1,15 @@
+# Latest audit reconciliation — 2026-12-15
+
+- Audited main: `0a66dab0ebbb48fc8105384098adc4ff5158248c`.
+- Mainline E2E and Pages deploy checks passed; root Validate failed at the explicit PWA assertion forbidding root `firebase-applet-config.json`; full-history Gitleaks failed. Build/typecheck and downstream tests were skipped after the preflight failure.
+- Recovery branch `integration/asset-workspace-mainline` has been restored from that exact main SHA. The unreferenced root applet config was removed on the branch; Firebase client code already reads public `VITE_FIREBASE_*` environment variables.
+- This does not erase the file from Git history or clear Gitleaks. Inspect the SARIF finding, determine whether any credential requires rotation, and rerun the full-history scan after remediation.
+- Run 2 features are implemented but not ACCEPTED until exact-head CI, adversarial media fixtures, MGB1/MGB2/WASM parity and malformed-bytecode tests, mobile low-memory tests, and runtime-bound prompt-to-playable acceptance pass.
+- Production target remains browser-first and mobile-first. Physical itel A70 verification, complete asset formats/dependency resolution, gameplay/runtime binding, offline reliability, hosting/observability/rollback and owner sign-off remain open.
+- Preserve QDAS-001 directory layout; do not claim all issue scopes complete merely because code exists.
+
+---
+
 # QEngine Web Completion Checklist
 
 **Snapshot date:** 2026-12-14  
