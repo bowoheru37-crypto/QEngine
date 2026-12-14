@@ -796,3 +796,13 @@ Apply these standards pragmatically:
 - Commits: `da5fbb2a6ff952277e0a4d1c9043cb4b53acc4bb`, `5808e3ab02d2c64915ec2d206c40023e606c82b9`, `90ea9d04d903169a060e784efb3c7db79572e3f3`, `af6c4df5671343dbea569ce2b6c1e0f7944bb55a` (documentation commit SHA verified from GitHub response: `af6c4df5671343dbea569ce2b6c1e0f7944bb55a`).
 - Compatibility: no MGB1 v0.1 compiler, encoder/decoder, VM, bytecode format or workbench behavior was changed.
 - Validation: pending exact-head CI on the resulting branch head. Do not treat this hardening as accepted until the new tests, build, desktop/mobile E2E, Lighthouse and secret scan complete on the exact final commit.
+
+
+### 2026-12-14 — Bound the public Typed IR optimizer
+
+- Found a public API trust-boundary gap: `optimizeTypedIR` recursively traversed caller-supplied IR without validating it first, unlike the runtime and compiler paths.
+- Updated `src/lib/mungilTypedIR.ts` so optimization performs one structural + semantic validation with fixed ceilings (512 nodes, depth 64, 128 bindings), then folds through a private recursive helper. The MGB1 v0.1 toolchain is untouched.
+- Added `server/mungilTypedIR.test.ts` regressions for cyclic IR and accessor-backed literal fields; the getter must remain uncalled.
+- Commits: `cad83dbbcc01196f3b7ee23d3f83c6ad785f9500` (implementation), `36e0fd1b76b2be6cb2efeaf3241efa9452f28a7c` (tests).
+- Validation: exact-head CI has not yet run on the resulting commit. Do not claim this change passes until Validate, E2E and secret-scan workflows finish on the exact final SHA.
+- Next: inspect exact-head CI; fix any type/test issues before proceeding to function declarations, calls, parameter and return-type semantics.
