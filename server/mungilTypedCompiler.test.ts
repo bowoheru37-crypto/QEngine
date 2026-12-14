@@ -30,7 +30,7 @@ test("returns structured diagnostics for syntax, type and runtime errors", () =>
 
 test("applies parser and execution budgets without unbounded work", () => {
   assert.equal(compileMungilTypedSource("{ 1 + 2 }", { maxSourceBytes: 2 }).diagnostics[0]?.code, "SOURCE_SIZE_LIMIT");
-  const limited = runMungilTypedSource("{ 1 + 2 + 3 }", {}, { maxSteps: 2 });
+  const limited = runMungilTypedSource("{ let value: f64 = 1; value + value + value }", {}, { maxSteps: 2 });
   assert.equal(limited.ok, false);
   assert.equal(limited.diagnostics[0]?.code, "RUNTIME_EXECUTION");
 });
