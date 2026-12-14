@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   mcp-bridge:
-    name: MCP bridge install and security tests
+    name: MCP bridge install, security tests, and Worker bundle
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +27,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: services/qengine-mcp/package.json
-      - name: Install pinned MCP dependencies
+      - name: Install pinned MCP and bundler dependencies
         working-directory: services/qengine-mcp
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Run MCP security and protocol tests
@@ -38,3 +38,14 @@ jobs:
         run: |
           node --check src/server.mjs
           node --check src/worker.mjs
+          node --check build-worker.mjs
+      - name: Bundle Worker for Cloudflare runtime
+        working-directory: services/qengine-mcp
+        run: npm run build:worker
+      - name: Upload verified Worker bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: qengine-mcp-worker-${{ github.sha }}
+          path: services/qengine-mcp/dist/worker.mjs
+          if-no-files-found: error
+          retention-days: 7
