@@ -26,7 +26,7 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 
 async function fixture() {
   const asset: QEngineAssetRecord = {
-    id: ASSET_ID, name: 'sprite.png', path: `assets/image/${ASSET_ID}.png',
+    id: ASSET_ID, name: 'sprite.png', path: `assets/image/${ASSET_ID}.png`,
     kind: 'image', format: 'png', mimeType: 'image/png', sizeBytes: PNG.byteLength,
     sha256: await sha256(PNG), importedAt: NOW, source: 'user-import', validation: 'partial',
     preview: { available: true, mode: 'image' }, dependencies: [], width: 1, height: 1,
