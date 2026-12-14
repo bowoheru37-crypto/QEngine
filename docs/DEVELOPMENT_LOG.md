@@ -827,3 +827,6 @@ Apply these standards pragmatically:
 - PR #38 remains open and draft; Issue #30 remains open. No merge or issue closure performed.
 - Tests: documentation-only update; no application code changed and no application test result is claimed.
 - Next action: implement the named typed-functions milestone from the approved design, starting with IR shape/semantic checking, while preserving the stable MGB1 v0.1 contract. Read `docs/MUNGIL_LANGUAGE_HANDOFF.md` before starting.
+
+- Follow-through: added a Mungil documentation index to `README.md` (commit `19daabede13a83bff4498db48503cad01acfd77b`); updated PR #38 description to point to the handoff and preserve the CI qualification; added an Issue #30 comment (comment ID `7707199757`) linking the new restart procedure.
+- CI note: workflows were triggered on documentation head `19daabede13a83bff4498db48503cad01acfd77b`; their initial observed states were in progress/queued. Check the latest branch-head runs before claiming completion.
