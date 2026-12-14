@@ -257,3 +257,59 @@ test("aborts when the signal changes state while the transaction listener is att
   expect(totals).toEqual({ count: 0, sizeBytes: 0 });
 });
 
+test("detects same-size blob corruption when reading a stored asset", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const api = window.qengineAssetStore;
+    const original = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x01, 0x02]);
+    const digest = await crypto.subtle.digest("SHA-256", original);
+    const sha256 = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
+    const assetId = "asset_corrupt-0001";
+    const asset = {
+      id: assetId,
+      name: "sprite.png",
+      path: "assets/image/" + assetId + ".png",
+      kind: "image",
+      format: "png",
+      mimeType: "image/png",
+      sizeBytes: original.byteLength,
+      sha256,
+      importedAt: new Date().toISOString(),
+      source: "user-import",
+      validation: "validated",
+      preview: { available: true, mode: "image" },
+      dependencies: []
+    };
+
+    await api.saveStoredAsset("project_corrupt", asset, new Blob([original], { type: "image/png" }));
+
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("qengine-project-assets", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const transaction = database.transaction("project-assets", "readwrite");
+      const store = transaction.objectStore("project-assets");
+      const request = store.get(["project_corrupt", assetId]);
+      request.onsuccess = () => {
+        const row = request.result;
+        row.blob = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0xff, 0xff])], { type: "image/png" });
+        store.put(row);
+      };
+      request.onerror = () => reject(request.error);
+      transaction.oncomplete = resolve;
+      transaction.onabort = () => reject(transaction.error);
+    });
+    database.close();
+
+    try {
+      await api.getStoredAsset("project_corrupt", assetId);
+      return "NO_ERROR";
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  });
+
+  expect(result).toBe("ASSET_CHECKSUM_MISMATCH");
+});
+
