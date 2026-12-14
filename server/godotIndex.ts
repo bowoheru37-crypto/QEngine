@@ -119,7 +119,7 @@ const SUBSYSTEM_TEMPLATES: Omit<GodotSubsystem, 'files' | 'symbols'>[] = [
       'Godot 4 core Object signal/callable dispatch, ClassDB reflection, and fixed-timestep Engine runtime configuration.',
     godotApiHints: [
       'Signal-driven GameState machine (TITLE_MENU -> PLAYING -> PAUSED -> GAME_OVER)',
-      'Engine.max_fps = 60 & clamped physics delta for battery/thermal efficiency',
+      'Engine.max_fps = 30 & clamped physics delta for low-entry mobile battery/thermal efficiency',
       'Pre-allocated object pools using Callable/Array reuse to eliminate GC stutters',
     ],
   },
