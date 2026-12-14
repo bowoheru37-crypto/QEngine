@@ -94,3 +94,9 @@ test("enforces the depth budget during untrusted IR shape inspection", () => {
       value: { kind: "number", value: 1, type: "f64" } } };
   assert.equal(checkTypedIR(tooDeep, { maxDepth: 1 }).diagnostics[0]?.code, "IR_DEPTH_LIMIT");
 });
+
+
+test("contains proxy traps at the typed IR trust boundary", () => {
+  const hostile = new Proxy({}, { getPrototypeOf() { throw new Error("proxy trap"); } }) as TypedExpr;
+  assert.equal(checkTypedIR(hostile).diagnostics[0]?.code, "IR_MALFORMED");
+});
