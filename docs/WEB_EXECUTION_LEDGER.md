@@ -1,3 +1,14 @@
+## CURRENT EXECUTION AUTHORITY — 2026-12-15
+
+- Main: `17d75d052b4b90639c84c40595c9e8b6c345bffe`.
+- Canonical branch: `integration/asset-workspace-mainline`, restored at that SHA because the prior branch ref was absent.
+- PR #48 and #51: MERGED. Issue #36: OPEN.
+- Exact-main push checks on that SHA: Validate `49276512897` PASS; Web E2E `49276512889` PASS; Secret Scanning `49276512892` PASS. No result is carried forward to later SHAs.
+- PR #62 is closed unmerged. Its roadmap is consolidated into this single branch.
+- Earlier sections are retained for audit history; where they disagree with this block, this block governs current execution.
+
+---
+
 # QEngine Web — Single-Branch Execution Ledger
 
 **Authority:** This is the canonical live status register for web-project work. Historical logs remain append-only evidence; when a historical snapshot conflicts with this ledger, this ledger wins.
