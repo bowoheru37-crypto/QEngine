@@ -335,7 +335,9 @@ export function preflightProjectAssetZip(input: Uint8Array | ArrayBuffer): Proje
 
 function sha256Hex(bytes: Uint8Array): Promise<string> {
   if (!globalThis.crypto?.subtle) return Promise.reject(new Error('ASSET_STORAGE_CRYPTO_UNAVAILABLE'));
-  return globalThis.crypto.subtle.digest('SHA-256', bytes).then((digest) =>
+  const safeBuffer = new Uint8Array(bytes.byteLength);
+  safeBuffer.set(bytes);
+  return globalThis.crypto.subtle.digest('SHA-256', safeBuffer.buffer).then((digest) =>
     Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join(''),
   );
 }

@@ -327,9 +327,9 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("quota-retry.png");
   const createdUrls = await page.evaluate(() => window.__qengineAssetUrlAudit.created);
-  const downloadUrl = createdUrls.find((url) => url !== previewUrl);
+  const downloadUrls = createdUrls.filter((url) => url !== previewUrl);
   expect(createdUrls).toContain(previewUrl);
-  expect(downloadUrl).toBeTruthy();
+  expect(downloadUrls).toHaveLength(2);
 
   page.once("dialog", dialog => dialog.accept());
   await previewPanel.getByRole("button", { name: "Hapus" }).click();
@@ -352,7 +352,9 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   // Switching tabs unmounts ProjectAssetLibrary and releases the pending download URL.
   await page.getByRole("button", { name: "Generator", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toHaveCount(0);
-  await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), downloadUrl)).toBe(true);
+  await expect.poll(() => page.evaluate((urls) =>
+    urls.every((url) => window.__qengineAssetUrlAudit.revoked.includes(url)), downloadUrls
+  )).toBe(true);
 
 });
 

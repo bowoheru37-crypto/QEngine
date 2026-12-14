@@ -295,7 +295,8 @@ export async function saveStoredAssets(
   options: { signal?: AbortSignal } = {},
 ): Promise<void> {
   assertProjectId(projectId);
-  if (!Array.isArray(entries) || entries.length === 0) return;
+  if (!Array.isArray(entries)) throw new Error('ASSET_STORAGE_RECORD_INVALID');
+  if (entries.length === 0) return;
   if (entries.length > MAX_PROJECT_ASSET_COUNT) throw new Error('ASSET_PROJECT_COUNT_LIMIT');
 
   const ids = new Set<string>();
