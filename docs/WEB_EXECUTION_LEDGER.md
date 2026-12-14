@@ -873,3 +873,15 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Responsive layout uses a single-column card list on narrow screens, large touch-friendly actions and local filtering without network requests or new dependencies.
 - Validation: exact-head CI was triggered after these changes; final build, typecheck, browser E2E and secret-scan results must be checked on the latest PR head before acceptance. No local execution or physical itel A70 test is claimed.
 - Scope: this integrates the 30-preset catalogue into Prompt Studio; it does not change the game runtime, exporters, or claim native APK generation.
+
+
+## 2026-12-15 — Asset contract consolidation (compatible V1 slice)
+
+- Work remains on the canonical `integration/asset-workspace-mainline` branch; no new branch, duplicate asset registry, parallel pipeline or release PR was created.
+- Updated `src/types/assets.ts` to centralize the exact currently supported V1 format-to-MIME and kind-to-format mappings. Added safe runtime predicates and a MIME lookup that returns `null` for unknown/unimplemented formats.
+- Added compile-time constrained views `QEngineAssetRecordFor<K>` and `QEngineTypedAssetRecord` for new typed call sites. The existing `QEngineAssetRecord` shape, V1 schema literal, legacy manifest fields, and currently supported formats remain unchanged.
+- Updated `src/lib/assetManifest.ts` to consume the canonical mapping and narrow untrusted kind/format values before indexing. The existing deep manifest validation, path/dependency checks, size budgets, reference rules, and normalization remain in place.
+- Extended `src/lib/assetManifest.test.ts` with runtime guard, MIME lookup, invalid-pair and manifest-boundary regression cases. Existing `test:asset-manifest` already includes this test file; no script/dependency change is needed.
+- Commits: `3520a53a6c3fc6a3e6f65362f48f1dc1d0d1019f` (type contract), `c1b492d930e2d14c222e1ce578a7e6894d894b30` and `313a6f62dc118bcc555c5fd25fdafb611499355b` (validator integration/narrowing), `470171ecc27ad2a722a39a9ff5e3f682a486b5a6` (regression tests).
+- Validation status: source and tests committed to the canonical integration branch. No local execution is claimed. Exact-head Validate, asset-manifest test, Web E2E and Secret Scanning results must be checked on the final branch head before acceptance.
+- Explicitly deferred: new media formats, expanded metadata, provenance/optimization persistence, storage schema changes, project graph changes, importer/preview capability expansion and Mungil/WASM execution integration. These require separate capability and migration evidence; no V1 schema migration is introduced here.
