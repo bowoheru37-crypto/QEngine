@@ -827,6 +827,65 @@ function readScalarComponent(view: DataView, offset: number, componentType: numb
   }
 }
 
+interface SafeGltfAccessorRange {
+  base: number;
+  stride: number;
+  count: number;
+}
+
+function getSafeGltfAccessorRange(
+  view: GltfBufferViewDef,
+  accessor: GltfAccessorDef,
+  bufferByteLength: number,
+  declaredBufferByteLength: number | undefined,
+  elementByteLength: number,
+  componentByteLength: number
+): SafeGltfAccessorRange | null {
+  const viewOffset = view.byteOffset ?? 0;
+  const viewLength = view.byteLength;
+  const accessorOffset = accessor.byteOffset ?? 0;
+  const count = accessor.count;
+  const explicitStride = view.byteStride;
+  const stride = explicitStride ?? elementByteLength;
+  const availableLength =
+    Number.isSafeInteger(declaredBufferByteLength) && (declaredBufferByteLength ?? -1) >= 0
+      ? Math.min(bufferByteLength, declaredBufferByteLength as number)
+      : bufferByteLength;
+
+  if (
+    !Number.isSafeInteger(viewOffset) || viewOffset < 0 ||
+    !Number.isSafeInteger(viewLength) || (viewLength ?? -1) < 0 ||
+    !Number.isSafeInteger(accessorOffset) || accessorOffset < 0 ||
+    !Number.isSafeInteger(count) || (count ?? 0) < 1 ||
+    !Number.isSafeInteger(stride) || stride < elementByteLength ||
+    !Number.isSafeInteger(elementByteLength) || elementByteLength < 1 ||
+    !Number.isSafeInteger(componentByteLength) || componentByteLength < 1 ||
+    stride % componentByteLength !== 0 ||
+    accessorOffset % componentByteLength !== 0 ||
+    (explicitStride !== undefined && (stride < 4 || stride > 252 || stride % 4 !== 0))
+  ) {
+    return null;
+  }
+
+  const safeViewLength = viewLength as number;
+  const viewEnd = viewOffset + safeViewLength;
+  const accessorEnd = accessorOffset + ((count as number) - 1) * stride + elementByteLength;
+  const base = viewOffset + accessorOffset;
+
+  if (
+    !Number.isSafeInteger(viewEnd) ||
+    !Number.isSafeInteger(accessorEnd) ||
+    !Number.isSafeInteger(base) ||
+    viewEnd > availableLength ||
+    accessorEnd > safeViewLength ||
+    base % componentByteLength !== 0
+  ) {
+    return null;
+  }
+
+  return { base, stride, count: count as number };
+}
+
 function decodeGltfGeometry(
   jsonPayload: Record<string, unknown> | null,
   binChunk: Uint8Array | null,
@@ -892,11 +951,24 @@ function decodeGltfGeometry(
 
       const compType = posAcc.componentType ?? 5126;
       const compBytes = componentByteSize(compType);
-      const count = Math.max(0, Math.min(posAcc.count ?? 0, MAX_PREVIEW_TRIS * 3));
-      if (compBytes === 0 || count < 3) continue;
+      const posRange = compBytes > 0
+        ? getSafeGltfAccessorRange(
+            posViewDef,
+            posAcc,
+            posBuf.byteLength,
+            bufferDefs[posViewDef.buffer]?.byteLength,
+            compBytes * 3,
+            compBytes
+          )
+        : null;
+      if (!posRange || posRange.count < 3) {
+        warnings.push('Accessor POSITION glTF berada di luar batas bufferView/buffer atau memiliki stride/offset tidak valid.');
+        continue;
+      }
 
-      const posStride = Math.max(posViewDef.byteStride ?? compBytes * 3, compBytes * 3);
-      const posBase = (posViewDef.byteOffset ?? 0) + (posAcc.byteOffset ?? 0);
+      const count = Math.min(posRange.count, MAX_PREVIEW_TRIS * 3);
+      const posStride = posRange.stride;
+      const posBase = posRange.base;
       const dataView = new DataView(posBuf.buffer, posBuf.byteOffset, posBuf.byteLength);
 
       const vertBase = rawVerts.length / 3;
@@ -930,11 +1002,24 @@ function decodeGltfGeometry(
         if (idxAcc && idxViewDef && idxBuf) {
           const idxComp = idxAcc.componentType ?? 5123;
           const idxCompSize = componentByteSize(idxComp);
-          const idxCount = Math.min(idxAcc.count ?? 0, triRemaining * 3);
-          if ((idxAcc.count ?? 0) > triRemaining * 3) truncated = true;
-          if (idxCompSize > 0 && idxCount >= 3) {
-            const idxStride = Math.max(idxViewDef.byteStride ?? idxCompSize, idxCompSize);
-            const idxBase = (idxViewDef.byteOffset ?? 0) + (idxAcc.byteOffset ?? 0);
+          const idxRange = idxAcc.type === 'SCALAR' && [5121, 5123, 5125].includes(idxComp) && idxCompSize > 0
+            ? getSafeGltfAccessorRange(
+                idxViewDef,
+                idxAcc,
+                idxBuf.byteLength,
+                bufferDefs[idxViewDef.buffer]?.byteLength,
+                idxCompSize,
+                idxCompSize
+              )
+            : null;
+          if (!idxRange) {
+            warnings.push('Accessor indices glTF berada di luar batas bufferView/buffer atau memiliki tipe/stride/offset tidak valid.');
+          }
+          const idxCount = idxRange ? Math.min(idxRange.count, triRemaining * 3) : 0;
+          if (idxRange && idxRange.count > triRemaining * 3) truncated = true;
+          if (idxRange && idxCount >= 3) {
+            const idxStride = idxRange.stride;
+            const idxBase = idxRange.base;
             const idxView = new DataView(idxBuf.buffer, idxBuf.byteOffset, idxBuf.byteLength);
             const usableCount = idxCount - (idxCount % 3);
             for (let k = 0; k < usableCount; k += 3) {
