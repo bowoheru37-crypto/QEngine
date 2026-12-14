@@ -517,9 +517,9 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     <div className="space-y-4 pb-8">
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-bold">Visual Asset Studio (15 Format Multimedia &amp; 3D)</h2>
+          <h2 className="text-base font-bold">Asset Inspector (15 Format — kemampuan preview bervariasi)</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Impor Sprite, Spritesheet, Atlas (.json/.atlas/.tpsheet), 3D (.glb/.gltf/.fbx), Audio (.ogg/.webm/.mp3/.aac/.wav) &amp; MIDI (.mid/.midi).
+            Impor dan inspeksi Sprite, Spritesheet, Atlas, model 3D, audio, dan MIDI. Dukungan validasi, metadata, pemutaran, dan preview berbeda menurut format.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
