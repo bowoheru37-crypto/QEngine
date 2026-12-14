@@ -1039,3 +1039,12 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Open owner/external blockers remain: Issue #36 asset acceptance; Issue #71 Firebase web configuration and authorized domain; live Firebase user identity and encrypted per-user Gemini BYOK; immutable project revision semantics; live MCP Worker deployment/public endpoint/ChatGPT connection; physical Android acceptance.
 - No production branch write, merge, live provider request, live deployment, physical-device test, or feature completion is claimed by this documentation update.
 - This commit changes the PR head; all exact-head CI evidence must be rerun for the new SHA before merge. Keep PR #74 Draft until its own acceptance and all release gates are satisfied.
+
+
+### Market strategy documentation finalization — 2026-12-15
+
+- Final competitor watchlist correction added Phaser as the 30th core landscape product; additional frameworks remain explicitly categorized as adjacent references.
+- Market strategy document: `docs/MARKET_INTELLIGENCE_AND_PRODUCT_STRATEGY.md`.
+- Current documentation head before this ledger synchronization: `5e13714c06b6ad5589f080687d7f88adb17a5c22`; parent is the prior market-strategy commit `ffe3a9d72efde8a07eaa5e9a03d443c16dcc3d35`.
+- No runtime, schema, asset, provider, binary, Firebase, deployment or production configuration changed.
+- The ledger synchronization itself will create a new PR head and therefore requires fresh exact-head CI. PR #74 remains Draft; do not merge until the new head has all required checks and independent product/release blockers are resolved.
