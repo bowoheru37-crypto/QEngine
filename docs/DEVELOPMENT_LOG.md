@@ -785,3 +785,14 @@ Apply these standards pragmatically:
 - Connected unary-minus syntax to the typed parser so negative literals and negative subexpressions are represented explicitly.
 - Added parser regression coverage for negative binding values, negative operands and invalid boolean negation.
 - MGB1 v0.1 remains unchanged. Exact-head CI and runtime validation remain pending.
+
+
+### 2026-12-14 — Typed IR untrusted-object boundary hardening
+
+- Hardened `checkTypedIR` with a bounded structural preflight before semantic traversal. Malformed node shapes, unknown node kinds, cyclic/shared object graphs, non-plain objects, accessor-backed properties, and excessive node/depth graphs are rejected with structured diagnostics; accessor getters are not invoked.
+- Preserved semantic diagnostics for literal annotation mismatches and unsupported binary operators.
+- Added regression coverage for malformed/cyclic/accessor-backed IR and depth limits in `server/mungilTypedIR.test.ts`.
+- Documented the trust boundary in `docs/MUNGIL_TYPED_LANGUAGE.md`.
+- Commits: `da5fbb2a6ff952277e0a4d1c9043cb4b53acc4bb`, `5808e3ab02d2c64915ec2d206c40023e606c82b9`, `90ea9d04d903169a060e784efb3c7db79572e3f3`, `af6c4df5671343dbea569ce2b6c1e0f7944bb55a` (documentation commit SHA verified from GitHub response: `af6c4df5671343dbea569ce2b6c1e0f7944bb55a`).
+- Compatibility: no MGB1 v0.1 compiler, encoder/decoder, VM, bytecode format or workbench behavior was changed.
+- Validation: pending exact-head CI on the resulting branch head. Do not treat this hardening as accepted until the new tests, build, desktop/mobile E2E, Lighthouse and secret scan complete on the exact final commit.
