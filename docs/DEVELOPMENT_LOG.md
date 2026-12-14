@@ -1061,13 +1061,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 
 - Scope: QEngine Web Project Asset Library; no directory restructuring and no production/deployment configuration changes.
 - Root cause: after a legacy reference was explicitly repaired and the project graph persisted the resolved state, subsequent graph snapshot/export paths re-applied the immutable `legacyAssetManifest` prop. This reintroduced already-resolved legacy entries into the exported graph.
-- Fix: treat an existing persisted project graph as authoritative. Seed legacy entries from the game prop only when the graph is first created; subsequent saves and exports preserve the persisted graph state. This prevents a repaired entry from reappearing while retaining first-save migration behavior.
-- E2E selector correction: use a properly escaped, unique accessible-name pattern for the uploaded PNG row instead of a broad filename match that can match both the library asset and the legacy repair option.
-- Changed paths: `src/components/ProjectAssetLibrary.tsx`, `tests/root-app.spec.js`.
-- Commits created during this correction: `9fe90ee14d6cb92d42147f5755f330d2848fb5ba`, `79fd2dbca160984d88f2d465716f645525fcb39b`, and final selector follow-up `d46ad59a906048ba2dbcd25b6b309224440977c4`. Verify current PR head before assigning CI evidence.
-- Previous exact-head CI on `a906ee6c44725ea8eb6e8c337d48c2db7aa6e8cc`: Validate QEngine Web PASS; Secret scanning PASS; QEngine Web E2E FAIL in the two legacy asset tests. Lighthouse remained within thresholds (Performance 99, Accessibility/Best Practices/SEO 100; median LCP 1,669.96 ms; CLS 0.00406; TBT 0 ms).
-- Validation for the corrected head: PENDING. No merge/readiness claim until all required exact-head workflows, including Chromium desktop/mobile E2E and secret scanning, pass.
-- Next: inspect exact-head workflow runs and job logs; if green, re-run mergeability/status and review issue #36 remaining gates. Keep PR #58 draft until accepted.
+- Fix: the game-provided legacy manifest is still eligible for its first migration even when a Scene/Map/Level editor has already created a project graph. The source list is skipped only after the graph contains a persisted `game` / `legacy-manifest` reference; thereafter the graph's remaining `legacyEntries` are authoritative. This both preserves documents-first migration and prevents an already repaired source filename from being reintroduced on later saves/exports.
+- Manual repair writes the validated reference with the graph's expected revision, refreshes the repair panel from persisted state, and updates the active game's local draft to remove the repaired legacy filename.
+- E2E selector correction: use a properly escaped, unique accessible-name pattern for the uploaded PNG row instead of a broad filename match that can match both the library asset and the legacy repair option. Additional regression coverage creates a world-document graph before attempting the first game-manifest migration.
+- Changed paths: `docs/DEVELOPMENT_LOG.md`, `src/App.tsx`, `src/components/ProjectAssetLibrary.tsx`, `src/lib/assetManifest.test.ts`, `src/lib/projectAssetReferences.ts`, and `tests/root-app.spec.js`.
+- Exact-head evidence is attached to PR #58. Earlier attempts are historical only; they are not acceptance evidence for the final branch head. The final head must pass Validate QEngine Web, Chromium desktop/mobile E2E (including manual repair, unique auto-migration and documents-first migration), and Secret scanning before merge.
 
 
 ### 2026-12-14 — PR #58 exact-head validation accepted for bounded repair slice
