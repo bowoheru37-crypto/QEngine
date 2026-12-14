@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
+import { ensureAssetProjectId } from './assetProjectIdentity';
 import type { UserEngineSettings } from './engineArchitecture';
 import type { CloudGameDoc, GeneratedGame, ScoreEntryDoc } from '../types/game';
 
@@ -88,6 +89,7 @@ export async function saveGameToCloud(
   }
 
   const mutableFields = {
+    projectId: ensureAssetProjectId(game.projectId, gameId),
     title: (game.title || 'QEngine Game').slice(0, 120),
     prompt: (game.promptUsed || game.title || 'Custom game').slice(0, 2000),
     genre: (game.genre || 'Arcade').slice(0, 60),

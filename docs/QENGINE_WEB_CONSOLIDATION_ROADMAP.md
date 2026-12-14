@@ -1,7 +1,7 @@
 # QEngine Web Consolidation Roadmap
 
-**Status:** Web-only delivery is the sole active scope. Production readiness is not yet accepted; see the authoritative web-first execution policy and W0–W7 release gates below. Historical implementation/CI milestones are retained as evidence, not as proof of current production readiness.
-**Active branch:** no open follow-up branch; Prompt Studio capability orchestration is integrated.
+**Status:** Web-only delivery is the sole active scope. Incremental merges are permitted per independently accepted work unit; W0–W7 remain the overall production-readiness gates. Historical implementation/CI milestones are retained as evidence, not as proof of current production readiness.
+**Active Web delivery path:** reuse `integration/asset-workspace-mainline`; keep one Web PR open at a time, merge bounded accepted units, then synchronize this branch to the new `main` before opening the next meaningful PR. PR #37 is closed without merge and retained as historical evidence. Do not create parallel Web branches.
 **Primary application:** root Vite/React application, with `src/` as the maintained web application source; `apps/qengine-prompt-studio/` remains a legacy static PWA pending explicit parity and retirement gates.
 
 ## Product and architecture decisions
@@ -283,3 +283,162 @@ The mature web project is the reference architecture: reuse its auth, APIs, proj
 - Current main baseline is now `66c77674dd2a6bd46e0671e46705d3484f97015a`; this is a documentation-only merge after the previously recorded PR #43 baseline.
 - No push-triggered workflows were returned for this documentation-only merge; no application test or deployment is claimed from this commit.
 - PR #37 remains open/draft at `0f0294262f9e53d4ac19a4d4c8491afcf1018851`; compare now reports 86 ahead / 6 behind, 24 changed paths, merge base `2e911f7402cf060fef4313582c91eee4264b97ec`, and `mergeable=false`. Keep it out of main until a fresh-main selective integration and exact-head acceptance are complete.
+
+
+## Current execution authority — 2026-12-14
+
+The canonical live work register is `docs/WEB_EXECUTION_LEDGER.md`. Earlier checkpoint appendices are historical; do not use their old branch names, main SHAs, or PR #37 open-state as current instructions.
+
+Current state: main `70129c3572738895812a901c0da77ff7310c8c0d`; one active branch `integration/asset-workspace-mainline`; one active PR #46 at exact tested SHA `7f4907b85e834f0af637c0e3783b7f43fe2579e5`. All five exact-head checks passed. PR #37 is closed without merge. The world-document contract foundation is accepted as a bounded slice; W1–W7 and issue #36 remain in progress/not accepted as detailed in the ledger.
+
+
+### Live execution reconciliation — 2026-12-14
+
+Use `docs/WEB_EXECUTION_LEDGER.md` as the sole detailed work-clearance register; older branch and PR snapshots in this roadmap are historical.
+
+- Active web branch/PR: `integration/asset-workspace-mainline` / PR #46.
+- Main baseline: `70129c3572738895812a901c0da77ff7310c8c0d`.
+- Audited head: `13d7610bc838d8f4b875764f5deb688e3135e67e`; 18 commits ahead, 0 behind; four exact-head CI workflows passed.
+- World-document aggregate map allocation guard is accepted for its bounded validator criterion only.
+- Issue #36 remains open. Do not import the retired asset branch wholesale: ZIP CRC/private metadata use, regex-only SVG sanitization, missing store/bundle tests, ZIP cancellation gap and absent real model renderer are unresolved.
+- Next sequence: canonical storage invariants and tests; bounded archive importer/exporter with rollback and cancellation; parser-grade SVG sanitizer; lazy real media/model preview; full desktop/mobile user journeys; production operations and W0–W7 sign-off.
+- This documentation update invalidates the preceding exact-head CI evidence for release purposes; rerun required workflows on the new branch head.
+
+
+### Latest verified Web code batch — 2026-12-14
+
+See `docs/WEB_EXECUTION_LEDGER.md` section 16 for exact changed paths, SHA and evidence. Current verified application/test head: `f179d365ba9855e237e0bf946067b0a2b6c655b1`.
+
+- Scene/level asset reference validation uses precomputed Sets and includes high-cardinality regression coverage.
+- Existing attachment parsing now rejects extension/signature mismatches for its supported formats; this is not full decoding or SVG sanitization.
+- All four exact-head workflows passed: Validate `49177888265`, Web E2E `49177888302`, Agent API Container `49177888263`, Secret scanning `49177888294`.
+- Issue #36 remains open. Next dependency-ordered batch: project-scoped IndexedDB storage with transaction-safe quotas, compound keys, consistency, cross-tab concurrency and recovery tests. Do not wire the UI until the storage contract has reliable tests.
+- This checkpoint proves only the recorded slices, not Web production readiness. Documentation changes after this head require fresh exact-head verification.
+
+
+### Latest application/test checkpoint — standard FBX header correction — 2026-12-14
+
+The full change and exact evidence are in `docs/WEB_EXECUTION_LEDGER.md` section 17.
+
+- Code/test SHA: `48cb0125f952744dc7fff0b6903c35c39c87b2ec`.
+- The game-asset parser and upload signature guard now recognize the canonical 21-byte binary FBX magic and validate the following marker/version header.
+- Regression tests verify standard binary FBX acceptance and invalid marker rejection; the interim fixture-order compile failure was repaired before the green final SHA.
+- All four exact-head workflows passed: Validate `49178592581`, Web E2E `49178592527`, API Container `49178592629`, Secret scanning `49178592586`.
+- This does not add full FBX parsing, geometry rendering, conversion or a general project asset library.
+- Issue #36 remains open. Next dependency-ordered work remains IndexedDB project storage with real transaction/quota/concurrency tests, followed by secure ZIP and parser-grade SVG, then lazy media/model preview and complete asset journeys.
+- This documentation sync creates a new tip requiring fresh exact-head CI.
+
+
+### Latest verified Web storage batch — 2026-12-14
+
+See `docs/WEB_EXECUTION_LEDGER.md` section 18 for exact paths, tests, failures corrected and evidence. Application/test SHA: `693bb0d30d7dfcd4fd16cb3b47f12fa040cc85e5`.
+
+- Project-scoped IndexedDB store uses compound project/asset key, atomic metadata and Blob persistence, canonical manifest validation, actual SHA-256 verification, transaction-bound project count/byte ceilings, quota error mapping and AbortSignal cancellation.
+- Browser tests cover namespace separation, integrity/limits, delete/clear, 201 concurrent writes across two tabs versus a 200-asset cap, and abort behavior including the listener-registration race.
+- Legacy PWA runner was isolated from the dedicated asset-store harness after the first combined run exposed overlap. Final exact-head CI passed.
+- All four workflows passed: Validate `49180189187`, Web E2E `49180189104`, API Container `49180189107`, Secret Scanning `49180189112`.
+- Three Lighthouse lab audits passed thresholds with median Performance 99, Accessibility/Best Practices/SEO 100; LCP 1,678 ms, CLS 0.0032, TBT 0 ms and unused JavaScript reduction 79.45%.
+- Status: storage foundation TESTED only. The actual storage quota-exhaustion recovery, UI wiring, secure archive handling, parser-grade SVG sanitization, real media/model preview/dependency resolution and complete asset journeys remain open.
+- Next: integrate store into a project-aware Asset Workspace while preserving generator attachments; prove quota exhaustion/recovery and full upload/preview/download/delete journeys before secure ZIP and format previews.
+- This documentation sync creates a new tip and requires fresh exact-head CI.
+
+
+## Current execution checkpoint — 2026-12-14
+
+The current exact-head source of truth is [PR #46](https://github.com/bowoheru37-crypto/QEngine/pull/46), branch `integration/asset-workspace-mainline`, SHA `4279ef8bcbe2bb9123ab485e4f39ae7ea988ba10` (55 commits ahead / 0 behind main; 22 changed paths). PR #46 is open, non-draft and unmerged. All four mandatory exact-head workflows passed: Validate `49181192132`, Web E2E `49181192123`, Agent API Container `49181192120`, Secret Scanning `49181192125`. The latest CI checks the same SHA, not an earlier application-only checkpoint.
+
+### Current status
+
+- W0 — single-branch governance: ACCEPTED; route/API/data inventory and complete criterion traceability still have open items.
+- W2-A — canonical scene/map/level structural contracts: foundation TESTED.
+- W2-B — typed asset manifest and project-scoped IndexedDB persistence: foundation TESTED; project-aware Asset Workspace integration and all asset journeys remain incomplete.
+- W1, W3, W4, W5 and W6: IN PROGRESS. W7: NOT STARTED.
+- Issue #36 remains OPEN. No production deployment or release readiness is claimed.
+
+### Next dependency-ordered work
+
+1. Specify stable project identity/ownership and wire the existing IndexedDB store into an Asset Workspace without changing Generator attachments or saved-game persistence.
+2. Deliver file intake, listing, preview for explicitly supported types, download/delete, cancellation and quota/error recovery with responsive desktop/mobile E2E.
+3. Prove QuotaExceeded recovery and object URL lifecycle; implement secure ZIP import/export with CRC, bounded decompression, safe paths, external-reference policy, cancellation and rollback.
+4. Add parser-grade SVG sanitization and real lazy media/model decoders/dependency resolution only with maintained pinned dependencies and real fixtures. Do not present metadata summaries as model previews.
+5. Re-run bundle/Lighthouse gates, accessibility and reliability tests, then verify owner-approved production hosting, provider configuration, live smoke, monitoring, backup/restore and rollback.
+
+Any later commit invalidates the exact-head evidence above and requires a fresh full CI run. Do not merge until W0–W7 acceptance and owner release authorization.
+
+ 
+## Current roadmap execution checkpoint — 2026-12-14
+
+The latest verified implementation checkpoint is [PR #46](https://github.com/bowoheru37-crypto/QEngine/pull/46), branch `integration/asset-workspace-mainline`, code SHA `c01501a2f6265fc9783dcc233b8059b7f050eb9d` (76 commits ahead / 0 behind main, 33 changed paths). PR #46 is open, non-draft, unmerged and mergeable. All five exact-head workflows passed: Validate `49194169678`, Web E2E `49194169693`, API Container `49194169719`, Firebase Rules `49194169707`, Secret Scanning `49194169701`.
+
+### Delivered and verified
+
+- Stable project identity across generated/starter games, local drafts and Cloud saves; legacy Cloud identity mapping and one-time Firestore migration lock.
+- Project Asset Studio wired to the project-scoped IndexedDB store.
+- Dedicated no-Base64 project importer for PNG/WebP/MP3/OGG/WAV, capped at 10 MB/file; safe-name, format allowlist, signature, image-dimension and SHA-256 checks before Blob persistence.
+- Unit contracts and Chromium E2E for an active project image: upload, actual preview render, download, delete.
+- IndexedDB integrity/isolation/cancellation tests, PWA, root responsive/offline application, Godot headless export, production build/Docker/API/Firestore/secret scanning and Lighthouse/Vitals all passed on the exact code SHA.
+
+### Remaining dependency order
+
+1. Test real constrained quota exhaustion/recovery, quota messaging and object-URL cleanup on delete, unmount and project switching.
+2. Expand malformed and truncated PNG/WebP/audio fixtures, multi-file duplicate/cancel, failed mid-batch atomicity and mobile asset interaction.
+3. Build ZIP only after public-API CRC, decompression/entry/ratio limits, path validation, external-link policy, cancel and rollback are designed/tested. Never trust archive metadata as the sole security boundary.
+4. Build SVG support only after parser-grade sanitization and active/external-resource adversarial coverage.
+5. Add real lazy model/media decoders and glTF dependency packaging only with pinned dependencies and genuine fixtures; do not call metadata inspection a preview.
+6. Complete production provider/hosting configuration, approved live smoke, observability, backup/restore, rollback and release checklist.
+
+W0/W2 foundation slices and the PNG Asset Studio user journey are tested; overall web production acceptance and issue #36 remain IN PROGRESS. ZIP/SVG/model-preview gates remain closed. No merge/deployment or production-readiness claim is made. Any later commit, including this documentation update, requires a fresh five-workflow exact-head CI run. 
+
+ 
+## 23. Storage failure recovery + object URL lifecycle checkpoint — 2026-12-14
+
+**Code SHA tested:** `6efba9b1695c64601ba76a786496265a4b1fd628`  
+**Delivery path:** `integration/asset-workspace-mainline` → PR #46 → `main` (PR open, unmerged, 79 ahead / 0 behind, 33 changed paths).
+
+### New acceptance evidence
+
+- Download object URLs are now tracked with revocation timers and released immediately when the Asset Studio component unmounts or the project changes; the 30-second timer remains a fallback if the user keeps the panel open.
+- Browser E2E records created/revoked object URLs and verifies that removing the selected image releases its preview URL, and leaving Asset Studio releases its still-pending download URL.
+- Added a true controlled Chromium quota-exhaustion test using DevTools Protocol `Storage.overrideQuotaForOrigin` with a 1-byte origin quota. The test confirms quota override is active, attempts a 64 KiB IndexedDB Blob write, expects `ASSET_STORAGE_QUOTA_EXCEEDED`, and verifies no asset metadata rows remain after the aborted transaction.
+- This is a browser-origin quota override test (not a claim that every OS/browser disk-full condition has been simulated); it exercises the actual IndexedDB quota path, transaction abort and application error mapping.
+
+### Exact-head CI
+
+All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265a4b1fd628`:
+- Validate QEngine Web — run `49195666704`: PASS.
+- QEngine Web E2E — run `49195666830`: PASS (21 workflow steps; project IndexedDB suite, origin quota exhaustion/atomic rollback test, preview/download URL revocation test, PWA, root responsive/game/offline, Godot headless and three Lighthouse/Web Vitals audits).
+- QEngine Agent API Container — run `49195666842`: PASS.
+- Firebase Firestore Rules — run `49195666690`: PASS.
+- Secret scanning — run `49195666786`: PASS.
+
+### Remaining work
+
+- Exercise recovery UX after quota failure (user-facing cleanup guidance and successful retry after deleting assets/clearing storage), plus repeated failures at different transaction stages and cross-tab contention.
+- Broaden malformed/truncated WebP and audio decoder coverage, multi-file cancellation and rollback; the current real quota test uses a controlled Chromium quota override.
+- ZIP import/export stays disabled until CRC, safe paths, bounded entries/decompression ratios, external-resource policy, cancellation and atomic rollback are adversarially tested.
+- SVG stays disabled until parser-grade sanitization and active/external-resource adversarial fixtures pass.
+- GLB/glTF/FBX preview stays disabled until real lazy decoder and project-relative dependency resolution is implemented and tested.
+- Production hosting/provider configuration, approved live smoke, monitoring, backup/restore and rollback remain outstanding. Issue #36 remains OPEN; do not merge or claim full production readiness.
+- Any subsequent commit invalidates the exact SHA evidence above and requires all five workflows to rerun on the new HEAD.
+
+
+## Latest web delivery checkpoint — 2026-12-14
+
+The single implementation path remains integration/asset-workspace-mainline → PR #46 → main. Tested application SHA: 6dbdd644f21a4c904e9eacd3d5490d89e53f67f8; main baseline: 70129c3572738895812a901c0da77ff7310c8c0d.
+
+All five exact-head workflows passed: Validate 49200440831; Web E2E 49200440823; Agent API Container 49200440829; Firebase Rules 49200440862; Secret scanning 49200440827. Browser evidence: IndexedDB 7/7, PWA 38/38, root app 11/11, Godot 4.8 headless PASS. Three Lighthouse audits passed with median P100/A100/BP100/SEO100; LCP 1,674.8 ms, CLS 0.0041, TBT 0 ms. Unused JS is 30,739 bytes versus 143,445-byte baseline (78.57% reduction).
+
+Project Asset Studio now has a tested project-scoped store and limited upload/list/image-audio-preview/download/delete journeys, plus controlled quota failure/retry and Object URL cleanup. Enabled formats are PNG, WebP, MP3, OGG and WAV (10 MB/file UI cap). The Generator attachment path remains separate.
+
+Keep SVG, ZIP, video and model formats disabled. Secure archive transfer, CRC, bounded decompression/entry limits, safe paths/external references, cancellation, rollback, parser-grade SVG sanitization, and real model/media decoding remain open.
+
+A read-only Render check found no QEngine service, project or Blueprint. No production deployment target was provisioned. Production hosting/configuration, Firebase restrictions/live auth, Upstash credentials, approved Gemini live smoke/cost limits, domain/HTTPS/CORS, monitoring, backup/restore and rollback remain external release work.
+
+W0 governance is accepted only for one-branch control; W1 is in progress; W2-A is a foundation slice; W2-B/W3/W4/W5/W6 remain in progress or blocked; W7 has not started. Issue #36 remains OPEN. Do not merge merely because GitHub says mergeable/clean. Merge only after W0-W7 acceptance on the final exact SHA and owner release approval.
+
+Next: complete route/API/data traceability, secure archive/SVG/decoder work, accessibility and low-resource mobile validation, then owner-approved production deployment and operations.
+
+
+## Incremental promotion policy — 2026-12-14
+
+Merge a bounded unit to `main` when its own acceptance criteria, security/performance checks and exact-head CI pass. Do not wait for unrelated W0–W7 work to finish. Keep the umbrella issue and broad work package open until every original criterion is met. To minimize GitHub overhead, batch minor tasks and retain one long-lived branch; keep one PR open at a time and open the next PR only after the previous one merges and a new meaningful slice is ready.

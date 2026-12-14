@@ -402,13 +402,14 @@ export function parse3DModelSummary(bytes: Uint8Array, format: 'glb' | 'gltf' | 
     };
   }
 
-  // FBX Binary ("Kaydara FBX binary  \x00") vs ASCII FBX
-  const headerPrefix = String.fromCharCode(...bytes.subarray(0, Math.min(20, bytes.byteLength)));
-  if (headerPrefix.startsWith('Kaydara FBX binary')) {
-    const version =
-      bytes.byteLength >= 27
-        ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(23, true)
-        : 0;
+  // FBX Binary magic is the 21-byte "Kaydara FBX Binary  \0" header,
+  // followed by the 0x1A, 0x00 marker and a little-endian version.
+  const hasBinaryFbxHeader = bytes.byteLength >= 27
+    && String.fromCharCode(...bytes.subarray(0, 21)) === 'Kaydara FBX Binary  \0'
+    && bytes[21] === 0x1a
+    && bytes[22] === 0x00;
+  if (hasBinaryFbxHeader) {
+    const version = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(23, true);
     const asciiScan = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(bytes.byteLength, 256_000)));
     const modelMatches = Array.from(asciiScan.matchAll(/([A-Za-z0-9_.\-]{2,36})\x00\x01(?:Model|Geometry)/g)).map((m) => m[1]);
     const matMatches = Array.from(asciiScan.matchAll(/([A-Za-z0-9_.\-]{2,36})\x00\x01Material/g)).map((m) => m[1]);
@@ -624,6 +625,90 @@ export function inspectAudioDurationHeader(bytes: Uint8Array, format: GameAssetF
   return undefined;
 }
 
+
+export function isGameAssetBytesMatchingFormat(format: GameAssetFormat, bytes: Uint8Array): boolean {
+  const ascii = (start: number, length: number) =>
+    String.fromCharCode(...bytes.subarray(start, start + length));
+  const startsWith = (signature: number[]) =>
+    bytes.byteLength >= signature.length && signature.every((value, index) => bytes[index] === value);
+
+  switch (format) {
+    case 'png': {
+      if (!startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) || bytes.byteLength < 24 || ascii(12, 4) !== 'IHDR') return false;
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      return view.getUint32(16, false) > 0 && view.getUint32(20, false) > 0;
+    }
+    case 'webp':
+      return bytes.byteLength >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP';
+    case 'svg': {
+      try {
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).trimStart();
+        return /^(?:<\?xml[^>]*>\s*)?<svg(?:\s|>)/i.test(text) && /<\/svg>\s*$/i.test(text);
+      } catch {
+        return false;
+      }
+    }
+    case 'atlas-json':
+      try {
+        const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+        return !!value && typeof value === 'object' && !Array.isArray(value);
+      } catch {
+        return false;
+      }
+    case 'atlas-txt':
+      try {
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        return text.trim().length > 0 && !text.includes('\u0000');
+      } catch {
+        return false;
+      }
+    case 'glb': {
+      if (!startsWith([0x67, 0x6c, 0x54, 0x46]) || bytes.byteLength < 20) return false;
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      return view.getUint32(4, true) === 2
+        && view.getUint32(8, true) === bytes.byteLength
+        && view.getUint32(16, true) === 0x4e4f534a
+        && view.getUint32(12, true) >= 2
+        && 20 + view.getUint32(12, true) <= bytes.byteLength;
+    }
+    case 'gltf':
+      try {
+        const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as { asset?: { version?: unknown } };
+        return !!value && typeof value === 'object' && value.asset?.version === '2.0';
+      } catch {
+        return false;
+      }
+    case 'fbx': {
+      const binary = bytes.byteLength >= 27
+        && ascii(0, 21) === 'Kaydara FBX Binary  \0'
+        && bytes[21] === 0x1a
+        && bytes[22] === 0x00;
+      if (binary) return true;
+      try {
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, Math.min(bytes.byteLength, 4096)));
+        return /^\s*;\s*FBX\s+[\d.]+/i.test(text) && /(?:Objects\s*:|FBXHeaderExtension)/i.test(text);
+      } catch {
+        return false;
+      }
+    }
+    case 'ogg':
+      return startsWith([0x4f, 0x67, 0x67, 0x53]);
+    case 'webm':
+      return startsWith([0x1a, 0x45, 0xdf, 0xa3]);
+    case 'mp3':
+      return bytes.byteLength >= 3 && (ascii(0, 3) === 'ID3'
+        || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0));
+    case 'aac':
+      return bytes.byteLength >= 4 && bytes[0] === 0xff && (bytes[1] & 0xf6) === 0xf0;
+    case 'midi':
+      return bytes.byteLength >= 14 && ascii(0, 4) === 'MThd';
+    case 'wav':
+      return bytes.byteLength >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WAVE';
+    default:
+      return false;
+  }
+}
+
 export function parseBundledGameAssetBytes(
   fileNameRaw: string,
   bytes: Uint8Array,
@@ -641,6 +726,10 @@ export function parseBundledGameAssetBytes(
     throw new Error(
       `Ukuran "${safeName}" (${Math.round(bytes.byteLength / 1024)} KB) melebihi batas mobile ${Math.round(MAX_SINGLE_ASSET_BYTES / 1024)} KB.`
     );
+  }
+
+  if (!isGameAssetBytesMatchingFormat(detected.format, bytes)) {
+    throw new Error('ASSET_SIGNATURE_MISMATCH: isi file tidak cocok dengan format yang dinyatakan.');
   }
 
   const { format, role, godotFolder } = detected;

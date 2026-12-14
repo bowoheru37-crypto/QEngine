@@ -30,6 +30,12 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    function isValidProjectId(projectId) {
+      return projectId is string
+        && ((projectId.size() == 40 && projectId.matches('^project_[a-f0-9]+$'))
+          || (projectId.size() == 21 && projectId.matches('^game_[a-f0-9]+$')));
+    }
+
     function isValidModulePath(modulePath) {
       return modulePath is string
         && modulePath.size() > 13
@@ -69,7 +75,7 @@ service cloud.firestore {
           'ownerId', 'ownerName', 'title', 'prompt', 'genre', 'summary',
           'htmlGame', 'godotProject', 'godotMainScene', 'godotMainScript',
           'godotModules', 'godotAssetsScript', 'godotShader', 'godotExportPreset',
-          'dimension', 'announcerLine', 'isPublic', 'createdAt', 'updatedAt'
+          'dimension', 'projectId', 'announcerLine', 'isPublic', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && isBoundedStr(data.ownerName, 1, 80)
@@ -86,6 +92,7 @@ service cloud.firestore {
         && (!data.keys().hasAny(['godotShader']) || isBoundedStr(data.godotShader, 0, 20000))
         && (!data.keys().hasAny(['godotExportPreset']) || isBoundedStr(data.godotExportPreset, 0, 10000))
         && (!data.keys().hasAny(['dimension']) || data.dimension in ['2D', '3D'])
+        && (!data.keys().hasAny(['projectId']) || isValidProjectId(data.projectId))
         && isBoundedStr(data.announcerLine, 0, 400)
         && data.isPublic is bool
         && data.createdAt is timestamp
@@ -129,8 +136,9 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
+        && (!existing().keys().hasAny(['projectId']) || incoming().projectId == existing().projectId)
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'title', 'prompt', 'genre', 'summary', 'htmlGame',
+          'projectId', 'title', 'prompt', 'genre', 'summary', 'htmlGame',
           'godotProject', 'godotMainScene', 'godotMainScript',
           'godotModules', 'godotAssetsScript', 'godotShader', 'godotExportPreset', 'dimension', 'announcerLine', 'isPublic', 'updatedAt'
         ]);

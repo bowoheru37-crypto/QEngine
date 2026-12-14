@@ -181,6 +181,111 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   expect(consoleErrors).toEqual([]);
 });
 
+
+test("Project Asset Studio imports, previews, downloads, deletes and releases project URLs", async ({ page }) => {
+  await page.addInitScript(() => {
+    const audit = { created: [], revoked: [] };
+    window.__qengineAssetUrlAudit = audit;
+    const createObjectUrl = URL.createObjectURL.bind(URL);
+    const revokeObjectUrl = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      const url = createObjectUrl(blob);
+      audit.created.push(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      audit.revoked.push(url);
+      revokeObjectUrl(url);
+    };
+  });
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => {
+    const body = [
+      'event: progress\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\n\n") + "\n\n";
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      headers: { "cache-control": "no-cache" },
+      body
+    });
+  });
+
+  await page.goto("/");
+  // Warm the lazy-loaded Asset Studio views without a project. ProjectAssetLibrary
+  // returns its empty-project guidance here and does not open the IndexedDB store.
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+  await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toBeVisible();
+  await expect(page.getByText(/Pilih atau buat game yang memiliki ID proyek tetap/)).toBeVisible();
+  await page.getByRole("button", { name: "Generator", exact: true }).click();
+
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("Project asset workspace fixture");
+  await page.getByRole("button", { name: "Buat Game" }).click();
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
+
+  // Generated games open in workspace view; return to home while retaining the active project.
+  await page.getByRole("button", { name: "Buat game baru" }).click();
+  // Install the quota override before ProjectAssetLibrary opens IndexedDB.
+  // This mirrors the isolated asset-store quota regression and tests the real UI recovery path.
+  const cdp = await page.context().newCDPSession(page);
+  const origin = new URL(page.url()).origin;
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAAWgmWQ0AAAAASUVORK5CYII=",
+    "base64"
+  );
+  const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
+  try {
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1 });
+    const limitedQuota = await cdp.send("Storage.getUsageAndQuota", { origin });
+    expect(limitedQuota.overrideActive).toBe(true);
+    expect(limitedQuota.quota).toBe(1);
+
+    await page.getByRole("button", { name: "Asset Studio" }).click();
+    await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toBeVisible();
+
+    // A 64 KiB image payload must exceed the enforced one-byte origin quota.
+    const quotaPng = Buffer.concat([png, Buffer.alloc(64 * 1024, 0)]);
+    await input.setInputFiles({ name: "quota-blocked.png", mimeType: "image/png", buffer: quotaPng });
+    await expect(page.getByRole("alert")).toContainText("Penyimpanan browser penuh");
+    await expect(page.getByRole("alert")).toContainText("pilih Tambah aset untuk mencoba lagi");
+    await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
+  } finally {
+    // Restore quota before asserting a successful retry.
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin }).catch(() => {});
+    await cdp.detach();
+  }
+
+  // Retry through the real UI after quota recovery, then exercise preview/download/delete.
+  await input.setInputFiles({ name: "quota-retry.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByRole("button", { name: "quota-retry.png" })).toBeVisible();
+  const preview = page.locator('img[alt="quota-retry.png"]');
+  await expect(preview).toBeVisible();
+  await expect.poll(() => preview.evaluate((image) => image.complete && image.naturalWidth === 1 && image.naturalHeight === 1)).toBe(true);
+  const previewUrl = await preview.evaluate((image) => image.src);
+
+  const previewPanel = page.getByTestId("project-asset-preview");
+  const downloadPromise = page.waitForEvent("download");
+  await previewPanel.getByRole("button", { name: "Unduh" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("quota-retry.png");
+  const createdUrls = await page.evaluate(() => window.__qengineAssetUrlAudit.created);
+  const downloadUrl = createdUrls.find((url) => url !== previewUrl);
+  expect(createdUrls).toContain(previewUrl);
+  expect(downloadUrl).toBeTruthy();
+
+  page.once("dialog", dialog => dialog.accept());
+  await previewPanel.getByRole("button", { name: "Hapus" }).click();
+  await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
+  await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), previewUrl)).toBe(true);
+
+  // Switching tabs unmounts ProjectAssetLibrary and releases the pending download URL.
+  await page.getByRole("button", { name: "Generator", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toHaveCount(0);
+  await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), downloadUrl)).toBe(true);
+
+});
+
 test("Godot source endpoint serves 16 full allowlisted modules and rejects traversal", async ({ request }) => {
   const valid = await request.post("/api/godot/modules", { data: { paths: modules } });
   expect(valid.ok()).toBe(true);

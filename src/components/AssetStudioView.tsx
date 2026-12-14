@@ -8,6 +8,7 @@ import {
   FileCode2,
   Film,
   Image as ImageIcon,
+  Info,
   Music,
   Palette,
   Pause,
@@ -868,8 +869,11 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold inline-flex items-center gap-1.5">
                 <Box className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" />
-                <span>3D Mesh &amp; GLB/glTF/FBX Viewport</span>
+                <span>Procedural 3D Demo Viewport</span>
               </span>
+              <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                Demo ini menggambar mesh procedural bawaan. File GLB/glTF/FBX yang diimpor saat ini hanya dibaca metadatanya; geometri model belum dirender.
+              </p>
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -920,9 +924,9 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                   <div>Textures: {glbInfo.textureCount}</div>
                 </div>
                 {glbInfo.warnings.length === 0 ? (
-                  <div className="text-emerald-600 dark:text-[#a4f36c] inline-flex items-center gap-1 text-[11px]">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Validasi GLB lolos anggaran mobile (&lt; 2 MB).</span>
+                  <div className="text-sky-700 dark:text-sky-300 inline-flex items-start gap-1.5 text-[11px]">
+                    <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>Parser tidak melaporkan peringatan pada metadata yang dibacanya. Ini bukan validasi lengkap geometri, buffer, dependency, atau anggaran performa model.</span>
                   </div>
                 ) : (
                   <div className="text-amber-500 inline-flex items-center gap-1 text-[11px]">
