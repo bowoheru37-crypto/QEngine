@@ -16,7 +16,7 @@ import { MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES, inspectProjectAssetFile } from '
 import type { QEngineAssetFormat, QEngineAssetKind, QEngineAssetManifestV1, QEngineAssetRecord } from '../types/assets';
 import { getAssetProjectId } from '../lib/assetProjectIdentity';
 import { getStoredProjectGraph, saveStoredProjectGraph } from '../lib/projectGraphStore';
-import { migrateLegacyGameAssetReferences } from '../lib/projectAssetReferences';
+import { migrateLegacyGameAssetReferences, resolveLegacyGameAssetReference } from '../lib/projectAssetReferences';
 import { createProjectGraphBundle, parseProjectGraphBundle } from '../lib/projectGraphBundle';
 import { ProjectWorldDocumentsEditor } from './ProjectWorldDocumentsEditor';
 
@@ -134,6 +134,7 @@ function errorMessage(error: unknown): string {
     PROJECT_GRAPH_IMPORT_ROLLBACK_FAILED: 'Impor graph gagal dan sebagian aset baru tidak dapat dibersihkan. Periksa pustaka aset sebelum mencoba lagi.',
     PROJECT_GRAPH_DELETE_ROLLBACK_FAILED: 'Penghapusan aset gagal dan snapshot graph tidak dapat dipulihkan otomatis. Periksa pustaka aset.',
     PROJECT_GRAPH_BUNDLE_ID_COLLISION: 'ID aset pada graph ZIP sudah digunakan untuk konten berbeda di proyek ini.',
+    PROJECT_GRAPH_NOT_FOUND: 'Snapshot graph proyek belum tersedia. Simpan graph terlebih dahulu.',
   };
   return messages[code] || code;
 }
@@ -148,6 +149,8 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
   const [error, setError] = useState('');
   const [storage, setStorage] = useState<{ usage: number; quota: number } | null>(null);
   const [graphRevision, setGraphRevision] = useState<number | null>(null);
+  const [legacyEntries, setLegacyEntries] = useState<string[]>([]);
+  const [legacySelections, setLegacySelections] = useState<Record<number, string>>({});
   const abortRef = useRef<AbortController | null>(null);
   const pendingDownloadUrlsRef = useRef<Map<string, number>>(new Map());
 
@@ -162,6 +165,8 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       setAssets(nextAssets);
       setStorage(estimate);
       setGraphRevision(graph?.revision ?? 0);
+      setLegacyEntries(graph?.assetManifest.legacyEntries || []);
+      setLegacySelections({});
       setSelectedId((current) => current && nextAssets.some((asset) => asset.id === current)
         ? current : nextAssets[0]?.id || null);
     } catch (cause) {
@@ -451,6 +456,41 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
     }
   };
 
+
+  const repairLegacyReference = async (entry: string, index: number) => {
+    const assetId = legacySelections[index];
+    if (!projectId || !gameId || !assetId || busy) return;
+    setBusy(true);
+    setError('');
+    setProgress('Memvalidasi pilihan dan memperbaiki referensi aset lama…');
+    try {
+      const current = await getStoredProjectGraph(projectId);
+      if (!current) throw new Error('PROJECT_GRAPH_NOT_FOUND');
+      const updatedAt = new Date().toISOString();
+      const assetManifest = resolveLegacyGameAssetReference(
+        current.assetManifest,
+        gameId,
+        entry,
+        assetId,
+        updatedAt,
+      );
+      const saved = await saveStoredProjectGraph({
+        ...current,
+        updatedAt,
+        assetManifest,
+      }, { expectedRevision: current.revision });
+      setGraphRevision(saved.revision);
+      setProgress(`Referensi "${entry}" berhasil dihubungkan ke aset proyek · revision ${saved.revision}.`);
+      await refresh();
+    } catch (cause) {
+      setError(errorMessage(cause));
+      setProgress('');
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const exportBundle = async () => {
     if (!projectId || busy) return;
     const controller = new AbortController();
@@ -677,6 +717,39 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         </div>
       </div>
       <p className="mt-2 text-[11px] text-slate-500">Format aktif: PNG, WebP, MP3, OGG, WAV (maksimal 10 MB per file). ZIP aset tetap untuk transfer asset-only. ZIP graph memuat qengine.project-graph/v1, manifest bertipe, dokumen scene/map/level, dan seluruh Blob aset; path, ukuran, CRC, SHA-256, serta penutupan referensi diverifikasi sebelum penyimpanan. Graph metadata dan Blob memakai dua database IndexedDB dengan rollback kompensasi, bukan satu transaksi lintas database. Batas arsip 20 MB, hasil ekstraksi 18 MB, 200 aset. ZIP terenkripsi/ZIP64, dependensi eksternal, SVG, video, dan model 3D belum didukung.</p>
+
+      {legacyEntries.length > 0 && (
+        <section data-testid="legacy-asset-repair" aria-labelledby="legacy-asset-repair-title"
+          className="mt-3 rounded-xl border border-amber-300 bg-amber-50/70 p-3 dark:border-amber-900 dark:bg-amber-950/20">
+          <h3 id="legacy-asset-repair-title" className="text-xs font-bold text-amber-900 dark:text-amber-100">
+            Referensi aset lama perlu diperbaiki ({legacyEntries.length})
+          </h3>
+          <p className="mt-1 text-[11px] text-amber-900/80 dark:text-amber-100/80">
+            Nama berikut tidak dapat dipetakan secara otomatis karena aset tidak ditemukan atau memiliki lebih dari satu kecocokan.
+            Data tetap dipertahankan. Pilih aset proyek yang benar untuk menghubungkannya.
+          </p>
+          {!gameId && <p className="mt-2 text-[11px] text-rose-700 dark:text-rose-300">Game pemilik tidak tersedia. Buka kembali game asal untuk memperbaiki referensi.</p>}
+          <ul className="mt-3 space-y-2">
+            {legacyEntries.map((entry, index) => (
+              <li key={`${entry}-${index}`} className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:items-center">
+                <span className="break-all text-xs font-medium text-slate-800 dark:text-slate-100">{entry}</span>
+                <select aria-label={`Aset pengganti untuk ${entry}`} value={legacySelections[index] || ''}
+                  disabled={busy || !gameId || assets.length === 0}
+                  onChange={(event) => setLegacySelections((current) => ({ ...current, [index]: event.target.value }))}
+                  className="min-h-10 min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                  <option value="">Pilih aset yang benar</option>
+                  {assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name} · {asset.format.toUpperCase()}</option>)}
+                </select>
+                <button type="button" onClick={() => { void repairLegacyReference(entry, index); }}
+                  disabled={busy || !gameId || !legacySelections[index] || assets.length === 0}
+                  className="min-h-10 rounded-lg border border-amber-500 px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-700">
+                  Hubungkan
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {progress && <p role="status" className="mt-3 text-xs text-slate-600 dark:text-slate-300">{progress}</p>}
       {busy && <button type="button" onClick={() => abortRef.current?.abort()} className="mt-2 min-h-9 rounded-lg border border-amber-500 px-3 text-xs font-semibold">Batalkan proses</button>}
       {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
