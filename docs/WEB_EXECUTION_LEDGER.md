@@ -1,14 +1,15 @@
 # QEngine Web — Single-Branch Execution Ledger
 
-**Authority:** This is the canonical live status register for web-project work. Read it before picking up any task. Historical logs remain append-only evidence; when a historical snapshot conflicts with this ledger, this ledger wins.
+**Authority:** This is the canonical live status register for web-project work. Historical logs remain append-only evidence; when a historical snapshot conflicts with this ledger, this ledger wins.
 
 **Last verified:** 2026-12-14  
-**Current main:** `c8879ed29cf8c7217d6ed90b2170f78053e2b88a`  
+**Current main:** `d0b5e51cc6e361a1fad64da160b77ac109294887`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
-**Only active web integration PR:** none open at this checkpoint; next PR will be opened after the reference-reconciliation batch is ready for exact-head verification.  
-**Latest completed merged application/test CI evidence:** PR #47 head `cf20dad72b26d93401b961e0f47400bc76675168` passed Validate, E2E, secret scanning and all check-runs. PR #48 exact-head CI is pending.  
-**Latest fully verified PR documentation tip before this ledger update:** `92ddb142c4aa7210998611ca90360b997cc53fc5` (all four required workflows passed).  
-**PR #37:** CLOSED without merge; historical branch retained for audit.
+**Only active web integration PR:** none at the start of the next acceptance batch; open one only after scoped implementation and tests are ready.  
+**Latest merged Web units:** PRs #46–#49. PR #49 merged as `d0b5e51cc6e361a1fad64da160b77ac109294887`; its PR head passed exact-head validation, and post-merge Validate QEngine Web, QEngine Web E2E, and Secret Scanning all passed on the merge commit.  
+**Issue #36:** OPEN. Asset-only ZIP is accepted; full scene/map/level/project graph persistence and graph round-trip are not yet implemented.  
+**PR #37:** CLOSED without merge; historical branch retained for audit.  
+**Unrelated open Mungil PRs:** #29 and #38 remain outside the Web delivery path.
 
 ## 1. Non-negotiable branch policy
 
@@ -616,3 +617,30 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 
 
 **Second exact-head CI attempt:** the corrected OGG preview fixture allowed the new reference tests to run. Two assertion fixtures then exposed test setup mismatches: the missing-registry case was rejected earlier by the canonical scene validator because a node referenced an ID omitted from its own document list; and the “unique match” migration fixture accidentally included a duplicate filename. Adjusted the scene fixture so its document is internally valid while its registry entry is absent, and separated the unique-match case from the dedicated ambiguity case. Production code and typecheck remain green; rerun all applicable checks on the next exact SHA.
+
+
+## 28. Post-PR #49 current authority and deterministic reference hardening — 2026-12-14
+
+### Verified repository state
+- `main` and `integration/asset-workspace-mainline` were compared and are identical at `d0b5e51cc6e361a1fad64da160b77ac109294887` before this batch.
+- PRs #46, #47, #48 and #49 are merged. PR #49 adds canonical scene/map/level reference reconciliation and conservative legacy filename migration; it does not persist complete world documents or make the ZIP a full project-graph archive.
+- Post-merge workflows on the PR #49 merge commit: Validate QEngine Web PASS (run 49227917784), QEngine Web E2E PASS (run 49227917630), Secret Scanning PASS (run 49227917727).
+- Issue #36 remains OPEN. No production deployment or production-operations acceptance is implied.
+
+### New hardening batch on the existing integration branch
+- Replaced locale-sensitive `localeCompare()` ordering in `src/lib/projectAssetReferences.ts` with explicit locale-independent UTF-16 code-unit comparison.
+- Added a regression test covering punctuation, uppercase and lowercase owner IDs so reference ordering remains reproducible across differing runtime locales.
+- Scope is intentionally narrow: deterministic ordering only. No project graph persistence, cloud storage, runtime binding, or new media formats are claimed.
+
+### Verification gate
+- This batch has new commits and therefore invalidates any previous exact-head CI evidence for the changed files.
+- Run the complete applicable CI matrix on the final PR head: Validate QEngine Web, QEngine Web E2E, QEngine Agent API Container, Firebase Firestore Rules, and Secret Scanning.
+- Do not merge until the exact PR head is green and review/mergeability checks pass.
+
+### Next dependency-ordered implementation
+1. Define a versioned project graph envelope that references canonical scene/map/level documents and the typed asset manifest without duplicating binary payloads.
+2. Add deterministic serialization, strict schema validation, ID uniqueness, reference closure, size/depth/cardinality bounds, and backward-compatible migration.
+3. Implement project-scoped persistence with atomic commit/rollback semantics; keep binary Blob storage in IndexedDB and avoid embedding blobs/Base64 in Firestore documents.
+4. Extend archive transfer only after the graph envelope is validated; preserve existing asset-only ZIP compatibility and add graph round-trip, tamper, cancellation, quota and rollback tests.
+5. Add UI flows for saving/restoring project graph documents and actionable unresolved-reference repair.
+6. Complete mobile/accessibility, decoder/security, production operations and final W0–W7 release gates. Unsupported SVG/GIF/video/3D capabilities remain disabled until separately accepted.
