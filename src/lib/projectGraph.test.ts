@@ -53,6 +53,29 @@ describe('QEngine project graph envelope', () => {
     assert.equal(serializeProjectGraph(parsed), serialized);
   });
 
+  it('round-trips scene, map and level documents with canonical references', () => {
+    const map = {
+      schemaVersion: 'qengine.map/v1', id: 'map_main', name: 'World Map',
+      width: 2, height: 2, tileSize: 16, assetIds: [],
+      layers: [{ id: 'ground', name: 'Ground', visible: true, opacity: 1, tiles: [0, 1, -1, 2] }],
+    };
+    const level = {
+      schemaVersion: 'qengine.level/v1', id: 'level_main', name: 'First Level',
+      assetIds: [ASSET_ID],
+      entities: [{ id: 'player', type: 'character.player', x: 0, y: 10, rotation: 0, assetId: ASSET_ID }],
+    };
+    const input = graph({ documents: [scene, map, level] });
+    const validated = validateProjectGraph(input);
+    const serialized = serializeProjectGraph(input);
+    const restored = parseProjectGraph(serialized);
+    assert.deepEqual(restored.documents, validated.documents);
+    assert.deepEqual(restored.assetManifest.references, validated.assetManifest.references);
+    assert.deepEqual(restored.documents.map((document) => document.schemaVersion), [
+      'qengine.level/v1', 'qengine.map/v1', 'qengine.scene/v1',
+    ]);
+    assert.equal(serializeProjectGraph(restored), serialized);
+  });
+
   it('rejects duplicate documents and unresolved asset references', () => {
     assert.throws(() => validateProjectGraph(graph({ documents: [scene, scene] })), /PROJECT_GRAPH_DOCUMENT_DUPLICATE/);
     const missing = { ...scene, assetIds: ['asset_missing'], nodes: [] };
