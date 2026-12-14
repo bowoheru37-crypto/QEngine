@@ -951,3 +951,49 @@ test("Quality Center never reports an unmeasured 60 FPS on first render", async 
   await expect(page.getByText("Belum diukur")).toBeVisible();
   await expect(page.getByText(/Target preset Low-Entry: 30 FPS/)).toBeVisible();
 });
+
+test("Web IDE compiles, exports and re-imports Mungil source and MGB2 bytecode", async ({ page }) => {
+  await mockExternalServices(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Web IDE", exact: true }).click();
+  await page.getByRole("button", { name: "Muat Starter Game ke Workspace" }).click();
+  await expect(page.getByRole("button", { name: "Compile MGB2 + WASM" })).toBeVisible();
+
+  const sourceTab = page.getByRole("button", { name: "logic.mgl", exact: true }).first();
+  await sourceTab.click();
+  const editor = page.getByRole("textbox", { name: "Editor kode logic.mgl" });
+  await expect(editor).toBeVisible();
+
+  await page.getByLabel("Impor sumber Mungil atau biner MGB").setInputFiles({
+    name: "mobile-regression.mgl",
+    mimeType: "text/plain",
+    buffer: Buffer.from("fn main() -> f64 { return (20 + 22) * 1; }", "utf8")
+  });
+  await expect(editor).toHaveValue("fn main() -> f64 { return (20 + 22) * 1; }");
+
+  await page.getByRole("button", { name: "Compile MGB2 + WASM" }).click();
+  const output = page.locator("div").filter({ hasText: /MGB2 .*B vs MGB1/ }).last();
+  await expect(output).toContainText(/VM=42/);
+  await expect(output).toContainText(/WASM=42/);
+
+  const mgbDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Unduh .mgb2" }).click();
+  const mgbDownload = await mgbDownloadPromise;
+  expect(mgbDownload.suggestedFilename()).toBe("logic.mgb2");
+  const mgbPath = await mgbDownload.path();
+  expect(mgbPath).toBeTruthy();
+
+  await page.getByLabel("Impor sumber Mungil atau biner MGB").setInputFiles(mgbPath);
+  await expect(page.getByText(/Inspeksi Biner logic\\.mgb2 \\(MGB2 v2\\)/)).toBeVisible();
+  await expect(page.getByText(/Disassembly Bytecode/)).toBeVisible();
+
+  const wasmDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Unduh .wasm" }).click();
+  const wasmDownload = await wasmDownloadPromise;
+  expect(wasmDownload.suggestedFilename()).toBe("logic.wasm");
+  const wasmBytes = await readFile(await wasmDownload.path());
+  expect(wasmBytes.subarray(0, 4)).toEqual(Buffer.from([0x00, 0x61, 0x73, 0x6d]));
+});
