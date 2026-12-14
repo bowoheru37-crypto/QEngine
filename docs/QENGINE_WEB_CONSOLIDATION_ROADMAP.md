@@ -442,3 +442,8 @@ Next: complete route/API/data traceability, secure archive/SVG/decoder work, acc
 ## Incremental promotion policy — 2026-12-14
 
 Merge a bounded unit to `main` when its own acceptance criteria, security/performance checks and exact-head CI pass. Do not wait for unrelated W0–W7 work to finish. Keep the umbrella issue and broad work package open until every original criterion is met. To minimize GitHub overhead, batch minor tasks and retain one long-lived branch; keep one PR open at a time and open the next PR only after the previous one merges and a new meaningful slice is ready.
+
+
+## Current authoritative delivery state — 2026-12-14
+
+Main baseline: `e612241ce7a4d81436458b1f3da1a4fb59efd53a`. Reuse the one long-lived branch `integration/asset-workspace-mainline`; the only active Web PR is [#48](https://github.com/bowoheru37-crypto/QEngine/pull/48). PRs #46/#47 are merged as independently accepted units. PR #48 is an asset-library bundle, not a full project/game/scene graph export; it supports only PNG/WebP/MP3/OGG/WAV and deliberately rejects scene references, external dependencies and legacy entries. Exact-head validation remains pending for the final PR #48 SHA. W0–W7 remain overall production-readiness gates, not blockers for subsequent independently complete units. Issue #36 stays open.

@@ -3,11 +3,10 @@
 **Authority:** This is the canonical live status register for web-project work. Read it before picking up any task. Historical logs remain append-only evidence; when a historical snapshot conflicts with this ledger, this ledger wins.
 
 **Last verified:** 2026-12-14  
-**Current main:** `70129c3572738895812a901c0da77ff7310c8c0d`  
+**Current main:** `e612241ce7a4d81436458b1f3da1a4fb59efd53a`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
-**Only active web integration PR:** [#46](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
-**Latest application/test exact-head CI checkpoint:** `693bb0d30d7dfcd4fd16cb3b47f12fa040cc85e5`  
-**Latest completed application/test CI evidence:** `693bb0d30d7dfcd4fd16cb3b47f12fa040cc85e5`  
+**Only active web integration PR:** [#48](https://github.com/bowoheru37-crypto/QEngine/pull/48)  
+**Latest completed merged application/test CI evidence:** PR #47 head `cf20dad72b26d93401b961e0f47400bc76675168` passed Validate, E2E, secret scanning and all check-runs. PR #48 exact-head CI is pending.  
 **Latest fully verified PR documentation tip before this ledger update:** `92ddb142c4aa7210998611ca90360b997cc53fc5` (all four required workflows passed).  
 **PR #37:** CLOSED without merge; historical branch retained for audit.
 
@@ -44,17 +43,19 @@ Statuses: `ACCEPTED` means the defined slice passed its evidence; `IN PROGRESS` 
 | W0 | Scope, branch ownership, baseline and no-repeat governance | ACCEPTED | Single branch/PR policy; PR #37 closed without merge; this ledger is canonical |
 | W1 | Repository, route, API, data and workflow inventory | IN PROGRESS | Continue from current main and current issue records; do not repeat old audits without a changed SHA or new failure |
 | W2-A | Canonical scene/map/level contracts | ACCEPTED (foundation slice) | PR #46 exact-head CI; `src/lib/worldDocuments.test.ts` |
-| W2-B | Asset library/storage/upload/preview/transfer integration | IN PROGRESS (incremental slices) | Project-local Asset Studio MVP accepted as a sub-slice; secure transfer, additional decoders/formats, real model preview and round-trip journeys remain open |
+| W2-B | Asset library/storage/upload/preview/transfer integration | IN PROGRESS (incremental slices) | Project Asset Studio UI/store and strict media intake accepted in PRs #46/#47. Asset-only ZIP import/export and atomic batch storage are in PR #48 pending exact-head CI; full project graph/reference round-trip remains open |
 | W3 | Complete user journeys and responsive UX | IN PROGRESS | Existing Chromium desktop/mobile suite is a baseline, not complete issue #36 coverage |
-| W4 | Security, privacy, abuse and adversarial validation | IN PROGRESS | SVG, ZIP, IndexedDB quota/races, object URL lifecycle and dependency-resolution tests remain |
-| W5 | Performance, bundle and reliability | IN PROGRESS | Three-run Lighthouse CI passes on PR #46; still require feature-integrated budgets and real field/production evidence |
+| W4 | Security, privacy, abuse and adversarial validation | IN PROGRESS | IndexedDB quota/recovery and URL lifecycle accepted; ZIP path/CRC/SHA/ratio/atomicity tests are in PR #48 pending exact-head CI; SVG sanitization and model dependency resolution remain open |
+| W5 | Performance, bundle and reliability | IN PROGRESS | PR #47 three-run Lighthouse median Performance 100, LCP 1,677.56 ms, CLS 0.00406, TBT 0 ms; PR #48 must rerun E2E/Lighthouse at final head. Field/production evidence remains open |
 | W6 | Hosting, provider, production operations and recovery | BLOCKED / IN PROGRESS | Live hosting/provider/configuration and production smoke must be verified; do not claim deployment from CI |
 | W7 | Final release acceptance and consolidation | NOT STARTED | Requires every mandatory web criterion accepted on one final exact SHA |
 
 ## 4. Issue and PR clearance
 
 - [Issue #36 — Web Asset Pipeline](https://github.com/bowoheru37-crypto/QEngine/issues/36): OPEN. Do not close until its original acceptance criteria have evidence.
-- [PR #46](https://github.com/bowoheru37-crypto/QEngine/pull/46): the sole active integration PR.
+- [PR #46](https://github.com/bowoheru37-crypto/QEngine/pull/46): MERGED — Project Asset Studio MVP and canonical world-document contracts.
+- [PR #47](https://github.com/bowoheru37-crypto/QEngine/pull/47): MERGED — strict supported-media structural validation.
+- [PR #48](https://github.com/bowoheru37-crypto/QEngine/pull/48): sole active Web PR — secure bounded asset-only ZIP bundle; exact-head CI pending.
 - [PR #37](https://github.com/bowoheru37-crypto/QEngine/pull/37): CLOSED without merge; superseded. No duplicate pickup.
 - PRs #44 and #45: merged documentation history. Do not reopen or recreate their work.
 - PRs #42 and #43: merged web-first governance/checklist history. Do not repeat their work unless the underlying requirements or repository state change.
@@ -63,14 +64,14 @@ Statuses: `ACCEPTED` means the defined slice passed its evidence; `IN PROGRESS` 
 
 Preserve two separate capabilities:
 1. Generator attachments / Asset Studio: `src/lib/gameAssets.ts`, `server/assetPipeline.ts` and the lazy `src/components/AssetStudioView.tsx` path. This remains the generator/game attachment flow and must not be replaced.
-2. General project asset library foundation: `src/types/assets.ts`, `src/lib/assetManifest.ts`, `src/lib/assetStore.ts`, their contract/browser tests, and `tests/asset-store-harness.html`. The typed `qengine.assets/v1` manifest and project-scoped IndexedDB store are present on PR #46 and pass the recorded exact-head CI. They do not yet constitute a user-facing Asset Workspace: there is no accepted upload/list/preview/download/import/export UI connected to this store, no secure ZIP bundle module, and no real 3D renderer.
+2. Project Asset Studio: typed `qengine.assets/v1` manifest, project-scoped IndexedDB store and supported PNG/WebP/MP3/OGG/WAV upload/list/preview/download/delete UI are accepted in PRs #46/#47. The asset-only ZIP bundle module/UI is in PR #48 pending exact-head CI. This is not a full project graph exporter or 3D renderer.
 
 These are complementary, not duplicate implementations. Keep generator attachments intact and integrate the separate project library using canonical contracts. `src/lib/worldDocuments.ts` remains the canonical schema authority for scene/map/level data. PR #37 and retired `dev/asset-pipeline` branches remain historical only; do not cherry-pick or merge them wholesale.
 
 Outstanding evidence-backed gaps:
 - Project-aware Asset Workspace UI and navigation connected to the tested IndexedDB store, with upload queue/progress, cancellation, supported preview, download, delete and actionable recovery states.
 - Actual browser QuotaExceededError under constrained quota and explicit recovery/cleanup behavior; object URL lifecycle tests.
-- Secure ZIP import/export: CRC verification, public bounded decompression/entry-count limits, path normalization, external-reference policy, cancellation and atomic rollback. Do not rely on private JSZip metadata such as `_data.uncompressedSize` as a security boundary.
+- Secure asset ZIP bundle: manual preflight, bounded expansion/entry-count/ratio, canonical paths, CRC/SHA, cancellation checkpoints and atomic IndexedDB transaction are implemented in PR #48; acceptance awaits exact-head CI. References, legacy entries and external dependencies are rejected.
 - Parser-grade SVG sanitization and adversarial active-content/external-resource fixtures; signature checks are not sanitization.
 - Real media decoder validation and safe preview lifecycle; lazy GLB/glTF/FBX geometry loading and project-relative glTF dependency resolution. Metadata parsing is not a geometry preview.
 - Full desktop/mobile Playwright workflows for project asset upload, preview, import, cancel, delete, download and export/round-trip.
@@ -80,7 +81,7 @@ Outstanding evidence-backed gaps:
 ## 6. No-repeat execution protocol
 
 Before work:
-1. Read this ledger, the current PR #46 diff, the related issue checklist and the exact current main/head SHA.
+1. Read this ledger, the current PR #48 diff, the related issue checklist and the exact current main/head SHA.
 2. Search existing source, tests and commit history for the requested capability. Record the file/function/test already responsible.
 3. Select one uncovered acceptance criterion. If already accepted on the current code SHA, do not repeat it.
 4. Write the expected behavior, failure cases, security constraints and one targeted test before implementation.
@@ -95,11 +96,11 @@ At clearance:
 1. Record exact SHA, changed paths, test command, workflow run IDs, per-check conclusions and remaining blockers.
 2. Mark only the passed criterion `ACCEPTED`; do not promote `IMPLEMENTED` or `TESTED` to accepted without evidence.
 3. Run the full required CI once on the final coherent batch. Any later commit requires a fresh exact-head run.
-4. Merge to main only after W0–W7 required gates and owner release authorization.
+4. Merge a bounded work unit after its scoped acceptance and full exact-head CI pass. W0–W7 and owner release authorization remain mandatory for overall production readiness, not each independently complete unit.
 
 ## 7. Immediate next actions (ordered)
 
-1. Keep the single active web delivery path: `integration/asset-workspace-mainline` → PR #46 → `main`; do not create another web branch/PR.
+1. Keep the single active web delivery path: `integration/asset-workspace-mainline` → PR #48 → `main`; do not create another web branch/PR.
 2. Establish and document a stable project identity for the project asset library, then wire `assetStore` into a project-aware Asset Workspace without replacing generator attachments or saved-game persistence.
 3. Build upload/list/preview/download/delete journeys first, with per-format truthful capability labels, bounded memory use, progress/cancel and actionable quota/error recovery; add desktop/mobile browser tests.
 4. Prove actual quota-exhaustion handling and object URL lifecycle; then implement a public-API, size/entry/ratio-bounded ZIP importer/exporter with CRC, path validation, cancellation and rollback tests.
@@ -577,3 +578,19 @@ PR #46 head: `ee7fe38c2c58e00e7f82a92a058046ee93c876e2`; comparison to `main`: 8
 ZIP import/export, parser-grade SVG sanitization, video and real GLB/glTF/FBX geometry preview/dependency resolution, broad decoder coverage, physical low-resource device acceptance, hosting/provider provisioning, live production smoke, monitoring, backup/restore and rollback remain open. SVG, ZIP, video and model formats remain disabled. Issue #36 stays OPEN; this unit is not a production-readiness declaration.
 
 **Promotion rule:** this unit may be merged independently because its scoped behavior and exact PR head have passed; subsequent work continues on the same long-lived branch with a new PR only after the current one closes and the next substantial unit is ready.
+
+
+## 26. Project asset bundle ZIP — PR #48 pending verification — 2026-12-14
+
+PR #48 continues on `integration/asset-workspace-mainline`, based on main `e612241ce7a4d81436458b1f3da1a4fb59efd53a`. Pre-documentation head: `fa69aeea65d891cc56e2a4e04ecaf7364e02d923`; the documentation synchronization below creates a new head, so earlier CI cannot be reused.
+
+Implemented but NOT YET ACCEPTED:
+- `src/lib/projectAssetBundle.ts`: asset-only `qengine.assets/v1` ZIP bundle with `qengine-assets.json`; single-disk standard ZIP only, bounded STORE/DEFLATE, ZIP64/encryption/multidisk rejection, safe canonical paths, duplicates and symlink/reparse rejection, local/central consistency, CRC32/SHA-256 and supported media checks.
+- Bounds: 20 MiB archive, 18 MiB expanded data, up to 200 assets plus manifest, per-file import limits, ratio ceiling 100.
+- `saveStoredAssets`: all candidate rows and checksums validated before a single IndexedDB readwrite transaction; error/duplicate/quota/abort rejects the entire batch.
+- UI: “Impor aset ZIP” / “Ekspor aset ZIP”, currently selected project only; not a scene/game reference or full project graph restore.
+- Tests: adversarial path/duplicate/flags/ZIP64/ratio/header/CRC/SHA cases, STORE and JSZip DEFLATE import, atomic batch storage, and browser export-delete-import round-trip.
+
+Only PNG/WebP/MP3/OGG/WAV are supported. ZIP64, encryption, folders, symlinks, references, legacy entries and external dependencies are rejected. SVG/GIF/video/GLB/glTF/FBX remain unsupported. Issue #36 remains OPEN.
+
+Acceptance requires bundle tests and the full Validate, Web E2E, Agent API Container, Firestore Rules and Secret Scanning matrix on the final exact PR head, including browser round-trip and Lighthouse thresholds. No merge or production-readiness claim until all exact-head checks pass.

@@ -883,3 +883,18 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - A merged PR closes normally in GitHub; synchronize the same integration branch to the updated `main`, then open another PR only when a substantial tested acceptance unit is ready.
 - Accepted current unit: project-local Asset Studio MVP for PNG/WebP/MP3/OGG/WAV with project identity, IndexedDB storage, SHA-256 and quotas, upload/list/preview/download/delete, controlled quota failure/retry and Object URL cleanup, plus canonical world-document/asset contracts.
 - PR #46 exact head `ee7fe38c2c58e00e7f82a92a058046ee93c876e2` passed all five required workflows on that same SHA. Issue #36 remains open for ZIP/SVG/video/3D preview and production operations.
+
+
+---
+
+## 2026-12-14 — Incremental asset ZIP bundle work (PR #48, pending exact-head CI)
+
+- Continued on `integration/asset-workspace-mainline`; no new branch was created. PR #48 is the only active Web PR after PR #47 merged.
+- Main baseline `e612241ce7a4d81436458b1f3da1a4fb59efd53a`; pre-documentation head `fa69aeea65d891cc56e2a4e04ecaf7364e02d923`. The docs commit creates a new head and requires fresh exact-head CI.
+- Implemented `src/lib/projectAssetBundle.ts`: standard ZIP preflight, archive/entry/expansion bounds, ZIP64/encryption/multidisk rejection, safe paths, duplicate/header/overlap checks, CRC32/SHA-256 and supported-media validation. Bounded STORE and DEFLATE paths.
+- Implemented `saveStoredAssets` as one IndexedDB readwrite batch after per-record and checksum validation; failures abort the entire batch.
+- Added project-local “Impor aset ZIP” and “Ekspor aset ZIP”; import targets the selected project and rejects references, dependencies and legacy entries.
+- Added adversarial ZIP tests, CRC/SHA mismatch cases, STORE/DEFLATE import, atomic batch failure tests and browser export-delete-import round-trip.
+- Asset-only backup/restore only, not full game/scene/project graph. SVG/GIF/video/GLB/glTF/FBX remain disabled.
+- No exact-head success is recorded for PR #48 yet. Full Validate, Web E2E, API container, Firestore and Secret Scanning must pass on final head before merge.
+- Issue #36 remains OPEN; no production-readiness claim is made.

@@ -3,7 +3,7 @@
 **Snapshot date:** 2026-12-14  
 **Repository:** `bowoheru37-crypto/QEngine`  
 **Active scope:** QEngine root web application through production readiness  
-**Current active work package:** W2-B — project Asset Studio supported-format local-library slice accepted; archive, SVG, model, full decoder and production operations remain open.  
+**Current active work package:** W2-B — Asset Studio PNG/WebP/MP3/OGG/WAV library slice accepted; bounded asset ZIP bundle is in PR #48 pending exact-head validation; full project references, SVG, model and production operations remain open.  
 **Source of truth:** `main` is the baseline; implementation uses `integration/asset-workspace-mainline` and one open PR at a time. Merge is incremental per independently accepted work unit; W0–W7 and owner approval remain required for overall production release, not every unit.
 
 ## 1. Owner decision and scope lock
@@ -67,7 +67,9 @@ Deferred does not mean deleted or closed. Preserve issue history and resume only
 | PR | Subject | Disposition |
 |---|---|---|
 | #37 | Browser asset pipeline, base `main` | CLOSED without merge; historical only. Do not reopen or merge wholesale. The divergent asset candidate was superseded by the single-branch PR #46 path. |
-| #46 | QEngine Web — incremental single-branch delivery | Sole active Web PR; `integration/asset-workspace-mainline` → `main`. Promote only a completed, exact-head-tested unit; keep Issue #36 open for remaining criteria. Reuse this branch and create the next PR only after the current PR merges and another meaningful unit is ready. |
+| #46 | Project Asset Studio MVP + canonical world contracts | MERGED — accepted bounded unit; merge `bc6df4aa7bc6e030910a4e0e9a3a0e0a3e57a915`. |
+| #47 | Strict supported-media structure validation | MERGED — accepted bounded unit; merge `e612241ce7a4d81436458b1f3da1a4fb59efd53a`. |
+| #48 | Secure project asset bundle ZIP import/export | Sole active Web PR on the same long-lived branch; implementation/tests are in place, exact-head full CI pending. |
 | #38 | Mungil VM hostile-bytecode hardening | Draft; deferred with Mungil work. |
 | #29 | Universal Generative Game Intelligence | Draft legacy workstream; deferred. Do not merge wholesale. |
 
@@ -356,3 +358,12 @@ PR #46 is open, non-draft, unmerged, and GitHub reports mergeable/clean. This is
 ## Incremental acceptance clarification — 2026-12-14
 
 A bounded, independently tested sub-slice may be merged without waiting for all W0–W7 work. The umbrella issue and broader work package remain open until every original criterion is met. Keep one long-lived integration branch, batch minor tasks, and keep only one Web PR open at a time. After merge, synchronize the same branch to `main`; open the next PR only when a substantial tested unit is ready.
+
+
+## 25. Current authoritative execution state — 2026-12-14
+
+- Main baseline: `e612241ce7a4d81436458b1f3da1a4fb59efd53a`.
+- Long-lived branch: `integration/asset-workspace-mainline`; only active Web PR: [#48](https://github.com/bowoheru37-crypto/QEngine/pull/48).
+- PR #46/#47 are merged as separate accepted units. PR #48 adds asset-only ZIP backup/import/export for PNG/WebP/MP3/OGG/WAV, manual ZIP preflight, CRC/SHA verification, bounds and atomic IndexedDB batch import. It does not preserve scene/game references or complete full project graph round-trip.
+- PR #48 exact-head validation is pending on the final documentation-updated SHA. Do not mark it ACCEPTED or merge until the full CI matrix, browser round-trip and Lighthouse thresholds pass on one exact final SHA.
+- Issue #36 remains OPEN; SVG/GIF/video/3D decoder/preview, dependencies, full project graph round-trip, low-resource device/heat tests and production operations remain open.

@@ -3,7 +3,7 @@
 **Current policy:** one long-lived QEngine Web integration branch; promote independently completed work units incrementally through one open PR at a time.  
 **Canonical live status:** [`docs/WEB_EXECUTION_LEDGER.md`](WEB_EXECUTION_LEDGER.md)  
 **Current branch:** `integration/asset-workspace-mainline`  
-**Current PR:** [#46](https://github.com/bowoheru37-crypto/QEngine/pull/46)  
+**Current PR:** [#48 — asset bundle ZIP](https://github.com/bowoheru37-crypto/QEngine/pull/48)  
 **Release target:** `main`
 
 ## 1. Single-branch ownership
@@ -17,16 +17,14 @@
 
 ## 2. Current exact verified checkpoint
 
-- Main baseline: `70129c3572738895812a901c0da77ff7310c8c0d`.
-- Active PR #46 head: `7f4907b85e834f0af637c0e3783b7f43fe2579e5`.
-- PR #46 changes five files: canonical world-document module/tests, its package test command, CI test step and contract documentation.
-- All five exact-head CI checks passed:
-  - Root React production build/PWA (run `49161755720`), including build/typecheck, lint/security validation, planning adapter, world-document contract tests and Docker smoke.
-  - Prompt Studio static checks (run `49161755720`).
-  - Headless QEngine API container (run `49161755740`).
-  - Secret scan (run `49161755721`).
-  - Chromium desktop/mobile E2E and three Lighthouse audits/threshold enforcement (run `49161755746`).
-- This accepts only the world-document contract foundation slice. It does not close issue #36 or prove production readiness.
+- Current main baseline: `e612241ce7a4d81436458b1f3da1a4fb59efd53a`.
+- Long-lived branch: `integration/asset-workspace-mainline`.
+- Sole active Web PR: [#48 — secure project asset bundle ZIP import/export](https://github.com/bowoheru37-crypto/QEngine/pull/48).
+- PR #46 merged Project Asset Studio MVP and canonical world-document contracts (`bc6df4aa7bc6e030910a4e0e9a3a0e0a3e57a915`).
+- PR #47 merged strict PNG/WebP/MP3/OGG/WAV structural intake (`e612241ce7a4d81436458b1f3da1a4fb59efd53a`). Exact tested head `cf20dad72b26d93401b961e0f47400bc76675168` passed Validate `49204091207`, Web E2E `49204091234`, Secret Scanning `49204091231`, associated check-runs and three Lighthouse audits (median Performance 100, LCP 1,677.56 ms, CLS 0.00406, TBT 0 ms).
+- PR #48 adds a bounded asset-only ZIP parser/importer/exporter and atomic IndexedDB batch storage. Its pre-documentation head was `fa69aeea65d891cc56e2a4e04ecaf7364e02d923`; documentation synchronization creates a new head and requires fresh CI. PR #48 is not yet accepted or merged.
+
+Older checkpoints below are historical evidence only.
 
 ## 3. Work promotion and clearance
 
