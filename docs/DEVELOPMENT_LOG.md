@@ -756,3 +756,15 @@ Apply these standards pragmatically:
 - Compatibility: existing `src/lib/mungilToolchain.ts`, MGB1 encoding and workbench were not modified. Typed IR is an isolated foundation, not yet connected to source parsing, code generation or runtime.
 - Validation: exact-head CI has not yet appeared for `561ffcfb60ac7cf26c784d227d895ea3ac59eb9e`; do not claim the new tests/build passed. Run the dedicated test command and all required PR checks on this exact head.
 - Next: resolve any CI/type errors, then design typed source syntax and typed IR lowering with source spans; only afterward implement versioned compact bytecode while preserving MGB1 readers.
+
+
+### 2026-12-14 — Typed IR semantic hardening (validation pending)
+
+- Updated `src/lib/mungilTypedIR.ts` to validate operator signatures precisely: arithmetic and ordering require `f64`, logical operators require `bool`, and equality accepts matching operand types.
+- Corrected lexical-scope behavior: duplicate declarations are rejected within one block, while nested blocks can shadow outer bindings without leaking their names outward.
+- Added identifier validation, sanitized invalid resource-limit overrides, and made node-budget exhaustion stop traversal immediately to avoid unbounded diagnostic growth.
+- Expanded `server/mungilTypedIR.test.ts` with nested shadowing, duplicate binding, boolean equality/constant folding, invalid identifiers, and invalid limit fallback cases.
+- Commits: `ebe6b7f9e479cec8e02e2fafb5c5f457a82315a8` and `562c588d26b8514e586d783d665373dee68c2f6a`.
+- Compatibility: MGB1 compiler, bytecode encoding, VM and browser workbench remain unchanged.
+- Validation: GitHub returned no workflow runs for the exact PR head `562c588d26b8514e586d783d665373dee68c2f6a` when queried. Tests/build are therefore pending and not claimed as passing.
+- Next: run `npm run test:planning-adapter` and `npm run build` on the exact head; resolve all failures before typed parser/lowering work. Keep PR #38 draft and do not merge until its branch reconciliation and exact-head acceptance gates are satisfied.
