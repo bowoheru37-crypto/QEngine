@@ -100,3 +100,18 @@ test("contains proxy traps at the typed IR trust boundary", () => {
   const hostile = new Proxy({}, { getPrototypeOf() { throw new Error("proxy trap"); } }) as TypedExpr;
   assert.equal(checkTypedIR(hostile).diagnostics[0]?.code, "IR_MALFORMED");
 });
+
+
+test("optimizer validates caller-supplied IR before recursive folding", () => {
+  const cyclic = { kind: "unary", op: "-", type: "f64" } as unknown as TypedExpr;
+  (cyclic as unknown as { value: TypedExpr }).value = cyclic;
+  assert.throws(() => optimizeTypedIR(cyclic), /IR_MALFORMED/);
+
+  let getterCalls = 0;
+  const accessor = Object.defineProperty({ kind: "number", type: "f64" }, "value", {
+    enumerable: true,
+    get() { getterCalls++; return 1; },
+  }) as unknown as TypedExpr;
+  assert.throws(() => optimizeTypedIR(accessor), /IR_MALFORMED/);
+  assert.equal(getterCalls, 0);
+});
