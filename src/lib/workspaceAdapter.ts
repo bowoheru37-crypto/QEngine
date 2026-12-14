@@ -998,8 +998,9 @@ function decodeGltfGeometry(
       if (typeof prim.indices === 'number' && accessors[prim.indices]) {
         const idxAcc = accessors[prim.indices];
         const idxViewDef = typeof idxAcc.bufferView === 'number' ? bufferViews[idxAcc.bufferView] : undefined;
-        const idxBuf = idxViewDef && typeof idxViewDef.buffer === 'number' ? resolvedBuffers[idxViewDef.buffer] : null;
-        if (idxAcc && idxViewDef && idxBuf) {
+        const idxBufferIndex = idxViewDef?.buffer;
+        const idxBuf = typeof idxBufferIndex === 'number' ? resolvedBuffers[idxBufferIndex] : null;
+        if (idxAcc && idxViewDef && typeof idxBufferIndex === 'number' && idxBuf) {
           const idxComp = idxAcc.componentType ?? 5123;
           const idxCompSize = componentByteSize(idxComp);
           const idxRange = idxAcc.type === 'SCALAR' && [5121, 5123, 5125].includes(idxComp) && idxCompSize > 0
@@ -1007,7 +1008,7 @@ function decodeGltfGeometry(
                 idxViewDef,
                 idxAcc,
                 idxBuf.byteLength,
-                bufferDefs[idxViewDef.buffer]?.byteLength,
+                bufferDefs[idxBufferIndex]?.byteLength,
                 idxCompSize,
                 idxCompSize
               )
