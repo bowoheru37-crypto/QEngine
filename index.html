@@ -4,39 +4,59 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#090d18" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/icon-192.png" />
-    <meta
-      name="description"
-      content="QEngine — One-prompt playable web game generator and Godot 4 ecosystem studio powered by Gemini and Firebase."
-    />
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+    <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icon-192.png" />
+    <meta name="description" content="QEngine — One-prompt playable web game generator and Godot 4 ecosystem studio powered by Gemini and Firebase." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="QEngine — Mobile Prompt Studio" />
-    <meta
-      property="og:description"
-      content="Generate playable HTML5 web games and Godot 4 project bundles from a single prompt."
-    />
+    <meta property="og:description" content="Generate playable HTML5 web games and Godot 4 project bundles from a single prompt." />
     <title>QEngine — Mobile Prompt Studio</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="preload"
-      as="style"
-      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-      onload="this.onload=null;this.rel='stylesheet'"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-      />
-    </noscript>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" /></noscript>
+    <style>
+      :root { color-scheme: dark; background: #090d18; }
+      * { box-sizing: border-box; }
+      html, body { min-width: 320px; min-height: 100%; margin: 0; }
+      body { background: #090d18; color: #edf3ff; font: 16px/1.55 system-ui, sans-serif; }
+      #qengine-boot-fallback { min-height: 100svh; display: grid; place-items: center; padding: 24px; }
+      .qengine-boot-card { width: min(100%, 440px); padding: 28px; border: 1px solid #263348; border-radius: 20px; background: #141e30; }
+      .qengine-boot-mark { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 18px; border-radius: 14px; background: #a4f36c; color: #0b1420; font-weight: 900; font-size: 26px; }
+      .qengine-boot-muted { color: #aab7ca; }
+      .qengine-boot-status { display: flex; align-items: center; gap: 10px; margin-top: 18px; color: #a4f36c; font-size: 14px; }
+      .qengine-boot-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+      .qengine-reload { display: inline-block; margin-top: 16px; padding: 11px 16px; border-radius: 10px; background: #a4f36c; color: #0b1420; font-weight: 700; text-decoration: none; }
+      html.qengine-app-ready #qengine-boot-fallback { display: none; }
+      #qengine-runtime-fallback { display: none; position: fixed; z-index: 99999; inset: auto 12px 12px; padding: 16px; border: 1px solid #8b5c36; border-radius: 14px; background: #211a16; color: #fff; font: 14px/1.5 system-ui, sans-serif; }
+      html.qengine-runtime-error #qengine-runtime-fallback { display: block; }
+      @media (prefers-reduced-motion: no-preference) { .qengine-boot-dot { animation: qengine-pulse 1.4s ease-in-out infinite; } @keyframes qengine-pulse { 50% { opacity: .35; } } }
+    </style>
+    <script>
+      window.addEventListener('error', function () { document.documentElement.classList.add('qengine-runtime-error'); });
+      window.addEventListener('unhandledrejection', function () { document.documentElement.classList.add('qengine-runtime-error'); });
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-[#090d18] dark:text-[#edf3ff] antialiased">
-    <div id="root"></div>
+    <div id="root">
+      <main id="qengine-boot-fallback" role="status" aria-live="polite">
+        <section class="qengine-boot-card">
+          <div class="qengine-boot-mark" aria-hidden="true">Q</div>
+          <h1>QEngine sedang dimuat</h1>
+          <p class="qengine-boot-muted">Menyiapkan studio. Pada perangkat dengan koneksi atau memori terbatas, proses ini mungkin memerlukan waktu sedikit lebih lama.</p>
+          <div class="qengine-boot-status"><span class="qengine-boot-dot"></span><span>Memulai aplikasi…</span></div>
+          <noscript><p class="qengine-boot-muted">Aktifkan JavaScript pada browser untuk menggunakan QEngine.</p></noscript>
+        </section>
+      </main>
+    </div>
+    <aside id="qengine-runtime-fallback" role="alert">
+      QEngine mengalami kendala saat menjalankan aplikasi. Muat ulang halaman untuk mencoba kembali.
+      <a class="qengine-reload" href="%BASE_URL%">Muat ulang QEngine</a>
+    </aside>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
