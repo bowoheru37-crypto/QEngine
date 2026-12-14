@@ -3,7 +3,7 @@
 **Snapshot date:** 2026-12-14  
 **Repository:** `bowoheru37-crypto/QEngine`  
 **Active scope:** QEngine root web application through production readiness  
-**Current active work package:** W2-B — Asset Studio PNG/WebP/MP3/OGG/WAV library slice accepted; bounded asset ZIP bundle is in PR #48 pending exact-head validation; full project references, SVG, model and production operations remain open.  
+**Current active work package:** W2-B — Project Asset Studio, bounded asset ZIP, project graph + enabled-binary ZIP, and schema-based Scene/Map/Level JSON authoring are implemented in incremental units on PR #51; schema-based Scene/Map/Level JSON authoring and graph ZIP restore are implemented and exact-head tested on `1ced668352f88ee0234a172d2ea1e6cd8b2c9b7e`. Full visual authoring, runtime binding, legacy migration, expanded media and production operations remain open; a docs-only head must be rechecked.  
 **Source of truth:** `main` is the baseline; implementation uses `integration/asset-workspace-mainline` and one open PR at a time. Merge is incremental per independently accepted work unit; W0–W7 and owner approval remain required for overall production release, not every unit.
 
 ## 1. Owner decision and scope lock
@@ -367,3 +367,20 @@ A bounded, independently tested sub-slice may be merged without waiting for all 
 - PR #46/#47 are merged as separate accepted units. PR #48 adds asset-only ZIP backup/import/export for PNG/WebP/MP3/OGG/WAV, manual ZIP preflight, CRC/SHA verification, bounds and atomic IndexedDB batch import. It does not preserve scene/game references or complete full project graph round-trip.
 - PR #48 exact-head validation is pending on the final documentation-updated SHA. Do not mark it ACCEPTED or merge until the full CI matrix, browser round-trip and Lighthouse thresholds pass on one exact final SHA.
 - Issue #36 remains OPEN; SVG/GIF/video/3D decoder/preview, dependencies, full project graph round-trip, low-resource device/heat tests and production operations remain open.
+
+
+## 26. Schema-based world document authoring — 2026-12-14
+
+- [x] Add starter Scene, Map and Level document creation in the Project Asset Library.
+- [x] Add JSON editing with canonical `validateWorldDocument` validation before persistence.
+- [x] Persist document changes through project graph revision compare-and-swap; reject stale-tab writes.
+- [x] Reload saved documents from project-scoped IndexedDB graph storage.
+- [x] Preserve canonical asset-reference closure; documents cannot save references to missing project assets.
+- [x] Integrate the editor into `src/components/ProjectAssetLibrary.tsx` without replacing Generator attachments or existing asset preview.
+- [x] Extend root browser E2E to create all three document kinds, persist/reload them, and retain them in graph ZIP round-trip.
+- [x] Exact-head Validate `49236553081`, Web E2E `49236553109`, Agent API Container `49236553144` and Secret Scanning `49236553091` passed on code SHA `1ced668352f88ee0234a172d2ea1e6cd8b2c9b7e`; three-run Lighthouse passed all thresholds (median Performance 100, LCP 1,517.69 ms, CLS 0.004061, TBT 0 ms). Final docs-synchronized PR head `00f7b8933f3dddc55924bdd8cde0629cf1a23e7c` also passed Validate `49237032781`, Web E2E `49237032731`, Agent API Container `49237032750` and Secret Scanning `49237032809`.
+- [ ] Add visual scene hierarchy/manipulation, tile-map painting, level layout tools and runtime/game binding. The current JSON editor is not a visual editor.
+- [ ] Complete legacy project/assetManifest migration and verify cross-version round-trips.
+- [ ] Complete supported-media capability matrix, mobile/low-memory device testing, and production deployment/monitoring/backup/restore/rollback evidence.
+
+Implementation checkpoint: final docs-synchronized exact PR head `00f7b8933f3dddc55924bdd8cde0629cf1a23e7c`; Validate, Web E2E, Agent API Container and Secret Scanning all PASS (run IDs recorded above). The editor is schema-based JSON authoring only, not a visual editor. PR #51 is ready for review/merge; Issue #36 remains OPEN. Do not mark the editor or issue ACCEPTED until the final exact-head workflow evidence is recorded.

@@ -11,9 +11,10 @@ import {
 import { inspectProjectAssetFile, MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES } from './projectAssetImport';
 
 export const PROJECT_ASSET_BUNDLE_MANIFEST_PATH = 'qengine-assets.json';
+export const PROJECT_GRAPH_BUNDLE_PATH = 'qengine-project.json';
 export const MAX_PROJECT_ASSET_BUNDLE_BYTES = 20 * 1024 * 1024;
 export const MAX_PROJECT_ASSET_BUNDLE_UNCOMPRESSED_BYTES = 18 * 1024 * 1024;
-export const MAX_PROJECT_ASSET_BUNDLE_ENTRIES = MAX_PROJECT_ASSET_COUNT + 1;
+export const MAX_PROJECT_ASSET_BUNDLE_ENTRIES = MAX_PROJECT_ASSET_COUNT + 2;
 export const MAX_PROJECT_ASSET_BUNDLE_RATIO = 100;
 
 const SUPPORTED_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'mp3', 'ogg', 'wav']);
@@ -70,7 +71,7 @@ function readZipName(raw: Uint8Array, utf8: boolean): string {
 }
 
 function validateBundlePath(name: string): void {
-  if (name === PROJECT_ASSET_BUNDLE_MANIFEST_PATH) return;
+  if (name === PROJECT_ASSET_BUNDLE_MANIFEST_PATH || name === PROJECT_GRAPH_BUNDLE_PATH) return;
   if (
     !name || name.length > 512 || name.startsWith('/') || name.endsWith('/')
     || name.includes('\\') || name.includes(':') || /[\u0000-\u001f\u007f]/.test(name)
@@ -181,6 +182,7 @@ export function preflightProjectAssetZip(input: Uint8Array | ArrayBuffer): Proje
   let cursor = centralOffset;
   let totalUncompressed = 0;
   let manifestCount = 0;
+  let graphCount = 0;
 
   for (let index = 0; index < entryCount; index += 1) {
     if (!inRange(bytes, cursor, 46) || read32(view, cursor) !== 0x02014b50) {
@@ -221,6 +223,7 @@ export function preflightProjectAssetZip(input: Uint8Array | ArrayBuffer): Proje
     if (foldedNames.has(folded)) zipFail('ASSET_BUNDLE_DUPLICATE_PATH');
     foldedNames.add(folded);
     if (name === PROJECT_ASSET_BUNDLE_MANIFEST_PATH) manifestCount += 1;
+    if (name === PROJECT_GRAPH_BUNDLE_PATH) graphCount += 1;
 
     const operatingSystem = (madeBy >>> 8) & 0xff;
     const unixMode = externalAttributes >>> 16;
@@ -233,7 +236,9 @@ export function preflightProjectAssetZip(input: Uint8Array | ArrayBuffer): Proje
 
     const maxEntrySize = name === PROJECT_ASSET_BUNDLE_MANIFEST_PATH
       ? MAX_ASSET_MANIFEST_BYTES
-      : MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES;
+      : name === PROJECT_GRAPH_BUNDLE_PATH
+        ? 5 * 1024 * 1024
+        : MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES;
     if (
       compressedSize <= 0 || uncompressedSize <= 0 || uncompressedSize > maxEntrySize
       || (compressedSize === 0 && uncompressedSize > 0)
@@ -254,7 +259,7 @@ export function preflightProjectAssetZip(input: Uint8Array | ArrayBuffer): Proje
     cursor += 46 + variableLength;
   }
 
-  if (cursor !== centralOffset + centralSize || manifestCount !== 1) {
+  if (cursor !== centralOffset + centralSize || manifestCount !== 1 || graphCount > 1) {
     zipFail('ASSET_BUNDLE_DIRECTORY_INVALID');
   }
 
@@ -340,20 +345,20 @@ export function preflightProjectAssetZip(input: Uint8Array | ArrayBuffer): Proje
   return entries;
 }
 
-function toOwnedArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+export function toOwnedArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const buffer = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(buffer).set(bytes);
   return buffer;
 }
 
-function sha256Hex(bytes: Uint8Array): Promise<string> {
+export function sha256Hex(bytes: Uint8Array): Promise<string> {
   if (!globalThis.crypto?.subtle) return Promise.reject(new Error('ASSET_STORAGE_CRYPTO_UNAVAILABLE'));
   return globalThis.crypto.subtle.digest('SHA-256', toOwnedArrayBuffer(bytes)).then((digest) =>
     Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join(''),
   );
 }
 
-function extractZipEntryBounded(
+export function extractZipEntryBounded(
   file: JSZipObject,
   maximumBytes: number,
   signal?: AbortSignal,
@@ -426,7 +431,7 @@ function validateSupportedManifest(manifest: QEngineAssetManifestV1): void {
   }
 }
 
-function assertImportedFileMatchesAsset(asset: QEngineAssetRecord, bytes: Uint8Array): void {
+export function assertImportedFileMatchesAsset(asset: QEngineAssetRecord, bytes: Uint8Array): void {
   const parsed = inspectProjectAssetFile(asset.name, bytes);
   if (
     parsed.format !== asset.format || parsed.kind !== asset.kind || parsed.mimeType !== asset.mimeType

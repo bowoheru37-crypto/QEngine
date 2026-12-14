@@ -327,7 +327,7 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("quota-retry.png");
   const createdUrls = await page.evaluate(() => window.__qengineAssetUrlAudit.created);
-  const downloadUrls = createdUrls.filter((url) => url !== previewUrl);
+  let downloadUrls = createdUrls.filter((url) => url !== previewUrl);
   expect(createdUrls).toContain(previewUrl);
   expect(downloadUrls).toHaveLength(2);
 
@@ -337,7 +337,7 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   await expect.poll(() => page.evaluate((url) => window.__qengineAssetUrlAudit.revoked.includes(url), previewUrl)).toBe(true);
 
   // Re-import the exported project ZIP to verify manifest, CRC, SHA and atomic storage end to end.
-  const zipInput = page.locator('input[type="file"][accept=".zip,application/zip"]');
+  const zipInput = page.locator("label").filter({ hasText: "Impor aset ZIP" }).locator('input[type="file"]');
   await zipInput.setInputFiles({
     name: bundleDownload.suggestedFilename(),
     mimeType: "application/zip",
@@ -345,19 +345,64 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
   });
   await expect(page.getByRole("button", { name: "quota-retry.png" })).toBeVisible();
   await expect(page.getByText(/Impor bundle selesai: 1 aset baru/)).toBeVisible();
+
+  // Persist a graph containing the imported asset, then export graph + binaries.
+  await page.getByRole("button", { name: "Simpan graph" }).click();
+  await expect(page.getByText(/Snapshot graph tersimpan · revision 1 · 1 aset/)).toBeVisible();
+
+  // Create all canonical world document kinds in the schema editor and persist them.
+  const worldEditor = page.getByRole("region", { name: "Editor Dokumen Scene / Map / Level" });
+  await worldEditor.getByRole("button", { name: "+ Scene" }).click();
+  await worldEditor.getByRole("button", { name: "+ Map" }).click();
+  await worldEditor.getByRole("button", { name: "+ Level" }).click();
+  await worldEditor.getByRole("button", { name: "Validasi & Simpan" }).click();
+  await expect(worldEditor.getByText(/Graph tersimpan · revision 2 · 3 dokumen/)).toBeVisible();
+  await worldEditor.getByRole("button", { name: "Muat ulang" }).click();
+  await expect(worldEditor.getByText("New Scene")).toBeVisible();
+  await expect(worldEditor.getByText("New Map")).toBeVisible();
+  await expect(worldEditor.getByText("New Level")).toBeVisible();
+  const graphDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Ekspor graph ZIP" }).click();
+  const graphDownload = await graphDownloadPromise;
+  expect(graphDownload.suggestedFilename()).toMatch(/^qengine-project-.*\.zip$/);
+  const graphPath = await graphDownload.path();
+  expect(graphPath).toBeTruthy();
+  const graphBytes = await readFile(graphPath);
+  downloadUrls = (await page.evaluate(() => window.__qengineAssetUrlAudit.created)).filter((url) => url !== previewUrl);
+
+  // Removing a binary also advances the graph revision and removes its manifest record.
   page.once("dialog", dialog => dialog.accept());
   await previewPanel.getByRole("button", { name: "Hapus" }).click();
   await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
+  await expect(page.getByText(/Graph proyek: tersimpan · revision 3/)).toBeVisible();
 
-  // Save a versioned graph snapshot, unmount the workspace, and verify the
-  // persisted revision is recovered when the same project is opened again.
+  // Restore the project graph archive; IDs, metadata, references and bytes must survive.
+  const graphInput = page.locator("label").filter({ hasText: "Impor graph ZIP" }).locator('input[type="file"]');
+  page.once("dialog", dialog => dialog.accept());
+  await graphInput.setInputFiles({
+    name: graphDownload.suggestedFilename(),
+    mimeType: "application/zip",
+    buffer: graphBytes
+  });
+  await expect(page.getByRole("button", { name: "quota-retry.png" })).toBeVisible();
+  await expect(page.getByText(/Impor graph selesai: 1 aset baru, 0 aset yang sudah ada digunakan. Graph tersimpan revision 4/)).toBeVisible();
+  await expect(page.locator('img[alt="quota-retry.png"]')).toBeVisible();
+  await expect(worldEditor.getByText("New Scene")).toBeVisible();
+  await expect(worldEditor.getByText("New Map")).toBeVisible();
+  await expect(worldEditor.getByText("New Level")).toBeVisible();
+
+  // Delete once more, save an empty graph, then verify revision recovery after remount.
+  page.once("dialog", dialog => dialog.accept());
+  await previewPanel.getByRole("button", { name: "Hapus" }).click();
+  await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
+  await expect(page.getByText(/Graph proyek: tersimpan · revision 5/)).toBeVisible();
   await page.getByRole("button", { name: "Simpan graph" }).click();
-  await expect(page.getByText(/Snapshot graph tersimpan · revision 1 · 0 aset/)).toBeVisible();
+  await expect(page.getByText(/Snapshot graph tersimpan · revision 6 · 0 aset/)).toBeVisible();
   await page.getByRole("button", { name: "Generator", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toHaveCount(0);
   await page.getByRole("button", { name: "Asset Studio" }).click();
   await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toBeVisible();
-  await expect(page.getByText(/Graph proyek: tersimpan · revision 1/)).toBeVisible();
+  await expect(page.getByText(/Graph proyek: tersimpan · revision 6/)).toBeVisible();
 
   // Switching tabs unmounts ProjectAssetLibrary and releases the pending download URL.
   await page.getByRole("button", { name: "Generator", exact: true }).click();

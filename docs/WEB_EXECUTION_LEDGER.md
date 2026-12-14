@@ -3,11 +3,11 @@
 **Authority:** This is the canonical live status register for web-project work. Historical logs remain append-only evidence; when a historical snapshot conflicts with this ledger, this ledger wins.
 
 **Last verified:** 2026-12-14  
-**Current main:** `d0b5e51cc6e361a1fad64da160b77ac109294887`  
+**Current main:** `d7b72292a59a346ecd6b4848841215bd1a9c78f8`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
-**Only active web integration PR:** #50, draft, on `integration/asset-workspace-mainline`; current code head before this documentation update `eaebfdfaacf97e98582421f1254e25d4dbe597a2`.  
-**Latest merged Web units:** PRs #46–#49. PR #49 merged as `d0b5e51cc6e361a1fad64da160b77ac109294887`; its PR head passed exact-head validation, and post-merge Validate QEngine Web, QEngine Web E2E, and Secret Scanning all passed on the merge commit.  
-**Issue #36:** OPEN. Asset-only ZIP is accepted. PR #50 adds versioned project graph validation, revision-safe IndexedDB metadata persistence, and Project Asset Library snapshot save/reload; this is not yet full scene/map/level editor persistence or graph-plus-binary archive round-trip.  
+**Only active web integration PR:** #51, draft; current code head `494a8d02fecee7ca2a38667b69de19a088cb46b2`. Schema-based Scene/Map/Level authoring UI has been added; final exact-head CI is pending.  
+**Latest merged Web units:** PRs #46–#50. PR #50 merged as `d7b72292a59a346ecd6b4848841215bd1a9c78f8`; integration branch continues from that baseline.  
+**Issue #36:** OPEN. PR #51 adds graph-plus-enabled-binary ZIP round-trip; the current incremental follow-up adds a JSON schema editor for scene/map/level documents. No claim of a full visual engine editor or production readiness.  
 **PR #37:** CLOSED without merge; historical branch retained for audit.  
 **Unrelated open Mungil PRs:** #29 and #38 remain outside the Web delivery path.
 
@@ -704,3 +704,88 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Latest fix preserves unresolved legacy entries in graph snapshots and maps graph persistence errors to actionable Indonesian UI messages.
 - This is exact-head CI acceptance for the graph snapshot foundation, not full Issue #36 completion. Editor/world document binding, graph-plus-binary ZIP round-trip, cross-database atomic rollback, legacy migration, expanded media and production operations remain open.
 - A docs-only synchronization follows this checkpoint; re-run applicable checks on its resulting PR head before merge.
+
+
+## 31. PR #50 merged — project graph snapshot foundation
+
+- PR #50 merged to `main` as `d7b72292a59a346ecd6b4848841215bd1a9c78f8` using squash merge.
+- The long-lived `integration/asset-workspace-mainline` branch was synchronized to the merge commit using an expected-head update; compare is identical to main (0 ahead / 0 behind).
+- Post-merge push workflows on the merge commit: Validate QEngine Web run `49233753308` PASS, QEngine Web E2E run `49233753246` PASS, Secret Scanning run `49233753243` PASS.
+- Issue #36 remains open; PR #50 is an accepted incremental foundation, not overall asset-pipeline completion.
+
+## 32. PR #51 — graph-plus-binary ZIP round-trip candidate
+
+- Added `src/lib/projectGraphBundle.ts` with graph+asset archive export/import while reusing the hardened ZIP preflight, bounded extraction, CRC32, SHA-256 and media-structure checks.
+- Hardened ZIP preflight now permits exactly one optional `qengine-project.json` graph envelope alongside the required `qengine-assets.json` and asset payloads. Asset-only ZIP remains backward compatible; the asset-only parser rejects graph archives rather than silently ignoring graph data.
+- Added graph bundle tests for graph documents/reference closure, stable asset metadata and exact bytes, missing/corrupt payloads, manifest tampering, asset-only ZIP rejection and cancellation.
+- Project Asset Library now exposes graph ZIP import/export. Import requires the same project ID, verifies the complete archive before storage, rejects asset-ID/content collisions, writes new binary assets as a batch, and commits graph metadata with revision compare-and-swap. If graph commit fails, newly added asset rows are compensated/removed.
+- Asset deletion now removes the asset from the graph manifest first and restores the prior graph snapshot if binary deletion fails. Cross-database operations are compensated, not falsely described as one atomic transaction.
+- Exact code SHA `6b62a7cf12378a83464680ba808bbb71e8427cc1`: Validate run `49234698600` PASS; Web E2E run `49234698828` PASS; Agent API Container run `49234698665` PASS; Secret Scanning run `49234698681` PASS.
+- E2E includes project graph ZIP export, asset removal, graph ZIP import, byte/preview recovery, revision increments and snapshot reload. All three Lighthouse audits passed: Performance/Accessibility/Best Practices/SEO 100; median LCP 1,675.08 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction). Artifact `qengine-lighthouse-report`, ID `16725264887`.
+- First build attempt found TS1160 in the new graph bundle fixture; corrected in `6b62a7cf12378a83464680ba808bbb71e8427cc1`. Failed earlier SHA is not accepted as evidence.
+- Remaining Issue #36 work: visual editor interactions/runtime binding, legacy project migration, broader media capability matrix, full mobile asset-workspace coverage, low-resource device tests and production operations.
+
+
+### PR #51 final documentation-synchronized exact-head CI — graph ZIP round-trip
+
+- Final tested PR code/documentation SHA: `c76d7611354a046fa90b622f3d47564b1876fe23`.
+- Validate QEngine Web — run `49235203833`: PASS (build/typecheck, lint, planning, world document contracts, asset manifest/project graph/graph bundle tests, PWA and production Docker smoke).
+- QEngine Web E2E — run `49235203905`: PASS (IndexedDB, legacy PWA, root app mobile/game/offline, graph ZIP export/delete/import/restore, Godot headless and three Lighthouse runs).
+- QEngine Agent API Container — run `49235203851`: PASS.
+- Secret Scanning — run `49235203906`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE: no Firestore config/rules/test path changed.
+- Lighthouse: Performance 100/100/100, Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100. Median LCP 1,525.02 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16726628977`.
+- The archive round-trip is accepted for the enabled PNG/WebP/WAV/MP3/OGG set. Cross-database operations remain compensating transactions rather than a single atomic IndexedDB transaction.
+- Issue #36 remains open for world-editor binding, complete migration, extended media, full mobile asset-workspace coverage, low-resource testing and production operations.
+
+
+### PR #51 scene/map/level graph round-trip expansion — exact-head acceptance
+
+- Exact tested code SHA: `1ba6c3f0d8882f0d27d301492cd2b690d665b829`.
+- Expanded project graph contract tests to round-trip scene, map and level documents together, with canonical reference equality and deterministic serialization.
+- Expanded graph archive round-trip fixture to include all three world-document types and their asset references.
+- Validate QEngine Web — run `49235739817`: PASS.
+- QEngine Web E2E — run `49235739748`: PASS (graph ZIP UI round-trip, asset restoration, revisions, PWA, mobile/game/offline, Godot headless, three-run Lighthouse).
+- QEngine Agent API Container — run `49235739765`: PASS.
+- Secret Scanning — run `49235739864`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE: no Firestore path changes.
+- Lighthouse: all three runs scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,680.10 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16727271810`.
+- The exact-head evidence now supports the Issue #36 scene/map/level deterministic graph round-trip and graph-plus-enabled-binary ZIP criteria. Complete legacy migration and authoring/editor integration remain separate acceptance items.
+
+
+## 33. Project world-document authoring UI — implementation checkpoint
+
+- Code SHA: `494a8d02fecee7ca2a38667b69de19a088cb46b2`.
+- Added `src/components/ProjectWorldDocumentsEditor.tsx`: create Scene/Map/Level starter documents, edit JSON, validate against canonical world-document schemas, save/delete with graph revision compare-and-swap, reload persisted documents, and surface validation/reference/conflict errors.
+- Integrated the editor into `src/components/ProjectAssetLibrary.tsx`; project identity and existing asset attachment flows remain unchanged.
+- Extended `tests/root-app.spec.js` to create all three document types, persist and reload them, then include them in the graph ZIP export/delete/import/recovery flow.
+- Root production build and TypeScript check completed successfully on this code SHA. Secret scanning passed. Validate QEngine Web and Agent API Container were still running at inspection; the E2E attempt was cancelled during commit churn and is not accepted evidence.
+- Required before acceptance: complete Validate, Agent API Container, Secret Scanning and full QEngine Web E2E/Lighthouse on the final documentation-synchronized PR head. Fix any failures and rerun all affected checks.
+- Scope boundary: this is a schema-driven JSON authoring editor, not a visual 3D scene editor, tile painter, runtime binding layer or live game simulation. Those remain open under Issue #36.
+
+
+### PR #51 editor refresh and scene/map/level authoring E2E — exact-head acceptance
+
+- Exact tested code SHA: `1ced668352f88ee0234a172d2ea1e6cd8b2c9b7e`.
+- Added `ProjectWorldDocumentsEditor` revision synchronization: when Project Asset Library saves, imports, deletes or restores a graph revision, the editor reloads the current document set. When the editor itself persists, it reports the new revision back to the parent workspace.
+- Browser E2E creates Scene, Map and Level documents, validates/saves them, reloads them, exports graph ZIP, deletes/restores asset data, imports the ZIP, and verifies all three editor documents are restored at the imported revision.
+- Validate QEngine Web — run `49236553081`: PASS.
+- QEngine Web E2E — run `49236553109`: PASS (IndexedDB, PWA, root app desktop/mobile/game/offline, graph ZIP + editor restore, Godot headless and three Lighthouse audits).
+- QEngine Agent API Container — run `49236553144`: PASS.
+- Secret Scanning — run `49236553091`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE; no Firestore path changes.
+- Lighthouse: all three runs scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,517.69 ms, CLS 0.004061, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16728081008`.
+- The tested editor is schema-based JSON authoring, not visual scene manipulation, tile painting or runtime binding. Those remain open.
+
+
+### PR #51 final docs-synchronized acceptance — exact-head evidence
+
+- Final PR head: `00f7b8933f3dddc55924bdd8cde0629cf1a23e7c`.
+- Validate QEngine Web — run `49237032781`: PASS.
+- QEngine Web E2E — run `49237032731`: PASS (project IndexedDB, legacy PWA, root app mobile/game/offline, Scene/Map/Level create-save-reload, graph ZIP export/delete/import/restore, editor refresh, Godot headless, three Lighthouse audits).
+- QEngine Agent API Container — run `49237032750`: PASS.
+- Secret Scanning — run `49237032809`: PASS.
+- Firebase Firestore Rules — NOT APPLICABLE; no Firestore config/rules/test path changed.
+- Lighthouse: three runs all scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,536.01 ms, CLS 0.004061, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16727173790`.
+- This verifies schema-based JSON authoring and graph archive restore for Scene/Map/Level. Visual scene manipulation, tile painting, level layout tools and game-runtime binding remain unimplemented.
+- Issue #36 remains OPEN for legacy migration, broader media/preview, full mobile asset-workspace and production operations.
