@@ -48,7 +48,7 @@
 - Consumes: `createQEngineMcpHandler(config, fetchImpl)`, current health/generate Agent API paths.
 - Produces: verified compatibility matrix for Node MCP and any Cloudflare Worker adapter; no new route is assumed.
 
-- [ ] Re-read the exact current PR head and compare MCP/API source against the canonical OpenAPI file.
+- [x] Re-read the exact current PR head and compare MCP/API source against the canonical OpenAPI file.
 - [ ] Add tests for any discovered contract mismatch before changing production code.
 - [ ] Verify Cloudflare Worker support for the installed MCP SDK and Node compatibility modules with a minimal isolated adapter test.
 - [ ] Record unsupported runtime modules and required bindings; do not deploy if the adapter requires unsupported Node server APIs.
@@ -65,12 +65,12 @@
 - Consumes: existing `createQEngineMcpHandler` and security/config helpers.
 - Produces: Worker `fetch(request, env, ctx)` entrypoint using the same MCP handler and the existing `/mcp` protocol path.
 
-- [ ] Write a failing test proving Worker requests reject invalid bearer tokens, wrong hosts/origins, and unsupported methods.
-- [ ] Run the focused test and confirm the expected failure.
-- [ ] Implement the smallest Worker adapter; do not duplicate tool schemas, upstream retry policy, or generation logic.
-- [ ] Add a streaming response test and verify cancellation propagates to the upstream request.
-- [ ] Run `cd services/qengine-mcp && npm test` in CI.
-- [ ] Keep the Node `server.mjs` entrypoint and local run instructions working.
+- [x] Write a failing contract test for the missing Worker entrypoint, then add regression coverage for invalid bearer tokens, wrong hosts/origins, unsupported methods, body limits, and protocol discovery.
+- [x] Run the focused test and confirm the expected failure before implementation (the missing Worker export assertion failed as expected).
+- [x] Implement the smallest Worker adapter; it delegates to the existing MCP handler and does not duplicate tool schemas, upstream retry policy, or generation logic.
+- [x] Add streaming-response lifecycle tests and verify handler cleanup on completion and client cancellation. Live upstream cancellation remains a deployed-runtime acceptance check.
+- [x] Run `cd services/qengine-mcp && npm test` in CI (21 passed, 0 failed on checkpoint `c66894a2ba3fbff70b445793691b09a2c83a6e7e`).
+- [x] Keep the Node `server.mjs` entrypoint and local run instructions intact.
 
 ### Task 3: Provision remote MCP hosting and deployment controls
 
@@ -161,3 +161,14 @@
 - Use test-first development for each behavior change.
 - If Cloudflare Worker runtime compatibility fails, stop that hosting task and document the concrete blocker; do not rewrite the backend or silently switch hosting.
 - If ChatGPT plan eligibility blocks private custom MCP use, do not represent a private endpoint as usable from the user's Free account. Evaluate public app review as a separate release path.
+
+
+## Progress checkpoint — 2026-12-15
+
+- **Task 1:** Source and contract audit completed. Actual Cloudflare runtime/deployed smoke verification remains pending.
+- **Task 2:** Worker fetch adapter, auth/host/origin/body-limit checks, streaming lifecycle cleanup, pinned bundling, and CI artifact generation implemented. MCP CI passed 21/21 tests and generated a 960,055-byte Worker bundle with only `node:crypto` external. This is not a deployed Worker acceptance.
+- **Task 3:** BLOCKED pending a verified public Agent API HTTPS origin and production secrets. Cloudflare account has no deployed QEngine Worker yet.
+- **Task 4:** NOT STARTED. Firebase client Auth and Firestore exist, but server Firebase Admin verification, encrypted per-user Gemini BYOK vault, and per-request Gemini injection are not implemented. Existing global Gemini key must not be used for multi-user requests.
+- **Task 5:** NOT STARTED. Existing canonical game persistence is `games/{gameId}`; the Agent API has no project lifecycle/revision routes. Do not create a parallel project store or expose the browser-only refine route through MCP.
+- **Task 6:** BLOCKED by the prior tasks and ChatGPT plan eligibility. Free users need an approved public plugin route; private custom MCP connection creation is not available on the current Free plan.
+- Exact source checkpoint: `c66894a2ba3fbff70b445793691b09a2c83a6e7e`; MCP workflow run: `49416591498`; artifact ID: `16820900971`.
