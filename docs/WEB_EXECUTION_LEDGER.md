@@ -5,9 +5,9 @@
 **Last verified:** 2026-12-14  
 **Current main:** `d7b72292a59a346ecd6b4848841215bd1a9c78f8`  
 **Only active web integration branch:** `integration/asset-workspace-mainline`  
-**Only active web integration PR:** #51, draft; exact-head CI passed on code SHA `1ba6c3f0d8882f0d27d301492cd2b690d665b829` (Validate 49235739817, Web E2E 49235739748, Agent API Container 49235739765, Secret Scanning 49235739864); this includes scene/map/level round-trip tests.  
-**Latest merged Web units:** PRs #46–#50. PR #50 merged as `d7b72292a59a346ecd6b4848841215bd1a9c78f8`; post-merge Validate QEngine Web, QEngine Web E2E and Secret Scanning passed. Integration branch is synchronized exactly to main before PR #51.  
-**Issue #36:** OPEN. PR #50 added the versioned project graph envelope, revision-safe IndexedDB metadata and Project Asset Library snapshot save/reload. PR #51 adds full graph-plus-enabled-binary ZIP round-trip; final exact-head CI is green and its evidence is recorded below.  
+**Only active web integration PR:** #51, draft; current code head `494a8d02fecee7ca2a38667b69de19a088cb46b2`. Schema-based Scene/Map/Level authoring UI has been added; final exact-head CI is pending.  
+**Latest merged Web units:** PRs #46–#50. PR #50 merged as `d7b72292a59a346ecd6b4848841215bd1a9c78f8`; integration branch continues from that baseline.  
+**Issue #36:** OPEN. PR #51 adds graph-plus-enabled-binary ZIP round-trip; the current incremental follow-up adds a JSON schema editor for scene/map/level documents. No claim of a full visual engine editor or production readiness.  
 **PR #37:** CLOSED without merge; historical branch retained for audit.  
 **Unrelated open Mungil PRs:** #29 and #38 remain outside the Web delivery path.
 
@@ -751,3 +751,14 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Firebase Firestore Rules — NOT APPLICABLE: no Firestore path changes.
 - Lighthouse: all three runs scored 100 in Performance, Accessibility, Best Practices and SEO; median LCP 1,680.10 ms, CLS 0.00406, TBT 0 ms; unused JS 30,779 bytes (78.54% reduction from 143,445-byte baseline). Artifact `qengine-lighthouse-report`, ID `16727271810`.
 - The exact-head evidence now supports the Issue #36 scene/map/level deterministic graph round-trip and graph-plus-enabled-binary ZIP criteria. Complete legacy migration and authoring/editor integration remain separate acceptance items.
+
+
+## 33. Project world-document authoring UI — implementation checkpoint
+
+- Code SHA: `494a8d02fecee7ca2a38667b69de19a088cb46b2`.
+- Added `src/components/ProjectWorldDocumentsEditor.tsx`: create Scene/Map/Level starter documents, edit JSON, validate against canonical world-document schemas, save/delete with graph revision compare-and-swap, reload persisted documents, and surface validation/reference/conflict errors.
+- Integrated the editor into `src/components/ProjectAssetLibrary.tsx`; project identity and existing asset attachment flows remain unchanged.
+- Extended `tests/root-app.spec.js` to create all three document types, persist and reload them, then include them in the graph ZIP export/delete/import/recovery flow.
+- Root production build and TypeScript check completed successfully on this code SHA. Secret scanning passed. Validate QEngine Web and Agent API Container were still running at inspection; the E2E attempt was cancelled during commit churn and is not accepted evidence.
+- Required before acceptance: complete Validate, Agent API Container, Secret Scanning and full QEngine Web E2E/Lighthouse on the final documentation-synchronized PR head. Fix any failures and rerun all affected checks.
+- Scope boundary: this is a schema-driven JSON authoring editor, not a visual 3D scene editor, tile painter, runtime binding layer or live game simulation. Those remain open under Issue #36.
