@@ -693,11 +693,11 @@ test("Project Asset Library lets users repair an unresolved legacy game asset re
   await mockExternalServices(page);
   await page.route("**/api/games/generate-stream", route => {
     const body = [
-      'event: progress\\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
-      'event: complete\\ndata: ' + JSON.stringify({
+      'event: progress\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\ndata: ' + JSON.stringify({
         game: { ...fixture, id: "legacy_repair_fixture", assetManifest: ["missing-old-name.png"] }
       })
-    ].join("\\n\\n") + "\\n\\n";
+    ].join("\n\n") + "\n\n";
     return route.fulfill({
       status: 200,
       contentType: "text/event-stream",
