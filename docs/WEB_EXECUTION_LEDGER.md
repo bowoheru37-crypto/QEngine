@@ -1,3 +1,17 @@
+## Documentation consolidation checkpoint — 2026-12-15
+
+This is a documentation-only maintenance batch on `integration/asset-workspace-mainline`, governed by PR #74. It does not change runtime behavior, application schemas, dependencies, deployment configuration or production state.
+
+- Added `docs/INDEX.md` as the canonical documentation ownership/navigation map and linked it from the root README.
+- Consolidated the prior white-screen recovery (PR #66) and mobile runtime fallback follow-up into `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`, preserving their separate evidence, branch provenance, validation limits and outstanding physical-device checks.
+- Verified the consolidated file contains the recovery details before deleting `docs/MOBILE_WHITE_SCREEN_RECOVERY.md` and `docs/MOBILE_RUNTIME_RECOVERY_2026-12-15.md`.
+- Scanned all current documentation files and README for references to both retired paths; no stale references remain.
+- The documentation set now has 26 files including the new index. Keep the live execution ledger as the only current status register; the checklist owns acceptance criteria, roadmap owns work sequencing, development log owns chronology, and dated repository audit owns point-in-time evidence.
+- Exact-blob duplicate inspection outside vendored `engine/godot/` found only the root-app and legacy-app icon PNGs shared by byte identity. These remain separate because the two app surfaces have separate static asset paths. Same-basename `index.html`, `package.json` and `README.md` files also have distinct app/service/test ownership.
+- Many identical blobs exist inside vendored Godot source; these are upstream/platform/build/test resources and are not candidates for cleanup by hash alone. QDAS-001, archives, license notices and historical Git evidence remain protected.
+- The existing Universal Game DNA consolidation is already isolated in PR #75: `server/universalGameDNA.ts` remains canonical and workspace interfaces become compatibility aliases. Do not create a parallel DNA schema or duplicate factory/validator/serializer.
+- PR #74 remains Draft and unmerged. All required workflows must be green on the final documentation-synchronized PR head; prior code-head checks do not validate later documentation commits. No merge, deployment, physical-device acceptance or production-readiness claim is made.
+
 ## LATEST REPOSITORY AUDIT AUTHORITY — 2026-12-15 10:53 WIB
 
 - This section supersedes earlier live-status snapshots in this ledger. Earlier entries remain chronological evidence and must not be interpreted as the current GitHub state.
