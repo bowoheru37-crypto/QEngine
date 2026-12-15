@@ -558,8 +558,9 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1.5">Arah Visual & Kontrol</label>
+            <label htmlFor="qengine-design-controls" className="block text-xs font-semibold mb-1.5">Arah Visual & Kontrol</label>
             <input
+              id="qengine-design-controls"
               value={form.design}
               onChange={(e) => setForm({ ...form, design: e.target.value })}
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
