@@ -229,22 +229,33 @@ const uniqueIds = (items: unknown[]): boolean => {
   return ids.every(isNonEmptyString) && new Set(ids).size === ids.length;
 };
 
-/** Detect dependency cycles; unlike gameplay event graphs, execution dependencies must be acyclic. */
+/** Detect dependency cycles without recursion so imported graphs cannot exhaust the JS call stack. */
 function hasDirectedCycle(nodes: string[], dependencies: Map<string, string[]>): boolean {
-  const visiting = new Set<string>();
-  const visited = new Set<string>();
-  const visit = (node: string): boolean => {
-    if (visiting.has(node)) return true;
-    if (visited.has(node)) return false;
-    visiting.add(node);
+  // Kahn's algorithm: process nodes with no incoming dependency edges.
+  // The queue uses a cursor rather than Array.shift() to keep this O(V + E).
+  const indegree = new Map(nodes.map((node) => [node, 0]));
+  for (const node of nodes) {
     for (const dependency of dependencies.get(node) ?? []) {
-      if (visit(dependency)) return true;
+      if (indegree.has(dependency)) indegree.set(dependency, (indegree.get(dependency) ?? 0) + 1);
     }
-    visiting.delete(node);
-    visited.add(node);
-    return false;
-  };
-  return nodes.some(visit);
+  }
+
+  const queue: string[] = [];
+  for (const [node, degree] of indegree) if (degree === 0) queue.push(node);
+
+  let processed = 0;
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const node = queue[cursor]!;
+    processed += 1;
+    for (const dependency of dependencies.get(node) ?? []) {
+      const degree = indegree.get(dependency);
+      if (degree === undefined) continue;
+      const nextDegree = degree - 1;
+      indegree.set(dependency, nextDegree);
+      if (nextDegree === 0) queue.push(dependency);
+    }
+  }
+  return processed !== nodes.length;
 }
 
 /** Validate canonical structure, numeric bounds, identity, references and graph integrity. */
