@@ -548,7 +548,20 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   return { valid: issues.length === 0, issues };
 }
 
-function canonicalizeJson(value: unknown, ancestors = new Set<object>()): JsonValue {
+const MAX_DNA_JSON_DEPTH = 64;
+const MAX_DNA_JSON_NODES = 50_000;
+
+/** Canonicalize untrusted JSON with explicit depth/node budgets and cycle detection. */
+function canonicalizeJson(
+  value: unknown,
+  ancestors = new Set<object>(),
+  depth = 0,
+  budget = { nodes: 0 },
+): JsonValue {
+  if (depth > MAX_DNA_JSON_DEPTH) throw new TypeError('DNA_SERIALIZATION_DEPTH_LIMIT');
+  budget.nodes += 1;
+  if (budget.nodes > MAX_DNA_JSON_NODES) throw new TypeError('DNA_SERIALIZATION_NODE_LIMIT');
+
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) throw new TypeError('DNA_SERIALIZATION_NON_FINITE_NUMBER');
@@ -558,7 +571,14 @@ function canonicalizeJson(value: unknown, ancestors = new Set<object>()): JsonVa
     if (ancestors.has(value)) throw new TypeError('DNA_SERIALIZATION_CIRCULAR_REFERENCE');
     ancestors.add(value);
     try {
-      return value.map((entry) => canonicalizeJson(entry, ancestors));
+      const canonical: JsonValue[] = [];
+      for (let index = 0; index < value.length; index += 1) {
+        if (!Object.prototype.hasOwnProperty.call(value, index)) {
+          throw new TypeError('DNA_SERIALIZATION_SPARSE_ARRAY');
+        }
+        canonical.push(canonicalizeJson(value[index], ancestors, depth + 1, budget));
+      }
+      return canonical;
     } finally {
       ancestors.delete(value);
     }
@@ -573,7 +593,7 @@ function canonicalizeJson(value: unknown, ancestors = new Set<object>()): JsonVa
       for (const key of Object.keys(value).sort()) {
         const entry = value[key];
         if (entry === undefined) continue;
-        canonical[key] = canonicalizeJson(entry, ancestors);
+        canonical[key] = canonicalizeJson(entry, ancestors, depth + 1, budget);
       }
       return canonical;
     } finally {
