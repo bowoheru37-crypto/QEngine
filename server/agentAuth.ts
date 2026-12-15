@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 
 /** Extract a standard HTTP Bearer credential without accepting other schemes. */
 export function extractAgentBearerToken(headerValue: string | undefined): string {
-  const match = headerValue?.match(/^Bearer\\s+(.+)$/i);
+  const match = headerValue?.match(/^Bearer\s+(.+)$/i);
   return match?.[1] ?? '';
 }
 
