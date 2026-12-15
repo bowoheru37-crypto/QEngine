@@ -193,6 +193,23 @@ test('canonical serializer rejects non-finite values and circular unknown metada
   assert.throws(() => serializeUniversalGameDNA(circular), /DNA_SERIALIZATION_CIRCULAR_REFERENCE/);
 });
 
+test('canonical serializer rejects excessive depth and sparse arrays with bounded errors', () => {
+  const deep = createEmptyUniversalGameDNA('canonical-depth', 'Deep metadata', 'checksum');
+  const root: Record<string, unknown> = {};
+  let cursor = root;
+  for (let index = 0; index < 70; index += 1) {
+    const next: Record<string, unknown> = {};
+    cursor.next = next;
+    cursor = next;
+  }
+  (deep as unknown as Record<string, unknown>).extension = root;
+  assert.throws(() => serializeUniversalGameDNA(deep), /DNA_SERIALIZATION_DEPTH_LIMIT/);
+
+  const sparse = createEmptyUniversalGameDNA('canonical-sparse', 'Sparse metadata', 'checksum');
+  (sparse as unknown as Record<string, unknown>).extension = new Array(2);
+  assert.throws(() => serializeUniversalGameDNA(sparse), /DNA_SERIALIZATION_SPARSE_ARRAY/);
+});
+
 test('reports the camera projection error at the precise property path', () => {
   const dna = createEmptyUniversalGameDNA('camera-path', 'Camera path', 'checksum');
   (dna.camera as unknown as Record<string, unknown>).projection = 'invalid';
