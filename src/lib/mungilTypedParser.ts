@@ -261,11 +261,11 @@ export function parseMungilTypedSource(source: string, overrides: MungilParserLi
 export function parseMungilTypedProgramSource(source: string, overrides: MungilParserLimits = {}): MungilTypedProgramParseResult {
   const positive = (value: number | undefined, fallback: number) => Number.isSafeInteger(value) && value! > 0 ? value! : fallback;
   const limits = {
-    maxSourceBytes: positive(overrides.maxSourceBytes, DEFAULTS.maxSourceBytes),
-    maxTokens: positive(overrides.maxTokens, DEFAULTS.maxTokens),
-    maxNodes: positive(overrides.maxNodes, DEFAULTS.maxNodes),
-    maxDepth: positive(overrides.maxDepth, DEFAULTS.maxDepth),
-    maxBindings: positive(overrides.maxBindings, DEFAULTS.maxBindings),
+    maxSourceBytes: Math.min(positive(overrides.maxSourceBytes, DEFAULTS.maxSourceBytes), DEFAULTS.maxSourceBytes),
+    maxTokens: Math.min(positive(overrides.maxTokens, DEFAULTS.maxTokens), DEFAULTS.maxTokens),
+    maxNodes: Math.min(positive(overrides.maxNodes, DEFAULTS.maxNodes), DEFAULTS.maxNodes),
+    maxDepth: Math.min(positive(overrides.maxDepth, DEFAULTS.maxDepth), DEFAULTS.maxDepth),
+    maxBindings: Math.min(positive(overrides.maxBindings, DEFAULTS.maxBindings), DEFAULTS.maxBindings),
     maxFunctions: Math.min(positive(overrides.maxFunctions, DEFAULTS.maxFunctions), DEFAULTS.maxFunctions),
     maxParametersPerFunction: Math.min(positive(overrides.maxParametersPerFunction, DEFAULTS.maxParametersPerFunction), DEFAULTS.maxParametersPerFunction),
     maxTotalParameters: Math.min(positive(overrides.maxTotalParameters, DEFAULTS.maxTotalParameters), DEFAULTS.maxTotalParameters),
