@@ -37,7 +37,7 @@ export type TypedProgramNormalization =
   | { ok: false; diagnostic: TypedDiagnostic };
 
 const HARD_LIMITS = { maxFunctions: 64, maxParametersPerFunction: 16, maxTotalParameters: 256 } as const;
-const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+const IDENTIFIER = /^(?!(?:true|false|let|fn|f64|bool)$)[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 const diagnostic = (code: string, message: string, path: string): TypedDiagnostic => ({ code, message, path });
 
 function plainRecord(value: unknown, keys: readonly string[]): Record<string, unknown> | null {
