@@ -1327,3 +1327,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - PR #89 merged `e58b64783e06b18ad5d82dc76ee6292eb0889445`; indexed resource-abuse static audit. Its first Lighthouse rerun had one TBT outlier (313 ms); exact same-head retry passed all E2E and thresholds. No source behavior changed in this documentation PR.
 - PR #91 merged `01bfb76f3575dd0766d72d4a12234bdae8930c44`; security header baseline, best-effort temporary token Buffer wiping, corresponding tests, and runtime security baseline documentation. Exact PR-head Validate, MCP Bridge, Agent API Container, Secret Scanning and E2E passed. Post-merge Validate, E2E and Secret Scanning were triggered and must be checked against this merge SHA.
 - Runtime security baseline is now linked from `docs/INDEX.md`. Operator-side KMS, TLS ingress, signing/provenance, egress policy and live process/network/GPU telemetry remain unverified; repository inspection is not a clean-host attestation.
+
+
+### PR #91 post-merge main verification — COMPLETE
+
+- Merge commit: `01bfb76f3575dd0766d72d4a12234bdae8930c44`.
+- Post-merge Validate QEngine Web: run `49594548161` — success.
+- Post-merge Secret Scanning: run `49594548258` — success.
+- Post-merge QEngine Web E2E: run `49594548327` — success; IndexedDB, legacy PWA, root desktop/mobile/game/offline, Godot 4 headless and three Lighthouse/Web Vitals audits passed.
+- Repository CI validates implementation; it does not attest production KMS/secret store, TLS ingress, artifact signing/provenance, egress policy or live process/network/GPU telemetry.
