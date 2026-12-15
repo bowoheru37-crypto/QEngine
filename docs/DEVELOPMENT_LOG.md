@@ -1304,3 +1304,14 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - PR #38 branch `dev/mungil-language`: 159 commits ahead / 187 behind; keep Draft and historical. The typed frontend and browser workbench slices have already been integrated through PR #77 and #79. Preserve Mungil language compatibility and do not wholesale merge.
 - PR #29 branch `feat/mungil-engine-2-universal-game-intelligence`: 196 commits ahead / 190 behind; keep Draft. It remains a large divergent program branch with outstanding runtime/provider/device acceptance; reconcile only unique approved work onto current main.
 - Updated issue #30/#28 and PR #38/#29 comments with these current topology figures. No source-code or language changes were made in this refresh.
+
+
+## 2026-12-15 — Atomic project-asset content deduplication
+
+- Reconciled the governed `integration/asset-workspace-mainline` branch with current `main` using merge commit `c11d6f61a7b0e0f1a14d791c8400986aa85c8c8f`. The merge tree is the exact current-main tree; stale E2E and documentation-only deltas were superseded while both histories were retained as parents.
+- Audited PR #38 against current main. Its old `AssetWorkspace`, `assetPipeline` and workbench implementations overlap canonical mainline project asset, world-document and Mungil toolchain owners; no parallel subsystem was copied.
+- Identified a concurrent-import race: ProjectAssetLibrary performs a client-side SHA-256 duplicate check against its previously loaded asset list, while `saveStoredAsset` atomically enforces ID/count/byte constraints but did not enforce content uniqueness inside the IndexedDB transaction.
+- Added a transaction-local SHA-256 duplicate check to `saveStoredAsset`, returning `ASSET_DUPLICATE_CHECKSUM`; concurrent tabs now serialize through the existing readwrite transaction and cannot persist identical content under different IDs.
+- ProjectAssetLibrary now treats this specific race outcome as a skipped duplicate and continues the remaining batch, preserving the existing user-facing duplicate summary.
+- Updated the cross-tab count-limit E2E fixture to use distinct byte content per asset so it continues to test count capacity rather than colliding with the new duplicate policy. Added a two-tab same-content race regression.
+- Validation is pending on the exact integration branch head. No CI or browser test success is claimed yet; issue #36 remains open for media decoders, 3D preview, device/assistive-tech and operational acceptance.
