@@ -41,3 +41,21 @@ test("parses unary minus and folds negative numeric literals", () => {
   const invalid=parseMungilTypedSource("-true");
   assert.equal(invalid.ok,false);
 });
+
+
+test("rejects reserved and overlong binding identifiers at their source spans", () => {
+  const reserved = "{ let let: f64 = 1; let }";
+  const reservedResult = parseMungilTypedSource(reserved);
+  assert.equal(reservedResult.ok, false);
+  assert.equal(reservedResult.diagnostics[0]?.code, "SOURCE_BINDING_NAME");
+  assert.equal(reservedResult.diagnostics[0]?.offset, reserved.indexOf("let", 4));
+  assert.equal(reservedResult.diagnostics[0]?.endOffset, reserved.indexOf("let", 4) + 3);
+
+  const overlongName = "v".repeat(65);
+  const overlong = "{ let " + overlongName + ": f64 = 1; 1 }";
+  const overlongResult = parseMungilTypedSource(overlong);
+  assert.equal(overlongResult.ok, false);
+  assert.equal(overlongResult.diagnostics[0]?.code, "SOURCE_BINDING_NAME");
+  assert.equal(overlongResult.diagnostics[0]?.offset, overlong.indexOf(overlongName));
+  assert.equal(overlongResult.diagnostics[0]?.endOffset, overlong.indexOf(overlongName) + overlongName.length);
+});
