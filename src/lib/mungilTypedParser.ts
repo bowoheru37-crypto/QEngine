@@ -1,12 +1,14 @@
-import { checkTypedIR, type MungilType, type TypedExpr, type TypedIRLimits, type TypedDiagnostic } from "./mungilTypedIR";
+import { checkTypedIR, type MungilType, type TypedExpr, type TypedIRLimits, type TypedDiagnostic, type TypedFunctionSignature } from "./mungilTypedIR";
+import { checkTypedProgram, type TypedProgram } from "./mungilTypedFunctions";
 
 export interface MungilSourceSpan { start: number; end: number; }
 export interface MungilSourceDiagnostic { code: string; message: string; offset: number; endOffset: number; }
 export interface MungilTypedParseResult { ok: boolean; ir?: TypedExpr; diagnostics: MungilSourceDiagnostic[]; }
-export interface MungilParserLimits extends TypedIRLimits { maxSourceBytes?: number; maxTokens?: number; }
+export interface MungilTypedProgramParseResult { ok: boolean; program?: TypedProgram; diagnostics: MungilSourceDiagnostic[]; }
+export interface MungilParserLimits extends TypedIRLimits { maxSourceBytes?: number; maxTokens?: number; maxFunctions?: number; maxParametersPerFunction?: number; maxTotalParameters?: number; }
 type TokenKind = "number" | "identifier" | "operator" | "eof";
 interface Token { kind: TokenKind; value: string; start: number; end: number; }
-const DEFAULTS = { maxSourceBytes: 16_384, maxTokens: 4_096, maxNodes: 512, maxDepth: 64, maxBindings: 128 } as const;
+const DEFAULTS = { maxSourceBytes: 16_384, maxTokens: 4_096, maxNodes: 512, maxDepth: 64, maxBindings: 128, maxFunctions: 64, maxParametersPerFunction: 16, maxTotalParameters: 256 } as const;
 class ParseFailure extends Error {
   constructor(readonly code: string, message: string, readonly token: Token) { super(message); }
 }
@@ -37,8 +39,8 @@ function lex(source: string, maxTokens: number): Token[] {
       push({ kind: "identifier", value: source.slice(start, i), start, end: i }); continue;
     }
     const pair = source.slice(i, i + 2);
-    if (["==", "&&", "||"].includes(pair)) { push({kind:"operator",value:pair,start:i,end:i+2}); i+=2; continue; }
-    if ("+-*/<(){};:= ".includes(ch) && ch !== " ") { push({kind:"operator",value:ch,start:i,end:i+1}); i++; continue; }
+    if (["==", "&&", "||", "->"].includes(pair)) { push({kind:"operator",value:pair,start:i,end:i+2}); i+=2; continue; }
+    if ("+-*/<(){};:=, ".includes(ch) && ch !== " ") { push({kind:"operator",value:ch,start:i,end:i+1}); i++; continue; }
     throw new ParseFailure("SOURCE_CHARACTER", `Karakter tidak didukung '${ch}'.`, {kind:"operator",value:ch,start:i,end:i+1});
   }
   out.push({kind:"eof",value:"",start:source.length,end:source.length});
@@ -50,6 +52,7 @@ class TypedParser {
   private nodes = 0;
   private depth = 0;
   private readonly scopes: Map<string, MungilType>[] = [new Map()];
+  private readonly signatures = new Map<string, TypedFunctionSignature>();
   constructor(private readonly tokens: Token[], private readonly limits: Required<MungilParserLimits>) {}
   private peek() { return this.tokens[this.index]; }
   private take(value?: string): Token {
@@ -75,6 +78,69 @@ class TypedParser {
     if (this.peek().kind !== "eof") throw new ParseFailure("SOURCE_TRAILING", "Token tidak terduga setelah ekspresi.", this.peek());
     return result;
   }
+
+  parseProgram(): TypedProgram {
+    this.take("{");
+    const functions: TypedProgram["functions"] = [];
+    let totalParams = 0;
+    const functionNames = new Set<string>();
+    while (this.peek().value === "fn") {
+      const start = this.take("fn");
+      const name = this.take();
+      if (name.kind !== "identifier") throw new ParseFailure("SOURCE_FUNCTION_NAME", "Nama fungsi tidak valid.", name);
+      if (functionNames.has(name.value)) throw new ParseFailure("SOURCE_DUPLICATE_FUNCTION", "Nama fungsi sudah digunakan.", name);
+      if (functions.length >= this.limits.maxFunctions) throw new ParseFailure("SOURCE_FUNCTION_LIMIT", "Batas jumlah fungsi terlampaui.", name);
+      this.take("(");
+      const params: Array<{ name: string; type: MungilType }> = [];
+      const paramNames = new Set<string>();
+      if (this.peek().value !== ")") {
+        do {
+          const paramName = this.take();
+          if (paramName.kind !== "identifier") throw new ParseFailure("SOURCE_PARAMETER_NAME", "Nama parameter tidak valid.", paramName);
+          if (paramNames.has(paramName.value)) throw new ParseFailure("SOURCE_DUPLICATE_PARAMETER", "Nama parameter duplikat.", paramName);
+          this.take(":");
+          const paramType = this.take();
+          if (paramType.value !== "f64" && paramType.value !== "bool") throw new ParseFailure("SOURCE_TYPE", "Tipe parameter harus f64 atau bool.", paramType);
+          params.push({ name: paramName.value, type: paramType.value });
+          paramNames.add(paramName.value);
+          totalParams++;
+          if (params.length > this.limits.maxParametersPerFunction || totalParams > this.limits.maxTotalParameters) throw new ParseFailure("SOURCE_PARAMETER_LIMIT", "Batas parameter fungsi terlampaui.", paramName);
+          if (this.peek().value !== ",") break;
+          this.take(",");
+        } while (true);
+      }
+      this.take(")");
+      this.take("->");
+      const returnToken = this.take();
+      if (returnToken.value !== "f64" && returnToken.value !== "bool") throw new ParseFailure("SOURCE_TYPE", "Return type harus f64 atau bool.", returnToken);
+      this.signatures.set(name.value, { params: params.map(param => param.type), returnType: returnToken.value });
+      const savedScopes = this.scopes.splice(0);
+      this.scopes.push(new Map(params.map(param => [param.name, param.type])));
+      let body: TypedExpr;
+      try {
+        if (this.peek().value !== "{") throw new ParseFailure("SOURCE_FUNCTION_BODY", "Body fungsi harus berupa blok.", this.peek());
+        body = this.block();
+      } finally {
+        this.scopes.splice(0, this.scopes.length, ...savedScopes);
+      }
+      if (body.type !== returnToken.value) throw new ParseFailure("SOURCE_FUNCTION_RETURN_TYPE", "Tipe body tidak cocok dengan return type fungsi.", start);
+      functions.push({ name: name.value, params, returnType: returnToken.value, body });
+      functionNames.add(name.value);
+      if (this.peek().value === ";") this.take(";");
+    }
+    const body = this.expression();
+    if (this.peek().value === ";") this.take(";");
+    this.take("}");
+    if (this.peek().kind !== "eof") throw new ParseFailure("SOURCE_TRAILING", "Token tidak terduga setelah program.", this.peek());
+    const program: TypedProgram = { kind: "program", functions, body, type: body.type };
+    const checked = checkTypedProgram(program, this.limits);
+    if (!checked.ok) {
+      const first = checked.diagnostics[0];
+      throw new ParseFailure(first.code, first.message, { kind: "eof", value: "", start: 0, end: 0 });
+    }
+    return program;
+  }
+
   private expression(): TypedExpr { return this.logicalOr(); }
   private binary(next: () => TypedExpr, operators: string[]): TypedExpr {
     let left = next();
@@ -108,8 +174,28 @@ class TypedParser {
       if(token.kind === "number") { this.take(); return this.node({kind:"number",value:Number(token.value),type:"f64"}); }
       if(token.value === "true" || token.value === "false") { this.take(); return this.node({kind:"boolean",value:token.value==="true",type:"bool"}); }
       if(token.kind === "identifier") {
-        this.take(); const type=this.lookup(token.value);
-        if(!type) throw new ParseFailure("SOURCE_UNBOUND", `Variabel '${token.value}' belum dideklarasikan.`, token);
+        this.take();
+        if (this.peek().value === "(") {
+          const signature = this.signatures.get(token.value);
+          if (!signature) throw new ParseFailure("SOURCE_UNKNOWN_FUNCTION", "Fungsi '" + token.value + "' belum dideklarasikan.", token);
+          this.take("(");
+          const args: TypedExpr[] = [];
+          if (this.peek().value !== ")") {
+            do {
+              args.push(this.expression());
+              if (this.peek().value !== ",") break;
+              this.take(",");
+            } while (true);
+          }
+          this.take(")");
+          if (args.length !== signature.params.length) throw new ParseFailure("SOURCE_CALL_ARITY", "Jumlah argumen fungsi '" + token.value + "' tidak sesuai.", token);
+          for (let index = 0; index < args.length; index++) {
+            if (args[index].type !== signature.params[index]) throw new ParseFailure("SOURCE_CALL_ARGUMENT_TYPE", "Tipe argumen " + (index + 1) + " fungsi '" + token.value + "' tidak sesuai.", token);
+          }
+          return this.node({kind:"call",name:token.value,args,type:signature.returnType});
+        }
+        const type=this.lookup(token.value);
+        if(!type) throw new ParseFailure("SOURCE_UNBOUND", "Variabel '" + token.value + "' belum dideklarasikan.", token);
         return this.node({kind:"variable",name:token.value,type});
       }
       throw new ParseFailure("SOURCE_EXPRESSION", "Ekspresi tidak valid.", token);
@@ -165,5 +251,29 @@ export function parseMungilTypedSource(source: string, overrides: MungilParserLi
   } catch(error) {
     if(error instanceof ParseFailure) return {ok:false,diagnostics:[{code:error.code,message:error.message,offset:error.token.start,endOffset:error.token.end}]};
     return {ok:false,diagnostics:[{code:"SOURCE_INTERNAL",message:"Parser gagal memproses sumber.",offset:0,endOffset:0}]};
+  }
+}
+
+
+export function parseMungilTypedProgramSource(source: string, overrides: MungilParserLimits = {}): MungilTypedProgramParseResult {
+  const positive = (value: number | undefined, fallback: number) => Number.isSafeInteger(value) && value! > 0 ? value! : fallback;
+  const limits = {
+    maxSourceBytes: positive(overrides.maxSourceBytes, DEFAULTS.maxSourceBytes),
+    maxTokens: positive(overrides.maxTokens, DEFAULTS.maxTokens),
+    maxNodes: positive(overrides.maxNodes, DEFAULTS.maxNodes),
+    maxDepth: positive(overrides.maxDepth, DEFAULTS.maxDepth),
+    maxBindings: positive(overrides.maxBindings, DEFAULTS.maxBindings),
+    maxFunctions: Math.min(positive(overrides.maxFunctions, DEFAULTS.maxFunctions), DEFAULTS.maxFunctions),
+    maxParametersPerFunction: Math.min(positive(overrides.maxParametersPerFunction, DEFAULTS.maxParametersPerFunction), DEFAULTS.maxParametersPerFunction),
+    maxTotalParameters: Math.min(positive(overrides.maxTotalParameters, DEFAULTS.maxTotalParameters), DEFAULTS.maxTotalParameters),
+  };
+  if (typeof source !== "string") return { ok: false, diagnostics: [{ code: "SOURCE_INPUT", message: "Sumber harus berupa teks.", offset: 0, endOffset: 0 }] };
+  if (utf8Length(source) > limits.maxSourceBytes) return { ok: false, diagnostics: [{ code: "SOURCE_SIZE_LIMIT", message: "Ukuran sumber terlampaui.", offset: 0, endOffset: source.length }] };
+  try {
+    const program = new TypedParser(lex(source, limits.maxTokens), limits).parseProgram();
+    return { ok: true, program, diagnostics: [] };
+  } catch (error) {
+    if (error instanceof ParseFailure) return { ok: false, diagnostics: [{ code: error.code, message: error.message, offset: error.token.start, endOffset: error.token.end }] };
+    return { ok: false, diagnostics: [{ code: "SOURCE_INTERNAL", message: "Parser gagal memproses program fungsi.", offset: 0, endOffset: 0 }] };
   }
 }
