@@ -1296,3 +1296,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Post-merge main checks all passed on `a3b7ecfc9df6076402690bbc5c3f611a6f74a5b9`: Secret Scanning `49584019490`, Web E2E `49584019552`, Validate `49584019711`. Main push E2E repeated the browser, Godot and Lighthouse gates successfully.
 - Closed tracking issue #80 after the full exact-head and post-merge acceptance. No test suite or threshold was removed or weakened; Lighthouse remains sequential to avoid CPU contention.
 - Separate product work remains: PR #38 selective Mungil/asset reconciliation and PR #29 P8 completion are not safe wholesale merges and remain open/draft. Issues #28 and #30 were updated to distinguish the merged workbench slice from unfinished P8/toolchain milestones.
+
+
+## 2026-12-15 — Final open Mungil PR topology refresh
+
+- Rechecked the two remaining open product PR branches against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091` after the final E2E documentation commits.
+- PR #38 branch `dev/mungil-language`: 159 commits ahead / 187 behind; keep Draft and historical. The typed frontend and browser workbench slices have already been integrated through PR #77 and #79. Preserve Mungil language compatibility and do not wholesale merge.
+- PR #29 branch `feat/mungil-engine-2-universal-game-intelligence`: 196 commits ahead / 190 behind; keep Draft. It remains a large divergent program branch with outstanding runtime/provider/device acceptance; reconcile only unique approved work onto current main.
+- Updated issue #30/#28 and PR #38/#29 comments with these current topology figures. No source-code or language changes were made in this refresh.
