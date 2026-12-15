@@ -172,3 +172,21 @@ test("rejects non-enumerable and symbol-keyed IR properties", async () => {
   const symbolKeyed = { kind: "number", value: 1, type: "f64", [Symbol("extra")]: true };
   assert.equal(normalizeTypedIR(symbolKeyed).ok, false);
 });
+
+
+test("rejects Proxy objects that change the discriminant between descriptor reads", async () => {
+  const { normalizeTypedIR } = await import("../src/lib/mungilTypedIR");
+  let kindReads = 0;
+  const target = { kind: "number", value: 3, type: "f64" };
+  const changing = new Proxy(target, {
+    getOwnPropertyDescriptor(object, key) {
+      const descriptor = Reflect.getOwnPropertyDescriptor(object, key);
+      if (key === "kind" && descriptor && "value" in descriptor) {
+        kindReads++;
+        return { ...descriptor, value: kindReads === 1 ? "number" : "boolean" };
+      }
+      return descriptor;
+    },
+  }) as TypedExpr;
+  assert.equal(normalizeTypedIR(changing).ok, false);
+});
