@@ -1206,3 +1206,16 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added typed function IR/checker/runtime/parser/compiler tests and documentation in `docs/MUNGIL_TYPED_FUNCTIONS.md`.
 - Focused typed frontend suite passed at the last observed exact-head validation: 43 tests, 0 failures. A later aggregate-node-budget test and documentation commits are now on the branch; exact-head CI for the newest commit is still required.
 - This milestone remains interpreter-only. No MGB1, MGB2, WASM32, or production toolchain backend changes were made. PR #38 remains untouched and Draft.
+
+
+## 2026-12-15 — Typed function exact-head CI verification
+
+- Canonical identifier validation is now shared between typed expression and program checking; reserved language keywords cannot be used as function or parameter identifiers.
+- Added an aggregate program-node budget across all function bodies and the entry expression, and clamped program parser/runtime overrides to documented hard ceilings.
+- Exact source head verified: `50348fbdd4f7467b658d308c56c11d2bea00d9d6`.
+- Focused typed frontend suite: 45 passed, 0 failed.
+- Planning-adapter suite: 57 passed, 0 failed.
+- Root production build/typecheck, lint/security/script checks, production Docker smoke, GitHub Pages build, Agent API container, secret scanning, Chromium desktop/mobile E2E, Godot headless validation, and three-run Lighthouse/Web Vitals thresholds: all passed.
+- GitHub Pages deployment step was correctly skipped for this pull-request event; the production-site build/artifact verification passed.
+- Typed functions remain interpreter-only; MGB1 v0.1, MGB2, WASM32, and production toolchain paths remain untouched.
+- PR #76 remains Draft pending review; PR #38 remains open and Draft, with its base/branch unchanged. No merge, rebase, or retarget was performed.
