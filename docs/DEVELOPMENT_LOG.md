@@ -1304,3 +1304,55 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - PR #38 branch `dev/mungil-language`: 159 commits ahead / 187 behind; keep Draft and historical. The typed frontend and browser workbench slices have already been integrated through PR #77 and #79. Preserve Mungil language compatibility and do not wholesale merge.
 - PR #29 branch `feat/mungil-engine-2-universal-game-intelligence`: 196 commits ahead / 190 behind; keep Draft. It remains a large divergent program branch with outstanding runtime/provider/device acceptance; reconcile only unique approved work onto current main.
 - Updated issue #30/#28 and PR #38/#29 comments with these current topology figures. No source-code or language changes were made in this refresh.
+
+
+## 2026-12-15 — Atomic project-asset content deduplication
+
+- Reconciled the governed `integration/asset-workspace-mainline` branch with current `main` using merge commit `c11d6f61a7b0e0f1a14d791c8400986aa85c8c8f`. The merge tree is the exact current-main tree; stale E2E and documentation-only deltas were superseded while both histories were retained as parents.
+- Audited PR #38 against current main. Its old `AssetWorkspace`, `assetPipeline` and workbench implementations overlap canonical mainline project asset, world-document and Mungil toolchain owners; no parallel subsystem was copied.
+- Identified a concurrent-import race: ProjectAssetLibrary performs a client-side SHA-256 duplicate check against its previously loaded asset list, while `saveStoredAsset` atomically enforces ID/count/byte constraints but did not enforce content uniqueness inside the IndexedDB transaction.
+- Added a transaction-local SHA-256 duplicate check to `saveStoredAsset`, returning `ASSET_DUPLICATE_CHECKSUM`; concurrent tabs now serialize through the existing readwrite transaction and cannot persist identical content under different IDs.
+- ProjectAssetLibrary now treats this specific race outcome as a skipped duplicate and continues the remaining batch, preserving the existing user-facing duplicate summary.
+- Updated the cross-tab count-limit E2E fixture to use distinct byte content per asset so it continues to test count capacity rather than colliding with the new duplicate policy. Added a two-tab same-content race regression.
+- Validation is pending on the exact integration branch head. No CI or browser test success is claimed yet; issue #36 remains open for media decoders, 3D preview, device/assistive-tech and operational acceptance.
+
+
+### Exact-head E2E fixture correction — 2026-12-15
+
+- Initial PR #88 head `7fb6e2630f1dddfae4ab0dfab7baa6868d5baf7c` triggered exact-head validation and E2E.
+- The first IndexedDB E2E attempt exposed a stale aggregate-size expectation in the existing 200-item capacity test: the test fixture was deliberately changed from 4-byte identical payloads to 6-byte unique payloads to isolate count-limit behavior from duplicate-content enforcement, but the expected total remained 800 bytes.
+- Corrected the expected total to 1,200 bytes (200 × 6). This changes only the fixture assertion; production limits and behavior are unchanged. The original head remains recorded as a failed validation attempt; all required checks must rerun on the corrected head.
+
+
+## 2026-12-15 — Atomic checksum deduplication across single and batch asset writes
+
+- Follow-up audit found the first race fix covered `saveStoredAsset` (single-file import) but the atomic `saveStoredAssets` bundle path still lacked transaction-local checksum uniqueness. Its earlier UI preflight was also vulnerable to cross-tab races.
+- Extended `saveStoredAssets` to reject duplicate SHA-256 values within an incoming batch and compare incoming checksums against existing project rows inside the same IndexedDB readwrite transaction.
+- Added browser regression coverage for duplicate checksums within one atomic batch and simultaneous same-content bundle writes from two tabs. The expected result is one persisted record and one `ASSET_DUPLICATE_CHECKSUM` rejection; the intra-batch duplicate must leave storage unchanged.
+- Commits: `dd460d962defd5108a95cdb594a45c734ddd1aef` (batch storage enforcement), `385443df13219ccb18e2764c4592a5c9a6314292` (regression test), `05af5a0d312e8824cb4c47375c0dbe5a1f860192` (keep race fixtures browser-local).
+- Exact-head CI for final code SHA `05af5a0d312e8824cb4c47375c0dbe5a1f860192` has been triggered; no final acceptance is claimed until Validate, IndexedDB/legacy/root browser E2E, Godot, three Lighthouse audits/thresholds, MCP, Build/artifact and Secret Scanning complete successfully on that SHA.
+- Issue #36 remains open for broader preview/format/device/accessibility/operational acceptance. No production deployment or physical-device acceptance is claimed.
+
+
+### E2E trigger de-duplication — 2026-12-15
+
+- The latest integration head produced both push and pull_request E2E workflow runs for the same commit; both were cancelled before the complete suite could finish. The workflow uses a ref-scoped concurrency group, so duplicate event execution on the same integration promotion ref is not useful validation.
+- Restricted the E2E push trigger to `main` only. Integration branch changes remain fully covered by the pull_request trigger targeting `main` and `integration/asset-workspace-mainline`; post-merge main push still runs the complete E2E suite.
+- No browser suites, Godot validation, Lighthouse repetitions, thresholds or assertions were removed. This eliminates redundant competing runs rather than reducing coverage.
+- New workflow head requires exact-head PR E2E and all other required CI before acceptance.
+
+
+### IndexedDB fixture diagnosis and correction — 2026-12-15
+
+- Exact PR #88 head `9b44f546722167b231fde776cb9f6b678a18dfa3`, E2E run `49589861447`: IndexedDB suite 8/10; root React desktop/mobile/game/offline 26/26; Godot 4 headless passed; all three Lighthouse runs and thresholds passed.
+- Lighthouse: Performance 98/98/99, Accessibility/Best Practices/SEO 100 in all runs, median LCP 1,868.8069 ms, CLS 0, TBT 0, unused JS 35,037 bytes (75.57% below baseline). Artifact `16903592465`.
+- Failure 1: the pre-existing atomic bundle test seeded two assets with identical bytes/checksums, contrary to the canonical `saveStoredAssets` batch contract that already rejects duplicate checksums. Reworked the fixture to use unique byte payloads, while preserving explicit duplicate-ID and checksum-mismatch assertions.
+- Failure 2: the batch-deduplication regression used IDs containing underscores after the `asset_` prefix, violating the canonical asset ID regex. Corrected them to valid hyphenated IDs.
+- Production validation was not weakened. This is test-fixture alignment with existing canonical contracts plus the new single-asset cross-tab race guard. The new test head must pass the full IndexedDB and complete E2E suites.
+
+
+### Second exact-head IndexedDB fixture correction — 2026-12-15
+
+- PR #88 head `f750575b07fac2798f68fb0749448aeb7a80d066`, E2E run `49590807013`: IndexedDB 9/10; root React desktop/mobile/game/offline 26/26; Godot and all three Lighthouse gates passed. The new single-asset cross-tab duplicate regression and the batch-internal checksum regression passed.
+- The sole remaining failure was in the pre-existing batch cross-tab checksum test: its two asset IDs were `asset_batch_race_a` and `asset_batch_race_b`, which violate the canonical ID grammar because underscores are not permitted after the `asset_` prefix. Both writes were rejected before the checksum-race assertion could be exercised.
+- Corrected the IDs to `asset_batch-race-a` and `asset_batch-race-b`. No production behavior or validation rule changed. A fresh exact-head E2E run is required.

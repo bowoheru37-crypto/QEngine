@@ -170,6 +170,8 @@ async function sha256Hex(blob: Blob): Promise<string> {
  * The compound [projectId, assetId] key prevents IDs in separate projects
  * from colliding. Count and byte limits are checked inside the readwrite
  * transaction, so concurrent tabs cannot reserve the same remaining capacity.
+ * Content deduplication is checked in this same transaction to prevent
+ * simultaneous tabs from persisting identical bytes under different IDs.
  */
 export async function saveStoredAsset(
   projectId: string,
@@ -246,6 +248,11 @@ export async function saveStoredAsset(
           transaction.abort();
           return;
         }
+        if (row.asset.sha256 === validatedAsset.sha256) {
+          failure = new Error('ASSET_DUPLICATE_CHECKSUM');
+          transaction.abort();
+          return;
+        }
         count += 1;
         totalBytes += rowSize;
         if (!Number.isSafeInteger(totalBytes) || totalBytes > MAX_PROJECT_ASSET_BYTES) {
@@ -300,6 +307,7 @@ export async function saveStoredAssets(
   if (entries.length > MAX_PROJECT_ASSET_COUNT) throw new Error('ASSET_PROJECT_COUNT_LIMIT');
 
   const ids = new Set<string>();
+  const checksums = new Set<string>();
   const validated: StoredAssetInput[] = [];
   let incomingBytes = 0;
 
@@ -311,6 +319,8 @@ export async function saveStoredAssets(
     const asset = validateAssetForStorage(projectId, entry.asset, entry.blob);
     if (ids.has(asset.id)) throw new Error('ASSET_DUPLICATE_ID');
     ids.add(asset.id);
+    if (checksums.has(asset.sha256)) throw new Error('ASSET_DUPLICATE_CHECKSUM');
+    checksums.add(asset.sha256);
     incomingBytes += entry.blob.size;
     if (!Number.isSafeInteger(incomingBytes) || incomingBytes > MAX_PROJECT_ASSET_BYTES) {
       throw new Error('ASSET_PROJECT_SIZE_LIMIT');
@@ -328,6 +338,7 @@ export async function saveStoredAssets(
     const store = transaction.objectStore(STORE_NAME);
     const projectIndex = store.index(PROJECT_INDEX);
     const existingIds = new Set<string>();
+    const incomingChecksums = new Set(validated.map(({ asset }) => asset.sha256));
     let count = 0;
     let totalBytes = 0;
     let failure: Error | null = null;
@@ -380,6 +391,10 @@ export async function saveStoredAssets(
           return;
         }
         existingIds.add(row.assetId);
+        if (incomingChecksums.has(row.asset.sha256)) {
+          failTransaction(new Error('ASSET_DUPLICATE_CHECKSUM'));
+          return;
+        }
         count += 1;
         totalBytes += rowSize;
         if (!Number.isSafeInteger(totalBytes) || totalBytes > MAX_PROJECT_ASSET_BYTES) {
