@@ -1,3 +1,14 @@
+## Documentation ownership cleanup — 2026-12-15 (current)
+
+- Reworked `docs/INTEGRATION_GOVERNANCE.md` into a policy-only document. Removed duplicated and stale live branch/PR/status snapshots from the policy; its current responsibility is branch ownership, promotion controls, duplicate resolution, architecture guardrails and release discipline.
+- `docs/INDEX.md` remains the canonical documentation ownership map. The live ledger owns current execution state; the dated repository audit owns its immutable inventory; the development log owns chronology; the roadmap owns sequencing; the completion checklist owns acceptance criteria.
+- Kept separate documents where their responsibility is genuinely distinct. In particular, the Google AI Studio operating workflow, project roadmap, acceptance checklist, architecture contracts, dated audit and chronological log are not interchangeable merely because they discuss the same product.
+- No source code, runtime behavior, schemas, dependencies, deployment configuration, third-party files, vendored Godot files, or historical Git records were changed or deleted in this cleanup.
+- Branch `integration/asset-workspace-mainline`, PR #74, documentation-policy commit `5e7444fbe5240be8b4b51e5dba10a3de420b603b`. The immediately preceding PR head `de230390bd1d9ecb34b0b2f156aab8541120d571` had six successful PR workflows (Web build/deploy, MCP Bridge, Agent API Container, Web E2E, Secret Scanning and Validate) and three successful push workflows (Web E2E, Secret Scanning and Validate). Those results do not validate the new documentation commit.
+- Exact-head CI for `5e7444fbe5240be8b4b51e5dba10a3de420b603b` is pending. Do not merge or claim final validation until the required workflows complete successfully on this exact head.
+
+---
+
 ## Cross-PR duplicate and overlap control — 2026-12-15
 
 - PR #38 (`dev/mungil-language`) and PR #76 (`dev/mungil-typed-functions-mainline`) both modify the typed Mungil foundation across 10 identical paths, including the parser, IR, compiler, runtime, related tests, `package.json` and development log.
