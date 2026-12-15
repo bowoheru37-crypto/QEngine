@@ -329,3 +329,17 @@ export function checkTypedIRWithSignatures(root: TypedExpr, signatures: Readonly
   if (!normalized.ok) return { ok: false, diagnostics: [normalized.diagnostic] };
   return checkNormalizedTypedIR(normalized.ir, limits, signatures, new Map(initialEnv));
 }
+
+
+export function optimizeTypedIRWithSignatures(
+  root: TypedExpr,
+  signatures: ReadonlyMap<string, TypedFunctionSignature>,
+  initialEnv: ReadonlyMap<string, MungilType> = new Map(),
+  limits: TypedIRLimits = {},
+): TypedExpr {
+  const normalized = normalizeTypedIR(root, limits);
+  if (!normalized.ok) throw new Error("Typed IR rejected: " + normalized.diagnostic.code + ".");
+  const checked = checkNormalizedTypedIR(normalized.ir, limits, signatures, new Map(initialEnv));
+  if (!checked.ok) throw new Error("Typed IR rejected: " + checked.diagnostics.map(item => item.code).join(", ") + ".");
+  return optimizeTypedIRNode(normalized.ir);
+}
