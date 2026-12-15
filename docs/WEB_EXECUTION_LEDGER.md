@@ -1248,3 +1248,45 @@ Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531
 - PR #82 was closed as superseded by the current-main documentation update. PR #83 was also superseded by this combined current-main PR #84 so that documentation paths and the E2E workflow fix can be validated together.
 - Remaining product PRs: #38 (159 ahead / 181 behind; no wholesale merge) and #29 (196 ahead / 184 behind; selective current-main reconciliation required). PR #84 carries the documentation checkpoint and E2E workflow compatibility correction.
 - Open issue checkpoint comments exist on #20–#28, #30, #36, #71 and #80. #30 records PR #77/#78/#79 merge status; #80 remains open until full browser/Godot/Lighthouse validation and runtime comparison pass.
+
+
+## Final E2E optimization acceptance — 2026-12-15
+
+**Merged commit:** `a3b7ecfc9df6076402690bbc5c3f611a6f74a5b9` (PR #84); exact PR head `66ced1c3c782bcc83b8a4241a5091ff19afb504c`.
+
+### Exact PR-head checks
+| Workflow | Run | Result |
+|---|---:|---|
+| Validate QEngine Web | 49583128219 | PASS |
+| Secret Scanning | 49583128000 | PASS |
+| MCP Bridge | 49583128074 | PASS |
+| QEngine Web E2E | 49583128165 | PASS |
+
+### Coverage and quality evidence
+- IndexedDB browser tests: 8 passed.
+- Legacy PWA browser tests: 38 passed.
+- Root React desktop/mobile/game/offline E2E: 26 passed.
+- Godot 4 headless validation: PASS.
+- Three sequential Lighthouse audits and threshold enforcement: PASS.
+- Performance 98/98/98; Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100.
+- Median LCP 1,967.139 ms; CLS 0; TBT 0 ms; unused JS 35,037 bytes, 75.57% lower than the 143,445-byte baseline.
+
+### Runtime comparison
+- Baseline run 49577088273: 1,008 seconds (16m 48s), including approximately 14m 44s in Playwright `install --with-deps chromium`.
+- Optimized exact-head E2E job 49583128165: 192.634 seconds (3m 13s).
+- Saved: 815.366 seconds (13m 35s), approximately 80.9% reduction in total E2E duration.
+- Official Playwright v1.66.0 Noble image supplies Chromium and browser OS libraries. Only minimal `unzip` and `python3` workflow utilities are installed; the Bun/PWA/Godot/Lighthouse tooling is compatible. No suite, assertion, Lighthouse repetition or threshold was removed or weakened.
+
+### Post-merge verification
+On main SHA `a3b7ecfc9df6076402690bbc5c3f611a6f74a5b9`: Secret Scanning 49584019490 PASS; Validate QEngine Web 49584019711 PASS; QEngine Web E2E 49584019552 PASS. Issue #80 acceptance is complete.
+
+### Related merged work
+PR #79 workbench merge `40ed88edeb5dbfe4e67d992856449f8e4df5a150`: post-merge Validate 49582603270 PASS; Build/Deploy 49582603266 PASS; Secret Scanning 49582603326 PASS; Web E2E 49582603482 PASS.
+
+### Remaining open PRs
+- #38: Draft, 159 ahead / 181 behind main. Historical divergent Mungil branch; do not wholesale merge. Typed frontend and browser workbench have already been integrated through #77 and #79. Preserve the Mungil language compatibility boundary and only reconcile any specifically approved unique changes.
+- #29: Draft, 196 ahead / 184 behind main. Large divergent Mungil Engine 2.0 program branch; selective current-main reconciliation and outstanding runtime/provider/device acceptance remain. Do not wholesale merge.
+- #81, #82 and #83: closed as superseded by the validated #84 integration and consolidated current-main documentation.
+
+### Issue status
+Issue #80 is ready to close after this record is merged. The other 12 open issues remain open/partial or externally blocked; their original acceptance criteria remain unchanged and their checkpoint comments identify the remaining work.
