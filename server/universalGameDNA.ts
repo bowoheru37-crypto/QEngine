@@ -422,10 +422,15 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
         add(`${path}.perception`, 'ai.perception.invalid', 'Perception must be an array of non-empty strings.');
       }
       if (profile.memory !== undefined) {
-        if (!isRecord(profile.memory) || !memoryScopes.includes(String(profile.memory.scope))) {
-          add(`${path}.memory`, 'ai.memory.invalid', 'AI memory requires a supported scope.');
-        } else if (profile.memory.capacity !== undefined && (!Number.isInteger(profile.memory.capacity) || (profile.memory.capacity as number) < 0)) {
-          add(`${path}.memory.capacity`, 'number.range', 'AI memory capacity must be a non-negative integer.');
+        if (!isRecord(profile.memory)) {
+          add(`${path}.memory`, 'ai.memory.invalid', 'AI memory must be an object with a supported scope.');
+        } else {
+          if (!memoryScopes.includes(String(profile.memory.scope))) {
+            add(`${path}.memory.scope`, 'ai.memory.scope.invalid', 'AI memory requires a supported scope.');
+          }
+          if (profile.memory.capacity !== undefined && (!Number.isInteger(profile.memory.capacity) || (profile.memory.capacity as number) < 0)) {
+            add(`${path}.memory.capacity`, 'number.range', 'AI memory capacity must be a non-negative integer.');
+          }
         }
       }
       if (profile.planningBudgetMs !== undefined && (!isFiniteNumber(profile.planningBudgetMs) || profile.planningBudgetMs < 0)) {
