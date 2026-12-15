@@ -229,6 +229,24 @@ const uniqueIds = (items: unknown[]): boolean => {
   return ids.every(isNonEmptyString) && new Set(ids).size === ids.length;
 };
 
+/** Detect dependency cycles; unlike gameplay event graphs, execution dependencies must be acyclic. */
+function hasDirectedCycle(nodes: string[], dependencies: Map<string, string[]>): boolean {
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (node: string): boolean => {
+    if (visiting.has(node)) return true;
+    if (visited.has(node)) return false;
+    visiting.add(node);
+    for (const dependency of dependencies.get(node) ?? []) {
+      if (visit(dependency)) return true;
+    }
+    visiting.delete(node);
+    visited.add(node);
+    return false;
+  };
+  return nodes.some(visit);
+}
+
 /** Validate canonical structure, numeric bounds, identity, references and graph integrity. */
 export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   const issues: DNAValidationIssue[] = [];
@@ -313,15 +331,27 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
         const systems = simulation.systems as unknown[];
         if (!uniqueIds(systems)) add('world.simulation.systems', 'world.system.ids.invalid', 'World system ids must be unique and non-empty.');
         const systemIds = new Set(systems.filter(isRecord).map((system) => String(system.id)));
+        const dependencyGraph = new Map<string, string[]>();
         systems.forEach((system, index) => {
           if (!isRecord(system) || !['weather', 'day-night', 'ecosystem', 'economy', 'quest', 'hazard', 'custom'].includes(String(system.kind)) || !['event', 'tick', 'on-demand'].includes(String(system.update)) || typeof system.enabled !== 'boolean') {
             add(`world.simulation.systems[${index}]`, 'world.system.invalid', 'World systems require a supported kind/update mode and enabled flag.');
           }
-          if (isRecord(system) && Array.isArray(system.dependencies)) system.dependencies.forEach((dependency) => {
-            if (!systemIds.has(String(dependency))) add(`world.simulation.systems[${index}].dependencies`, 'world.system.dependency.invalid', 'System dependencies must reference declared systems.');
-          });
+          if (isRecord(system)) {
+            if (system.dependencies !== undefined && (!Array.isArray(system.dependencies) || system.dependencies.some((dependency) => !isNonEmptyString(dependency)))) {
+              add(`world.simulation.systems[${index}].dependencies`, 'world.system.dependencies.invalid', 'Dependencies must be an array of non-empty system ids.');
+            } else if (Array.isArray(system.dependencies)) {
+              const dependencies = system.dependencies as string[];
+              if (new Set(dependencies).size !== dependencies.length) add(`world.simulation.systems[${index}].dependencies`, 'world.system.dependency.duplicate', 'A system cannot declare the same dependency more than once.');
+              dependencies.forEach((dependency) => {
+                if (!systemIds.has(dependency)) add(`world.simulation.systems[${index}].dependencies`, 'world.system.dependency.invalid', 'System dependencies must reference declared systems.');
+                if (dependency === system.id) add(`world.simulation.systems[${index}].dependencies`, 'world.system.dependency.self', 'A system cannot depend on itself.');
+              });
+              dependencyGraph.set(String(system.id), dependencies.filter((dependency) => systemIds.has(dependency)));
+            }
+          }
           if (isRecord(system) && system.priority !== undefined && (!isFiniteNumber(system.priority) || system.priority < 0)) add(`world.simulation.systems[${index}].priority`, 'number.range', 'System priority must be finite and non-negative.');
         });
+        if (hasDirectedCycle([...systemIds], dependencyGraph)) add('world.simulation.systems', 'world.system.dependency.cycle', 'World system dependencies must form an acyclic graph.');
       }
     }
   }
@@ -394,12 +424,37 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   const gameplay = value.gameplay;
   if (!isRecord(gameplay) || !Array.isArray(gameplay.mechanics)) add('gameplay.mechanics', 'mechanics.required', 'Gameplay requires a mechanics array.');
   else {
-    const mechanics = gameplay.mechanics;
+    const mechanics = gameplay.mechanics as unknown[];
     if (!uniqueIds(mechanics)) add('gameplay.mechanics', 'mechanic.ids.invalid', 'Mechanic ids must be unique and non-empty.');
     const ids = new Set(mechanics.filter(isRecord).map((node) => String(node.id)));
-    if (Array.isArray(gameplay.mechanicEdges)) gameplay.mechanicEdges.forEach((edge, index) => {
-      if (!isRecord(edge) || !ids.has(String(edge.from)) || !ids.has(String(edge.to))) add(`gameplay.mechanicEdges[${index}]`, 'mechanic.reference.invalid', 'Mechanic edges must reference existing nodes.');
+    mechanics.forEach((node, index) => {
+      if (!isRecord(node) || !isNonEmptyString(node.id) || !isNonEmptyString(node.type)) {
+        add(`gameplay.mechanics[${index}]`, 'mechanic.node.invalid', 'Each mechanic requires a non-empty id and type.');
+        return;
+      }
+      for (const key of ['inputs', 'outputs'] as const) {
+        if (node[key] !== undefined && (!Array.isArray(node[key]) || node[key].some((port) => !isNonEmptyString(port)))) {
+          add(`gameplay.mechanics[${index}].${key}`, 'mechanic.ports.invalid', 'Mechanic ports must be arrays of non-empty strings.');
+        }
+      }
     });
+    if (gameplay.mechanicEdges !== undefined && !Array.isArray(gameplay.mechanicEdges)) {
+      add('gameplay.mechanicEdges', 'mechanic.edges.invalid', 'Mechanic edges must be an array when supplied.');
+    } else if (Array.isArray(gameplay.mechanicEdges)) {
+      const edgeKeys = new Set<string>();
+      gameplay.mechanicEdges.forEach((edge, index) => {
+        if (!isRecord(edge) || !isNonEmptyString(edge.from) || !isNonEmptyString(edge.to) ||
+          (edge.event !== undefined && !isNonEmptyString(edge.event))) {
+          add(`gameplay.mechanicEdges[${index}]`, 'mechanic.edge.invalid', 'Each mechanic edge requires source and target ids and an optional non-empty event.');
+          return;
+        }
+        if (!ids.has(edge.from) || !ids.has(edge.to)) add(`gameplay.mechanicEdges[${index}]`, 'mechanic.reference.invalid', 'Mechanic edges must reference existing nodes.');
+        const edgeKey = JSON.stringify([edge.from, edge.to, edge.event ?? null]);
+        if (edgeKeys.has(edgeKey)) add(`gameplay.mechanicEdges[${index}]`, 'mechanic.edge.duplicate', 'Duplicate mechanic edges are not allowed.');
+        edgeKeys.add(edgeKey);
+      });
+    }
+    // Deliberately do not reject cycles here: feedback loops are valid gameplay mechanics.
   }
 
   if (!Array.isArray(value.ai)) add('ai', 'array.required', 'AI profiles must be an array.');
