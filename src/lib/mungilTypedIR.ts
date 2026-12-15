@@ -41,7 +41,7 @@ export function normalizeTypedIR(root: unknown, limits: TypedIRLimits = {}): Typ
     diagnostic: fail(code, "Typed IR has a malformed, cyclic, aliased, or over-budget object graph.", "$"),
   });
 
-  const readRecord = (value: unknown, allowed: readonly string[]): Record<string, unknown> | null => {
+  const readRecord = (value: unknown, allowed: readonly string[], expectedKind: string): Record<string, unknown> | null => {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) return null;
@@ -57,6 +57,7 @@ export function normalizeTypedIR(root: unknown, limits: TypedIRLimits = {}): Typ
       if (!("value" in descriptor) || !descriptor.enumerable) return null;
       output[key] = descriptor.value;
     }
+    if (output.kind !== expectedKind) return null;
     return output;
   };
 
@@ -89,34 +90,34 @@ export function normalizeTypedIR(root: unknown, limits: TypedIRLimits = {}): Typ
     if (!kindDescriptor || !("value" in kindDescriptor) || typeof kindDescriptor.value !== "string") return null;
     const kind = kindDescriptor.value;
     if (kind === "number") {
-      const o = readRecord(value, ["kind", "value", "type"]);
+      const o = readRecord(value, ["kind", "value", "type"], kind);
       if (!o || typeof o.value !== "number" || typeof o.type !== "string") return null;
       return { kind, value: o.value, type: o.type as "f64" };
     }
     if (kind === "boolean") {
-      const o = readRecord(value, ["kind", "value", "type"]);
+      const o = readRecord(value, ["kind", "value", "type"], kind);
       if (!o || typeof o.value !== "boolean" || typeof o.type !== "string") return null;
       return { kind, value: o.value, type: o.type as "bool" };
     }
     if (kind === "variable") {
-      const o = readRecord(value, ["kind", "name", "type"]);
+      const o = readRecord(value, ["kind", "name", "type"], kind);
       if (!o || typeof o.name !== "string" || typeof o.type !== "string") return null;
       return { kind, name: o.name, type: o.type as MungilType };
     }
     if (kind === "unary") {
-      const o = readRecord(value, ["kind", "op", "value", "type"]);
+      const o = readRecord(value, ["kind", "op", "value", "type"], kind);
       if (!o || typeof o.op !== "string" || typeof o.type !== "string") return null;
       const child = copy(o.value, depth + 1);
       return child ? { kind, op: o.op as "-", value: child, type: o.type as "f64" } : null;
     }
     if (kind === "let") {
-      const o = readRecord(value, ["kind", "name", "value", "type"]);
+      const o = readRecord(value, ["kind", "name", "value", "type"], kind);
       if (!o || typeof o.name !== "string" || typeof o.type !== "string") return null;
       const child = copy(o.value, depth + 1);
       return child ? { kind, name: o.name, value: child, type: o.type as MungilType } : null;
     }
     if (kind === "binary") {
-      const o = readRecord(value, ["kind", "op", "left", "right", "type"]);
+      const o = readRecord(value, ["kind", "op", "left", "right", "type"], kind);
       if (!o || typeof o.op !== "string" || typeof o.type !== "string") return null;
       const left = copy(o.left, depth + 1);
       const right = copy(o.right, depth + 1);
@@ -125,7 +126,7 @@ export function normalizeTypedIR(root: unknown, limits: TypedIRLimits = {}): Typ
         : null;
     }
     if (kind === "block") {
-      const o = readRecord(value, ["kind", "expressions", "type"]);
+      const o = readRecord(value, ["kind", "expressions", "type"], kind);
       if (!o || typeof o.type !== "string") return null;
       const rawExpressions = readArray(o.expressions);
       if (!rawExpressions) return null;
