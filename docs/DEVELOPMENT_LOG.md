@@ -1284,3 +1284,15 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Exact PR-head workflows: Validate 49577088547 PASS; Secret Scanning 49577088333 PASS; Build/artifact 49577088266 PASS (deployment skipped on PR event); MCP Bridge 49577088221 PASS; Web E2E 49577088273 PASS. No review submissions or unresolved review threads were present.
 - Post-merge push workflow lookup and combined status had not yet reported checks at the time of this record. Recheck main SHA `40ed88edeb5dbfe4e67d992856449f8e4df5a150`; do not claim post-merge verification until runs complete.
 - Issue #30 updated: this accepts only the workbench integration slice. Native typed bytecode lowering, modules/imports, closures, host ABI, sandboxed runtime and engine integration remain open.
+
+
+## 2026-12-15 — E2E optimization accepted and merged
+
+- PR #84 merged to main at `a3b7ecfc9df6076402690bbc5c3f611a6f74a5b9` from exact PR head `66ced1c3c782bcc83b8a4241a5091ff19afb504c`.
+- Exact-head workflows: Validate QEngine Web `49583128219` PASS; Secret Scanning `49583128000` PASS; MCP Bridge `49583128074` PASS; QEngine Web E2E `49583128165` PASS.
+- Exact-head browser suites: IndexedDB 8 passed; legacy PWA 38 passed; root React desktop/mobile/game/offline 26 passed; Godot 4 headless PASS. All browser and runtime gates were retained.
+- Three sequential Lighthouse audits and threshold enforcement PASS. Scores per run: Performance 98/98/98, Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100. Median LCP 1,967.139 ms, CLS 0, TBT 0 ms, unused JS 35,037 bytes (75.57% lower than 143,445-byte baseline).
+- Measured exact-head E2E job duration: 192.634 seconds (3m 13s) versus baseline 1,008 seconds (16m 48s), saving 815.366 seconds (13m 35s), approximately 80.9% faster. No browser suite, Lighthouse repetition, threshold or Godot validation was removed or weakened.
+- Post-merge main SHA `a3b7ecfc9df6076402690bbc5c3f611a6f74a5b9`: Secret Scanning `49584019490` PASS; Validate QEngine Web `49584019711` PASS; QEngine Web E2E `49584019552` PASS. Issue #80 acceptance is satisfied and can be closed after this documentation record merges.
+- Earlier PR #79 workbench merge at `40ed88edeb5dbfe4e67d992856449f8e4df5a150` also passed post-merge Validate `49582603270`, Build/Deploy `49582603266`, Secret Scanning `49582603326` and Web E2E `49582603482`.
+- PR #81 was closed as superseded after its exact-head attempt exposed missing Python runtime dependencies; the corrected implementation and documentation were carried into PR #84. PR #82 and #83 were closed as superseded documentation branches to avoid stale-base/overlapping doc edits.
