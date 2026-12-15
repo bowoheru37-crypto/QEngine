@@ -1216,3 +1216,31 @@ Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531
 - PR #75 and #76 are closed as superseded; their selected Universal Game DNA and typed-function changes were ported into PR #77. Original branches are retained for audit/history.
 - PR #38 remains Draft/open and is not merged. Its branch is 159 commits ahead and 177 behind `main`; it contains distinct MGB1/workbench work. Do not wholesale merge; selectively port the remaining required work through a fresh main-based PR with reviewed diffs and exact-head CI.
 - No production deployment, live external provider credentials/quota verification, physical Android acceptance, Firebase auth completion, monitoring, backup/restore or rollback acceptance is claimed by these GitHub workflow results.
+
+
+## Live repository reconciliation — 2026-12-15 (latest checkpoint)
+
+**Inventory:** 4 open PRs (#81, #79, #38, #29); 13 open issues (#80, #30, #36, #71, #20–#28). Thirteen issue checkpoint comments were posted. Original acceptance checkboxes and issue states were not changed.
+
+### Accepted mainline work confirmed
+- PR #77 merged bounded typed Mungil frontend at `5ae2468832694cbf8cdaf63868eb07d71dd4f3d7`. Exact pre-merge head `febec0608f5976801608a3a4c53f6deae6c2e32e`: Validate 49566919196 PASS; Agent API Container 49566919199 PASS; MCP Bridge 49566918332 PASS; Build/artifact 49566918408 PASS; Secret Scanning 49566919251 PASS; Web E2E 49566919125 PASS.
+- PR #78 merged docs synchronization for #74/#73/#77.
+- PR #75 and #76 closed as superseded; selected work was ported to #77. Retain branch history.
+
+### Open PR disposition
+| PR | Current disposition | Merge gate |
+|---|---|---|
+| #81 | Draft; E2E setup optimization | Exact final head must pass full required workflows; verify official Playwright container/browser version; preserve every existing suite and Lighthouse threshold; record new total duration versus 16m 48s baseline. |
+| #79 | Draft; selective Mungil browser workbench port | Exact-head validation and final diff/compatibility review; keep mainline toolchain canonical; arbitrary imported WASM remains validation-only. |
+| #38 | Draft; historical divergent Mungil branch | Do not wholesale merge. Selectively port only unique required changes after ancestry/diff review and current-main exact-head validation. |
+| #29 | Draft; Mungil Engine 2.0 program | Complete each remaining runtime/provider/gameplay/asset/quality acceptance gate and exact-head CI before release merge. |
+
+### Open issue disposition
+- #80: optimization proposal is represented by #81; exact-head CI and measured runtime comparison are still required.
+- #30: #77 delivers an interpreter-only typed frontend; native MGB1/MGB2/WASM32 lowering, imports/closures/host ABI, sandbox/runtime and engine integration remain open.
+- #36: media decoder/preview breadth, complete browser interaction/cancellation, low-resource mobile/accessibility and production operations remain open.
+- #71: Firebase public web configuration and authorized-domain/provider setup require owner-side configuration and authenticated smoke test; never fabricate or commit secrets.
+- #20–#28: Mungil 2.0 stages remain partial where contract analysis does not yet prove runtime execution, live provider output, playable game loops, device behavior or end-to-end reproducibility.
+
+### Merge control
+No remaining open PR is merge-authorized by this inventory: all four are Draft and/or have unmet validation or acceptance gates. Do not convert a Draft to ready, merge, close an issue, weaken tests, or infer successful checks from a prior commit. Re-evaluate exact current heads and CI immediately before any merge.
