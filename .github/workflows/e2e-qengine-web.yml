@@ -48,7 +48,7 @@ jobs:
       - name: Install Bun bootstrap utility
         run: |
           apt-get update -qq
-          apt-get install -y --no-install-recommends unzip
+          apt-get install -y --no-install-recommends unzip python3-minimal python-is-python3
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -91,7 +91,7 @@ jobs:
         if: always() && steps.install-test-deps.outcome == 'success' && steps.install-playwright.outcome == 'success'
         run: NODE_PATH="$GITHUB_WORKSPACE/tests/node_modules" ./tests/node_modules/.bin/playwright test --config=playwright.root.config.cjs
       - name: Validate exported Godot 4 project headlessly
-        if: steps.root-app-e2e.outcome == 'success'
+        if: always() && steps.root-app-e2e.outcome == 'success'
         run: |
           curl -fL --retry 3 --retry-delay 2 'https://downloads.godotengine.org/?flavor=stable&platform=linux.64&slug=linux.x86_64.zip&version=4.8' -o /tmp/godot4.zip
           unzip -q /tmp/godot4.zip -d /tmp/godot4
