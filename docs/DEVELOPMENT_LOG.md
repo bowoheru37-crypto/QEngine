@@ -1213,3 +1213,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Existing Universal Game DNA source consolidation remains in PR #75; no competing schema or implementation was introduced.
 - No application/runtime/dependency/deployment files changed. PR #74 remains Draft and unmerged. Exact-head CI must validate the final docs-only commit sequence; previous green checks are not carried forward automatically. No deployment or physical-device acceptance is claimed.
 
+
+
+## 2026-12-15 — Cross-PR implementation overlap audit
+
+- Compared changed-path inventories for PR #38 and PR #76. They overlap on 10 paths in the typed Mungil implementation and tests, including parser, IR, compiler and runtime modules.
+- Compared the current parser, IR, compiler and runtime blob identities/sizes on both branches. They are not byte-identical; PR #76 contains materially evolved implementations for bounded typed functions. Treat this as shared lineage and integration conflict risk, not a removable exact duplicate.
+- Recorded a no-wholesale-merge rule in the execution ledger. Before promotion, reconcile ancestry and behavior, choose one canonical implementation lineage, preserve all unique accepted functionality, and run exact-head tests.
+- Confirmed PR #75 independently owns the Universal Game DNA canonicalization and is already structured around a single server schema plus workspace compatibility aliases. Do not repeat this work elsewhere.
+- These findings do not authorize merging or deleting files from PR #38, #75 or #76. Keep their Draft/review gates and branch history intact until governed integration is complete.
+
