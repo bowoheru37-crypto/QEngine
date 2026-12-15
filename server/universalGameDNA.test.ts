@@ -102,6 +102,26 @@ test('rejects cyclic and malformed world simulation dependencies', () => {
   assert.ok(result.issues.some((issue) => issue.code === 'world.system.dependency.duplicate'));
 });
 
+test('validates long world dependency chains without recursive stack growth', () => {
+  const dna = createEmptyUniversalGameDNA('long-system-graph', 'Long system graph', 'checksum');
+  const count = 12_000;
+  dna.world.simulation = {
+    mode: 'event-driven',
+    systems: Array.from({ length: count }, (_, index) => ({
+      id: `system-${index}`,
+      kind: 'custom' as const,
+      update: 'on-demand' as const,
+      enabled: true,
+      ...(index > 0 ? { dependencies: [`system-${index - 1}`] } : {}),
+    })),
+  };
+  assert.deepEqual(validateUniversalGameDNA(dna), { valid: true, issues: [] });
+
+  dna.world.simulation.systems![0]!.dependencies = [`system-${count - 1}`];
+  const result = validateUniversalGameDNA(dna);
+  assert.ok(result.issues.some((issue) => issue.code === 'world.system.dependency.cycle'));
+});
+
 test('requires honest provenance and verifies embedding dimensions when present', () => {
   const dna = createEmptyUniversalGameDNA('game-1', 'Test', 'checksum');
   dna.provenance.semanticRepresentation = {
