@@ -93,3 +93,14 @@ test("enforces the aggregate node budget across all function bodies and entry ex
   ], block());
   assert.equal(normalizeTypedProgram(value, { maxNodes: 512 }).ok, false);
 });
+
+test("rejects reserved keywords used as function and parameter identifiers", () => {
+  const reservedFunction = program([
+    { name: "fn", params: [], returnType: "f64", body: number(1) },
+  ], number(1));
+  assert.ok(checkTypedProgram(reservedFunction).diagnostics.some(item => item.code === "PROGRAM_INVALID_FUNCTION_NAME"));
+  const reservedParameter = program([
+    { name: "identity", params: [{ name: "true", type: "bool" }], returnType: "bool", body: variable("true", "bool") },
+  ], call("identity", [bool(true)], "bool"), "bool");
+  assert.ok(checkTypedProgram(reservedParameter).diagnostics.some(item => item.code === "PROGRAM_INVALID_PARAMETER_NAME"));
+});
