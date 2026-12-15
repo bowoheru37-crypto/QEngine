@@ -1190,3 +1190,14 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added the latest authoritative snapshot and exact-head evidence to `docs/WEB_EXECUTION_LEDGER.md` (commit `e03520a51fc22ac3d80759de66fd4a9c4b02c647`).
 - Documentation-only changes: no application source, runtime, schema, dependency, lockfile, Firebase secret/config value, deployment resource or production behavior changed. No branch was deleted, no history was rewritten, no force-push was used, and main was not modified.
 - These documentation commits change the integration PR head; all applicable CI must be rerun on the final head. No earlier check result is inherited. The two E2E locator failures, branch protection, Firebase owner setup, physical itel A70 acceptance and remaining product/operational gates remain open.
+
+
+## 2026-12-15 — Consolidate shared asset MIME metadata
+
+- Audited asset format and MIME ownership across `src/types/assets.ts`, `src/types/game.ts`, `src/lib/projectAssetImport.ts` and `src/lib/gameAssets.ts`.
+- Confirmed `src/types/assets.ts` already provides the canonical `ASSET_FORMAT_TO_MIME` / `getAssetMimeType` mapping for the versioned project asset contract.
+- Removed the duplicated six-entry intake MIME table from `projectAssetImport.ts`; it now calls `getAssetMimeType` after the existing intake allowlist and format detection checks.
+- Removed the repeated common-format MIME entries from `gameAssets.ts`; shared formats delegate to `getAssetMimeType`, while atlas JSON/text, audio-only WebM, AAC and MIDI remain explicit format-specific overrides because they are not equivalent to the project asset MIME contract (notably WebM media semantics).
+- Kept the generator attachment and project asset library allowlists, schemas, file-size limits and workflows separate; they have different purposes and trust/resource boundaries.
+- Updated integration governance and execution ledger with the canonical ownership rule and exact source commits `57a54db5f3e9df363a4fdf68e98098d5e04b740b` and `a671a1044d3d5ad01dc9877f7cfecfd75e60e058`.
+- Exact-head validation is pending for the resulting documentation/source head. No test pass or merge is claimed until GitHub Actions reports on that exact SHA.
