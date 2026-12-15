@@ -1219,3 +1219,14 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - GitHub Pages deployment step was correctly skipped for this pull-request event; the production-site build/artifact verification passed.
 - Typed functions remain interpreter-only; MGB1 v0.1, MGB2, WASM32, and production toolchain paths remain untouched.
 - PR #76 remains Draft pending review; PR #38 remains open and Draft, with its base/branch unchanged. No merge, rebase, or retarget was performed.
+
+
+## 2026-12-15 — Typed functions exact-head verification and handoff
+
+- Current isolated branch: `dev/mungil-typed-functions-mainline`; PR #76 targets `main`, remains Draft, and is reported mergeable.
+- Exact head: `6c6142b42a314c9c489a1eb539ca523d7780bffe`; comparison against `main`: 53 commits ahead, 0 behind.
+- Exact-head pull-request CI: QEngine Agent API Container run `49465537509` **success**; Build and deploy QEngine Web run `49465537497` **success**; Secret scanning run `49465537457` **success**; Validate QEngine Web run `49465537450` **success**; QEngine Web E2E run `49465537355` **success**.
+- The docs now supersede the earlier pending-validation wording. No code was changed in this verification/documentation reconciliation.
+- PR #38 remains open and Draft on `dev/mungil-language` at its original head; it was not rebased, merged, retargeted or force-pushed.
+- MGB1 v0.1, MGB2 and WASM32 production backends remain untouched by this typed f64/bool frontend. The new function frontend remains interpreter-only and does not yet provide typed backend lowering.
+- Next gates: independent review of parser/IR/runtime implementation; confirm adversarial normalization coverage at the whole-program envelope boundary; retain exact-head CI; then proceed to typed backend ABI/lowering as a separate design and compatibility milestone. Keep modules/imports, source maps/debugger, host ABI, capability-limited WASM execution and game/asset APIs open under Issue #30.
