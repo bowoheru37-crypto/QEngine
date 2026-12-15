@@ -628,7 +628,7 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
 test("Firebase auth initializes after first render and is shared with account UI", async ({ page }) => {
   const firebaseChunkRequests = [];
   page.on("request", request => {
-    if (/\\/firebase-[^/]+\\.js(?:\\?.*)?$/.test(request.url())) firebaseChunkRequests.push(request.url());
+    if (request.url().includes("firebaseAuth-") || request.url().includes("firebase-")) firebaseChunkRequests.push(request.url());
   });
 
   await mockExternalServices(page);
