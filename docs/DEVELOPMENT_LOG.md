@@ -1242,3 +1242,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Deployment qualification: the Build and deploy workflow completed successfully for the pull-request event; this is not evidence of a production deployment. Deployment was not claimed.
 - PR #76 remains open and Draft for review. PR #38 remains untouched. No merge, rebase, retarget, or force-push was performed. MGB1 v0.1, MGB2, WASM32 and production toolchain contracts remain unchanged.
 - Next engineering gate: independent review of typed-program normalization and parser/IR/runtime boundaries, followed by a separately specified typed backend ABI/lowering design. No typed native/WASM backend support is claimed.
+
+
+## 2026-12-15 — Local binding identifier validation
+
+- Extended parser-time canonical identifier validation to local `let` bindings. Reserved/invalid and overlong binding names now fail as `SOURCE_BINDING_NAME` at the binding token rather than being deferred to IR validation.
+- Added regression coverage for reserved binding name `let` and a 65-character binding identifier, including exact `offset` and `endOffset` assertions.
+- Verified exact code/test head `2379a24f036ec330652b8722e8a2a3a323b6a105`: Validate QEngine Web `49509284423`, Secret scanning `49509284416`, QEngine Agent API Container `49509284462`, QEngine Web E2E `49509284437`, and Build and deploy QEngine Web `49509284408` all completed successfully.
+- The GitHub Pages deployment job was skipped for the pull-request event; no deployment is claimed.
+- PR #76 remains Draft. PR #38 and production MGB1/MGB2/WASM32 contracts remain unchanged.
