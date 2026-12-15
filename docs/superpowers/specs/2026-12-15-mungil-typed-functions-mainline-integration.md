@@ -80,5 +80,5 @@ The typed function frontend is now implemented in the isolated typed modules:
 - Program compiler/runtime APIs and focused adversarial/regression tests.
 - User-facing module reference: `docs/MUNGIL_TYPED_FUNCTIONS.md`.
 
-The focused typed suite passed 43 tests at commit `e648595eafbea83633b9fbde4ec0092a1f84e897`. An aggregate-node-budget test and hard-limit clamping were added afterward; the latest exact-head CI is still running and must be green before this checkpoint is considered validated. The implementation remains interpreter-only; no MGB1/MGB2/WASM32 or production toolchain code was changed.
+The focused typed suite passed 45 tests (0 failures) at exact source head `50348fbdd4f7467b658d308c56c11d2bea00d9d6`. Exact-head GitHub Actions passed: production build/typecheck, lint/security/script checks, planning-adapter tests (57 passed), production Docker smoke, GitHub Pages build/artifact verification, Agent API container, secret scanning, Chromium desktop/mobile E2E, Godot headless validation, and Lighthouse/Web Vitals thresholds. The implementation remains interpreter-only; no MGB1/MGB2/WASM32 or production toolchain code was changed. The implementation remains interpreter-only; no MGB1/MGB2/WASM32 or production toolchain code was changed.
 
