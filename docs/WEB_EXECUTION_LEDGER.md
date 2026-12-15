@@ -1268,3 +1268,15 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - PR #38 / `dev/mungil-language`: 159 ahead / 187 behind. Historical Draft branch. Typed frontend and browser workbench are already integrated via #77 and #79. Preserve the existing Mungil language compatibility boundary; no wholesale merge.
 - PR #29 / `feat/mungil-engine-2-universal-game-intelligence`: 196 ahead / 190 behind. Large divergent Draft program branch with remaining runtime/provider/device acceptance. Selectively port only unique approved changes on current main.
 - Issues #30 and #28 and PR comments #38/#29 have been refreshed with these current comparisons. No implementation or acceptance criteria were changed by this topology-only update.
+
+
+## 2026-12-15 — Asset import concurrency integrity hardening
+
+- Active Web integration branch `integration/asset-workspace-mainline` was reconciled to the current main tree via merge commit `c11d6f61a7b0e0f1a14d791c8400986aa85c8c8f`; the merge retains the prior integration branch as a second parent and supersedes its stale workflow/docs snapshot with the verified main tree.
+- PR #38 was audited file-by-file against canonical mainline ownership. Its old AssetWorkspace/assetPipeline and workbench are not copied: current main already owns ProjectAssetLibrary, assetManifest, assetStore, projectAssetImport, projectAssetBundle, worldDocuments, and MungilWorkbenchView/toolchain.
+- New gap: UI-level SHA-256 deduplication can race across browser tabs because the storage transaction did not check content hashes. `saveStoredAsset` now checks existing project rows inside the same IndexedDB readwrite transaction and rejects identical content with `ASSET_DUPLICATE_CHECKSUM`.
+- The ProjectAssetLibrary catches only that expected duplicate race, counts it as skipped, and continues importing remaining files. Other failures still stop the batch and remain visible.
+- The IndexedDB browser regression now uses distinct payloads for the 200-item concurrency/count-limit test and adds a two-tab same-content race test. The race must yield exactly one stored record and one `ASSET_DUPLICATE_CHECKSUM` rejection.
+- Changed paths: `src/lib/assetStore.ts`, `src/components/ProjectAssetLibrary.tsx`, `tests/asset-store.spec.js`, `docs/DEVELOPMENT_LOG.md`, `docs/WEB_EXECUTION_LEDGER.md`.
+- Exact-head Validate, E2E (IndexedDB + legacy PWA + root desktop/mobile/game/offline + Godot + three Lighthouse audits), MCP, Agent API, Build/artifact and Secret Scanning are required before this slice can be accepted or promoted. No test result is claimed until those runs finish on the final head.
+- Issue #36 remains open; this bounded race fix does not imply support for SVG/GIF/video/3D decoders, visual world editing/runtime binding, physical-device/assistive-technology acceptance, or production operations.
