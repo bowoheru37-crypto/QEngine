@@ -330,7 +330,7 @@ export function App() {
     const startAuth = () => {
       if (cancelled || authBootedRef.current || authStartPromiseRef.current) return;
 
-      authStartPromiseRef.current = Promise.all([import('firebase/auth'), import('./firebase')])
+      authStartPromiseRef.current = Promise.all([import('firebase/auth'), import('./firebaseAuth')])
         .then(([authModule, firebaseModule]) => {
           if (authBootedRef.current) return;
 
@@ -427,7 +427,7 @@ export function App() {
   const refreshSavedGames = useCallback(async () => {
     try {
       const [firebaseModule, repository] = await Promise.all([
-        import('./firebase'),
+        import('./firebaseAuth'),
         import('./lib/gameRepository'),
       ]);
       const pubPromise = repository.fetchPublicArcadeGames();
@@ -927,7 +927,7 @@ export function App() {
       }
     }
     try {
-      const { signInWithGoogle } = await import('./firebase');
+      const { signInWithGoogle } = await import('./firebaseAuth');
       const cred = await signInWithGoogle();
       if (!cred?.user) {
         // Redirect flow triggered (mobile browser) — page will resume after Google redirect
@@ -1543,7 +1543,7 @@ export function App() {
                 onUpdateSettings={setEngineSettings}
                 isSignedIn={Boolean(user)}
                 onSignIn={() => {
-                  void import('./firebase')
+                  void import('./firebaseAuth')
                     .then(({ signInWithGoogle }) => signInWithGoogle())
                     .catch((error) => notify('err', getGoogleAuthErrorMessage(error)));
                 }}
@@ -1727,7 +1727,7 @@ export function App() {
               void import('./lib/apiKeyService')
                 .then(({ clearCachedUserApiKeySession }) => clearCachedUserApiKeySession())
                 .catch(() => {});
-              void import('./firebase').then(({ logOut }) => logOut());
+              void import('./firebaseAuth').then(({ logOut }) => logOut());
             }}
           />
         </React.Suspense>
