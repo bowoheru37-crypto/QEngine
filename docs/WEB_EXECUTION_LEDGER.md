@@ -1228,3 +1228,23 @@ Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531
 - PR #79 deliberately does not copy the older compiler, typed frontend, asset store or asset validation modules from PR #38. Remaining PR #38 AssetWorkspace/assetPipeline/assetBundle changes require separate behavior and duplication audit against main's project asset import/export, manifest, bundle, storage and world-document systems.
 - The branch handoff and typed-language docs from PR #38 were not copied verbatim because their PR pointers and milestone status are stale; canonical typed-function/toolchain contracts remain in docs/MUNGIL_TYPED_FUNCTIONS.md and docs/MUNGIL_LANGUAGE_WASM_TOOLCHAIN.md.
 - PR #79 remains Draft pending final documentation-head CI and review. No merge, issue closure, production deployment or physical-device acceptance is claimed here.
+
+
+## E2E setup optimization — exact failure analysis and correction (2026-12-15)
+
+- Baseline: run `49577088273`, successful, approximately 16m 48s; `playwright install --with-deps chromium` consumed approximately 14m 44s. IndexedDB/legacy PWA/root app suites were approximately 5s/10s/24s.
+- PR #81 exact head `3475f474cd1539ad58b4c89f13ccd9ace11a062a`, E2E run `49582092955`: pinned Chromium verification passed; IndexedDB setup passed; root React E2E passed 25/25. Legacy PWA server failed to start because `python3` was missing from the official container. Lighthouse produced all three reports but the summary/threshold step failed because `python` was missing. Godot headless validation was skipped because an earlier step failed.
+- The initial `unzip` bootstrap issue had already been corrected on the PR #81 branch; that correction is not sufficient to satisfy the PWA and Lighthouse runtime requirements.
+- Fresh main-based remediation branch installs `python3` with `unzip` and changes both workflow Python invocations to `python3`. No browser/test suite, threshold, Lighthouse repetition or Godot validation is removed or weakened. This is a compatibility fix; measured end-to-end speedup remains unproven until the full exact-head run succeeds and duration is recorded.
+- Issue #80 remains OPEN. Acceptance requires full exact-head E2E, all browser suites, Godot headless, three Lighthouse audits and thresholds, and a valid runtime comparison against the baseline.
+
+
+## Current live checkpoint — after PR #79 merge (2026-12-15)
+
+**Main SHA:** `40ed88edeb5dbfe4e67d992856449f8e4df5a150`.
+
+- PR #79 merged to main at `40ed88edeb5dbfe4e67d992856449f8e4df5a150`. Exact PR head `0c9e0bbe4960cbc41debe11f3c84c049babd883e`: Validate 49577088547 PASS; Secret Scanning 49577088333 PASS; Build/artifact 49577088266 PASS (deployment skipped for PR event); MCP Bridge 49577088221 PASS; Web E2E 49577088273 PASS. Post-merge push workflow lookup and combined status had no records yet; post-merge verification remains pending.
+- PR #81 was closed as superseded after its E2E failure exposed missing `python3` in the official container. Fresh main-based PR #84 carries the corrected setup; full exact-head checks and measured runtime remain pending.
+- PR #82 was closed as superseded by the current-main documentation update. PR #83 was also superseded by this combined current-main PR #84 so that documentation paths and the E2E workflow fix can be validated together.
+- Remaining product PRs: #38 (159 ahead / 181 behind; no wholesale merge) and #29 (196 ahead / 184 behind; selective current-main reconciliation required). PR #84 carries the documentation checkpoint and E2E workflow compatibility correction.
+- Open issue checkpoint comments exist on #20–#28, #30, #36, #71 and #80. #30 records PR #77/#78/#79 merge status; #80 remains open until full browser/Godot/Lighthouse validation and runtime comparison pass.

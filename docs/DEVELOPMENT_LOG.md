@@ -1264,3 +1264,23 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Code head b814a26f199694d22136c5d2ec15f42d4189d019 passed exact-head CI: Secret Scanning 49575884806; Build 49575884834; Validate 49575884667; QEngine Web E2E 49575884653. E2E included IndexedDB, legacy PWA, root React desktop/mobile/game/offline tests, Godot 4 headless, three Lighthouse audits and enforced Lighthouse/Web Vitals thresholds. Lighthouse artifact: qengine-lighthouse-report 16896284782.
 - PR #79 is a bounded selective integration, not full Mungil issue acceptance. PR #38 remains Draft/open as historical source pending separate asset-workspace and documentation reconciliation. Issue #30 remains open.
 - Added/updated the current Mungil handoff, documentation index, execution ledger and README to reflect the verified code head and prevent stale branch instructions from being reused. Documentation commit(s) require fresh exact-head CI before PR #79 can merge.
+
+
+## 2026-12-15 — E2E container validation and compatibility correction
+
+- Baseline E2E run `49577088273`: successful, approximately 16m 48s total; approximately 14m 44s was spent in `playwright install --with-deps chromium`, while IndexedDB, legacy PWA and root app browser suites took approximately 5s, 10s and 24s.
+- The Playwright container optimization uses the official `mcr.microsoft.com/playwright:v1.66.0-noble` image matching the pinned test version, preinstalled Chromium/OS browser libraries and a cache keyed by `tests/package.json`. Lighthouse remains sequential and all suites/thresholds are retained.
+- First container attempt failed during Bun bootstrap because `unzip` was missing; a minimal utility install was added instead of restoring Playwright's large `install --with-deps` step.
+- Exact PR head `3475f474cd1539ad58b4c89f13ccd9ace11a062a`, E2E run `49582092955`: browser installation and Chromium verification passed; root React E2E passed 25/25; legacy PWA could not start because `python3` was absent; three Lighthouse audits ran but threshold-summary execution failed because `python` was absent; Godot validation was skipped after the earlier legacy PWA failure. E2E therefore FAILED; no runtime speedup or complete coverage pass is claimed.
+- Corrective change on a fresh main-based branch: install the minimal `python3` runtime alongside `unzip` and invoke `python3` explicitly for the Godot fixture check and Lighthouse summary. This preserves the official browser image, avoids reinstalling browser system dependencies, and retains all existing assertions and test suites.
+- The correction is awaiting exact-head CI. Issue #80 remains open until the full workflow passes, all three Lighthouse thresholds pass, Godot headless validation runs, and measured duration is compared against the 16m 48s baseline.
+
+
+## 2026-12-15 — Mungil browser workbench merged to main
+
+- PR #79 merged by squash at `40ed88edeb5dbfe4e67d992856449f8e4df5a150` from exact head `0c9e0bbe4960cbc41debe11f3c84c049babd883e`.
+- Integrated the isolated lazy-loaded browser Mungil Workbench against canonical `src/lib/mungilToolchain.ts` v0.3.0, with a dedicated navigation entry and Chromium coverage for source compile/run, source/bytecode import-export and WASM validation-only import.
+- Compatibility boundary preserved: no legacy compiler/runtime/typed-IR replacement; no dependency changes; arbitrary imported WASM is compiled for validation only and is not instantiated or executed.
+- Exact PR-head workflows: Validate 49577088547 PASS; Secret Scanning 49577088333 PASS; Build/artifact 49577088266 PASS (deployment skipped on PR event); MCP Bridge 49577088221 PASS; Web E2E 49577088273 PASS. No review submissions or unresolved review threads were present.
+- Post-merge push workflow lookup and combined status had not yet reported checks at the time of this record. Recheck main SHA `40ed88edeb5dbfe4e67d992856449f8e4df5a150`; do not claim post-merge verification until runs complete.
+- Issue #30 updated: this accepts only the workbench integration slice. Native typed bytecode lowering, modules/imports, closures, host ABI, sandboxed runtime and engine integration remain open.
