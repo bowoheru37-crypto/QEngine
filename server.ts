@@ -80,6 +80,18 @@ const referenceUrlAllowedHosts = new Set(
 );
 
 app.disable('x-powered-by');
+
+// Baseline response hardening for the web app and API. HSTS is emitted only
+// in production, where the public ingress is expected to terminate HTTPS.
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
 app.use(express.json({ limit: '4mb' }));
 
 const MAX_GENERATION_PROMPT_CHARS = 12_000;
