@@ -283,19 +283,9 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
     "base64"
   );
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
-  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.mp3,.ogg,.wav");
-
-  // Browser accept filters are only a UX hint: a crafted file selection must
-  // still be rejected by byte-level format inspection before IndexedDB writes.
-  await input.setInputFiles({
-    name: "untrusted.svg",
-    mimeType: "image/svg+xml",
-    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
-  });
-  await expect(page.getByRole("alert")).toContainText("Format file belum didukung");
-  await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
 
   try {
+    // Apply the quota override before opening Asset Studio, which initializes IndexedDB.
     await cdp.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1 });
     const limitedQuota = await cdp.send("Storage.getUsageAndQuota", { origin });
     expect(limitedQuota.overrideActive).toBe(true);
@@ -303,6 +293,17 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
 
     await page.getByRole("button", { name: "Asset Studio" }).click();
     await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toBeVisible();
+    await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.mp3,.ogg,.wav");
+
+    // Browser accept filters are only a UX hint: a crafted file selection must
+    // still be rejected by byte-level format inspection before IndexedDB writes.
+    await input.setInputFiles({
+      name: "untrusted.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+    });
+    await expect(page.getByRole("alert")).toContainText("Format file belum didukung");
+    await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
 
     // Add a valid CRC-protected ancillary PNG text chunk so the file remains
     // structurally valid while exceeding the enforced one-byte origin quota.
