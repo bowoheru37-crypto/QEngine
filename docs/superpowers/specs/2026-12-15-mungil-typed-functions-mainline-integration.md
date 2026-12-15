@@ -1,7 +1,7 @@
 # Mungil Typed Functions — Mainline Integration Plan
 
 **Date:** 2026-12-15  
-**Status:** implementation boundary approved for isolated development; feature not yet implemented  
+**Status:** implemented on the isolated development branch; exact-head CI verification pending  
 **Target branch:** `dev/mungil-typed-functions-mainline`  
 **Compatibility baseline:** current `main` Mungil v0.3.0, MGB1 v0.1 and MGB2/WASM32
 
@@ -66,3 +66,19 @@ Not included: modules/imports, closures, first-class functions, host callbacks, 
 ## Relationship to PR #38
 
 PR #38 remains open and Draft on `dev/mungil-language`. It is not rebased, merged, retargeted or force-pushed. This branch is a clean development line from current `main` to prevent old experimental commits from obscuring the integration work. Any eventual PR should be reviewed against current mainline and exact-head CI before the feature is considered complete.
+
+
+## Implementation checkpoint (2026-12-15)
+
+The typed function frontend is now implemented in the isolated typed modules:
+
+- IR call expressions and signature-aware checking.
+- Typed program envelope with bounded normalization and aggregate expression-node accounting.
+- Parser grammar for ordered function declarations, typed parameters/returns, and calls.
+- Earlier-function visibility and direct self-recursion; forward and mutual references rejected.
+- Isolated parameter frames, left-to-right exactly-once argument evaluation, fuel and call-depth metering.
+- Program compiler/runtime APIs and focused adversarial/regression tests.
+- User-facing module reference: `docs/MUNGIL_TYPED_FUNCTIONS.md`.
+
+The focused typed suite passed 43 tests at commit `e648595eafbea83633b9fbde4ec0092a1f84e897`. An aggregate-node-budget test and hard-limit clamping were added afterward; the latest exact-head CI is still running and must be green before this checkpoint is considered validated. The implementation remains interpreter-only; no MGB1/MGB2/WASM32 or production toolchain code was changed.
+
