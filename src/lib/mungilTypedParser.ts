@@ -1,4 +1,4 @@
-import { checkTypedIR, type MungilType, type TypedExpr, type TypedIRLimits, type TypedDiagnostic, type TypedFunctionSignature } from "./mungilTypedIR";
+import { checkTypedIR, isValidMungilIdentifier, type MungilType, type TypedExpr, type TypedIRLimits, type TypedDiagnostic, type TypedFunctionSignature } from "./mungilTypedIR";
 import { checkTypedProgram, type TypedProgram } from "./mungilTypedFunctions";
 
 export interface MungilSourceSpan { start: number; end: number; }
@@ -87,7 +87,7 @@ class TypedParser {
     while (this.peek().value === "fn") {
       const start = this.take("fn");
       const name = this.take();
-      if (name.kind !== "identifier") throw new ParseFailure("SOURCE_FUNCTION_NAME", "Nama fungsi tidak valid.", name);
+      if (name.kind !== "identifier" || !isValidMungilIdentifier(name.value)) throw new ParseFailure("SOURCE_FUNCTION_NAME", "Nama fungsi tidak valid atau menggunakan keyword/reserved identifier.", name);
       if (functionNames.has(name.value)) throw new ParseFailure("SOURCE_DUPLICATE_FUNCTION", "Nama fungsi sudah digunakan.", name);
       if (functions.length >= this.limits.maxFunctions) throw new ParseFailure("SOURCE_FUNCTION_LIMIT", "Batas jumlah fungsi terlampaui.", name);
       this.take("(");
@@ -96,7 +96,7 @@ class TypedParser {
       if (this.peek().value !== ")") {
         do {
           const paramName = this.take();
-          if (paramName.kind !== "identifier") throw new ParseFailure("SOURCE_PARAMETER_NAME", "Nama parameter tidak valid.", paramName);
+          if (paramName.kind !== "identifier" || !isValidMungilIdentifier(paramName.value)) throw new ParseFailure("SOURCE_PARAMETER_NAME", "Nama parameter tidak valid atau menggunakan keyword/reserved identifier.", paramName);
           if (paramNames.has(paramName.value)) throw new ParseFailure("SOURCE_DUPLICATE_PARAMETER", "Nama parameter duplikat.", paramName);
           this.take(":");
           const paramType = this.take();
