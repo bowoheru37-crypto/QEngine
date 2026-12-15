@@ -45,6 +45,7 @@ This index is the navigation map for repository documentation. Keep one canonica
 | Render deployment | [Render Deployment](DEPLOYMENT_RENDER.md) | Render staging blueprint and server deployment instructions. |
 | Firebase security operations | [Firebase Security](SECURITY_FIREBASE.md) | Credential exposure, rotation and operator actions. |
 | Firestore security invariants | [Firestore Security Specification](../security_spec.md) | Rules-level data invariants and adversarial access expectations. |
+| AI agent resource-abuse audit | [AI Agent Resource-Abuse Audit](security/AI_AGENT_RESOURCE_ABUSE_AUDIT.md) | Limited static review and operational follow-up; not a production-clean certification. |
 | Mobile audit and recovery history | [Mobile Device Audit — 2026-12-15](MOBILE_DEVICE_AUDIT_2026-12-15.md) | Consolidated device evidence, production white-screen recovery, runtime fallback follow-up and physical-device acceptance limits. |
 
 ## Decision records and working artifacts
