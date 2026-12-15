@@ -1280,3 +1280,10 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Changed paths: `src/lib/assetStore.ts`, `src/components/ProjectAssetLibrary.tsx`, `tests/asset-store.spec.js`, `docs/DEVELOPMENT_LOG.md`, `docs/WEB_EXECUTION_LEDGER.md`.
 - Exact-head Validate, E2E (IndexedDB + legacy PWA + root desktop/mobile/game/offline + Godot + three Lighthouse audits), MCP, Agent API, Build/artifact and Secret Scanning are required before this slice can be accepted or promoted. No test result is claimed until those runs finish on the final head.
 - Issue #36 remains open; this bounded race fix does not imply support for SVG/GIF/video/3D decoders, visual world editing/runtime binding, physical-device/assistive-technology acceptance, or production operations.
+
+
+### PR #88 validation correction — 2026-12-15
+
+- Initial head `7fb6e2630f1dddfae4ab0dfab7baa6868d5baf7c` E2E run `49589142906` failed in the IndexedDB asset-store suite.
+- Review of the modified fixture identified the mismatch: unique payloads are now 6 bytes each, but the 200-record aggregate assertion still expected 800 bytes. Corrected the expected aggregate to 1,200 bytes. No production threshold or assertion was weakened.
+- This correction creates a new head and invalidates the initial run for acceptance. Require fresh Validate, Web E2E, Build/artifact, MCP, Agent API and Secret Scanning results on the corrected exact SHA.
