@@ -152,6 +152,11 @@ export function normalizeTypedProgram(root: unknown, limits: TypedProgramLimits 
 export function checkTypedProgram(root: TypedProgram, limits: TypedProgramLimits = {}): TypedProgramCheckResult {
   const normalized = normalizeTypedProgram(root, limits);
   if (!normalized.ok) return { ok: false, diagnostics: [normalized.diagnostic] };
+  const boundedLimits: TypedIRLimits = {
+    maxNodes: positiveLimit(limits.maxNodes, 512),
+    maxDepth: positiveLimit(limits.maxDepth, 64),
+    maxBindings: positiveLimit(limits.maxBindings, 128),
+  };
   const signatures = new Map<string, TypedFunctionSignature>();
   const diagnostics: TypedDiagnostic[] = [];
   for (const fn of normalized.program.functions) {
@@ -165,11 +170,11 @@ export function checkTypedProgram(root: TypedProgram, limits: TypedProgramLimits
     // Register before checking the body to permit direct recursion only.
     signatures.set(fn.name, { params: fn.params.map(param => param.type), returnType: fn.returnType });
     const env = new Map<string, MungilType>(fn.params.map(param => [param.name, param.type]));
-    const checked = checkTypedIRWithSignatures(fn.body, signatures, env, limits);
+    const checked = checkTypedIRWithSignatures(fn.body, signatures, env, boundedLimits);
     for (const item of checked.diagnostics) diagnostics.push({ ...item, path: "$.functions." + fn.name + item.path.slice(1) });
     if (checked.type !== fn.returnType) diagnostics.push(diagnostic("PROGRAM_RETURN_TYPE", "Function body does not match declared return type.", "$.functions." + fn.name));
   }
-  const checkedBody = checkTypedIRWithSignatures(normalized.program.body, signatures, new Map(), limits);
+  const checkedBody = checkTypedIRWithSignatures(normalized.program.body, signatures, new Map(), boundedLimits);
   diagnostics.push(...checkedBody.diagnostics.map(item => ({ ...item, path: "$.body" + item.path.slice(1) })));
   if (checkedBody.type !== normalized.program.type) diagnostics.push(diagnostic("PROGRAM_RESULT_TYPE", "Program result annotation is incorrect.", "$.type"));
   return { ok: diagnostics.length === 0, type: checkedBody.type, diagnostics };
@@ -181,6 +186,11 @@ export function optimizeTypedProgram(root: TypedProgram, limits: TypedProgramLim
   if (!normalized.ok) throw new Error("Typed program rejected: " + normalized.diagnostic.code + ".");
   const checked = checkTypedProgram(normalized.program, limits);
   if (!checked.ok) throw new Error("Typed program rejected: " + checked.diagnostics.map(item => item.code).join(", ") + ".");
+  const boundedLimits: TypedIRLimits = {
+    maxNodes: positiveLimit(limits.maxNodes, 512),
+    maxDepth: positiveLimit(limits.maxDepth, 64),
+    maxBindings: positiveLimit(limits.maxBindings, 128),
+  };
   const signatures = new Map<string, TypedFunctionSignature>(
     normalized.program.functions.map(fn => [fn.name, { params: fn.params.map(param => param.type), returnType: fn.returnType }]),
   );
@@ -188,9 +198,9 @@ export function optimizeTypedProgram(root: TypedProgram, limits: TypedProgramLim
     ...normalized.program,
     functions: normalized.program.functions.map(fn => ({
       ...fn,
-      body: optimizeTypedIRWithSignatures(fn.body, signatures, new Map(fn.params.map(param => [param.name, param.type] as const)), limits),
+      body: optimizeTypedIRWithSignatures(fn.body, signatures, new Map(fn.params.map(param => [param.name, param.type] as const)), boundedLimits),
     })),
-    body: optimizeTypedIRWithSignatures(normalized.program.body, signatures, new Map(), limits),
+    body: optimizeTypedIRWithSignatures(normalized.program.body, signatures, new Map(), boundedLimits),
   };
 }
 
