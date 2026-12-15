@@ -1177,3 +1177,12 @@ Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531
 - No source, cache, archive, asset, dependency, runtime, workflow or branch was modified/deleted by this inventory. No exact-blob match is authorized for deletion solely by hash.
 - Next safe cleanup gate: inspect the Android instrumented asset import workflow and run its regeneration/build path; if it proves caches disposable, remove only the generated `.godot` outputs, update the local ignore rule to cover regenerated cache, and verify the Android instrumented tests plus the full required PR matrix on the resulting exact head. Keep the app icon pairs, all vendor files, source archive, licenses and historical Git evidence.
 - This inventory is a new point-in-time finding; it does not overwrite the immutable earlier audit or supersede live GitHub state. PR #74's current head and all workflow conclusions must be refreshed after any commit.
+
+
+## 2026-12-15 — Desktop/mobile visual UI audit gate
+
+- Added `tests/root-ui-audit.spec.js` to exercise all nine primary React navigation tabs, verify active-tab state, inventory visible interactive controls for accessible names, detect horizontal overflow, capture per-view screenshots, exercise keyboard activation and Studio Drawer open/close, and check the production API health endpoint plus same-origin HTTP 5xx responses.
+- Updated `playwright.root.config.cjs` with two explicit projects: existing root application regressions remain on Pixel 7 emulation; the visual UI audit runs on both Pixel 7 emulation and Desktop Chrome. Existing test files and browser harnesses remain the canonical owners; no duplicate Playwright configuration or runtime library was introduced.
+- Screenshots are written under `artifacts/qengine-ui-audit/<project>/`, which is included in the existing E2E artifact upload path.
+- Scope is an initial visual/navigation/accessibility/backend-health gate, not proof that every action in every feature has been functionally exercised. Feature-level interactions and backend contracts still require explicit dedicated tests; physical Android, Firefox/WebKit, assistive-technology and real GPU/audio behavior remain separate acceptance evidence.
+- Changes committed to the governed `integration/asset-workspace-mainline` branch. Exact-head Validate, Chromium desktop/mobile E2E, Agent API container, MCP, Pages artifact and Secret Scanning checks are required before acceptance. No merge to `main` or production deployment is claimed.
