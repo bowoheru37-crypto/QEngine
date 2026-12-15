@@ -1186,3 +1186,13 @@ Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531
 - Screenshots are written under `artifacts/qengine-ui-audit/<project>/`, which is included in the existing E2E artifact upload path.
 - Scope is an initial visual/navigation/accessibility/backend-health gate, not proof that every action in every feature has been functionally exercised. Feature-level interactions and backend contracts still require explicit dedicated tests; physical Android, Firefox/WebKit, assistive-technology and real GPU/audio behavior remain separate acceptance evidence.
 - Changes committed to the governed `integration/asset-workspace-mainline` branch. Exact-head Validate, Chromium desktop/mobile E2E, Agent API container, MCP, Pages artifact and Secret Scanning checks are required before acceptance. No merge to `main` or production deployment is claimed.
+
+
+## 2026-12-15 — E2E failure isolation and harness correction
+
+- Rechecked workflow run `49545658880` on the then-current UI-audit head. Five other workflows passed; E2E failed and therefore the integration gate remains red.
+- Lighthouse thresholds passed independently: three-run Performance 99/98/98, Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100; median LCP 1,967.6 ms, CLS 0, TBT 0 ms, and unused JavaScript 34,736 bytes (75.78% below the recorded baseline).
+- Failure isolation found that the new root React UI audit was also discovered by the legacy PWA Playwright configuration. That configuration serves `apps/qengine-prompt-studio` with Python's static server on port 4173, so its `/api/health` request correctly returned 404. Excluded the root-only audit from the legacy PWA config; it remains owned by `playwright.root.config.cjs`, which starts the Express production server.
+- The root React test configuration independently exposed one visible, unnamed input on the Prompt Studio view. Added bounded DOM markup and parent-text diagnostics to the failure payload so the next exact-head run identifies the actual control without weakening the accessible-name assertion.
+- The legacy PWA suite reported 38 passed and two failures, both from the misrouted root UI audit. Root React suite also failed on the unnamed input assertion; all remaining test outcomes must be rechecked on the new head.
+- This correction changes test harness isolation and diagnostic quality only. It does not claim the unnamed input is fixed, does not change production runtime behavior, and does not authorize merge. The next run must pass both legacy PWA and root React desktop/mobile audits on the exact same head.
