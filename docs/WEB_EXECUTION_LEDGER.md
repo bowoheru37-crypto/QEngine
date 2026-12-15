@@ -1,3 +1,16 @@
+## CURRENT EXECUTION AUTHORITY — 2026-12-15 (Asset Studio intake parity regression coverage)
+
+- Branch/PR governance is unchanged: `integration/asset-workspace-mainline`, PR #74 Draft; no merge, main write, deployment, live provider call, or physical-device acceptance is performed by this work.
+- The active Project Asset Library intake format list is now centralized in `src/lib/projectAssetImport.ts` as `PROJECT_ASSET_LIBRARY_FORMATS`; the browser picker hint `PROJECT_ASSET_LIBRARY_ACCEPT` is derived from it, and byte inspection uses the same list. `ProjectAssetLibrary.tsx` no longer maintains a second allowlist.
+- Supported active intake remains PNG, WebP, GIF, MP3, OGG and WAV only. SVG, video and 3D model intake/preview are not enabled by this change. The picker `accept` attribute is UX guidance only; untrusted files must still pass byte-level inspection.
+- Added a unit regression asserting the canonical formats and derived picker string. Added root-app browser E2E assertions for the rendered desktop/mobile picker hint and for rejecting a crafted SVG selection that bypasses the picker filter, before IndexedDB persistence.
+- Existing root-app E2E already covers the real Asset Studio quota recovery, image preview, download, delete, object-URL cleanup, asset ZIP round-trip, project graph ZIP round-trip, world documents, mobile viewport and legacy-reference repair. This work extends those journeys; it does not claim every cancellation/reference/rollback scenario is now fully covered.
+- Commit `e94b912cad44201fb14115a507111420a70da6a8` contains the UI regression additions. Exact-head push and PR workflows are running; no result is accepted until all relevant workflows finish on the final documentation-synchronized head.
+- Next acceptance work remains targeted: inspect any failures on the exact head; add explicit cancellation/reference-protection/rollback adversarial cases where existing specs do not already prove them; retain the separate physical itel A70 low-memory gate. Do not add video/GLB preview until capability handlers, bounded decoding and runtime integration are implemented and tested.
+- Preserve asset manifest V1, project identity, graph revision and rollback contracts, current generation pipeline, QDAS-001 layout and the existing test framework. No duplicate test framework or parallel asset model.
+
+---
+
 ## CURRENT EXECUTION AUTHORITY — 2026-12-15 (Asset Studio capability audit)
 
 - Repository/branch: `bowoheru37-crypto/QEngine` / `integration/asset-workspace-mainline`. This is a documentation reconciliation only; no runtime behavior or acceptance status is changed by this entry.
