@@ -65,7 +65,7 @@ export function normalizeTypedIR(root: unknown, limits: TypedIRLimits = {}): Typ
     if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return null;
     if (seen.has(value)) return null;
     seen.add(value);
-    const descriptors = Object.getOwnPropertyDescriptors(value) as PropertyDescriptorMap;
+    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as PropertyDescriptorMap;
     const keys = Reflect.ownKeys(descriptors);
     const lengthDescriptor = descriptors["length"];
     if (!lengthDescriptor || !("value" in lengthDescriptor) || !Number.isSafeInteger(lengthDescriptor.value)) return null;
