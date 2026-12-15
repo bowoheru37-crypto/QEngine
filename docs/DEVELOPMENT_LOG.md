@@ -1173,3 +1173,20 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Chromium desktop/mobile E2E run `49381131691`: IN PROGRESS at this checkpoint. It had passed app build, shared Redis integration, dependency install, Playwright Chromium install and project-scoped IndexedDB tests; legacy PWA/root mobile-game-offline E2E, Godot headless and Lighthouse remained queued/running.
 - This evidence is exact to the recorded source SHA. The documentation synchronization commit that follows requires a final exact-head CI rerun; no stale result is carried forward.
 
+
+
+## 2026-12-15 — Repository-wide audit and documentation reconciliation
+
+- Performed a live GitHub inventory of repository metadata, all branch refs returned (43), all PRs returned (61), open non-PR issues (12), recent commits, workflow runs, workflow definitions, package scripts/dependencies, and the recursive main Git tree (7,693 entries; not truncated).
+- Baseline at audit start: main `495c90942a0a934638d7a4b9db6159b13b4531fd`; `integration/asset-workspace-mainline` `d74f506c4fb4efc72d7c22d321186bf56b51960d`; 94 commits ahead / 0 behind.
+- Live PR inventory: #74 is the governed Draft Web integration PR to main; #75 is a Draft stacked DNA PR targeting the integration branch; #73 is an independent Mungil browser-regression PR; #38 and #29 are separate Draft Mungil roadmap workstreams. No PR was merged and no issue was closed.
+- Diagnosed PR #74 E2E run `49431391363`: Project Asset Studio browser test failed to locate the `Tambah aset` label/file input at `tests/root-app.spec.js:233`; 21 passed, one failed. Other inspected Validate, Agent API, MCP, Secret Scanning and Pages build checks passed on that recorded SHA.
+- Diagnosed PR #73 E2E run `49390264953`: Web IDE browser test failed to locate button `Compile MGB2 + WASM` at `tests/root-app.spec.js:955`; 22 passed, one failed. Validate and Secret Scanning passed on that recorded SHA.
+- PR #75 current inspected head `91831b8a9a6d033611c0dec1709f0e693146f8c9` passed Validate `49457114964`, E2E `49457114976`, and Secret Scanning `49457115086`. This does not authorize independent promotion of the stacked PR.
+- Found five `dev/*` branch refs sharing the same full commit SHA `13200e3725db4c6ddc6fec792238c7e0557db79e`; they remain untouched pending reference/automation review. All 43 branch list entries report unprotected; rulesets endpoint is empty. Direct branch-protection details were unavailable to the integration (HTTP 403), so owner/admin configuration and verification is still required.
+- Confirmed Issue #71 remains open for Firebase public web configuration and Google provider/authorized-domain setup. Issues #20–#30 and #36 remain open roadmap/acceptance work.
+- Added `docs/REPOSITORY_AUDIT_2026-12-15.md` with the complete branch inventory, PR and issue disposition, workflow list, exact CI diagnostics, security/governance findings and release gates (commit `b316b1d0b3920f1f1727b9bbbfda288c584e27f2`).
+- Reconciled the live header in `docs/INTEGRATION_GOVERNANCE.md` without deleting historical checkpoint sections (commit `2298352b5f397e59cb325159be166d2aca998100`).
+- Added the latest authoritative snapshot and exact-head evidence to `docs/WEB_EXECUTION_LEDGER.md` (commit `e03520a51fc22ac3d80759de66fd4a9c4b02c647`).
+- Documentation-only changes: no application source, runtime, schema, dependency, lockfile, Firebase secret/config value, deployment resource or production behavior changed. No branch was deleted, no history was rewritten, no force-push was used, and main was not modified.
+- These documentation commits change the integration PR head; all applicable CI must be rerun on the final head. No earlier check result is inherited. The two E2E locator failures, branch protection, Firebase owner setup, physical itel A70 acceptance and remaining product/operational gates remain open.
