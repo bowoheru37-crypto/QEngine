@@ -1340,3 +1340,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Restricted the E2E push trigger to `main` only. Integration branch changes remain fully covered by the pull_request trigger targeting `main` and `integration/asset-workspace-mainline`; post-merge main push still runs the complete E2E suite.
 - No browser suites, Godot validation, Lighthouse repetitions, thresholds or assertions were removed. This eliminates redundant competing runs rather than reducing coverage.
 - New workflow head requires exact-head PR E2E and all other required CI before acceptance.
+
+
+### IndexedDB fixture diagnosis and correction — 2026-12-15
+
+- Exact PR #88 head `9b44f546722167b231fde776cb9f6b678a18dfa3`, E2E run `49589861447`: IndexedDB suite 8/10; root React desktop/mobile/game/offline 26/26; Godot 4 headless passed; all three Lighthouse runs and thresholds passed.
+- Lighthouse: Performance 98/98/99, Accessibility/Best Practices/SEO 100 in all runs, median LCP 1,868.8069 ms, CLS 0, TBT 0, unused JS 35,037 bytes (75.57% below baseline). Artifact `16903592465`.
+- Failure 1: the pre-existing atomic bundle test seeded two assets with identical bytes/checksums, contrary to the canonical `saveStoredAssets` batch contract that already rejects duplicate checksums. Reworked the fixture to use unique byte payloads, while preserving explicit duplicate-ID and checksum-mismatch assertions.
+- Failure 2: the batch-deduplication regression used IDs containing underscores after the `asset_` prefix, violating the canonical asset ID regex. Corrected them to valid hyphenated IDs.
+- Production validation was not weakened. This is test-fixture alignment with existing canonical contracts plus the new single-asset cross-tab race guard. The new test head must pass the full IndexedDB and complete E2E suites.
