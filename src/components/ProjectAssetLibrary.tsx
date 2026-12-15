@@ -12,7 +12,7 @@ import {
   MAX_PROJECT_ASSET_BUNDLE_BYTES,
   parseProjectAssetBundle,
 } from '../lib/projectAssetBundle';
-import { MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES, inspectProjectAssetFile } from '../lib/projectAssetImport';
+import { MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES, PROJECT_ASSET_LIBRARY_ACCEPT, inspectProjectAssetFile } from '../lib/projectAssetImport';
 import type { QEngineAssetFormat, QEngineAssetKind, QEngineAssetManifestV1, QEngineAssetRecord } from '../types/assets';
 import { getAssetProjectId } from '../lib/assetProjectIdentity';
 import { getStoredProjectGraph, saveStoredProjectGraph } from '../lib/projectGraphStore';
@@ -41,8 +41,6 @@ function migrateProjectGameReferences(
   return migrateLegacyGameAssetReferences(manifest, gameId, legacyEntries, updatedAt);
 }
 
-const ACCEPTED_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'mp3', 'ogg', 'wav']);
-const ACCEPT_ATTR = '.png,.webp,.gif,.mp3,.ogg,.wav';
 
 function createAssetId(): string {
   const random = new Uint8Array(16);
@@ -234,7 +232,6 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         if (file.size <= 0 || file.size > MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES) throw new Error('ASSET_FILE_LIMIT');
         const fileBuffer = await file.arrayBuffer();
         const parsed = inspectProjectAssetFile(file.name, new Uint8Array(fileBuffer));
-        if (!ACCEPTED_FORMATS.has(parsed.format)) throw new Error('ASSET_FORMAT_UNSUPPORTED');
         const kind: QEngineAssetKind = parsed.kind;
         const id = createAssetId();
         const record: QEngineAssetRecord = {
@@ -693,7 +690,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         <div className="flex flex-wrap gap-2">
           <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-[#a4f36c] px-3 text-xs font-bold text-[#09121e]">
             Tambah aset
-            <input className="hidden" type="file" multiple accept={ACCEPT_ATTR} disabled={busy}
+            <input className="hidden" type="file" multiple accept={PROJECT_ASSET_LIBRARY_ACCEPT} disabled={busy}
               onChange={(event) => { void importFiles(event.target.files); event.currentTarget.value = ''; }} />
           </label>
           <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-slate-300 px-3 text-xs font-semibold dark:border-slate-700">
