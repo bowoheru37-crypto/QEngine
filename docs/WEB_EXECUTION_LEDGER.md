@@ -1319,3 +1319,11 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - PR #88 head `f750575b07fac2798f68fb0749448aeb7a80d066`, E2E run `49590807013`: IndexedDB 9/10; root desktop/mobile/game/offline 26/26, Godot and three Lighthouse gates passed.
 - The only failure was a pre-existing batch cross-tab fixture using invalid IDs `asset_batch_race_a` / `asset_batch_race_b`; underscores violate the canonical asset ID grammar. The single-asset cross-tab regression and internal batch checksum regression both passed.
 - Changed those two fixture IDs to hyphenated forms. Production validation remains strict. Require a complete rerun on the new head before merge.
+
+
+## Security merge checkpoint — 2026-12-15
+
+- PR #88 merged `76fd1c1b595eb282a696c432cf5cba4b6f35d2a7`; exact-head Validate, E2E, MCP, Build/artifact and Secret Scanning passed. Post-merge main Validate, Build, Secret Scanning and full E2E passed.
+- PR #89 merged `e58b64783e06b18ad5d82dc76ee6292eb0889445`; indexed resource-abuse static audit. Its first Lighthouse rerun had one TBT outlier (313 ms); exact same-head retry passed all E2E and thresholds. No source behavior changed in this documentation PR.
+- PR #91 merged `01bfb76f3575dd0766d72d4a12234bdae8930c44`; security header baseline, best-effort temporary token Buffer wiping, corresponding tests, and runtime security baseline documentation. Exact PR-head Validate, MCP Bridge, Agent API Container, Secret Scanning and E2E passed. Post-merge Validate, E2E and Secret Scanning were triggered and must be checked against this merge SHA.
+- Runtime security baseline is now linked from `docs/INDEX.md`. Operator-side KMS, TLS ingress, signing/provenance, egress policy and live process/network/GPU telemetry remain unverified; repository inspection is not a clean-host attestation.
