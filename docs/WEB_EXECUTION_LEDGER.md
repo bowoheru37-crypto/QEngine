@@ -1389,3 +1389,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Branch `fix/firebase-auth-state-restoration` now starts the dynamically imported Auth module after first render/idle (or immediately for redirect/account/cloud entry), uses `onAuthStateChanged` to restore the current user, and waits for redirect-result recovery before marking initial auth state ready.
 - The generation gate defers until `authReady`; pending prompts resume for an authenticated UID or open the login modal for a confirmed Guest. The existing browser test was updated to cover post-render Auth initialization and deduplication when account UI is opened.
 - This is an implementation checkpoint only. Exact-head Validate, build, browser E2E, Pages deployment, secret scanning, and physical Android Chrome redirect/session testing are not yet recorded as passing. Issue #96 remains OPEN until evidence and live acceptance are complete.
+
+
+## CI follow-up — 2026-12-16
+
+- Exact-head Validate passed. Secret scanning, MCP Bridge and production build completed successfully; Pages deployment was skipped because this is a pull-request run.
+- E2E workflow exposed a syntax error in the new regression test's over-escaped regular expression. Fixed by using URL substring checks.
+- Lighthouse runs reported strong user-facing metrics (median Performance 98, Accessibility/Best Practices/SEO 100, median LCP 1,971 ms, CLS 0, TBT 0) but failed the existing unused-JavaScript reduction threshold: 435,022 bytes versus the 71,722-byte allowed maximum. Inspection traced the regression to importing the general Firebase module (which includes Firestore and a startup reachability probe) for Auth restoration.
+- Follow-up architecture split introduced `src/firebaseAuth.ts` and moved startup/sign-in/logout paths to the Auth-only module. Firestore is now loaded only by cloud/database features. Awaiting fresh exact-head CI to validate the optimization.
+- PR #97 remains open; no merge or production deployment until all required checks pass.
