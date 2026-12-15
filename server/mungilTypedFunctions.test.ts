@@ -84,3 +84,12 @@ test("normalizes hostile program envelopes and enforces function ceilings", () =
   });
   assert.equal(normalizeTypedProgram(accessor).ok, false);
 });
+
+test("enforces the aggregate node budget across all function bodies and entry expression", () => {
+  const block = () => ({ kind: "block" as const, type: "f64" as const,
+    expressions: Array.from({ length: 260 }, (_, index) => number(index)) });
+  const value = program([
+    { name: "many", params: [], returnType: "f64", body: block() },
+  ], block());
+  assert.equal(normalizeTypedProgram(value, { maxNodes: 512 }).ok, false);
+});
