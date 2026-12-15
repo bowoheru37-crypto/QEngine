@@ -1274,3 +1274,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Exact PR head `3475f474cd1539ad58b4c89f13ccd9ace11a062a`, E2E run `49582092955`: browser installation and Chromium verification passed; root React E2E passed 25/25; legacy PWA could not start because `python3` was absent; three Lighthouse audits ran but threshold-summary execution failed because `python` was absent; Godot validation was skipped after the earlier legacy PWA failure. E2E therefore FAILED; no runtime speedup or complete coverage pass is claimed.
 - Corrective change on a fresh main-based branch: install the minimal `python3` runtime alongside `unzip` and invoke `python3` explicitly for the Godot fixture check and Lighthouse summary. This preserves the official browser image, avoids reinstalling browser system dependencies, and retains all existing assertions and test suites.
 - The correction is awaiting exact-head CI. Issue #80 remains open until the full workflow passes, all three Lighthouse thresholds pass, Godot headless validation runs, and measured duration is compared against the 16m 48s baseline.
+
+
+## 2026-12-15 — Mungil browser workbench merged to main
+
+- PR #79 merged by squash at `40ed88edeb5dbfe4e67d992856449f8e4df5a150` from exact head `0c9e0bbe4960cbc41debe11f3c84c049babd883e`.
+- Integrated the isolated lazy-loaded browser Mungil Workbench against canonical `src/lib/mungilToolchain.ts` v0.3.0, with a dedicated navigation entry and Chromium coverage for source compile/run, source/bytecode import-export and WASM validation-only import.
+- Compatibility boundary preserved: no legacy compiler/runtime/typed-IR replacement; no dependency changes; arbitrary imported WASM is compiled for validation only and is not instantiated or executed.
+- Exact PR-head workflows: Validate 49577088547 PASS; Secret Scanning 49577088333 PASS; Build/artifact 49577088266 PASS (deployment skipped on PR event); MCP Bridge 49577088221 PASS; Web E2E 49577088273 PASS. No review submissions or unresolved review threads were present.
+- Post-merge push workflow lookup and combined status had not yet reported checks at the time of this record. Recheck main SHA `40ed88edeb5dbfe4e67d992856449f8e4df5a150`; do not claim post-merge verification until runs complete.
+- Issue #30 updated: this accepts only the workbench integration slice. Native typed bytecode lowering, modules/imports, closures, host ABI, sandboxed runtime and engine integration remain open.
