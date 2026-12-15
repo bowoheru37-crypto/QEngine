@@ -1094,3 +1094,13 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Current documentation head before this ledger synchronization: `5e13714c06b6ad5589f080687d7f88adb17a5c22`; parent is the prior market-strategy commit `ffe3a9d72efde8a07eaa5e9a03d443c16dcc3d35`.
 - No runtime, schema, asset, provider, binary, Firebase, deployment or production configuration changed.
 - The ledger synchronization itself will create a new PR head and therefore requires fresh exact-head CI. PR #74 remains Draft; do not merge until the new head has all required checks and independent product/release blockers are resolved.
+
+
+### Canonical asset metadata consolidation — 2026-12-15
+
+- On the governed `integration/asset-workspace-mainline` branch, removed the duplicate Project Asset Library MIME table from `src/lib/projectAssetImport.ts`; intake now reuses `getAssetMimeType` from `src/types/assets.ts`.
+- Removed duplicated shared MIME entries from `src/lib/gameAssets.ts`; it now delegates common formats to the same canonical helper and retains only genuinely distinct game-attachment overrides: atlas JSON/text, audio-only WebM, AAC and MIDI.
+- Preserved the separate format allowlists, asset models, quotas and validation boundaries. Generator attachments and the persistent project asset library remain complementary workflows, not interchangeable implementations.
+- Source commits: `57a54db5f3e9df363a4fdf68e98098d5e04b740b` and `a671a1044d3d5ad01dc9877f7cfecfd75e60e058`.
+- Governance now explicitly requires one canonical owner per contract/constant, evidence-based duplicate removal, compatibility aliases/adapters only, and preservation of ADR-0001 directory topology.
+- Exact-head validation for the latest source commit is pending; checks on earlier SHAs do not qualify. No merge or production deployment is claimed.
