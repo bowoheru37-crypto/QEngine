@@ -479,3 +479,31 @@ This checkpoint supersedes earlier statements above naming PR #48 or `integratio
 5. **Governance/release:** finish W0–W7 route/API/data traceability, operational evidence and explicit owner release sign-off. Preserve all current folders per QDAS-001; do not wholesale merge the stale/diverged integration branch into main.
 
 **Disposition:** PR #58 is fully merged and post-merge CI is green. This is an accepted incremental web delivery, not closure of issue #36 or full production release. The next PR should target `main` and address one independently testable remaining web slice; retain issue #36 as the umbrella acceptance record.
+
+
+## Authoritative mainline progress — 2026-12-15 (post-merge)
+
+This section supersedes the earlier 2026-12-14 checkpoints above. The historical entries remain for auditability; current status is governed by the live GitHub PR/issue state and `docs/WEB_EXECUTION_LEDGER.md`.
+
+### Accepted mainline deliveries
+
+- PR #74 — merged to `main` as `d2bada8b173ae8b8df45299cc64d88a93e615764`: governed QEngine web integration, prompt presets, asset manifest/import/export hardening, binary toolchain validation, MCP bridge, Gemini client lifecycle, and documentation/market strategy consolidation.
+- PR #73 — merged to `main` as `cf6935d95b97f6c2a44036b46f37cfefca0b3c39`: Mungil Web IDE browser source/bytecode round-trip regression coverage.
+- PR #77 — merged to `main` as `5ae2468832694cbf8cdaf63868eb07d71dd4f3d7`: bounded typed f64/bool Mungil functions frontend, tests and docs; selected Universal Game DNA validation, serialization and deep-freeze hardening; canonical schema ownership retained in `server/universalGameDNA.ts`.
+
+The current `main` ref was compared with PR #77 merge SHA and returned `identical` (0 ahead, 0 behind). PR #75 and #76 were closed as superseded after their selected changes were ported into #77; their historical branches remain available. PR #38 remains open and Draft because its separate MGB1/toolchain and Mungil Workbench work is highly divergent (159 commits ahead / 177 behind main) and must be selectively reconciled, not wholesale merged.
+
+### Exact-head validation and post-merge status
+
+- PR #77 exact pre-merge head `febec0608f5976801608a3a4c53f6deae6c2e32e`: Validate, Agent API Container, MCP Bridge, Build artifact, Secret Scanning, and Chromium desktop/mobile Web E2E all passed. The E2E workflow included IndexedDB asset-store tests, legacy PWA, root app mobile/game/offline flows, Godot 4 headless validation, three Lighthouse audits and threshold enforcement.
+- Post-merge SHA: `5ae2468832694cbf8cdaf63868eb07d71dd4f3d7`. Secret Scanning and Build workflow passed; post-merge Validate and Web E2E were still running at the time of this documentation checkpoint. Recheck final conclusions before claiming complete post-merge acceptance.
+- A successful build/artifact workflow on a PR or push is not, by itself, proof of production deployment. Firebase/Google auth, live provider credentials/quota, production host/domain, monitoring, backup/restore/rollback and physical Android-device acceptance remain separate gates.
+
+### Remaining critical path
+
+1. Reconcile PR #38's unique workbench/MGB1 deliverables into a new main-based PR with file-level ownership review, compatibility tests and exact-head CI; preserve the original branch as history.
+2. Finish the full Mungil 2.0 capability/provenance/security baseline and roadmap acceptance criteria. Typed f64/bool functions are interpreter-only; typed MGB1/MGB2/WASM32 lowering, ABI design, imports/modules, debugger/source maps and host capability controls remain deferred.
+3. Complete remaining asset/workspace cancellation, rollback, real decoder/preview, format-boundary, low-resource/mobile and assistive-technology acceptance where not already covered.
+4. Verify production deployment, Firebase authentication/configuration, provider policy, monitoring, backup/restore and tested rollback with direct operational evidence.
+
+**Disposition:** three PRs (#74, #73, #77) are merged and their selected changes are in main. This is substantial mainline integration, not completion of every project issue or full production release. Keep umbrella issues #20, #28 and #36 open until all remaining acceptance criteria have evidence.
