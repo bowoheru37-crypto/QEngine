@@ -97,3 +97,13 @@ Older multi-category branch and integration-branch procedures below/elsewhere in
 - No Web PR was active at the time this branch was restored. All future Web changes must use this single branch and one PR at a time.
 
 This is a live-state correction. Earlier checkpoint sections below are retained as historical evidence and must not override this section.
+
+
+## 3.1 Canonical ownership and duplicate resolution
+
+- Each domain contract, schema, validation rule, serialization format and shared constant has one canonical owner. Consumers import or adapt that owner; they do not maintain parallel copies.
+- Similar-looking models are not automatically duplicates. Preserve intentionally different lifecycle, trust boundary, compatibility, storage, media semantics and resource budgets; document the distinction where overlap is easy to misread.
+- Before deleting or merging a candidate, search all imports, exports, tests, workflows, runtime consumers and historical compatibility paths. Replace consumers first, add regression coverage, then remove only unreachable duplicate implementation.
+- Compatibility names may remain as type aliases or thin adapters. They must not introduce a second validator, serializer, factory, registry, constant table or state owner.
+- Keep the physical directory layout under ADR-0001. Prefer consolidation inside existing modules; any topology change requires a new ADR and full impact/rollback review.
+- Keep feature-specific documentation as contracts. Use the execution ledger for live status and the development log for chronology; do not copy status tables or implementation details into multiple documents.
