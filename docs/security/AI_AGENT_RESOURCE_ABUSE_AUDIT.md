@@ -31,6 +31,19 @@ The GitHub repository view cannot inspect live host processes, deployed containe
 7. Run agents in disposable, non-privileged sandboxes with no host Docker socket, no ambient cloud credentials, bounded CPU/memory/GPU/time, read-only source mounts where possible, and explicit approval for network or shell access.
 8. Rotate credentials only if logs or incident evidence indicate exposure; revoke suspicious sessions/tokens and preserve forensic logs first.
 
+
+## Additional workflow review
+
+A targeted review of the repository's principal workflows found:
+
+- The inspected workflows use GitHub-hosted `ubuntu-latest` runners; the search found no `self-hosted` runner declaration.
+- Several workflows declare narrow `contents: read` permissions, including the agent API, MCP bridge, and secret scan workflows.
+- Third-party actions are referenced by movable version tags (for example `actions/checkout@v4`, `oven-sh/setup-bun@v2`, and `gitleaks/gitleaks-action@v2`) rather than immutable full commit SHAs. This is a supply-chain hardening opportunity, not evidence of compromise.
+- `.github/workflows/import-godot-source.yml` declares `contents: write` and pushes extracted archive contents directly to `main`. This is the highest-privilege workflow identified in the inspected set. Keep this workflow tightly scoped, require trusted reviewed archive input, validate archive contents/symlinks and extracted paths, and consider replacing direct push with a reviewed pull request. Its write permission is workflow-purpose-related and is not itself proof of malicious behavior.
+- The deployment workflow requests Pages deployment permissions (`pages: write`, `id-token: write`) for its deployment job; those are expected for GitHub Pages publishing but should remain isolated from untrusted PR execution.
+
+These workflow findings have been added to the follow-up remediation checklist. No workflow was modified as part of this audit because the current evidence does not establish compromise and workflow behavior changes require separate CI validation.
+
 ## Safe-remediation rule
 
 Do not delete ordinary GPU rendering code, game “mining” features, cryptographic libraries, SSH deployment support, or test subprocess code solely because a keyword matches. If operational evidence confirms compromise, isolate the affected runner/host, preserve logs and image/disk evidence, rotate exposed credentials, rebuild from a known-good commit, and remove only the verified malicious artifact.
@@ -40,7 +53,7 @@ Do not delete ordinary GPU rendering code, game “mining” features, cryptogra
 - [x] Initial targeted static search performed.
 - [x] Core application manifest, server entrypoint, agent integration test, and Dockerfile inspected.
 - [x] No confirmed malicious artifact found in inspected material.
-- [ ] Full workflow and runner policy review.
+- [x] Targeted review of principal workflow runner types and declared permissions.\n- [ ] Full workflow inventory, action SHA pinning, and archive-import hardening.
 - [ ] Dependency/SBOM and artifact provenance scan.
 - [ ] Deployed host/container process and network telemetry review.
 - [ ] GPU resource anomaly review.
