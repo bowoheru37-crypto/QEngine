@@ -14,6 +14,12 @@ import {
   type MungilCompileResult,
 } from './mungilToolchain';
 import type { GeneratedGame } from '../types/game';
+import type {
+  UniversalGameDNA,
+  MechanicNode,
+  MechanicEdge,
+  CrossModalEvent,
+} from '../../server/universalGameDNA';
 
 export {
   MUNGIL_V2_SHOWCASE,
@@ -89,112 +95,14 @@ export interface ParsedGlbInfo {
   previewPolygons: Array<{ points: Array<[number, number, number]>; color: string }>;
 }
 
-export interface UniversalDnaNodeLike {
-  id: string;
-  type: string;
-  inputs?: string[];
-  outputs?: string[];
-  parameters?: Record<string, string | number | boolean | null>;
-}
-
-export interface UniversalDnaEdgeLike {
-  from: string;
-  to: string;
-  event?: string;
-}
-
-export interface UniversalDnaCrossModalEventLike {
-  id: string;
-  trigger: string;
-  cues: Array<{
-    channel: 'camera' | 'music' | 'ambience' | 'sound-effect' | 'voice' | 'vfx' | 'lighting';
-    action: string;
-    intensity?: number;
-    durationMs?: number;
-  }>;
-}
-
-export interface UniversalGameDnaDocument {
-  schema: 'qengine.universal-game-dna/v1';
-  version: 1;
-  identity: {
-    id: string;
-    name: string;
-    summary?: string;
-    pillars: string[];
-    locks: Array<{ id: string; path: string; value: string; strength: 'hard' | 'soft'; reason?: string }>;
-  };
-  experience: {
-    genres: Array<{ id: string; weight: number }>;
-    moods: Array<{ id: string; weight: number }>;
-    axes: Array<{ id: string; value: number; min?: number; max?: number }>;
-    pacing?: 'slow' | 'moderate' | 'fast' | 'variable';
-    playerAgency?: number;
-    challenge?: number;
-  };
-  world: {
-    setting?: string;
-    themes?: string[];
-    spatialScale?: 'room' | 'level' | 'region' | 'open-world' | 'abstract';
-    simulation?: {
-      mode: 'static' | 'rule-based' | 'event-driven' | 'continuous' | 'hybrid' | 'unspecified';
-      timeModel?: 'real-time' | 'turn-based' | 'tick-based' | 'paused' | 'hybrid';
-      tickRateHz?: number;
-      determinism?: 'strict' | 'best-effort' | 'not-required';
-      systems?: Array<{ id: string; kind: 'weather' | 'day-night' | 'ecosystem' | 'economy' | 'quest' | 'hazard' | 'custom'; update: 'event' | 'tick' | 'on-demand'; enabled: boolean }>;
-    };
-  };
-  camera: {
-    view: 'first-person' | 'third-person' | 'top-down' | 'isometric' | 'side-view' | 'fixed' | 'free' | 'hybrid' | 'unspecified';
-    projection: 'perspective' | 'orthographic' | 'hybrid' | 'unspecified';
-    fov?: number;
-    follow?: 'none' | 'target' | 'spring' | 'rail' | 'scripted';
-  };
-  art: {
-    style: Array<{ id: string; weight: number }>;
-    rendering?: Array<{ id: string; weight: number }>;
-    palette?: string[];
-  };
-  audioVisual: {
-    spatialAudio?: 'none' | 'stereo' | 'positional' | 'binaural';
-    events?: UniversalDnaCrossModalEventLike[];
-  };
-  characters: Array<{
-    id: string;
-    role?: string;
-    movement?: { modes: Array<'grounded' | 'airborne' | 'climbing' | 'swimming' | 'flying' | 'sliding' | 'crouching' | 'combat' | 'interaction' | 'custom'> };
-    states?: Array<{ id: string; layer: 'locomotion' | 'action' | 'condition' | 'equipment' | 'custom'; initial?: boolean }>;
-    stateTransitions?: Array<{ from: string; to: string; event: string }>;
-  }>;
-  gameplay: {
-    coreLoop?: string[];
-    goals?: string[];
-    mechanics: UniversalDnaNodeLike[];
-    mechanicEdges?: UniversalDnaEdgeLike[];
-  };
-  ai: Array<{
-    id: string;
-    actor: 'enemy' | 'npc' | 'companion' | 'wildlife' | 'director' | 'world' | 'custom';
-    approach: 'fsm' | 'hfsm' | 'behavior-tree' | 'utility' | 'goap' | 'scripted' | 'provider-assisted';
-  }>;
-  interface: {
-    layout?: { responsive?: boolean; safeAreaInsets?: boolean; minTapTargetPx?: number };
-    input?: Array<{ action: string; devices: Array<'keyboard' | 'pointer' | 'touch' | 'gamepad' | 'virtual'> }>;
-  };
-  runtime: {
-    platform: 'web' | 'pwa' | 'desktop' | 'mobile' | 'console' | 'unspecified';
-    dimension: '2D' | '2.5D' | '3D' | 'mixed' | 'unspecified';
-    renderer?: string;
-    capabilities: Array<{ id: string; status: 'required' | 'preferred' | 'optional' | 'unsupported'; fallback?: string }>;
-    performance?: { targetFps?: number; maxInitialBundleKb?: number; qualityPreset?: string };
-  };
-  provenance: {
-    source: 'user' | 'import' | 'agent' | 'template' | 'migration';
-    sourceChecksum: string;
-    createdAt?: string;
-    analyzer: { id: string; version: string; mode: 'heuristic' | 'learned' | 'manual' };
-  };
-}
+/**
+ * Compatibility aliases for existing workspace consumers.
+ * The canonical schema and node/event contracts live in server/universalGameDNA.ts.
+ */
+export type UniversalDnaNodeLike = MechanicNode;
+export type UniversalDnaEdgeLike = MechanicEdge;
+export type UniversalDnaCrossModalEventLike = CrossModalEvent;
+export type UniversalGameDnaDocument = UniversalGameDNA;
 
 export const DEFAULT_MUNGIL_SOURCE = `// QEngine Mungil v${MUNGIL_LANGUAGE_VERSION} -> MGB1 / WASM MVP
 fn main() -> f64 {
