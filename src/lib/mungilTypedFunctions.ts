@@ -1,5 +1,6 @@
 import {
   checkTypedIRWithSignatures,
+  isValidMungilIdentifier,
   normalizeTypedIR,
   optimizeTypedIRWithSignatures,
   type MungilType,
@@ -37,7 +38,6 @@ export type TypedProgramNormalization =
   | { ok: false; diagnostic: TypedDiagnostic };
 
 const HARD_LIMITS = { maxFunctions: 64, maxParametersPerFunction: 16, maxTotalParameters: 256 } as const;
-const IDENTIFIER = /^(?!(?:true|false|let|fn|f64|bool)$)[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 const diagnostic = (code: string, message: string, path: string): TypedDiagnostic => ({ code, message, path });
 
 function plainRecord(value: unknown, keys: readonly string[]): Record<string, unknown> | null {
@@ -160,10 +160,10 @@ export function checkTypedProgram(root: TypedProgram, limits: TypedProgramLimits
   const signatures = new Map<string, TypedFunctionSignature>();
   const diagnostics: TypedDiagnostic[] = [];
   for (const fn of normalized.program.functions) {
-    if (!IDENTIFIER.test(fn.name)) diagnostics.push(diagnostic("PROGRAM_INVALID_FUNCTION_NAME", "Invalid function identifier.", "$.functions"));
+    if (!isValidMungilIdentifier(fn.name)) diagnostics.push(diagnostic("PROGRAM_INVALID_FUNCTION_NAME", "Invalid function identifier.", "$.functions"));
     const paramNames = new Set<string>();
     for (const param of fn.params) {
-      if (!IDENTIFIER.test(param.name)) diagnostics.push(diagnostic("PROGRAM_INVALID_PARAMETER_NAME", "Invalid parameter identifier.", "$.functions." + fn.name));
+      if (!isValidMungilIdentifier(param.name)) diagnostics.push(diagnostic("PROGRAM_INVALID_PARAMETER_NAME", "Invalid parameter identifier.", "$.functions." + fn.name));
       if (paramNames.has(param.name)) diagnostics.push(diagnostic("PROGRAM_DUPLICATE_PARAMETER", "Duplicate parameter name.", "$.functions." + fn.name));
       paramNames.add(param.name);
     }
