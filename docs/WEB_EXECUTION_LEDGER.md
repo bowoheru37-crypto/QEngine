@@ -1228,3 +1228,12 @@ Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531
 - PR #79 deliberately does not copy the older compiler, typed frontend, asset store or asset validation modules from PR #38. Remaining PR #38 AssetWorkspace/assetPipeline/assetBundle changes require separate behavior and duplication audit against main's project asset import/export, manifest, bundle, storage and world-document systems.
 - The branch handoff and typed-language docs from PR #38 were not copied verbatim because their PR pointers and milestone status are stale; canonical typed-function/toolchain contracts remain in docs/MUNGIL_TYPED_FUNCTIONS.md and docs/MUNGIL_LANGUAGE_WASM_TOOLCHAIN.md.
 - PR #79 remains Draft pending final documentation-head CI and review. No merge, issue closure, production deployment or physical-device acceptance is claimed here.
+
+
+## E2E setup optimization — exact failure analysis and correction (2026-12-15)
+
+- Baseline: run `49577088273`, successful, approximately 16m 48s; `playwright install --with-deps chromium` consumed approximately 14m 44s. IndexedDB/legacy PWA/root app suites were approximately 5s/10s/24s.
+- PR #81 exact head `3475f474cd1539ad58b4c89f13ccd9ace11a062a`, E2E run `49582092955`: pinned Chromium verification passed; IndexedDB setup passed; root React E2E passed 25/25. Legacy PWA server failed to start because `python3` was missing from the official container. Lighthouse produced all three reports but the summary/threshold step failed because `python` was missing. Godot headless validation was skipped because an earlier step failed.
+- The initial `unzip` bootstrap issue had already been corrected on the PR #81 branch; that correction is not sufficient to satisfy the PWA and Lighthouse runtime requirements.
+- Fresh main-based remediation branch installs `python3` with `unzip` and changes both workflow Python invocations to `python3`. No browser/test suite, threshold, Lighthouse repetition or Godot validation is removed or weakened. This is a compatibility fix; measured end-to-end speedup remains unproven until the full exact-head run succeeds and duration is recorded.
+- Issue #80 remains OPEN. Acceptance requires full exact-head E2E, all browser suites, Godot headless, three Lighthouse audits and thresholds, and a valid runtime comparison against the baseline.
