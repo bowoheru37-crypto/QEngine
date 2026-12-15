@@ -53,7 +53,8 @@ Do not delete ordinary GPU rendering code, game “mining” features, cryptogra
 - [x] Initial targeted static search performed.
 - [x] Core application manifest, server entrypoint, agent integration test, and Dockerfile inspected.
 - [x] No confirmed malicious artifact found in inspected material.
-- [x] Targeted review of principal workflow runner types and declared permissions.\n- [ ] Full workflow inventory, action SHA pinning, and archive-import hardening.
+- [x] Targeted review of principal workflow runner types and declared permissions.
+- [ ] Full workflow inventory, action SHA pinning, and archive-import hardening.
 - [ ] Dependency/SBOM and artifact provenance scan.
 - [ ] Deployed host/container process and network telemetry review.
 - [ ] GPU resource anomaly review.
