@@ -1226,3 +1226,10 @@ Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531
 - Removed per-run `playwright install --with-deps chromium` APT installation. All existing IndexedDB, legacy PWA, root desktop/mobile/game/offline, Godot headless, three sequential Lighthouse runs, category thresholds and Web Vitals thresholds remain. Lighthouse remains sequential to avoid measurement distortion from CPU contention.
 - Validation state: implementation only. Exact-head CI on the final documentation-synchronized commit is required. Verify container startup, browser binary discovery, Lighthouse Chrome path, Godot/Python availability, and all previous test gates. Do not infer a speedup until the measured E2E run finishes.
 - Next actions: inspect exact-head workflow runs; fix any container compatibility issue without removing coverage; record actual elapsed time and delta from baseline; create/update the governed Web promotion PR; merge only after all required checks pass; verify post-merge `main` workflows; update issue #80 and this ledger with final evidence.
+
+
+### E2E container bootstrap correction — 2026-12-15
+
+- First exact-head attempt on PR #81: E2E run `49581670246` failed before application build or browser tests. The Playwright container initialized successfully, but `oven-sh/setup-bun@v2` could not find the `unzip` executable. No application/test failure is implied; all test steps were skipped after environment bootstrap failed.
+- Corrected `.github/workflows/e2e-qengine-web.yml` with a minimal `apt-get update -qq` and `apt-get install -y --no-install-recommends unzip` step before `setup-bun`. This retains the preinstalled Playwright browser and avoids the original 36.3 MB browser-system dependency installation.
+- Correction commit: `a3e663ae81a53ab58e29a0e305e92d00946ac316`. The next exact-head workflow must prove Bun setup, browser binary verification, all E2E suites, Godot and three Lighthouse audits. Speedup remains unverified.
