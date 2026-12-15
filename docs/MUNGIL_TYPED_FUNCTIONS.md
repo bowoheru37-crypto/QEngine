@@ -38,7 +38,7 @@ A function program uses one outer program block. Function declarations must prec
 | Call depth | 32 |
 | Expression nodes | 512 |
 | Expression depth | 64 |
-| Runtime fuel | 1,024 steps |
+| Runtime fuel | 1,024 default; 1,000,000 hard ceiling |
 | Lexical bindings | 128 |
 
 Caller overrides are normalized and clamped to hard ceilings. Program node budget is aggregate across all function bodies and the entry expression. Runtime fuel counts call nodes, argument expressions, and function-body execution.
