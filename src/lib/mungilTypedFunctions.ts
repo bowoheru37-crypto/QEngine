@@ -165,3 +165,130 @@ export function optimizeTypedProgram(root: TypedProgram, limits: TypedProgramLim
     body: optimizeTypedIR(normalized.program.body),
   };
 }
+
+
+export interface TypedProgramRuntimeLimits {
+  maxSteps?: number;
+  maxDepth?: number;
+  maxBindings?: number;
+  maxCallDepth?: number;
+}
+export interface TypedProgramRuntimeResult {
+  value: number | boolean;
+  type: MungilType;
+  steps: number;
+}
+
+const runtimePositive = (value: number | undefined, fallback: number, hard = Number.MAX_SAFE_INTEGER): number =>
+  Number.isSafeInteger(value) && value! > 0 ? Math.min(value!, hard) : fallback;
+
+/** Execute a checked function program with isolated frames, left-to-right arguments and bounded recursion. */
+export function runTypedProgram(
+  root: TypedProgram,
+  limits: TypedProgramRuntimeLimits = {},
+): TypedProgramRuntimeResult {
+  const maxSteps = runtimePositive(limits.maxSteps, 1024);
+  const maxDepth = runtimePositive(limits.maxDepth, 64);
+  const maxBindings = runtimePositive(limits.maxBindings, 128);
+  const maxCallDepth = runtimePositive(limits.maxCallDepth, 32, 32);
+  const normalized = normalizeTypedProgram(root, {
+    maxNodes: maxSteps,
+    maxDepth,
+    maxBindings,
+  });
+  if (!normalized.ok) throw new Error("Typed program rejected: " + normalized.diagnostic.code + ".");
+  const program = normalized.program;
+  const checked = checkTypedProgram(program, { maxNodes: maxSteps, maxDepth, maxBindings });
+  if (!checked.ok) throw new Error("Typed program rejected: " + checked.diagnostics.map(item => item.code).join(", ") + ".");
+  const functions = new Map(program.functions.map(fn => [fn.name, fn]));
+  const scopes: Array<Map<string, number | boolean>> = [new Map()];
+  let steps = 0;
+
+  const lookup = (name: string): number | boolean => {
+    for (let index = scopes.length - 1; index >= 0; index--) {
+      const value = scopes[index].get(name);
+      if (value !== undefined) return value;
+    }
+    throw new Error("Function frame binding not found.");
+  };
+
+  const evaluate = (node: TypedExpr, depth: number, callDepth: number): number | boolean => {
+    if (++steps > maxSteps) throw new Error("Typed program fuel exhausted.");
+    if (depth > maxDepth) throw new Error("Typed program expression depth exceeded.");
+    switch (node.kind) {
+      case "number": return node.value;
+      case "boolean": return node.value;
+      case "variable": return lookup(node.name);
+      case "unary": {
+        const value = evaluate(node.value, depth + 1, callDepth);
+        if (typeof value !== "number") throw new Error("Unary minus requires f64.");
+        const result = -value;
+        if (!Number.isFinite(result)) throw new Error("Non-finite unary result.");
+        return result;
+      }
+      case "let": {
+        const value = evaluate(node.value, depth + 1, callDepth);
+        const scope = scopes[scopes.length - 1];
+        if (scope.has(node.name)) throw new Error("Duplicate binding in runtime scope.");
+        if (scope.size >= maxBindings) throw new Error("Runtime binding budget exceeded.");
+        scope.set(node.name, value);
+        return value;
+      }
+      case "block": {
+        scopes.push(new Map());
+        try {
+          let value: number | boolean = 0;
+          for (const expression of node.expressions) value = evaluate(expression, depth + 1, callDepth);
+          return value;
+        } finally {
+          scopes.pop();
+        }
+      }
+      case "call": {
+        const fn = functions.get(node.name);
+        if (!fn) throw new Error("Unknown function: " + node.name + ".");
+        if (callDepth >= maxCallDepth) throw new Error("Function call depth limit exceeded.");
+        const args: Array<number | boolean> = [];
+        for (const argument of node.args) args.push(evaluate(argument, depth + 1, callDepth));
+        const frame = new Map<string, number | boolean>();
+        for (let index = 0; index < fn.params.length; index++) frame.set(fn.params[index].name, args[index]);
+        scopes.push(frame);
+        try {
+          return evaluate(fn.body, depth + 1, callDepth + 1);
+        } finally {
+          scopes.pop();
+        }
+      }
+      case "binary": {
+        const left = evaluate(node.left, depth + 1, callDepth);
+        if (node.op === "&&") {
+          if (typeof left !== "boolean") throw new Error("Operator && requires bool.");
+          return left ? requireBool(evaluate(node.right, depth + 1, callDepth)) : false;
+        }
+        if (node.op === "||") {
+          if (typeof left !== "boolean") throw new Error("Operator || requires bool.");
+          return left ? true : requireBool(evaluate(node.right, depth + 1, callDepth));
+        }
+        const right = evaluate(node.right, depth + 1, callDepth);
+        if (node.op === "==") return left === right;
+        if (typeof left !== "number" || typeof right !== "number") throw new Error("Arithmetic requires f64.");
+        if (node.op === "<") return left < right;
+        if (node.op === "/" && right === 0) throw new Error("Division by zero.");
+        const value = node.op === "+" ? left + right
+          : node.op === "-" ? left - right
+          : node.op === "*" ? left * right
+          : left / right;
+        if (!Number.isFinite(value)) throw new Error("Non-finite arithmetic result.");
+        return value;
+      }
+    }
+  };
+
+  const requireBool = (value: number | boolean): boolean => {
+    if (typeof value !== "boolean") throw new Error("Logical operator requires bool.");
+    return value;
+  };
+
+  const value = evaluate(program.body, 0, 0);
+  return { value, type: program.type, steps };
+}
