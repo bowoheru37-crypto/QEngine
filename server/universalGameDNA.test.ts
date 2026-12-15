@@ -66,6 +66,42 @@ test('checks gameplay graph edges against declared mechanics', () => {
   assert.ok(result.issues.some((issue) => issue.code === 'mechanic.reference.invalid'));
 });
 
+test('validates mechanic node ports and duplicate edges while allowing gameplay feedback cycles', () => {
+  const dna = createEmptyUniversalGameDNA('mechanic-graph', 'Mechanic graph', 'checksum');
+  dna.gameplay.mechanics = [
+    { id: 'input', type: 'input', outputs: ['move'] },
+    { id: 'physics', type: 'physics', inputs: ['move'], outputs: ['position'] },
+  ];
+  dna.gameplay.mechanicEdges = [
+    { from: 'input', to: 'physics', event: 'move' },
+    { from: 'physics', to: 'input', event: 'feedback' },
+  ];
+  assert.deepEqual(validateUniversalGameDNA(dna), { valid: true, issues: [] });
+
+  dna.gameplay.mechanics[0]!.inputs = [''];
+  dna.gameplay.mechanicEdges.push({ from: 'input', to: 'physics', event: 'move' });
+  const result = validateUniversalGameDNA(dna);
+  assert.ok(result.issues.some((issue) => issue.code === 'mechanic.ports.invalid'));
+  assert.ok(result.issues.some((issue) => issue.code === 'mechanic.edge.duplicate'));
+});
+
+test('rejects cyclic and malformed world simulation dependencies', () => {
+  const dna = createEmptyUniversalGameDNA('system-graph', 'System graph', 'checksum');
+  dna.world.simulation = {
+    mode: 'event-driven',
+    systems: [
+      { id: 'weather', kind: 'weather', update: 'event', enabled: true, dependencies: ['economy'] },
+      { id: 'economy', kind: 'economy', update: 'tick', enabled: true, dependencies: ['weather'] },
+    ],
+  };
+  let result = validateUniversalGameDNA(dna);
+  assert.ok(result.issues.some((issue) => issue.code === 'world.system.dependency.cycle'));
+
+  dna.world.simulation.systems![1]!.dependencies = ['weather', 'weather'];
+  result = validateUniversalGameDNA(dna);
+  assert.ok(result.issues.some((issue) => issue.code === 'world.system.dependency.duplicate'));
+});
+
 test('requires honest provenance and verifies embedding dimensions when present', () => {
   const dna = createEmptyUniversalGameDNA('game-1', 'Test', 'checksum');
   dna.provenance.semanticRepresentation = {
