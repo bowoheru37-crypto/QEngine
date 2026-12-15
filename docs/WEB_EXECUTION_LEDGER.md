@@ -1312,3 +1312,10 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Lighthouse medians: Performance 98, LCP 1,868.8069 ms, CLS 0, TBT 0 ms, unused JS 35,037 bytes (75.57% below baseline); accessibility, best practices and SEO were 100 in all three runs.
 - IndexedDB failures were fixture-only: the existing atomic bundle test seeded identical checksums despite the established batch deduplication contract; another batch test used invalid asset IDs with underscores. Updated the bundle fixture to use distinct byte content for duplicate-ID precedence and valid hyphenated IDs for checksum tests.
 - Exact-head Validate `49589868140`, MCP `49589861284`, Build/artifact `49589861384`, and Secret Scanning `49589861569` passed. E2E remains failed on this old head; the corrected head must rerun every applicable gate, including the legacy PWA suite that was skipped after IndexedDB failed.
+
+
+### Second IndexedDB exact-head correction
+
+- PR #88 head `f750575b07fac2798f68fb0749448aeb7a80d066`, E2E run `49590807013`: IndexedDB 9/10; root desktop/mobile/game/offline 26/26, Godot and three Lighthouse gates passed.
+- The only failure was a pre-existing batch cross-tab fixture using invalid IDs `asset_batch_race_a` / `asset_batch_race_b`; underscores violate the canonical asset ID grammar. The single-asset cross-tab regression and internal batch checksum regression both passed.
+- Changed those two fixture IDs to hyphenated forms. Production validation remains strict. Require a complete rerun on the new head before merge.
