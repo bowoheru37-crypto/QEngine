@@ -1093,7 +1093,7 @@ export function App() {
   const handleSaveCloud = async () => {
     if (!user) {
       try {
-        const { signInWithGoogle } = await import('./firebase');
+        const { signInWithGoogle } = await import('./firebaseAuth');
         await signInWithGoogle();
       } catch (error) {
         notify('err', getGoogleAuthErrorMessage(error));
@@ -1103,7 +1103,7 @@ export function App() {
     setSavingCloud(true);
     try {
       const [firebaseModule, repository] = await Promise.all([
-        import('./firebase'),
+        import('./firebaseAuth'),
         import('./lib/gameRepository'),
       ]);
       const gameToSave = {
