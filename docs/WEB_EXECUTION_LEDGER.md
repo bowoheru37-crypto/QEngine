@@ -1,3 +1,18 @@
+## CURRENT EXECUTION AUTHORITY — 2026-12-15 (Asset Studio capability audit)
+
+- Repository/branch: `bowoheru37-crypto/QEngine` / `integration/asset-workspace-mainline`. This is a documentation reconciliation only; no runtime behavior or acceptance status is changed by this entry.
+- Audited actual implementation: `src/components/ProjectAssetLibrary.tsx`, `src/types/assets.ts`, `src/lib/projectAssetImport.ts`, `src/lib/projectAssetBundle.ts`, `src/lib/projectGraphBundle.ts`, `src/lib/assetManifest.ts`, `src/lib/assetStore.ts`, and `src/lib/workspaceAdapter.ts`.
+- Capability boundary confirmed: asset type contracts enumerate video (MP4/WebM), model-3D (GLB/glTF/FBX), and JSON scene/map/level/project kinds, but the Project Asset Library's active file intake allowlist is PNG, WebP, GIF, MP3, OGG and WAV. Its visible inline media preview currently renders image and audio only. Do not advertise video/3D upload or playback from this component based on type declarations alone.
+- Existing bounded flows are retained: local IndexedDB storage; per-file media inspection; asset ZIP and project-graph ZIP import/export; abort controllers; checksum/manifest validation; project graph revision handling; legacy-reference repair. These are code-presence findings, not end-to-end acceptance.
+- Cancellation semantics differ by operation and must remain explicit: direct multi-file intake can keep assets already saved before cancellation (partial completion); bundle/graph import paths report cancellation and use batch/rollback handling. Test each path independently; do not promise universal all-or-nothing behavior.
+- Important UI integration gap: the inspected Project Asset Library component does not itself render video or 3D preview elements. GLB/glTF decoder capability in `workspaceAdapter.ts` is not proof of a connected asset-library preview or runtime binding. FBX and external glTF dependency resolution remain unsupported/unaccepted unless a separate complete pipeline is proven.
+- Required next bounded work package: (1) add browser-level tests for file picker, upload validation, selected asset preview, download URL lifecycle, delete/reference guard, asset ZIP round-trip, graph ZIP round-trip, cancellation and project switching; (2) test storage quota, malformed media, duplicate checksums/IDs, ZIP traversal/overlap/CRC/SHA, and rollback; (3) establish a single explicit capability registry consumed by UI/import/export/runtime so advertised formats cannot exceed verified handlers; (4) only then add video and GLB preview integration behind capability checks, preserving V1 manifest compatibility and keeping FBX marked unsupported.
+- Current package scripts expose `test:asset-manifest`, `test:world-documents`, `test:planning-adapter`, `build`, and `lint`. The fetched package manifest does not expose a dedicated ProjectAssetLibrary component/browser test command. Add coverage to the existing established E2E suite rather than introducing a duplicate test framework.
+- Acceptance remains BLOCKED for this package until tests run on the exact final PR head and confirm the browser UI + IndexedDB behavior. Physical itel A70 low-memory verification remains a separate gate. No CI result from a prior SHA is inherited.
+- Preserve the single integration branch, PR #74 Draft governance, QDAS-001 directory layout, existing manifest V1, project identity, graph revision/rollback behavior, and canonical generation/runtime pipeline. Do not merge PR #74 or alter main as part of this audit.
+
+---
+
 ## CURRENT EXECUTION AUTHORITY — 2026-12-15 (latest main audit and recovery)
 
 - Audited main SHA `0a66dab0ebbb48fc8105384098adc4ff5158248c`; its parent is `06563e45ed9cf9b44e02d00e49edfdc880e1c89b`. Commit is unsigned.
