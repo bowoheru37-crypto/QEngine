@@ -1,5 +1,23 @@
 # QEngine Integration Governance
 
+> **LIVE REPOSITORY RECONCILIATION — 2026-12-15 10:53 WIB**
+>
+> This block supersedes older live-status statements below; those statements remain historical evidence and must not be treated as current state.
+>
+> - Default/release branch: `main` at `495c90942a0a934638d7a4b9db6159b13b4531fd`.
+> - Canonical Web integration: `integration/asset-workspace-mainline` at `d74f506c4fb4efc72d7c22d321186bf56b51960d`, 94 commits ahead / 0 behind `main`.
+> - Mainline promotion PR: #74, Draft, base `main`; latest inspected E2E run `49431391363` failed one Project Asset Studio locator assertion. Do not merge until corrected and all exact-head gates pass.
+> - Stacked DNA PR: #75, Draft, base `integration/asset-workspace-mainline`; current inspected Validate `49457114964`, E2E `49457114976`, Secret Scanning `49457115086` all pass on head `91831b8a9a6d033611c0dec1709f0e693146f8c9`. It must not be promoted independently of its base.
+> - Separate Mungil/test PRs: #73 (E2E failure on recorded head), #38 (Draft, historical checks pass), #29 (Draft, historical checks pass). They remain separate workstreams; do not fold them into Web PR #74 without explicit scope/dependency review.
+> - Live inventory: 43 branches, 61 PRs (48 merged, 8 closed unmerged, 5 open), 12 open non-PR issues, 8 workflow files, 7,693 Git tree entries.
+> - Five `dev/*` branches share the same full SHA `13200e3725db4c6ddc6fec792238c7e0557db79e`; preserve them pending reference audit.
+> - All 43 branch entries report `protected: false`; repository rulesets endpoint returned an empty list. Direct branch-protection details were inaccessible (HTTP 403). Owner/admin action is required to configure and verify protection for `main` and the integration branch.
+> - Open owner blocker: Issue #71 Firebase web configuration/provider/authorized domain. Asset and Mungil roadmap issues remain open as listed in [the repository audit](REPOSITORY_AUDIT_2026-12-15.md).
+> - Full inventory, exact run IDs, E2E diagnostics, branch list and release gates: [Repository Audit 2026-12-15](REPOSITORY_AUDIT_2026-12-15.md).
+>
+> **Promotion policy:** keep one mainline Web PR to `main` at a time. A stacked PR may target the integration branch only when its dependency is explicit and its merge order is documented. Independent Mungil/test workstreams remain separate. Never merge a draft, stale-head or failed-check candidate; every new commit invalidates prior exact-head evidence.
+
+
 **Current policy:** one long-lived QEngine Web integration branch; promote independently completed work units incrementally through one open PR at a time.  
 **Canonical live status:** [`docs/WEB_EXECUTION_LEDGER.md`](WEB_EXECUTION_LEDGER.md)  
 **Current branch:** `integration/asset-workspace-mainline`  
