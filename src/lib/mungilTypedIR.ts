@@ -28,7 +28,7 @@ export type TypedIRNormalization =
   | { ok: true; ir: TypedExpr }
   | { ok: false; diagnostic: TypedDiagnostic };
 
-const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+const IDENTIFIER = /^(?!(?:true|false|let|fn|f64|bool)$)[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
 export function normalizeTypedIR(root: unknown, limits: TypedIRLimits = {}): TypedIRNormalization {
   const positiveLimit = (value: number | undefined, fallback: number) =>
