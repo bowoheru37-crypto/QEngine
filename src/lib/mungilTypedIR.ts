@@ -29,6 +29,7 @@ export type TypedIRNormalization =
   | { ok: false; diagnostic: TypedDiagnostic };
 
 const IDENTIFIER = /^(?!(?:true|false|let|fn|f64|bool)$)[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+export function isValidMungilIdentifier(value: string): boolean { return IDENTIFIER.test(value); }
 
 export function normalizeTypedIR(root: unknown, limits: TypedIRLimits = {}): TypedIRNormalization {
   const positiveLimit = (value: number | undefined, fallback: number) =>
