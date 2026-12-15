@@ -95,3 +95,13 @@ The documentation synchronization commit is included in exact head `6c6142b42a31
 - QEngine Web E2E — run `49465537355`: success.
 
 The branch is 53 commits ahead and 0 behind `main`; PR #76 is open, Draft and reported mergeable. This is CI evidence, not approval to merge. PR #38 remains open and Draft on its original branch. No MGB1/MGB2/WASM32 backend compatibility claim is made by this frontend milestone. Any subsequent source or documentation commit must receive its own exact-head validation before acceptance.
+
+
+## Parser identifier boundary and final CI evidence — 2026-12-15
+
+- The source parser now applies the canonical `isValidMungilIdentifier` check to function and parameter names at token-consumption time. Reserved and overlong identifiers fail with `SOURCE_FUNCTION_NAME` / `SOURCE_PARAMETER_NAME` diagnostics anchored to the offending token span.
+- Regression coverage includes reserved function name `true`, reserved parameter name `let`, and a 65-character identifier.
+- The max-function-count fixture uses `func0..func64`; the former `f64` fixture collided with the reserved `f64` type keyword and did not isolate the function-count boundary.
+- Corrected exact source/test head: `97aee4272121faa0f4b439ef0c5fffdd9f8801b0`.
+- All five exact-head PR workflows passed: Validate QEngine Web `49506208640`; QEngine Web E2E `49506208876`; QEngine Agent API Container `49506208106`; Build and deploy QEngine Web `49506208532`; Secret scanning `49506208526`.
+- The pull-request Build/deploy workflow result is not a production deployment confirmation. PR #76 remains Draft pending review; PR #38 and production MGB1/MGB2/WASM32 contracts remain unchanged.
