@@ -187,7 +187,7 @@ function checkNormalizedTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Ty
     if (node.kind === "variable") {
       if (!IDENTIFIER.test(node.name)) diagnostics.push(fail("IR_INVALID_NAME", "Variable name is not a valid Mungil identifier.", path));
       const actual = env.get(node.name);
-      if (actual === undefined) diagnostics.push(fail("IR_UNBOUND", \`Unbound variable '\${node.name}'.\`, path));
+      if (actual === undefined) diagnostics.push(fail("IR_UNBOUND", `Unbound variable '${node.name}'.`, path));
       else if (actual !== node.type) diagnostics.push(fail("IR_ANNOTATION", "Variable annotation does not match its binding.", path));
       return actual ?? node.type;
     }
@@ -201,7 +201,7 @@ function checkNormalizedTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Ty
       if (!IDENTIFIER.test(node.name)) diagnostics.push(fail("IR_INVALID_NAME", "Binding name is not a valid Mungil identifier.", path));
       const actual = visit(node.value, env, scope, depth + 1, path + ".value");
       if (actual !== node.type) diagnostics.push(fail("IR_BINDING_TYPE", "Binding annotation does not match initializer.", path));
-      if (scope.has(node.name)) diagnostics.push(fail("IR_DUPLICATE_BINDING", \`Duplicate binding '\${node.name}' in the same scope.\`, path));
+      if (scope.has(node.name)) diagnostics.push(fail("IR_DUPLICATE_BINDING", `Duplicate binding '${node.name}' in the same scope.`, path));
       else if (env.size >= bound.maxBindings) diagnostics.push(fail("IR_BINDING_LIMIT", "Lexical binding budget exceeded.", path));
       else { env.set(node.name, actual); scope.add(node.name); }
       return actual;
@@ -215,7 +215,7 @@ function checkNormalizedTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Ty
       }
       let actual: MungilType = "f64";
       for (let index = 0; index < node.expressions.length && !exhausted; index++) {
-        actual = visit(node.expressions[index], local, localScope, depth + 1, \`\${path}.expressions[\${index}]\`);
+        actual = visit(node.expressions[index], local, localScope, depth + 1, `${path}.expressions[${index}]`);
       }
       if (actual !== node.type) diagnostics.push(fail("IR_BLOCK_TYPE", "Block result annotation does not match its final expression.", path));
       return actual;
@@ -228,7 +228,7 @@ function checkNormalizedTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Ty
     }
     let result: MungilType = "f64";
     if (node.op === "&&" || node.op === "||") {
-      if (left !== "bool" || right !== "bool") diagnostics.push(fail("IR_OPERAND_TYPE", \`Operator '\${node.op}' requires bool operands.\`, path));
+      if (left !== "bool" || right !== "bool") diagnostics.push(fail("IR_OPERAND_TYPE", `Operator '${node.op}' requires bool operands.`, path));
       result = "bool";
     } else if (node.op === "==") {
       if (left !== right) diagnostics.push(fail("IR_OPERAND_TYPE", "Operator '==' requires operands of the same type.", path));
@@ -237,7 +237,7 @@ function checkNormalizedTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Ty
       if (left !== "f64" || right !== "f64") diagnostics.push(fail("IR_OPERAND_TYPE", "Operator '<' requires f64 operands.", path));
       result = "bool";
     } else if (left !== "f64" || right !== "f64") {
-      diagnostics.push(fail("IR_OPERAND_TYPE", \`Operator '\${node.op}' requires f64 operands.\`, path));
+      diagnostics.push(fail("IR_OPERAND_TYPE", `Operator '${node.op}' requires f64 operands.`, path));
     }
     if (node.type !== result) diagnostics.push(fail("IR_ANNOTATION", "Binary result annotation is incorrect.", path));
     return result;
