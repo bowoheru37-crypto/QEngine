@@ -89,7 +89,9 @@ test("QEngine visual UI audit: navigation, accessible controls, screenshots and 
           tag: element.tagName.toLowerCase(),
           role: element.getAttribute("role") || "",
           type: element.getAttribute("type") || "",
-          name: name.slice(0, 120)
+          name: name.slice(0, 120),
+          markup: element.outerHTML.slice(0, 320),
+          parentText: (element.parentElement?.textContent || "").trim().slice(0, 160)
         };
       });
     });
