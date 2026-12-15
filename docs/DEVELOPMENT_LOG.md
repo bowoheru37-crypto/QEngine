@@ -1435,3 +1435,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Generation requests now wait for initial auth readiness. A restored signed-in user resumes the pending generation; a confirmed Guest receives the login modal instead of a premature false-negative login gate.
 - Updated the browser regression to verify auth initialization occurs after the app shell renders and that opening the account menu does not create a second Firebase auth chunk request.
 - Implementation branch: `fix/firebase-auth-state-restoration`. Exact-head CI and live Android Chrome/Google redirect acceptance remain pending; do not claim the issue resolved until those checks and live user acceptance pass.
+
+
+## 2026-12-16 — Auth bundle isolation and CI regression correction
+
+- First exact-head CI exposed a test-source escaping error: the Firebase chunk matcher in `tests/root-app.spec.js` compiled as an invalid regular expression. Replaced it with URL substring matching; the corrected browser test now observes the dedicated Auth chunk.
+- Bundle evidence showed that importing the general `src/firebase.ts` for startup also imported Firestore and ran its connection probe. This pulled unnecessary cloud database code into the initial auth path and increased Lighthouse unused-JS measurement to 435,022 bytes (baseline 143,445 bytes).
+- Added `src/firebaseAuth.ts` as the minimal app/Auth/persistence/Google redirect module. The general `src/firebase.ts` now layers Firestore on top of the Auth module; startup and account-only actions use the Auth module so Firestore remains deferred until cloud-backed features are opened.
+- The Lighthouse report still scored Performance 98, Accessibility 100, Best Practices 100, SEO 100, LCP median 1,971 ms, CLS 0 and TBT 0; its unused-JS threshold failed before the module split. New exact-head CI must confirm the split reduces initial unused JS and that all browser tests pass.
