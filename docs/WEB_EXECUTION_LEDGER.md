@@ -1380,3 +1380,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - PR #94 post-merge main checks at the time of this checkpoint: Secret scanning `49651240598` PASS; Validate `49651240453` in progress (static Prompt Studio checks passed; production build/typecheck/lint/planning/world/asset tests and PORT smoke passed; Docker image smoke still running). Docs-only push did not trigger Web E2E/MCP Bridge; exact PR-head checks for those both passed.
 - Issue #30 now accurately marks the Mungil browser workbench and exact-head CI slice complete from PR #79, while retaining OPEN/PARTIAL for language/runtime/engine roadmap scope. Current open product issue count is 11: #20–#28, #30 and #36; #71 closed. No issue closure is inferred from documentation or build success.
 - Remaining production/release work is distinct from Firebase configuration: full product acceptance, physical device/regression evidence as needed, and operational monitoring, backup/restore, rollback and final release sign-off.
+
+
+## CURRENT EXECUTION AUTHORITY — 2026-12-16 (Firebase Auth state restoration)
+
+- Issue #96 tracks the reported production regression: Google Sign-In succeeds but QEngine can continue to display the Guest/login-required state.
+- Source audit found that `src/App.tsx` only booted Firebase Auth after selected UI interactions or when the redirect-pending session flag was present. This did not guarantee restoration of an existing Firebase local-persistence session on a normal app load.
+- Branch `fix/firebase-auth-state-restoration` now starts the dynamically imported Auth module after first render/idle (or immediately for redirect/account/cloud entry), uses `onAuthStateChanged` to restore the current user, and waits for redirect-result recovery before marking initial auth state ready.
+- The generation gate defers until `authReady`; pending prompts resume for an authenticated UID or open the login modal for a confirmed Guest. The existing browser test was updated to cover post-render Auth initialization and deduplication when account UI is opened.
+- This is an implementation checkpoint only. Exact-head Validate, build, browser E2E, Pages deployment, secret scanning, and physical Android Chrome redirect/session testing are not yet recorded as passing. Issue #96 remains OPEN until evidence and live acceptance are complete.
