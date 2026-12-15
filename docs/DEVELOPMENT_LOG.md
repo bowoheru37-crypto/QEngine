@@ -1173,3 +1173,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Chromium desktop/mobile E2E run `49381131691`: IN PROGRESS at this checkpoint. It had passed app build, shared Redis integration, dependency install, Playwright Chromium install and project-scoped IndexedDB tests; legacy PWA/root mobile-game-offline E2E, Godot headless and Lighthouse remained queued/running.
 - This evidence is exact to the recorded source SHA. The documentation synchronization commit that follows requires a final exact-head CI rerun; no stale result is carried forward.
 
+
+
+## 2026-12-15 — Establish typed-functions integration boundary on current mainline
+
+- Created isolated development branch `dev/mungil-typed-functions-mainline` from current `main`; PR #38 remains open and Draft on its original branch, with no rebase, merge, retarget or force-push.
+- Compared the experimental typed IR/parser/runtime against the current Mungil v0.3.0 production toolchain. Mainline already has numeric named functions and MGB2/WASM32 calls, but its current function ABI is f64-only; the typed f64/bool frontend remains a separate capability and must not duplicate the production parser/backend.
+- Recorded the implementation boundary, resource ceilings, rollout constraints and security prerequisite in `docs/superpowers/specs/2026-12-15-mungil-typed-functions-mainline-integration.md`.
+- Identified a typed-IR validation/use gap: semantic checking and optimization continue reading caller-owned objects after structural preflight. The next code milestone must normalize untrusted IR into a trusted data-only snapshot and route checker, optimizer and runtime through that snapshot before adding function/call nodes.
+- Documentation and branch setup only at this checkpoint. Typed functions, normalized IR, tests and CI have not yet been implemented or claimed complete.
