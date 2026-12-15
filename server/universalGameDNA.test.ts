@@ -156,7 +156,7 @@ test('validates AI profile enums and bounded optional settings', () => {
   });
   const result = validateUniversalGameDNA(dna);
   assert.ok(result.issues.some((issue) => issue.path === 'ai[0]' && issue.code === 'ai.profile.invalid'));
-  assert.ok(result.issues.some((issue) => issue.path === 'ai[0].memory'));
+  assert.ok(result.issues.some((issue) => issue.path === 'ai[0].memory.scope' && issue.code === 'ai.memory.scope.invalid'));
   assert.ok(result.issues.some((issue) => issue.path === 'ai[0].memory.capacity'));
   assert.ok(result.issues.some((issue) => issue.path === 'ai[0].planningBudgetMs'));
   assert.ok(result.issues.some((issue) => issue.path === 'ai[0].fallback'));
