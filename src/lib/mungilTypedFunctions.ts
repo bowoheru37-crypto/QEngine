@@ -1,7 +1,7 @@
 import {
   checkTypedIRWithSignatures,
   normalizeTypedIR,
-  optimizeTypedIR,
+  optimizeTypedIRWithSignatures,
   type MungilType,
   type TypedDiagnostic,
   type TypedExpr,
@@ -87,7 +87,7 @@ export function normalizeTypedProgram(root: unknown, limits: TypedProgramLimits 
   try {
     const source = plainRecord(root, ["kind", "functions", "body", "type"]);
     if (!source || source.kind !== "program" || (source.type !== "f64" && source.type !== "bool")) return fail();
-    const rawFunctions = denseArray(source.functions);
+    const rawFunctions = denseArray(source.functions, true);
     if (!rawFunctions || rawFunctions.length > positiveLimit(limits.maxFunctions, HARD_LIMITS.maxFunctions)) {
       return fail("PROGRAM_FUNCTION_LIMIT");
     }
@@ -159,10 +159,16 @@ export function optimizeTypedProgram(root: TypedProgram, limits: TypedProgramLim
   if (!normalized.ok) throw new Error("Typed program rejected: " + normalized.diagnostic.code + ".");
   const checked = checkTypedProgram(normalized.program, limits);
   if (!checked.ok) throw new Error("Typed program rejected: " + checked.diagnostics.map(item => item.code).join(", ") + ".");
+  const signatures = new Map<string, TypedFunctionSignature>(
+    normalized.program.functions.map(fn => [fn.name, { params: fn.params.map(param => param.type), returnType: fn.returnType }]),
+  );
   return {
     ...normalized.program,
-    functions: normalized.program.functions.map(fn => ({ ...fn, body: optimizeTypedIR(fn.body) })),
-    body: optimizeTypedIR(normalized.program.body),
+    functions: normalized.program.functions.map(fn => ({
+      ...fn,
+      body: optimizeTypedIRWithSignatures(fn.body, signatures, new Map(fn.params.map(param => [param.name, param.type] as const)), limits),
+    })),
+    body: optimizeTypedIRWithSignatures(normalized.program.body, signatures, new Map(), limits),
   };
 }
 
