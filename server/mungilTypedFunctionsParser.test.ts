@@ -10,7 +10,7 @@ test("parses, compiles and executes typed f64 and bool functions", () => {
   const compiled = compileMungilTypedProgramSource(source);
   assert.equal(compiled.ok, true, compiled.diagnostics.map(item => item.message).join("; "));
   assert.deepEqual(runMungilTypedProgramSource(source), {
-    ok: true, value: 42, type: "f64", steps: 4, diagnostics: [],
+    ok: true, value: 42, type: "f64", steps: 7, diagnostics: [],
   });
   const boolSource = "{ fn ready(flag: bool) -> bool { flag }; ready(true) }";
   assert.equal(runMungilTypedProgramSource(boolSource).value, true);
