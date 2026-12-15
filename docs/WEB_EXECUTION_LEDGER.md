@@ -1304,3 +1304,11 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - The exact-head integration branch triggered both `push` and `pull_request` E2E runs; both latest-head runs were cancelled before a full test result. This is redundant execution on the same promotion commit, not a test pass.
 - Updated `.github/workflows/e2e-qengine-web.yml` so E2E push runs only on `main`; integration branches are covered by the existing pull_request trigger. Post-merge main push retains full browser/Godot/Lighthouse validation.
 - Coverage and thresholds are unchanged. The workflow edit creates a new PR head; verify one complete E2E run on that exact head before promotion.
+
+
+### Exact-head E2E diagnosis — 2026-12-15
+
+- PR #88 head `9b44f546722167b231fde776cb9f6b678a18dfa3`, E2E run `49589861447`: IndexedDB 8/10; root desktop/mobile/game/offline 26/26; Godot headless PASS; three Lighthouse runs/thresholds PASS. Lighthouse artifact `16903592465`.
+- Lighthouse medians: Performance 98, LCP 1,868.8069 ms, CLS 0, TBT 0 ms, unused JS 35,037 bytes (75.57% below baseline); accessibility, best practices and SEO were 100 in all three runs.
+- IndexedDB failures were fixture-only: the existing atomic bundle test seeded identical checksums despite the established batch deduplication contract; another batch test used invalid asset IDs with underscores. Updated the bundle fixture to use distinct byte content for duplicate-ID precedence and valid hyphenated IDs for checksum tests.
+- Exact-head Validate `49589868140`, MCP `49589861284`, Build/artifact `49589861384`, and Secret Scanning `49589861569` passed. E2E remains failed on this old head; the corrected head must rerun every applicable gate, including the legacy PWA suite that was skipped after IndexedDB failed.
