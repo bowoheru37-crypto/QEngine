@@ -1332,3 +1332,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Commits: `dd460d962defd5108a95cdb594a45c734ddd1aef` (batch storage enforcement), `385443df13219ccb18e2764c4592a5c9a6314292` (regression test), `05af5a0d312e8824cb4c47375c0dbe5a1f860192` (keep race fixtures browser-local).
 - Exact-head CI for final code SHA `05af5a0d312e8824cb4c47375c0dbe5a1f860192` has been triggered; no final acceptance is claimed until Validate, IndexedDB/legacy/root browser E2E, Godot, three Lighthouse audits/thresholds, MCP, Build/artifact and Secret Scanning complete successfully on that SHA.
 - Issue #36 remains open for broader preview/format/device/accessibility/operational acceptance. No production deployment or physical-device acceptance is claimed.
+
+
+### E2E trigger de-duplication — 2026-12-15
+
+- The latest integration head produced both push and pull_request E2E workflow runs for the same commit; both were cancelled before the complete suite could finish. The workflow uses a ref-scoped concurrency group, so duplicate event execution on the same integration promotion ref is not useful validation.
+- Restricted the E2E push trigger to `main` only. Integration branch changes remain fully covered by the pull_request trigger targeting `main` and `integration/asset-workspace-mainline`; post-merge main push still runs the complete E2E suite.
+- No browser suites, Godot validation, Lighthouse repetitions, thresholds or assertions were removed. This eliminates redundant competing runs rather than reducing coverage.
+- New workflow head requires exact-head PR E2E and all other required CI before acceptance.
