@@ -296,7 +296,7 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   if (!isRecord(camera)) add('camera', 'camera.required', 'Camera profile is required.');
   else {
     if (!['first-person', 'third-person', 'top-down', 'isometric', 'side-view', 'fixed', 'free', 'hybrid', 'unspecified'].includes(String(camera.view))) add('camera.view', 'camera.view.invalid', 'Unsupported camera view.');
-    if (!['perspective', 'orthographic', 'hybrid', 'unspecified'].includes(String(camera.projection))) add('camera.projection.invalid', 'camera.projection.invalid', 'Unsupported camera projection.');
+    if (!['perspective', 'orthographic', 'hybrid', 'unspecified'].includes(String(camera.projection))) add('camera.projection', 'camera.projection.invalid', 'Unsupported camera projection.');
     if (camera.fov !== undefined && (!isFiniteNumber(camera.fov) || camera.fov <= 0 || camera.fov >= 180)) add('camera.fov', 'number.range', 'FOV must be greater than 0 and less than 180 degrees.');
     if (camera.zoomRange !== undefined && (!Array.isArray(camera.zoomRange) || camera.zoomRange.length !== 2 || !camera.zoomRange.every(isFiniteNumber) || camera.zoomRange[0] > camera.zoomRange[1])) add('camera.zoomRange', 'range.invalid', 'Zoom range must be an ordered pair of finite numbers.');
   }
@@ -403,7 +403,39 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   }
 
   if (!Array.isArray(value.ai)) add('ai', 'array.required', 'AI profiles must be an array.');
-  else if (!uniqueIds(value.ai)) add('ai', 'ai.ids.invalid', 'AI profile ids must be unique and non-empty.');
+  else {
+    const aiProfiles = value.ai as unknown[];
+    if (!uniqueIds(aiProfiles)) add('ai', 'ai.ids.invalid', 'AI profile ids must be unique and non-empty.');
+    const actors = ['enemy', 'npc', 'companion', 'wildlife', 'director', 'world', 'custom'];
+    const approaches = ['fsm', 'hfsm', 'behavior-tree', 'utility', 'goap', 'scripted', 'provider-assisted'];
+    const memoryScopes = ['none', 'local', 'session', 'persistent'];
+    aiProfiles.forEach((profile, index) => {
+      const path = `ai[${index}]`;
+      if (!isRecord(profile)) {
+        add(path, 'ai.profile.invalid', 'Each AI profile must be an object.');
+        return;
+      }
+      if (!isNonEmptyString(profile.id) || !actors.includes(String(profile.actor)) || !approaches.includes(String(profile.approach))) {
+        add(path, 'ai.profile.invalid', 'Each AI profile requires an id, supported actor and supported approach.');
+      }
+      if (profile.perception !== undefined && (!Array.isArray(profile.perception) || profile.perception.some((item) => !isNonEmptyString(item)))) {
+        add(`${path}.perception`, 'ai.perception.invalid', 'Perception must be an array of non-empty strings.');
+      }
+      if (profile.memory !== undefined) {
+        if (!isRecord(profile.memory) || !memoryScopes.includes(String(profile.memory.scope))) {
+          add(`${path}.memory`, 'ai.memory.invalid', 'AI memory requires a supported scope.');
+        } else if (profile.memory.capacity !== undefined && (!Number.isInteger(profile.memory.capacity) || (profile.memory.capacity as number) < 0)) {
+          add(`${path}.memory.capacity`, 'number.range', 'AI memory capacity must be a non-negative integer.');
+        }
+      }
+      if (profile.planningBudgetMs !== undefined && (!isFiniteNumber(profile.planningBudgetMs) || profile.planningBudgetMs < 0)) {
+        add(`${path}.planningBudgetMs`, 'number.range', 'AI planning budget must be finite and non-negative.');
+      }
+      if (profile.fallback !== undefined && !isNonEmptyString(profile.fallback)) {
+        add(`${path}.fallback`, 'ai.fallback.invalid', 'AI fallback must be a non-empty string when supplied.');
+      }
+    });
+  }
   if (!isRecord(value.interface)) add('interface', 'interface.required', 'Interface profile is required.');
   if (!isRecord(value.runtime)) add('runtime', 'runtime.required', 'Runtime target is required.');
   else {
@@ -504,4 +536,31 @@ export function createEmptyUniversalGameDNA(id: string, name: string, sourceChec
     runtime: { platform: 'unspecified', dimension: 'unspecified', capabilities: [] },
     provenance: { source: 'user', sourceChecksum, analyzer: { id: 'qengine-manual', version: '1', mode: 'manual' } },
   };
+}
+
+/**
+ * Recursively freeze JSON-shaped data. A WeakSet makes repeated references safe;
+ * serialization validation rejects cycles and non-JSON runtime objects beforehand.
+ */
+function deepFreezeJson<T>(value: T, seen: WeakSet<object>): T {
+  if ((typeof value !== 'object' || value === null) && typeof value !== 'function') return value;
+  const target = value as object;
+  if (seen.has(target)) return value;
+  seen.add(target);
+  for (const key of Reflect.ownKeys(target)) {
+    const descriptor = Object.getOwnPropertyDescriptor(target, key);
+    if (descriptor && 'value' in descriptor) deepFreezeJson(descriptor.value, seen);
+  }
+  return Object.freeze(value);
+}
+
+/** Validate and recursively freeze a canonical DNA document without cloning it. */
+export function freezeUniversalGameDNA(dna: UniversalGameDNA): UniversalGameDNA {
+  const validation = validateUniversalGameDNA(dna);
+  if (!validation.valid) {
+    throw new TypeError(`DNA_FREEZE_INVALID:${validation.issues.map((issue) => issue.path).join(',')}`);
+  }
+  // Reuse the canonical JSON guard to reject cycles, non-finite values and non-plain objects.
+  canonicalizeJson(dna);
+  return deepFreezeJson(dna, new WeakSet<object>());
 }
