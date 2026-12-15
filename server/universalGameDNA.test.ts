@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createEmptyUniversalGameDNA,
+  freezeUniversalGameDNA,
   validateUniversalGameDNA,
   UNIVERSAL_GAME_DNA_SCHEMA,
   serializeUniversalGameDNA,
@@ -134,4 +135,47 @@ test('canonical serializer rejects non-finite values and circular unknown metada
   extension.self = extension;
   (circular as unknown as Record<string, unknown>).extension = extension;
   assert.throws(() => serializeUniversalGameDNA(circular), /DNA_SERIALIZATION_CIRCULAR_REFERENCE/);
+});
+
+test('reports the camera projection error at the precise property path', () => {
+  const dna = createEmptyUniversalGameDNA('camera-path', 'Camera path', 'checksum');
+  (dna.camera as unknown as Record<string, unknown>).projection = 'invalid';
+  const result = validateUniversalGameDNA(dna);
+  assert.ok(result.issues.some((issue) => issue.path === 'camera.projection' && issue.code === 'camera.projection.invalid'));
+});
+
+test('validates AI profile enums and bounded optional settings', () => {
+  const dna = createEmptyUniversalGameDNA('ai-validation', 'AI validation', 'checksum');
+  (dna.ai as unknown[]).push({
+    id: 'director',
+    actor: 'unknown',
+    approach: 'magic',
+    memory: { scope: 'global', capacity: -1 },
+    planningBudgetMs: -2,
+    fallback: '',
+  });
+  const result = validateUniversalGameDNA(dna);
+  assert.ok(result.issues.some((issue) => issue.path === 'ai[0]' && issue.code === 'ai.profile.invalid'));
+  assert.ok(result.issues.some((issue) => issue.path === 'ai[0].memory'));
+  assert.ok(result.issues.some((issue) => issue.path === 'ai[0].memory.capacity'));
+  assert.ok(result.issues.some((issue) => issue.path === 'ai[0].planningBudgetMs'));
+  assert.ok(result.issues.some((issue) => issue.path === 'ai[0].fallback'));
+});
+
+test('deep-freezes every nested DNA object and rejects non-serializable graphs', () => {
+  const dna = createEmptyUniversalGameDNA('freeze-deep', 'Deep freeze', 'checksum');
+  dna.gameplay.mechanics.push({ id: 'move', type: 'movement', parameters: { speed: 3 } });
+  freezeUniversalGameDNA(dna);
+  assert.ok(Object.isFrozen(dna));
+  assert.ok(Object.isFrozen(dna.gameplay));
+  assert.ok(Object.isFrozen(dna.gameplay.mechanics));
+  assert.ok(Object.isFrozen(dna.gameplay.mechanics[0]));
+  assert.ok(Object.isFrozen(dna.gameplay.mechanics[0].parameters));
+  assert.throws(() => { (dna.gameplay.mechanics[0].parameters as Record<string, unknown>).speed = 4; }, TypeError);
+
+  const circular = createEmptyUniversalGameDNA('freeze-cycle', 'Circular', 'checksum');
+  const extension: Record<string, unknown> = {};
+  extension.self = extension;
+  (circular as unknown as Record<string, unknown>).extension = extension;
+  assert.throws(() => freezeUniversalGameDNA(circular), /DNA_SERIALIZATION_CIRCULAR_REFERENCE/);
 });
