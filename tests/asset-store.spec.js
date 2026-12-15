@@ -372,39 +372,41 @@ test("detects same-size blob corruption when reading a stored asset", async ({ p
 test("persists project bundle batches atomically and rejects duplicate IDs without partial writes", async ({ page }) => {
   const result = await page.evaluate(async () => {
     const api = window.qengineAssetStore;
-    const bytes = new Uint8Array([9, 8, 7, 6, 5, 4]);
-    const blob = new Blob([bytes], { type: "image/png" });
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    const sha256 = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
-    const makeEntry = (id, name, hash = sha256) => ({
-      asset: {
-        id,
-        name,
-        path: "assets/image/" + id + ".png",
-        kind: "image",
-        format: "png",
-        mimeType: "image/png",
-        sizeBytes: blob.size,
-        sha256: hash,
-        importedAt: new Date().toISOString(),
-        source: "project-import",
-        validation: "partial",
-        preview: { available: true, mode: "image" },
-        dependencies: []
-      },
-      blob
-    });
+    const makeEntry = async (id, name, values, hashOverride) => {
+      const bytes = new Uint8Array(values);
+      const blob = new Blob([bytes], { type: "image/png" });
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const actualHash = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
+      return {
+        asset: {
+          id,
+          name,
+          path: "assets/image/" + id + ".png",
+          kind: "image",
+          format: "png",
+          mimeType: "image/png",
+          sizeBytes: blob.size,
+          sha256: hashOverride || actualHash,
+          importedAt: new Date().toISOString(),
+          source: "project-import",
+          validation: "partial",
+          preview: { available: true, mode: "image" },
+          dependencies: []
+        },
+        blob
+      };
+    };
 
     await api.saveStoredAssets("project_batch", [
-      makeEntry("asset_batch-0001", "one.png"),
-      makeEntry("asset_batch-0002", "two.png")
+      await makeEntry("asset_batch-0001", "one.png", [9, 8, 7, 6, 5, 4]),
+      await makeEntry("asset_batch-0002", "two.png", [1, 2, 3, 4, 5, 6])
     ]);
 
     let duplicateError = "NO_ERROR";
     try {
       await api.saveStoredAssets("project_batch", [
-        makeEntry("asset_batch-0003", "three.png"),
-        makeEntry("asset_batch-0001", "duplicate.png")
+        await makeEntry("asset_batch-0003", "three.png", [3, 3, 3, 3, 3, 3]),
+        await makeEntry("asset_batch-0001", "duplicate.png", [2, 2, 2, 2, 2, 2])
       ]);
     } catch (error) {
       duplicateError = error instanceof Error ? error.message : String(error);
@@ -414,8 +416,8 @@ test("persists project bundle batches atomically and rejects duplicate IDs witho
     let checksumError = "NO_ERROR";
     try {
       await api.saveStoredAssets("project_batch", [
-        makeEntry("asset_batch-0004", "four.png"),
-        makeEntry("asset_batch-0005", "bad.png", "0".repeat(64))
+        await makeEntry("asset_batch-0004", "four.png", [4, 4, 4, 4, 4, 4]),
+        await makeEntry("asset_batch-0005", "bad.png", [5, 5, 5, 5, 5, 5], "0".repeat(64))
       ]);
     } catch (error) {
       checksumError = error instanceof Error ? error.message : String(error);
@@ -498,8 +500,8 @@ test("enforces checksum uniqueness for atomic asset batches, including concurren
     });
     try {
       await api.saveStoredAssets("project_batch_internal_duplicate", [
-        makeEntry("asset_batch_duplicate_a"),
-        makeEntry("asset_batch_duplicate_b")
+        makeEntry("asset_batch-duplicate-a"),
+        makeEntry("asset_batch-duplicate-b")
       ]);
       return "NO_ERROR";
     } catch (error) {
