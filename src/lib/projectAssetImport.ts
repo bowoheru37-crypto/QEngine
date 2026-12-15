@@ -4,22 +4,19 @@ import {
   sanitizeAssetFileName,
 } from './gameAssets';
 import type { GameAssetFormat } from '../types/game';
-import type { QEngineAssetFormat, QEngineAssetKind } from '../types/assets';
+import { getAssetMimeType, type QEngineAssetFormat, type QEngineAssetKind } from '../types/assets';
 
 export const MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION = 16_384;
 const MAX_IMAGE_PIXELS = 64_000_000;
 
-const MIME_BY_FORMAT: Partial<Record<GameAssetFormat, string>> = {
-  png: 'image/png',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  mp3: 'audio/mpeg',
-  ogg: 'audio/ogg',
-  wav: 'audio/wav',
-};
+/** Single source of truth for formats accepted by Project Asset Library intake. */
+export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'webp', 'gif', 'mp3', 'ogg', 'wav'] as const satisfies readonly QEngineAssetFormat[];
 
-const SUPPORTED_FORMATS = new Set<GameAssetFormat>(['png', 'webp', 'gif', 'mp3', 'ogg', 'wav']);
+/** File-picker hint derived from the validated intake allowlist (not a security boundary). */
+export const PROJECT_ASSET_LIBRARY_ACCEPT = PROJECT_ASSET_LIBRARY_FORMATS.map((format) => `.${format}`).join(',');
+
+const SUPPORTED_FORMATS = new Set<GameAssetFormat>(PROJECT_ASSET_LIBRARY_FORMATS);
 
 export interface ProjectAssetImportInfo {
   name: string;
@@ -379,7 +376,7 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
     throw new Error('ASSET_SIGNATURE_MISMATCH');
   }
 
-  const mimeType = MIME_BY_FORMAT[detected.format];
+  const mimeType = getAssetMimeType(detected.format);
   if (!mimeType) throw new Error('ASSET_FORMAT_UNSUPPORTED');
   const kind: QEngineAssetKind = (detected.format === 'png' || detected.format === 'webp' || detected.format === 'gif')
     ? 'image'

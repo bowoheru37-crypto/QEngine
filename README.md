@@ -91,6 +91,7 @@ The workflow also checks a generated Godot fixture with the Godot 4.8 stable hea
 - apps/qengine-prompt-studio/ — retained static Pages app during migration.
 - engine/godot/ — source snapshot used for source inspection and allow-listed Web project bundles; it is not a built editor or export-template installation.
 - Compressedfile.zip, SOURCE_ARCHIVES.md — retained source archive and provenance record.
+- docs/INDEX.md — canonical documentation map, ownership boundaries and maintenance rules.
 - docs/QENGINE_WEB_CONSOLIDATION_ROADMAP.md — staged migration, gates and current blockers.
 - docs/DEVELOPMENT_LOG.md — detailed project history and handoff log.
 

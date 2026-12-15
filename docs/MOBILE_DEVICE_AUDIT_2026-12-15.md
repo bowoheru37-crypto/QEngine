@@ -66,3 +66,71 @@ This audit is based on the user-provided Chrome Android screenshots from an itel
 - Independent live fetches returned HTTP 200 for the Pages HTML, `/QEngine/data/godot-ecosystem.json`, and a proof PNG. Production HTML uses the new Vite JS/CSS bundles and no longer requests Google Fonts.
 - Three Lighthouse runs passed: Performance 99 each; Accessibility, Best Practices and SEO 100 each; median LCP 1,670 ms, CLS 0, TBT 0 ms; unused JS 30,557 bytes (78.7% reduction against the workflow baseline).
 - Remaining acceptance gates: physical itel A70 retest of touch/gameplay, proof gallery playback, Godot Explorer, and Google login. Firebase Authorized Domains/provider enablement remains a Firebase Console owner-side setting and is not verified by repository CI.
+
+
+---
+
+## Consolidated recovery history — production white-screen incident (PR #66)
+
+This section preserves the earlier recovery record formerly maintained in `MOBILE_WHITE_SCREEN_RECOVERY.md`.
+
+**Disposition:** production deployment recovery merged and verified live in PR #66. Physical itel A70 verification remains a separate acceptance requirement.
+
+### Evidence and root cause
+
+The production URL returned HTTP 200, but the served document contained an empty root element, a module script pointing to the raw `/src/main.tsx` source, and manifest/icon URLs rooted outside the GitHub Pages project path `/QEngine/`. GitHub Pages serves static files and does not run Vite's development transform; the application therefore could not mount.
+
+### Corrective changes
+
+1. Build the canonical root Vite application with locked Bun dependencies.
+2. Set Vite's production base to `/QEngine/` for Pages while retaining `/` for local/server deployments.
+3. Publish `dist/`, not raw repository source or the legacy Prompt Studio folder.
+4. Add a lightweight startup fallback.
+5. Register the service worker under the project path and make optional offline caching best-effort.
+6. Resolve manifest paths relative to the manifest location.
+7. Add CI artifact checks for compiled assets and correct path prefixes.
+8. Trigger deployment for root app, public asset, build configuration and lockfile changes.
+
+### Acceptance boundaries
+
+- Static Pages does not host the Express API; API-backed features require a configured backend.
+- Automated builds do not establish physical-device compatibility.
+- No user browser storage is cleared as a troubleshooting step.
+- The legacy `apps/qengine-prompt-studio/` remains a fallback and is not the root Pages deployment source.
+- Physical acceptance includes cold load, reload, navigation and low-memory/reduced-network behavior on Android Chrome.
+
+### Low-entry Android profile recorded by the earlier recovery
+
+- 30 FPS default for generated games; 60 FPS remains an explicit user choice.
+- DPR cap 1.0, MSAA 0, two PBR layers, 32 pooled particles and 12 active crowd agents.
+- 160 MiB planning budget: texture 80, mesh 28, audio 20, simulation 20 and shader 12 MiB. This is an engine asset-budget target, not total browser-process RAM.
+- Avoid third-party Google Fonts on the initial page path; use local system font stacks.
+- Browser regression coverage at 320x640 checks horizontal overflow, remote-font absence and the default low-entry frame target.
+- Physical itel A70 acceptance remains outstanding and is not inferred from desktop CI.
+
+---
+
+## Consolidated runtime fallback follow-up — 2026-12-15
+
+This section preserves the separate follow-up formerly maintained in `MOBILE_RUNTIME_RECOVERY_2026-12-15.md`. It is intentionally distinguished from the PR #66 production recovery and PR #68 mobile audit above.
+
+### User-visible evidence and diagnosis
+
+An itel A70 / Android Chrome screenshot showed the main QEngine UI and Studio drawer mounted while a static HTML runtime fallback overlay was displayed. This differs from the earlier white-screen bootstrap failure. The shell's global `error` and `unhandledrejection` listeners showed the fatal-looking overlay even after `src/main.tsx` had mounted. A screenshot alone cannot identify the originating optional/background rejection.
+
+### Changes proposed on `perf/low-entry-android-mobile-budget`
+
+- `index.html`: show the fatal fallback only before `qengine-app-ready`; ignore post-mount background errors for bootstrap-overlay purposes while preserving bounded startup diagnostics and reload action.
+- `src/components/StudioDrawer.tsx`: flex-column drawer, separately scrollable/overscroll-contained menu region and fixed action footer.
+- `tests/root-app.spec.js`: regressions for post-mount unhandled rejections and narrow mobile drawer scrolling/footer visibility.
+
+### Validation and remaining status
+
+- The source edits were recorded on the low-entry Android optimization branch.
+- At the time of this follow-up record, automated tests and physical itel A70 verification had not yet been run for those latest commits.
+- The overlay guard does not claim to fix the underlying optional request or rejection.
+- Required next checks: locked install, production build/typecheck, Playwright desktop/mobile E2E, console/page-error inspection, live Pages verification and cold-load/menu/game retest on the physical device.
+
+### Non-negotiable constraints
+
+Preserve the repository directory structure. Do not change Mungil Language as part of this mobile follow-up. Do not clear user browser storage as a troubleshooting step.

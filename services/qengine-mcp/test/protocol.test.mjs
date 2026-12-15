@@ -5,7 +5,7 @@ import { createQEngineMcpHandler } from '../src/mcp.mjs';
 
 const config = {
   apiBaseUrl: 'https://qengine.example',
-  upstreamToken: 'upstream-test-token',
+  upstreamToken: 'upstream-test-token-0123456789abcdef',
 };
 
 async function withMcpClient(fetchImpl, callback) {
@@ -94,5 +94,85 @@ test('generation tool reports upstream failure as an MCP tool error', async () =
     });
     assert.equal(result.isError, true);
     assert.match(result.content[0].text, /QEngine HTTP 503/);
+  });
+});
+
+
+test('health retries transient failures with a bounded safe GET policy', async () => {
+  let attempts = 0;
+  await withMcpClient(async () => {
+    attempts += 1;
+    if (attempts < 3) {
+      return new Response(JSON.stringify({ error: 'temporary failure' }), {
+        status: 503,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ ok: true, service: 'QEngine Agent REST API' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  }, async (client) => {
+    const result = await client.callTool({ name: 'qengine_health', arguments: {} });
+    assert.equal(result.isError, undefined);
+  });
+  assert.equal(attempts, 3, 'two retries means three total attempts');
+});
+
+test('generation does not retry a non-idempotent POST after an upstream failure', async () => {
+  let attempts = 0;
+  await withMcpClient(async () => {
+    attempts += 1;
+    return new Response(JSON.stringify({ error: 'temporary failure' }), {
+      status: 503,
+      headers: { 'content-type': 'application/json' },
+    });
+  }, async (client) => {
+    const result = await client.callTool({
+      name: 'qengine_generate_game',
+      arguments: { prompt: 'Create a small puzzle game.' },
+    });
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /QEngine HTTP 503/);
+  });
+  assert.equal(attempts, 1, 'generation must not be repeated without an idempotency contract');
+});
+
+test('upstream response size is enforced while streaming, not after full buffering', async () => {
+  let cancelled = false;
+  const oversized = new ReadableStream({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(1024 * 1024));
+      controller.enqueue(new Uint8Array(1024 * 1024));
+      controller.enqueue(new Uint8Array(1));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  await withMcpClient(async () => new Response(oversized, {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  }), async (client) => {
+    const result = await client.callTool({ name: 'qengine_health', arguments: {} });
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /size limit/);
+  });
+  assert.equal(cancelled, true);
+});
+
+test('tool schemas reject fields outside the canonical Agent API contract', async () => {
+  await withMcpClient(async () => new Response('{}', {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  }), async (client) => {
+    const result = await client.callTool({
+      name: 'qengine_generate_game',
+      arguments: {
+        prompt: 'Create a small puzzle game.',
+        dimension: '3D',
+      },
+    });
+    assert.equal(result.isError, true);
   });
 });

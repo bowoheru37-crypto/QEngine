@@ -1,3 +1,9 @@
+import {
+  getAssetMimeType,
+  isQEngineAssetFormat,
+  isQEngineAssetKind,
+  isValidAssetKindFormatCombination,
+} from '../types/assets';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -333,4 +339,32 @@ describe('project world and legacy asset reference reconciliation', () => {
     );
   });
 
+});
+
+
+describe('canonical asset kind/format contract', () => {
+  it('accepts only declared kinds, formats and supported pairings', () => {
+    assert.equal(isQEngineAssetKind('image'), true);
+    assert.equal(isQEngineAssetKind('unknown'), false);
+    assert.equal(isQEngineAssetFormat('png'), true);
+    assert.equal(isQEngineAssetFormat('wasm'), false);
+    assert.equal(isValidAssetKindFormatCombination('image', 'png'), true);
+    assert.equal(isValidAssetKindFormatCombination('image', 'mp3'), false);
+    assert.equal(isValidAssetKindFormatCombination('unknown', 'png'), false);
+    assert.equal(isValidAssetKindFormatCombination('audio', null), false);
+  });
+
+  it('returns MIME only for a known V1 format', () => {
+    assert.equal(getAssetMimeType('png'), 'image/png');
+    assert.equal(getAssetMimeType('mp3'), 'audio/mpeg');
+    assert.equal(getAssetMimeType('wasm'), null);
+    assert.equal(getAssetMimeType(null), null);
+  });
+
+  it('rejects unsupported kind/format pairs at the manifest boundary', () => {
+    assert.throws(
+      () => validateAssetManifest(manifest({ assets: [asset({ kind: 'image', format: 'mp3', mimeType: 'audio/mpeg', path: 'assets/image/asset_12345678-1234-1234-1234-123456789012.mp3' })] })),
+      /ASSET_KIND_FORMAT_MISMATCH/,
+    );
+  });
 });

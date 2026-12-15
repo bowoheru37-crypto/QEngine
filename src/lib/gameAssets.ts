@@ -9,6 +9,7 @@ import type {
 } from '../types/game';
 
 import { sanitizeSvgBytes } from './svgSanitizer';
+import { getAssetMimeType } from '../types/assets';
 
 export const ACCEPTED_ASSET_EXTENSIONS = [
   '.png',
@@ -34,22 +35,12 @@ export const ACCEPTED_ASSET_ACCEPT_ATTR = ACCEPTED_ASSET_EXTENSIONS.join(',');
 export const MAX_SINGLE_ASSET_BYTES = 350 * 1024;
 export const MAX_ATTACHED_ASSETS = 8;
 
-const MIME_BY_FORMAT: Record<GameAssetFormat, string> = {
-  png: 'image/png',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  svg: 'image/svg+xml',
+const GAME_ASSET_EXTRA_MIME_BY_FORMAT: Partial<Record<GameAssetFormat, string>> = {
   'atlas-json': 'application/json',
   'atlas-txt': 'text/plain',
-  glb: 'model/gltf-binary',
-  gltf: 'model/gltf+json',
-  fbx: 'application/octet-stream',
-  ogg: 'audio/ogg',
   webm: 'audio/webm',
-  mp3: 'audio/mpeg',
   aac: 'audio/aac',
   midi: 'audio/midi',
-  wav: 'audio/wav',
 };
 
 export function sanitizeAssetFileName(raw: string): string {
@@ -782,7 +773,8 @@ export function parseBundledGameAssetBytes(
   if (format === 'svg') {
     safeBytes = sanitizeSvgBytes(bytes);
   }
-  const mimeType = MIME_BY_FORMAT[format];
+  const mimeType = GAME_ASSET_EXTRA_MIME_BY_FORMAT[format] ?? getAssetMimeType(format);
+  if (!mimeType) throw new Error('ASSET_MIME_UNSUPPORTED');
   const base64 = bytesToBase64(safeBytes);
   const dataUrl = `data:${mimeType};base64,${base64}`;
   const id = buildAssetId(safeName, index);

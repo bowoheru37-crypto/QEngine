@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Download, Loader2, Paperclip, Play, RotateCcw, Sparkles, X } from 'lucide-react';
 import { PROMPT_CAPABILITIES } from '../data/promptCapabilities';
+import { PROMPT_PRESETS, searchPresetsByKeyword } from '../data/promptPresets';
 import { ACCEPTED_ASSET_ACCEPT_ATTR } from '../lib/gameAssets';
 
 import type { QualityPresetId } from '../lib/engineArchitecture';
@@ -113,6 +114,31 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
     return DEFAULT_FORM;
   });
   const [toast, setToast] = useState('');
+  const [presetSearch, setPresetSearch] = useState('');
+  const [presetGenre, setPresetGenre] = useState('Semua genre');
+  const [selectedPresetId, setSelectedPresetId] = useState('');
+  const selectedPreset = PROMPT_PRESETS.find((item) => item.id === selectedPresetId);
+  const presetGenres = useMemo(() => ['Semua genre', ...Array.from(new Set(PROMPT_PRESETS.map((item) => item.genre))).sort()], []);
+  const visiblePresets = useMemo(() => {
+    const query = presetSearch.trim().toLocaleLowerCase('id');
+    return searchPresetsByKeyword(query).filter((item) => presetGenre === 'Semua genre' || item.genre === presetGenre).slice(0, 12);
+  }, [presetSearch, presetGenre]);
+  const applySelectedPreset = () => {
+    if (!selectedPreset) return;
+    const targetTier = selectedPreset.mobileTier === 'low-entry' ? 'Low-end Android; target stabil 30 FPS, DPR maksimal 1.5, entity/particle dibatasi, reduced-effects fallback.' : `${selectedPreset.mobileTier}; ukur CPU/GPU/memori dan sediakan fallback sesuai perangkat.`;
+    setForm((prev: typeof DEFAULT_FORM) => ({
+      ...prev,
+      project: selectedPreset.label,
+      goal: selectedPreset.description,
+      appType: 'Game Browser',
+      stack: 'HTML5 Canvas 2D / Vanilla WebGL 3D (JavaScript)',
+      tier: targetTier,
+      features: [...selectedPreset.coreLoop, ...selectedPreset.mechanics, ...selectedPreset.systems].join('\n'),
+      design: `${selectedPreset.artStyle}; kamera: ${selectedPreset.camera}. Prioritaskan HUD ringkas, keterbacaan dan reduced motion.`,
+      devices: ['Android smartphone', 'Progressive Web App', 'Desktop browser (Windows/macOS/Linux)'],
+    }));
+    setToast(`Preset ${selectedPreset.label} diterapkan ke brief.`);
+  };
   const [useSearchGrounding, setUseSearchGrounding] = useState(false);
   const [assistLoading, setAssistLoading] = useState(false);
   const [assistResult, setAssistResult] = useState<AiAssistSuggestion | null>(null);
@@ -225,6 +251,19 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
 
     return `# ${form.project || 'QEngine Browser Game'} — Browser Game Engineering Brief
 
+## 0.1 Selected Game Design Preset
+${selectedPreset ? `${selectedPreset.prompt}
+
+- ID: ${selectedPreset.id}
+- Genre: ${selectedPreset.genre} / ${selectedPreset.subgenre}
+- Dimension: ${selectedPreset.dimension}; art: ${selectedPreset.artStyle}; renderer preference: ${selectedPreset.renderer}
+- Camera: ${selectedPreset.camera}
+- Player modes: ${selectedPreset.playerModes.join(', ')}
+- Controls: ${selectedPreset.controls.join('; ')}
+- Performance: ${selectedPreset.performanceNotes.join('; ')}
+- Quality gates: ${selectedPreset.qualityGates.join('; ')}` : 'Tidak ada preset katalog yang dipilih; ikuti brief manual di bawah.'}
+
+
 ## 0. Execution Contract
 - Bangun pengalaman game browser-first; jangan memulai pekerjaan native Android/desktop.
 - Inspeksi repository dan bukti aktual sebelum mengubah kode. Jangan mengarang file, API, dependensi, fitur, atau hasil pengujian.
@@ -296,7 +335,7 @@ ${form.detail}
 
 ## 7. Final Report
 Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptance criteria, perintah dan hasil tes, risiko tersisa, deployment status, serta next steps. Jangan menyatakan selesai bila gate penting belum terpenuhi.`;
-  }, [form, attachedAssets]);
+  }, [form, attachedAssets, selectedPreset]);
 
   const wordCount = generatedPrompt.trim().split(/\s+/).length;
 
@@ -336,6 +375,9 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
             type="button"
             onClick={() => {
               setForm(DEFAULT_FORM);
+              setSelectedPresetId('');
+              setPresetSearch('');
+              setPresetGenre('Semua genre');
               showToast('Form dikembalikan ke pengaturan awal.');
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
@@ -344,6 +386,23 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
             Reset
           </button>
         </div>
+
+        <section aria-labelledby="qengine-preset-heading" className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 p-4 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div><h3 id="qengine-preset-heading" className="font-bold text-sm">Katalog Preset Game</h3><p className="text-[11px] text-slate-600 dark:text-slate-400">{PROMPT_PRESETS.length} konsep siap pakai · pilih untuk mengisi brief dan prompt teknis.</p></div>
+            <span className="text-[10px] rounded-full border border-emerald-300 dark:border-emerald-800 px-2 py-1">Pencarian lokal</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(130px,0.7fr)] gap-2">
+            <input aria-label="Cari preset game" value={presetSearch} onChange={(event) => setPresetSearch(event.target.value)} placeholder="Cari genre, mekanik, tema..." className="min-w-0 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090d18] px-3 py-2 text-sm" />
+            <select aria-label="Filter genre preset" value={presetGenre} onChange={(event) => setPresetGenre(event.target.value)} className="min-w-0 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090d18] px-3 py-2 text-sm">{presetGenres.map((genre) => <option key={genre}>{genre}</option>)}</select>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-live="polite">
+            {visiblePresets.map((item) => <button key={item.id} type="button" aria-pressed={selectedPresetId === item.id} onClick={() => setSelectedPresetId(item.id)} className={`min-w-0 rounded-lg border p-3 text-left transition-colors ${selectedPresetId === item.id ? 'border-emerald-500 bg-white dark:bg-slate-900 ring-1 ring-emerald-500' : 'border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 hover:border-emerald-400'}`}><span className="block text-xs font-semibold">{item.label}</span><span className="mt-1 block text-[10px] text-slate-500 dark:text-slate-400">{item.genre} · {item.dimension} · {item.complexity}</span><span className="mt-1 block text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">{item.description}</span></button>)}
+          </div>
+          {visiblePresets.length === 0 && <p className="text-xs text-slate-500 py-2">Tidak ada preset yang cocok. Ubah kata kunci atau genre.</p>}
+          {selectedPreset && <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3 space-y-2"><div className="flex flex-wrap justify-between gap-2"><strong className="text-xs">Pratinjau: {selectedPreset.label}</strong><span className="text-[10px] text-slate-500">{selectedPreset.mobileTier}</span></div><p className="text-[11px] text-slate-600 dark:text-slate-300">Loop: {selectedPreset.coreLoop.join(' → ')}</p><p className="text-[11px] text-slate-600 dark:text-slate-300">Kontrol: {selectedPreset.controls.join(' · ')}</p><button type="button" onClick={applySelectedPreset} className="w-full min-h-[42px] rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400">Terapkan preset ke brief</button></div>}
+          <p className="text-[10px] text-slate-500">Menampilkan maksimal 12 hasil agar tetap ringan pada perangkat kelas bawah. Cari untuk menemukan preset lainnya.</p>
+        </section>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -499,8 +558,9 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1.5">Arah Visual & Kontrol</label>
+            <label htmlFor="qengine-design-controls" className="block text-xs font-semibold mb-1.5">Arah Visual & Kontrol</label>
             <input
+              id="qengine-design-controls"
               value={form.design}
               onChange={(e) => setForm({ ...form, design: e.target.value })}
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"

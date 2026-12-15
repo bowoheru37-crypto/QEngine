@@ -1173,3 +1173,65 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Chromium desktop/mobile E2E run `49381131691`: IN PROGRESS at this checkpoint. It had passed app build, shared Redis integration, dependency install, Playwright Chromium install and project-scoped IndexedDB tests; legacy PWA/root mobile-game-offline E2E, Godot headless and Lighthouse remained queued/running.
 - This evidence is exact to the recorded source SHA. The documentation synchronization commit that follows requires a final exact-head CI rerun; no stale result is carried forward.
 
+
+
+## 2026-12-15 — Repository-wide audit and documentation reconciliation
+
+- Performed a live GitHub inventory of repository metadata, all branch refs returned (43), all PRs returned (61), open non-PR issues (12), recent commits, workflow runs, workflow definitions, package scripts/dependencies, and the recursive main Git tree (7,693 entries; not truncated).
+- Baseline at audit start: main `495c90942a0a934638d7a4b9db6159b13b4531fd`; `integration/asset-workspace-mainline` `d74f506c4fb4efc72d7c22d321186bf56b51960d`; 94 commits ahead / 0 behind.
+- Live PR inventory: #74 is the governed Draft Web integration PR to main; #75 is a Draft stacked DNA PR targeting the integration branch; #73 is an independent Mungil browser-regression PR; #38 and #29 are separate Draft Mungil roadmap workstreams. No PR was merged and no issue was closed.
+- Diagnosed PR #74 E2E run `49431391363`: Project Asset Studio browser test failed to locate the `Tambah aset` label/file input at `tests/root-app.spec.js:233`; 21 passed, one failed. Other inspected Validate, Agent API, MCP, Secret Scanning and Pages build checks passed on that recorded SHA.
+- Diagnosed PR #73 E2E run `49390264953`: Web IDE browser test failed to locate button `Compile MGB2 + WASM` at `tests/root-app.spec.js:955`; 22 passed, one failed. Validate and Secret Scanning passed on that recorded SHA.
+- PR #75 current inspected head `91831b8a9a6d033611c0dec1709f0e693146f8c9` passed Validate `49457114964`, E2E `49457114976`, and Secret Scanning `49457115086`. This does not authorize independent promotion of the stacked PR.
+- Found five `dev/*` branch refs sharing the same full commit SHA `13200e3725db4c6ddc6fec792238c7e0557db79e`; they remain untouched pending reference/automation review. All 43 branch list entries report unprotected; rulesets endpoint is empty. Direct branch-protection details were unavailable to the integration (HTTP 403), so owner/admin configuration and verification is still required.
+- Confirmed Issue #71 remains open for Firebase public web configuration and Google provider/authorized-domain setup. Issues #20–#30 and #36 remain open roadmap/acceptance work.
+- Added `docs/REPOSITORY_AUDIT_2026-12-15.md` with the complete branch inventory, PR and issue disposition, workflow list, exact CI diagnostics, security/governance findings and release gates (commit `b316b1d0b3920f1f1727b9bbbfda288c584e27f2`).
+- Reconciled the live header in `docs/INTEGRATION_GOVERNANCE.md` without deleting historical checkpoint sections (commit `2298352b5f397e59cb325159be166d2aca998100`).
+- Added the latest authoritative snapshot and exact-head evidence to `docs/WEB_EXECUTION_LEDGER.md` (commit `e03520a51fc22ac3d80759de66fd4a9c4b02c647`).
+- Documentation-only changes: no application source, runtime, schema, dependency, lockfile, Firebase secret/config value, deployment resource or production behavior changed. No branch was deleted, no history was rewritten, no force-push was used, and main was not modified.
+- These documentation commits change the integration PR head; all applicable CI must be rerun on the final head. No earlier check result is inherited. The two E2E locator failures, branch protection, Firebase owner setup, physical itel A70 acceptance and remaining product/operational gates remain open.
+
+
+## 2026-12-15 — Consolidate shared asset MIME metadata
+
+- Audited asset format and MIME ownership across `src/types/assets.ts`, `src/types/game.ts`, `src/lib/projectAssetImport.ts` and `src/lib/gameAssets.ts`.
+- Confirmed `src/types/assets.ts` already provides the canonical `ASSET_FORMAT_TO_MIME` / `getAssetMimeType` mapping for the versioned project asset contract.
+- Removed the duplicated six-entry intake MIME table from `projectAssetImport.ts`; it now calls `getAssetMimeType` after the existing intake allowlist and format detection checks.
+- Removed the repeated common-format MIME entries from `gameAssets.ts`; shared formats delegate to `getAssetMimeType`, while atlas JSON/text, audio-only WebM, AAC and MIDI remain explicit format-specific overrides because they are not equivalent to the project asset MIME contract (notably WebM media semantics).
+- Kept the generator attachment and project asset library allowlists, schemas, file-size limits and workflows separate; they have different purposes and trust/resource boundaries.
+- Updated integration governance and execution ledger with the canonical ownership rule and exact source commits `57a54db5f3e9df363a4fdf68e98098d5e04b740b` and `a671a1044d3d5ad01dc9877f7cfecfd75e60e058`.
+- Exact-head validation is pending for the resulting documentation/source head. No test pass or merge is claimed until GitHub Actions reports on that exact SHA.
+
+
+## 2026-12-15 — Documentation consolidation and ownership index
+
+- Added `docs/INDEX.md` to define one canonical owner for live execution state, governance, architecture, roadmap, acceptance criteria, dated audits, development history, product/workflow contracts, integrations, security and device evidence. Linked the index from the root README.
+- Merged the historical PR #66 white-screen recovery and the separate low-entry Android runtime-fallback follow-up into `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`. The consolidated sections preserve provenance, exact limitations, branch references, validation status and outstanding physical itel A70 checks.
+- Verified the consolidated document contains all key sections, then removed the two superseded mobile recovery files. Scanned all remaining docs and README for references to the retired paths; none remain.
+- Repository-tree hash/name audit found no confirmed removable exact duplicates in QEngine source. Identical app icons across `apps/qengine-prompt-studio/` and `public/` are retained because they serve distinct app surfaces. Identical files in vendored Godot source are not treated as redundant.
+- Kept the checklist, roadmap, ledger, development log and dated audit separate because they have different owners: acceptance criteria, work sequencing, live status, chronology and immutable point-in-time evidence respectively.
+- Existing Universal Game DNA source consolidation remains in PR #75; no competing schema or implementation was introduced.
+- No application/runtime/dependency/deployment files changed. PR #74 remains Draft and unmerged. Exact-head CI must validate the final docs-only commit sequence; previous green checks are not carried forward automatically. No deployment or physical-device acceptance is claimed.
+
+
+
+## 2026-12-15 — Cross-PR implementation overlap audit
+
+- Compared changed-path inventories for PR #38 and PR #76. They overlap on 10 paths in the typed Mungil implementation and tests, including parser, IR, compiler and runtime modules.
+- Compared the current parser, IR, compiler and runtime blob identities/sizes on both branches. They are not byte-identical; PR #76 contains materially evolved implementations for bounded typed functions. Treat this as shared lineage and integration conflict risk, not a removable exact duplicate.
+- Recorded a no-wholesale-merge rule in the execution ledger. Before promotion, reconcile ancestry and behavior, choose one canonical implementation lineage, preserve all unique accepted functionality, and run exact-head tests.
+- Confirmed PR #75 independently owns the Universal Game DNA canonicalization and is already structured around a single server schema plus workspace compatibility aliases. Do not repeat this work elsewhere.
+- These findings do not authorize merging or deleting files from PR #38, #75 or #76. Keep their Draft/review gates and branch history intact until governed integration is complete.
+
+
+
+## 2026-12-15 — Documentation ownership and live-state reconciliation
+
+- Re-read the canonical documentation index, integration governance, execution ledger, web roadmap, completion checklist, dated repository audit, mobile audit, and chronological development log before changing documentation.
+- Confirmed the documentation roles are distinct rather than redundant: index/navigation, live status, governance, architecture, roadmap, acceptance criteria, immutable audit evidence, and chronological history. Keep these files separate; consolidate only when subject ownership and purpose are genuinely identical.
+- Rechecked PR #74 at exact head `e578dec1b2055ef1fa853e5cea677c24465bae7e`. Root build/PWA, Prompt Studio static checks, Agent API, MCP, secret scanning and production artifact build passed. Chromium desktop/mobile E2E failed at `tests/root-app.spec.js:233` because the Project Asset Studio test could not locate the accessible `Tambah aset` file-input label. Lighthouse thresholds passed independently. Exact evidence and remediation guardrails are recorded in `docs/WEB_EXECUTION_LEDGER.md`.
+- Reconfirmed PR #75 is Draft/open and currently reports non-mergeable against its integration base; PR #38/#76 share 10 typed-Mungil paths with different implementation blobs. These are integration-lineage conflicts, not safe duplicate deletions.
+- Updated the execution ledger with the current live baseline, exact SHA, per-workflow outcomes, E2E failure locator, Lighthouse metrics, and cross-PR safeguards. Historical audit snapshots and earlier chronology were not rewritten.
+- Documentation-only commit: `a496413d054b7869de76517c66d33810ec19ed14` (ledger synchronization). This development-log entry is a further documentation commit and must itself receive exact-head CI; no earlier workflow result transfers automatically.
+- No source/runtime/dependency/schema/provider/deployment changes, PR merge, production deployment, or physical-device acceptance are claimed.
+- Next gated work: inspect the actual Project Asset Studio component and test semantics, fix the accessible locator/control contract without weakening coverage, then run the complete required exact-head workflow matrix. Only after that should the integration PR and stacked dependencies be reconsidered.

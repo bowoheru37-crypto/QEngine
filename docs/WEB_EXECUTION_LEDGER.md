@@ -1,3 +1,82 @@
+## Documentation ownership cleanup — 2026-12-15 (current)
+
+- Reworked `docs/INTEGRATION_GOVERNANCE.md` into a policy-only document. Removed duplicated and stale live branch/PR/status snapshots from the policy; its current responsibility is branch ownership, promotion controls, duplicate resolution, architecture guardrails and release discipline.
+- `docs/INDEX.md` remains the canonical documentation ownership map. The live ledger owns current execution state; the dated repository audit owns its immutable inventory; the development log owns chronology; the roadmap owns sequencing; the completion checklist owns acceptance criteria.
+- Kept separate documents where their responsibility is genuinely distinct. In particular, the Google AI Studio operating workflow, project roadmap, acceptance checklist, architecture contracts, dated audit and chronological log are not interchangeable merely because they discuss the same product.
+- No source code, runtime behavior, schemas, dependencies, deployment configuration, third-party files, vendored Godot files, or historical Git records were changed or deleted in this cleanup.
+- Branch `integration/asset-workspace-mainline`, PR #74, documentation-policy commit `5e7444fbe5240be8b4b51e5dba10a3de420b603b`. The immediately preceding PR head `de230390bd1d9ecb34b0b2f156aab8541120d571` had six successful PR workflows (Web build/deploy, MCP Bridge, Agent API Container, Web E2E, Secret Scanning and Validate) and three successful push workflows (Web E2E, Secret Scanning and Validate). Those results do not validate the new documentation commit.
+- Exact-head CI for `5e7444fbe5240be8b4b51e5dba10a3de420b603b` is pending. Do not merge or claim final validation until the required workflows complete successfully on this exact head.
+
+---
+
+## Cross-PR duplicate and overlap control — 2026-12-15
+
+- PR #38 (`dev/mungil-language`) and PR #76 (`dev/mungil-typed-functions-mainline`) both modify the typed Mungil foundation across 10 identical paths, including the parser, IR, compiler, runtime, related tests, `package.json` and development log.
+- Their overlapping files are not byte-identical: the PR #76 parser, IR, compiler and runtime are materially larger/different and implement the bounded typed-functions extension. This is an integration/lineage overlap, not proof that one PR is a safe duplicate deletion.
+- Do not merge either branch wholesale or independently until the exact ancestry and diff are reconciled. Select one canonical typed-language implementation lineage, carry forward only missing functionality and tests, and run the full exact-head suite. Keep MGB1/MGB2/WASM compatibility and the separate PR #38 acceptance scope explicit.
+- PR #75 is a separate canonical Universal Game DNA consolidation: retain `server/universalGameDNA.ts` as the single schema owner and use workspace compatibility aliases; do not introduce another DNA schema/factory/validator/serializer. Its observed Validate, Web E2E and Secret Scanning PR runs succeeded on its recorded head, but it remains Draft and depends on the governed integration branch.
+- Current documentation cleanup did not modify typed-language or DNA source. PR #74 remains Draft. The documentation-synchronized head requires its own complete exact-head CI evidence before merge.
+
+## Documentation consolidation checkpoint — 2026-12-15
+
+This is a documentation-only maintenance batch on `integration/asset-workspace-mainline`, governed by PR #74. It does not change runtime behavior, application schemas, dependencies, deployment configuration or production state.
+
+- Added `docs/INDEX.md` as the canonical documentation ownership/navigation map and linked it from the root README.
+- Consolidated the prior white-screen recovery (PR #66) and mobile runtime fallback follow-up into `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`, preserving their separate evidence, branch provenance, validation limits and outstanding physical-device checks.
+- Verified the consolidated file contains the recovery details before deleting `docs/MOBILE_WHITE_SCREEN_RECOVERY.md` and `docs/MOBILE_RUNTIME_RECOVERY_2026-12-15.md`.
+- Scanned all current documentation files and README for references to both retired paths; no stale references remain.
+- The documentation set now has 26 files including the new index. Keep the live execution ledger as the only current status register; the checklist owns acceptance criteria, roadmap owns work sequencing, development log owns chronology, and dated repository audit owns point-in-time evidence.
+- Exact-blob duplicate inspection outside vendored `engine/godot/` found only the root-app and legacy-app icon PNGs shared by byte identity. These remain separate because the two app surfaces have separate static asset paths. Same-basename `index.html`, `package.json` and `README.md` files also have distinct app/service/test ownership.
+- Many identical blobs exist inside vendored Godot source; these are upstream/platform/build/test resources and are not candidates for cleanup by hash alone. QDAS-001, archives, license notices and historical Git evidence remain protected.
+- The existing Universal Game DNA consolidation is already isolated in PR #75: `server/universalGameDNA.ts` remains canonical and workspace interfaces become compatibility aliases. Do not create a parallel DNA schema or duplicate factory/validator/serializer.
+- PR #74 remains Draft and unmerged. All required workflows must be green on the final documentation-synchronized PR head; prior code-head checks do not validate later documentation commits. No merge, deployment, physical-device acceptance or production-readiness claim is made.
+
+## LATEST REPOSITORY AUDIT AUTHORITY — 2026-12-15 10:53 WIB
+
+- This section supersedes earlier live-status snapshots in this ledger. Earlier entries remain chronological evidence and must not be interpreted as the current GitHub state.
+- Live baseline at audit start: `main` = `495c90942a0a934638d7a4b9db6159b13b4531fd`; `integration/asset-workspace-mainline` = `d74f506c4fb4efc72d7c22d321186bf56b51960d`; comparison = 94 ahead / 0 behind.
+- PR #74 is the governed Web integration PR (Draft, base main). Its inspected E2E run `49431391363` failed at `tests/root-app.spec.js:233`: the test could not locate the `Tambah aset` file input. 21 E2E tests passed and one failed. Validate `49431391520`, Agent API `49431391892`, MCP `49431391545`, Secret Scanning `49431391473`, and Pages build `49431391326` passed on the inspected head. This does not authorize merge.
+- PR #75 is a stacked Draft PR targeting the integration branch. On head `91831b8a9a6d033611c0dec1709f0e693146f8c9`, Validate `49457114964`, E2E `49457114976`, and Secret Scanning `49457115086` passed. Its base dependency remains PR #74; do not promote independently.
+- PR #73 E2E run `49390264953` failed because the browser test could not locate `Compile MGB2 + WASM` at `tests/root-app.spec.js:955`; 22 tests passed and one failed. Validate and Secret Scanning passed on its recorded head. Verify actual UI/test contract before changing either.
+- PR #38 and #29 are separate Mungil roadmap workstreams with historical green checks, not evidence of current Web integration acceptance.
+- Current GitHub inventory: 43 branches; 61 PRs (48 merged, 8 closed unmerged, 5 open); 12 open non-PR issues (#20–#30 staged roadmap items plus #36 and #71); 8 workflow files; 7,693 recursive Git tree entries.
+- Five development refs (`dev/editor-workspace`, `dev/game-intelligence`, `dev/gameplay-runtime`, `dev/physics-runtime`, `dev/web-runtime`) share exact SHA `13200e3725db4c6ddc6fec792238c7e0557db79e`. Preserve until branch/PR/issue references are audited.
+- All listed branches report `protected: false`; the repository rulesets endpoint is empty. Direct branch-protection detail was inaccessible (HTTP 403). Owner/admin must configure and verify protection/status-check requirements for main and integration.
+- Issue #71 remains an owner-side Firebase configuration/provider/authorized-domain blocker. Issue #36 and Mungil issues remain open until their own acceptance evidence is complete.
+- Repository-wide inventory, all 43 branch names, PR/issue lists, CI diagnostics, controls and release gates are recorded in [`docs/REPOSITORY_AUDIT_2026-12-15.md`](REPOSITORY_AUDIT_2026-12-15.md). Governance source of truth: [`docs/INTEGRATION_GOVERNANCE.md`](INTEGRATION_GOVERNANCE.md).
+- Documentation-only reconciliation commits so far: audit report `b316b1d0b3920f1f1727b9bbbfda288c584e27f2`; governance reconciliation `2298352b5f397e59cb325159be166d2aca998100`. No application source, runtime, schema, dependency or production configuration was changed by this audit.
+- Exact-head CI must be rerun after documentation commits. Do not inherit earlier PR #74/#75 check results onto the new head. No PR was merged and no issue was closed.
+
+---
+
+## CURRENT EXECUTION AUTHORITY — 2026-12-15 (Asset Studio intake parity regression coverage)
+
+- Branch/PR governance is unchanged: `integration/asset-workspace-mainline`, PR #74 Draft; no merge, main write, deployment, live provider call, or physical-device acceptance is performed by this work.
+- The active Project Asset Library intake format list is now centralized in `src/lib/projectAssetImport.ts` as `PROJECT_ASSET_LIBRARY_FORMATS`; the browser picker hint `PROJECT_ASSET_LIBRARY_ACCEPT` is derived from it, and byte inspection uses the same list. `ProjectAssetLibrary.tsx` no longer maintains a second allowlist.
+- Supported active intake remains PNG, WebP, GIF, MP3, OGG and WAV only. SVG, video and 3D model intake/preview are not enabled by this change. The picker `accept` attribute is UX guidance only; untrusted files must still pass byte-level inspection.
+- Added a unit regression asserting the canonical formats and derived picker string. Added root-app browser E2E assertions for the rendered desktop/mobile picker hint and for rejecting a crafted SVG selection that bypasses the picker filter, before IndexedDB persistence.
+- Existing root-app E2E already covers the real Asset Studio quota recovery, image preview, download, delete, object-URL cleanup, asset ZIP round-trip, project graph ZIP round-trip, world documents, mobile viewport and legacy-reference repair. This work extends those journeys; it does not claim every cancellation/reference/rollback scenario is now fully covered.
+- Commit `e94b912cad44201fb14115a507111420a70da6a8` contains the UI regression additions. Exact-head push and PR workflows are running; no result is accepted until all relevant workflows finish on the final documentation-synchronized head.
+- Next acceptance work remains targeted: inspect any failures on the exact head; add explicit cancellation/reference-protection/rollback adversarial cases where existing specs do not already prove them; retain the separate physical itel A70 low-memory gate. Do not add video/GLB preview until capability handlers, bounded decoding and runtime integration are implemented and tested.
+- Preserve asset manifest V1, project identity, graph revision and rollback contracts, current generation pipeline, QDAS-001 layout and the existing test framework. No duplicate test framework or parallel asset model.
+
+---
+
+## CURRENT EXECUTION AUTHORITY — 2026-12-15 (Asset Studio capability audit)
+
+- Repository/branch: `bowoheru37-crypto/QEngine` / `integration/asset-workspace-mainline`. This is a documentation reconciliation only; no runtime behavior or acceptance status is changed by this entry.
+- Audited actual implementation: `src/components/ProjectAssetLibrary.tsx`, `src/types/assets.ts`, `src/lib/projectAssetImport.ts`, `src/lib/projectAssetBundle.ts`, `src/lib/projectGraphBundle.ts`, `src/lib/assetManifest.ts`, `src/lib/assetStore.ts`, and `src/lib/workspaceAdapter.ts`.
+- Capability boundary confirmed: asset type contracts enumerate video (MP4/WebM), model-3D (GLB/glTF/FBX), and JSON scene/map/level/project kinds, but the Project Asset Library's active file intake allowlist is PNG, WebP, GIF, MP3, OGG and WAV. Its visible inline media preview currently renders image and audio only. Do not advertise video/3D upload or playback from this component based on type declarations alone.
+- Existing bounded flows are retained: local IndexedDB storage; per-file media inspection; asset ZIP and project-graph ZIP import/export; abort controllers; checksum/manifest validation; project graph revision handling; legacy-reference repair. These are code-presence findings, not end-to-end acceptance.
+- Cancellation semantics differ by operation and must remain explicit: direct multi-file intake can keep assets already saved before cancellation (partial completion); bundle/graph import paths report cancellation and use batch/rollback handling. Test each path independently; do not promise universal all-or-nothing behavior.
+- Important UI integration gap: the inspected Project Asset Library component does not itself render video or 3D preview elements. GLB/glTF decoder capability in `workspaceAdapter.ts` is not proof of a connected asset-library preview or runtime binding. FBX and external glTF dependency resolution remain unsupported/unaccepted unless a separate complete pipeline is proven.
+- Required next bounded work package: (1) add browser-level tests for file picker, upload validation, selected asset preview, download URL lifecycle, delete/reference guard, asset ZIP round-trip, graph ZIP round-trip, cancellation and project switching; (2) test storage quota, malformed media, duplicate checksums/IDs, ZIP traversal/overlap/CRC/SHA, and rollback; (3) establish a single explicit capability registry consumed by UI/import/export/runtime so advertised formats cannot exceed verified handlers; (4) only then add video and GLB preview integration behind capability checks, preserving V1 manifest compatibility and keeping FBX marked unsupported.
+- Current package scripts expose `test:asset-manifest`, `test:world-documents`, `test:planning-adapter`, `build`, and `lint`. The fetched package manifest does not expose a dedicated ProjectAssetLibrary component/browser test command. Add coverage to the existing established E2E suite rather than introducing a duplicate test framework.
+- Acceptance remains BLOCKED for this package until tests run on the exact final PR head and confirm the browser UI + IndexedDB behavior. Physical itel A70 low-memory verification remains a separate gate. No CI result from a prior SHA is inherited.
+- Preserve the single integration branch, PR #74 Draft governance, QDAS-001 directory layout, existing manifest V1, project identity, graph revision/rollback behavior, and canonical generation/runtime pipeline. Do not merge PR #74 or alter main as part of this audit.
+
+---
+
 ## CURRENT EXECUTION AUTHORITY — 2026-12-15 (latest main audit and recovery)
 
 - Audited main SHA `0a66dab0ebbb48fc8105384098adc4ff5158248c`; its parent is `06563e45ed9cf9b44e02d00e49edfdc880e1c89b`. Commit is unsigned.
@@ -841,3 +920,287 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - **Tests executed:** `npm run test:planning-adapter` (`88/88`), `npm run test:world-documents` (`14/14`), `npm run test:asset-manifest` (`57/57`), `src/lib/svgSanitizer.test.ts` (`4/4`), plus `QENGINE_BUNDLE_ANALYSIS=1 npm run build && node scripts/report-web-bundle.mjs` (`entryGeneratedBytes: 74,642 B`).
 - **Remaining open boundaries:** Issue #36 stays OPEN for full FBX/MP4/WebM decoding, project-relative `.gltf` multi-file resolution, physical device tests, and W6–W7 production hosting/rules/rollback acceptance.
 
+
+
+## 2026-12-15 — Advanced prompt preset library (implementation checkpoint)
+
+- Workstream: bounded Prompt Preset Library expansion on the canonical `integration/asset-workspace-mainline` branch, based on `main` SHA `495c90942a0a934638d7a4b9db6159b13b4531fd`. The branch ref was absent during this session and was recreated from the current `main` ref; no second Web integration branch was created.
+- Implemented `src/data/promptPresets.ts`: expanded the four-entry legacy list into a typed, structured catalogue of 30 game concepts spanning action, RPG, platformer, strategy, tower defense, puzzle, racing, survival, horror, visual novel, card game, idle, simulation, shooter, adventure, fighting, rhythm, metroidvania, roguelike, city builder, sports and educational play.
+- Preset metadata now includes stable IDs, subgenre, dimension, art direction, camera, player modes, core loop, mechanics, systems, controls, renderer preference, device tier, performance notes, quality gates, implementation notes and agent assignments. Legacy `label` and `prompt` remain available for `src/App.tsx`.
+- Prompt composition adds repository-first implementation rules, truthful exporter capability checks, touch/accessibility requirements, low-entry Android performance budgets, bounded simulation/entity rules, security/data validation, test requirements and explicit implemented/tested/partial/unsupported reporting. Export targets are request metadata only and do not assert exporter availability.
+- Added `src/data/promptPresets.test.ts` for ID uniqueness, legacy lookup compatibility, prompt completeness, multi-term search, combined filter semantics and facets. Added it to `test:planning-adapter` in `package.json`.
+- Commits: preset implementation `2f225c6a78112fc7575e0fd59b7fa9f3accfb76f`; tests `0c84efde4577a900119b8a548869af1e03d479fa`; test-script integration `e33d3d05d91dc05b77a4370d34e20a5256046b6d`.
+- Changed paths: `src/data/promptPresets.ts`, `src/data/promptPresets.test.ts`, `package.json`.
+- Validation status: implementation and test source committed; local execution was not available through the GitHub connector. Exact-head CI is required before acceptance; do not infer build/typecheck/test success from prior commits. No PR opened and no merge performed at this checkpoint.
+- Remaining checks: inspect exact branch head and workflow results; fix any type/test failures; verify the App legacy call site; open the single governed Web PR only after the scoped CI is available and clean.
+
+
+### Prompt preset performance refinement — 2026-12-15
+
+- Follow-up optimization: the 30-entry metadata catalogue is available synchronously for the existing home-screen UI, but each long detailed prompt is now composed through an enumerable lazy getter only when a preset is selected. This avoids eagerly allocating every long prompt during initial application startup while preserving the `preset.prompt` contract.
+- Added a regression test that checks the prompt getter and generated implementation/performance sections.
+- Follow-up commits: lazy prompt composition `9c21fdfeb21724c25145fd96d9850d50702ea1de`; lazy-composition test `0e27cc6eebef1390d71f3e235c4780715a0c64d5`.
+- Exact current branch source/test are committed. Final ledger synchronization follows; CI for the final ledger head must be checked independently.
+
+
+### Prompt Studio preset catalogue integration — 2026-12-15
+
+- Added a searchable, genre-filterable preset browser to `src/components/PromptStudioView.tsx`, reusing the catalogue's full-text `searchPresetsByKeyword` helper.
+- Shows a bounded maximum of 12 results at a time to keep the mobile UI compact; the search covers preset labels, descriptions, genres, subgenres, tags, mechanics and systems.
+- Added selected-preset preview and an explicit Apply action. Applying a preset fills the project brief, gameplay features, art/camera direction and low-entry Android resource profile without automatically submitting or replacing user work outside the selected fields.
+- The generated engineering prompt now includes the selected preset's detailed lazy-composed prompt, metadata, controls, performance notes and quality gates. Reset clears the preset selection and filters.
+- Responsive layout uses a single-column card list on narrow screens, large touch-friendly actions and local filtering without network requests or new dependencies.
+- Validation: exact-head CI was triggered after these changes; final build, typecheck, browser E2E and secret-scan results must be checked on the latest PR head before acceptance. No local execution or physical itel A70 test is claimed.
+- Scope: this integrates the 30-preset catalogue into Prompt Studio; it does not change the game runtime, exporters, or claim native APK generation.
+
+
+## 2026-12-15 — Asset contract consolidation (compatible V1 slice)
+
+- Work remains on the canonical `integration/asset-workspace-mainline` branch; no new branch, duplicate asset registry, parallel pipeline or release PR was created.
+- Updated `src/types/assets.ts` to centralize the exact currently supported V1 format-to-MIME and kind-to-format mappings. Added safe runtime predicates and a MIME lookup that returns `null` for unknown/unimplemented formats.
+- Added compile-time constrained views `QEngineAssetRecordFor<K>` and `QEngineTypedAssetRecord` for new typed call sites. The existing `QEngineAssetRecord` shape, V1 schema literal, legacy manifest fields, and currently supported formats remain unchanged.
+- Updated `src/lib/assetManifest.ts` to consume the canonical mapping and narrow untrusted kind/format values before indexing. The existing deep manifest validation, path/dependency checks, size budgets, reference rules, and normalization remain in place.
+- Extended `src/lib/assetManifest.test.ts` with runtime guard, MIME lookup, invalid-pair and manifest-boundary regression cases. Existing `test:asset-manifest` already includes this test file; no script/dependency change is needed.
+- Commits: `3520a53a6c3fc6a3e6f65362f48f1dc1d0d1019f` (type contract), `c1b492d930e2d14c222e1ce578a7e6894d894b30` and `313a6f62dc118bcc555c5fd25fdafb611499355b` (validator integration/narrowing), `470171ecc27ad2a722a39a9ff5e3f682a486b5a6` (regression tests).
+- Validation status: source and tests committed to the canonical integration branch. No local execution is claimed. Exact-head Validate, asset-manifest test, Web E2E and Secret Scanning results must be checked on the final branch head before acceptance.
+- Explicitly deferred: new media formats, expanded metadata, provenance/optimization persistence, storage schema changes, project graph changes, importer/preview capability expansion and Mungil/WASM execution integration. These require separate capability and migration evidence; no V1 schema migration is introduced here.
+
+### QASM1 / QEBN v1 portable toolchain hardening — 2026-12-15
+
+- Scope is limited to the existing `src/lib/qengineBinary.ts` auxiliary toolchain. It does not recreate, replace, or alter the canonical Mungil compiler, typed IR, MGB1/MGB2 bytecode, optimizer, disassembler, or WASM backend in `src/lib/mungilToolchain.ts`.
+- Preserved the existing QEBN v1 wire layout, version number, public compile/VM APIs, QASM presets, and current f64 instruction semantics. The standalone Q16.16 helpers are explicitly documented as separate utilities; QASM1 VM/WASM arithmetic remains f64 for backward compatibility.
+- Hardened the shared instruction validator and applied it before encoding, after decoding, and before VM/WASM execution. It enforces opcode arity, byte-sized operands, register/constant/parameter bounds, finite constants, instruction limits, and exactly one terminal HALT.
+- Hardened parser input/declaration validation, runtime parameter validation, deterministic PRNG uint32 state transitions, snapshot restoration, and numerically safe random ranges. Q16.16 multiply/divide/lerp now use exact BigInt intermediates with explicit saturation and rounding semantics.
+- Corrected JavaScript/WASM semantic mismatches: REBASE now uses ties-to-even to match `f64.nearest`; LOD_TIER's nested WASM `select` operations now match the VM thresholds. The emitter output is checked with `WebAssembly.validate` before being returned or instantiated.
+- QEBN v1's existing FNV-1a payload checksum is retained for format compatibility. It detects accidental corruption but is not cryptographic authentication and must not be described as CRC32 or a tamper-proof security boundary. QASM1 has no branch/jump opcode, so execution is a bounded straight-line stream capped at 512 instructions rather than a loop-capable VM requiring a runtime cycle counter.
+- Added `src/lib/qengineBinary.test.ts` covering canonical preset compilation, WebAssembly validation and parity, REBASE tie behavior, LOD thresholds, Q16.16 edge cases, PRNG snapshot/restore, corrupted payload rejection, parameter bounds and parser/runtime input rejection. Wired it into the existing core planning/runtime test command without adding dependencies.
+- Implementation commits on `integration/asset-workspace-mainline`: `e5243e4f23591c22c7cc3e12e9588b00bb7c2aca`, `cda9ef6458e9a26272e4bd4dafd566eb3ae66b20`, `384be87ab6b2e353a84e9acd2e190aad6d221aab`, `ebcff089b4ae47322be3f6908ccadf2a1607fc7c`, `d62e49164f37172d0805593a0fd8e8243ce44035`.
+- Validation status at documentation time: source and regression tests are committed; no local test/build or exact-head GitHub Actions result is claimed. Run the repository's required validation workflows against the final documentation-synchronized head and record each workflow/job outcome before marking this slice ACCEPTED or opening/merging a PR.
+- Compatibility note: do not silently change QEBN v1 to fixed-width Q16.16 or replace FNV-1a with CRC32. Such a wire-format or arithmetic-semantics change requires a separately versioned QEBN format and migration/fixture plan.
+
+### QASM/QEBN CI feedback and type-compatibility correction — 2026-12-15
+
+- First observed workflow head: `e6b73eee48f485c35c083cfd26aa0b0b505ed7e7`. Validate QEngine Web and GitHub Pages build/typecheck failed because TypeScript 7 models `Uint8Array<ArrayBufferLike>` more strictly than the WebAssembly `BufferSource` contract; the new test also passed the typed array directly to `WebAssembly.validate`. Chromium E2E consequently stopped at the same production build/typecheck gate.
+- On that same earlier head, Secret Scanning passed and the Agent API container job passed. These results do not establish QASM/QEBN correctness or validate the later fixes.
+- Corrected the source by copying emitted bytes into an explicit `ArrayBuffer` before `WebAssembly.validate` and `WebAssembly.instantiate`, and by typing the instantiate result as `WebAssemblyInstantiatedSource`. Corrected the regression test to validate an explicit `ArrayBuffer` as well.
+- Follow-up code commits: `bc11ad0355b90a937d0dc460f73bb11092d0ff2a` (source typing), `5894085ae773f0c987c243cc6bfd89c48a12e4d3` (test input typing), and `f0d114e750fae29a5cadaf2cbd44752b4750b247` (test source formatting).
+- The corrected code head `f0d114e750fae29a5cadaf2cbd44752b4750b247` has not yet produced a new exact-head workflow run in the Actions API. Do not reuse the failed earlier run or the earlier passing independent jobs as acceptance evidence for this corrected head. Re-run build/typecheck, the complete planning/runtime suite (including `src/lib/qengineBinary.test.ts`), Pages, E2E, Agent API and Secret Scanning on the final documentation-synchronized SHA.
+
+### QASM/QEBN final source-review follow-up — 2026-12-15
+
+- A source review found over-escaped decimal regex metacharacters in the strict QASM parser, plus missing decimal-only validation for `param` metadata. Corrected the patterns and added regression coverage for non-decimal parameter slots.
+- Added coverage for the bounded Q16.16 PRNG range helper. The final source/test commits in this follow-up are `3403ef84d6d5ebf1c8d2e0d5ab85e33b5210a4d8`, `c052293486791fcad068396cd58649b16143af86`, and `ec6bff8cbc4048c779d99f6c7d80a3ed377e2141`.
+- The previously observed type errors were addressed, but the final parser/test follow-up has not been run by exact-head CI or locally. The QASM/QEBN slice remains **IN PROGRESS / NOT ACCEPTED** until the final documentation-synchronized head passes TypeScript build, the integrated planning/runtime suite, the QASM/QEBN regression tests, WebAssembly validation/parity, and the repository-required security/E2E workflows.
+
+### QASM/QEBN boundary validation polish — 2026-12-15
+
+- Corrected the QASM decimal regex escaping discovered during source review; numeric constants and parameter slots now accept only the documented decimal/exponent grammar, not hexadecimal coercions. Added a regression case for malformed `param` slot metadata.
+- Added explicit `clampQ16` min/max ordering validation and its regression case. Renamed internal QEBN FNV-1a variables from CRC terminology to checksum terminology; the QEBN v1 bytes and checksum algorithm are unchanged.
+- Follow-up commits: `142c934896853690e35fbc97a7548573936b960b`, `805c519c64b17c6f6f4e39c6c3df7dcba9cfb66e`, `445e223a9709030731ceb4fe28e8ca39be177089`, `542f2fea385886936b79ea1d19fbc6a1f16efe94`.
+- This is source-level hardening plus test coverage only. No exact-head build/test result is claimed for these follow-up commits; the slice remains unaccepted pending the final required CI evidence.
+
+### WebAssembly type inference compatibility note — 2026-12-15
+
+- Removed an unnecessary explicit WebAssembly instantiation-result annotation and retained TypeScript's overload inference from the explicit `ArrayBuffer` input. This avoids depending on a DOM declaration namespace spelling while preserving the typed `instance.exports` path.
+- Source follow-up commit: `4d483ca7a7bc7500a60886db036e54a9efae6996`.
+- Exact-head build/typecheck and regression execution remain pending; no acceptance status is changed.
+
+
+### QEngine MCP bridge hardening and Agent API contract alignment — 2026-12-15
+
+- Work remains on the canonical `integration/asset-workspace-mainline` branch; no directory restructuring, duplicate MCP service, parallel API, or main-branch write was introduced.
+- Updated the existing `services/qengine-mcp/src/mcp.mjs` adapter (rather than creating a second implementation). The adapter now validates the configured upstream origin, rejects credentials/path/query/fragment in the base URL, requires HTTPS outside localhost, rejects redirects, and uses the repository's Node 22 runtime baseline.
+- Replaced unbounded `response.text()` reads with incremental stream consumption and a strict 2 MiB byte ceiling before UTF-8 decoding. JSON shape and encoding failures are mapped to bounded, sanitized tool errors.
+- Added cancellation-aware timeout/backoff behavior. Only the idempotent health GET can retry (two retries after the initial attempt); generation POST is deliberately never retried automatically because the current API has no idempotency-key contract and duplicate generation would be unsafe.
+- Structured logs use an allowlist of operational metadata and omit prompts, tokens, response bodies, stacks and raw upstream error content. MCP schemas are strict and match `docs/QENGINE_AGENT_API_OPENAPI.yaml`; unsupported request properties are rejected.
+- Added four protocol regression tests in `services/qengine-mcp/test/protocol.test.mjs`: bounded health retries, no generation POST retry, streaming response-size enforcement/cancellation, and rejection of fields outside the canonical API schema.
+- Updated `services/qengine-mcp/README.md` and `docs/AI_PROVIDER_AND_CHATGPT_INTEGRATION.md` with the actual retry, streaming, API and refinement boundaries.
+- Important contract decision: the current Agent REST API exposes only `GET /api/agent/health` and `POST /api/agent/generate`. No `/api/agent/refine` route exists in the OpenAPI contract. Therefore `qengine_refine_game` is intentionally not advertised; the existing backend refinement pipeline remains authoritative until a versioned, authenticated endpoint and revision-conflict/idempotency semantics are implemented and tested.
+- Commits: `7fe8179b3b04a51864de39602293006c54dbd737` (MCP adapter), `22126449873025d4ea0c5e9edd564026fe9175da` (protocol regression tests), `01f0e4541a6a5a4b8be877e71fce65c6fe5df321` (MCP README), `0b7bb2ebd70d95864b11298a57f8f1df1e8a848e` (integration documentation).
+- Validation status: source and test changes are committed. GitHub Actions returned no workflow runs for the recorded implementation head at the time of inspection; no local execution was available through the GitHub connector. This slice is **IMPLEMENTED / CI-PENDING / NOT ACCEPTED** until the service protocol tests, exact-head repository validation, security checks and required PR workflows pass. No production deployment, live provider call, or physical Android test is claimed.
+- No merge was performed. Preserve the existing governed PR and require all acceptance checks on the final documentation-synchronized head before merge.
+
+
+- Credential validation follow-up: `createQEngineMcpHandler` now independently rejects upstream bearer secrets shorter than 32 characters, in addition to the environment-level validation in `security.mjs`. The protocol-test fixture now uses a 32+ character test-only credential. Commits: `06bd979ccc035fb0864b4d5aff3381eda383b622`, `b47467c6490240815724799a7797a6c6674d0849`. Exact-head CI remains pending.
+
+
+### Gemini client lifecycle and generation-contract hardening — 2026-12-15
+
+- Reviewed the live `server/geminiClient.ts` and its actual consumers in `server.ts`, `server/requestLifecycle.ts`, `server/aiProvider.ts`, and `server/universalGameDNA.ts` before editing. The existing generation/refinement pipeline already owns transient retry, cancellation, streaming generation progress/SSE, OpenAI fallback and TTS retry; these responsibilities were deliberately not duplicated inside the Gemini SDK adapter.
+- Updated the existing `getAiClient()` and `getTtsClient()` factories to lazily reuse separate SDK instances for the active `GEMINI_API_KEY`. Importing the module remains safe without Gemini credentials for OpenAI-only deployments. Changing the environment key causes the next getter call to replace both cached clients; only the currently active key is retained by the cache.
+- Added an explicit `X-QEngine-Client` identifier while preserving the existing SDK API version split and User-Agent behavior.
+- Constrained `dimension` and `recommendedDimension` in the Gemini structured schemas to `2D | 3D`, matching the current server pipeline, `GeneratedGame` persistence type and public response contract. UniversalGameDNA v1 can represent 2.5D, but the current generation pipeline narrows that value; the change deliberately avoids advertising a value that downstream code silently coerces. 2.5D presentation remains expressible in camera/art/genre descriptions pending an end-to-end contract migration.
+- Added `server/geminiClient.test.ts` covering lazy missing-key behavior, stable-key client reuse, distinct generation/TTS clients, key rotation, and schema dimension constraints. Added `npm run test:gemini-client` as a focused test command.
+- Updated `docs/AI_PROVIDER_AND_CHATGPT_INTEGRATION.md` with the ownership boundaries and exact focused test command. Corrected a literal escaped newline in the adjacent MCP documentation paragraph.
+- Commits: `2e5d31d45bffc75346e8acbfcd54f3ee9cd9bc40` (Gemini client lifecycle/schema), `796fcd2925918590c2f2483a57b49f0512c82cf9` (tests), `30d7f5eb3a97fd1aff76a7cd9473bc36f55dd0a3` (test script), `3eb5ef3d2efd4b2062424b31916907afebe100da` (integration docs), `028478d25223fc5fd2acf85dab6b6c021b2b9782` (documentation formatting).
+- Validation status: changes are committed to `integration/asset-workspace-mainline`. No local runtime is available through the GitHub connector, and exact-final-head Actions evidence has not yet been established. This slice is **IMPLEMENTED / CI-PENDING / NOT ACCEPTED** until focused Gemini tests, TypeScript build, full planning/runtime tests, provider-mocked integration tests, security checks and required PR workflows pass. No live Gemini call, billing test, generated-game quality claim, or physical Android test is claimed.
+- No new retry engine, streaming endpoint, output parser, or parallel game-generation function was introduced. The existing QEngine pipeline remains the single owner of those behaviors; no main-branch merge was performed.
+
+- Final source-review hardening: client rotation now constructs both generation and TTS SDK clients before publishing the new cache entry. If either constructor throws, the cache cannot expose a mixed-credential pair. Follow-up commit: `15a172c376b45d196bee921d15785475900b774a`. Exact-head CI is pending.
+
+- CI wiring follow-up: `server/geminiClient.test.ts` is now included in the existing `test:planning-adapter` suite as well as the focused `test:gemini-client` command, so the established planning/runtime workflow exercises the new lifecycle regression coverage. Commit: `f4ae28b141fb708e61b2617b73c7ada33baa630b`. Exact final-head CI remains pending.
+
+
+## CURRENT EXECUTION AUTHORITY — 2026-12-15 (per-user Gemini BYOK decision)
+
+- Approved product direction: end-user game-generation requests use each signed-in user's own Gemini Free Tier API key and Google Cloud project (BYOK). The owner's shared `GEMINI_API_KEY` must not be consumed on behalf of end users, and no silent cross-user or paid-provider fallback is allowed.
+- This is a target architecture decision, **not an implementation-complete status**. Source audit on `integration/asset-workspace-mainline` found a process-wide `GEMINI_API_KEY` cache in `server/geminiClient.ts`; public generate/stream/refine/AI-assist/TTS routes do not yet verify Firebase ID tokens; and user-facing provider routing still permits server-side OpenAI/Gemini policy. Do not mark BYOK available until the gates in `docs/AI_PROVIDER_AND_CHATGPT_INTEGRATION.md` section 7 pass.
+- Required bounded work unit: Firebase Admin ID-token verification; encrypted UID-keyed server credential vault; explicit request-scoped Gemini clients; strict owner isolation; all user-facing Gemini call sites wired to that context; per-UID shared quotas/concurrency; setup/validate/rotate/disconnect UX; security and concurrency tests.
+- Storage target: Firestore server-only credential collection with authenticated encryption (AES-256-GCM), versioned envelope, and master key supplied only through hosting secrets. No plaintext API key in Firestore, browser storage, URLs, logs, telemetry, or generated output. Firebase client rules must deny direct client access to the credential collection.
+- Runtime preservation: do not rewrite `runGameGenerationPipeline`, retry/cancellation/SSE lifecycle, prompt/concept planning, quality presets, generation/refinement schemas, asset intake, output validation, sanitizer, Mungil/WASM, mobile runtime, or the established roadmap ordering. Inject credentials at the request boundary; retain one canonical game-generation workflow.
+- Agent REST/MCP is a separate machine-authenticated boundary. Keep its bearer contract isolated from Firebase user sessions and document/test its provider behavior independently.
+- Dependency/infrastructure prerequisites are not yet satisfied by the inspected branch: `firebase-admin` is absent from `package.json` and the lockfile; production Admin credentials, Firestore vault access, and `QENGINE_CREDENTIAL_ENCRYPTION_KEY` have not been provisioned or verified. Never simulate a secure vault with plaintext Firestore, localStorage, sessionStorage, or a process-global user key.
+- Gemini quota isolation is by Google Cloud project, not by API key. Each user must create/use their own project for independent project-level quotas; limits remain model/account/region/policy dependent. Explain free-tier data-use and human-review caveats before key connection.
+- No runtime code, game-generation quality behavior, roadmap completion state, or previously accepted work is changed by this documentation decision. The BYOK unit is BLOCKED until infrastructure and tests are ready; all earlier accepted work remains governed by its existing exact-SHA evidence.
+
+
+### ChatGPT MCP Worker adapter — 2026-12-15
+
+- Preserved the existing `services/qengine-mcp` service and added `src/worker.mjs` as a fetch-only Cloudflare Workers adapter. The adapter delegates to `createQEngineMcpHandler`; no duplicate MCP server or game-generation pipeline was created.
+- Added Worker security and protocol tests for exact host/origin checks, bearer validation, safe configuration failure, 4 MiB declared body limit, handler cleanup on stream completion/cancellation, and official MCP client tool discovery plus health call.
+- TDD evidence: the initial contract test failed as expected because the Worker entrypoint did not exist; after implementation, the MCP CI passed. Follow-up lifecycle tests and the bundling step also passed on the exact checkpoint below.
+- Added a pinned esbuild bundle command and CI artifact upload. The verified artifact is `qengine-mcp-worker-ce6b07101e215740f8ec4c16a51722933de301d6`, 170,620 bytes as an archive, retained for seven days.
+- Exact checkpoint: `2400cc7f9eea0199adeca195c69e754b9ce314ae`; MCP workflow run `49416371983` completed successfully. This checkpoint is source/CI verification only; no live Cloudflare Worker deployment or real ChatGPT connection is claimed.
+- Cloudflare account connection was verified, but no QEngine Worker was deployed and no verified Agent API HTTPS origin or production secrets were available. The adapter still uses the machine bearer boundary; user OAuth/Firebase identity and Gemini BYOK remain separate blockers.
+- ChatGPT's current custom MCP guidance restricts custom MCP connection creation and full write actions by plan. Free-plan availability requires an approved public plugin route; no approval or connection is claimed.
+- No changes to the existing game pipeline, prompt quality stages, Mungil/WASM, QEngine binary format, asset workflow, or previously accepted milestones. Work remains on `integration/asset-workspace-mainline` under Draft PR #74; do not merge until all acceptance gates pass.
+
+
+### Follow-up verification and backend source audit — 2026-12-15
+
+- Exact checkpoint: `c66894a2ba3fbff70b445793691b09a2c83a6e7e`. MCP workflow run `49416591498` completed successfully: 21 tests passed, 0 failed; Node/Worker syntax checks passed; Worker bundle completed and artifact upload succeeded.
+- Bundle output: `services/qengine-mcp/dist/worker.mjs`, 960,055 bytes. The build reports only one external Node built-in: `node:crypto`. Artifact `qengine-mcp-worker-c66894a2ba3fbff70b445793691b09a2c83a6e7e`, ID `16820900971`, archive size 170,620 bytes, seven-day retention.
+- Source audit confirmed the existing Firebase client sign-in flow in `src/firebase.ts` and canonical game storage in `src/lib/gameRepository.ts` at `games/{gameId}`, with owner UID, project ID, HTML and Godot fields. Firestore rules are default-deny outside the explicitly allowed game/score/settings paths. Future ChatGPT project operations must reuse this game/project identity and persistence model; do not introduce a second project database.
+- The current `/api/agent/health` and `/api/agent/generate` endpoints use only the machine bearer guard `requireAgentAuth`. The existing browser `/api/games/refine` route is not an Agent API/MCP route and is not authenticated as a Firebase user. The server-side Firebase Admin verifier and `firebase-admin` dependency are absent; no encrypted per-user Gemini credential vault exists. The existing process-wide Gemini key path remains a blocker for safe multi-user ChatGPT generation.
+- The game repository currently updates a single `games/{gameId}` document; immutable revision history is not yet implemented. A future revision feature must define version conflict/idempotency semantics and use the canonical game repository rather than silently overwriting history.
+- No Worker deployment, public Agent API URL, production secrets, OAuth connection, or ChatGPT tool connection is claimed. The current user's Free plan cannot create a private custom MCP connection; a public plugin listing remains a separate review/approval route.
+- The source audit did not change the generation pipeline, provider fallback behavior, Firebase rules, game repository, prompt presets, Mungil/WASM, binary toolchain, or any accepted roadmap stage.
+
+
+### Exact-head integration acceptance — 2026-12-15
+
+- Verified PR #74 exact head: `b15d36208454cc11510a8504ac56ba78987c82e1`.
+- All six required pull-request workflow runs completed successfully on this same head:
+  - Validate QEngine Web: `49416844598` (root production build/typecheck, PWA checks, planning adapter, canonical world documents, asset manifest/project identity contracts, Docker production smoke test).
+  - QEngine Web E2E: `49416844546` (project-scoped IndexedDB asset-store tests, legacy PWA browser tests, mobile/game/offline browser E2E, headless Godot 4 export validation, three Lighthouse audits and Web Vitals thresholds).
+  - QEngine Agent API Container: `49416844725` (production container build and secured API smoke tests).
+  - QEngine MCP Bridge: `49416844487` (MCP security/protocol tests, Node/Worker syntax, Cloudflare Worker bundle and artifact upload).
+  - Secret Scanning: `49416844578` (repository and commit-history scan).
+  - Build and deploy QEngine Web: `49416844452` (Pages production-site build, deployable artifact and project-path validation, artifact upload).
+- The Pages deployment job was **skipped** in pull-request context. A successful PR build is not evidence of a production deployment.
+- Browser mobile E2E and Lighthouse are CI evidence only; they do not replace physical testing on the target itel A70 or other low-memory Android devices.
+- Exact-head automated integration status: **PASS**. PR #74 remains Draft and unmerged; keep it unmerged until remaining product, security, Firebase/BYOK, asset-format, operational and physical-device acceptance gates are independently satisfied.
+- This entry records evidence only. It does not mark the full Web Asset Pipeline, Gemini BYOK, Firebase authentication/cloud-save production setup, live Cloudflare deployment, or Mungil 2.0 roadmap as complete.
+
+
+### Exact-head integration acceptance — 2026-12-15 (follow-up)
+
+- Verified PR #74 exact head: `ead505932c481f30c0ddabb272444e98d1baa172`.
+- All six pull-request workflows completed successfully on this exact SHA:
+  - Validate QEngine Web: `49418240493` — PASS.
+  - QEngine Web E2E: `49418240580` — PASS. Chromium desktop/mobile job completed project-scoped IndexedDB asset-store tests, legacy PWA browser tests, root app mobile/game/offline E2E, headless Godot 4 validation, three Lighthouse audits and enforced Web Vitals thresholds.
+  - QEngine Agent API Container: `49418240507` — PASS.
+  - QEngine MCP Bridge: `49418240563` — PASS.
+  - Secret Scanning: `49418240534` — PASS.
+  - Build and deploy QEngine Web: `49418240681` — PASS for the PR build/artifact path; production Pages deployment remains skipped in pull-request context.
+- This head includes two focused ZIP-stream regression tests: in-flight AbortSignal cancellation pauses extraction, and extraction pauses immediately when the uncompressed entry byte limit is exceeded. No dependency, archive format, manifest, or runtime API contract changed.
+- Automated PR integration acceptance: **6/6 PASS on the exact head**. This does not establish physical itel A70 acceptance, live production deployment, real provider credentials/quotas, Firebase configuration, BYOK, full media decoding, or unsupported video/3D/SVG capabilities.
+- PR #74 remains Draft and unmerged. Keep the single integration branch; do not merge until the remaining product and operational acceptance criteria are separately completed.
+
+
+## 2026-12-15 — Market intelligence and live repository reconciliation
+
+- Added `docs/MARKET_INTELLIGENCE_AND_PRODUCT_STRATEGY.md` as the canonical market/competitor research artifact. It distinguishes verified public evidence from hypotheses and unquantified TAM/SAM/SOM.
+- Live repository baseline: main `495c90942a0a934638d7a4b9db6159b13b4531fd`; integration branch `integration/asset-workspace-mainline` at `5500146ba67e44c65f81895002f7b879bff1c262`; compare is 85 commits ahead / 0 behind.
+- PR #74 is the sole active Web integration PR: Draft, open, mergeable, 24 changed files. PR #73 and other Mungil PRs remain separate workstreams; do not merge them into the Web PR by assumption.
+- Six latest workflow runs on exact integration SHA `5500146ba67e44c65f81895002f7b879bff1c262` completed successfully: Validate `49418873201`, Web E2E `49418873175`, Agent API Container `49418873226`, MCP Bridge `49418873180`, Secret Scanning `49418873213`, and Pages build/artifact `49418873186`. The Pages deployment job was skipped in PR context.
+- Current research implications: prioritize prompt-to-playable reliability, project-aware incremental changes, evidence-based QA, safe asset/preview/export workflows, low-resource browser performance, and secure user-bound BYOK/MCP integration.
+- Open owner/external blockers remain: Issue #36 asset acceptance; Issue #71 Firebase web configuration and authorized domain; live Firebase user identity and encrypted per-user Gemini BYOK; immutable project revision semantics; live MCP Worker deployment/public endpoint/ChatGPT connection; physical Android acceptance.
+- No production branch write, merge, live provider request, live deployment, physical-device test, or feature completion is claimed by this documentation update.
+- This commit changes the PR head; all exact-head CI evidence must be rerun for the new SHA before merge. Keep PR #74 Draft until its own acceptance and all release gates are satisfied.
+
+
+### Market strategy documentation finalization — 2026-12-15
+
+- Final competitor watchlist correction added Phaser as the 30th core landscape product; additional frameworks remain explicitly categorized as adjacent references.
+- Market strategy document: `docs/MARKET_INTELLIGENCE_AND_PRODUCT_STRATEGY.md`.
+- Current documentation head before this ledger synchronization: `5e13714c06b6ad5589f080687d7f88adb17a5c22`; parent is the prior market-strategy commit `ffe3a9d72efde8a07eaa5e9a03d443c16dcc3d35`.
+- No runtime, schema, asset, provider, binary, Firebase, deployment or production configuration changed.
+- The ledger synchronization itself will create a new PR head and therefore requires fresh exact-head CI. PR #74 remains Draft; do not merge until the new head has all required checks and independent product/release blockers are resolved.
+
+
+### Canonical asset metadata consolidation — 2026-12-15
+
+- On the governed `integration/asset-workspace-mainline` branch, removed the duplicate Project Asset Library MIME table from `src/lib/projectAssetImport.ts`; intake now reuses `getAssetMimeType` from `src/types/assets.ts`.
+- Removed duplicated shared MIME entries from `src/lib/gameAssets.ts`; it now delegates common formats to the same canonical helper and retains only genuinely distinct game-attachment overrides: atlas JSON/text, audio-only WebM, AAC and MIDI.
+- Preserved the separate format allowlists, asset models, quotas and validation boundaries. Generator attachments and the persistent project asset library remain complementary workflows, not interchangeable implementations.
+- Source commits: `57a54db5f3e9df363a4fdf68e98098d5e04b740b` and `a671a1044d3d5ad01dc9877f7cfecfd75e60e058`.
+- Governance now explicitly requires one canonical owner per contract/constant, evidence-based duplicate removal, compatibility aliases/adapters only, and preservation of ADR-0001 directory topology.
+- Exact-head validation for the latest source commit is pending; checks on earlier SHAs do not qualify. No merge or production deployment is claimed.
+
+
+## Live repository reconciliation — 2026-12-15 17:46 WIB
+
+This entry supersedes earlier live-state snapshots above for current branch/PR/check status. Historical audit entries remain immutable evidence.
+
+- Repository: `bowoheru37-crypto/QEngine`; default branch: `main`.
+- Verified `main` SHA: `495c90942a0a934638d7a4b9db6159b13b4531fd`.
+- Governed integration branch: `integration/asset-workspace-mainline`, exact HEAD `e578dec1b2055ef1fa853e5cea677c24465bae7e`.
+- PR #74 remains OPEN and Draft, head `e578dec1b2055ef1fa853e5cea677c24465bae7e` → `main`. GitHub reports mergeable at inspection, but acceptance is blocked by the exact-head Web E2E failure below. No merge was performed.
+- Exact-head check inventory for #74:
+  - Root React production build/PWA checks — PASS.
+  - Prompt Studio static checks — PASS.
+  - Agent API container build/smoke — PASS.
+  - MCP bridge install/security/Worker bundle — PASS.
+  - Secret scanning — PASS.
+  - Production site build/artifact — PASS; Pages deployment job was SKIPPED in pull-request context.
+  - Chromium desktop/mobile E2E — FAIL, run `49523014020`, job `152467615555`.
+- E2E failure is isolated to Project Asset Studio test `tests/root-app.spec.js:233`: locator `label` containing `Tambah aset` and nested `input[type=file]` was not found before the assertion at line 286. Do not weaken the assertion or change the UI blindly; inspect the current AssetWorkspace rendered label/input semantics and align the test with the intended accessible control. Re-run the complete required matrix on the resulting exact HEAD.
+- The same E2E job's three Lighthouse runs passed thresholds: Performance 98/98/99, Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100; median LCP 1,975 ms, CLS 0, TBT 0 ms, unused JS 34,736 bytes (75.78% below the recorded baseline). These metrics do not override the failing E2E test.
+- PR #75 (Universal Game DNA canonicalization) remains Draft/open, head `91831b8a9a6d033611c0dec1709f0e693146f8c9` → `integration/asset-workspace-mainline`; GitHub currently reports `mergeable=false`. Do not merge it independently. Refresh its base and exact-head checks only after reconciling it against the current integration head.
+- PR #38 and #76 remain separate open typed-Mungil workstreams. Their 10 overlapping paths are materially different implementations, not confirmed duplicate files. Preserve both histories; reconcile ancestry and unique behavior before choosing one canonical implementation lineage. No wholesale merge or deletion is authorized.
+- Documentation ownership remains: this ledger = live execution state; `QENGINE_WEB_COMPLETION_CHECKLIST.md` = acceptance criteria; `QENGINE_WEB_CONSOLIDATION_ROADMAP.md` = sequencing/scope; `DEVELOPMENT_LOG.md` = chronology; dated repository audit = immutable snapshot; `INDEX.md` = navigation. Do not copy full status tables among these owners.
+- This reconciliation changes documentation only. No source, runtime, dependency, schema, provider, deployment, Firebase, or production configuration change is claimed. PR #74 remains unmerged and not ready for merge.
+
+
+## Duplicate-content and generated-cache inventory — 2026-12-15
+
+Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531fd`:
+
+- Recursive Git tree: 7,693 entries, 7,049 blobs; response was not truncated.
+- Exact Git blob SHA grouping found 114 groups containing multiple paths. 111 groups are inside vendored `engine/godot/`; only three groups occur outside that vendor tree.
+- The three non-vendor groups are the byte-identical `icon-192.png`, `icon-512.png`, and `icon-maskable-512.png` pairs shared by `apps/qengine-prompt-studio/` and `public/`. Retain both paths: the legacy static app and root app are distinct deployment surfaces and their asset paths are independently consumed.
+- The 111 vendor groups include repeated Godot build scripts, platform configuration, editor icons, source test fixtures and generated test expectations. Identical bytes do not imply interchangeable path ownership; preserve all vendor paths and upstream provenance.
+- `Compressedfile.zip` is 23,118,204 bytes and is explicitly named by `SOURCE_ARCHIVES.md` as the source archive for `engine/godot/`. Keep it; it is not an unexplained duplicate or disposable build output.
+- Six tracked files exist beneath `engine/godot/platform/android/java/app/src/instrumented/assets/.godot/`, including generated script-class/UID caches and imported icon data. The adjacent `.gitignore` currently excludes `/android/` and `/.godot/editor`, not the entire `.godot` directory. Treat these as generated-cache cleanup candidates, but do not delete until the Android instrumented test asset import/build path is proven to regenerate every required import and the relevant Android/headless tests pass.
+- The broad root ignore rules already cover common root-level outputs such as `node_modules/`, `dist/`, `coverage/`, `artifacts/`, `*.log` and `__pycache__/`. No tracked root-level build/coverage directory was identified by the exact path scan; source directories named `Build` are legitimate Godot source and must not be mistaken for build output.
+- No source, cache, archive, asset, dependency, runtime, workflow or branch was modified/deleted by this inventory. No exact-blob match is authorized for deletion solely by hash.
+- Next safe cleanup gate: inspect the Android instrumented asset import workflow and run its regeneration/build path; if it proves caches disposable, remove only the generated `.godot` outputs, update the local ignore rule to cover regenerated cache, and verify the Android instrumented tests plus the full required PR matrix on the resulting exact head. Keep the app icon pairs, all vendor files, source archive, licenses and historical Git evidence.
+- This inventory is a new point-in-time finding; it does not overwrite the immutable earlier audit or supersede live GitHub state. PR #74's current head and all workflow conclusions must be refreshed after any commit.
+
+
+## 2026-12-15 — Desktop/mobile visual UI audit gate
+
+- Added `tests/root-ui-audit.spec.js` to exercise all nine primary React navigation tabs, verify active-tab state, inventory visible interactive controls for accessible names, detect horizontal overflow, capture per-view screenshots, exercise keyboard activation and Studio Drawer open/close, and check the production API health endpoint plus same-origin HTTP 5xx responses.
+- Updated `playwright.root.config.cjs` with two explicit projects: existing root application regressions remain on Pixel 7 emulation; the visual UI audit runs on both Pixel 7 emulation and Desktop Chrome. Existing test files and browser harnesses remain the canonical owners; no duplicate Playwright configuration or runtime library was introduced.
+- Screenshots are written under `artifacts/qengine-ui-audit/<project>/`, which is included in the existing E2E artifact upload path.
+- Scope is an initial visual/navigation/accessibility/backend-health gate, not proof that every action in every feature has been functionally exercised. Feature-level interactions and backend contracts still require explicit dedicated tests; physical Android, Firefox/WebKit, assistive-technology and real GPU/audio behavior remain separate acceptance evidence.
+- Changes committed to the governed `integration/asset-workspace-mainline` branch. Exact-head Validate, Chromium desktop/mobile E2E, Agent API container, MCP, Pages artifact and Secret Scanning checks are required before acceptance. No merge to `main` or production deployment is claimed.
+
+
+## 2026-12-15 — E2E failure isolation and harness correction
+
+- Rechecked workflow run `49545658880` on the then-current UI-audit head. Five other workflows passed; E2E failed and therefore the integration gate remains red.
+- Lighthouse thresholds passed independently: three-run Performance 99/98/98, Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100; median LCP 1,967.6 ms, CLS 0, TBT 0 ms, and unused JavaScript 34,736 bytes (75.78% below the recorded baseline).
+- Failure isolation found that the new root React UI audit was also discovered by the legacy PWA Playwright configuration. That configuration serves `apps/qengine-prompt-studio` with Python's static server on port 4173, so its `/api/health` request correctly returned 404. Excluded the root-only audit from the legacy PWA config; it remains owned by `playwright.root.config.cjs`, which starts the Express production server.
+- The root React test configuration independently exposed one visible, unnamed input on the Prompt Studio view. Added bounded DOM markup and parent-text diagnostics to the failure payload so the next exact-head run identifies the actual control without weakening the accessible-name assertion.
+- The legacy PWA suite reported 38 passed and two failures, both from the misrouted root UI audit. Root React suite also failed on the unnamed input assertion; all remaining test outcomes must be rechecked on the new head.
+- This correction changes test harness isolation and diagnostic quality only. It does not claim the unnamed input is fixed, does not change production runtime behavior, and does not authorize merge. The next run must pass both legacy PWA and root React desktop/mobile audits on the exact same head.
+
+
+## 2026-12-15 — Prompt Studio accessible-name defect fixed
+
+- The root React audit's DOM diagnostics isolated the unnamed control to the Prompt Studio field `Arah Visual & Kontrol`. Its visible label was a sibling `<label>` without `htmlFor`, and the input had no matching `id`.
+- Corrected the existing field in `src/components/PromptStudioView.tsx` by assigning the stable input id `qengine-design-controls` and associating the label through `htmlFor`. No duplicate input, component, state variable, or helper was introduced.
+- Kept the browser audit strict: it still inventories visible interactive controls and fails on unnamed controls. The legacy PWA config now excludes this root-only audit, while the root config remains its only runner.
+- The correction is source-level and awaits full exact-head CI proof. Do not treat the previous red E2E run as passing evidence; verify new legacy PWA, root React desktop/mobile, API health, Lighthouse, and all other required checks after the current branch head.

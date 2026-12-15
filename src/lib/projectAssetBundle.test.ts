@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import {
   calculateProjectAssetZipCrc32,
+  extractZipEntryBounded,
   createProjectAssetBundle,
   parseProjectAssetBundle,
   preflightProjectAssetZip,
@@ -298,5 +299,58 @@ describe('QEngine project asset bundle import/export', () => {
       () => parseProjectAssetBundle(new Blob([new Uint8Array([1])]), { signal: controller.signal }),
       /ASSET_BUNDLE_ABORTED/,
     );
+  });
+});
+
+
+describe('project asset ZIP stream cancellation', () => {
+  it('stops an in-flight entry stream when its AbortSignal fires', async () => {
+    const controller = new AbortController();
+    const handlers = new Map<string, (value?: unknown) => void>();
+    let paused = false;
+    const stream = {
+      on(event: string, callback: (value?: unknown) => void) {
+        handlers.set(event, callback);
+        return this;
+      },
+      pause() {
+        paused = true;
+      },
+      resume() {
+        handlers.get('data')?.(new Uint8Array([1, 2, 3]));
+        controller.abort();
+      },
+    };
+    const fakeFile = { internalStream: () => stream } as never;
+
+    await assert.rejects(
+      () => extractZipEntryBounded(fakeFile, 16, controller.signal),
+      /ASSET_BUNDLE_ABORTED/,
+    );
+    assert.equal(paused, true);
+  });
+
+  it('stops consuming an entry as soon as its uncompressed byte limit is exceeded', async () => {
+    const handlers = new Map<string, (value?: unknown) => void>();
+    let paused = false;
+    const stream = {
+      on(event: string, callback: (value?: unknown) => void) {
+        handlers.set(event, callback);
+        return this;
+      },
+      pause() {
+        paused = true;
+      },
+      resume() {
+        handlers.get('data')?.(new Uint8Array(8));
+      },
+    };
+    const fakeFile = { internalStream: () => stream } as never;
+
+    await assert.rejects(
+      () => extractZipEntryBounded(fakeFile, 4),
+      /ASSET_BUNDLE_ENTRY_LIMIT/,
+    );
+    assert.equal(paused, true);
   });
 });
