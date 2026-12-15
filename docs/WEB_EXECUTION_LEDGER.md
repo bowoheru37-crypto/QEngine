@@ -1161,3 +1161,19 @@ This entry supersedes earlier live-state snapshots above for current branch/PR/c
 - PR #38 and #76 remain separate open typed-Mungil workstreams. Their 10 overlapping paths are materially different implementations, not confirmed duplicate files. Preserve both histories; reconcile ancestry and unique behavior before choosing one canonical implementation lineage. No wholesale merge or deletion is authorized.
 - Documentation ownership remains: this ledger = live execution state; `QENGINE_WEB_COMPLETION_CHECKLIST.md` = acceptance criteria; `QENGINE_WEB_CONSOLIDATION_ROADMAP.md` = sequencing/scope; `DEVELOPMENT_LOG.md` = chronology; dated repository audit = immutable snapshot; `INDEX.md` = navigation. Do not copy full status tables among these owners.
 - This reconciliation changes documentation only. No source, runtime, dependency, schema, provider, deployment, Firebase, or production configuration change is claimed. PR #74 remains unmerged and not ready for merge.
+
+
+## Duplicate-content and generated-cache inventory — 2026-12-15
+
+Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531fd`:
+
+- Recursive Git tree: 7,693 entries, 7,049 blobs; response was not truncated.
+- Exact Git blob SHA grouping found 114 groups containing multiple paths. 111 groups are inside vendored `engine/godot/`; only three groups occur outside that vendor tree.
+- The three non-vendor groups are the byte-identical `icon-192.png`, `icon-512.png`, and `icon-maskable-512.png` pairs shared by `apps/qengine-prompt-studio/` and `public/`. Retain both paths: the legacy static app and root app are distinct deployment surfaces and their asset paths are independently consumed.
+- The 111 vendor groups include repeated Godot build scripts, platform configuration, editor icons, source test fixtures and generated test expectations. Identical bytes do not imply interchangeable path ownership; preserve all vendor paths and upstream provenance.
+- `Compressedfile.zip` is 23,118,204 bytes and is explicitly named by `SOURCE_ARCHIVES.md` as the source archive for `engine/godot/`. Keep it; it is not an unexplained duplicate or disposable build output.
+- Six tracked files exist beneath `engine/godot/platform/android/java/app/src/instrumented/assets/.godot/`, including generated script-class/UID caches and imported icon data. The adjacent `.gitignore` currently excludes `/android/` and `/.godot/editor`, not the entire `.godot` directory. Treat these as generated-cache cleanup candidates, but do not delete until the Android instrumented test asset import/build path is proven to regenerate every required import and the relevant Android/headless tests pass.
+- The broad root ignore rules already cover common root-level outputs such as `node_modules/`, `dist/`, `coverage/`, `artifacts/`, `*.log` and `__pycache__/`. No tracked root-level build/coverage directory was identified by the exact path scan; source directories named `Build` are legitimate Godot source and must not be mistaken for build output.
+- No source, cache, archive, asset, dependency, runtime, workflow or branch was modified/deleted by this inventory. No exact-blob match is authorized for deletion solely by hash.
+- Next safe cleanup gate: inspect the Android instrumented asset import workflow and run its regeneration/build path; if it proves caches disposable, remove only the generated `.godot` outputs, update the local ignore rule to cover regenerated cache, and verify the Android instrumented tests plus the full required PR matrix on the resulting exact head. Keep the app icon pairs, all vendor files, source archive, licenses and historical Git evidence.
+- This inventory is a new point-in-time finding; it does not overwrite the immutable earlier audit or supersede live GitHub state. PR #74's current head and all workflow conclusions must be refreshed after any commit.
