@@ -13,6 +13,7 @@ import {
   type MungilCompileOptions,
   type MungilCompileResult,
 } from './mungilToolchain';
+import { dataUrlToBytes } from './gameAssets';
 import type { GeneratedGame } from '../types/game';
 import type {
   UniversalGameDNA,
@@ -20,6 +21,7 @@ import type {
   MechanicEdge,
   CrossModalEvent,
 } from '../../server/universalGameDNA';
+import type { QEngineWorldDocumentV1 } from './worldDocuments';
 
 export {
   MUNGIL_V2_SHOWCASE,
@@ -281,7 +283,8 @@ export function buildWorkspaceFiles(
   game: GeneratedGame,
   mungilSource = DEFAULT_MUNGIL_SOURCE,
   customDna?: UniversalGameDnaDocument,
-  qasmSource = DEFAULT_QASM_SOURCE
+  qasmSource = DEFAULT_QASM_SOURCE,
+  worldDocuments?: QEngineWorldDocumentV1[]
 ): WorkspaceFile[] {
   const dna = customDna ?? buildUniversalGameDNAFromGame(game);
   const dnaJson = JSON.stringify(dna, null, 2);
@@ -376,6 +379,16 @@ export function buildWorkspaceFiles(
         null,
         2
       ),
+      editable: false,
+    });
+  }
+
+  if (worldDocuments?.length) {
+    items.push({
+      path: 'world-documents.json',
+      label: `world-documents.json (${worldDocuments.length} scene/map/level)`,
+      language: 'json',
+      content: JSON.stringify(worldDocuments, null, 2),
       editable: false,
     });
   }
@@ -643,23 +656,6 @@ export function generateAssetSvgThumbnail(label: string, accentHex = '#a4f36c', 
 
 const MAX_PREVIEW_TRIS = 2400;
 
-function decodeDataUriBase64(uri: string): Uint8Array | null {
-  const match = uri.match(/^data:[^;,]+(?:;[^;,]+)*;base64,([A-Za-z0-9+/=\s]+)$/i);
-  if (!match) return null;
-  const cleaned = match[1].replace(/\s+/g, '');
-  if (typeof atob === 'function') {
-    const bin = atob(cleaned);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-  const buf = (globalThis as { Buffer?: { from: (s: string, enc: string) => Uint8Array } }).Buffer;
-  if (buf) {
-    return Uint8Array.from(buf.from(cleaned, 'base64'));
-  }
-  return null;
-}
-
 interface GltfBufferDef {
   uri?: string;
   byteLength?: number;
@@ -819,7 +815,7 @@ function decodeGltfGeometry(
       return idx === 0 ? binChunk : null;
     }
     if (buf.uri.startsWith('data:')) {
-      const decoded = decodeDataUriBase64(buf.uri);
+      const decoded = /^data:[^;,]+(?:;[^;,]+)*;base64,/i.test(buf.uri) ? dataUrlToBytes(buf.uri) : null;
       if (!decoded) warnings.push(`Buffer glTF data URI #${idx} gagal didekode.`);
       return decoded;
     }

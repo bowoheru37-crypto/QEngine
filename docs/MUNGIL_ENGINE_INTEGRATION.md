@@ -1,15 +1,16 @@
 # MungilEngine Integration Contract
 
 **Status:** one user-authored MungilEngine concept-analysis module and its regression tests have been adapted into QEngine's server boundary; planning remains opt-in and disabled by default. Generation lifecycle hardening is implemented. Full upstream MungilEngine runtime integration is not claimed.
+> **Reconciliation Note:** This contract governs importing code/UI from the separate upstream `MungilEngine` repository. QEngine's own `Mungil Language` workbench tab (`src/components/MungilWorkbenchView.tsx`) for its compact `.mungil`/`.mbc`/WASM32 toolchain is documented separately in [Mungil Language Handoff](MUNGIL_LANGUAGE_HANDOFF.md).
 **Target:** QEngine root React/Express web application.
 **Upstream:** https://github.com/bowoheru37-crypto/MungilEngine (main).
 **Scope:** browser/web only. Native Android, desktop, APK/AAB and native engine builds remain out of scope.
 
 ## Non-negotiable product constraint: preserve QEngine UI
 
-QEngine remains the only product surface. Its current visual design, navigation, component hierarchy, spacing, colors, responsive behavior and existing workflows are the baseline and must remain visually unchanged by this integration.
+QEngine remains the only product surface. Its current visual design, navigation, component hierarchy, spacing, colors, responsive behavior and existing workflows are the baseline and must remain visually unchanged by adopting upstream MungilEngine modules.
 
-The MungilEngine Studio UI, navigation, tabs, panels, inspectors, dashboards, toolbars, settings pages and other authoring surfaces must not be copied into QEngine. Do not add a Mungil tab, engine selector, new sidebar, dashboard, status panel or permanent workflow step.
+The upstream MungilEngine Studio UI, navigation, panels, inspectors, dashboards, toolbars, settings pages and other authoring surfaces must not be copied into QEngine.
 
 Integration is headless and capability-driven:
 - Invoke an engine capability only from an existing QEngine workflow when that capability is needed for the user's requested output.

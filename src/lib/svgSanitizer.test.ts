@@ -57,4 +57,21 @@ describe('svgSanitizer (DOMPurify + linkedom Node runtime)', () => {
     assert.throws(() => sanitizeSvgBytes(new TextEncoder().encode('<div>not svg</div>')), /ASSET_SVG_UNSAFE_OR_EMPTY/);
     assert.throws(() => sanitizeSvgText('   '), /ASSET_SVG_SIZE_INVALID/);
   });
+
+  it('sanitizes dangerous CSS inside <style> tags and whitespace-obfuscated URIs while keeping url(#id)', () => {
+    const svgWithStyle = [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">',
+      '<defs><linearGradient id="okGrad"><stop offset="0%" stop-color="#38bdf8"/></linearGradient></defs>',
+      '<style>@import url("https://evil.example/a.css"); rect { fill: url(#okGrad); filter: url(https://evil.example/f); width: expression(alert(1)); }</style>',
+      '<a href="  java&#x09;script:alert(1)"><rect width="64" height="64" style="fill: url(#okGrad); background: url(https://evil.example/bg.png)"/></a>',
+      '</svg>',
+    ].join('');
+
+    const sanitized = sanitizeSvgText(svgWithStyle);
+    assert.doesNotMatch(sanitized, /@import/i);
+    assert.doesNotMatch(sanitized, /expression\s*\(/i);
+    assert.doesNotMatch(sanitized, /evil\.example/i);
+    assert.doesNotMatch(sanitized, /javascript:/i);
+    assert.match(sanitized, /url\(#okGrad\)/i);
+  });
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, Loader2, Paperclip, Play, RotateCcw, Sparkles, X } from 'lucide-react';
 import { PROMPT_CAPABILITIES } from '../data/promptCapabilities';
 import { PROMPT_PRESETS, searchPresetsByKeyword } from '../data/promptPresets';
@@ -17,6 +17,7 @@ interface PromptStudioViewProps {
   onAddAssetFiles?: (files: FileList | null) => Promise<void> | void;
   onRemoveAsset?: (id: string) => void;
   onUpdateAsset?: (id: string, patch: Partial<BundledGameAsset>) => void;
+  getAiHeaders?: () => Promise<Record<string, string>>;
 }
 
 interface AiAssistSuggestion {
@@ -80,6 +81,7 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
   onAddAssetFiles,
   onRemoveAsset,
   onUpdateAsset,
+  getAiHeaders,
 }) => {
   const [form, setForm] = useState(() => {
     try {
@@ -137,12 +139,23 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
       design: `${selectedPreset.artStyle}; kamera: ${selectedPreset.camera}. Prioritaskan HUD ringkas, keterbacaan dan reduced motion.`,
       devices: ['Android smartphone', 'Progressive Web App', 'Desktop browser (Windows/macOS/Linux)'],
     }));
-    setToast(`Preset ${selectedPreset.label} diterapkan ke brief.`);
+    showToast(`Preset ${selectedPreset.label} diterapkan ke brief.`);
   };
   const [useSearchGrounding, setUseSearchGrounding] = useState(false);
   const [assistLoading, setAssistLoading] = useState(false);
   const [assistResult, setAssistResult] = useState<AiAssistSuggestion | null>(null);
   const [assistError, setAssistError] = useState('');
+  const toastTimerRef = useRef<number | null>(null);
+  const assistAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      assistAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -154,11 +167,20 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
 
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 2500);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast('');
+    }, 2500);
   };
 
   const handleAiAssist = async () => {
     if (assistLoading) return;
+    assistAbortRef.current?.abort();
+    const controller = new AbortController();
+    assistAbortRef.current = controller;
     setAssistLoading(true);
     setAssistError('');
     try {
@@ -170,9 +192,11 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
         .filter(Boolean)
         .join(' — ')
         .slice(0, 3500);
+      const headers = getAiHeaders ? await getAiHeaders() : { 'Content-Type': 'application/json' };
       const res = await fetch('/api/ai/assist', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
+        signal: controller.signal,
         body: JSON.stringify({
           prompt: compactPrompt,
           includeGodot: form.stack.startsWith('Godot 4 Web'),
@@ -181,15 +205,20 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
         }),
       });
       const data = (await res.json()) as AiAssistSuggestion & { error?: string };
+      if (controller.signal.aborted) return;
       if (!res.ok || !data.suggestion) {
         setAssistError(data.error || 'Asisten AI belum dapat merespons.');
         return;
       }
       setAssistResult(data);
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       setAssistError('Koneksi ke Asisten AI gagal. Coba lagi.');
     } finally {
-      setAssistLoading(false);
+      if (assistAbortRef.current === controller) {
+        assistAbortRef.current = null;
+        setAssistLoading(false);
+      }
     }
   };
 
@@ -238,8 +267,10 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
             const extras = [
               asset.width && asset.height ? `${asset.width}x${asset.height}px` : '',
               asset.role === 'spritesheet' ? `grid=${asset.cols || 4}x${asset.rows || 1}` : '',
+              asset.animationInfo?.animated ? `anim=${asset.animationInfo.frameCount}f/${asset.animationInfo.durationMs}ms` : '',
               asset.atlasFrames?.length ? `frames=${asset.atlasFrames.length}` : '',
               asset.modelInfo ? `meshes=${asset.modelInfo.meshCount}, anims=${asset.modelInfo.animationCount}` : '',
+              asset.videoInfo ? `media=${asset.videoInfo.videoCodec || asset.videoInfo.container}${asset.videoInfo.audioCodec ? `+${asset.videoInfo.audioCodec}` : ''}` : '',
               asset.midiInfo ? `bpm=${asset.midiInfo.bpm}, notes=${asset.midiInfo.noteCount}` : '',
             ]
               .filter(Boolean)
@@ -610,7 +641,7 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
             <div>
               <label className="block text-xs font-semibold">Aset Game Terlampir ({attachedAssets.length}/8)</label>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Sprite, Spritesheet, Atlas (.json/.atlas/.tpsheet), 3D (.glb/.gltf/.fbx), Audio (.ogg/.webm/.mp3/.aac/.wav) &amp; MIDI (.mid/.midi).
+                Sprite, GIF Animasi, Spritesheet, Atlas (.json/.atlas/.tpsheet), 3D (.glb/.gltf/.fbx), Audio (.ogg/.webm/.mp3/.aac/.wav), Video (.webm/.mp4) &amp; MIDI (.mid/.midi).
               </p>
             </div>
             {onAddAssetFiles && (
@@ -635,7 +666,7 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
           {attachedAssets.length > 0 && (
             <div className="space-y-2">
               {attachedAssets.map((asset) => {
-                const isRasterOrVector = asset.format === 'png' || asset.format === 'webp' || asset.format === 'svg';
+                const isRasterOrVector = asset.format === 'png' || asset.format === 'webp' || asset.format === 'gif' || asset.format === 'svg';
                 return (
                   <div
                     key={asset.id}

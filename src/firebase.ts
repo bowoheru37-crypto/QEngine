@@ -1,6 +1,16 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  getAuth,
+  getRedirectResult,
+  GoogleAuthProvider,
+  setPersistence,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+export { getGoogleAuthErrorMessage } from './lib/authErrors';
 
 // Keep Firebase configuration environment-driven. Do not import generated
 // Google AI Studio applet config into the application bundle.
@@ -33,10 +43,12 @@ export const db =
     ? getFirestore(app, firestoreDatabaseId)
     : getFirestore(app);
 export const auth = getAuth(app);
+const persistenceReadyPromise = setPersistence(auth, browserLocalPersistence).catch(() => undefined);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export async function signInWithGoogle() {
+  await persistenceReadyPromise;
   const isMobileBrowser = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   if (isMobileBrowser) {
     try { sessionStorage.setItem('qengine-google-redirect-pending', '1'); } catch {}
@@ -56,17 +68,17 @@ export async function signInWithGoogle() {
   }
 }
 
-export function getGoogleAuthErrorMessage(error: unknown): string {
-  const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
-  if (code === 'auth/unauthorized-domain') return 'Domain GitHub Pages belum diizinkan di Firebase Authentication > Settings > Authorized domains.';
-  if (code === 'auth/operation-not-allowed') return 'Provider Google belum diaktifkan di Firebase Authentication > Sign-in method.';
-  if (code === 'auth/invalid-api-key') return 'Firebase API key tidak valid atau belum tersedia pada build produksi.';
-  if (code === 'auth/network-request-failed') return 'Koneksi ke Google/Firebase gagal. Periksa jaringan lalu coba kembali.';
-  if (code) return `Login Google gagal (${code}).`;
-  return error instanceof Error ? `Login Google gagal: ${error.message.slice(0, 140)}` : 'Login Google gagal. Periksa konfigurasi Firebase.';
+export async function consumeGoogleRedirectResult() {
+  await persistenceReadyPromise;
+  try {
+    return await getRedirectResult(auth);
+  } finally {
+    try { sessionStorage.removeItem('qengine-google-redirect-pending'); } catch {}
+  }
 }
 
 export async function logOut() {
+  try { sessionStorage.removeItem('qengine-google-redirect-pending'); } catch {}
   return signOut(auth);
 }
 

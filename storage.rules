@@ -1,0 +1,87 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Global default-deny safety net
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+    }
+
+    function isValidSegment(segment) {
+      return segment is string
+        && segment.size() >= 1
+        && segment.size() <= 160
+        && segment.matches('^[a-zA-Z0-9._\\-]+$')
+        && !segment.matches('.*\\.\\..*');
+    }
+
+    function isSafeAssetContentType(contentType) {
+      return contentType is string && (
+        contentType in [
+          'image/png',
+          'image/webp',
+          'image/gif',
+          'image/svg+xml',
+          'audio/mpeg',
+          'audio/ogg',
+          'audio/wav',
+          'audio/webm',
+          'audio/aac',
+          'audio/midi',
+          'video/webm',
+          'video/mp4',
+          'model/gltf-binary',
+          'model/gltf+json',
+          'application/json',
+          'application/zip',
+          'application/octet-stream'
+        ]
+      );
+    }
+
+    function isAllowedAssetUpload(maxBytes) {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= maxBytes
+        && isSafeAssetContentType(request.resource.contentType);
+    }
+
+    // Private per-user project assets (only verified owner can read, create, update, or delete)
+    match /users/{userId}/projects/{projectId}/{fileName} {
+      allow read: if isVerifiedOwner(userId)
+        && isValidSegment(projectId)
+        && isValidSegment(fileName);
+
+      allow create, update: if isVerifiedOwner(userId)
+        && isValidSegment(projectId)
+        && isValidSegment(fileName)
+        && isAllowedAssetUpload(15 * 1024 * 1024)
+        && (
+          request.resource.metadata == null
+          || request.resource.metadata.ownerId == request.auth.uid
+        );
+
+      allow delete: if isVerifiedOwner(userId)
+        && isValidSegment(projectId)
+        && isValidSegment(fileName);
+    }
+
+    // Private per-user asset library backups
+    match /users/{userId}/assets/{fileName} {
+      allow read: if isVerifiedOwner(userId) && isValidSegment(fileName);
+      allow create, update: if isVerifiedOwner(userId)
+        && isValidSegment(fileName)
+        && isAllowedAssetUpload(15 * 1024 * 1024);
+      allow delete: if isVerifiedOwner(userId) && isValidSegment(fileName);
+    }
+  }
+}

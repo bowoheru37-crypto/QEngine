@@ -171,4 +171,119 @@ test('userSettings allows owner read/write and blocks cross-user access or inval
     telemetryOptIn: true,
     updatedAt: serverTimestamp(),
   }));
+
+  const unverifiedAliceDb = testEnv.authenticatedContext('alice', { email_verified: false }).firestore();
+  await assertFails(setDoc(doc(unverifiedAliceDb, 'userSettings', 'alice'), {
+    qualityPreset: 'low-entry-android',
+    reducedMotion: false,
+    colorBlindMode: 'none',
+    highContrast: false,
+    targetFps: 30,
+    telemetryOptIn: false,
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('verified owners cannot transfer ownerId and non-owners cannot submit scores on private games', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice', { email_verified: true }).firestore();
+  const bobDb = testEnv.authenticatedContext('bob', { email_verified: true }).firestore();
+  const privRef = doc(aliceDb, 'games', 'priv-score-guard');
+
+  await assertSucceeds(setDoc(privRef, gameData('alice', false)));
+  await assertFails(updateDoc(privRef, {
+    ownerId: 'bob',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(bobDb, 'games', 'priv-score-guard', 'scores', 'bob'), {
+    gameId: 'priv-score-guard',
+    playerId: 'bob',
+    playerName: 'Bob',
+    score: 500,
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('users collection enforces strict PII owner isolation and blocks shadow RBAC fields', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice', { email_verified: true }).firestore();
+  const bobDb = testEnv.authenticatedContext('bob', { email_verified: true }).firestore();
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'users', 'alice'), {
+    uid: 'alice',
+    email: 'alice@example.com',
+    displayName: 'Alice',
+    photoURL: 'https://lh3.googleusercontent.com/a/alice',
+    lastLoginAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(getDoc(doc(aliceDb, 'users', 'alice')));
+  await assertFails(getDoc(doc(bobDb, 'users', 'alice')));
+
+  await assertFails(setDoc(doc(bobDb, 'users', 'bob'), {
+    uid: 'bob',
+    email: 'bob@example.com',
+    displayName: 'Bob',
+    role: 'admin',
+    lastLoginAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertFails(updateDoc(doc(aliceDb, 'users', 'alice'), {
+    uid: 'bob',
+    lastLoginAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('userApiKeys stores only 64-char hex hashes, isolates owners, and validates rotation', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice', { email_verified: true }).firestore();
+  const bobDb = testEnv.authenticatedContext('bob', { email_verified: true }).firestore();
+  const validHash = 'a'.repeat(64);
+  const rotatedHash = 'b'.repeat(64);
+
+  const keyRef = doc(aliceDb, 'userApiKeys', 'alice');
+  await assertSucceeds(setDoc(keyRef, {
+    uid: 'alice',
+    hashedApiKey: validHash,
+    keyPrefix: 'qe_live_ab12',
+    keyLast4: 'xy89',
+    algorithm: 'hmac-sha256',
+    status: 'active',
+    keyVersion: 1,
+    createdAt: serverTimestamp(),
+    lastUsedAt: serverTimestamp(),
+    rotatedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(getDoc(keyRef));
+  await assertFails(getDoc(doc(bobDb, 'userApiKeys', 'alice')));
+
+  // Reject plaintext key instead of 64-char hex hash
+  await assertFails(setDoc(doc(bobDb, 'userApiKeys', 'bob'), {
+    uid: 'bob',
+    hashedApiKey: 'qe_live_plaintext_secret_key_should_fail',
+    keyPrefix: 'qe_live_1234',
+    keyLast4: 'fail',
+    algorithm: 'hmac-sha256',
+    status: 'active',
+    keyVersion: 1,
+    createdAt: serverTimestamp(),
+    lastUsedAt: serverTimestamp(),
+    rotatedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  // Allow valid key rotation incrementing version
+  await assertSucceeds(updateDoc(keyRef, {
+    hashedApiKey: rotatedHash,
+    keyPrefix: 'qe_live_cd34',
+    keyLast4: 'zz99',
+    keyVersion: 2,
+    lastUsedAt: serverTimestamp(),
+    rotatedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
 });

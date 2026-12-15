@@ -11,6 +11,7 @@
 - TypeScript now enforces `noUnusedLocals` and `noUnusedParameters`; five unused imports/state symbols identified by the first run were removed. Exact-head build/typecheck, lint, planning-adapter (including Mungil runner/SVG/glTF regressions), world-document and asset-manifest tests, production PORT/Docker smoke, Agent API, Pages artifact build and Secret Scanning passed on `a3ebcd751c2f60003ca88ab2aaad3effd80fa318`. Chromium/mobile E2E, Godot headless and Lighthouse were still in progress; rerun all required checks after documentation sync.
 - Production target remains browser-first and mobile-first. Physical itel A70 verification, complete asset formats/dependency resolution, gameplay/runtime binding, offline reliability, hosting/observability/rollback and owner sign-off remain open.
 - Preserve QDAS-001 directory layout; do not claim all issue scopes complete merely because code exists.
+- Follow-up 2026-12-15 pass (see `docs/WEB_EXECUTION_LEDGER.md`): removed duplicate `MOBILE_WHITE_SCREEN_RECOVERY.md` / `MOBILE_RUNTIME_RECOVERY_2026-12-15.md` docs; hardened SVG `<style>` CSS sanitization; added GIF/video brief parity, media decode error banners, visual Scene hierarchy/rotation/scale and Map multi-layer authoring, StudioDrawer public/private cloud save toggle, Arcade empty-filter state, and expanded unit/rules tests.
 
 ---
 

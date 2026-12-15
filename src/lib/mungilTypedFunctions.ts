@@ -330,3 +330,52 @@ export function runTypedProgram(
   const value = evaluate(program.body, 0, 0);
   return { value, type: program.type, steps };
 }
+
+export const MUNGIL_TYPED_PROGRAM_SCHEMA = "mungil.typed-program/v1" as const;
+
+export function serializeTypedProgram(program: TypedProgram, limits: TypedProgramLimits = {}): string {
+  const normalized = normalizeTypedProgram(program, limits);
+  if (!normalized.ok) throw new Error("Typed program rejected: " + normalized.diagnostic.code + ".");
+  const checked = checkTypedProgram(normalized.program, limits);
+  if (!checked.ok) throw new Error("Typed program rejected: " + checked.diagnostics.map(item => item.code).join(", ") + ".");
+  return JSON.stringify({
+    schemaVersion: MUNGIL_TYPED_PROGRAM_SCHEMA,
+    program: normalized.program,
+  }, null, 2);
+}
+
+export function deserializeTypedProgram(
+  serialized: string,
+  limits: TypedProgramLimits = {},
+): { ok: true; program: TypedProgram } | { ok: false; error: string } {
+  if (typeof serialized !== "string" || serialized.length > 64 * 1024) {
+    return { ok: false, error: "PROGRAM_JSON_SIZE_LIMIT" };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(serialized);
+  } catch {
+    return { ok: false, error: "PROGRAM_JSON_INVALID" };
+  }
+  let candidate: unknown = parsed;
+  if (
+    parsed &&
+    typeof parsed === "object" &&
+    !Array.isArray(parsed) &&
+    Object.getPrototypeOf(parsed) === Object.prototype &&
+    "schemaVersion" in parsed
+  ) {
+    if ((parsed as { schemaVersion?: unknown }).schemaVersion !== MUNGIL_TYPED_PROGRAM_SCHEMA) {
+      return { ok: false, error: "PROGRAM_SCHEMA_UNSUPPORTED" };
+    }
+    candidate = (parsed as { program?: unknown }).program;
+  }
+  const normalized = normalizeTypedProgram(candidate, limits);
+  if (!normalized.ok) return { ok: false, error: normalized.diagnostic.code };
+  const checked = checkTypedProgram(normalized.program, limits);
+  if (!checked.ok) {
+    return { ok: false, error: checked.diagnostics.map(item => item.code).join(", ") };
+  }
+  return { ok: true, program: normalized.program };
+}
+

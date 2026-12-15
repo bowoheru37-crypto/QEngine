@@ -1,10 +1,12 @@
 import type {
   BundledGameAsset,
+  GameAssetAnimationSummary,
   GameAssetAtlasFrame,
   GameAssetFormat,
   GameAssetMidiSummary,
   GameAssetModelSummary,
   GameAssetRole,
+  GameAssetVideoSummary,
   MidiNoteTuple,
 } from '../types/game';
 
@@ -24,6 +26,7 @@ export const ACCEPTED_ASSET_EXTENSIONS = [
   '.fbx',
   '.ogg',
   '.webm',
+  '.mp4',
   '.mp3',
   '.aac',
   '.mid',
@@ -39,9 +42,17 @@ const GAME_ASSET_EXTRA_MIME_BY_FORMAT: Partial<Record<GameAssetFormat, string>> 
   'atlas-json': 'application/json',
   'atlas-txt': 'text/plain',
   webm: 'audio/webm',
+  mp4: 'video/mp4',
   aac: 'audio/aac',
   midi: 'audio/midi',
 };
+
+export function stripBundledAssetsFromHtml(html: string): string {
+  return (html || '').replace(
+    /<!--\s*QENGINE_BUNDLED_ASSETS_START\s*-->[\s\S]*?<!--\s*QENGINE_BUNDLED_ASSETS_END\s*-->\n?/g,
+    ''
+  );
+}
 
 export function sanitizeAssetFileName(raw: string): string {
   const base = raw.split(/[/\\]/).pop() || 'asset';
@@ -90,6 +101,8 @@ export function detectFormatAndRole(fileName: string): {
       return { format: 'ogg', role: 'audio', godotFolder: 'audio' };
     case '.webm':
       return { format: 'webm', role: 'audio', godotFolder: 'audio' };
+    case '.mp4':
+      return { format: 'mp4', role: 'video', godotFolder: 'audio' };
     case '.mp3':
       return { format: 'mp3', role: 'audio', godotFolder: 'audio' };
     case '.aac':
@@ -133,10 +146,16 @@ export function dataUrlToBytes(dataUrl: string): Uint8Array | null {
   if (commaIdx === -1) return null;
   const header = dataUrl.slice(0, commaIdx);
   const body = dataUrl.slice(commaIdx + 1);
-  if (header.includes(';base64')) {
-    return base64ToBytes(body);
+  try {
+    if (header.includes(';base64')) {
+      const cleaned = body.replace(/\s+/g, '');
+      if (!/^[A-Za-z0-9+/=]*$/.test(cleaned) || cleaned.length % 4 !== 0) return null;
+      return base64ToBytes(cleaned);
+    }
+    return new TextEncoder().encode(decodeURIComponent(body));
+  } catch {
+    return null;
   }
-  return new TextEncoder().encode(decodeURIComponent(body));
 }
 
 export function parseImageDimensionsFromBytes(
@@ -637,6 +656,103 @@ export function parseMidiSmf(bytes: Uint8Array): GameAssetMidiSummary | null {
   };
 }
 
+export function inspectGifAnimation(bytes: Uint8Array): GameAssetAnimationSummary | null {
+  if (bytes.byteLength < 14) return null;
+  const sig = String.fromCharCode(...bytes.subarray(0, 6));
+  if (sig !== 'GIF87a' && sig !== 'GIF89a') return null;
+
+  const packed = bytes[10];
+  let offset = 13;
+  if (packed & 0x80) offset += 3 * (1 << ((packed & 0x07) + 1));
+  if (offset >= bytes.byteLength) return null;
+
+  let frameCount = 0;
+  let durationMs = 0;
+  let pendingDelayMs = 100;
+  let loopCount: number | null = null;
+  let blocks = 0;
+
+  while (offset < bytes.byteLength && blocks < 8192) {
+    blocks += 1;
+    const introducer = bytes[offset++];
+    if (introducer === 0x3b) break;
+    if (introducer === 0x21) {
+      if (offset >= bytes.byteLength) break;
+      const label = bytes[offset++];
+      if (label === 0xf9 && offset + 4 < bytes.byteLength && bytes[offset] === 4) {
+        const view = new DataView(bytes.buffer, bytes.byteOffset + offset + 2, 2);
+        const cs = view.getUint16(0, true);
+        pendingDelayMs = cs > 0 ? cs * 10 : 100;
+      }
+      if (label === 0xff && offset + 11 < bytes.byteLength) {
+        const appLen = bytes[offset];
+        const appId = String.fromCharCode(...bytes.subarray(offset + 1, offset + 1 + Math.min(11, appLen)));
+        if (appId === 'NETSCAPE2.0') {
+          const subPos = offset + 1 + appLen;
+          if (subPos + 3 < bytes.byteLength && bytes[subPos] === 3 && bytes[subPos + 1] === 1) {
+            loopCount = new DataView(bytes.buffer, bytes.byteOffset + subPos + 2, 2).getUint16(0, true);
+          }
+        }
+      }
+      while (offset < bytes.byteLength) {
+        const size = bytes[offset++];
+        if (size === 0) break;
+        offset += size;
+      }
+      continue;
+    }
+    if (introducer === 0x2c) {
+      if (offset + 9 > bytes.byteLength) break;
+      const imgPacked = bytes[offset + 8];
+      offset += 9;
+      if (imgPacked & 0x80) offset += 3 * (1 << ((imgPacked & 0x07) + 1));
+      if (offset >= bytes.byteLength) break;
+      offset += 1; // LZW min code size
+      while (offset < bytes.byteLength) {
+        const size = bytes[offset++];
+        if (size === 0) break;
+        offset += size;
+      }
+      frameCount += 1;
+      durationMs += pendingDelayMs;
+      pendingDelayMs = 100;
+      continue;
+    }
+    break;
+  }
+
+  return {
+    frameCount,
+    animated: frameCount > 1,
+    durationMs: frameCount > 1 ? durationMs : 0,
+    loopCount,
+  };
+}
+
+export function inspectVideoContainer(bytes: Uint8Array, format: 'webm' | 'mp4'): GameAssetVideoSummary {
+  const windowText = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(bytes.byteLength, 32_768)));
+  if (format === 'webm') {
+    const videoCodec = (['V_VP9', 'V_VP8', 'V_AV1'] as const).find((c) => windowText.includes(c));
+    const audioCodec = (['A_OPUS', 'A_VORBIS', 'A_AAC'] as const).find((c) => windowText.includes(c));
+    return {
+      container: 'webm',
+      ...(videoCodec ? { videoCodec } : {}),
+      ...(audioCodec ? { audioCodec } : {}),
+      hasVideoTrack: Boolean(videoCodec),
+    };
+  }
+  const brand = bytes.byteLength >= 12 ? String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]) : undefined;
+  const videoCodec = (['avc1', 'hvc1', 'hev1', 'vp09', 'av01', 'mp4v'] as const).find((c) => windowText.includes(c));
+  const audioCodec = (['mp4a', 'Opus', 'ac-3'] as const).find((c) => windowText.includes(c));
+  return {
+    container: 'mp4',
+    ...(brand ? { brand } : {}),
+    ...(videoCodec ? { videoCodec } : {}),
+    ...(audioCodec ? { audioCodec } : {}),
+    hasVideoTrack: true,
+  };
+}
+
 export function inspectAudioDurationHeader(bytes: Uint8Array, format: GameAssetFormat): number | undefined {
   if (
     format === 'wav' &&
@@ -731,6 +847,8 @@ export function isGameAssetBytesMatchingFormat(format: GameAssetFormat, bytes: U
       return startsWith([0x4f, 0x67, 0x67, 0x53]);
     case 'webm':
       return startsWith([0x1a, 0x45, 0xdf, 0xa3]);
+    case 'mp4':
+      return bytes.byteLength >= 12 && ascii(4, 4) === 'ftyp';
     case 'mp3':
       return bytes.byteLength >= 3 && (ascii(0, 3) === 'ID3'
         || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0));
@@ -799,6 +917,15 @@ export function parseBundledGameAssetBytes(
       asset.height = dims.height;
       asset.summary = `${role === 'spritesheet' ? 'Spritesheet' : 'Sprite'} ${format.toUpperCase()} ${dims.width}×${dims.height}px`;
     }
+    if (format === 'gif') {
+      const anim = inspectGifAnimation(safeBytes);
+      if (anim) {
+        asset.animationInfo = anim;
+        if (anim.animated) {
+          asset.summary = `GIF Animasi ${dims ? `${dims.width}×${dims.height}px · ` : ''}${anim.frameCount} frame (${(anim.durationMs / 1000).toFixed(2)}s)`;
+        }
+      }
+    }
     if (role === 'spritesheet') {
       asset.cols = 4;
       asset.rows = 1;
@@ -820,6 +947,17 @@ export function parseBundledGameAssetBytes(
       asset.summary = `MIDI ${midiInfo.bpm} BPM · ${midiInfo.noteCount} nada · ${midiInfo.durationSec}s`;
     } else {
       asset.summary = `MIDI SMF (${(bytes.byteLength / 1024).toFixed(1)} KB)`;
+    }
+  } else if (format === 'webm' || format === 'mp4') {
+    const videoInfo = inspectVideoContainer(bytes, format);
+    asset.videoInfo = videoInfo;
+    if (videoInfo.hasVideoTrack) {
+      asset.role = 'video';
+      asset.mimeType = format === 'mp4' ? 'video/mp4' : 'video/webm';
+      asset.dataUrl = `data:${asset.mimeType};base64,${base64}`;
+      asset.summary = `Video ${format.toUpperCase()}${videoInfo.videoCodec ? ` (${videoInfo.videoCodec})` : ''} (${(safeBytes.byteLength / 1024).toFixed(1)} KB)`;
+    } else {
+      asset.summary = `Audio ${format.toUpperCase()} (${(safeBytes.byteLength / 1024).toFixed(1)} KB)`;
     }
   } else {
     const dur = inspectAudioDurationHeader(bytes, format);

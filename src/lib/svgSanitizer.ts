@@ -139,34 +139,52 @@ function getNodeWindow(): DomPurifyWindow {
   throw new Error('SVG_SANITIZER_UNAVAILABLE');
 }
 
+function sanitizeSvgStyleCss(cssText: string): string {
+  return cssText
+    .replace(/@import\b[^;\n]*(?:;|$)/gi, '')
+    .replace(/@charset\b[^;\n]*(?:;|$)/gi, '')
+    .replace(/(?:expression|-moz-binding|behavior)\s*\([^)]*\)/gi, 'none')
+    .replace(/behavior\s*:[^;}]+/gi, '')
+    .replace(/-moz-binding\s*:[^;}]+/gi, '')
+    .replace(/url\s*\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (_m, _q, target: string) => {
+      const trimmed = target.replace(/[\u0000-\u0020]+/g, '').trim();
+      return /^#[a-zA-Z_][\w.:-]*$/.test(trimmed) ? `url(${trimmed})` : 'none';
+    })
+    .replace(/(?:javascript|vbscript)\s*:/gi, '');
+}
+
 function configureInstance(purify: DomPurifyInstance): DomPurifyInstance {
   if (!purify.isSupported) {
     throw new Error('SVG_SANITIZER_UNAVAILABLE');
   }
   purify.removeAllHooks();
+  purify.addHook('afterSanitizeElements', (node) => {
+    if (node.nodeName?.toLowerCase() === 'style' && node.textContent) {
+      node.textContent = sanitizeSvgStyleCss(node.textContent);
+    }
+  });
   purify.addHook('afterSanitizeAttributes', (node) => {
     for (const attr of UNSAFE_URI_ATTRS) {
       if (!node.hasAttribute(attr)) continue;
-      const val = (node.getAttribute(attr) || '').trim();
+      const val = (node.getAttribute(attr) || '').replace(/[\u0000-\u0020]+/g, '').trim();
       // Only allow intra-document fragment references (e.g. #grad1); drop external/data/script URIs
-      if (!val.startsWith('#')) {
+      if (!/^#[a-zA-Z_][\w.:-]*$/.test(val)) {
         node.removeAttribute(attr);
+      } else {
+        node.setAttribute(attr, val);
       }
     }
 
     const styleVal = node.getAttribute('style');
-    if (styleVal && /url\s*\(/i.test(styleVal)) {
-      const cleaned = styleVal.replace(/url\s*\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (_m, _q, target: string) =>
-        target.trim().startsWith('#') ? `url(#${target.trim().slice(1)})` : 'none'
-      );
-      node.setAttribute('style', cleaned);
+    if (styleVal) {
+      node.setAttribute('style', sanitizeSvgStyleCss(styleVal));
     }
 
     for (const attrName of Array.from(node.attributes)) {
       if (attrName.name.toLowerCase().startsWith('on')) {
         node.removeAttribute(attrName.name);
       }
-      if (/url\s*\(/i.test(attrName.value) && !/url\s*\(\s*['"]?#[^)]+\)/i.test(attrName.value)) {
+      if (/url\s*\(/i.test(attrName.value) && !/url\s*\(\s*['"]?#[a-zA-Z_][\w.:-]*['"]?\s*\)/i.test(attrName.value)) {
         node.removeAttribute(attrName.name);
       }
     }
@@ -220,7 +238,11 @@ export function sanitizeSvgText(rawSvg: string): string {
     RETURN_DOM_FRAGMENT: false,
   });
 
-  const clean = typeof sanitized === 'string' ? sanitized.trim() : '';
+  const clean = typeof sanitized === 'string'
+    ? sanitized
+        .replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (_m, attrs: string, css: string) => `<style${attrs}>${sanitizeSvgStyleCss(css)}</style>`)
+        .trim()
+    : '';
   if (!/^<svg(?:\s|>)/i.test(clean) || !/<\/svg>$/i.test(clean)) {
     throw new Error('ASSET_SVG_UNSAFE_OR_EMPTY');
   }

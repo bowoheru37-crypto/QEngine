@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { preparePlayableHtml, type PlayableRuntimeBindingOptions } from './playableHtml';
 import type { GeneratedGame } from '../types/game';
 
 function validateGodotBundle(game: GeneratedGame): void {
@@ -141,8 +142,14 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function downloadPlayableHtml(game: GeneratedGame): void {
-  const blob = new Blob([game.htmlGame], { type: 'text/html;charset=utf-8' });
+export function downloadPlayableHtml(
+  game: GeneratedGame,
+  bindingOptions?: PlayableRuntimeBindingOptions,
+): void {
+  const htmlContent = bindingOptions && (bindingOptions.worldDocuments?.length || bindingOptions.dna)
+    ? preparePlayableHtml(game.htmlGame, bindingOptions)
+    : game.htmlGame;
+  const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
   const slug =
     game.title
       .toLowerCase()

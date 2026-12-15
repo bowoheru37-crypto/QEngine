@@ -5,6 +5,7 @@ const mainTabs = [
   "Generator",
   "Prompt Studio",
   "Web IDE",
+  "Mungil Language",
   "Asset Studio",
   "Workflow",
   "Quality Center",

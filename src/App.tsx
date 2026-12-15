@@ -21,21 +21,15 @@ import type {
   GodotEcosystemStats,
 } from './types/game';
 import { createAssetProjectId, ensureAssetProjectId } from './lib/assetProjectIdentity';
+import { getGoogleAuthErrorMessage } from './lib/authErrors';
+import { isFirebaseConfigured, shouldRequireGoogleAuthBeforeGenerate } from './lib/firebaseConfig';
+import { cloudDocToGeneratedGame } from './lib/gameMappers';
 import type { ConsoleLogEntry, UniversalGameDnaDocument } from './lib/workspaceAdapter';
 import type { UserEngineSettings } from './lib/engineArchitecture';
+import type { QEngineWorldDocumentV1 } from './lib/worldDocuments';
 
 type ScreenView = 'home' | 'generating' | 'workspace';
 type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot' | 'ide' | 'assets' | 'workflow' | 'quality' | 'engine' | 'mungil';
-
-function formatGoogleAuthError(error: unknown): string {
-  const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
-  if (code === 'auth/unauthorized-domain') return 'Domain GitHub Pages belum diizinkan di Firebase Authentication > Settings > Authorized domains.';
-  if (code === 'auth/operation-not-allowed') return 'Provider Google belum diaktifkan di Firebase Authentication > Sign-in method.';
-  if (code === 'auth/invalid-api-key') return 'Firebase API key tidak valid atau belum tersedia pada build produksi.';
-  if (code === 'auth/network-request-failed') return 'Koneksi ke Google/Firebase gagal. Periksa jaringan lalu coba kembali.';
-  if (code) return `Login Google gagal (${code}).`;
-  return error instanceof Error ? `Login Google gagal: ${error.message.slice(0, 140)}` : 'Login Google gagal. Periksa konfigurasi Firebase.';
-}
 const DEFAULT_ENGINE_SETTINGS_LOCAL: UserEngineSettings = {
   qualityPreset: 'low-entry-android',
   reducedMotion: false,
@@ -47,6 +41,7 @@ const DEFAULT_ENGINE_SETTINGS_LOCAL: UserEngineSettings = {
 
 const StudioDrawer = React.lazy(() => import('./components/StudioDrawer').then((module) => ({ default: module.StudioDrawer })));
 const ProofGallery = React.lazy(() => import('./components/ProofGallery').then((module) => ({ default: module.ProofGallery })));
+const AuthPromptModal = React.lazy(() => import('./components/AuthPromptModal').then((module) => ({ default: module.AuthPromptModal })));
 
 const PromptStudioView = React.lazy(() => import('./components/PromptStudioView').then((module) => ({ default: module.PromptStudioView })));
 const ArcadeView = React.lazy(() => import('./components/ArcadeView').then((module) => ({ default: module.ArcadeView })));
@@ -100,6 +95,7 @@ export function App() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [consoleLogs, setConsoleLogs] = useState<ConsoleLogEntry[]>([]);
   const [customDna, setCustomDna] = useState<UniversalGameDnaDocument | undefined>(undefined);
+  const [activeWorldDocuments, setActiveWorldDocuments] = useState<QEngineWorldDocumentV1[]>([]);
   const lastScoreSyncRef = useRef<{ gameId: string; score: number; at: number }>({
     gameId: '',
     score: -1,
@@ -118,12 +114,37 @@ export function App() {
   const [authRedirectPending, setAuthRedirectPending] = useState(() => {
     try { return sessionStorage.getItem('qengine-google-redirect-pending') === '1'; } catch { return false; }
   });
+  const [authModalOpen, setAuthModalOpen] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('auth_gate') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [authModalSigningIn, setAuthModalSigningIn] = useState(false);
+  const [authModalError, setAuthModalError] = useState<string | null>(null);
+  const [pendingGeneration, setPendingGeneration] = useState<{
+    prompt: string;
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] };
+  } | null>(null);
+  const pendingGenerationRef = useRef<{
+    prompt: string;
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] };
+  } | null>(null);
+  const [userApiKeyMeta, setUserApiKeyMeta] = useState<{
+    keyPrefix: string;
+    keyLast4: string;
+    keyVersion: number;
+    apiKey?: string;
+  } | null>(null);
   const authBootedRef = useRef(false);
   const authStartPromiseRef = useRef<Promise<void> | null>(null);
   const authUnsubscribeRef = useRef<(() => void) | null>(null);
   const [myGames, setMyGames] = useState<CloudGameDoc[]>([]);
   const [publicGames, setPublicGames] = useState<CloudGameDoc[]>([]);
   const [savingCloud, setSavingCloud] = useState(false);
+  const [cloudPublicOnSave, setCloudPublicOnSave] = useState(false);
 
   // Defer potentially large local game JSON parsing until after the first paint.
   const localDraftsHydratedRef = useRef(false);
@@ -231,14 +252,19 @@ export function App() {
       prev.map((asset) => {
         if (asset.id !== id) return asset;
         const next = { ...asset, ...patch };
-        if (next.role === 'spritesheet' && (next.format === 'png' || next.format === 'webp' || next.format === 'svg')) {
+        const isImageAsset = next.format === 'png' || next.format === 'webp' || next.format === 'gif' || next.format === 'svg';
+        if (next.role === 'spritesheet' && isImageAsset) {
           const cols = next.cols || 4;
           const rows = next.rows || 1;
           next.cols = cols;
           next.rows = rows;
           next.summary = `Spritesheet ${next.format.toUpperCase()} ${next.width || '?'}×${next.height || '?'}px (${cols}×${rows})`;
-        } else if (next.role === 'sprite' && (next.format === 'png' || next.format === 'webp' || next.format === 'svg')) {
-          next.summary = `Sprite ${next.format.toUpperCase()} ${next.width || '?'}×${next.height || '?'}px`;
+        } else if (next.role === 'sprite' && isImageAsset) {
+          if (next.format === 'gif' && next.animationInfo?.animated) {
+            next.summary = `GIF Animasi ${next.width || '?'}×${next.height || '?'}px (${next.animationInfo.frameCount} frame, ${(next.animationInfo.durationMs / 1000).toFixed(2)}s)`;
+          } else {
+            next.summary = `Sprite ${next.format.toUpperCase()} ${next.width || '?'}×${next.height || '?'}px`;
+          }
         }
         return next;
       })
@@ -291,10 +317,14 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    pendingGenerationRef.current = pendingGeneration;
+  }, [pendingGeneration]);
+
+  useEffect(() => {
     if (authBootedRef.current) return;
 
     const needsImmediateAuth =
-      authRedirectPending || menuOpen || activeTab === 'arcade' || activeTab === 'engine' || view === 'workspace';
+      authRedirectPending || authModalOpen || menuOpen || activeTab === 'arcade' || activeTab === 'engine' || view === 'workspace';
     if (!needsImmediateAuth || authStartPromiseRef.current) return;
 
     // Keep the large Firebase SDK off the initial home-screen path. Start it only
@@ -305,18 +335,62 @@ export function App() {
         authUnsubscribeRef.current = authModule.onAuthStateChanged(firebaseModule.auth, (currentUser) => {
           setUser(currentUser);
           setAuthReady(true);
-          if (authRedirectPending) {
-            try { sessionStorage.removeItem('qengine-google-redirect-pending'); } catch {}
-            setAuthRedirectPending(false);
-          }
         });
+        if (authRedirectPending) {
+          void firebaseModule
+            .consumeGoogleRedirectResult()
+            .then((redirectCred) => {
+              const redirectUser = redirectCred?.user ?? null;
+              if (redirectUser) {
+                setUser(redirectUser);
+                notify('ok', `Masuk sebagai ${redirectUser.displayName || redirectUser.email || 'Akun Google'}.`);
+              }
+            })
+            .catch((error) => {
+              notify('err', getGoogleAuthErrorMessage(error));
+            })
+            .finally(() => {
+              setAuthRedirectPending(false);
+            });
+        }
         authBootedRef.current = true;
       })
       .catch(() => {
         authBootedRef.current = true;
         setAuthReady(true);
+        setAuthRedirectPending(false);
       });
-  }, [menuOpen, activeTab, view, authRedirectPending]);
+  }, [authModalOpen, menuOpen, activeTab, view, authRedirectPending, notify]);
+
+  const loadProjectWorldDocuments = useCallback(async (projectId?: string) => {
+    if (!projectId) {
+      setActiveWorldDocuments([]);
+      return;
+    }
+    try {
+      const { getStoredProjectGraph } = await import('./lib/projectGraphStore');
+      const graph = await getStoredProjectGraph(projectId);
+      setActiveWorldDocuments(graph?.documents ?? []);
+    } catch {
+      setActiveWorldDocuments([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadProjectWorldDocuments(activeGame.projectId);
+  }, [activeGame.projectId, loadProjectWorldDocuments]);
+
+  useEffect(() => {
+    const onGraphUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ projectId?: string }>).detail;
+      if (!activeGame.projectId) return;
+      if (!detail?.projectId || detail.projectId === activeGame.projectId) {
+        void loadProjectWorldDocuments(activeGame.projectId);
+      }
+    };
+    window.addEventListener('qengine-project-graph-updated', onGraphUpdated);
+    return () => window.removeEventListener('qengine-project-graph-updated', onGraphUpdated);
+  }, [activeGame.projectId, loadProjectWorldDocuments]);
 
   const refreshSavedGames = useCallback(async () => {
     try {
@@ -342,16 +416,89 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (authReady && user?.uid) {
-      void refreshSavedGames();
-      void import('./lib/gameRepository')
-        .then(({ loadUserEngineSettings }) => loadUserEngineSettings())
-        .then((cloudSettings) => {
-          if (cloudSettings) setEngineSettings(cloudSettings);
-        })
-        .catch(() => {});
+    if (!authReady) return;
+    if (!user?.uid) {
+      setUserApiKeyMeta(null);
+      return;
     }
-  }, [authReady, user?.uid, refreshSavedGames]);
+    let cancelled = false;
+    void refreshSavedGames();
+    void import('./lib/gameRepository')
+      .then(({ loadUserEngineSettings }) => loadUserEngineSettings())
+      .then((cloudSettings) => {
+        if (!cancelled && cloudSettings) setEngineSettings(cloudSettings);
+      })
+      .catch(() => {});
+
+    void import('./lib/apiKeyService')
+      .then(({ ensureUserApiKeyForCurrentUser }) => ensureUserApiKeyForCurrentUser())
+      .then((keyState) => {
+        if (cancelled) return;
+        setUserApiKeyMeta({
+          keyPrefix: keyState.keyPrefix,
+          keyLast4: keyState.keyLast4,
+          keyVersion: keyState.keyVersion,
+          apiKey: keyState.apiKey,
+        });
+      })
+      .catch(() => {
+        // Non-blocking background sync; AI calls will re-check on demand
+      });
+
+    try {
+      const activeCloudId = sessionStorage.getItem('qengine-active-cloud-id');
+      if (activeCloudId && !activeGame.htmlGame) {
+        void import('./lib/gameRepository')
+          .then(({ loadPrivateCloudGameById }) => loadPrivateCloudGameById(activeCloudId))
+          .then((docItem) => {
+            if (cancelled || !docItem) return;
+            const restored = cloudDocToGeneratedGame(docItem);
+            setActiveGame({
+              ...restored,
+              projectId: ensureAssetProjectId(restored.projectId, restored.id),
+            });
+            setIframeKey((k) => k + 1);
+            setView('workspace');
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user?.uid, refreshSavedGames, activeGame.htmlGame]);
+
+  const syncPrivateCloudProject = useCallback(async (game: GeneratedGame) => {
+    if (!user?.emailVerified || !isFirebaseConfigured() || !game.htmlGame || game.id?.startsWith('starter-')) {
+      return;
+    }
+    try {
+      const { autoSavePrivateProject } = await import('./lib/gameRepository');
+      const savedId = await autoSavePrivateProject(game);
+      if (!savedId) return;
+      try {
+        sessionStorage.setItem('qengine-active-cloud-id', savedId);
+      } catch {
+        // ignore storage errors
+      }
+      setActiveGame((prev) =>
+        prev.projectId === game.projectId
+          ? {
+              ...prev,
+              id: savedId,
+              ownerId: user.uid,
+              isPublic: prev.ownerId === user.uid && prev.isPublic === true,
+            }
+          : prev
+      );
+      void refreshSavedGames();
+    } catch {
+      // non-blocking auto-save
+    }
+  }, [user?.emailVerified, user?.uid, refreshSavedGames]);
 
   useEffect(() => {
     if (activeTab !== 'arcade' || !authReady || user?.uid) return;
@@ -442,7 +589,15 @@ export function App() {
     return () => window.removeEventListener('message', onMsg);
   }, [notify, appendConsoleLog, activeTab, activeGame.id, user?.emailVerified, engineSettings.telemetryOptIn, engineSettings.qualityPreset]);
 
-  const safeHtmlGame = useMemo(() => preparePlayableHtml(activeGame.htmlGame), [activeGame.htmlGame]);
+  const safeHtmlGame = useMemo(
+    () =>
+      preparePlayableHtml(activeGame.htmlGame, {
+        projectId: activeGame.projectId,
+        worldDocuments: activeWorldDocuments,
+        dna: customDna,
+      }),
+    [activeGame.htmlGame, activeGame.projectId, activeWorldDocuments, customDna]
+  );
 
   const persistLocalDraft = (game: GeneratedGame) => {
     // If a user generates immediately after first paint, hydrate existing drafts
@@ -476,18 +631,39 @@ export function App() {
     });
   };
 
-  const handleGenerate = async (
-    overridePrompt?: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] }
-  ) => {
-    const promptToUse = (overridePrompt ?? prompt).trim();
-    if (promptToUse.length < 3 || isGenerating) {
-      if (promptToUse.length < 3) {
-        notify('err', 'Tulis ide game minimal 3 karakter.');
-      }
-      return;
+  const getAuthenticatedAiHeaders = useCallback(async (forceRefreshKey = false): Promise<Record<string, string>> => {
+    if (!isFirebaseConfigured()) {
+      return { 'Content-Type': 'application/json' };
     }
+    try {
+      const { buildAuthenticatedAiHeaders } = await import('./lib/apiKeyService');
+      return await buildAuthenticatedAiHeaders({ forceRefreshKey });
+    } catch {
+      return { 'Content-Type': 'application/json' };
+    }
+  }, []);
 
+  const handleRotateUserApiKey = useCallback(async () => {
+    if (!user) return;
+    try {
+      const { ensureUserApiKeyForCurrentUser } = await import('./lib/apiKeyService');
+      const rotated = await ensureUserApiKeyForCurrentUser({ forceRotate: true });
+      setUserApiKeyMeta({
+        keyPrefix: rotated.keyPrefix,
+        keyLast4: rotated.keyLast4,
+        keyVersion: rotated.keyVersion,
+        apiKey: rotated.apiKey,
+      });
+      notify('ok', `API key pribadi diperbarui (${rotated.keyPrefix}••••${rotated.keyLast4}, v${rotated.keyVersion}).`);
+    } catch (error) {
+      notify('err', error instanceof Error ? error.message : 'Gagal memperbarui API key.');
+    }
+  }, [user, notify]);
+
+  const runGenerationRequest = useCallback(async (
+    promptToUse: string,
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean }
+  ) => {
     const assetsToUse = options?.assets ?? attachedAssets;
     setActiveTab('generator');
     setSubmittedPrompt(promptToUse);
@@ -502,25 +678,44 @@ export function App() {
     const timeoutId = window.setTimeout(() => controller.abort(), 190000);
 
     try {
-      const res = await fetch('/api/games/generate-stream', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          prompt: promptToUse,
-          targetPlatform: 'Browser (desktop + mobile web; responsive 320px+, Canvas/WebGL)',
-          includeGodot: /Include Godot project bundle: yes/i.test(promptToUse) || (!/Include Godot project bundle: no/i.test(promptToUse) && /\bGodot(?:\s*4)?\b/i.test(promptToUse)),
-          visualStyle: 'Crisp Geometric Arcade',
-          useSearchGrounding: Boolean(options?.useSearchGrounding),
-          qualityPreset: engineSettings.qualityPreset,
-          targetFps: engineSettings.targetFps,
-          assets: assetsToUse,
-        }),
+      const requestBody = JSON.stringify({
+        prompt: promptToUse,
+        targetPlatform: 'Browser (desktop + mobile web; responsive 320px+, Canvas/WebGL)',
+        includeGodot: /Include Godot project bundle: yes/i.test(promptToUse) || (!/Include Godot project bundle: no/i.test(promptToUse) && /\bGodot(?:\s*4)?\b/i.test(promptToUse)),
+        visualStyle: 'Crisp Geometric Arcade',
+        useSearchGrounding: Boolean(options?.useSearchGrounding),
+        qualityPreset: engineSettings.qualityPreset,
+        targetFps: engineSettings.targetFps,
+        assets: assetsToUse,
       });
 
+      let headers = await getAuthenticatedAiHeaders(false);
+      let res = await fetch('/api/games/generate-stream', {
+        method: 'POST',
+        headers,
+        signal: controller.signal,
+        body: requestBody,
+      });
+
+      if (res.status === 401 && headers['X-QEngine-User-Key']) {
+        headers = await getAuthenticatedAiHeaders(true);
+        res = await fetch('/api/games/generate-stream', {
+          method: 'POST',
+          headers,
+          signal: controller.signal,
+          body: requestBody,
+        });
+      }
+
       if (!res.ok || !res.body) {
-        const errData = (await res.json().catch(() => ({}))) as { error?: string };
-        notify('err', errData.error || 'Gagal membuat game. Coba lagi.');
+        const errData = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+        if (res.status === 401 && isFirebaseConfigured()) {
+          setPendingGeneration({ prompt: promptToUse, options });
+          setAuthModalError(errData.message || 'Silakan login dengan Google untuk melanjutkan pembuatan game.');
+          setAuthModalOpen(true);
+        } else {
+          notify('err', errData.message || errData.error || 'Gagal membuat game. Coba lagi.');
+        }
         setView('home');
         return;
       }
@@ -560,6 +755,7 @@ export function App() {
           setCustomDna(undefined);
           setIframeKey((k) => k + 1);
           persistLocalDraft(generated);
+          void syncPrivateCloudProject(generated);
           completed = true;
           setView('workspace');
         } else if (eventName === 'error') {
@@ -602,17 +798,135 @@ export function App() {
       window.clearTimeout(timeoutId);
       setIsGenerating(false);
     }
+  }, [attachedAssets, engineSettings.qualityPreset, engineSettings.targetFps, getAuthenticatedAiHeaders, notify, syncPrivateCloudProject]);
+
+  const handleGenerate = async (
+    overridePrompt?: string,
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] }
+  ) => {
+    const promptToUse = (overridePrompt ?? prompt).trim();
+    if (promptToUse.length < 3 || isGenerating) {
+      if (promptToUse.length < 3) {
+        notify('err', 'Tulis ide game minimal 3 karakter.');
+      }
+      return;
+    }
+
+    if (shouldRequireGoogleAuthBeforeGenerate() && !user) {
+      setPendingGeneration({ prompt: promptToUse, options });
+      try {
+        sessionStorage.setItem(
+          'qengine-pending-gen-v1',
+          JSON.stringify({ prompt: promptToUse, useSearchGrounding: Boolean(options?.useSearchGrounding) })
+        );
+      } catch {
+        // ignore storage quota
+      }
+      setAuthModalError(null);
+      setAuthModalOpen(true);
+      return;
+    }
+
+    await runGenerationRequest(promptToUse, options);
+  };
+
+  useEffect(() => {
+    if (!authReady || !user?.uid) return;
+    let draftPrompt = pendingGenerationRef.current;
+    if (!draftPrompt) {
+      try {
+        const raw = sessionStorage.getItem('qengine-pending-gen-v1');
+        if (raw) {
+          const parsed = JSON.parse(raw) as { prompt?: string; useSearchGrounding?: boolean };
+          if (parsed.prompt && parsed.prompt.trim().length >= 3) {
+            draftPrompt = {
+              prompt: parsed.prompt.trim(),
+              options: { useSearchGrounding: Boolean(parsed.useSearchGrounding) },
+            };
+          }
+        }
+      } catch {
+        // ignore malformed storage
+      }
+    }
+    if (!draftPrompt || isGenerating) return;
+
+    setPendingGeneration(null);
+    pendingGenerationRef.current = null;
+    try { sessionStorage.removeItem('qengine-pending-gen-v1'); } catch {}
+    setAuthModalOpen(false);
+    setPrompt(draftPrompt.prompt);
+    void runGenerationRequest(draftPrompt.prompt, draftPrompt.options);
+  }, [authReady, user?.uid, isGenerating, runGenerationRequest]);
+
+  const handleModalGoogleSignIn = async () => {
+    if (authModalSigningIn) return;
+    setAuthModalSigningIn(true);
+    setAuthModalError(null);
+    if (pendingGenerationRef.current) {
+      try {
+        sessionStorage.setItem(
+          'qengine-pending-gen-v1',
+          JSON.stringify({
+            prompt: pendingGenerationRef.current.prompt,
+            useSearchGrounding: Boolean(pendingGenerationRef.current.options?.useSearchGrounding),
+          })
+        );
+      } catch {
+        // ignore storage errors
+      }
+    }
+    try {
+      const { signInWithGoogle } = await import('./firebase');
+      const cred = await signInWithGoogle();
+      if (!cred?.user) {
+        // Redirect flow triggered (mobile browser) — page will resume after Google redirect
+        return;
+      }
+      setUser(cred.user);
+      setAuthReady(true);
+
+      const { ensureUserApiKeyForCurrentUser } = await import('./lib/apiKeyService');
+      const keyState = await ensureUserApiKeyForCurrentUser();
+      setUserApiKeyMeta({
+        keyPrefix: keyState.keyPrefix,
+        keyLast4: keyState.keyLast4,
+        keyVersion: keyState.keyVersion,
+        apiKey: keyState.apiKey,
+      });
+
+      setAuthModalOpen(false);
+      notify('ok', `Masuk sebagai ${cred.user.displayName || cred.user.email || 'Akun Google'} · API Key siap.`);
+
+      const pending = pendingGenerationRef.current;
+      if (pending) {
+        setPendingGeneration(null);
+        pendingGenerationRef.current = null;
+        try { sessionStorage.removeItem('qengine-pending-gen-v1'); } catch {}
+        await runGenerationRequest(pending.prompt, pending.options);
+      }
+    } catch (error) {
+      setAuthModalError(getGoogleAuthErrorMessage(error));
+    } finally {
+      setAuthModalSigningIn(false);
+    }
   };
 
   const executeRefine = async (instruction: string) => {
     if (instruction.trim().length < 2 || refining) return;
+    if (shouldRequireGoogleAuthBeforeGenerate() && !user) {
+      setAuthModalError(null);
+      setAuthModalOpen(true);
+      return;
+    }
     setRefining(true);
     setStatusMsg(null);
     const assetsToUse = attachedAssets.length ? attachedAssets : activeGame.bundledAssets || [];
     try {
+      const headers = await getAuthenticatedAiHeaders(false);
       const res = await fetch('/api/games/refine', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           instruction: instruction.trim().slice(0, 1200),
           qualityPreset: engineSettings.qualityPreset,
@@ -628,6 +942,7 @@ export function App() {
       });
       const data = (await res.json()) as {
         error?: string;
+        message?: string;
         title?: string;
         summary?: string;
         changeNotes?: string;
@@ -636,8 +951,8 @@ export function App() {
         godotMainScript?: string;
       };
       if (!res.ok || !data.htmlGame) {
-        notify('err', data.error || 'Gagal memperbarui game.');
-        appendConsoleLog({ level: 'error', source: 'ai', message: data.error || 'AI refine gagal.' });
+        notify('err', data.message || data.error || 'Gagal memperbarui game.');
+        appendConsoleLog({ level: 'error', source: 'ai', message: data.message || data.error || 'AI refine gagal.' });
         return;
       }
       const updated: GeneratedGame = {
@@ -653,6 +968,7 @@ export function App() {
       setRefineText('');
       setIframeKey((k) => k + 1);
       persistLocalDraft(updated);
+      void syncPrivateCloudProject(updated);
       appendConsoleLog({ level: 'info', source: 'ai', message: data.changeNotes || 'Game diperbarui oleh AI.' });
       notify('ok', data.changeNotes || 'Game diperbarui.');
     } catch {
@@ -695,9 +1011,10 @@ export function App() {
 
     setTtsLoading(true);
     try {
+      const headers = await getAuthenticatedAiHeaders(false);
       const res = await fetch('/api/games/tts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ text: line, voiceName: 'Fenrir' }),
       });
       const data = (await res.json()) as { error?: string; audioBase64?: string; mimeType?: string };
@@ -729,7 +1046,7 @@ export function App() {
         const { signInWithGoogle } = await import('./firebase');
         await signInWithGoogle();
       } catch (error) {
-        notify('err', formatGoogleAuthError(error));
+        notify('err', getGoogleAuthErrorMessage(error));
         return;
       }
     }
@@ -743,17 +1060,17 @@ export function App() {
         ...activeGame,
         projectId: ensureAssetProjectId(activeGame.projectId, activeGame.id),
       };
-      const savedId = await repository.saveGameToCloud(gameToSave, true);
+      const savedId = await repository.saveGameToCloud(gameToSave, cloudPublicOnSave);
       setActiveGame((prev) => ({
         ...prev,
         projectId: gameToSave.projectId,
         id: savedId,
         ownerId: firebaseModule.auth.currentUser?.uid,
-        isPublic: true,
+        isPublic: cloudPublicOnSave,
       }));
       await refreshSavedGames();
       setMenuOpen(false);
-      notify('ok', 'Game disimpan ke Cloud.');
+      notify('ok', cloudPublicOnSave ? 'Game disimpan ke Cloud (Publik).' : 'Game disimpan ke Cloud (Privat).');
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'Gagal menyimpan ke Cloud.');
     } finally {
@@ -804,45 +1121,15 @@ export function App() {
     },
   ];
 
-  const toGeneratedGame = (doc: CloudGameDoc): GeneratedGame => ({
-    id: doc.id,
-    projectId: ensureAssetProjectId(doc.projectId, doc.id),
-    ownerId: doc.ownerId,
-    ownerName: doc.ownerName,
-    title: doc.title,
-    genre: doc.genre,
-    summary: doc.summary,
-    controls: [],
-    announcerLine: doc.announcerLine || '',
-    assetManifest: Array.isArray(doc.assetManifest) ? doc.assetManifest : undefined,
-    htmlGame: doc.htmlGame,
-    godotProject: doc.godotProject,
-    godotMainScene: doc.godotMainScene,
-    godotMainScript: doc.godotMainScript,
-    godotAssetsScript: doc.godotAssetsScript || '',
-    godotShader: doc.godotShader || '',
-    godotExportPreset: doc.godotExportPreset || `[preset.0]
-name="Web"
-platform="Web"
-runnable=true
-export_filter="all_resources"
-`,
-    dimension: doc.dimension || '2D',
-    engineeringPrompt: '',
-    godotModules: doc.godotModules || [],
-    promptUsed: doc.prompt,
-    isPublic: doc.isPublic,
-  });
-
   const savedPlayList: Array<{ key: string; cloudId?: string; game: GeneratedGame }> = [
-    ...myGames.map((g) => ({ key: `my-${g.id}`, cloudId: g.id, game: toGeneratedGame(g) })),
+    ...myGames.map((g) => ({ key: `my-${g.id}`, cloudId: g.id, game: cloudDocToGeneratedGame(g) })),
     ...localDrafts
       .filter((d) => !myGames.some((m) => m.title === d.title))
       .map((d, i) => ({ key: `local-${i}-${d.title}`, game: d })),
     ...publicGames
       .filter((p) => !myGames.some((m) => m.id === p.id))
       .slice(0, 4)
-      .map((p) => ({ key: `pub-${p.id}`, game: toGeneratedGame(p) })),
+      .map((p) => ({ key: `pub-${p.id}`, game: cloudDocToGeneratedGame(p) })),
   ];
 
   return (
@@ -856,6 +1143,7 @@ export_filter="all_resources"
                 type="button"
                 onClick={() => {
                   setPrompt('');
+                  try { sessionStorage.removeItem('qengine-active-cloud-id'); } catch {}
                   setView('home');
                 }}
                 aria-label="Buat game baru"
@@ -949,8 +1237,9 @@ export_filter="all_resources"
             <span className="truncate">{statusMsg.text}</span>
             <button
               type="button"
+              aria-label="Tutup notifikasi"
               onClick={() => setStatusMsg(null)}
-              className="font-bold shrink-0 px-1"
+              className="min-h-[36px] min-w-[36px] grid place-items-center rounded-md font-bold shrink-0 hover:bg-black/10"
             >
               ✕
             </button>
@@ -1077,6 +1366,7 @@ export_filter="all_resources"
                 onAddAssetFiles={handleAttachAssetFiles}
                 onRemoveAsset={handleRemoveAttachedAsset}
                 onUpdateAsset={handleUpdateAttachedAsset}
+                getAiHeaders={() => getAuthenticatedAiHeaders(false)}
                 onSendToGenerator={(text, options) => {
                   setPrompt(text);
                   setActiveTab('generator');
@@ -1092,6 +1382,11 @@ export_filter="all_resources"
                 loading={!authReady}
                 isSignedIn={Boolean(user)}
                 onPlayGame={(game) => {
+                  if (game.id && !game.id.startsWith('starter-')) {
+                    try { sessionStorage.setItem('qengine-active-cloud-id', game.id); } catch {}
+                  } else {
+                    try { sessionStorage.removeItem('qengine-active-cloud-id'); } catch {}
+                  }
                   setActiveGame({
                     ...game,
                     projectId: ensureAssetProjectId(game.projectId, game.id),
@@ -1104,7 +1399,10 @@ export_filter="all_resources"
                 onDeleteCloudGame={(id) => { void handleDeleteCloud(id); }}
                 onToggleVisibility={handleToggleVisibility}
                 onRefresh={refreshSavedGames}
-                onSignIn={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch((error) => notify('err', formatGoogleAuthError(error))); }}
+                onSignIn={() => {
+                  setAuthModalError(null);
+                  setAuthModalOpen(true);
+                }}
               />
             )}
             {activeTab === 'mungil' && <MungilWorkbenchView />}
@@ -1123,15 +1421,19 @@ export_filter="all_resources"
               <WebIdeView
                 activeGame={activeGame}
                 customDna={customDna}
+                worldDocuments={activeWorldDocuments}
                 consoleLogs={consoleLogs}
                 onClearLogs={() => setConsoleLogs([])}
                 onAddLog={appendConsoleLog}
                 onUpdateGame={(updated) => {
-                  setActiveGame((previous) => ({
+                  const nextGame: GeneratedGame = {
                     ...updated,
-                    projectId: ensureAssetProjectId(updated.projectId ?? previous.projectId, updated.id ?? previous.id),
-                  }));
+                    projectId: ensureAssetProjectId(updated.projectId ?? activeGame.projectId, updated.id ?? activeGame.id),
+                  };
+                  setActiveGame(nextGame);
                   setIframeKey((k) => k + 1);
+                  persistLocalDraft(nextGame);
+                  void syncPrivateCloudProject(nextGame);
                 }}
                 onLoadStarter={() => loadStarterIntoState(false)}
                 onAiDebugFix={executeRefine}
@@ -1193,7 +1495,7 @@ export_filter="all_resources"
                 onSignIn={() => {
                   void import('./firebase')
                     .then(({ signInWithGoogle }) => signInWithGoogle())
-                    .catch((error) => notify('err', formatGoogleAuthError(error)));
+                    .catch((error) => notify('err', getGoogleAuthErrorMessage(error)));
                 }}
                 onSyncCloudSettings={async () => {
                   try {
@@ -1319,7 +1621,8 @@ export_filter="all_resources"
         <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-black/40 text-sm text-white">Memuat menu...</div>}>
           <StudioDrawer
             isWorkspace={view === 'workspace'} activeGame={activeGame} ttsLoading={ttsLoading}
-            savingCloud={savingCloud} savedPlayList={savedPlayList} user={user} dark={dark}
+            savingCloud={savingCloud} cloudPublicOnSave={cloudPublicOnSave} savedPlayList={savedPlayList} user={user} dark={dark}
+            userApiKeyMeta={userApiKeyMeta}
             onClose={() => setMenuOpen(false)}
             onFullscreen={() => { void iframeRef.current?.requestFullscreen?.().catch(() => {}); setMenuOpen(false); }}
             onDownloadGodot={() => {
@@ -1328,14 +1631,29 @@ export_filter="all_resources"
                 .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Paket Godot belum valid.'));
               setMenuOpen(false);
             }}
-            onDownloadHtml={() => { void import('./lib/godotZip').then(({ downloadPlayableHtml }) => downloadPlayableHtml(activeGame)); setMenuOpen(false); }}
+            onDownloadHtml={() => {
+              void import('./lib/godotZip').then(({ downloadPlayableHtml }) =>
+                downloadPlayableHtml(activeGame, {
+                  projectId: activeGame.projectId,
+                  worldDocuments: activeWorldDocuments,
+                  dna: customDna,
+                })
+              );
+              setMenuOpen(false);
+            }}
             onGenerateTts={() => { setMenuOpen(false); void handleGenerateTts(); }}
+            onToggleCloudPublicOnSave={() => setCloudPublicOnSave((v) => !v)}
             onSaveCloud={() => { void handleSaveCloud(); }}
             onLoadStarter={async () => {
               setMenuOpen(false);
               await loadStarterIntoState(true);
             }}
             onPlaySaved={(game) => {
+              if (game.id && !game.id.startsWith('starter-')) {
+                try { sessionStorage.setItem('qengine-active-cloud-id', game.id); } catch {}
+              } else {
+                try { sessionStorage.removeItem('qengine-active-cloud-id'); } catch {}
+              }
               setActiveGame({
                 ...game,
                 projectId: ensureAssetProjectId(game.projectId, game.id),
@@ -1347,8 +1665,37 @@ export_filter="all_resources"
             onDeleteCloud={(id) => { void handleDeleteCloud(id); }}
             onShowProof={() => { setMenuOpen(false); setProofOpen(true); }}
             onToggleTheme={() => setDark((d) => !d)}
-            onLogin={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch((error) => notify('err', formatGoogleAuthError(error))); }}
-            onLogout={() => { void import('./firebase').then(({ logOut }) => logOut()); }}
+            onRotateApiKey={() => { void handleRotateUserApiKey(); }}
+            onLogin={() => {
+              setMenuOpen(false);
+              setAuthModalError(null);
+              setAuthModalOpen(true);
+            }}
+            onLogout={() => {
+              setUserApiKeyMeta(null);
+              try { sessionStorage.removeItem('qengine-active-cloud-id'); } catch {}
+              void import('./lib/apiKeyService')
+                .then(({ clearCachedUserApiKeySession }) => clearCachedUserApiKeySession())
+                .catch(() => {});
+              void import('./firebase').then(({ logOut }) => logOut());
+            }}
+          />
+        </React.Suspense>
+      )}
+      {authModalOpen && (
+        <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-black/50 text-sm text-white">Memuat login Google...</div>}>
+          <AuthPromptModal
+            open={authModalOpen}
+            signingIn={authModalSigningIn}
+            firebaseConfigured={isFirebaseConfigured()}
+            pendingPromptPreview={pendingGeneration?.prompt || prompt.trim() || undefined}
+            errorMessage={authModalError}
+            onGoogleSignIn={() => { void handleModalGoogleSignIn(); }}
+            onClose={() => {
+              if (!authModalSigningIn) {
+                setAuthModalOpen(false);
+              }
+            }}
           />
         </React.Suspense>
       )}

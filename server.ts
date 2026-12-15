@@ -47,6 +47,18 @@ import {
   sanitizeIncomingAssets,
   stripBundledAssetsFromHtml,
 } from './server/assetPipeline.ts';
+import {
+  createUserApiKeyRecord,
+  createUserApiKeyRegistry,
+  extractBearerToken,
+  getConfiguredFirebaseProjectId,
+  isUserAuthRequired,
+  isValidUserApiKeyFormat,
+  verifyFirebaseIdToken,
+  verifyHashedApiKey,
+  type VerifiedGoogleUser,
+} from './server/userAuth.ts';
+import { buildMultiAgentExecutionReport } from './server/multiAgentContract.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -195,59 +207,203 @@ async function consumeSharedRateLimit(key: string, windowMs: number): Promise<{ 
   return { count, resetSeconds: Math.max(1, Math.ceil(ttlMs / 1000)) };
 }
 
+const userApiKeyRegistry = createUserApiKeyRegistry({
+  restUrl: redisRestUrl,
+  restToken: redisRestToken,
+});
+
+interface AuthenticatedQEngineRequest extends Request {
+  qengineUser?: VerifiedGoogleUser & { keyPrefix?: string };
+}
+
+async function consumeRateLimitKey(
+  scope: string,
+  subjectKey: string,
+  limit: number,
+  windowMs: number
+): Promise<{ count: number; resetSeconds: number; allowed: boolean }> {
+  let count: number;
+  let resetSeconds: number;
+
+  if (redisRestUrl && redisRestToken) {
+    const shared = await consumeSharedRateLimit(
+      `qengine:rate-limit:${scope}:${encodeURIComponent(subjectKey)}`,
+      windowMs
+    );
+    count = shared.count;
+    resetSeconds = shared.resetSeconds;
+  } else {
+    const now = Date.now();
+    const key = `${scope}:${subjectKey}`;
+    let bucket = rateLimitBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      rateLimitBuckets.set(key, bucket);
+    }
+    count = ++bucket.count;
+    resetSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+    rateLimitChecks += 1;
+    if (rateLimitChecks % 256 === 0 || rateLimitBuckets.size > 5000) {
+      for (const [bucketKey, entry] of rateLimitBuckets) {
+        if (entry.resetAt <= now || rateLimitBuckets.size > 5000) rateLimitBuckets.delete(bucketKey);
+      }
+    }
+  }
+
+  return { count, resetSeconds, allowed: count <= limit };
+}
+
 function rateLimit(scope: string, limit: number, windowMs: number) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-    let count: number;
-    let resetSeconds: number;
-
-    if (redisRestUrl && redisRestToken) {
-      try {
-        const shared = await consumeSharedRateLimit(
-          `qengine:rate-limit:${scope}:${encodeURIComponent(clientIp)}`,
-          windowMs
-        );
-        count = shared.count;
-        resetSeconds = shared.resetSeconds;
-      } catch {
-        // Fail closed: a configured shared limiter must never silently downgrade
-        // to per-process counters when the Redis service is unavailable.
-        res.status(503).json({ error: 'RATE_LIMIT_UNAVAILABLE', message: 'Layanan pembatasan permintaan sementara tidak tersedia.' });
-        return;
-      }
-    } else {
-      const now = Date.now();
-      const key = `${scope}:${clientIp}`;
-      let bucket = rateLimitBuckets.get(key);
-      if (!bucket || bucket.resetAt <= now) {
-        bucket = { count: 0, resetAt: now + windowMs };
-        rateLimitBuckets.set(key, bucket);
-      }
-      count = ++bucket.count;
-      resetSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
-      rateLimitChecks += 1;
-      if (rateLimitChecks % 256 === 0 || rateLimitBuckets.size > 5000) {
-        for (const [bucketKey, entry] of rateLimitBuckets) {
-          if (entry.resetAt <= now || rateLimitBuckets.size > 5000) rateLimitBuckets.delete(bucketKey);
-        }
-      }
+    let result: { count: number; resetSeconds: number; allowed: boolean };
+    try {
+      result = await consumeRateLimitKey(scope, clientIp, limit, windowMs);
+    } catch {
+      // Fail closed: a configured shared limiter must never silently downgrade
+      // to per-process counters when the Redis service is unavailable.
+      res.status(503).json({ error: 'RATE_LIMIT_UNAVAILABLE', message: 'Layanan pembatasan permintaan sementara tidak tersedia.' });
+      return;
     }
 
     res.setHeader('RateLimit-Limit', String(limit));
-    res.setHeader('RateLimit-Remaining', String(Math.max(0, limit - count)));
-    res.setHeader('RateLimit-Reset', String(resetSeconds));
-    if (count > limit) {
-      res.setHeader('Retry-After', String(resetSeconds));
+    res.setHeader('RateLimit-Remaining', String(Math.max(0, limit - result.count)));
+    res.setHeader('RateLimit-Reset', String(result.resetSeconds));
+    if (!result.allowed) {
+      res.setHeader('Retry-After', String(result.resetSeconds));
       res.status(429).json({
         error: 'RATE_LIMITED',
         message: 'Batas permintaan sementara tercapai. Coba lagi setelah jendela rate limit berakhir.',
-        retryAfterSeconds: resetSeconds,
+        retryAfterSeconds: result.resetSeconds,
       });
       return;
     }
     next();
   };
 }
+
+/**
+ * Enforces Google/Firebase ID token + personal hashed API key validation and per-API-key
+ * rate limiting on AI multi-agent endpoints when Firebase Auth is configured or enforced.
+ */
+function requireUserAiAuth(scope: string, keyLimit: number, windowMs: number) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const suppliedApiKey = (req.header('x-qengine-user-key') || '').trim();
+    const authRequired = isUserAuthRequired();
+
+    if (!authRequired && !suppliedApiKey) {
+      next();
+      return;
+    }
+
+    if (authRequired) {
+      const idToken = extractBearerToken(req.header('authorization'));
+      if (!idToken) {
+        res.status(401).json({
+          error: 'AUTH_REQUIRED',
+          message: 'Silakan login dengan akun Google Anda terlebih dahulu sebelum menjalankan generator AI.',
+        });
+        return;
+      }
+
+      let verifiedUser: VerifiedGoogleUser;
+      try {
+        verifiedUser = await verifyFirebaseIdToken(idToken);
+      } catch (err) {
+        const code = err instanceof Error ? err.message : 'TOKEN_INVALID';
+        res.status(401).json({
+          error: 'TOKEN_INVALID',
+          message: `Sesi Google tidak valid atau berakhir (${code}). Silakan login ulang.`,
+        });
+        return;
+      }
+
+      if (!isValidUserApiKeyFormat(suppliedApiKey)) {
+        res.status(401).json({
+          error: 'USER_API_KEY_REQUIRED',
+          message: 'API key QEngine pribadi diperlukan untuk memanggil agen AI.',
+        });
+        return;
+      }
+
+      const keyRecord = await userApiKeyRegistry.get(verifiedUser.uid);
+      if (!keyRecord || keyRecord.status !== 'active' || !verifyHashedApiKey(suppliedApiKey, keyRecord.hashedApiKey)) {
+        res.status(401).json({
+          error: 'USER_API_KEY_INVALID',
+          message: 'API key pribadi belum terdaftar atau sudah dirotasi. Menyegarkan sesi API key diperlukan.',
+        });
+        return;
+      }
+
+      try {
+        const keyQuota = await consumeRateLimitKey(
+          `${scope}:apikey`,
+          `${verifiedUser.uid}:${keyRecord.hashedApiKey.slice(0, 24)}`,
+          keyLimit,
+          windowMs
+        );
+        res.setHeader('RateLimit-Limit', String(keyLimit));
+        res.setHeader('RateLimit-Remaining', String(Math.max(0, keyLimit - keyQuota.count)));
+        res.setHeader('RateLimit-Reset', String(keyQuota.resetSeconds));
+        res.setHeader('X-QEngine-Key-Prefix', keyRecord.keyPrefix);
+        if (!keyQuota.allowed) {
+          res.setHeader('Retry-After', String(keyQuota.resetSeconds));
+          res.status(429).json({
+            error: 'API_KEY_RATE_LIMITED',
+            message: 'Batas kuota permintaan untuk API key akun Anda tercapai sementara. Coba lagi sebentar.',
+            retryAfterSeconds: keyQuota.resetSeconds,
+          });
+          return;
+        }
+      } catch {
+        res.status(503).json({ error: 'RATE_LIMIT_UNAVAILABLE', message: 'Layanan pembatasan kuota API key sementara tidak tersedia.' });
+        return;
+      }
+
+      void userApiKeyRegistry.touchLastUsed(verifiedUser.uid);
+      (req as AuthenticatedQEngineRequest).qengineUser = {
+        ...verifiedUser,
+        keyPrefix: keyRecord.keyPrefix,
+      };
+      next();
+      return;
+    }
+
+    // Optional key rate-limiting when auth is not globally enforced but a user key header was supplied.
+    if (suppliedApiKey) {
+      if (!isValidUserApiKeyFormat(suppliedApiKey)) {
+        res.status(401).json({
+          error: 'USER_API_KEY_INVALID',
+          message: 'Format X-QEngine-User-Key tidak valid.',
+        });
+        return;
+      }
+      try {
+        const keyQuota = await consumeRateLimitKey(
+          `${scope}:apikey`,
+          suppliedApiKey.slice(0, 16),
+          keyLimit,
+          windowMs
+        );
+        res.setHeader('X-QEngine-Key-Prefix', suppliedApiKey.slice(0, 12));
+        if (!keyQuota.allowed) {
+          res.setHeader('Retry-After', String(keyQuota.resetSeconds));
+          res.status(429).json({
+            error: 'API_KEY_RATE_LIMITED',
+            message: 'Batas permintaan API key sementara tercapai.',
+            retryAfterSeconds: keyQuota.resetSeconds,
+          });
+          return;
+        }
+      } catch {
+        res.status(503).json({ error: 'RATE_LIMIT_UNAVAILABLE', message: 'Layanan pembatasan permintaan sementara tidak tersedia.' });
+        return;
+      }
+    }
+    next();
+  };
+}
+
 function requireAgentAuth(req: Request, res: Response, next: NextFunction): void {
   const expected = process.env.QENGINE_AGENT_API_KEY || '';
   if (expected.length < 32) {
@@ -931,6 +1087,17 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
     ...(Array.isArray(parsed.assetManifest) ? parsed.assetManifest : []),
   ].slice(0, 12);
 
+  const multiAgentReport = buildMultiAgentExecutionReport({
+    dimension: resolvedDim,
+    planningEnabled: Boolean(planningGuidance),
+    includeGodot: input.includeGodot,
+    assetCount: bundledAssets.length,
+    hasAnnouncer: Boolean(parsed.announcerLine?.trim()),
+    htmlBytes: Buffer.byteLength(htmlGame, 'utf8'),
+    qualityPreset: activeQualityPreset,
+    targetFps: input.targetFps ?? QUALITY_PRESETS[activeQualityPreset].targetFps,
+  });
+
   return {
     game: {
       title,
@@ -954,6 +1121,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
     godotSubsystems: subsystems,
     embeddingMethod,
     groundingSources: groundingSources.slice(0, 6),
+    multiAgentReport,
   };
 }
 
@@ -964,8 +1132,108 @@ app.get('/api/health', (_req, res) => {
     godotAvailable: stats.available,
     godotFiles: stats.totalFiles,
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    firebaseAuthConfigured: Boolean(getConfiguredFirebaseProjectId()),
+    authRequired: isUserAuthRequired(),
     generationProviders: getGenerationProviderStatus(),
   });
+});
+
+app.get('/api/auth/api-key', rateLimit('auth-api-key', 30, 10 * 60 * 1000), async (req, res) => {
+  const idToken = extractBearerToken(req.header('authorization'));
+  if (!idToken) {
+    res.status(401).json({ error: 'AUTH_REQUIRED', message: 'Bearer Firebase ID token diperlukan.' });
+    return;
+  }
+  try {
+    const user = await verifyFirebaseIdToken(idToken);
+    const existing = await userApiKeyRegistry.get(user.uid);
+    res.json({
+      ok: true,
+      uid: user.uid,
+      hasKey: Boolean(existing && existing.status === 'active'),
+      keyRecord: existing
+        ? {
+            uid: existing.uid,
+            hashedApiKey: existing.hashedApiKey,
+            keyPrefix: existing.keyPrefix,
+            keyLast4: existing.keyLast4,
+            algorithm: existing.algorithm,
+            status: existing.status,
+            keyVersion: existing.keyVersion,
+            createdAtIso: existing.createdAtIso,
+            lastUsedAtIso: existing.lastUsedAtIso,
+          }
+        : null,
+    });
+  } catch (err) {
+    const code = err instanceof Error ? err.message : 'TOKEN_INVALID';
+    const status = code === 'FIREBASE_PROJECT_NOT_CONFIGURED' ? 503 : 401;
+    res.status(status).json({ error: code, message: 'Verifikasi token Google gagal.' });
+  }
+});
+
+app.post('/api/auth/api-key', rateLimit('auth-api-key', 20, 10 * 60 * 1000), async (req, res) => {
+  const idToken = extractBearerToken(req.header('authorization'));
+  if (!idToken) {
+    res.status(401).json({ error: 'AUTH_REQUIRED', message: 'Bearer Firebase ID token diperlukan.' });
+    return;
+  }
+  try {
+    const user = await verifyFirebaseIdToken(idToken);
+    const body = (req.body || {}) as { action?: string; knownHashedApiKey?: string };
+    const action = body.action === 'rotate' ? 'rotate' : 'ensure';
+    const existing = await userApiKeyRegistry.get(user.uid);
+    const matchesExistingHash =
+      typeof body.knownHashedApiKey === 'string' &&
+      existing &&
+      existing.status === 'active' &&
+      existing.hashedApiKey === body.knownHashedApiKey.trim();
+
+    if (action === 'ensure' && existing && existing.status === 'active' && matchesExistingHash) {
+      res.json({
+        ok: true,
+        status: 'existing',
+        user,
+        keyRecord: existing,
+      });
+      return;
+    }
+
+    const issued = createUserApiKeyRecord(user.uid, existing?.keyVersion ?? 0);
+    await userApiKeyRegistry.set(issued.record);
+    res.json({
+      ok: true,
+      status: existing ? 'rotated' : 'created',
+      apiKey: issued.apiKey,
+      user,
+      keyRecord: issued.record,
+    });
+  } catch (err) {
+    const code = err instanceof Error ? err.message : 'TOKEN_INVALID';
+    const status = code === 'FIREBASE_PROJECT_NOT_CONFIGURED' ? 503 : 401;
+    res.status(status).json({ error: code, message: 'Gagal membuat atau merotasi API key pengguna.' });
+  }
+});
+
+app.post('/api/auth/api-key/revoke', rateLimit('auth-api-key', 10, 10 * 60 * 1000), async (req, res) => {
+  const idToken = extractBearerToken(req.header('authorization'));
+  if (!idToken) {
+    res.status(401).json({ error: 'AUTH_REQUIRED', message: 'Bearer Firebase ID token diperlukan.' });
+    return;
+  }
+  try {
+    const user = await verifyFirebaseIdToken(idToken);
+    const existing = await userApiKeyRegistry.get(user.uid);
+    if (existing) {
+      const revoked = { ...existing, status: 'revoked' as const, lastUsedAtIso: new Date().toISOString() };
+      await userApiKeyRegistry.set(revoked);
+    }
+    res.json({ ok: true, uid: user.uid, status: 'revoked' });
+  } catch (err) {
+    const code = err instanceof Error ? err.message : 'TOKEN_INVALID';
+    const status = code === 'FIREBASE_PROJECT_NOT_CONFIGURED' ? 503 : 401;
+    res.status(status).json({ error: code, message: 'Gagal mencabut API key pengguna.' });
+  }
 });
 
 app.get('/api/diagnostics/suite', rateLimit('diagnostics-suite', 60, 10 * 60 * 1000), (_req, res) => {
@@ -1046,7 +1314,11 @@ app.post('/api/engine/telemetry', rateLimit('engine-telemetry', 60, 10 * 60 * 10
   res.json({ ok: true, entry, summary: getEngineTelemetrySummary() });
 });
 
-app.post('/api/ai/assist', rateLimit('ai-assist', 20, 10 * 60 * 1000), async (req, res) => {
+app.post(
+  '/api/ai/assist',
+  rateLimit('ai-assist', 20, 10 * 60 * 1000),
+  requireUserAiAuth('ai-assist', 20, 10 * 60 * 1000),
+  async (req, res) => {
   const requestAbort = bindResponseAbort(res);
   try {
     const body = req.body as Record<string, unknown>;
@@ -1300,7 +1572,11 @@ app.post('/api/agent/generate', rateLimit('agent-generate', 4, 10 * 60 * 1000), 
   }
 });
 
-app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
+app.post(
+  '/api/games/generate',
+  rateLimit('generate', 8, 10 * 60 * 1000),
+  requireUserAiAuth('generate', 8, 10 * 60 * 1000),
+  async (req, res) => {
   const requestAbort = bindResponseAbort(res);
   try {
     const body = req.body as Record<string, unknown>;
@@ -1356,7 +1632,11 @@ app.post('/api/games/generate', rateLimit('generate', 8, 10 * 60 * 1000), async 
   }
 });
 
-app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000), async (req, res) => {
+app.post(
+  '/api/games/generate-stream',
+  rateLimit('generate', 8, 10 * 60 * 1000),
+  requireUserAiAuth('generate', 8, 10 * 60 * 1000),
+  async (req, res) => {
   const requestAbort = bindResponseAbort(res);
   let heartbeat: ReturnType<typeof setInterval> | undefined;
 
@@ -1445,7 +1725,11 @@ app.post('/api/games/generate-stream', rateLimit('generate', 8, 10 * 60 * 1000),
   }
 });
 
-app.post('/api/games/refine', rateLimit('refine', 12, 10 * 60 * 1000), async (req, res) => {
+app.post(
+  '/api/games/refine',
+  rateLimit('refine', 12, 10 * 60 * 1000),
+  requireUserAiAuth('refine', 12, 10 * 60 * 1000),
+  async (req, res) => {
   const requestAbort = bindResponseAbort(res);
   try {
     const body = req.body as Record<string, unknown>;
@@ -1601,7 +1885,11 @@ function setCachedTts(key: string, entry: { audioBase64: string; mimeType: strin
   }
 }
 
-app.post('/api/games/tts', rateLimit('tts', 12, 10 * 60 * 1000), async (req, res) => {
+app.post(
+  '/api/games/tts',
+  rateLimit('tts', 12, 10 * 60 * 1000),
+  requireUserAiAuth('tts', 12, 10 * 60 * 1000),
+  async (req, res) => {
   const requestAbort = bindResponseAbort(res);
   try {
     const body = req.body as Record<string, unknown>;

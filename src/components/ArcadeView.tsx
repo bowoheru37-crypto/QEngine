@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Globe, Lock, Play, RefreshCw, Trash2, Trophy, User } from 'lucide-react';
+import { cloudDocToGeneratedGame } from '../lib/gameMappers';
 import type { CloudGameDoc, GeneratedGame, ScoreEntryDoc } from '../types/game';
 
 interface ArcadeViewProps {
@@ -13,36 +14,6 @@ interface ArcadeViewProps {
   onToggleVisibility?: (id: string, nextPublic: boolean) => Promise<void>;
   onRefresh?: () => Promise<void>;
   onSignIn: () => void;
-}
-
-function toGeneratedGame(doc: CloudGameDoc): GeneratedGame {
-  return {
-    id: doc.id,
-    ownerId: doc.ownerId,
-    ownerName: doc.ownerName,
-    title: doc.title,
-    genre: doc.genre,
-    summary: doc.summary,
-    controls: [],
-    announcerLine: doc.announcerLine || '',
-    htmlGame: doc.htmlGame,
-    godotProject: doc.godotProject,
-    godotMainScene: doc.godotMainScene,
-    godotMainScript: doc.godotMainScript,
-    godotAssetsScript: doc.godotAssetsScript || '',
-    godotShader: doc.godotShader || '',
-    godotExportPreset: doc.godotExportPreset || `[preset.0]
-name="Web"
-platform="Web"
-runnable=true
-export_filter="all_resources"
-`,
-    dimension: doc.dimension || '2D',
-    engineeringPrompt: '',
-    godotModules: doc.godotModules || [],
-    promptUsed: doc.prompt,
-    isPublic: doc.isPublic,
-  };
 }
 
 export const ArcadeView: React.FC<ArcadeViewProps> = ({
@@ -61,6 +32,13 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
   const [scoresByGame, setScoresByGame] = useState<Record<string, ScoreEntryDoc[]>>({});
   const [loadingBoardId, setLoadingBoardId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'public' | 'private'>('all');
+
+  const filteredMyGames = useMemo(() => {
+    if (visibilityFilter === 'public') return myGames.filter((g) => g.isPublic);
+    if (visibilityFilter === 'private') return myGames.filter((g) => !g.isPublic);
+    return myGames;
+  }, [myGames, visibilityFilter]);
 
   const toggleLeaderboard = async (gameId: string) => {
     if (openBoardId === gameId) {
@@ -139,8 +117,47 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
             Belum ada game yang disimpan di cloud. Buat game di tab Generator lalu klik &ldquo;Simpan ke Cloud&rdquo;.
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {myGames.map((g) => (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter visibilitas koleksi">
+              {(
+                [
+                  ['all', `Semua (${myGames.length})`],
+                  ['public', `Publik (${myGames.filter((g) => g.isPublic).length})`],
+                  ['private', `Privat (${myGames.filter((g) => !g.isPublic).length})`],
+                ] as const
+              ).map(([filterKey, label]) => (
+                <button
+                  key={filterKey}
+                  type="button"
+                  onClick={() => setVisibilityFilter(filterKey)}
+                  className={`min-h-[34px] rounded-lg px-2.5 text-xs font-semibold border ${
+                    visibilityFilter === filterKey
+                      ? 'border-[#a4f36c] bg-[#a4f36c]/15 text-emerald-700 dark:text-[#a4f36c]'
+                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {filteredMyGames.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
+                <span>
+                  {visibilityFilter === 'public'
+                    ? 'Belum ada game dengan visibilitas Publik di koleksi Anda.'
+                    : 'Belum ada game dengan visibilitas Privat di koleksi Anda.'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setVisibilityFilter('all')}
+                  className="min-h-[34px] rounded-lg border border-slate-200 dark:border-slate-700 px-3 font-semibold hover:border-[#a4f36c]"
+                >
+                  Tampilkan Semua
+                </button>
+              </div>
+            ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredMyGames.map((g) => (
               <div
                 key={g.id}
                 className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-5 flex flex-col justify-between gap-4"
@@ -193,7 +210,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                 <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                   <button
                     type="button"
-                    onClick={() => onPlayGame(toGeneratedGame(g))}
+                    onClick={() => onPlayGame(cloudDocToGeneratedGame(g))}
                     className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#a4f36c] text-[#09121e] px-3 py-2 text-xs font-bold hover:opacity-90"
                   >
                     <Play className="w-3.5 h-3.5" />
@@ -218,6 +235,8 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                 </div>
               </div>
             ))}
+            </div>
+            )}
           </div>
         )}
       </section>
@@ -273,7 +292,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => onPlayGame(toGeneratedGame(g))}
+                    onClick={() => onPlayGame(cloudDocToGeneratedGame(g))}
                     className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#a4f36c] text-[#09121e] px-3 py-2 text-xs font-bold hover:opacity-90"
                   >
                     <Play className="w-3.5 h-3.5" />

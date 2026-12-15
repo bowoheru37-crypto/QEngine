@@ -15,6 +15,7 @@ import {
 import { auth, db } from '../firebase';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
 import { ensureAssetProjectId } from './assetProjectIdentity';
+import { stripBundledAssetsFromHtml } from './gameAssets';
 import type { UserEngineSettings } from './engineArchitecture';
 import type { CloudGameDoc, GeneratedGame, ScoreEntryDoc } from '../types/game';
 
@@ -78,10 +79,7 @@ export async function saveGameToCloud(
   const path = `games/${gameId}`;
   const docRef = doc(db, 'games', gameId);
 
-  const strippedHtml = game.htmlGame.replace(
-    /<!--\s*QENGINE_BUNDLED_ASSETS_START\s*-->[\s\S]*?<!--\s*QENGINE_BUNDLED_ASSETS_END\s*-->\n?/g,
-    ''
-  );
+  const strippedHtml = stripBundledAssetsFromHtml(game.htmlGame);
   if (strippedHtml.length > 180000) {
     throw new Error(
       `Ukuran htmlGame (${Math.round(strippedHtml.length / 1024)} KB) melebihi batas Cloud Firestore 180 KB.`
@@ -180,6 +178,10 @@ export async function fetchMyCloudGames(): Promise<CloudGameDoc[]> {
 }
 
 export async function deleteCloudGame(gameId: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Silakan login dengan akun Google terverifikasi sebelum menghapus game.');
+  }
   const path = `games/${gameId}`;
   try {
     await deleteDoc(doc(db, 'games', gameId));
@@ -317,3 +319,152 @@ export async function saveUserEngineSettings(settings: UserEngineSettings): Prom
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
+
+export interface StoredUserApiKeyMetadata {
+  uid: string;
+  hashedApiKey: string;
+  keyPrefix: string;
+  keyLast4: string;
+  algorithm: 'hmac-sha256' | 'sha256';
+  status: 'active' | 'revoked';
+  keyVersion: number;
+}
+
+/**
+ * Persists authenticated Google profile metadata (`users/{uid}`) and ONLY the
+ * SHA-256/HMAC hashed API key metadata (`userApiKeys/{uid}`) to Firestore.
+ * Plaintext API keys are never written to Firestore.
+ */
+export async function syncUserProfileAndHashedApiKey(
+  keyRecord: StoredUserApiKeyMetadata
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified || !user.email) {
+    throw new Error('Akun Google terverifikasi diperlukan untuk menyinkronkan profil dan API key.');
+  }
+  if (keyRecord.uid !== user.uid || !/^[a-f0-9]{64}$/.test(keyRecord.hashedApiKey)) {
+    throw new Error('Metadata API key ter-hash tidak valid.');
+  }
+
+  const userPath = `users/${user.uid}`;
+  const userRef = doc(db, 'users', user.uid);
+  try {
+    const existingProfile = await getDoc(userRef);
+    const baseProfile = {
+      uid: user.uid,
+      email: user.email.slice(0, 254),
+      displayName: (user.displayName || user.email.split('@')[0] || 'Creator').slice(0, 80),
+      photoURL: user.photoURL && user.photoURL.startsWith('https://') ? user.photoURL.slice(0, 500) : '',
+      lastLoginAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (existingProfile.exists()) {
+      await updateDoc(userRef, baseProfile);
+    } else {
+      await setDoc(userRef, {
+        ...baseProfile,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, userPath);
+  }
+
+  const keyPath = `userApiKeys/${user.uid}`;
+  const keyRef = doc(db, 'userApiKeys', user.uid);
+  try {
+    const existingKey = await getDoc(keyRef);
+    const mutableKeyPayload = {
+      hashedApiKey: keyRecord.hashedApiKey,
+      keyPrefix: keyRecord.keyPrefix.slice(0, 20),
+      keyLast4: keyRecord.keyLast4.slice(0, 4),
+      algorithm: keyRecord.algorithm,
+      status: keyRecord.status,
+      keyVersion: Math.max(1, Math.floor(keyRecord.keyVersion)),
+      lastUsedAt: serverTimestamp(),
+      rotatedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (existingKey.exists()) {
+      await updateDoc(keyRef, mutableKeyPayload);
+    } else {
+      await setDoc(keyRef, {
+        uid: user.uid,
+        ...mutableKeyPayload,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, keyPath);
+  }
+}
+
+/**
+ * Reads the current user's hashed API key metadata from Firestore (`userApiKeys/{uid}`).
+ */
+export async function fetchUserApiKeyRecord(): Promise<StoredUserApiKeyMetadata | null> {
+  const user = auth.currentUser;
+  if (!user) return null;
+  const keyPath = `userApiKeys/${user.uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'userApiKeys', user.uid));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    if (
+      typeof data.hashedApiKey !== 'string' ||
+      typeof data.keyPrefix !== 'string' ||
+      typeof data.keyLast4 !== 'string'
+    ) {
+      return null;
+    }
+    return {
+      uid: user.uid,
+      hashedApiKey: data.hashedApiKey,
+      keyPrefix: data.keyPrefix,
+      keyLast4: data.keyLast4,
+      algorithm: data.algorithm === 'sha256' ? 'sha256' : 'hmac-sha256',
+      status: data.status === 'revoked' ? 'revoked' : 'active',
+      keyVersion: typeof data.keyVersion === 'number' ? data.keyVersion : 1,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, keyPath);
+  }
+}
+
+/**
+ * Automatically saves or updates the authenticated user's current game project
+ * inside their Private Game Collection (`isPublic: false` unless already published).
+ * Returns null gracefully when unauthenticated, unverified, or saving starter templates.
+ */
+export async function autoSavePrivateProject(game: GeneratedGame): Promise<string | null> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified || !game.htmlGame || game.id?.startsWith('starter-')) {
+    return null;
+  }
+  try {
+    const keepVisibility = game.ownerId === user.uid && game.isPublic === true;
+    return await saveGameToCloud(game, keepVisibility);
+  } catch (error) {
+    console.warn('[QEngine Cloud Auto-Save] Failed to persist private game state:', error);
+    return null;
+  }
+}
+
+/**
+ * Loads an owned game project by document ID from Firestore for workspace session recovery.
+ */
+export async function loadPrivateCloudGameById(gameId: string): Promise<CloudGameDoc | null> {
+  const user = auth.currentUser;
+  if (!user || !gameId || gameId.startsWith('starter-')) return null;
+  const path = `games/${gameId}`;
+  try {
+    const snap = await getDoc(doc(db, 'games', gameId));
+    if (!snap.exists()) return null;
+    const data = snap.data() as Omit<CloudGameDoc, 'id'>;
+    if (data.ownerId !== user.uid && !data.isPublic) return null;
+    return { id: snap.id, ...data };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+

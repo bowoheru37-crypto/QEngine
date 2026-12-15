@@ -3,7 +3,9 @@ import {
   MAX_SINGLE_ASSET_BYTES,
   dataUrlToBytes,
   parseBundledGameAssetBytes,
+  stripBundledAssetsFromHtml,
 } from '../src/lib/gameAssets.ts';
+export { stripBundledAssetsFromHtml };
 import type { BundledGameAsset } from '../src/types/game.ts';
 
 const SAFE_DATA_URL_RE = /^data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/;
@@ -110,6 +112,12 @@ export function buildGeminiAssetPromptContext(assets: BundledGameAsset[]): {
       detailParts.push(
         `3dNodes=[${asset.modelInfo.nodeNames.slice(0, 5).join(', ')}] materials=[${asset.modelInfo.materialNames.slice(0, 5).join(', ')}] anims=${asset.modelInfo.animationCount}`
       );
+    }
+    if (asset.animationInfo?.animated) {
+      detailParts.push(`gifFrames=${asset.animationInfo.frameCount} durationMs=${asset.animationInfo.durationMs}`);
+    }
+    if (asset.videoInfo?.hasVideoTrack) {
+      detailParts.push(`video=${asset.videoInfo.container}${asset.videoInfo.videoCodec ? `:${asset.videoInfo.videoCodec}` : ''}`);
     }
     if (asset.midiInfo) {
       detailParts.push(`midiBpm=${asset.midiInfo.bpm} notes=${asset.midiInfo.noteCount}`);
@@ -279,11 +287,4 @@ export function injectBundledAssetsIntoHtml(html: string, assets: BundledGameAss
     return cleanedHtml.replace(/<body[^>]*>/i, (m) => `${m}\n${block}`);
   }
   return `${block}\n${cleanedHtml}`;
-}
-
-export function stripBundledAssetsFromHtml(html: string): string {
-  return (html || '').replace(
-    /<!--\s*QENGINE_BUNDLED_ASSETS_START\s*-->[\s\S]*?<!--\s*QENGINE_BUNDLED_ASSETS_END\s*-->\n?/g,
-    ''
-  );
 }

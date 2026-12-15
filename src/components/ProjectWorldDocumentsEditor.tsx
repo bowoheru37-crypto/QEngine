@@ -91,6 +91,21 @@ function collectReferencedAssetIds(doc: QEngineWorldDocumentV1): string[] {
   return Array.from(ids);
 }
 
+function wouldCreateHierarchyCycle(nodes: QEngineSceneNodeV1[], childId: string, candidateParentId: string): boolean {
+  if (!candidateParentId) return false;
+  if (candidateParentId === childId) return true;
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const visited = new Set<string>();
+  let cursor: string | undefined = candidateParentId;
+  while (cursor) {
+    if (cursor === childId) return true;
+    if (visited.has(cursor)) return true;
+    visited.add(cursor);
+    cursor = byId.get(cursor)?.parentId;
+  }
+  return false;
+}
+
 export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorProps> = ({
   projectId,
   revisionSignal,
@@ -436,6 +451,56 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
                 />
               </label>
             ))}
+            <label className="space-y-1">
+              <span className="block text-[10px] font-semibold text-slate-500">Parent Node</span>
+              <select
+                value={activeNode.parentId || ''}
+                onChange={(e) => {
+                  const nextParent = e.target.value || undefined;
+                  if (nextParent && wouldCreateHierarchyCycle(doc.nodes, activeNode.id, nextParent)) return;
+                  updateNode(activeNode.id, { parentId: nextParent });
+                }}
+                className="w-full rounded border border-slate-300 bg-slate-50 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value="">(Root / Tanpa parent)</option>
+                {doc.nodes
+                  .filter((candidate) => !wouldCreateHierarchyCycle(doc.nodes, activeNode.id, candidate.id))
+                  .map((candidate) => (
+                    <option key={candidate.id} value={candidate.id}>{candidate.name}</option>
+                  ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[10px] font-semibold text-slate-500">Rot Y (°)</span>
+              <input
+                type="number"
+                step={5}
+                value={activeNode.rotation[1]}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (!Number.isFinite(v)) return;
+                  updateNode(activeNode.id, {
+                    rotation: [activeNode.rotation[0], v, activeNode.rotation[2]],
+                  });
+                }}
+                className="w-full rounded border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[10px] font-semibold text-slate-500">Skala</span>
+              <input
+                type="number"
+                step={0.1}
+                min={0.05}
+                value={activeNode.scale[0]}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (!Number.isFinite(v) || v <= 0) return;
+                  updateNode(activeNode.id, { scale: [v, v, v] });
+                }}
+                className="w-full rounded border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </label>
             <div className="col-span-2 flex items-center justify-between pt-1 sm:col-span-3">
               <label className="inline-flex items-center gap-1.5 text-[11px]">
                 <input
@@ -483,7 +548,7 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
           <span className="font-semibold text-slate-600 dark:text-slate-300">
             Tile Painter ({doc.width}×{doc.height} · tile {doc.tileSize}px)
           </span>
-          {doc.layers.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5">
             <select
               aria-label="Layer peta"
               value={activeLayerIdx}
@@ -491,10 +556,43 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
               className="rounded border border-slate-300 bg-slate-50 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
             >
               {doc.layers.map((l, idx) => (
-                <option key={l.id} value={idx}>{l.name}</option>
+                <option key={l.id} value={idx}>{l.name}{l.visible ? '' : ' (Tersembunyi)'}</option>
               ))}
             </select>
-          )}
+            {layer && (
+              <button
+                type="button"
+                onClick={() =>
+                  commitVisualDraft({
+                    ...doc,
+                    layers: doc.layers.map((l, idx) => (idx === activeLayerIdx ? { ...l, visible: !l.visible } : l)),
+                  })
+                }
+                className="min-h-8 rounded-lg border border-slate-300 px-2 text-[11px] font-semibold dark:border-slate-700"
+              >
+                {layer.visible ? 'Sembunyikan' : 'Tampilkan'}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                const idx = doc.layers.length + 1;
+                const newLayer = {
+                  id: `layer_${idx}`,
+                  name: `Layer ${idx}`,
+                  visible: true,
+                  opacity: 1,
+                  tiles: Array(doc.width * doc.height).fill(-1),
+                };
+                setActiveLayerIdx(doc.layers.length);
+                commitVisualDraft({ ...doc, layers: [...doc.layers, newLayer] }, `${newLayer.name} ditambahkan ke draft Map.`);
+              }}
+              className="min-h-8 rounded-lg border border-emerald-400/50 px-2.5 text-[11px] font-bold text-emerald-700 dark:text-[#a4f36c]"
+            >
+              + Layer
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Palet kuas tile">
@@ -671,7 +769,20 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
                 className="w-full rounded border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
               />
             </label>
-            <label className="space-y-1 sm:col-span-2">
+            <label className="space-y-1">
+              <span className="block text-[10px] font-semibold text-slate-500">Rotasi (°)</span>
+              <input
+                type="number"
+                step={15}
+                value={activeEntity.rotation}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v)) updateEntity(activeEntity.id, { rotation: v });
+                }}
+                className="w-full rounded border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+            </label>
+            <label className="space-y-1">
               <span className="block text-[10px] font-semibold text-slate-500">Bind Aset</span>
               <select
                 value={activeEntity.assetId || ''}

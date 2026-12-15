@@ -1,7 +1,7 @@
 # Mungil Language and WebAssembly Toolchain
 
-**Status:** v0.2 Compact Portable Language & Dual Bytecode (`MGB1` v1 + `MGB2` v2) + WebAssembly MVP/WASM32 emitter.  
-**Scope:** ultra-compact deterministic language, AST constant folding & strength reduction, dual bytecode VM (`MGB1` backward-compatible + `MGB2` compact varint/constant-pool encoding), WASM32 native emitter, capability-based cross-platform portability matrix, and Web IDE / Quality Center integration.
+**Status:** v0.3.0 Portable Language & Dual Bytecode (`MGB1` v1 + `MGB2` v2) + WebAssembly MVP/WASM32 emitter + experimental `f64`/`bool` typed functions frontend (`MUNGIL_TYPED_FUNCTIONS.md`).  
+**Scope:** ultra-compact deterministic language, AST constant folding & strength reduction, dual bytecode VM (`MGB1` backward-compatible + `MGB2` compact varint/constant-pool encoding), WASM32 native emitter, capability-based cross-platform portability matrix, Web IDE / Workbench integration. See [Mungil Language Handoff](MUNGIL_LANGUAGE_HANDOFF.md) for current PR/integration state.
 
 ## Design Philosophy — Synthesis Across Programming Language History
 
@@ -63,9 +63,9 @@ The exported `analyzeMungilPortability()` diagnostic verifies compatibility acro
 - `mgb2-vm` (Node/Deno/Bun/Server, Web Worker, Zero-WASM / Embedded MCU stack VM)
 - `qengine-fixed-step` (Q16.16 deterministic lockstep simulation across x86_64, ARM64, RISC-V; Linux, Windows, macOS, Android, iOS, Bare-Metal)
 
-## 3-Run Roadmap Integration
+## Milestone Reconciliation (v0.1 – v0.3.0)
 
-- **Run 1 (Completed/Active):** Complete repo audit, 3-run roadmap, fixed tokenizer duplicate `->`, Mungil v0.2 language + constant-folding/strength-reduction optimizer + MGB2 ultra-compact bytecode + WASM32 full control-flow/intrinsic emitter + portability analyzer + Web IDE & Quality Center integration + comprehensive unit & Chromium verification.
-- **Run 2 (Next):** Visual Scene/Map/Level authoring bridge binding Mungil/WASM behaviors & DNA event graphs into the live HTML5 runtime, parser-grade SVG sanitizer + maintained parser dependency lockfile update, glTF dependency resolution & quota-failure batch rollback recovery.
-- **Run 3 (Final):** Full cross-device responsive/320px/200%-zoom accessibility & thermal/low-memory profiling, Prompt Studio fallback parity reconciliation, production deployment/observability/rate-limit verification, and W0–W7 exact-head release gates.
+- **v0.1 – v0.2 (Production Core):** `MGB1` + `MGB2` ultra-compact bytecode, constant-folding/strength-reduction optimizer, WASM32 native emitter, capability-based portability analyzer, Web IDE & Quality Center integration.
+- **v0.3.0 Extensions:** Experimental bounded `f64`/`bool` typed IR & function programs (`src/lib/mungilTypedIR.ts`, `mungilTypedFunctions.ts`, `mungilTypedCompiler.ts`), dedicated Mungil Workbench view (`MungilWorkbenchView.tsx`), parser-grade SVG sanitizer, validated world document contracts (`qengine.scene/v1`, `qengine.map/v1`, `qengine.level/v1`), and project asset intake/manifest persistence.
+- **Typed Functions Spec:** See [Mungil Typed Functions](MUNGIL_TYPED_FUNCTIONS.md) for current bounds and serialization rules (separate from production `MGB1`/`MGB2`/`WASM32` ABI until promoted).
 

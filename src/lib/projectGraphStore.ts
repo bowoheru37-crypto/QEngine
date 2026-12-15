@@ -154,6 +154,9 @@ export async function saveStoredProjectGraph(
       store.put(row);
     };
   });
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('qengine-project-graph-updated', { detail: { projectId: nextGraph.projectId } }));
+  }
   return nextGraph;
 }
 
@@ -190,4 +193,7 @@ export async function deleteStoredProjectGraph(
       store.delete(projectId);
     };
   });
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('qengine-project-graph-updated', { detail: { projectId } }));
+  }
 }

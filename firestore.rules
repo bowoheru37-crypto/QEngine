@@ -236,5 +236,129 @@ service cloud.firestore {
         && isValidId(userId)
         && userId == request.auth.uid;
     }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'lastLoginAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'lastLoginAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isBoundedStr(data.email, 3, 254)
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && isBoundedStr(data.displayName, 1, 80)
+        && (!data.keys().hasAny(['photoURL']) || (isBoundedStr(data.photoURL, 0, 500) && (data.photoURL == '' || data.photoURL.matches('^https://.+'))))
+        && data.lastLoginAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastLoginAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().lastLoginAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'photoURL', 'lastLoginAt', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid;
+    }
+
+    function isValidUserApiKeyRecord(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'hashedApiKey', 'keyPrefix', 'keyLast4', 'algorithm',
+          'status', 'keyVersion', 'createdAt', 'lastUsedAt', 'rotatedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'hashedApiKey', 'keyPrefix', 'keyLast4', 'algorithm',
+          'status', 'keyVersion', 'createdAt', 'lastUsedAt', 'rotatedAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.hashedApiKey is string
+        && data.hashedApiKey.size() == 64
+        && data.hashedApiKey.matches('^[a-f0-9]{64}$')
+        && data.keyPrefix is string
+        && data.keyPrefix.size() >= 8
+        && data.keyPrefix.size() <= 20
+        && data.keyPrefix.matches('^qe_live_[a-zA-Z0-9]+$')
+        && data.keyLast4 is string
+        && data.keyLast4.size() == 4
+        && data.keyLast4.matches('^[a-zA-Z0-9]{4}$')
+        && data.algorithm in ['hmac-sha256', 'sha256']
+        && data.status in ['active', 'revoked']
+        && data.keyVersion is int
+        && data.keyVersion >= 1
+        && data.keyVersion <= 10000
+        && data.createdAt is timestamp
+        && data.lastUsedAt is timestamp
+        && data.rotatedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /userApiKeys/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserApiKeyRecord(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().lastUsedAt == request.time
+        && incoming().rotatedAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserApiKeyRecord(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastUsedAt', 'updatedAt'])
+            && incoming().hashedApiKey == existing().hashedApiKey
+            && incoming().keyPrefix == existing().keyPrefix
+            && incoming().keyLast4 == existing().keyLast4
+            && incoming().keyVersion == existing().keyVersion
+            && incoming().rotatedAt == existing().rotatedAt
+            && incoming().lastUsedAt == request.time
+          ) || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'hashedApiKey', 'keyPrefix', 'keyLast4', 'algorithm',
+              'status', 'keyVersion', 'lastUsedAt', 'rotatedAt', 'updatedAt'
+            ])
+            && incoming().keyVersion >= existing().keyVersion
+            && incoming().lastUsedAt == request.time
+            && incoming().rotatedAt == request.time
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid;
+    }
   }
 }

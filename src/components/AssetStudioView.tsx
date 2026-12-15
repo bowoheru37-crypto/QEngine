@@ -202,6 +202,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [spritePlaying, setSpritePlaying] = useState(true);
   const [spriteFps, setSpriteFps] = useState(8);
   const [midiPlaying, setMidiPlaying] = useState(false);
+  const [mediaPreviewError, setMediaPreviewError] = useState('');
 
   const [valTriangles, setValTriangles] = useState(4200);
   const [valTexturePx, setValTexturePx] = useState(1024);
@@ -231,11 +232,12 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     };
   }, []);
 
-  // Stop active MIDI playback when switching assets
+  // Stop active MIDI playback and clear stale media preview errors when switching assets
   useEffect(() => {
     midiStopRef.current?.stop();
     midiStopRef.current = null;
     setMidiPlaying(false);
+    setMediaPreviewError('');
   }, [selectedImported?.id]);
 
   // Decode GLB / glTF geometry automatically when a 3D model asset is selected
@@ -306,12 +308,18 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     };
 
     img.onload = () => {
+      if (!disposed) setMediaPreviewError('');
       drawFrame();
       if (spritePlaying && asset.role === 'spritesheet') {
         timer = window.setInterval(() => {
           frame += 1;
           drawFrame();
         }, Math.max(40, Math.round(1000 / Math.max(1, spriteFps))));
+      }
+    };
+    img.onerror = () => {
+      if (!disposed) {
+        setMediaPreviewError(`Gagal mendekode pratinjau gambar ${asset.name} di browser ini.`);
       }
     };
     img.src = asset.dataUrl;
@@ -633,9 +641,9 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     <div className="space-y-4 pb-8">
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-bold">Asset Inspector (16 Format — kemampuan preview bervariasi)</h2>
+          <h2 className="text-base font-bold">Asset Inspector (Multi-Format — kemampuan preview bervariasi)</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Impor dan inspeksi Sprite (PNG, WebP, GIF, SVG), Spritesheet, Atlas, model 3D (GLB/glTF mesh decode), audio, dan MIDI.
+            Impor dan inspeksi Sprite, GIF Animasi, Spritesheet, Atlas, model 3D (GLB/glTF/FBX), audio, video (WebM/MP4), dan MIDI.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -812,14 +820,44 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                 </span>
               </div>
 
+              {mediaPreviewError && (
+                <div role="alert" className="rounded-lg border border-rose-300 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 p-2.5 text-xs text-rose-700 dark:text-rose-200 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{mediaPreviewError}</span>
+                </div>
+              )}
+
               {(selectedImported.format === 'png' || selectedImported.format === 'webp' || selectedImported.format === 'gif' || selectedImported.format === 'svg') && (
                 <div className="space-y-3">
-                  <canvas
-                    ref={spriteCanvasRef}
-                    width={420}
-                    height={160}
-                    className="w-full h-40 rounded-xl border border-slate-800 bg-[#070b14]"
-                  />
+                  {selectedImported.format === 'gif' && selectedImported.animationInfo?.animated ? (
+                    <div className="space-y-2">
+                      <img
+                        src={selectedImported.dataUrl}
+                        alt={selectedImported.name}
+                        onError={() => setMediaPreviewError(`Pratinjau GIF animasi ${selectedImported.name} gagal dimuat di browser ini.`)}
+                        className="w-full h-40 object-contain rounded-xl border border-slate-800 bg-[#070b14]"
+                      />
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-emerald-700 dark:text-[#a4f36c]">
+                        <span className="rounded-md bg-[#a4f36c]/15 px-2 py-0.5 font-bold">
+                          GIF Animasi · {selectedImported.animationInfo.frameCount} frame · {(selectedImported.animationInfo.durationMs / 1000).toFixed(2)}s
+                        </span>
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {selectedImported.animationInfo.loopCount === 0
+                            ? 'Loop tak terbatas'
+                            : selectedImported.animationInfo.loopCount !== null
+                            ? `Loop ${selectedImported.animationInfo.loopCount}×`
+                            : 'Single pass'}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <canvas
+                      ref={spriteCanvasRef}
+                      width={420}
+                      height={160}
+                      className="w-full h-40 rounded-xl border border-slate-800 bg-[#070b14]"
+                    />
+                  )}
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <button
                       type="button"
@@ -947,7 +985,37 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                     <Volume2 className="w-3.5 h-3.5 text-sky-400" />
                     <span>Pemutar Audio ({selectedImported.format.toUpperCase()})</span>
                   </div>
-                  <audio controls src={selectedImported.dataUrl} className="w-full" />
+                  <audio
+                    controls
+                    src={selectedImported.dataUrl}
+                    onError={() => setMediaPreviewError(`Audio ${selectedImported.format.toUpperCase()} (${selectedImported.name}) tidak didukung oleh browser ini.`)}
+                    className="w-full"
+                  />
+                </div>
+              )}
+
+              {selectedImported.role === 'video' && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Film className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>Pemutar Video ({selectedImported.format.toUpperCase()})</span>
+                    </span>
+                    {selectedImported.videoInfo && (
+                      <span className="font-mono text-emerald-700 dark:text-[#a4f36c]">
+                        {selectedImported.videoInfo.videoCodec || selectedImported.videoInfo.brand || selectedImported.videoInfo.container.toUpperCase()}
+                        {selectedImported.videoInfo.audioCodec ? ` + ${selectedImported.videoInfo.audioCodec}` : ''}
+                      </span>
+                    )}
+                  </div>
+                  <video
+                    controls
+                    playsInline
+                    preload="metadata"
+                    src={selectedImported.dataUrl}
+                    onError={() => setMediaPreviewError(`Video ${selectedImported.format.toUpperCase()} (${selectedImported.name}) gagal didekode di browser ini.`)}
+                    className="w-full max-h-56 rounded-xl border border-slate-800 bg-[#070b14]"
+                  />
                 </div>
               )}
 

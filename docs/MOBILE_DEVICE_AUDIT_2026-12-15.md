@@ -72,7 +72,7 @@ This audit is based on the user-provided Chrome Android screenshots from an itel
 
 ## Consolidated recovery history — production white-screen incident (PR #66)
 
-This section preserves the earlier recovery record formerly maintained in `MOBILE_WHITE_SCREEN_RECOVERY.md`.
+This section consolidates the earlier PR #66 production white-screen recovery record (historical file retired after consolidation).
 
 **Disposition:** production deployment recovery merged and verified live in PR #66. Physical itel A70 verification remains a separate acceptance requirement.
 
@@ -112,7 +112,7 @@ The production URL returned HTTP 200, but the served document contained an empty
 
 ## Consolidated runtime fallback follow-up — 2026-12-15
 
-This section preserves the separate follow-up formerly maintained in `MOBILE_RUNTIME_RECOVERY_2026-12-15.md`. It is intentionally distinguished from the PR #66 production recovery and PR #68 mobile audit above.
+This section consolidates the separate 2026-12-15 runtime fallback follow-up record (historical file retired after consolidation). It is intentionally distinguished from the PR #66 production recovery and PR #68 mobile audit above.
 
 ### User-visible evidence and diagnosis
 

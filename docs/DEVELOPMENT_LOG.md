@@ -1372,3 +1372,21 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Main merge commit `01bfb76f3575dd0766d72d4a12234bdae8930c44` passed post-merge Validate QEngine Web (`49594548161`), Secret Scanning (`49594548258`) and full QEngine Web E2E (`49594548327`).
 - The post-merge E2E completed IndexedDB asset-store, legacy PWA, root desktop/mobile/game/offline, Godot 4 headless and all three Lighthouse/Web Vitals threshold runs successfully.
 - Runtime security implementation is therefore verified on its PR head and after promotion. Operator-owned KMS/secret-store, TLS ingress, artifact signing/provenance and live host telemetry remain outside repository CI.
+
+---
+
+## 2026-12-15 — Web Studio Polish, SVG CSS Hardening, Visual World Editing & Docs Cleanup
+
+- **Consolidated docs removed**: Removed `docs/MOBILE_WHITE_SCREEN_RECOVERY.md` and `docs/MOBILE_RUNTIME_RECOVERY_2026-12-15.md` (100% merged into `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`). Updated `docs/WEB_EXECUTION_LEDGER.md` and `docs/QENGINE_WEB_COMPLETION_CHECKLIST.md`.
+- **Prompt Studio & Cloud Workflow**:
+  - `src/components/PromptStudioView.tsx`: added GIF/video brief descriptors (`animationInfo`, `videoInfo`), GIF spritesheet role toggle, unmount `AbortController` + timer cleanup for AI Assist/toasts, and updated asset guidance copy.
+  - `src/App.tsx` & `src/components/StudioDrawer.tsx`: unified GIF spritesheet handling, added `Publikasikan ke Community Arcade` toggle in workspace drawer so users can save Privat or Publik directly, and added accessible `aria-label="Tutup notifikasi"` on toast dismiss button.
+  - `src/components/ArcadeView.tsx`: added empty-filter state card with `Tampilkan Semua` recovery button.
+- **Security & Media Inspection**:
+  - `src/lib/svgSanitizer.ts` & `src/lib/svgSanitizer.test.ts`: sanitized inline SVG `<style>` CSS (`@import`, `expression()`, external `url(...)`, control-char URI obfuscation) while keeping valid `#id` fragment fills.
+  - `src/components/AssetStudioView.tsx`: added `mediaPreviewError` fallback alert banner wired to `img.onerror`, GIF `<img>`, `<audio>`, and `<video>` error events.
+- **Visual World Editor & Tests**:
+  - `src/components/ProjectWorldDocumentsEditor.tsx`: added cycle-safe `Parent Node`, `Rot Y (°)`, and `Skala` controls for Scene nodes; `+ Layer` and layer visibility toggle for Tile Maps; `Rotasi (°)` for Level entities.
+  - Expanded `src/lib/qengineConsolidation.test.ts` (division-by-zero trap and type validation in typed compiler) and `tests/firestore-rules.test.mjs` (unverified `userSettings`, immutable `ownerId`, and private-game score denial).
+- **Verified**: `npm run test:planning-adapter`, `npm run test:world-documents`, `npm run test:asset-manifest`, `svgSanitizer.test.ts`, `qengineConsolidation.test.ts`, `npm run lint`, `QENGINE_BUNDLE_ANALYSIS=1 npm run build && node scripts/report-web-bundle.mjs`, plus headless Chromium desktop (`1440x900`) and mobile (`390x844`, `320x640`) verification with 0 console/runtime errors. Emulator-backed Firestore rules execution, physical mobile device testing (itel A70), and GitHub Actions push workflows remain open operator/CI gates.
+

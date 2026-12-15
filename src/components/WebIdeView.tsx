@@ -37,11 +37,13 @@ import {
   type UniversalGameDnaDocument,
 } from '../lib/workspaceAdapter';
 import { compileAndVerifyQasmWasm } from '../lib/qengineBinary';
+import type { QEngineWorldDocumentV1 } from '../lib/worldDocuments';
 import type { GeneratedGame } from '../types/game';
 
 interface WebIdeViewProps {
   activeGame: GeneratedGame;
   customDna?: UniversalGameDnaDocument;
+  worldDocuments?: QEngineWorldDocumentV1[];
   consoleLogs: ConsoleLogEntry[];
   onClearLogs: () => void;
   onAddLog: (entry: Omit<ConsoleLogEntry, 'id' | 'timestamp'>) => void;
@@ -56,6 +58,7 @@ type IdePanel = 'editor' | 'hierarchy' | 'preview' | 'console';
 export const WebIdeView: React.FC<WebIdeViewProps> = ({
   activeGame,
   customDna,
+  worldDocuments,
   consoleLogs,
   onClearLogs,
   onAddLog,
@@ -92,8 +95,8 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
   const hasProject = Boolean(activeGame.htmlGame?.trim());
 
   const files = useMemo(
-    () => buildWorkspaceFiles(activeGame, mungilSource, customDna, qasmSource),
-    [activeGame, mungilSource, customDna, qasmSource]
+    () => buildWorkspaceFiles(activeGame, mungilSource, customDna, qasmSource, worldDocuments),
+    [activeGame, mungilSource, customDna, qasmSource, worldDocuments]
   );
 
   const currentFile = useMemo(
@@ -112,7 +115,15 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
   );
 
   const diagnostics = useMemo(() => runStaticDiagnostics(activeGame), [activeGame]);
-  const safeHtml = useMemo(() => preparePlayableHtml(activeGame.htmlGame), [activeGame.htmlGame]);
+  const safeHtml = useMemo(
+    () =>
+      preparePlayableHtml(activeGame.htmlGame, {
+        projectId: activeGame.projectId,
+        worldDocuments,
+        dna: customDna,
+      }),
+    [activeGame.htmlGame, activeGame.projectId, worldDocuments, customDna]
+  );
 
   const openFileTab = (path: string) => {
     setOpenTabs((prev) => (prev.includes(path) ? prev : [...prev, path].slice(-6)));

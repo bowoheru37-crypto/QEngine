@@ -88,6 +88,13 @@
             "3D"
           ]
         },
+        "projectId": {
+          "type": "string",
+          "minLength": 21,
+          "maxLength": 40,
+          "pattern": "^(?:project|game)_[a-f0-9]+$",
+          "description": "Stable local namespace for project assets and world documents."
+        },
         "godotModules": {
           "type": "array",
           "description": "Matched engine/godot subsystem paths (max 16).",
@@ -219,6 +226,125 @@
         "telemetryOptIn",
         "updatedAt"
       ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Google user profile (PII isolated, owner-only access).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "lastLoginAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserApiKeyRecord": {
+      "title": "UserApiKeyRecord",
+      "description": "SHA-256/HMAC hashed personal QEngine API key record bound to Google Auth UID. Plaintext keys are never persisted.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hashedApiKey": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "keyPrefix": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20,
+          "pattern": "^qe_live_[a-zA-Z0-9]+$"
+        },
+        "keyLast4": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[a-zA-Z0-9]{4}$"
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": ["hmac-sha256", "sha256"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "revoked"]
+        },
+        "keyVersion": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastUsedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "rotatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "hashedApiKey",
+        "keyPrefix",
+        "keyLast4",
+        "algorithm",
+        "status",
+        "keyVersion",
+        "createdAt",
+        "lastUsedAt",
+        "rotatedAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -239,6 +365,18 @@
         "$ref": "#/entities/UserEngineSettings"
       },
       "description": "Owner-only QEngine quality preset and accessibility settings."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only Google user profile record (strict PII isolation)."
+    },
+    "/userApiKeys/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserApiKeyRecord"
+      },
+      "description": "Owner-only hashed API key metadata mapped from google_uid."
     }
   }
 }

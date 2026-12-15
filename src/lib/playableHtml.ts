@@ -1,3 +1,12 @@
+import type { UniversalGameDNA } from '../../server/universalGameDNA';
+import type { QEngineWorldDocumentV1 } from './worldDocuments';
+
+export interface PlayableRuntimeBindingOptions {
+  projectId?: string;
+  worldDocuments?: QEngineWorldDocumentV1[];
+  dna?: UniversalGameDNA;
+}
+
 const SANDBOX_SHIM_SCRIPT = `<script>
 (function () {
   function installMemoryStorage(prop) {
@@ -83,14 +92,60 @@ const SANDBOX_SHIM_SCRIPT = `<script>
 })();
 </script>`;
 
-export function preparePlayableHtml(rawHtml: string): string {
+function buildWorldRuntimeScript(options?: PlayableRuntimeBindingOptions): string {
+  const docs = options?.worldDocuments?.slice(0, 32) ?? [];
+  const hasDna = Boolean(options?.dna);
+  if (!docs.length && !hasDna && !options?.projectId) return '';
+
+  const payloadJson = JSON.stringify({
+    projectId: options?.projectId || '',
+    documents: docs,
+    dna: options?.dna ?? null,
+  }).replace(/</g, '\\u003c');
+
+  return `<script>
+(function () {
+  var data = ${payloadJson};
+  var docs = Array.isArray(data.documents) ? data.documents : [];
+  var scenes = docs.filter(function (d) { return d && d.schemaVersion === 'qengine.scene/v1'; });
+  var maps = docs.filter(function (d) { return d && d.schemaVersion === 'qengine.map/v1'; });
+  var levels = docs.filter(function (d) { return d && d.schemaVersion === 'qengine.level/v1'; });
+  function byId(list, id) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === id) return list[i];
+    }
+    return list[0] || null;
+  }
+  window.QEngineWorld = Object.freeze({
+    projectId: data.projectId,
+    documents: Object.freeze(docs),
+    scenes: Object.freeze(scenes),
+    maps: Object.freeze(maps),
+    levels: Object.freeze(levels),
+    getScene: function (id) { return byId(scenes, id); },
+    getMap: function (id) { return byId(maps, id); },
+    getLevel: function (id) { return byId(levels, id); }
+  });
+  if (data.dna) {
+    window.QEngineDNA = Object.freeze(data.dna);
+  }
+})();
+</script>`;
+}
+
+export function preparePlayableHtml(
+  rawHtml: string,
+  options?: PlayableRuntimeBindingOptions,
+): string {
   const html = (rawHtml || '').trim();
   if (!html) return html;
+  const worldScript = buildWorldRuntimeScript(options);
+  const headPayload = worldScript ? `${SANDBOX_SHIM_SCRIPT}\n${worldScript}` : SANDBOX_SHIM_SCRIPT;
   if (/<head[^>]*>/i.test(html)) {
-    return html.replace(/<head[^>]*>/i, (match) => `${match}\n${SANDBOX_SHIM_SCRIPT}`);
+    return html.replace(/<head[^>]*>/i, (match) => `${match}\n${headPayload}`);
   }
   if (/<html[^>]*>/i.test(html)) {
-    return html.replace(/<html[^>]*>/i, (match) => `${match}\n<head>${SANDBOX_SHIM_SCRIPT}</head>`);
+    return html.replace(/<html[^>]*>/i, (match) => `${match}\n<head>${headPayload}</head>`);
   }
-  return `${SANDBOX_SHIM_SCRIPT}\n${html}`;
+  return `${headPayload}\n${html}`;
 }

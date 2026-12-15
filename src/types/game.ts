@@ -39,6 +39,7 @@ export type GameAssetRole =
   | 'atlas'
   | 'model-3d'
   | 'audio'
+  | 'video'
   | 'midi';
 
 export type GameAssetFormat =
@@ -53,6 +54,7 @@ export type GameAssetFormat =
   | 'fbx'
   | 'ogg'
   | 'webm'
+  | 'mp4'
   | 'mp3'
   | 'aac'
   | 'midi'
@@ -75,6 +77,21 @@ export interface GameAssetModelSummary {
   nodeNames: string[];
   materialNames: string[];
   warnings: string[];
+}
+
+export interface GameAssetAnimationSummary {
+  frameCount: number;
+  animated: boolean;
+  durationMs: number;
+  loopCount: number | null;
+}
+
+export interface GameAssetVideoSummary {
+  container: 'webm' | 'mp4';
+  brand?: string;
+  videoCodec?: string;
+  audioCodec?: string;
+  hasVideoTrack: boolean;
 }
 
 /** [startSec, midiNote, durationSec, velocity0to1] */
@@ -109,6 +126,8 @@ export interface BundledGameAsset {
   atlasFrames?: GameAssetAtlasFrame[];
   modelInfo?: GameAssetModelSummary;
   midiInfo?: GameAssetMidiSummary;
+  animationInfo?: GameAssetAnimationSummary;
+  videoInfo?: GameAssetVideoSummary;
   durationSec?: number;
 }
 
