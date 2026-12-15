@@ -274,6 +274,10 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
 
   // Generated games open in workspace view; return to home while retaining the active project.
   await page.getByRole("button", { name: "Buat game baru" }).click();
+  // Returning from the game workspace selects the home prompt view. Reopen Asset Studio
+  // explicitly before asserting or exercising the project-scoped asset controls.
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+  await expect(page.getByRole("heading", { name: "Pustaka Aset Proyek" })).toBeVisible();
   // Install the quota override before ProjectAssetLibrary opens IndexedDB.
   // This mirrors the isolated asset-store quota regression and tests the real UI recovery path.
   const cdp = await page.context().newCDPSession(page);
