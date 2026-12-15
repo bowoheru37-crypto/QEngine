@@ -1268,3 +1268,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - PR #81 first E2E attempt `49581670246` failed during environment setup because the pinned Playwright container did not include `unzip`, required by `oven-sh/setup-bun@v2`. The application build and test suites did not run.
 - Added a minimal `apt-get update -qq` / `apt-get install -y --no-install-recommends unzip` step before Bun setup. This avoids restoring the large Playwright `install --with-deps` package set; the browser and browser OS libraries remain supplied by the pinned image.
 - Fix commit: `a3e663ae81a53ab58e29a0e305e92d00946ac316`. Exact-head validation is pending. No pass or measured speedup is claimed.
+
+
+### Python runtime and independent Godot gate correction — 2026-12-15
+
+- PR #81 E2E run `49582092955` showed that the official Playwright image lacked Python tooling used by existing project checks. The legacy PWA webServer exited before tests because `python3` was unavailable; Lighthouse's three audits ran but its threshold script could not start because `python` was unavailable. The Godot step was skipped by the default success condition after the PWA environment failure.
+- Browser container startup, Bun bootstrap, root app build, Redis integration, test dependency installation, Chromium verification, IndexedDB (8/8) and root React mobile/game/offline E2E passed. This run took approximately 2m 08s but failed required checks; it is not a valid speedup acceptance result.
+- Added `python3-minimal` and `python-is-python3` to the minimal container bootstrap package set. Updated Godot's condition to `always() && steps.root-app-e2e.outcome == 'success'` so its independent acceptance check runs even when legacy PWA fails.
+- Workflow correction commit: `0a4ec8dbe458b47451ce234dab142335707985ad`. Exact-head validation remains pending; no performance success is claimed.
