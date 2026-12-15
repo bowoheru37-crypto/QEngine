@@ -1365,3 +1365,10 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - PR #91 runtime security hardening merged as `01bfb76f3575dd0766d72d4a12234bdae8930c44`. It adds best-effort zeroing of temporary bearer-token Buffer copies, baseline `X-Content-Type-Options` and `Referrer-Policy` headers, production-only HSTS, integration/security tests, and the canonical runtime security baseline.
 - PR #91 exact-head `e79dd66cdf582df29a489ff056c27e487bf2cdd0` passed Validate, MCP Bridge, Agent API Container, Secret Scanning and full Web E2E before merge. Post-merge main Validate/E2E/Secret Scanning were started on merge commit `01bfb76f3575dd0766d72d4a12234bdae8930c44`; their final disposition is tracked in the Web Execution Ledger.
 - Added the runtime security baseline to the documentation index beside the resource-abuse audit. No production-clean certification is inferred from repository CI; TLS ingress, KMS/secret store, artifact signing, egress policy and live host telemetry still need operator verification.
+
+
+### PR #91 post-merge verification completed — 2026-12-15
+
+- Main merge commit `01bfb76f3575dd0766d72d4a12234bdae8930c44` passed post-merge Validate QEngine Web (`49594548161`), Secret Scanning (`49594548258`) and full QEngine Web E2E (`49594548327`).
+- The post-merge E2E completed IndexedDB asset-store, legacy PWA, root desktop/mobile/game/offline, Godot 4 headless and all three Lighthouse/Web Vitals threshold runs successfully.
+- Runtime security implementation is therefore verified on its PR head and after promotion. Operator-owned KMS/secret-store, TLS ingress, artifact signing/provenance and live host telemetry remain outside repository CI.
