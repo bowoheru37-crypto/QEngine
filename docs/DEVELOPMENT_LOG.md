@@ -1230,3 +1230,15 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - PR #38 remains open and Draft on `dev/mungil-language` at its original head; it was not rebased, merged, retargeted or force-pushed.
 - MGB1 v0.1, MGB2 and WASM32 production backends remain untouched by this typed f64/bool frontend. The new function frontend remains interpreter-only and does not yet provide typed backend lowering.
 - Next gates: independent review of parser/IR/runtime implementation; confirm adversarial normalization coverage at the whole-program envelope boundary; retain exact-head CI; then proceed to typed backend ABI/lowering as a separate design and compatibility milestone. Keep modules/imports, source maps/debugger, host ABI, capability-limited WASM execution and game/asset APIs open under Issue #30.
+
+
+## 2026-12-15 — Parser identifier diagnostics and exact-head CI closure
+
+- Parser hardening: function and parameter identifiers are now validated during parsing using the canonical `isValidMungilIdentifier` rule. Reserved and overlong names produce source diagnostics at the offending token span rather than a later IR error at offset 0.
+- Regression tests cover reserved function names (`true`), reserved parameter names (`let`), and a 65-character identifier.
+- Test-fixture correction: the first CI attempt exposed that the generated max-function-count fixture used `f64`, which is a reserved type keyword. The fixture now uses `func0..func64`, isolating the 64-function boundary test from identifier-reservation behavior.
+- Final source/test head: `97aee4272121faa0f4b439ef0c5fffdd9f8801b0`.
+- Exact-head pull-request workflows all completed successfully: Validate QEngine Web run `49506208640`; QEngine Web E2E run `49506208876`; QEngine Agent API Container run `49506208106`; Build and deploy QEngine Web run `49506208532`; Secret scanning run `49506208526`.
+- Deployment qualification: the Build and deploy workflow completed successfully for the pull-request event; this is not evidence of a production deployment. Deployment was not claimed.
+- PR #76 remains open and Draft for review. PR #38 remains untouched. No merge, rebase, retarget, or force-push was performed. MGB1 v0.1, MGB2, WASM32 and production toolchain contracts remain unchanged.
+- Next engineering gate: independent review of typed-program normalization and parser/IR/runtime boundaries, followed by a separately specified typed backend ABI/lowering design. No typed native/WASM backend support is claimed.
