@@ -1372,3 +1372,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Main merge commit `01bfb76f3575dd0766d72d4a12234bdae8930c44` passed post-merge Validate QEngine Web (`49594548161`), Secret Scanning (`49594548258`) and full QEngine Web E2E (`49594548327`).
 - The post-merge E2E completed IndexedDB asset-store, legacy PWA, root desktop/mobile/game/offline, Godot 4 headless and all three Lighthouse/Web Vitals threshold runs successfully.
 - Runtime security implementation is therefore verified on its PR head and after promotion. Operator-owned KMS/secret-store, TLS ingress, artifact signing/provenance and live host telemetry remain outside repository CI.
+
+
+## 2026-12-16 — PR disposition and live issue reconciliation
+
+- Verified current `main` at `78039879fac3bb85f97c62c2924575cbf4065933` after PR #92 merge. Exact PR-head Validate, Secret Scanning, MCP Bridge and Web E2E passed; post-merge Validate (`49596178604`) and Secret Scanning (`49596178605`) passed. Docs-only push did not trigger Web E2E.
+- Closed superseded PR #29 and #38 without merging their divergent branches. Their source branches and commit history remain preserved. The closures do not mark issues #20–#30 or #36 complete.
+- Recreated the missing governed `integration/asset-workspace-mainline` branch from the verified main baseline. This restores the branch required by `docs/INTEGRATION_GOVERNANCE.md`; no direct write to main was made.
+- Live inventory: zero open PRs and 11 open issues (#20–#28, #30, #36, #71). Issue #71 remains owner-blocked on Firebase console values, Google sign-in enablement and authorized domain. Do not fabricate configuration or close it without a live auth/deployment smoke test.
+- Issue #36 remains partial despite merged asset-store concurrency hardening (#88). Preview/decoder coverage, 3D capability/dependency handling, full browser cancellation/recovery, physical low-resource-device/accessibility acceptance, runtime binding and production operational controls remain outstanding.
+- This entry records repository state and PR disposition only. No application source, tests, dependencies or production configuration changed; no additional issue is marked done by this documentation update.
