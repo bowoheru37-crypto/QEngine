@@ -1196,3 +1196,11 @@ Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531
 - The root React test configuration independently exposed one visible, unnamed input on the Prompt Studio view. Added bounded DOM markup and parent-text diagnostics to the failure payload so the next exact-head run identifies the actual control without weakening the accessible-name assertion.
 - The legacy PWA suite reported 38 passed and two failures, both from the misrouted root UI audit. Root React suite also failed on the unnamed input assertion; all remaining test outcomes must be rechecked on the new head.
 - This correction changes test harness isolation and diagnostic quality only. It does not claim the unnamed input is fixed, does not change production runtime behavior, and does not authorize merge. The next run must pass both legacy PWA and root React desktop/mobile audits on the exact same head.
+
+
+## 2026-12-15 — Prompt Studio accessible-name defect fixed
+
+- The root React audit's DOM diagnostics isolated the unnamed control to the Prompt Studio field `Arah Visual & Kontrol`. Its visible label was a sibling `<label>` without `htmlFor`, and the input had no matching `id`.
+- Corrected the existing field in `src/components/PromptStudioView.tsx` by assigning the stable input id `qengine-design-controls` and associating the label through `htmlFor`. No duplicate input, component, state variable, or helper was introduced.
+- Kept the browser audit strict: it still inventories visible interactive controls and fails on unnamed controls. The legacy PWA config now excludes this root-only audit, while the root config remains its only runner.
+- The correction is source-level and awaits full exact-head CI proof. Do not treat the previous red E2E run as passing evidence; verify new legacy PWA, root React desktop/mobile, API health, Lighthouse, and all other required checks after the current branch head.
