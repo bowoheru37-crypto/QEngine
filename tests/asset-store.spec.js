@@ -474,3 +474,89 @@ test("prevents identical content from being stored concurrently in two tabs", as
   expect(totals).toEqual({ count: 1, sizeBytes: 6 });
   await secondPage.close();
 });
+
+
+test("enforces checksum uniqueness for atomic asset batches, including concurrent tabs", async ({ page, context }) => {
+  const secondPage = await context.newPage();
+  await secondPage.goto("/tests/asset-store-harness.html");
+  await expect(secondPage.locator("html")).toHaveAttribute("data-ready", "true");
+
+  const createEntry = async (targetPage, assetId) => targetPage.evaluate(async ({ assetId }) => {
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x31, 0x32]);
+    const blob = new Blob([bytes], { type: "image/png" });
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const sha256 = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
+    return {
+      asset: {
+        id: assetId,
+        name: assetId + ".png",
+        path: "assets/image/" + assetId + ".png",
+        kind: "image",
+        format: "png",
+        mimeType: "image/png",
+        sizeBytes: blob.size,
+        sha256,
+        importedAt: new Date().toISOString(),
+        source: "project-import",
+        validation: "validated",
+        preview: { available: true, mode: "image" },
+        dependencies: []
+      },
+      blob
+    };
+  }, { assetId });
+
+  const internalDuplicate = await page.evaluate(async () => {
+    const api = window.qengineAssetStore;
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x31, 0x32]);
+    const blob = new Blob([bytes], { type: "image/png" });
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const sha256 = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
+    const makeEntry = id => ({
+      asset: {
+        id, name: id + ".png", path: "assets/image/" + id + ".png",
+        kind: "image", format: "png", mimeType: "image/png", sizeBytes: blob.size,
+        sha256, importedAt: new Date().toISOString(), source: "project-import",
+        validation: "validated", preview: { available: true, mode: "image" }, dependencies: []
+      },
+      blob
+    });
+    try {
+      await api.saveStoredAssets("project_batch_internal_duplicate", [
+        makeEntry("asset_batch_duplicate_a"),
+        makeEntry("asset_batch_duplicate_b")
+      ]);
+      return "NO_ERROR";
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  });
+  expect(internalDuplicate).toBe("ASSET_DUPLICATE_CHECKSUM");
+  expect(await page.evaluate(() => window.qengineAssetStore.getStoredAssetTotals("project_batch_internal_duplicate")))
+    .toEqual({ count: 0, sizeBytes: 0 });
+
+  const [firstEntry, secondEntry] = await Promise.all([
+    createEntry(page, "asset_batch_race_a"),
+    createEntry(secondPage, "asset_batch_race_b")
+  ]);
+  const writeBatch = (targetPage, entry) => targetPage.evaluate(async entry => {
+    try {
+      await window.qengineAssetStore.saveStoredAssets("project_batch_duplicate_race", [entry]);
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }, entry);
+
+  const results = await Promise.all([
+    writeBatch(page, firstEntry),
+    writeBatch(secondPage, secondEntry)
+  ]);
+  expect(results.filter(result => result.ok)).toHaveLength(1);
+  expect(results.filter(result => !result.ok)).toEqual([
+    { ok: false, error: "ASSET_DUPLICATE_CHECKSUM" }
+  ]);
+  expect(await page.evaluate(() => window.qengineAssetStore.getStoredAssetTotals("project_batch_duplicate_race")))
+    .toEqual({ count: 1, sizeBytes: 6 });
+  await secondPage.close();
+});
