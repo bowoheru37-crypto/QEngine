@@ -1251,3 +1251,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added/ported focused regression tests for cycles, long dependency chains, malformed dependencies, duplicate mechanic edges, AI bounds, sparse/deep serialization and deep immutability.
 - Preserved the current Asset Studio and prompt-pipeline implementations already merged through PR #74; did not overwrite the overlapping browser test file from the stale PR #75 branch.
 - PR #75 remains a source/history branch only; these selected changes are now carried by PR #77 and require fresh exact-head validation before merge.
+
+
+## 2026-12-15 — QEngine E2E setup latency audit and remediation
+
+- Investigated PR #79 E2E run `49577088273` from job logs. It passed but took approximately 16m 48s. The dominant cost was `playwright install --with-deps chromium`: approximately 14m 44s, including APT downloads of 36.3 MB at an average 42.3 kB/s. The IndexedDB, legacy PWA and root React browser suites took approximately 5s, 10s and 24s.
+- Created tracking issue [#80](../issues/80) with the measured baseline and acceptance criteria.
+- On governed branch `integration/asset-workspace-mainline`, changed `.github/workflows/e2e-qengine-web.yml` to use the official Playwright `v1.66.0-noble` container with preinstalled Chromium/system dependencies, cache isolated `tests/node_modules` by `tests/package.json`, verify browser and Playwright versions before running tests, and use the pinned browser path for Lighthouse.
+- Removed per-run APT/browser dependency installation. Retained every existing browser suite, Godot headless validation, all three sequential Lighthouse audits and every existing score/Web Vitals threshold. Lighthouse was deliberately not parallelized because concurrent CPU load could invalidate performance measurements.
+- Workflow commit: `abace0721e46c441cd069f645c0fdd5bc95f14b6`. Exact-head validation is pending; no speedup, test pass on the modified workflow, PR merge, or production deployment is claimed.
+- Next: validate the final docs-synchronized head, inspect browser/container compatibility, measure actual duration, update issue #80 and the execution ledger, and promote only after all required checks pass.
