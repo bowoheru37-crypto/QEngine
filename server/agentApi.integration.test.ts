@@ -125,6 +125,10 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
       }
     }, STARTUP_TIMEOUT_MS, `QEngine server did not start. Output: ${childOutput}`);
 
+    const publicHealth = await fetch(`${baseUrl}/api/health`);
+    assert.equal(publicHealth.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(publicHealth.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+
     const unauthorized = await fetch(`${baseUrl}/api/agent/health`);
     assert.equal(unauthorized.status, 401);
     const authorized = await fetch(`${baseUrl}/api/agent/health`, {
