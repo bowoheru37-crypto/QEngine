@@ -1,7 +1,7 @@
 # Mungil Typed Functions — Mainline Integration Plan
 
 **Date:** 2026-12-15  
-**Status:** implemented on the isolated development branch; exact-head CI verification pending  
+**Status:** implemented on the isolated development branch; exact-head CI passed on `6c6142b42a314c9c489a1eb539ca523d7780bffe` (2026-12-15).  
 **Target branch:** `dev/mungil-typed-functions-mainline`  
 **Compatibility baseline:** current `main` Mungil v0.3.0, MGB1 v0.1 and MGB2/WASM32
 
@@ -82,3 +82,16 @@ The typed function frontend is now implemented in the isolated typed modules:
 
 The focused typed suite passed 45 tests (0 failures) at exact source head `50348fbdd4f7467b658d308c56c11d2bea00d9d6`. Exact-head GitHub Actions passed: production build/typecheck, lint/security/script checks, planning-adapter tests (57 passed), production Docker smoke, GitHub Pages build/artifact verification, Agent API container, secret scanning, Chromium desktop/mobile E2E, Godot headless validation, and Lighthouse/Web Vitals thresholds. The implementation remains interpreter-only; no MGB1/MGB2/WASM32 or production toolchain code was changed. The implementation remains interpreter-only; no MGB1/MGB2/WASM32 or production toolchain code was changed.
 
+
+
+## Exact-head verification — 2026-12-15
+
+The documentation synchronization commit is included in exact head `6c6142b42a314c9c489a1eb539ca523d7780bffe`. All five pull-request workflows completed successfully on that exact SHA:
+
+- QEngine Agent API Container — run `49465537509`: success.
+- Build and deploy QEngine Web — run `49465537497`: success.
+- Secret scanning — run `49465537457`: success.
+- Validate QEngine Web — run `49465537450`: success.
+- QEngine Web E2E — run `49465537355`: success.
+
+The branch is 53 commits ahead and 0 behind `main`; PR #76 is open, Draft and reported mergeable. This is CI evidence, not approval to merge. PR #38 remains open and Draft on its original branch. No MGB1/MGB2/WASM32 backend compatibility claim is made by this frontend milestone. Any subsequent source or documentation commit must receive its own exact-head validation before acceptance.
