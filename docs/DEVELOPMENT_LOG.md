@@ -1264,3 +1264,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Code head b814a26f199694d22136c5d2ec15f42d4189d019 passed exact-head CI: Secret Scanning 49575884806; Build 49575884834; Validate 49575884667; QEngine Web E2E 49575884653. E2E included IndexedDB, legacy PWA, root React desktop/mobile/game/offline tests, Godot 4 headless, three Lighthouse audits and enforced Lighthouse/Web Vitals thresholds. Lighthouse artifact: qengine-lighthouse-report 16896284782.
 - PR #79 is a bounded selective integration, not full Mungil issue acceptance. PR #38 remains Draft/open as historical source pending separate asset-workspace and documentation reconciliation. Issue #30 remains open.
 - Added/updated the current Mungil handoff, documentation index, execution ledger and README to reflect the verified code head and prevent stale branch instructions from being reused. Documentation commit(s) require fresh exact-head CI before PR #79 can merge.
+
+
+## 2026-12-15 — Mungil browser workbench merged to main
+
+- PR #79 merged by squash at `40ed88edeb5dbfe4e67d992856449f8e4df5a150` from exact head `0c9e0bbe4960cbc41debe11f3c84c049babd883e`.
+- Integrated the isolated lazy-loaded browser Mungil Workbench against the canonical `src/lib/mungilToolchain.ts` v0.3.0. Added a dedicated navigation entry and Chromium coverage for typed/source compile-run, source and bytecode import/export, and WASM validation-only import.
+- Compatibility boundary preserved: no legacy compiler/runtime/typed-IR replacement; no dependency changes; arbitrary imported WASM is compiled for validation only and is not instantiated or executed.
+- Exact PR-head workflows: Validate 49577088547 PASS; Secret Scanning 49577088333 PASS; Build/artifact 49577088266 PASS (Pages deployment skipped on PR event); MCP Bridge 49577088221 PASS; Web E2E 49577088273 PASS. Review thread and review submission lists were empty.
+- Post-merge push workflow lookup and combined commit status had not yet reported checks at this log update. Recheck main SHA `40ed88edeb5dbfe4e67d992856449f8e4df5a150`; do not claim post-merge verification until runs complete.
+- Issue #30 updated: this accepts only the workbench integration slice. Native typed bytecode lowering, modules/imports, closures, host ABI, sandboxed runtime and engine integration remain open.
