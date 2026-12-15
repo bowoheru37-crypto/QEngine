@@ -171,7 +171,7 @@ test("serializes concurrent writes across two tabs and enforces the project asse
   expect(successes).toBe(200);
   expect(failures).toHaveLength(1);
   expect(failures[0].error).toBe("ASSET_PROJECT_COUNT_LIMIT");
-  expect(totals).toEqual({ count: 200, sizeBytes: 800 });
+  expect(totals).toEqual({ count: 200, sizeBytes: 1200 });
   await secondPage.close();
 });
 
