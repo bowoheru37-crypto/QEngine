@@ -19,7 +19,13 @@ const MIME_BY_FORMAT: Partial<Record<GameAssetFormat, string>> = {
   wav: 'audio/wav',
 };
 
-const SUPPORTED_FORMATS = new Set<GameAssetFormat>(['png', 'webp', 'gif', 'mp3', 'ogg', 'wav']);
+/** Single source of truth for formats accepted by Project Asset Library intake. */
+export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'webp', 'gif', 'mp3', 'ogg', 'wav'] as const satisfies readonly QEngineAssetFormat[];
+
+/** File-picker hint derived from the validated intake allowlist (not a security boundary). */
+export const PROJECT_ASSET_LIBRARY_ACCEPT = PROJECT_ASSET_LIBRARY_FORMATS.map((format) => `.${format}`).join(',');
+
+const SUPPORTED_FORMATS = new Set<GameAssetFormat>(PROJECT_ASSET_LIBRARY_FORMATS);
 
 export interface ProjectAssetImportInfo {
   name: string;
