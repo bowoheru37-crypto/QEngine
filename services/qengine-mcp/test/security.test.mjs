@@ -14,6 +14,8 @@ test('bearer validation requires exact token and constant-time comparable length
   assert.equal(isValidBearerToken(`Bearer ${token}x`, token), false);
   assert.equal(isValidBearerToken(token, token), false);
   assert.equal(isValidBearerToken(`Bearer ${token}`, 'short'), false);
+  assert.equal(isValidBearerToken(`Bearer ${token}`, token + 'different'), false);
+  assert.equal(isValidBearerToken(`Bearer ${token}\\n`, token), false);
 });
 
 test('host validation is exact and case insensitive', () => {
