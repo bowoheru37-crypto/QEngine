@@ -1297,3 +1297,10 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Code/test commits: `dd460d962defd5108a95cdb594a45c734ddd1aef`, `385443df13219ccb18e2764c4592a5c9a6314292`, `05af5a0d312e8824cb4c47375c0dbe5a1f860192`.
 - Final current branch head at this ledger update: `05af5a0d312e8824cb4c47375c0dbe5a1f860192`. Its exact-head push/PR validation is pending. Earlier-head results do not validate this code.
 - PR #88 remains Draft/open and issue #36 remains open. Do not merge until all required exact-head checks pass; remaining format/preview, device/accessibility and operational criteria remain explicitly unaccepted.
+
+
+### CI orchestration correction — duplicate E2E triggers
+
+- The exact-head integration branch triggered both `push` and `pull_request` E2E runs; both latest-head runs were cancelled before a full test result. This is redundant execution on the same promotion commit, not a test pass.
+- Updated `.github/workflows/e2e-qengine-web.yml` so E2E push runs only on `main`; integration branches are covered by the existing pull_request trigger. Post-merge main push retains full browser/Godot/Lighthouse validation.
+- Coverage and thresholds are unchanged. The workflow edit creates a new PR head; verify one complete E2E run on that exact head before promotion.
