@@ -34,7 +34,7 @@ export const MungilWorkbenchView: React.FC = () => {
       const output = compileMungil(source);
       setCompiled(output);
       setResult(runMungilBytecode(output.bytecode));
-      setDiagnostic(`Compile berhasil · ${output.instructionCount} instruksi · bytecode MGB1 · WASM MVP validasi tersedia.`);
+      setDiagnostic(`Compile berhasil · ${output.instructionCount} instruksi · bytecode MGB${output.bytecodeVersion} · WASM MVP tersedia.`);
     } catch (error) {
       setCompiled(null);
       setResult(null);
@@ -88,9 +88,9 @@ export const MungilWorkbenchView: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-sm font-bold"><Code2 className="h-5 w-5 text-emerald-500" /> Mungil Language Workbench</div>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Source → AST → Binary Bytecode (MGB1) → WebAssembly MVP</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Source → AST → Binary Bytecode (MGB1/MGB2) → WebAssembly MVP</p>
         </div>
-        <span className="rounded-full border border-emerald-500/30 px-3 py-1 text-[11px] font-semibold text-emerald-600">Language v0.1.0 · Experimental</span>
+        <span className="rounded-full border border-emerald-500/30 px-3 py-1 text-[11px] font-semibold text-emerald-600">Language v0.3.0 · Experimental</span>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,0.75fr)]">
@@ -135,7 +135,7 @@ export const MungilWorkbenchView: React.FC = () => {
             </div>
           </div>
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] leading-5 text-slate-600 dark:text-slate-300">
-            <strong>Scope v0.1:</strong> arithmetic expressions, f64 constants and operators only. No loops, memory access, filesystem, networking, imports or arbitrary host calls. Full game scripting, physics and asset APIs are later compiler/runtime phases.
+            <strong>Execution boundary:</strong> programs run through the bounded Mungil VM. Imported WASM is validation-only and is never instantiated by this workbench. Host capabilities remain explicit and constrained by the compiler/runtime contract.
           </div>
         </aside>
       </div>
