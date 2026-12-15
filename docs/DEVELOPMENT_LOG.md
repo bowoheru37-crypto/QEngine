@@ -1315,3 +1315,10 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - ProjectAssetLibrary now treats this specific race outcome as a skipped duplicate and continues the remaining batch, preserving the existing user-facing duplicate summary.
 - Updated the cross-tab count-limit E2E fixture to use distinct byte content per asset so it continues to test count capacity rather than colliding with the new duplicate policy. Added a two-tab same-content race regression.
 - Validation is pending on the exact integration branch head. No CI or browser test success is claimed yet; issue #36 remains open for media decoders, 3D preview, device/assistive-tech and operational acceptance.
+
+
+### Exact-head E2E fixture correction — 2026-12-15
+
+- Initial PR #88 head `7fb6e2630f1dddfae4ab0dfab7baa6868d5baf7c` triggered exact-head validation and E2E.
+- The first IndexedDB E2E attempt exposed a stale aggregate-size expectation in the existing 200-item capacity test: the test fixture was deliberately changed from 4-byte identical payloads to 6-byte unique payloads to isolate count-limit behavior from duplicate-content enforcement, but the expected total remained 800 bytes.
+- Corrected the expected total to 1,200 bytes (200 × 6). This changes only the fixture assertion; production limits and behavior are unchanged. The original head remains recorded as a failed validation attempt; all required checks must rerun on the corrected head.
