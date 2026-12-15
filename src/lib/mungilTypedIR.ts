@@ -167,7 +167,7 @@ export function normalizeTypedIR(root: unknown, limits: TypedIRLimits = {}): Typ
   }
 }
 
-function checkNormalizedTypedIR(root: TypedExpr, limits: TypedIRLimits = {}, signatures: ReadonlyMap<string, TypedFunctionSignature> = new Map()): TypedCheckResult {
+function checkNormalizedTypedIR(root: TypedExpr, limits: TypedIRLimits = {}, signatures: ReadonlyMap<string, TypedFunctionSignature> = new Map(), initialEnv: Env = new Map()): TypedCheckResult {
   const positiveLimit = (value: number | undefined, fallback: number) =>
     Number.isSafeInteger(value) && value! > 0 ? value! : fallback;
   const bound = {
@@ -273,7 +273,7 @@ function checkNormalizedTypedIR(root: TypedExpr, limits: TypedIRLimits = {}, sig
     return result;
   };
 
-  const type = visit(root, new Map(), new Set(), 0, "$");
+  const type = visit(root, new Map(initialEnv), new Set(initialEnv.keys()), 0, "$");
   return { ok: diagnostics.length === 0, type, diagnostics };
 }
 
@@ -300,6 +300,7 @@ function optimizeTypedIRNode(root: TypedExpr): TypedExpr {
     return { ...root, value };
   }
   if (root.kind === "block") return { ...root, expressions: root.expressions.map(optimizeTypedIRNode) };
+  if (root.kind === "call") return { ...root, args: root.args.map(optimizeTypedIRNode) };
   if (root.kind !== "binary") return root;
   const left = optimizeTypedIRNode(root.left), right = optimizeTypedIRNode(root.right);
   if (left.kind === "number" && right.kind === "number") {
@@ -321,4 +322,10 @@ function optimizeTypedIRNode(root: TypedExpr): TypedExpr {
     if (root.op === "==") return { kind: "boolean", value: left.value === right.value, type: "bool" };
   }
   return { ...root, left, right };
+}
+
+export function checkTypedIRWithSignatures(root: TypedExpr, signatures: ReadonlyMap<string, TypedFunctionSignature>, initialEnv: ReadonlyMap<string, MungilType> = new Map(), limits: TypedIRLimits = {}): TypedCheckResult {
+  const normalized = normalizeTypedIR(root, limits);
+  if (!normalized.ok) return { ok: false, diagnostics: [normalized.diagnostic] };
+  return checkNormalizedTypedIR(normalized.ir, limits, signatures, new Map(initialEnv));
 }
