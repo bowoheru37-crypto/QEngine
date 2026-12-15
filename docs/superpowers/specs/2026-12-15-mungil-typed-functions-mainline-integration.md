@@ -105,3 +105,11 @@ The branch is 53 commits ahead and 0 behind `main`; PR #76 is open, Draft and re
 - Corrected exact source/test head: `97aee4272121faa0f4b439ef0c5fffdd9f8801b0`.
 - All five exact-head PR workflows passed: Validate QEngine Web `49506208640`; QEngine Web E2E `49506208876`; QEngine Agent API Container `49506208106`; Build and deploy QEngine Web `49506208532`; Secret scanning `49506208526`.
 - The pull-request Build/deploy workflow result is not a production deployment confirmation. PR #76 remains Draft pending review; PR #38 and production MGB1/MGB2/WASM32 contracts remain unchanged.
+
+
+## Local binding identifier validation — 2026-12-15
+
+- Parser applies the canonical identifier validator to local `let` binding names as well as function and parameter identifiers. Invalid/reserved and overlong binding names report `SOURCE_BINDING_NAME` at the source token span.
+- Tests assert rejection of reserved name `let`, a 65-character identifier, and exact diagnostic start/end offsets.
+- Exact code/test head `2379a24f036ec330652b8722e8a2a3a323b6a105` passed all five PR workflows: Validate `49509284423`, Secret scanning `49509284416`, Agent API Container `49509284462`, Web E2E `49509284437`, Build/deploy workflow `49509284408`.
+- GitHub Pages deploy job was skipped on the PR event; this is not a deployment confirmation. PR #76 remains Draft; stable production contracts were not changed.
