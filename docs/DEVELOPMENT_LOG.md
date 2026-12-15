@@ -1193,3 +1193,16 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added `test:mungil-typed` and included it in the required `test:planning-adapter` gate.
 - Opened Draft PR #76 against current `main` for review and CI. At this checkpoint, CI runs have not yet been observed for its exact head; no test pass is claimed. Named typed functions/calls remain unimplemented and are explicitly out of scope for this trust-boundary checkpoint.
 - PR #38 remains open and Draft on its original branch; no merge/rebase/retarget was performed.
+
+
+## 2026-12-15 — Add bounded typed function frontend
+
+- Extended typed IR with explicit call expressions and signature-aware semantic checking while preserving expression-only runtime behavior; standalone expression runtime rejects program-only calls explicitly.
+- Added a separate typed program model and normalization boundary for function declarations, parameter descriptors, and entry expression. Program node budget is aggregated across function bodies and entry expression.
+- Added ordered function signature checking: earlier functions and direct self-recursion are visible; forward references and mutual recursion are rejected. Function parameter environments are isolated from the entry expression and other functions.
+- Added typed function source grammar: outer program block, declarations before entry expression, mandatory parameter and return annotations, and positional calls.
+- Added bounded interpreter frames with left-to-right, exactly-once argument evaluation, fuel metering, and independent call-depth ceiling. No host capabilities or closure capture are introduced.
+- Added compiler APIs: `compileMungilTypedProgramSource` and `runMungilTypedProgramSource`. Legacy expression-only APIs remain compatible.
+- Added typed function IR/checker/runtime/parser/compiler tests and documentation in `docs/MUNGIL_TYPED_FUNCTIONS.md`.
+- Focused typed frontend suite passed at the last observed exact-head validation: 43 tests, 0 failures. A later aggregate-node-budget test and documentation commits are now on the branch; exact-head CI for the newest commit is still required.
+- This milestone remains interpreter-only. No MGB1, MGB2, WASM32, or production toolchain backend changes were made. PR #38 remains untouched and Draft.
