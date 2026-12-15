@@ -48,3 +48,25 @@ test("rejects mutual recursion through ordered declaration visibility", () => {
   const mutual = "{ fn first(x: f64) -> f64 { second(x) }; fn second(x: f64) -> f64 { first(x) }; first(1) }";
   assert.equal(parseMungilTypedProgramSource(mutual).diagnostics[0]?.code, "SOURCE_UNKNOWN_FUNCTION");
 });
+
+test("rejects reserved function and parameter identifiers at their source spans", () => {
+  const reservedFunction = "{ fn true() -> f64 { 1 }; true() }";
+  const functionResult = parseMungilTypedProgramSource(reservedFunction);
+  assert.equal(functionResult.ok, false);
+  assert.equal(functionResult.diagnostics[0]?.code, "SOURCE_FUNCTION_NAME");
+  assert.equal(functionResult.diagnostics[0]?.offset, reservedFunction.indexOf("true"));
+  assert.equal(functionResult.diagnostics[0]?.endOffset, reservedFunction.indexOf("true") + 4);
+
+  const reservedParameter = "{ fn identity(let: f64) -> f64 { 1 }; identity(1) }";
+  const parameterResult = parseMungilTypedProgramSource(reservedParameter);
+  assert.equal(parameterResult.ok, false);
+  assert.equal(parameterResult.diagnostics[0]?.code, "SOURCE_PARAMETER_NAME");
+  assert.equal(parameterResult.diagnostics[0]?.offset, reservedParameter.indexOf("let"));
+  assert.equal(parameterResult.diagnostics[0]?.endOffset, reservedParameter.indexOf("let") + 3);
+
+  const overlong = "a".repeat(65);
+  const longName = "{ fn " + overlong + "() -> f64 { 1 }; 1 }";
+  const longNameResult = parseMungilTypedProgramSource(longName);
+  assert.equal(longNameResult.diagnostics[0]?.code, "SOURCE_FUNCTION_NAME");
+  assert.equal(longNameResult.diagnostics[0]?.offset, longName.indexOf(overlong));
+});
