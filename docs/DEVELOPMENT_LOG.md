@@ -1223,3 +1223,15 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Confirmed PR #75 independently owns the Universal Game DNA canonicalization and is already structured around a single server schema plus workspace compatibility aliases. Do not repeat this work elsewhere.
 - These findings do not authorize merging or deleting files from PR #38, #75 or #76. Keep their Draft/review gates and branch history intact until governed integration is complete.
 
+
+
+## 2026-12-15 — Documentation ownership and live-state reconciliation
+
+- Re-read the canonical documentation index, integration governance, execution ledger, web roadmap, completion checklist, dated repository audit, mobile audit, and chronological development log before changing documentation.
+- Confirmed the documentation roles are distinct rather than redundant: index/navigation, live status, governance, architecture, roadmap, acceptance criteria, immutable audit evidence, and chronological history. Keep these files separate; consolidate only when subject ownership and purpose are genuinely identical.
+- Rechecked PR #74 at exact head `e578dec1b2055ef1fa853e5cea677c24465bae7e`. Root build/PWA, Prompt Studio static checks, Agent API, MCP, secret scanning and production artifact build passed. Chromium desktop/mobile E2E failed at `tests/root-app.spec.js:233` because the Project Asset Studio test could not locate the accessible `Tambah aset` file-input label. Lighthouse thresholds passed independently. Exact evidence and remediation guardrails are recorded in `docs/WEB_EXECUTION_LEDGER.md`.
+- Reconfirmed PR #75 is Draft/open and currently reports non-mergeable against its integration base; PR #38/#76 share 10 typed-Mungil paths with different implementation blobs. These are integration-lineage conflicts, not safe duplicate deletions.
+- Updated the execution ledger with the current live baseline, exact SHA, per-workflow outcomes, E2E failure locator, Lighthouse metrics, and cross-PR safeguards. Historical audit snapshots and earlier chronology were not rewritten.
+- Documentation-only commit: `a496413d054b7869de76517c66d33810ec19ed14` (ledger synchronization). This development-log entry is a further documentation commit and must itself receive exact-head CI; no earlier workflow result transfers automatically.
+- No source/runtime/dependency/schema/provider/deployment changes, PR merge, production deployment, or physical-device acceptance are claimed.
+- Next gated work: inspect the actual Project Asset Studio component and test semantics, fix the accessible locator/control contract without weakening coverage, then run the complete required exact-head workflow matrix. Only after that should the integration PR and stacked dependencies be reconsidered.
