@@ -1,8 +1,10 @@
 name: QEngine Web E2E
 
 on:
+  # Integration branches are validated by pull_request; avoid duplicate push+PR
+  # E2E runs competing for the same concurrency group on an open promotion PR.
   push:
-    branches: [main, integration/asset-workspace-mainline]
+    branches: [main]
     paths:
       - "apps/qengine-prompt-studio/**"
       - "src/**"
