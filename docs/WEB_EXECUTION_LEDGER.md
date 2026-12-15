@@ -1228,3 +1228,25 @@ Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531
 - PR #79 deliberately does not copy the older compiler, typed frontend, asset store or asset validation modules from PR #38. Remaining PR #38 AssetWorkspace/assetPipeline/assetBundle changes require separate behavior and duplication audit against main's project asset import/export, manifest, bundle, storage and world-document systems.
 - The branch handoff and typed-language docs from PR #38 were not copied verbatim because their PR pointers and milestone status are stale; canonical typed-function/toolchain contracts remain in docs/MUNGIL_TYPED_FUNCTIONS.md and docs/MUNGIL_LANGUAGE_WASM_TOOLCHAIN.md.
 - PR #79 remains Draft pending final documentation-head CI and review. No merge, issue closure, production deployment or physical-device acceptance is claimed here.
+
+
+## Current live checkpoint — after PR #79 merge (2026-12-15)
+
+**Current main SHA:** `40ed88edeb5dbfe4e67d992856449f8e4df5a150`.
+
+### Latest merge
+- PR #79 merged successfully to main at `40ed88edeb5dbfe4e67d992856449f8e4df5a150`.
+- Exact PR head `0c9e0bbe4960cbc41debe11f3c84c049babd883e`: Validate 49577088547 PASS; Secret Scanning 49577088333 PASS; Build/artifact 49577088266 PASS (deployment skipped for PR event); MCP Bridge 49577088221 PASS; Web E2E 49577088273 PASS.
+- No review submissions or unresolved review threads were returned. Post-merge push workflow lookup and combined commit status had no records yet; post-merge validation remains PENDING.
+
+### Open PR merge disposition
+- #81: Draft; Playwright setup optimization. Exact final head/branch still needs to be identified and checked; preserve all browser suites, Lighthouse repetitions and thresholds; record duration versus the 16m 48s baseline.
+- #38: Draft, historical divergent branch; 159 ahead / 181 behind main. No wholesale merge.
+- #29: Draft, Mungil Engine 2.0; 196 ahead / 184 behind main. Selective reconciliation and full unmet acceptance remain required.
+- #82: first documentation reconciliation PR was based on the pre-#79 main SHA and overlaps #79's documentation files. Supersede it with the current-main documentation PR; do not merge the stale-base branch.
+
+### Open issues
+Thirteen issue checkpoint comments were posted (#20–#28, #30, #36, #71, #80). Issue #30 additionally records PR #77/#78 and #79 merges and explicitly retains the remaining language/WASM/engine acceptance scope. Issue #80 remains open pending exact-head E2E and measured runtime comparison. Issue #71 remains dependent on owner-side Firebase configuration.
+
+### Safety disposition
+PR #79 closes only the browser-workbench integration slice. No broader Mungil Engine 2.0, full typed-to-bytecode toolchain, production provider, Firebase authentication, physical-device, or asset-production acceptance is implied. Do not close issues or merge remaining Draft PRs until their own exact-head and acceptance gates pass.
