@@ -1251,3 +1251,16 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added/ported focused regression tests for cycles, long dependency chains, malformed dependencies, duplicate mechanic edges, AI bounds, sparse/deep serialization and deep immutability.
 - Preserved the current Asset Studio and prompt-pipeline implementations already merged through PR #74; did not overwrite the overlapping browser test file from the stale PR #75 branch.
 - PR #75 remains a source/history branch only; these selected changes are now carried by PR #77 and require fresh exact-head validation before merge.
+
+
+## 2026-12-15 — Mungil Workbench selectively reconciled onto current mainline
+
+- Audited PR #38 against current main. Its branch is substantially diverged; wholesale merge remains prohibited.
+- Confirmed current main already owns the newer Mungil v0.3.0 production toolchain (MGB1/MGB2/WASM32), typed IR/parser/compiler/runtime/functions and associated test suites. These were not copied from the older branch.
+- Confirmed current main already owns canonical asset contracts, asset storage, project asset import/export and world-document validation. The older PR #38 AssetWorkspace/assetPipeline/assetBundle path remains under separate behavior-level audit; it was not blindly ported.
+- Created integration/mungil-workbench-mainline from main baseline aef4490d151dd5e9e52b3e740900df401ea71a11 and opened PR #79.
+- Ported src/components/MungilWorkbenchView.tsx, added lazy navigation in src/App.tsx, and added a Chromium E2E test in tests/root-app.spec.js. The UI uses the current canonical compileMungil, runMungilBytecode and inspectMungilBytecode APIs. No duplicate compiler/runtime or package dependency was introduced.
+- Updated the Workbench to display the actual MGB1/MGB2 bytecode version. Browser coverage exercises MGB1 arithmetic, MGB2 loops/mutable locals, source and bytecode import/export, and validation-only imported WASM (not instantiated or executed).
+- Code head b814a26f199694d22136c5d2ec15f42d4189d019 passed exact-head CI: Secret Scanning 49575884806; Build 49575884834; Validate 49575884667; QEngine Web E2E 49575884653. E2E included IndexedDB, legacy PWA, root React desktop/mobile/game/offline tests, Godot 4 headless, three Lighthouse audits and enforced Lighthouse/Web Vitals thresholds. Lighthouse artifact: qengine-lighthouse-report 16896284782.
+- PR #79 is a bounded selective integration, not full Mungil issue acceptance. PR #38 remains Draft/open as historical source pending separate asset-workspace and documentation reconciliation. Issue #30 remains open.
+- Added/updated the current Mungil handoff, documentation index, execution ledger and README to reflect the verified code head and prevent stale branch instructions from being reused. Documentation commit(s) require fresh exact-head CI before PR #79 can merge.
