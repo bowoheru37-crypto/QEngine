@@ -70,6 +70,7 @@ function errorMessage(error: unknown): string {
     ASSET_SIGNATURE_MISMATCH: 'Isi file tidak cocok dengan format yang dinyatakan.',
     ASSET_IMAGE_DIMENSIONS_INVALID: 'Dimensi gambar tidak didukung atau terlalu besar untuk pratinjau aman.',
     ASSET_CHECKSUM_MISMATCH: 'Verifikasi checksum file gagal.',
+    ASSET_DUPLICATE_CHECKSUM: 'Konten identik sudah tersimpan di proyek ini; file duplikat dilewati.',
     ASSET_STORAGE_UNAVAILABLE: 'IndexedDB tidak tersedia pada browser ini.',
     ASSET_MEDIA_STRUCTURE_INVALID: 'Struktur file media tidak lengkap atau rusak. File ditolak sebelum disimpan.',
     ASSET_BUNDLE_ARCHIVE_LIMIT: 'Arsip ZIP harus berukuran maksimal 20 MB.',
@@ -258,9 +259,18 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
         }
         setProgress(`Menyimpan ${index + 1}/${incoming.length}: ${file.name}`);
         const safeBlob = file.slice(0, file.size, parsed.mimeType);
-        await saveStoredAsset(projectId, record, safeBlob, { signal: controller.signal });
-        imported += 1;
-        knownChecksums.add(record.sha256);
+        try {
+          await saveStoredAsset(projectId, record, safeBlob, { signal: controller.signal });
+          imported += 1;
+          knownChecksums.add(record.sha256);
+        } catch (cause) {
+          if (cause instanceof Error && cause.message === 'ASSET_DUPLICATE_CHECKSUM') {
+            duplicates += 1;
+            setProgress(`Duplikat dilewati: ${file.name}`);
+            continue;
+          }
+          throw cause;
+        }
       }
       if (controller.signal.aborted) setProgress(`Dibatalkan. ${imported} file berhasil disimpan.`);
       else setProgress(`${imported} file berhasil diimpor; ${duplicates} duplikat dilewati.`);
