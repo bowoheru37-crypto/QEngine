@@ -25,7 +25,7 @@ import type { ConsoleLogEntry, UniversalGameDnaDocument } from './lib/workspaceA
 import type { UserEngineSettings } from './lib/engineArchitecture';
 
 type ScreenView = 'home' | 'generating' | 'workspace';
-type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot' | 'ide' | 'assets' | 'workflow' | 'quality' | 'engine';
+type MainTab = 'generator' | 'prompt' | 'arcade' | 'godot' | 'ide' | 'assets' | 'workflow' | 'quality' | 'engine' | 'mungil';
 
 function formatGoogleAuthError(error: unknown): string {
   const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
@@ -52,6 +52,7 @@ const PromptStudioView = React.lazy(() => import('./components/PromptStudioView'
 const ArcadeView = React.lazy(() => import('./components/ArcadeView').then((module) => ({ default: module.ArcadeView })));
 const GodotExplorerView = React.lazy(() => import('./components/GodotExplorerView').then((module) => ({ default: module.GodotExplorerView })));
 const WebIdeView = React.lazy(() => import('./components/WebIdeView').then((module) => ({ default: module.WebIdeView })));
+const MungilWorkbenchView = React.lazy(() => import('./components/MungilWorkbenchView').then((module) => ({ default: module.MungilWorkbenchView })));
 const AssetStudioView = React.lazy(() => import('./components/AssetStudioView').then((module) => ({ default: module.AssetStudioView })));
 const ProjectAssetLibrary = React.lazy(() => import('./components/ProjectAssetLibrary').then((module) => ({ default: module.ProjectAssetLibrary })));
 const WorkflowEditorView = React.lazy(() => import('./components/WorkflowEditorView').then((module) => ({ default: module.WorkflowEditorView })));
@@ -918,6 +919,7 @@ export_filter="all_resources"
             ['generator', 'Generator'],
             ['prompt', 'Prompt Studio'],
             ['ide', 'Web IDE'],
+            ['mungil', 'Mungil Language'],
             ['assets', 'Asset Studio'],
             ['workflow', 'Workflow'],
             ['quality', 'Quality Center'],
@@ -1105,6 +1107,7 @@ export_filter="all_resources"
                 onSignIn={() => { void import('./firebase').then(({ signInWithGoogle }) => signInWithGoogle()).catch((error) => notify('err', formatGoogleAuthError(error))); }}
               />
             )}
+            {activeTab === 'mungil' && <MungilWorkbenchView />}
             {activeTab === 'godot' && (
               <GodotExplorerView
                 ecosystem={godotEcosystem}

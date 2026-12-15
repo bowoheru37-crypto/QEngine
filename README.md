@@ -10,7 +10,7 @@ QEngine is a browser-first **Game Generator & Web Game Architect**. The consolid
 - **GitHub Pages:** the root Vite/React app is deployed as a static frontend. GitHub Pages does not execute the Express API in server.ts; AI generation/refinement and other server-backed routes require a separately deployed API host.
 - **Legacy fallback:** apps/qengine-prompt-studio/ remains a separate no-backend static fallback and is intentionally retained.
 
-The root application exposes Generator, Prompt Studio, Arcade and Godot Explorer in one navigation surface. Secondary views and Firebase/ZIP tooling are lazy-loaded. The browser PWA shell is cached independently of API requests; API and cross-origin traffic are not stored by the service worker.
+The root application exposes Generator, Prompt Studio, Web IDE, Mungil Language Workbench, Asset Studio, Workflow, Quality Center, Engine Core, Arcade and Godot Explorer in one navigation surface. Secondary views and Firebase/ZIP tooling are lazy-loaded. The browser PWA shell is cached independently of API requests; API and cross-origin traffic are not stored by the service worker.
 
 ## Capabilities
 
