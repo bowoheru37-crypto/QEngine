@@ -535,8 +535,8 @@ test("enforces checksum uniqueness for atomic asset batches, including concurren
   }, { assetId });
 
   const results = await Promise.all([
-    writeBatch(page, "asset_batch_race_a"),
-    writeBatch(secondPage, "asset_batch_race_b")
+    writeBatch(page, "asset_batch-race-a"),
+    writeBatch(secondPage, "asset_batch-race-b")
   ]);
   expect(results.filter(result => result.ok)).toHaveLength(1);
   expect(results.filter(result => !result.ok)).toEqual([
