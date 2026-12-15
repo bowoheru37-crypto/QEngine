@@ -1322,3 +1322,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Initial PR #88 head `7fb6e2630f1dddfae4ab0dfab7baa6868d5baf7c` triggered exact-head validation and E2E.
 - The first IndexedDB E2E attempt exposed a stale aggregate-size expectation in the existing 200-item capacity test: the test fixture was deliberately changed from 4-byte identical payloads to 6-byte unique payloads to isolate count-limit behavior from duplicate-content enforcement, but the expected total remained 800 bytes.
 - Corrected the expected total to 1,200 bytes (200 × 6). This changes only the fixture assertion; production limits and behavior are unchanged. The original head remains recorded as a failed validation attempt; all required checks must rerun on the corrected head.
+
+
+## 2026-12-15 — Atomic checksum deduplication across single and batch asset writes
+
+- Follow-up audit found the first race fix covered `saveStoredAsset` (single-file import) but the atomic `saveStoredAssets` bundle path still lacked transaction-local checksum uniqueness. Its earlier UI preflight was also vulnerable to cross-tab races.
+- Extended `saveStoredAssets` to reject duplicate SHA-256 values within an incoming batch and compare incoming checksums against existing project rows inside the same IndexedDB readwrite transaction.
+- Added browser regression coverage for duplicate checksums within one atomic batch and simultaneous same-content bundle writes from two tabs. The expected result is one persisted record and one `ASSET_DUPLICATE_CHECKSUM` rejection; the intra-batch duplicate must leave storage unchanged.
+- Commits: `dd460d962defd5108a95cdb594a45c734ddd1aef` (batch storage enforcement), `385443df13219ccb18e2764c4592a5c9a6314292` (regression test), `05af5a0d312e8824cb4c47375c0dbe5a1f860192` (keep race fixtures browser-local).
+- Exact-head CI for final code SHA `05af5a0d312e8824cb4c47375c0dbe5a1f860192` has been triggered; no final acceptance is claimed until Validate, IndexedDB/legacy/root browser E2E, Godot, three Lighthouse audits/thresholds, MCP, Build/artifact and Secret Scanning complete successfully on that SHA.
+- Issue #36 remains open for broader preview/format/device/accessibility/operational acceptance. No production deployment or physical-device acceptance is claimed.
