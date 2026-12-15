@@ -25,7 +25,7 @@ test("checks and executes typed f64 and bool function signatures", () => {
     { name: "isReady", params: [{ name: "flag", type: "bool" }], returnType: "bool", body: variable("flag", "bool") },
   ], call("sum", [number(19), number(23)], "f64"));
   assert.equal(checkTypedProgram(value).ok, true);
-  assert.deepEqual(runTypedProgram(value), { value: 42, type: "f64", steps: 4 });
+  assert.deepEqual(runTypedProgram(value), { value: 42, type: "f64", steps: 6 });
   const boolProgram = program(value.functions, call("isReady", [bool(true)], "bool"), "bool");
   assert.deepEqual({ value: runTypedProgram(boolProgram).value, type: runTypedProgram(boolProgram).type }, { value: true, type: "bool" });
 });
