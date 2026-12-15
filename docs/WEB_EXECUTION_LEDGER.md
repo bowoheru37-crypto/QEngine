@@ -1361,3 +1361,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Release blockers: Firebase owner configuration and live cloud acceptance; physical Android Chrome/itel A70 testing; full exact-SHA E2E; production hosting and operational monitoring, backups, restore and rollback; operator-controlled TLS/KMS/secret-store, signing/provenance, egress and telemetry.
 - Branch hygiene: keep `integration/asset-workspace-mainline` as the governed Web integration line. Do not wholesale-merge old divergent feature branches or delete historical branches merely because their work is superseded; selectively port only verified missing capability.
 - This checkpoint updates execution authority only. It does not claim full production readiness or close any issue.
+
+
+## 2026-12-16 follow-up — exact-head and Firebase operator-state reconciliation
+
+- Exact main SHA `420e27d5abcf55694cbb5f6d6b95999dbb44679c`: Validate `49628080965` SUCCESS; Secret Scanning `49628080968` SUCCESS; Firestore Rules `49628081033` SUCCESS; Build/Deploy `49628081023` SUCCESS; Web E2E `49628081005` SUCCESS. Chromium desktop/mobile E2E job completed SUCCESS. The prior pending-E2E statement in this ledger is superseded by this result.
+- Operator reports Firebase Actions configuration entries are now populated and confirms `bowoheru37-crypto.github.io` is an authorized Firebase Auth domain. This is a user-reported state only. The successful main deployment run predates that change; no claim is made that the updated values have been consumed or that Google sign-in, redirect restoration, Firestore private save/read or denial paths work live.
+- Required next proof: fresh main deployment/build after the configuration change; confirm only presence/absence diagnostics, never secret values; then live auth and cloud-data acceptance. Verify Google provider and backend runtime credentials/health separately.
+- PR #94 pre-edit checks on `745a6be08df5e3d4c82009670a12be4c315e9a4a` were all SUCCESS: E2E `49628871174`, Validate `49628871243`, Secret Scanning `49628871206`, MCP Bridge `49628871208`. They must be rerun on the updated PR head.
+- This is evidence reconciliation only. It does not close product issues or certify production readiness. Physical itel A70 validation and production operational/security controls remain release gates.
