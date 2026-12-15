@@ -1244,3 +1244,13 @@ Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531
 
 ### Merge control
 No remaining open PR is merge-authorized by this inventory: all four are Draft and/or have unmet validation or acceptance gates. Do not convert a Draft to ready, merge, close an issue, weaken tests, or infer successful checks from a prior commit. Re-evaluate exact current heads and CI immediately before any merge.
+
+
+### Branch topology verification — 2026-12-15
+
+Compared open Mungil branches against current main `aef4490d151dd5e9e52b3e740900df401ea71a11`:
+- PR #79 branch `integration/mungil-workbench-mainline`: 11 commits ahead / 0 behind. Compare reports eight changed paths: README, development log, docs index, Mungil handoff, execution ledger, app navigation, new isolated `MungilWorkbenchView.tsx`, and root browser tests. It is based cleanly on current main but remains Draft pending exact-head validation and review.
+- PR #38 branch `dev/mungil-language`: diverged, 159 ahead / 181 behind; 40 changed paths in the compare result. It contains older toolchain/workbench and typed-language lineage. Typed functions were already ported to main via PR #77. Do not merge this branch wholesale; inspect and port only remaining unique MGB1/workbench behavior if still required.
+- PR #29 branch `feat/mungil-engine-2-universal-game-intelligence`: diverged, 196 ahead / 184 behind; 40 changed paths in the compare result. It overlaps the current mainline workbench and Mungil contracts. Treat it as a program branch requiring selective current-main reconciliation, not a directly mergeable release branch.
+- PR #81's head branch could not be mapped from the available branch search result in this checkpoint; its exact head and workflow evidence must be refreshed directly before approval.
+- The clean ancestry of #79 does not substitute for tests. All comparisons are topology evidence only, not merge approval or runtime acceptance.
