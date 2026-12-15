@@ -1356,3 +1356,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - PR #88 head `f750575b07fac2798f68fb0749448aeb7a80d066`, E2E run `49590807013`: IndexedDB 9/10; root React desktop/mobile/game/offline 26/26; Godot and all three Lighthouse gates passed. The new single-asset cross-tab duplicate regression and the batch-internal checksum regression passed.
 - The sole remaining failure was in the pre-existing batch cross-tab checksum test: its two asset IDs were `asset_batch_race_a` and `asset_batch_race_b`, which violate the canonical ID grammar because underscores are not permitted after the `asset_` prefix. Both writes were rejected before the checksum-race assertion could be exercised.
 - Corrected the IDs to `asset_batch-race-a` and `asset_batch-race-b`. No production behavior or validation rule changed. A fresh exact-head E2E run is required.
+
+
+## 2026-12-15 — Security hardening and audit merge history
+
+- PR #88 asset-store concurrency hardening merged as `76fd1c1b595eb282a696c432cf5cba4b6f35d2a7`. Exact-head CI passed; post-merge main Validate, Build, Secret Scanning and full Web E2E passed.
+- PR #89 AI agent resource-abuse static audit merged as `e58b64783e06b18ad5d82dc76ee6292eb0889445`. The report records limited repository inspection only and explicitly leaves host/container/GPU/network/dependency supply-chain checks for operators.
+- PR #91 runtime security hardening merged as `01bfb76f3575dd0766d72d4a12234bdae8930c44`. It adds best-effort zeroing of temporary bearer-token Buffer copies, baseline `X-Content-Type-Options` and `Referrer-Policy` headers, production-only HSTS, integration/security tests, and the canonical runtime security baseline.
+- PR #91 exact-head `e79dd66cdf582df29a489ff056c27e487bf2cdd0` passed Validate, MCP Bridge, Agent API Container, Secret Scanning and full Web E2E before merge. Post-merge main Validate/E2E/Secret Scanning were started on merge commit `01bfb76f3575dd0766d72d4a12234bdae8930c44`; their final disposition is tracked in the Web Execution Ledger.
+- Added the runtime security baseline to the documentation index beside the resource-abuse audit. No production-clean certification is inferred from repository CI; TLS ingress, KMS/secret store, artifact signing, egress policy and live host telemetry still need operator verification.
