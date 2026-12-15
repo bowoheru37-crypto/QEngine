@@ -129,12 +129,12 @@ test("serializes concurrent writes across two tabs and enforces the project asse
   const createBatch = async (targetPage, prefix, count) => targetPage.evaluate(async ({ prefix, count }) => {
     const api = window.qengineAssetStore;
     const projectId = "project_concurrent";
-    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
-    const blob = new Blob([bytes], { type: "image/png" });
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    const sha256 = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
-
     return Promise.all(Array.from({ length: count }, async (_, index) => {
+      const seed = (prefix === "tab-b" ? 101 : 0) + index;
+      const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, seed & 0xff, (seed >> 8) & 0xff]);
+      const blob = new Blob([bytes], { type: "image/png" });
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const sha256 = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
       const assetId = "asset_" + prefix + "-" + String(index).padStart(4, "0");
       const asset = {
         id: assetId,
@@ -429,4 +429,48 @@ test("persists project bundle batches atomically and rejects duplicate IDs witho
   expect(result.checksumError).toBe("ASSET_CHECKSUM_MISMATCH");
   expect(result.afterDuplicate).toEqual({ count: 2, sizeBytes: 12 });
   expect(result.afterChecksum).toEqual({ count: 2, sizeBytes: 12 });
+});
+
+
+test("prevents identical content from being stored concurrently in two tabs", async ({ page, context }) => {
+  const secondPage = await context.newPage();
+  await secondPage.goto("/tests/asset-store-harness.html");
+  await expect(secondPage.locator("html")).toHaveAttribute("data-ready", "true");
+
+  const writeSameAsset = targetPage => targetPage.evaluate(async () => {
+    const api = window.qengineAssetStore;
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x2a, 0x2b]);
+    const blob = new Blob([bytes], { type: "image/png" });
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const sha256 = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
+    const assetId = "asset_same-content-" + Math.random().toString(16).slice(2, 12);
+    const asset = {
+      id: assetId,
+      name: "same-content.png",
+      path: "assets/image/" + assetId + ".png",
+      kind: "image",
+      format: "png",
+      mimeType: "image/png",
+      sizeBytes: blob.size,
+      sha256,
+      importedAt: new Date().toISOString(),
+      source: "user-import",
+      validation: "validated",
+      preview: { available: true, mode: "image" },
+      dependencies: []
+    };
+    try {
+      await api.saveStoredAsset("project_duplicate_race", asset, blob);
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  });
+
+  const results = await Promise.all([writeSameAsset(page), writeSameAsset(secondPage)]);
+  const totals = await page.evaluate(() => window.qengineAssetStore.getStoredAssetTotals("project_duplicate_race"));
+  expect(results.filter(result => result.ok)).toHaveLength(1);
+  expect(results.filter(result => !result.ok)).toEqual([{ ok: false, error: "ASSET_DUPLICATE_CHECKSUM" }]);
+  expect(totals).toEqual({ count: 1, sizeBytes: 6 });
+  await secondPage.close();
 });
