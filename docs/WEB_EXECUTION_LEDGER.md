@@ -1336,3 +1336,16 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Post-merge Secret Scanning: run `49594548258` — success.
 - Post-merge QEngine Web E2E: run `49594548327` — success; IndexedDB, legacy PWA, root desktop/mobile/game/offline, Godot 4 headless and three Lighthouse/Web Vitals audits passed.
 - Repository CI validates implementation; it does not attest production KMS/secret store, TLS ingress, artifact signing/provenance, egress policy or live process/network/GPU telemetry.
+
+
+## CURRENT EXECUTION AUTHORITY — 2026-12-16 (PR and issue reconciliation)
+
+- Verified main baseline: `78039879fac3bb85f97c62c2924575cbf4065933`.
+- PR #92 is merged to main as `78039879fac3bb85f97c62c2924575cbf4065933`. Exact PR-head Validate, Secret Scanning, MCP Bridge and Web E2E passed. Post-merge push Validate run `49596178604` and Secret Scanning run `49596178605` passed. The docs-only push did not trigger Web E2E; no E2E result is inferred for that merge SHA.
+- PR #29 (`feat/mungil-engine-2-universal-game-intelligence`) and PR #38 (`dev/mungil-language`) are now CLOSED / NOT MERGED as superseded legacy branches. Their histories and branches are preserved. This disposition is not a claim that their associated roadmap work or issues are complete.
+- Current GitHub inventory at this checkpoint: zero open PRs; 11 open issues: #20–#28, #30, #36 and #71. #71 is blocked on owner-provided Firebase project values, Google sign-in configuration and authorized-domain setup; do not invent credentials or close it without live verification.
+- The governed branch `integration/asset-workspace-mainline` was absent from the remote inventory and has been recreated from the verified main baseline above. It is now the sole Web integration branch under the policy in `docs/INTEGRATION_GOVERNANCE.md`; keep one promotion PR to main at a time.
+- Issue #36 remains OPEN / PARTIAL. Merged PR #88 proves atomic SHA-256 deduplication for single and batch asset writes, including cross-tab race tests. Remaining acceptance includes complete legacy manifest migration, verified per-format preview/decode behavior, GLB/glTF/FBX capability and safe dependency handling, full desktop/mobile cancellation and recovery journeys, low-resource physical-device and assistive-technology evidence, visual editor/runtime binding, and production hosting/monitoring/backup/restore/rollback evidence. Unsupported formats must remain disabled or explicitly unsupported.
+- Issues #20–#30 remain open until their individual acceptance criteria have implementation and current exact-head evidence. Mungil foundations in closed PR #29 are historical reference only; they do not prove live-provider, generated-asset, full runtime, physical-device or playable-game acceptance.
+- No application source, runtime behavior, dependencies, deployment configuration or production settings changed in this checkpoint. This entry corrects live documentation only; do not treat it as product acceptance or close any issue.
+- Next bounded work: inspect the current-main #36 acceptance gaps against actual source/tests, implement only a missing supported Web capability on this governed branch, and validate the exact promotion head before merge. Operator-owned Firebase and production controls require owner-side action and verification.
