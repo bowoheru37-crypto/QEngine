@@ -61,6 +61,9 @@ export function runTypedMungilIR(root: TypedExpr, limits: MungilRuntimeLimits = 
         scope.set(node.name, value);
         return value;
       }
+      case "call": {
+        throw new Error("Function calls require the typed program runtime.");
+      }
       case "block": {
         scopes.push(new Map());
         try {
