@@ -10,10 +10,12 @@ export type TypedExpr =
   | { kind: "unary"; op: "-"; value: TypedExpr; type: "f64" }
   | { kind: "binary"; op: "+" | "-" | "*" | "/" | "==" | "<" | "&&" | "||"; left: TypedExpr; right: TypedExpr; type: MungilType }
   | { kind: "let"; name: string; value: TypedExpr; type: MungilType }
-  | { kind: "block"; expressions: TypedExpr[]; type: MungilType };
+  | { kind: "block"; expressions: TypedExpr[]; type: MungilType }
+  | { kind: "call"; name: string; args: TypedExpr[]; type: MungilType };
 export interface TypedDiagnostic { code: string; message: string; path: string; }
 export interface TypedCheckResult { ok: boolean; type?: MungilType; diagnostics: TypedDiagnostic[]; }
 export interface TypedIRLimits { maxNodes?: number; maxDepth?: number; maxBindings?: number; }
+export interface TypedFunctionSignature { params: readonly MungilType[]; returnType: MungilType; }
 const DEFAULT_LIMITS = { maxNodes: 512, maxDepth: 64, maxBindings: 128 } as const;
 type Env = Map<string, MungilType>;
 const fail = (code: string, message: string, path: string): TypedDiagnostic => ({ code, message, path });
@@ -61,7 +63,7 @@ export function normalizeTypedIR(root: unknown, limits: TypedIRLimits = {}): Typ
     return output;
   };
 
-  const readArray = (value: unknown): unknown[] | null => {
+  const readArray = (value: unknown, allowEmpty = false): unknown[] | null => {
     if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return null;
     if (seen.has(value)) return null;
     seen.add(value);
@@ -70,7 +72,7 @@ export function normalizeTypedIR(root: unknown, limits: TypedIRLimits = {}): Typ
     const lengthDescriptor = descriptors["length"];
     if (!lengthDescriptor || !("value" in lengthDescriptor) || !Number.isSafeInteger(lengthDescriptor.value)) return null;
     const length = lengthDescriptor.value as number;
-    if (length <= 0 || keys.length !== length + 1) return null;
+    if ((!allowEmpty && length <= 0) || keys.length !== length + 1) return null;
     const output: unknown[] = [];
     for (let index = 0; index < length; index++) {
       const descriptor = descriptors[String(index)];
@@ -125,6 +127,19 @@ export function normalizeTypedIR(root: unknown, limits: TypedIRLimits = {}): Typ
         ? { kind, op: o.op as "+" | "-" | "*" | "/" | "==" | "<" | "&&" | "||", left, right, type: o.type as MungilType }
         : null;
     }
+    if (kind === "call") {
+      const o = readRecord(value, ["kind", "name", "args", "type"], kind);
+      if (!o || typeof o.name !== "string" || typeof o.type !== "string") return null;
+      const rawArgs = readArray(o.args, true);
+      if (!rawArgs) return null;
+      const args: TypedExpr[] = [];
+      for (const argument of rawArgs) {
+        const child = copy(argument, depth + 1);
+        if (!child) return null;
+        args.push(child);
+      }
+      return { kind, name: o.name, args, type: o.type as MungilType };
+    }
     if (kind === "block") {
       const o = readRecord(value, ["kind", "expressions", "type"], kind);
       if (!o || typeof o.type !== "string") return null;
@@ -152,7 +167,7 @@ export function normalizeTypedIR(root: unknown, limits: TypedIRLimits = {}): Typ
   }
 }
 
-function checkNormalizedTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): TypedCheckResult {
+function checkNormalizedTypedIR(root: TypedExpr, limits: TypedIRLimits = {}, signatures: ReadonlyMap<string, TypedFunctionSignature> = new Map()): TypedCheckResult {
   const positiveLimit = (value: number | undefined, fallback: number) =>
     Number.isSafeInteger(value) && value! > 0 ? value! : fallback;
   const bound = {
@@ -205,6 +220,21 @@ function checkNormalizedTypedIR(root: TypedExpr, limits: TypedIRLimits = {}): Ty
       else if (env.size >= bound.maxBindings) diagnostics.push(fail("IR_BINDING_LIMIT", "Lexical binding budget exceeded.", path));
       else { env.set(node.name, actual); scope.add(node.name); }
       return actual;
+    }
+    if (node.kind === "call") {
+      const signature = signatures.get(node.name);
+      if (!signature) {
+        diagnostics.push(fail("IR_UNKNOWN_FUNCTION", "Unknown function: " + node.name + ".", path));
+        for (let index = 0; index < node.args.length; index++) visit(node.args[index], env, scope, depth + 1, path + ".args[" + index + "]");
+        return node.type;
+      }
+      if (node.args.length !== signature.params.length) diagnostics.push(fail("IR_CALL_ARITY", "Incorrect argument count for function: " + node.name + ".", path));
+      for (let index = 0; index < node.args.length; index++) {
+        const actual = visit(node.args[index], env, scope, depth + 1, path + ".args[" + index + "]");
+        if (signature.params[index] !== undefined && actual !== signature.params[index]) diagnostics.push(fail("IR_CALL_ARGUMENT_TYPE", "Argument " + (index + 1) + " has an incompatible type.", path + ".args[" + index + "]"));
+      }
+      if (node.type !== signature.returnType) diagnostics.push(fail("IR_CALL_RESULT_TYPE", "Call result annotation is incorrect.", path));
+      return signature.returnType;
     }
     if (node.kind === "block") {
       const local = new Map(env);
