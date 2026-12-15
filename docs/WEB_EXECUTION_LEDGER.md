@@ -1126,3 +1126,27 @@ PR #48 exact-head checks and browser round-trip were accepted before merge. This
 - Source commits: `57a54db5f3e9df363a4fdf68e98098d5e04b740b` and `a671a1044d3d5ad01dc9877f7cfecfd75e60e058`.
 - Governance now explicitly requires one canonical owner per contract/constant, evidence-based duplicate removal, compatibility aliases/adapters only, and preservation of ADR-0001 directory topology.
 - Exact-head validation for the latest source commit is pending; checks on earlier SHAs do not qualify. No merge or production deployment is claimed.
+
+
+## Live repository reconciliation — 2026-12-15 17:46 WIB
+
+This entry supersedes earlier live-state snapshots above for current branch/PR/check status. Historical audit entries remain immutable evidence.
+
+- Repository: `bowoheru37-crypto/QEngine`; default branch: `main`.
+- Verified `main` SHA: `495c90942a0a934638d7a4b9db6159b13b4531fd`.
+- Governed integration branch: `integration/asset-workspace-mainline`, exact HEAD `e578dec1b2055ef1fa853e5cea677c24465bae7e`.
+- PR #74 remains OPEN and Draft, head `e578dec1b2055ef1fa853e5cea677c24465bae7e` → `main`. GitHub reports mergeable at inspection, but acceptance is blocked by the exact-head Web E2E failure below. No merge was performed.
+- Exact-head check inventory for #74:
+  - Root React production build/PWA checks — PASS.
+  - Prompt Studio static checks — PASS.
+  - Agent API container build/smoke — PASS.
+  - MCP bridge install/security/Worker bundle — PASS.
+  - Secret scanning — PASS.
+  - Production site build/artifact — PASS; Pages deployment job was SKIPPED in pull-request context.
+  - Chromium desktop/mobile E2E — FAIL, run `49523014020`, job `152467615555`.
+- E2E failure is isolated to Project Asset Studio test `tests/root-app.spec.js:233`: locator `label` containing `Tambah aset` and nested `input[type=file]` was not found before the assertion at line 286. Do not weaken the assertion or change the UI blindly; inspect the current AssetWorkspace rendered label/input semantics and align the test with the intended accessible control. Re-run the complete required matrix on the resulting exact HEAD.
+- The same E2E job's three Lighthouse runs passed thresholds: Performance 98/98/99, Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100; median LCP 1,975 ms, CLS 0, TBT 0 ms, unused JS 34,736 bytes (75.78% below the recorded baseline). These metrics do not override the failing E2E test.
+- PR #75 (Universal Game DNA canonicalization) remains Draft/open, head `91831b8a9a6d033611c0dec1709f0e693146f8c9` → `integration/asset-workspace-mainline`; GitHub currently reports `mergeable=false`. Do not merge it independently. Refresh its base and exact-head checks only after reconciling it against the current integration head.
+- PR #38 and #76 remain separate open typed-Mungil workstreams. Their 10 overlapping paths are materially different implementations, not confirmed duplicate files. Preserve both histories; reconcile ancestry and unique behavior before choosing one canonical implementation lineage. No wholesale merge or deletion is authorized.
+- Documentation ownership remains: this ledger = live execution state; `QENGINE_WEB_COMPLETION_CHECKLIST.md` = acceptance criteria; `QENGINE_WEB_CONSOLIDATION_ROADMAP.md` = sequencing/scope; `DEVELOPMENT_LOG.md` = chronology; dated repository audit = immutable snapshot; `INDEX.md` = navigation. Do not copy full status tables among these owners.
+- This reconciliation changes documentation only. No source, runtime, dependency, schema, provider, deployment, Firebase, or production configuration change is claimed. PR #74 remains unmerged and not ready for merge.
