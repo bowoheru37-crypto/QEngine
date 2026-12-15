@@ -1261,3 +1261,10 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Removed per-run APT/browser dependency installation. Retained every existing browser suite, Godot headless validation, all three sequential Lighthouse audits and every existing score/Web Vitals threshold. Lighthouse was deliberately not parallelized because concurrent CPU load could invalidate performance measurements.
 - Workflow commit: `abace0721e46c441cd069f645c0fdd5bc95f14b6`. Exact-head validation is pending; no speedup, test pass on the modified workflow, PR merge, or production deployment is claimed.
 - Next: validate the final docs-synchronized head, inspect browser/container compatibility, measure actual duration, update issue #80 and the execution ledger, and promote only after all required checks pass.
+
+
+### E2E container bootstrap correction — 2026-12-15
+
+- PR #81 first E2E attempt `49581670246` failed during environment setup because the pinned Playwright container did not include `unzip`, required by `oven-sh/setup-bun@v2`. The application build and test suites did not run.
+- Added a minimal `apt-get update -qq` / `apt-get install -y --no-install-recommends unzip` step before Bun setup. This avoids restoring the large Playwright `install --with-deps` package set; the browser and browser OS libraries remain supplied by the pinned image.
+- Fix commit: `a3e663ae81a53ab58e29a0e305e92d00946ac316`. Exact-head validation is pending. No pass or measured speedup is claimed.
