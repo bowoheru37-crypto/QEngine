@@ -1425,3 +1425,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Issue #30 was reconciled to remove stale statements that the workbench was absent. The current mainline contains `src/components/MungilWorkbenchView.tsx` and lazy navigation in `src/App.tsx`, merged through PR #79 (`40ed88edeb5dbfe4e67d992856449f8e4df5a150`). The browser workbench/E2E acceptance slice is complete; issue remains OPEN/PARTIAL for typed lowering, IR/optimizer/debugger, sandboxed WASM runtime/host ABI, engine APIs, adapters and SDK/tooling.
 - Current issue inventory: 11 product issues remain open (#20–#28, #30, #36); #71 is closed. No open PR remained immediately after PR #94 merge. No product issue is closed by this documentation work.
 - Release boundary: GitHub Pages build/deploy and Firebase configuration are now evidenced; owner reports live auth/cloud-save acceptance. Remaining release gates include independent reproducibility of Android/itel A70 behavior where required, broader product issue acceptance, production operations/monitoring/backup/restore/rollback, and final full release regression.
+
+
+## 2026-12-16 — Firebase Auth session restoration regression
+
+- Tracked by Issue #96. Production symptom: Google sign-in can complete while the React application still evaluates the user as unauthenticated and repeats the login gate.
+- Root cause found in `src/App.tsx`: Firebase Auth startup was gated behind a limited set of UI interactions, so a persisted session was not guaranteed to be restored on a normal home-screen load. Redirect-result recovery and the initial auth observer event could also race the `authReady` transition.
+- Changed auth startup to remain dynamically imported/code-split but initialize after the first render during browser idle time (with a bounded timeout), or immediately for redirect-pending/account/cloud interactions. `onAuthStateChanged` now restores the persisted user; redirect-pending startup waits for redirect-result recovery before setting `authReady`.
+- Generation requests now wait for initial auth readiness. A restored signed-in user resumes the pending generation; a confirmed Guest receives the login modal instead of a premature false-negative login gate.
+- Updated the browser regression to verify auth initialization occurs after the app shell renders and that opening the account menu does not create a second Firebase auth chunk request.
+- Implementation branch: `fix/firebase-auth-state-restoration`. Exact-head CI and live Android Chrome/Google redirect acceptance remain pending; do not claim the issue resolved until those checks and live user acceptance pass.
