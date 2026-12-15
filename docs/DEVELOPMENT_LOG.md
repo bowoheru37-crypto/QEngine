@@ -1349,3 +1349,10 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Failure 1: the pre-existing atomic bundle test seeded two assets with identical bytes/checksums, contrary to the canonical `saveStoredAssets` batch contract that already rejects duplicate checksums. Reworked the fixture to use unique byte payloads, while preserving explicit duplicate-ID and checksum-mismatch assertions.
 - Failure 2: the batch-deduplication regression used IDs containing underscores after the `asset_` prefix, violating the canonical asset ID regex. Corrected them to valid hyphenated IDs.
 - Production validation was not weakened. This is test-fixture alignment with existing canonical contracts plus the new single-asset cross-tab race guard. The new test head must pass the full IndexedDB and complete E2E suites.
+
+
+### Second exact-head IndexedDB fixture correction — 2026-12-15
+
+- PR #88 head `f750575b07fac2798f68fb0749448aeb7a80d066`, E2E run `49590807013`: IndexedDB 9/10; root React desktop/mobile/game/offline 26/26; Godot and all three Lighthouse gates passed. The new single-asset cross-tab duplicate regression and the batch-internal checksum regression passed.
+- The sole remaining failure was in the pre-existing batch cross-tab checksum test: its two asset IDs were `asset_batch_race_a` and `asset_batch_race_b`, which violate the canonical ID grammar because underscores are not permitted after the `asset_` prefix. Both writes were rejected before the checksum-race assertion could be exercised.
+- Corrected the IDs to `asset_batch-race-a` and `asset_batch-race-b`. No production behavior or validation rule changed. A fresh exact-head E2E run is required.
