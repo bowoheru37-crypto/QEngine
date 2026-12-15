@@ -1235,3 +1235,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Documentation-only commit: `a496413d054b7869de76517c66d33810ec19ed14` (ledger synchronization). This development-log entry is a further documentation commit and must itself receive exact-head CI; no earlier workflow result transfers automatically.
 - No source/runtime/dependency/schema/provider/deployment changes, PR merge, production deployment, or physical-device acceptance are claimed.
 - Next gated work: inspect the actual Project Asset Studio component and test semantics, fix the accessible locator/control contract without weakening coverage, then run the complete required exact-head workflow matrix. Only after that should the integration PR and stacked dependencies be reconsidered.
+
+
+## 2026-12-15 — Typed Mungil functions ported onto post-integration mainline
+
+- After PR #74 and PR #73 were merged, the original typed-functions PR #76 could no longer merge cleanly because its base had advanced and GitHub reported merge conflicts.
+- Created `integration/mungil-typed-functions-mainline` from the then-current `main` and selectively ported the 13 typed frontend source, test, and documentation files from PR #76. Existing production Mungil toolchain files and MGB1/MGB2/WASM32 backends were not replaced.
+- Preserved the current mainline package scripts and Gemini test coverage, added a dedicated `test:mungil-typed` command, and included that suite in `test:planning-adapter`.
+- This is a conflict-avoidance port, not yet an accepted merge. The new branch requires exact-head CI, review of the combined code, and post-merge verification. The frontend remains interpreter-only; typed native/WASM lowering is not claimed.
