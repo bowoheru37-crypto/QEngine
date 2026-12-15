@@ -1182,3 +1182,14 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Recorded the implementation boundary, resource ceilings, rollout constraints and security prerequisite in `docs/superpowers/specs/2026-12-15-mungil-typed-functions-mainline-integration.md`.
 - Identified a typed-IR validation/use gap: semantic checking and optimization continue reading caller-owned objects after structural preflight. The next code milestone must normalize untrusted IR into a trusted data-only snapshot and route checker, optimizer and runtime through that snapshot before adding function/call nodes.
 - Documentation and branch setup only at this checkpoint. Typed functions, normalized IR, tests and CI have not yet been implemented or claimed complete.
+
+
+## 2026-12-15 — Normalize typed IR before semantic validation, optimization and execution
+
+- Re-established the experimental typed frontend on a clean branch from current `main`: typed IR, parser, compiler, runtime and their focused test files are isolated under `src/lib` and `server`; production MGB1/MGB2/WASM32 compiler paths were not edited.
+- Added `normalizeTypedIR`, which copies accepted caller IR into a fresh plain data-only tree using own property descriptors. It rejects accessors, non-enumerable/unknown/symbol properties, exotic prototypes, cycles, shared-node aliases, sparse/extended arrays and malformed/over-budget graphs. Reflection failures are contained as diagnostics.
+- Changed semantic checking and constant-folding optimization to operate only on the normalized snapshot. Changed runtime execution to normalize first and execute the trusted snapshot rather than the caller-owned object.
+- Added adversarial tests for detached snapshots, changing Proxy descriptors, shared-node aliases, sparse/extended arrays, non-enumerable fields and symbol keys.
+- Added `test:mungil-typed` and included it in the required `test:planning-adapter` gate.
+- Opened Draft PR #76 against current `main` for review and CI. At this checkpoint, CI runs have not yet been observed for its exact head; no test pass is claimed. Named typed functions/calls remain unimplemented and are explicitly out of scope for this trust-boundary checkpoint.
+- PR #38 remains open and Draft on its original branch; no merge/rebase/retarget was performed.
