@@ -1201,3 +1201,15 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Kept the generator attachment and project asset library allowlists, schemas, file-size limits and workflows separate; they have different purposes and trust/resource boundaries.
 - Updated integration governance and execution ledger with the canonical ownership rule and exact source commits `57a54db5f3e9df363a4fdf68e98098d5e04b740b` and `a671a1044d3d5ad01dc9877f7cfecfd75e60e058`.
 - Exact-head validation is pending for the resulting documentation/source head. No test pass or merge is claimed until GitHub Actions reports on that exact SHA.
+
+
+## 2026-12-15 — Documentation consolidation and ownership index
+
+- Added `docs/INDEX.md` to define one canonical owner for live execution state, governance, architecture, roadmap, acceptance criteria, dated audits, development history, product/workflow contracts, integrations, security and device evidence. Linked the index from the root README.
+- Merged the historical PR #66 white-screen recovery and the separate low-entry Android runtime-fallback follow-up into `docs/MOBILE_DEVICE_AUDIT_2026-12-15.md`. The consolidated sections preserve provenance, exact limitations, branch references, validation status and outstanding physical itel A70 checks.
+- Verified the consolidated document contains all key sections, then removed the two superseded mobile recovery files. Scanned all remaining docs and README for references to the retired paths; none remain.
+- Repository-tree hash/name audit found no confirmed removable exact duplicates in QEngine source. Identical app icons across `apps/qengine-prompt-studio/` and `public/` are retained because they serve distinct app surfaces. Identical files in vendored Godot source are not treated as redundant.
+- Kept the checklist, roadmap, ledger, development log and dated audit separate because they have different owners: acceptance criteria, work sequencing, live status, chronology and immutable point-in-time evidence respectively.
+- Existing Universal Game DNA source consolidation remains in PR #75; no competing schema or implementation was introduced.
+- No application/runtime/dependency/deployment files changed. PR #74 remains Draft and unmerged. Exact-head CI must validate the final docs-only commit sequence; previous green checks are not carried forward automatically. No deployment or physical-device acceptance is claimed.
+
