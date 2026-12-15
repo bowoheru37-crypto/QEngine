@@ -240,6 +240,9 @@ export function parseMungilTypedSource(source: string, overrides: MungilParserLi
     maxNodes: positive(overrides.maxNodes, DEFAULTS.maxNodes),
     maxDepth: positive(overrides.maxDepth, DEFAULTS.maxDepth),
     maxBindings: positive(overrides.maxBindings, DEFAULTS.maxBindings),
+    maxFunctions: Math.min(positive(overrides.maxFunctions, DEFAULTS.maxFunctions), DEFAULTS.maxFunctions),
+    maxParametersPerFunction: Math.min(positive(overrides.maxParametersPerFunction, DEFAULTS.maxParametersPerFunction), DEFAULTS.maxParametersPerFunction),
+    maxTotalParameters: Math.min(positive(overrides.maxTotalParameters, DEFAULTS.maxTotalParameters), DEFAULTS.maxTotalParameters),
   };
   if (typeof source !== "string") return {ok:false,diagnostics:[{code:"SOURCE_INPUT",message:"Sumber harus berupa teks.",offset:0,endOffset:0}]};
   if (utf8Length(source)>limits.maxSourceBytes) return {ok:false,diagnostics:[{code:"SOURCE_SIZE_LIMIT",message:"Ukuran sumber terlampaui.",offset:0,endOffset:source.length}]};
