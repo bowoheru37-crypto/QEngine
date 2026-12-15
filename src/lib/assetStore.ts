@@ -170,6 +170,8 @@ async function sha256Hex(blob: Blob): Promise<string> {
  * The compound [projectId, assetId] key prevents IDs in separate projects
  * from colliding. Count and byte limits are checked inside the readwrite
  * transaction, so concurrent tabs cannot reserve the same remaining capacity.
+ * Content deduplication is checked in this same transaction to prevent
+ * simultaneous tabs from persisting identical bytes under different IDs.
  */
 export async function saveStoredAsset(
   projectId: string,
@@ -243,6 +245,11 @@ export async function saveStoredAsset(
         const rowSize = row?.blob?.size;
         if (!Number.isSafeInteger(rowSize) || rowSize <= 0 || row.asset?.sizeBytes !== rowSize) {
           failure = new Error('ASSET_STORAGE_RECORD_CORRUPT');
+          transaction.abort();
+          return;
+        }
+        if (row.asset.sha256 === validatedAsset.sha256) {
+          failure = new Error('ASSET_DUPLICATE_CHECKSUM');
           transaction.abort();
           return;
         }
