@@ -1033,7 +1033,17 @@ test("Mungil workbench compiles, previews, imports and exports source, bytecode 
   await page.getByLabel("Mungil source editor").fill(source);
   await page.getByRole("button", { name: "Compile & Run" }).click();
   await expect(page.locator("aside").getByText("38", { exact: true })).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("Compile berhasil");
+  await expect(page.getByRole("status")).toContainText("Compile berhasil · 5 instruksi · bytecode MGB1");
+
+  const compactSource = "fn main() -> f64 { let mut total = 0; for step in 0..4 { total += step; } return total; }";
+  await page.getByLabel("Mungil source editor").fill(compactSource);
+  await page.getByRole("button", { name: "Compile & Run" }).click();
+  await expect(page.getByRole("status")).toContainText("bytecode MGB2");
+  await expect(page.locator("aside").getByText("6", { exact: true })).toBeVisible();
+
+  await page.getByLabel("Mungil source editor").fill(source);
+  await page.getByRole("button", { name: "Compile & Run" }).click();
+  await expect(page.getByRole("status")).toContainText("bytecode MGB1");
 
   const sourceDownloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: /Source · .mungil/ }).click();
