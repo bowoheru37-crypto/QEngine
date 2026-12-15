@@ -283,6 +283,18 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
     "base64"
   );
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
+  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.mp3,.ogg,.wav");
+
+  // Browser accept filters are only a UX hint: a crafted file selection must
+  // still be rejected by byte-level format inspection before IndexedDB writes.
+  await input.setInputFiles({
+    name: "untrusted.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+  });
+  await expect(page.getByRole("alert")).toContainText("Format file belum didukung");
+  await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
+
   try {
     await cdp.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1 });
     const limitedQuota = await cdp.send("Storage.getUsageAndQuota", { origin });
@@ -675,6 +687,7 @@ test("Project Asset Studio remains usable on a narrow mobile viewport", async ({
     "base64"
   );
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
+  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.mp3,.ogg,.wav");
   await input.setInputFiles({ name: "mobile.png", mimeType: "image/png", buffer: png });
   await expect(page.getByRole("button", { name: "mobile.png" })).toBeVisible();
   await expect(page.locator('img[alt="mobile.png"]')).toBeVisible();
