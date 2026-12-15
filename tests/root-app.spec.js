@@ -960,12 +960,14 @@ test("Web IDE compiles, exports and re-imports Mungil source and MGB2 bytecode",
 
   await page.getByRole("button", { name: "Web IDE", exact: true }).click();
   await page.getByRole("button", { name: "Muat Starter Game ke Workspace" }).click();
-  await expect(page.getByRole("button", { name: "Compile MGB2 + WASM" })).toBeVisible();
 
+  // The compiler action is scoped to the active logic.mgl tab; select it before asserting.
   const sourceTab = page.getByRole("button", { name: "logic.mgl", exact: true }).first();
+  await expect(sourceTab).toBeVisible();
   await sourceTab.click();
   const editor = page.getByRole("textbox", { name: "Editor kode logic.mgl" });
   await expect(editor).toBeVisible();
+  await expect(page.getByRole("button", { name: "Compile MGB2 + WASM" })).toBeVisible();
 
   await page.getByLabel("Impor sumber Mungil atau biner MGB").setInputFiles({
     name: "mobile-regression.mgl",
