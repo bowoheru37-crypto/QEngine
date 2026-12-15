@@ -1216,3 +1216,15 @@ Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531
 - PR #75 and #76 are closed as superseded; their selected Universal Game DNA and typed-function changes were ported into PR #77. Original branches are retained for audit/history.
 - PR #38 remains Draft/open and is not merged. Its branch is 159 commits ahead and 177 behind `main`; it contains distinct MGB1/workbench work. Do not wholesale merge; selectively port the remaining required work through a fresh main-based PR with reviewed diffs and exact-head CI.
 - No production deployment, live external provider credentials/quota verification, physical Android acceptance, Firebase auth completion, monitoring, backup/restore or rollback acceptance is claimed by these GitHub workflow results.
+
+
+## 2026-12-15 — Mungil Workbench selective reconciliation checkpoint
+
+- Current main baseline at integration start: aef4490d151dd5e9e52b3e740900df401ea71a11.
+- PR #38 remains Draft/open and must not be merged wholesale. The old branch is diverged; selected workbench UI was ported to main-based PR #79. Main already contains the current Mungil v0.3.0 toolchain, typed-function frontend/runtime and canonical asset schema/storage/world-document modules.
+- PR #79 branch: integration/mungil-workbench-mainline; code head b814a26f199694d22136c5d2ec15f42d4189d019; compare against main: 6 commits ahead, 0 behind; GitHub mergeability was clean at this checkpoint.
+- Changed paths: src/components/MungilWorkbenchView.tsx (new), src/App.tsx (lazy nav), tests/root-app.spec.js (MGB1/MGB2 and artifact browser coverage).
+- Exact-head checks on code SHA b814a26f199694d22136c5d2ec15f42d4189d019: Secret Scanning 49575884806 PASS; Build 49575884834 PASS; Validate 49575884667 PASS; QEngine Web E2E 49575884653 PASS. E2E includes IndexedDB, legacy PWA, root desktop/mobile/game/offline, Godot 4 headless, three Lighthouse audits and enforced thresholds. Artifact qengine-lighthouse-report ID 16896284782.
+- PR #79 deliberately does not copy the older compiler, typed frontend, asset store or asset validation modules from PR #38. Remaining PR #38 AssetWorkspace/assetPipeline/assetBundle changes require separate behavior and duplication audit against main's project asset import/export, manifest, bundle, storage and world-document systems.
+- The branch handoff and typed-language docs from PR #38 were not copied verbatim because their PR pointers and milestone status are stale; canonical typed-function/toolchain contracts remain in docs/MUNGIL_TYPED_FUNCTIONS.md and docs/MUNGIL_LANGUAGE_WASM_TOOLCHAIN.md.
+- PR #79 remains Draft pending final documentation-head CI and review. No merge, issue closure, production deployment or physical-device acceptance is claimed here.
