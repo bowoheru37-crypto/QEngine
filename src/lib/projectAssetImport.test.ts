@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {
   inspectProjectAssetFile,
   MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES,
+  PROJECT_ASSET_LIBRARY_ACCEPT,
+  PROJECT_ASSET_LIBRARY_FORMATS,
 } from './projectAssetImport.ts';
 
 const PNG_1X1_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
@@ -97,6 +99,11 @@ function gifFixture(width = 1, height = 1): Uint8Array {
 }
 
 describe('project library file intake', () => {
+  it('exposes one canonical allowlist for the file picker and byte inspector', () => {
+    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'webp', 'gif', 'mp3', 'ogg', 'wav']);
+    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.webp,.gif,.mp3,.ogg,.wav');
+  });
+
   it('accepts a structurally complete PNG and returns bounded dimensions', () => {
     const result = inspectProjectAssetFile('sprite.png', pngFixture(32, 16));
     assert.deepEqual(result, {
