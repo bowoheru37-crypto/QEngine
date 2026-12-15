@@ -74,6 +74,20 @@ function denseArray(value: unknown, allowEmpty = false): unknown[] | null {
   return result;
 }
 
+function countExpressionNodes(root: TypedExpr): number {
+  const stack: TypedExpr[] = [root];
+  let count = 0;
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    count++;
+    if (node.kind === "unary" || node.kind === "let") stack.push(node.value);
+    else if (node.kind === "binary") stack.push(node.left, node.right);
+    else if (node.kind === "block") stack.push(...node.expressions);
+    else if (node.kind === "call") stack.push(...node.args);
+  }
+  return count;
+}
+
 function positiveLimit(value: number | undefined, hard: number): number {
   return Number.isSafeInteger(value) && value! > 0 ? Math.min(value!, hard) : hard;
 }
@@ -120,6 +134,9 @@ export function normalizeTypedProgram(root: unknown, limits: TypedProgramLimits 
     }
     const body = normalizeTypedIR(source.body, limits);
     if (!body.ok) return fail(body.diagnostic.code);
+    const maxNodes = Number.isSafeInteger(limits.maxNodes) && (limits.maxNodes ?? 0) > 0 ? limits.maxNodes! : 512;
+    const totalNodes = functions.reduce((total, fn) => total + countExpressionNodes(fn.body), countExpressionNodes(body.ir));
+    if (totalNodes > maxNodes) return fail("IR_NODE_LIMIT");
     return { ok: true, program: { kind: "program", functions, body: body.ir, type: source.type } };
   } catch {
     return fail();
