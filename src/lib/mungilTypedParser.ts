@@ -207,7 +207,7 @@ class TypedParser {
       while(this.peek().value !== "}" && this.peek().kind !== "eof") {
         if(this.peek().value === "let") {
           const start=this.take("let"); const name=this.take();
-          if(name.kind !== "identifier") throw new ParseFailure("SOURCE_BINDING_NAME","Nama binding tidak valid.",name);
+          if(name.kind !== "identifier" || !isValidMungilIdentifier(name.value)) throw new ParseFailure("SOURCE_BINDING_NAME","Nama binding tidak valid atau menggunakan keyword/reserved identifier.",name);
           let annotation: MungilType | undefined;
           if(this.peek().value === ":") {
             this.take(":"); const type=this.take();
