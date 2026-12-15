@@ -33,7 +33,7 @@ test("checks and executes typed f64 and bool function signatures", () => {
 test("allows earlier functions and direct self recursion but rejects forward references", () => {
   const self = program([
     { name: "loop", params: [{ name: "n", type: "f64" }], returnType: "f64", body: call("loop", [variable("n", "f64")], "f64") },
-  ], number(1));
+  ], call("loop", [number(1)], "f64"));
   assert.equal(checkTypedProgram(self).ok, true);
   assert.throws(() => runTypedProgram(self, { maxCallDepth: 3 }), /call depth/i);
 
