@@ -39,7 +39,7 @@ test("rejects forward references, captures, bad arity and incompatible argument 
 test("enforces declaration placement and function resource limits", () => {
   const nested = "{ { fn hidden() -> f64 { 1 }; hidden() } }";
   assert.equal(parseMungilTypedProgramSource(nested).ok, false);
-  const many = "{ " + Array.from({ length: 65 }, (_, index) => "fn f" + index + "() -> f64 { 1 };").join(" ") + " 1 }";
+  const many = "{ " + Array.from({ length: 65 }, (_, index) => "fn func" + index + "() -> f64 { 1 };").join(" ") + " 1 }";
   assert.equal(parseMungilTypedProgramSource(many).diagnostics[0]?.code, "SOURCE_FUNCTION_LIMIT");
   assert.equal(parseMungilTypedProgramSource("{ fn f(a: f64, b: f64) -> f64 { a }; f(1, 2) }", { maxParametersPerFunction: 1 }).ok, false);
 });
