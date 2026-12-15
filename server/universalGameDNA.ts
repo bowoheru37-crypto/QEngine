@@ -229,6 +229,35 @@ const uniqueIds = (items: unknown[]): boolean => {
   return ids.every(isNonEmptyString) && new Set(ids).size === ids.length;
 };
 
+/** Detect dependency cycles without recursion so imported graphs cannot exhaust the JS call stack. */
+function hasDirectedCycle(nodes: string[], dependencies: Map<string, string[]>): boolean {
+  // Kahn's algorithm: process nodes with no incoming dependency edges.
+  // The queue uses a cursor rather than Array.shift() to keep this O(V + E).
+  const indegree = new Map(nodes.map((node) => [node, 0]));
+  for (const node of nodes) {
+    for (const dependency of dependencies.get(node) ?? []) {
+      if (indegree.has(dependency)) indegree.set(dependency, (indegree.get(dependency) ?? 0) + 1);
+    }
+  }
+
+  const queue: string[] = [];
+  for (const [node, degree] of indegree) if (degree === 0) queue.push(node);
+
+  let processed = 0;
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const node = queue[cursor]!;
+    processed += 1;
+    for (const dependency of dependencies.get(node) ?? []) {
+      const degree = indegree.get(dependency);
+      if (degree === undefined) continue;
+      const nextDegree = degree - 1;
+      indegree.set(dependency, nextDegree);
+      if (nextDegree === 0) queue.push(dependency);
+    }
+  }
+  return processed !== nodes.length;
+}
+
 /** Validate canonical structure, numeric bounds, identity, references and graph integrity. */
 export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   const issues: DNAValidationIssue[] = [];
@@ -296,7 +325,7 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   if (!isRecord(camera)) add('camera', 'camera.required', 'Camera profile is required.');
   else {
     if (!['first-person', 'third-person', 'top-down', 'isometric', 'side-view', 'fixed', 'free', 'hybrid', 'unspecified'].includes(String(camera.view))) add('camera.view', 'camera.view.invalid', 'Unsupported camera view.');
-    if (!['perspective', 'orthographic', 'hybrid', 'unspecified'].includes(String(camera.projection))) add('camera.projection.invalid', 'camera.projection.invalid', 'Unsupported camera projection.');
+    if (!['perspective', 'orthographic', 'hybrid', 'unspecified'].includes(String(camera.projection))) add('camera.projection', 'camera.projection.invalid', 'Unsupported camera projection.');
     if (camera.fov !== undefined && (!isFiniteNumber(camera.fov) || camera.fov <= 0 || camera.fov >= 180)) add('camera.fov', 'number.range', 'FOV must be greater than 0 and less than 180 degrees.');
     if (camera.zoomRange !== undefined && (!Array.isArray(camera.zoomRange) || camera.zoomRange.length !== 2 || !camera.zoomRange.every(isFiniteNumber) || camera.zoomRange[0] > camera.zoomRange[1])) add('camera.zoomRange', 'range.invalid', 'Zoom range must be an ordered pair of finite numbers.');
   }
@@ -313,15 +342,27 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
         const systems = simulation.systems as unknown[];
         if (!uniqueIds(systems)) add('world.simulation.systems', 'world.system.ids.invalid', 'World system ids must be unique and non-empty.');
         const systemIds = new Set(systems.filter(isRecord).map((system) => String(system.id)));
+        const dependencyGraph = new Map<string, string[]>();
         systems.forEach((system, index) => {
           if (!isRecord(system) || !['weather', 'day-night', 'ecosystem', 'economy', 'quest', 'hazard', 'custom'].includes(String(system.kind)) || !['event', 'tick', 'on-demand'].includes(String(system.update)) || typeof system.enabled !== 'boolean') {
             add(`world.simulation.systems[${index}]`, 'world.system.invalid', 'World systems require a supported kind/update mode and enabled flag.');
           }
-          if (isRecord(system) && Array.isArray(system.dependencies)) system.dependencies.forEach((dependency) => {
-            if (!systemIds.has(String(dependency))) add(`world.simulation.systems[${index}].dependencies`, 'world.system.dependency.invalid', 'System dependencies must reference declared systems.');
-          });
+          if (isRecord(system)) {
+            if (system.dependencies !== undefined && (!Array.isArray(system.dependencies) || system.dependencies.some((dependency) => !isNonEmptyString(dependency)))) {
+              add(`world.simulation.systems[${index}].dependencies`, 'world.system.dependencies.invalid', 'Dependencies must be an array of non-empty system ids.');
+            } else if (Array.isArray(system.dependencies)) {
+              const dependencies = system.dependencies as string[];
+              if (new Set(dependencies).size !== dependencies.length) add(`world.simulation.systems[${index}].dependencies`, 'world.system.dependency.duplicate', 'A system cannot declare the same dependency more than once.');
+              dependencies.forEach((dependency) => {
+                if (!systemIds.has(dependency)) add(`world.simulation.systems[${index}].dependencies`, 'world.system.dependency.invalid', 'System dependencies must reference declared systems.');
+                if (dependency === system.id) add(`world.simulation.systems[${index}].dependencies`, 'world.system.dependency.self', 'A system cannot depend on itself.');
+              });
+              dependencyGraph.set(String(system.id), dependencies.filter((dependency) => systemIds.has(dependency)));
+            }
+          }
           if (isRecord(system) && system.priority !== undefined && (!isFiniteNumber(system.priority) || system.priority < 0)) add(`world.simulation.systems[${index}].priority`, 'number.range', 'System priority must be finite and non-negative.');
         });
+        if (hasDirectedCycle([...systemIds], dependencyGraph)) add('world.simulation.systems', 'world.system.dependency.cycle', 'World system dependencies must form an acyclic graph.');
       }
     }
   }
@@ -394,16 +435,78 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   const gameplay = value.gameplay;
   if (!isRecord(gameplay) || !Array.isArray(gameplay.mechanics)) add('gameplay.mechanics', 'mechanics.required', 'Gameplay requires a mechanics array.');
   else {
-    const mechanics = gameplay.mechanics;
+    const mechanics = gameplay.mechanics as unknown[];
     if (!uniqueIds(mechanics)) add('gameplay.mechanics', 'mechanic.ids.invalid', 'Mechanic ids must be unique and non-empty.');
     const ids = new Set(mechanics.filter(isRecord).map((node) => String(node.id)));
-    if (Array.isArray(gameplay.mechanicEdges)) gameplay.mechanicEdges.forEach((edge, index) => {
-      if (!isRecord(edge) || !ids.has(String(edge.from)) || !ids.has(String(edge.to))) add(`gameplay.mechanicEdges[${index}]`, 'mechanic.reference.invalid', 'Mechanic edges must reference existing nodes.');
+    mechanics.forEach((node, index) => {
+      if (!isRecord(node) || !isNonEmptyString(node.id) || !isNonEmptyString(node.type)) {
+        add(`gameplay.mechanics[${index}]`, 'mechanic.node.invalid', 'Each mechanic requires a non-empty id and type.');
+        return;
+      }
+      for (const key of ['inputs', 'outputs'] as const) {
+        if (node[key] !== undefined && (!Array.isArray(node[key]) || node[key].some((port) => !isNonEmptyString(port)))) {
+          add(`gameplay.mechanics[${index}].${key}`, 'mechanic.ports.invalid', 'Mechanic ports must be arrays of non-empty strings.');
+        }
+      }
     });
+    if (gameplay.mechanicEdges !== undefined && !Array.isArray(gameplay.mechanicEdges)) {
+      add('gameplay.mechanicEdges', 'mechanic.edges.invalid', 'Mechanic edges must be an array when supplied.');
+    } else if (Array.isArray(gameplay.mechanicEdges)) {
+      const edgeKeys = new Set<string>();
+      gameplay.mechanicEdges.forEach((edge, index) => {
+        if (!isRecord(edge) || !isNonEmptyString(edge.from) || !isNonEmptyString(edge.to) ||
+          (edge.event !== undefined && !isNonEmptyString(edge.event))) {
+          add(`gameplay.mechanicEdges[${index}]`, 'mechanic.edge.invalid', 'Each mechanic edge requires source and target ids and an optional non-empty event.');
+          return;
+        }
+        if (!ids.has(edge.from) || !ids.has(edge.to)) add(`gameplay.mechanicEdges[${index}]`, 'mechanic.reference.invalid', 'Mechanic edges must reference existing nodes.');
+        const edgeKey = JSON.stringify([edge.from, edge.to, edge.event ?? null]);
+        if (edgeKeys.has(edgeKey)) add(`gameplay.mechanicEdges[${index}]`, 'mechanic.edge.duplicate', 'Duplicate mechanic edges are not allowed.');
+        edgeKeys.add(edgeKey);
+      });
+    }
+    // Deliberately do not reject cycles here: feedback loops are valid gameplay mechanics.
   }
 
   if (!Array.isArray(value.ai)) add('ai', 'array.required', 'AI profiles must be an array.');
-  else if (!uniqueIds(value.ai)) add('ai', 'ai.ids.invalid', 'AI profile ids must be unique and non-empty.');
+  else {
+    const aiProfiles = value.ai as unknown[];
+    if (!uniqueIds(aiProfiles)) add('ai', 'ai.ids.invalid', 'AI profile ids must be unique and non-empty.');
+    const actors = ['enemy', 'npc', 'companion', 'wildlife', 'director', 'world', 'custom'];
+    const approaches = ['fsm', 'hfsm', 'behavior-tree', 'utility', 'goap', 'scripted', 'provider-assisted'];
+    const memoryScopes = ['none', 'local', 'session', 'persistent'];
+    aiProfiles.forEach((profile, index) => {
+      const path = `ai[${index}]`;
+      if (!isRecord(profile)) {
+        add(path, 'ai.profile.invalid', 'Each AI profile must be an object.');
+        return;
+      }
+      if (!isNonEmptyString(profile.id) || !actors.includes(String(profile.actor)) || !approaches.includes(String(profile.approach))) {
+        add(path, 'ai.profile.invalid', 'Each AI profile requires an id, supported actor and supported approach.');
+      }
+      if (profile.perception !== undefined && (!Array.isArray(profile.perception) || profile.perception.some((item) => !isNonEmptyString(item)))) {
+        add(`${path}.perception`, 'ai.perception.invalid', 'Perception must be an array of non-empty strings.');
+      }
+      if (profile.memory !== undefined) {
+        if (!isRecord(profile.memory)) {
+          add(`${path}.memory`, 'ai.memory.invalid', 'AI memory must be an object with a supported scope.');
+        } else {
+          if (!memoryScopes.includes(String(profile.memory.scope))) {
+            add(`${path}.memory.scope`, 'ai.memory.scope.invalid', 'AI memory requires a supported scope.');
+          }
+          if (profile.memory.capacity !== undefined && (!Number.isInteger(profile.memory.capacity) || (profile.memory.capacity as number) < 0)) {
+            add(`${path}.memory.capacity`, 'number.range', 'AI memory capacity must be a non-negative integer.');
+          }
+        }
+      }
+      if (profile.planningBudgetMs !== undefined && (!isFiniteNumber(profile.planningBudgetMs) || profile.planningBudgetMs < 0)) {
+        add(`${path}.planningBudgetMs`, 'number.range', 'AI planning budget must be finite and non-negative.');
+      }
+      if (profile.fallback !== undefined && !isNonEmptyString(profile.fallback)) {
+        add(`${path}.fallback`, 'ai.fallback.invalid', 'AI fallback must be a non-empty string when supplied.');
+      }
+    });
+  }
   if (!isRecord(value.interface)) add('interface', 'interface.required', 'Interface profile is required.');
   if (!isRecord(value.runtime)) add('runtime', 'runtime.required', 'Runtime target is required.');
   else {
@@ -445,7 +548,20 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   return { valid: issues.length === 0, issues };
 }
 
-function canonicalizeJson(value: unknown, ancestors = new Set<object>()): JsonValue {
+const MAX_DNA_JSON_DEPTH = 64;
+const MAX_DNA_JSON_NODES = 50_000;
+
+/** Canonicalize untrusted JSON with explicit depth/node budgets and cycle detection. */
+function canonicalizeJson(
+  value: unknown,
+  ancestors = new Set<object>(),
+  depth = 0,
+  budget = { nodes: 0 },
+): JsonValue {
+  if (depth > MAX_DNA_JSON_DEPTH) throw new TypeError('DNA_SERIALIZATION_DEPTH_LIMIT');
+  budget.nodes += 1;
+  if (budget.nodes > MAX_DNA_JSON_NODES) throw new TypeError('DNA_SERIALIZATION_NODE_LIMIT');
+
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) throw new TypeError('DNA_SERIALIZATION_NON_FINITE_NUMBER');
@@ -455,7 +571,14 @@ function canonicalizeJson(value: unknown, ancestors = new Set<object>()): JsonVa
     if (ancestors.has(value)) throw new TypeError('DNA_SERIALIZATION_CIRCULAR_REFERENCE');
     ancestors.add(value);
     try {
-      return value.map((entry) => canonicalizeJson(entry, ancestors));
+      const canonical: JsonValue[] = [];
+      for (let index = 0; index < value.length; index += 1) {
+        if (!Object.prototype.hasOwnProperty.call(value, index)) {
+          throw new TypeError('DNA_SERIALIZATION_SPARSE_ARRAY');
+        }
+        canonical.push(canonicalizeJson(value[index], ancestors, depth + 1, budget));
+      }
+      return canonical;
     } finally {
       ancestors.delete(value);
     }
@@ -470,7 +593,7 @@ function canonicalizeJson(value: unknown, ancestors = new Set<object>()): JsonVa
       for (const key of Object.keys(value).sort()) {
         const entry = value[key];
         if (entry === undefined) continue;
-        canonical[key] = canonicalizeJson(entry, ancestors);
+        canonical[key] = canonicalizeJson(entry, ancestors, depth + 1, budget);
       }
       return canonical;
     } finally {
@@ -504,4 +627,31 @@ export function createEmptyUniversalGameDNA(id: string, name: string, sourceChec
     runtime: { platform: 'unspecified', dimension: 'unspecified', capabilities: [] },
     provenance: { source: 'user', sourceChecksum, analyzer: { id: 'qengine-manual', version: '1', mode: 'manual' } },
   };
+}
+
+/**
+ * Recursively freeze JSON-shaped data. A WeakSet makes repeated references safe;
+ * serialization validation rejects cycles and non-JSON runtime objects beforehand.
+ */
+function deepFreezeJson<T>(value: T, seen: WeakSet<object>): T {
+  if ((typeof value !== 'object' || value === null) && typeof value !== 'function') return value;
+  const target = value as object;
+  if (seen.has(target)) return value;
+  seen.add(target);
+  for (const key of Reflect.ownKeys(target)) {
+    const descriptor = Object.getOwnPropertyDescriptor(target, key);
+    if (descriptor && 'value' in descriptor) deepFreezeJson(descriptor.value, seen);
+  }
+  return Object.freeze(value);
+}
+
+/** Validate and recursively freeze a canonical DNA document without cloning it. */
+export function freezeUniversalGameDNA(dna: UniversalGameDNA): UniversalGameDNA {
+  const validation = validateUniversalGameDNA(dna);
+  if (!validation.valid) {
+    throw new TypeError(`DNA_FREEZE_INVALID:${validation.issues.map((issue) => issue.path).join(',')}`);
+  }
+  // Reuse the canonical JSON guard to reject cycles, non-finite values and non-plain objects.
+  canonicalizeJson(dna);
+  return deepFreezeJson(dna, new WeakSet<object>());
 }
