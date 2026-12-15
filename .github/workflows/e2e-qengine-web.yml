@@ -32,7 +32,12 @@ jobs:
   browser-tests:
     name: Chromium desktop and mobile E2E
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
     timeout-minutes: 25
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,6 +45,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24.12.0
+      - name: Install Bun bootstrap utility
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends unzip python3-minimal python-is-python3
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -55,12 +64,22 @@ jobs:
           node scripts/report-web-bundle.mjs
       - name: Verify shared Redis rate limiting across two app instances
         run: node tests/shared-rate-limit.integration.mjs
+      - name: Restore isolated browser-test dependencies
+        uses: actions/cache@v4
+        with:
+          path: tests/node_modules
+          key: ${{ runner.os }}-qengine-e2e-${{ hashFiles('tests/package.json') }}
       - name: Install test dependencies
         id: install-test-deps
         run: npm --prefix tests install --no-audit --no-fund
-      - name: Install Playwright Chromium
+      - name: Verify pinned preinstalled Playwright Chromium
         id: install-playwright
-        run: ./tests/node_modules/.bin/playwright install --with-deps chromium
+        run: |
+          ./tests/node_modules/.bin/playwright --version
+          CHROME_PATH="$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome | head -n 1)"
+          test -n "$CHROME_PATH"
+          test -x "$CHROME_PATH"
+          "$CHROME_PATH" --version
       - name: Run project-scoped IndexedDB asset-store tests
         id: asset-store-e2e
         if: steps.install-test-deps.outcome == 'success' && steps.install-playwright.outcome == 'success'
@@ -72,7 +91,7 @@ jobs:
         if: always() && steps.install-test-deps.outcome == 'success' && steps.install-playwright.outcome == 'success'
         run: NODE_PATH="$GITHUB_WORKSPACE/tests/node_modules" ./tests/node_modules/.bin/playwright test --config=playwright.root.config.cjs
       - name: Validate exported Godot 4 project headlessly
-        if: steps.root-app-e2e.outcome == 'success'
+        if: always() && steps.root-app-e2e.outcome == 'success'
         run: |
           curl -fL --retry 3 --retry-delay 2 'https://downloads.godotengine.org/?flavor=stable&platform=linux.64&slug=linux.x86_64.zip&version=4.8' -o /tmp/godot4.zip
           unzip -q /tmp/godot4.zip -d /tmp/godot4
@@ -96,7 +115,7 @@ jobs:
           mkdir -p artifacts
           NODE_ENV=production bun server.ts >/tmp/qengine-root-server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health >/dev/null && break; sleep 1; done
-          CHROME_PATH="$(find ~/.cache/ms-playwright -type f -name chrome | head -n 1)"
+          CHROME_PATH="$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome | head -n 1)"
           for run in 1 2 3; do
             "$CHROME_PATH" --version
             CHROME_PATH="$CHROME_PATH" ./tests/node_modules/.bin/lighthouse http://127.0.0.1:3000 --chrome-flags="--headless --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path="./artifacts/lighthouse-run-$run"
