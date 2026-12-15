@@ -11,7 +11,6 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import { PROMPT_PRESETS } from './data/promptPresets';
 import { preparePlayableHtml } from './lib/playableHtml';
 import type {
   AgentProgressStep,
@@ -42,6 +41,7 @@ const DEFAULT_ENGINE_SETTINGS_LOCAL: UserEngineSettings = {
 const StudioDrawer = React.lazy(() => import('./components/StudioDrawer').then((module) => ({ default: module.StudioDrawer })));
 const ProofGallery = React.lazy(() => import('./components/ProofGallery').then((module) => ({ default: module.ProofGallery })));
 const AuthPromptModal = React.lazy(() => import('./components/AuthPromptModal').then((module) => ({ default: module.AuthPromptModal })));
+const PromptPresetSuggestions = React.lazy(() => import('./components/PromptPresetSuggestions').then((module) => ({ default: module.PromptPresetSuggestions })));
 
 const PromptStudioView = React.lazy(() => import('./components/PromptStudioView').then((module) => ({ default: module.PromptStudioView })));
 const ArcadeView = React.lazy(() => import('./components/ArcadeView').then((module) => ({ default: module.ArcadeView })));
@@ -1390,16 +1390,9 @@ export function App() {
             </form>
 
             <div className="flex items-center justify-center gap-2">
-              {PROMPT_PRESETS.slice(0, 2).map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => setPrompt(preset.prompt)}
-                  className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-[#a4f36c]"
-                >
-                  {preset.label}
-                </button>
-              ))}
+              <React.Suspense fallback={null}>
+                <PromptPresetSuggestions onSelect={setPrompt} />
+              </React.Suspense>
             </div>
           </div>
         </main>
