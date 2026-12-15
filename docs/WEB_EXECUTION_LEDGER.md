@@ -1,3 +1,21 @@
+## LATEST REPOSITORY AUDIT AUTHORITY — 2026-12-15 10:53 WIB
+
+- This section supersedes earlier live-status snapshots in this ledger. Earlier entries remain chronological evidence and must not be interpreted as the current GitHub state.
+- Live baseline at audit start: `main` = `495c90942a0a934638d7a4b9db6159b13b4531fd`; `integration/asset-workspace-mainline` = `d74f506c4fb4efc72d7c22d321186bf56b51960d`; comparison = 94 ahead / 0 behind.
+- PR #74 is the governed Web integration PR (Draft, base main). Its inspected E2E run `49431391363` failed at `tests/root-app.spec.js:233`: the test could not locate the `Tambah aset` file input. 21 E2E tests passed and one failed. Validate `49431391520`, Agent API `49431391892`, MCP `49431391545`, Secret Scanning `49431391473`, and Pages build `49431391326` passed on the inspected head. This does not authorize merge.
+- PR #75 is a stacked Draft PR targeting the integration branch. On head `91831b8a9a6d033611c0dec1709f0e693146f8c9`, Validate `49457114964`, E2E `49457114976`, and Secret Scanning `49457115086` passed. Its base dependency remains PR #74; do not promote independently.
+- PR #73 E2E run `49390264953` failed because the browser test could not locate `Compile MGB2 + WASM` at `tests/root-app.spec.js:955`; 22 tests passed and one failed. Validate and Secret Scanning passed on its recorded head. Verify actual UI/test contract before changing either.
+- PR #38 and #29 are separate Mungil roadmap workstreams with historical green checks, not evidence of current Web integration acceptance.
+- Current GitHub inventory: 43 branches; 61 PRs (48 merged, 8 closed unmerged, 5 open); 12 open non-PR issues (#20–#30 staged roadmap items plus #36 and #71); 8 workflow files; 7,693 recursive Git tree entries.
+- Five development refs (`dev/editor-workspace`, `dev/game-intelligence`, `dev/gameplay-runtime`, `dev/physics-runtime`, `dev/web-runtime`) share exact SHA `13200e3725db4c6ddc6fec792238c7e0557db79e`. Preserve until branch/PR/issue references are audited.
+- All listed branches report `protected: false`; the repository rulesets endpoint is empty. Direct branch-protection detail was inaccessible (HTTP 403). Owner/admin must configure and verify protection/status-check requirements for main and integration.
+- Issue #71 remains an owner-side Firebase configuration/provider/authorized-domain blocker. Issue #36 and Mungil issues remain open until their own acceptance evidence is complete.
+- Repository-wide inventory, all 43 branch names, PR/issue lists, CI diagnostics, controls and release gates are recorded in [`docs/REPOSITORY_AUDIT_2026-12-15.md`](REPOSITORY_AUDIT_2026-12-15.md). Governance source of truth: [`docs/INTEGRATION_GOVERNANCE.md`](INTEGRATION_GOVERNANCE.md).
+- Documentation-only reconciliation commits so far: audit report `b316b1d0b3920f1f1727b9bbbfda288c584e27f2`; governance reconciliation `2298352b5f397e59cb325159be166d2aca998100`. No application source, runtime, schema, dependency or production configuration was changed by this audit.
+- Exact-head CI must be rerun after documentation commits. Do not inherit earlier PR #74/#75 check results onto the new head. No PR was merged and no issue was closed.
+
+---
+
 ## CURRENT EXECUTION AUTHORITY — 2026-12-15 (Asset Studio intake parity regression coverage)
 
 - Branch/PR governance is unchanged: `integration/asset-workspace-mainline`, PR #74 Draft; no merge, main write, deployment, live provider call, or physical-device acceptance is performed by this work.
