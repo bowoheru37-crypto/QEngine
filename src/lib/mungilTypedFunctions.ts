@@ -101,6 +101,11 @@ export function normalizeTypedProgram(root: unknown, limits: TypedProgramLimits 
   try {
     const source = plainRecord(root, ["kind", "functions", "body", "type"]);
     if (!source || source.kind !== "program" || (source.type !== "f64" && source.type !== "bool")) return fail();
+    const safeLimits: TypedIRLimits = {
+      maxNodes: positiveLimit(limits.maxNodes, 512),
+      maxDepth: positiveLimit(limits.maxDepth, 64),
+      maxBindings: positiveLimit(limits.maxBindings, 128),
+    };
     const rawFunctions = denseArray(source.functions, true);
     if (!rawFunctions || rawFunctions.length > positiveLimit(limits.maxFunctions, HARD_LIMITS.maxFunctions)) {
       return fail("PROGRAM_FUNCTION_LIMIT");
@@ -128,13 +133,13 @@ export function normalizeTypedProgram(root: unknown, limits: TypedProgramLimits 
         paramNames.add(param.name);
         params.push({ name: param.name, type: param.type });
       }
-      const body = normalizeTypedIR(fn.body, limits);
+      const body = normalizeTypedIR(fn.body, safeLimits);
       if (!body.ok) return fail(body.diagnostic.code);
       functions.push({ name: fn.name, params, returnType: fn.returnType, body: body.ir });
     }
-    const body = normalizeTypedIR(source.body, limits);
+    const body = normalizeTypedIR(source.body, safeLimits);
     if (!body.ok) return fail(body.diagnostic.code);
-    const maxNodes = Number.isSafeInteger(limits.maxNodes) && (limits.maxNodes ?? 0) > 0 ? limits.maxNodes! : 512;
+    const maxNodes = safeLimits.maxNodes ?? 512;
     const totalNodes = functions.reduce((total, fn) => total + countExpressionNodes(fn.body), countExpressionNodes(body.ir));
     if (totalNodes > maxNodes) return fail("IR_NODE_LIMIT");
     return { ok: true, program: { kind: "program", functions, body: body.ir, type: source.type } };
@@ -210,14 +215,14 @@ export function runTypedProgram(
   root: TypedProgram,
   limits: TypedProgramRuntimeLimits = {},
 ): TypedProgramRuntimeResult {
-  const maxSteps = runtimePositive(limits.maxSteps, 1024);
-  const maxDepth = runtimePositive(limits.maxDepth, 64);
-  const maxBindings = runtimePositive(limits.maxBindings, 128);
+  const maxSteps = runtimePositive(limits.maxSteps, 1024, 1_000_000);
+  const maxDepth = runtimePositive(limits.maxDepth, 64, 64);
+  const maxBindings = runtimePositive(limits.maxBindings, 128, 128);
   const maxCallDepth = runtimePositive(limits.maxCallDepth, 32, 32);
   const normalized = normalizeTypedProgram(root, {
-    maxNodes: maxSteps,
-    maxDepth,
-    maxBindings,
+    maxNodes: 512,
+    maxDepth: 64,
+    maxBindings: 128,
   });
   if (!normalized.ok) throw new Error("Typed program rejected: " + normalized.diagnostic.code + ".");
   const program = normalized.program;
