@@ -1,3 +1,11 @@
+## Cross-PR duplicate and overlap control — 2026-12-15
+
+- PR #38 (`dev/mungil-language`) and PR #76 (`dev/mungil-typed-functions-mainline`) both modify the typed Mungil foundation across 10 identical paths, including the parser, IR, compiler, runtime, related tests, `package.json` and development log.
+- Their overlapping files are not byte-identical: the PR #76 parser, IR, compiler and runtime are materially larger/different and implement the bounded typed-functions extension. This is an integration/lineage overlap, not proof that one PR is a safe duplicate deletion.
+- Do not merge either branch wholesale or independently until the exact ancestry and diff are reconciled. Select one canonical typed-language implementation lineage, carry forward only missing functionality and tests, and run the full exact-head suite. Keep MGB1/MGB2/WASM compatibility and the separate PR #38 acceptance scope explicit.
+- PR #75 is a separate canonical Universal Game DNA consolidation: retain `server/universalGameDNA.ts` as the single schema owner and use workspace compatibility aliases; do not introduce another DNA schema/factory/validator/serializer. Its observed Validate, Web E2E and Secret Scanning PR runs succeeded on its recorded head, but it remains Draft and depends on the governed integration branch.
+- Current documentation cleanup did not modify typed-language or DNA source. PR #74 remains Draft. The documentation-synchronized head requires its own complete exact-head CI evidence before merge.
+
 ## Documentation consolidation checkpoint — 2026-12-15
 
 This is a documentation-only maintenance batch on `integration/asset-workspace-mainline`, governed by PR #74. It does not change runtime behavior, application schemas, dependencies, deployment configuration or production state.
