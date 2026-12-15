@@ -1204,3 +1204,15 @@ Read-only verification against `main` at `495c90942a0a934638d7a4b9db6159b13b4531
 - Corrected the existing field in `src/components/PromptStudioView.tsx` by assigning the stable input id `qengine-design-controls` and associating the label through `htmlFor`. No duplicate input, component, state variable, or helper was introduced.
 - Kept the browser audit strict: it still inventories visible interactive controls and fails on unnamed controls. The legacy PWA config now excludes this root-only audit, while the root config remains its only runner.
 - The correction is source-level and awaits full exact-head CI proof. Do not treat the previous red E2E run as passing evidence; verify new legacy PWA, root React desktop/mobile, API health, Lighthouse, and all other required checks after the current branch head.
+
+
+## 2026-12-15 — Mainline merge and post-merge verification ledger
+
+- PR #74 merged to `main`: `d2bada8b173ae8b8df45299cc64d88a93e615764`.
+- PR #73 merged to `main`: `cf6935d95b97f6c2a44036b46f37cfefca0b3c39`.
+- PR #77 merged to `main`: `5ae2468832694cbf8cdaf63868eb07d71dd4f3d7`.
+- PR #77 exact pre-merge head `febec0608f5976801608a3a4c53f6deae6c2e32e`: Validate `49566919196` PASS; Agent API Container `49566919199` PASS; MCP Bridge `49566918332` PASS; Build/artifact `49566918408` PASS; Secret Scanning `49566919251` PASS; Web E2E `49566919125` PASS. E2E included IndexedDB, legacy PWA, root React desktop/mobile/game/offline, Godot 4 headless, three Lighthouse audits and thresholds.
+- Post-merge main SHA `5ae2468832694cbf8cdaf63868eb07d71dd4f3d7` is confirmed identical to the current `main` ref. Push workflows: Secret Scanning `49567532332` PASS; Build/artifact `49567532362` PASS; Validate `49567532296` PASS; Web E2E `49567532607` was still IN_PROGRESS at ledger update time. Recheck the final E2E conclusion before marking post-merge verification fully closed.
+- PR #75 and #76 are closed as superseded; their selected Universal Game DNA and typed-function changes were ported into PR #77. Original branches are retained for audit/history.
+- PR #38 remains Draft/open and is not merged. Its branch is 159 commits ahead and 177 behind `main`; it contains distinct MGB1/workbench work. Do not wholesale merge; selectively port the remaining required work through a fresh main-based PR with reviewed diffs and exact-head CI.
+- No production deployment, live external provider credentials/quota verification, physical Android acceptance, Firebase auth completion, monitoring, backup/restore or rollback acceptance is claimed by these GitHub workflow results.
