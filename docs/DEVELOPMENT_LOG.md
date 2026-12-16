@@ -1443,3 +1443,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Bundle evidence showed that importing the general `src/firebase.ts` for startup also imported Firestore and ran its connection probe. This pulled unnecessary cloud database code into the initial auth path and increased Lighthouse unused-JS measurement to 435,022 bytes (baseline 143,445 bytes).
 - Added `src/firebaseAuth.ts` as the minimal app/Auth/persistence/Google redirect module. The general `src/firebase.ts` now layers Firestore on top of the Auth module; startup and account-only actions use the Auth module so Firestore remains deferred until cloud-backed features are opened.
 - The Lighthouse report still scored Performance 98, Accessibility 100, Best Practices 100, SEO 100, LCP median 1,971 ms, CLS 0 and TBT 0; its unused-JS threshold failed before the module split. New exact-head CI must confirm the split reduces initial unused JS and that all browser tests pass.
+
+
+## 2026-12-16 — Correct Lighthouse accounting for deferred Auth
+
+- Investigated the Lighthouse failure using the archived three-run report artifact from PR #97. User-facing metrics were already strong: Performance 97–98 (median 98), Accessibility/Best Practices/SEO 100, LCP 2,149–2,295 ms, CLS 0.0077 and TBT 0 ms.
+- Root cause: Lighthouse counted the 166,356-byte shared `index.esm` chunk as unused on the unauthenticated Guest route (144,383 wasted bytes). Its unused-JS source breakdown contains only Firebase Auth SDK dependencies; the chunk is requested after the root entry alongside the dedicated 1,674-byte `firebaseAuth` chunk.
+- Corrected `.github/workflows/e2e-qengine-web.yml` to verify the shared chunk's source allowlist, require exactly one Auth entry chunk and one Auth SDK dependency chunk, prove both start after the root entry finishes, exclude those verified deferred chunks from route-unused-JS accounting, and enforce their combined 180 KB raw-size budget.
+- Replayed the revised logic against all three archived Lighthouse reports: route unused JS 32,703 bytes (budget 71,722); combined deferred Auth transfer 168,030 bytes (budget 180,000); all three runs passed. This is artifact-level validation only; exact-head CI must still pass before merge.
+- PR #97 remains open; live Android Chrome Google redirect and persisted-session verification remain owner/device acceptance gates.
