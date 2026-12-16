@@ -12,7 +12,8 @@
     "test:world-documents": "node --import tsx --test src/lib/worldDocuments.test.ts src/lib/projectGraph.test.ts",
     "test:asset-manifest": "node --import tsx --test src/lib/assetManifest.test.ts src/lib/assetProjectIdentity.test.ts src/lib/projectAssetImport.test.ts src/lib/projectAssetBundle.test.ts src/lib/projectGraphBundle.test.ts",
     "test:gemini-client": "node --import tsx --test server/geminiClient.test.ts",
-    "test:mungil-typed": "node --import tsx --test server/mungilTypedIR.test.ts server/mungilTypedParser.test.ts server/mungilTypedRuntime.test.ts server/mungilTypedCompiler.test.ts server/mungilTypedFunctions.test.ts server/mungilTypedFunctionsParser.test.ts"
+    "test:mungil-typed": "node --import tsx --test server/mungilTypedIR.test.ts server/mungilTypedParser.test.ts server/mungilTypedRuntime.test.ts server/mungilTypedCompiler.test.ts server/mungilTypedFunctions.test.ts server/mungilTypedFunctionsParser.test.ts",
+    "test:offline-video": "node --import tsx --test src/lib/offlineVideoAnimator.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
