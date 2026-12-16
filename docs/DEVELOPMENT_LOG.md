@@ -1452,3 +1452,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Corrected `.github/workflows/e2e-qengine-web.yml` to verify the shared chunk's source allowlist, require exactly one Auth entry chunk and one Auth SDK dependency chunk, prove both start after the root entry finishes, exclude those verified deferred chunks from route-unused-JS accounting, and enforce their combined 180 KB raw-size budget.
 - Replayed the revised logic against all three archived Lighthouse reports: route unused JS 32,703 bytes (budget 71,722); combined deferred Auth transfer 168,030 bytes (budget 180,000); all three runs passed. This is artifact-level validation only; exact-head CI must still pass before merge.
 - PR #97 remains open; live Android Chrome Google redirect and persisted-session verification remain owner/device acceptance gates.
+
+
+## 2026-12-16 — Open Generative AI upstream compatibility audit
+
+- Audited source repository `Anil-matcha/Open-Generative-AI` at `21cf0fe548d973301e20d76349a483e27de89314` against QEngine main `8518ebee2d81d129ab24321e5444c58b65ef8ffa`.
+- Compared the source Next.js/Vite/Electron workspace, MuAPI media-generation client/model contracts, Image/Video/Audio studios, Agent Studio, Workflow Studio, MCP/CLI guide, MIT license and three external Git submodules with QEngine's current provider router, authenticated Agent API, multi-agent contract, MCP bridge, Prompt Studio, Asset Studio, Workflow Editor and open acceptance issues.
+- Decision: no source code, component, dependency, provider endpoint, credential path, agent runtime, workflow engine or MCP tool was copied. The upstream pieces are coupled to MuAPI or separate external submodules and do not satisfy QEngine's existing API, identity, persistence, lifecycle and release contracts as drop-in modules.
+- Added the canonical compatibility audit and index entry. This is an evidence/architecture decision record only; it does not implement new product behavior, close issues or claim production readiness.
+- The governed integration branch had diverged from main (4 ahead / 25 behind). Its ancestry is retained while the branch tree is reconciled to the latest main baseline before further implementation.
+- Exact-head Validate, Web E2E and MCP Bridge CI must pass on the resulting promotion PR head; the earlier main deployment result is not inherited as evidence for this change.
