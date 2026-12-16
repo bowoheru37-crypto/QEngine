@@ -1477,3 +1477,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Confirmed their distinct domains: MuAPI-backed agent library/proxy; media-generation React Flow graph; and media creative canvas/agent. QEngine's agent API, Game DNA workflow graph and prompt/design planning contracts are not drop-in equivalents.
 - Found that the pinned agent-hub tree has no LICENSE file despite README MIT wording; its FastAPI proxy uses process-level `MU_API_KEY` and the inspected routes do not enforce QEngine's user identity/token contract. Vibe Workflow and Design Agent pinned revisions include MIT licenses.
 - Rejected copying all three packages in this scope. Updated the compatibility audit and invalidated earlier exact-head CI for PR #99; the final updated head requires a fresh complete CI pass.
+
+
+### First-party repository code reuse — 2026-12-16
+
+- Added the source reuse registry covering Open Generative AI, MungilEngine, Mungil Engine V, Asset Craft Studio, Graphics Design Editor, T3d-Engine, Gengine and the prompt repository.
+- Adapted MungilEngine's deterministic offline video animator into `src/lib/offlineVideoAnimator.ts`; added upstream-derived headless regression coverage and a required CI command.
+- Kept the implementation dormant until it is connected to an existing media workflow and accepted. It must not be described as AI video generation.
+- Open Generative AI was audited for reusable generic contracts, but its Next.js/Electron app shell, MuAPI-specific provider and media workflow packages were not transplanted. MIT notices must be retained if substantial upstream source is later copied.
+- Exact current PR head: `9697b26b77c0640060b7f581016c2dbcf097c467`. Validate and Secret Scanning push runs were created; final results and PR-triggered Web E2E/MCP checks remain pending. PR #99 stays Draft and unmerged.
