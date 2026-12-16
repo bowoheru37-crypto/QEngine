@@ -11,7 +11,6 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import { PROMPT_PRESETS } from './data/promptPresets';
 import { preparePlayableHtml } from './lib/playableHtml';
 import type {
   AgentProgressStep,
@@ -42,6 +41,7 @@ const DEFAULT_ENGINE_SETTINGS_LOCAL: UserEngineSettings = {
 const StudioDrawer = React.lazy(() => import('./components/StudioDrawer').then((module) => ({ default: module.StudioDrawer })));
 const ProofGallery = React.lazy(() => import('./components/ProofGallery').then((module) => ({ default: module.ProofGallery })));
 const AuthPromptModal = React.lazy(() => import('./components/AuthPromptModal').then((module) => ({ default: module.AuthPromptModal })));
+const PromptPresetSuggestions = React.lazy(() => import('./components/PromptPresetSuggestions').then((module) => ({ default: module.PromptPresetSuggestions })));
 
 const PromptStudioView = React.lazy(() => import('./components/PromptStudioView').then((module) => ({ default: module.PromptStudioView })));
 const ArcadeView = React.lazy(() => import('./components/ArcadeView').then((module) => ({ default: module.ArcadeView })));
@@ -321,45 +321,77 @@ export function App() {
   }, [pendingGeneration]);
 
   useEffect(() => {
-    if (authBootedRef.current) return;
+    if (authBootedRef.current || authStartPromiseRef.current) return;
+
+    let cancelled = false;
+    let idleHandle: number | undefined;
+    let timeoutHandle: number | undefined;
+
+    const startAuth = () => {
+      if (cancelled || authBootedRef.current || authStartPromiseRef.current) return;
+
+      authStartPromiseRef.current = Promise.all([import('firebase/auth'), import('./firebaseAuth')])
+        .then(([authModule, firebaseModule]) => {
+          if (authBootedRef.current) return;
+
+          // A redirect result must settle before the app declares the initial
+          // auth state ready; otherwise a transient null observer event can
+          // incorrectly reopen the login gate after a successful Google login.
+          const redirectPendingAtStart = authRedirectPending;
+          authUnsubscribeRef.current = authModule.onAuthStateChanged(firebaseModule.auth, (currentUser) => {
+            setUser(currentUser);
+            if (!redirectPendingAtStart) setAuthReady(true);
+          });
+
+          if (redirectPendingAtStart) {
+            void firebaseModule
+              .consumeGoogleRedirectResult()
+              .then((redirectCred) => {
+                const restoredUser = redirectCred?.user ?? firebaseModule.auth.currentUser;
+                if (restoredUser) {
+                  setUser(restoredUser);
+                  if (redirectCred?.user) {
+                    notify('ok', `Masuk sebagai ${restoredUser.displayName || restoredUser.email || 'Akun Google'}.`);
+                  }
+                }
+              })
+              .catch((error) => {
+                notify('err', getGoogleAuthErrorMessage(error));
+                setUser(firebaseModule.auth.currentUser);
+              })
+              .finally(() => {
+                setAuthRedirectPending(false);
+                setAuthReady(true);
+              });
+          }
+
+          authBootedRef.current = true;
+        })
+        .catch(() => {
+          authBootedRef.current = true;
+          setAuthReady(true);
+          setAuthRedirectPending(false);
+        });
+    };
 
     const needsImmediateAuth =
       authRedirectPending || authModalOpen || menuOpen || activeTab === 'arcade' || activeTab === 'engine' || view === 'workspace';
-    if (!needsImmediateAuth || authStartPromiseRef.current) return;
 
-    // Keep the large Firebase SDK off the initial home-screen path. Start it only
-    // after an explicit account/cloud interaction or when a cloud-backed view opens.
-    authStartPromiseRef.current = Promise.all([import('firebase/auth'), import('./firebase')])
-      .then(([authModule, firebaseModule]) => {
-        if (authBootedRef.current) return;
-        authUnsubscribeRef.current = authModule.onAuthStateChanged(firebaseModule.auth, (currentUser) => {
-          setUser(currentUser);
-          setAuthReady(true);
-        });
-        if (authRedirectPending) {
-          void firebaseModule
-            .consumeGoogleRedirectResult()
-            .then((redirectCred) => {
-              const redirectUser = redirectCred?.user ?? null;
-              if (redirectUser) {
-                setUser(redirectUser);
-                notify('ok', `Masuk sebagai ${redirectUser.displayName || redirectUser.email || 'Akun Google'}.`);
-              }
-            })
-            .catch((error) => {
-              notify('err', getGoogleAuthErrorMessage(error));
-            })
-            .finally(() => {
-              setAuthRedirectPending(false);
-            });
-        }
-        authBootedRef.current = true;
-      })
-      .catch(() => {
-        authBootedRef.current = true;
-        setAuthReady(true);
-        setAuthRedirectPending(false);
-      });
+    if (needsImmediateAuth) {
+      startAuth();
+    } else if (typeof window.requestIdleCallback === 'function') {
+      idleHandle = window.requestIdleCallback(startAuth, { timeout: 2500 });
+    } else {
+      timeoutHandle = window.setTimeout(startAuth, 1500);
+    }
+
+    return () => {
+      cancelled = true;
+      if (idleHandle !== undefined && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleHandle);
+      }
+      if (timeoutHandle !== undefined) window.clearTimeout(timeoutHandle);
+    };
   }, [authModalOpen, menuOpen, activeTab, view, authRedirectPending, notify]);
 
   const loadProjectWorldDocuments = useCallback(async (projectId?: string) => {
@@ -395,7 +427,7 @@ export function App() {
   const refreshSavedGames = useCallback(async () => {
     try {
       const [firebaseModule, repository] = await Promise.all([
-        import('./firebase'),
+        import('./firebaseAuth'),
         import('./lib/gameRepository'),
       ]);
       const pubPromise = repository.fetchPublicArcadeGames();
@@ -812,6 +844,19 @@ export function App() {
       return;
     }
 
+    if (shouldRequireGoogleAuthBeforeGenerate() && !authReady) {
+      setPendingGeneration({ prompt: promptToUse, options });
+      try {
+        sessionStorage.setItem(
+          'qengine-pending-gen-v1',
+          JSON.stringify({ prompt: promptToUse, useSearchGrounding: Boolean(options?.useSearchGrounding) })
+        );
+      } catch {
+        // ignore storage quota
+      }
+      return;
+    }
+
     if (shouldRequireGoogleAuthBeforeGenerate() && !user) {
       setPendingGeneration({ prompt: promptToUse, options });
       try {
@@ -831,7 +876,7 @@ export function App() {
   };
 
   useEffect(() => {
-    if (!authReady || !user?.uid) return;
+    if (!authReady) return;
     let draftPrompt = pendingGenerationRef.current;
     if (!draftPrompt) {
       try {
@@ -850,6 +895,11 @@ export function App() {
       }
     }
     if (!draftPrompt || isGenerating) return;
+    if (!user?.uid) {
+      setAuthModalError(null);
+      setAuthModalOpen(true);
+      return;
+    }
 
     setPendingGeneration(null);
     pendingGenerationRef.current = null;
@@ -877,7 +927,7 @@ export function App() {
       }
     }
     try {
-      const { signInWithGoogle } = await import('./firebase');
+      const { signInWithGoogle } = await import('./firebaseAuth');
       const cred = await signInWithGoogle();
       if (!cred?.user) {
         // Redirect flow triggered (mobile browser) — page will resume after Google redirect
@@ -1043,7 +1093,7 @@ export function App() {
   const handleSaveCloud = async () => {
     if (!user) {
       try {
-        const { signInWithGoogle } = await import('./firebase');
+        const { signInWithGoogle } = await import('./firebaseAuth');
         await signInWithGoogle();
       } catch (error) {
         notify('err', getGoogleAuthErrorMessage(error));
@@ -1053,7 +1103,7 @@ export function App() {
     setSavingCloud(true);
     try {
       const [firebaseModule, repository] = await Promise.all([
-        import('./firebase'),
+        import('./firebaseAuth'),
         import('./lib/gameRepository'),
       ]);
       const gameToSave = {
@@ -1340,16 +1390,9 @@ export function App() {
             </form>
 
             <div className="flex items-center justify-center gap-2">
-              {PROMPT_PRESETS.slice(0, 2).map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => setPrompt(preset.prompt)}
-                  className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-[#a4f36c]"
-                >
-                  {preset.label}
-                </button>
-              ))}
+              <React.Suspense fallback={null}>
+                <PromptPresetSuggestions onSelect={setPrompt} />
+              </React.Suspense>
             </div>
           </div>
         </main>
@@ -1493,7 +1536,7 @@ export function App() {
                 onUpdateSettings={setEngineSettings}
                 isSignedIn={Boolean(user)}
                 onSignIn={() => {
-                  void import('./firebase')
+                  void import('./firebaseAuth')
                     .then(({ signInWithGoogle }) => signInWithGoogle())
                     .catch((error) => notify('err', getGoogleAuthErrorMessage(error)));
                 }}
@@ -1677,7 +1720,7 @@ export function App() {
               void import('./lib/apiKeyService')
                 .then(({ clearCachedUserApiKeySession }) => clearCachedUserApiKeySession())
                 .catch(() => {});
-              void import('./firebase').then(({ logOut }) => logOut());
+              void import('./firebaseAuth').then(({ logOut }) => logOut());
             }}
           />
         </React.Suspense>

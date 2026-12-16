@@ -47,6 +47,7 @@ const forbiddenInitialSources = [
   '/src/lib/godotZip.ts',
   '/src/firebase.ts',
   '/src/lib/gameRepository.ts',
+  '/src/data/promptPresets.ts',
 ];
 const included = forbiddenInitialSources.filter((suffix) =>
   entry.sources.some((source) => source.endsWith(suffix))

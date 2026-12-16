@@ -1425,3 +1425,30 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Issue #30 was reconciled to remove stale statements that the workbench was absent. The current mainline contains `src/components/MungilWorkbenchView.tsx` and lazy navigation in `src/App.tsx`, merged through PR #79 (`40ed88edeb5dbfe4e67d992856449f8e4df5a150`). The browser workbench/E2E acceptance slice is complete; issue remains OPEN/PARTIAL for typed lowering, IR/optimizer/debugger, sandboxed WASM runtime/host ABI, engine APIs, adapters and SDK/tooling.
 - Current issue inventory: 11 product issues remain open (#20–#28, #30, #36); #71 is closed. No open PR remained immediately after PR #94 merge. No product issue is closed by this documentation work.
 - Release boundary: GitHub Pages build/deploy and Firebase configuration are now evidenced; owner reports live auth/cloud-save acceptance. Remaining release gates include independent reproducibility of Android/itel A70 behavior where required, broader product issue acceptance, production operations/monitoring/backup/restore/rollback, and final full release regression.
+
+
+## 2026-12-16 — Firebase Auth session restoration regression
+
+- Tracked by Issue #96. Production symptom: Google sign-in can complete while the React application still evaluates the user as unauthenticated and repeats the login gate.
+- Root cause found in `src/App.tsx`: Firebase Auth startup was gated behind a limited set of UI interactions, so a persisted session was not guaranteed to be restored on a normal home-screen load. Redirect-result recovery and the initial auth observer event could also race the `authReady` transition.
+- Changed auth startup to remain dynamically imported/code-split but initialize after the first render during browser idle time (with a bounded timeout), or immediately for redirect-pending/account/cloud interactions. `onAuthStateChanged` now restores the persisted user; redirect-pending startup waits for redirect-result recovery before setting `authReady`.
+- Generation requests now wait for initial auth readiness. A restored signed-in user resumes the pending generation; a confirmed Guest receives the login modal instead of a premature false-negative login gate.
+- Updated the browser regression to verify auth initialization occurs after the app shell renders and that opening the account menu does not create a second Firebase auth chunk request.
+- Implementation branch: `fix/firebase-auth-state-restoration`. Exact-head CI and live Android Chrome/Google redirect acceptance remain pending; do not claim the issue resolved until those checks and live user acceptance pass.
+
+
+## 2026-12-16 — Auth bundle isolation and CI regression correction
+
+- First exact-head CI exposed a test-source escaping error: the Firebase chunk matcher in `tests/root-app.spec.js` compiled as an invalid regular expression. Replaced it with URL substring matching; the corrected browser test now observes the dedicated Auth chunk.
+- Bundle evidence showed that importing the general `src/firebase.ts` for startup also imported Firestore and ran its connection probe. This pulled unnecessary cloud database code into the initial auth path and increased Lighthouse unused-JS measurement to 435,022 bytes (baseline 143,445 bytes).
+- Added `src/firebaseAuth.ts` as the minimal app/Auth/persistence/Google redirect module. The general `src/firebase.ts` now layers Firestore on top of the Auth module; startup and account-only actions use the Auth module so Firestore remains deferred until cloud-backed features are opened.
+- The Lighthouse report still scored Performance 98, Accessibility 100, Best Practices 100, SEO 100, LCP median 1,971 ms, CLS 0 and TBT 0; its unused-JS threshold failed before the module split. New exact-head CI must confirm the split reduces initial unused JS and that all browser tests pass.
+
+
+## 2026-12-16 — Correct Lighthouse accounting for deferred Auth
+
+- Investigated the Lighthouse failure using the archived three-run report artifact from PR #97. User-facing metrics were already strong: Performance 97–98 (median 98), Accessibility/Best Practices/SEO 100, LCP 2,149–2,295 ms, CLS 0.0077 and TBT 0 ms.
+- Root cause: Lighthouse counted the 166,356-byte shared `index.esm` chunk as unused on the unauthenticated Guest route (144,383 wasted bytes). Its unused-JS source breakdown contains only Firebase Auth SDK dependencies; the chunk is requested after the root entry alongside the dedicated 1,674-byte `firebaseAuth` chunk.
+- Corrected `.github/workflows/e2e-qengine-web.yml` to verify the shared chunk's source allowlist, require exactly one Auth entry chunk and one Auth SDK dependency chunk, prove both start after the root entry finishes, exclude those verified deferred chunks from route-unused-JS accounting, and enforce their combined 180 KB raw-size budget.
+- Replayed the revised logic against all three archived Lighthouse reports: route unused JS 32,703 bytes (budget 71,722); combined deferred Auth transfer 168,030 bytes (budget 180,000); all three runs passed. This is artifact-level validation only; exact-head CI must still pass before merge.
+- PR #97 remains open; live Android Chrome Google redirect and persisted-session verification remain owner/device acceptance gates.

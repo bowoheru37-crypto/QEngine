@@ -625,17 +625,16 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   expect(submitted[0].prompt).toContain("Jangan menganggap URL repository");
 });
 
-test("Firebase auth bundle stays off the initial home path until account or cloud UI is opened", async ({ page }) => {
+test("Firebase auth initializes after first render and is shared with account UI", async ({ page }) => {
   const firebaseChunkRequests = [];
   page.on("request", request => {
-    if (/\/firebase-[^/]+\.js(?:\?.*)?$/.test(request.url())) firebaseChunkRequests.push(request.url());
+    if (request.url().includes("firebaseAuth-") || request.url().includes("firebase-")) firebaseChunkRequests.push(request.url());
   });
 
   await mockExternalServices(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
-  await page.waitForTimeout(1200);
-  expect(firebaseChunkRequests).toHaveLength(0);
+  await expect.poll(() => firebaseChunkRequests.length, { timeout: 5000 }).toBe(1);
 
   await page.getByRole("button", { name: "Menu lainnya" }).click();
   await expect.poll(() => firebaseChunkRequests.length).toBe(1);

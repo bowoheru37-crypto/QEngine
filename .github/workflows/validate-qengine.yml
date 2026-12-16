@@ -106,9 +106,9 @@ jobs:
           assert "User-agent: *" in robots and "Disallow: /api/" in robots
           assert not Path("firebase-applet-config.json").exists()
           env_example = Path(".env.example").read_text(encoding="utf-8")
-          firebase_source = Path("src/firebase.ts").read_text(encoding="utf-8")
+          firebase_source = Path("src/firebaseAuth.ts").read_text(encoding="utf-8")
           assert "VITE_FIREBASE_API_KEY=" in env_example
-          assert "import.meta.env.VITE_FIREBASE_API_KEY" in firebase_source
+          assert "import.meta.env.VITE_FIREBASE_API_KEY" in firebase_source, "Firebase Auth public config must remain in the lightweight auth module."
           assert "AIza" not in env_example
           print(f"Validated project-site PWA manifest, {len(manifest['icons'])} icons, startup fallback and scoped offline policy.")
           PY
