@@ -1407,3 +1407,15 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Updated the E2E budget to classify the Firebase Auth entry and its verified Firebase-only dependency chunk as deferred Auth code, while keeping a combined 180,000-byte transfer ceiling and an explicit assertion that both load after the root entry. The remaining route unused-JS measurement is 32,703 bytes (below the 71,722-byte ceiling); combined deferred Auth transfer is 168,030 bytes (below 180,000 bytes).
 - The revised assertions were replayed against all three archived Lighthouse JSON reports and passed. Exact-head GitHub Actions validation for the final PR head is still required; this local artifact replay is not a substitute for CI.
 - PR #97 remains open. Physical Android Chrome Google redirect/session acceptance and owner sign-off remain outstanding.
+
+
+## CURRENT EXECUTION AUTHORITY — 2026-12-16 (Open Generative AI compatibility audit)
+
+- Isolated branch: `integration/open-generative-ai-qengine`, based on `main`; no direct main write.
+- Added `docs/OPEN_GENERATIVE_AI_INTEGRATION.md` as the integration contract and capability disposition.
+- Upstream inspected: `Anil-matcha/Open-Generative-AI`, package v2.1.0, MIT; Next.js/Electron monorepo with studio/workflow/agent/design-agent workspaces and required submodules. Its studio model catalogue and Muapi client are provider-specific.
+- Key incompatibility: upstream client sends the Muapi API key as `x-api-key` from a client-callable API and upstream README documents browser localStorage key storage. This is not acceptable for QEngine. No upstream client code, browser key storage, Electron shell, Next.js app shell, or upstream agent/workflow runtime has been copied or enabled.
+- QEngine already owns the canonical provider router, Gemini/OpenAI server adapters, Prompt Studio, asset manifest/import/store/bundle contracts, world documents, typed Mungil toolchain, Firebase Auth and cloud authorization. These must be reused rather than duplicated.
+- Selected adoption direction: provider-neutral, server-side adapter and normalized model capability metadata only after provider contract, credentials, cost/quota and output URL controls are verified; map image/video/audio into existing lifecycle and asset contracts; adapt workflow/agent concepts only through existing typed workflow and secured REST/MCP boundaries.
+- No source runtime behavior has changed in this audit commit. No Muapi credentials/account access, live provider generation, Firebase emulator acceptance, physical Android test, or production readiness is claimed.
+- Required next step: complete a file/submodule-level KEEP / ADAPT / REJECT / DEFER inventory, then implement one narrow adapter slice with contract/security tests. Run all existing QEngine gates on the final exact PR head; update the development log and completion checklist only with verified evidence.
