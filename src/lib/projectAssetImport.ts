@@ -5,13 +5,14 @@ import {
 } from './gameAssets';
 import type { GameAssetFormat } from '../types/game';
 import { getAssetMimeType, type QEngineAssetFormat, type QEngineAssetKind } from '../types/assets';
+import { sanitizeSvgBytes } from './svgSanitizer';
 
 export const MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION = 16_384;
 const MAX_IMAGE_PIXELS = 64_000_000;
 
 /** Single source of truth for formats accepted by Project Asset Library intake. */
-export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'webp', 'gif', 'mp3', 'ogg', 'wav'] as const satisfies readonly QEngineAssetFormat[];
+export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav'] as const satisfies readonly QEngineAssetFormat[];
 
 /** File-picker hint derived from the validated intake allowlist (not a security boundary). */
 export const PROJECT_ASSET_LIBRARY_ACCEPT = PROJECT_ASSET_LIBRARY_FORMATS.map((format) => `.${format}`).join(',');
@@ -26,6 +27,8 @@ export interface ProjectAssetImportInfo {
   width?: number;
   height?: number;
   durationMs?: number;
+  /** Sanitized canonical bytes for SVG; callers must persist these instead of the source bytes. */
+  normalizedBytes?: Uint8Array;
 }
 
 function ascii(bytes: Uint8Array, offset: number, length: number): string {
@@ -376,9 +379,10 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
     throw new Error('ASSET_SIGNATURE_MISMATCH');
   }
 
+  const normalizedBytes = detected.format === 'svg' ? sanitizeSvgBytes(bytes) : undefined;
   const mimeType = getAssetMimeType(detected.format);
   if (!mimeType) throw new Error('ASSET_FORMAT_UNSUPPORTED');
-  const kind: QEngineAssetKind = (detected.format === 'png' || detected.format === 'webp' || detected.format === 'gif')
+  const kind: QEngineAssetKind = (detected.format === 'png' || detected.format === 'webp' || detected.format === 'gif' || detected.format === 'svg')
     ? 'image'
     : 'audio';
 
@@ -402,6 +406,16 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
       kind,
       width: dimensions.width,
       height: dimensions.height,
+    };
+  }
+
+  if (detected.format === 'svg') {
+    return {
+      name: safeName,
+      format: 'svg',
+      mimeType,
+      kind: 'image',
+      normalizedBytes,
     };
   }
 

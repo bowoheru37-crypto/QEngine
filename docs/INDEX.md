@@ -36,6 +36,7 @@ This index is the navigation map for repository documentation. Keep one canonica
 | AI providers and ChatGPT | [AI Provider and ChatGPT Integration](AI_PROVIDER_AND_CHATGPT_INTEGRATION.md) | Provider routing, capability boundaries and integration status. |
 | Agent API schema | [Agent API OpenAPI](QENGINE_AGENT_API_OPENAPI.yaml) | Machine-readable HTTP API contract; update alongside implementation and contract tests. |
 | MCP service | [MCP Deployment](QENGINE_MCP_DEPLOYMENT.md) | Optional MCP deployment reference; not proof of a hosted service. |
+| Upstream AI compatibility | [Open Generative AI Compatibility Audit — 2026-12-16](OPEN_GENERATIVE_AI_COMPATIBILITY_AUDIT_2026-12-16.md) | Evidence-based adoption/exclusion decisions for upstream AI, agent, workflow, MCP and media capabilities; not a feature implementation status. |
 
 ## Operations, security and device evidence
 

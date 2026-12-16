@@ -1452,3 +1452,37 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Corrected `.github/workflows/e2e-qengine-web.yml` to verify the shared chunk's source allowlist, require exactly one Auth entry chunk and one Auth SDK dependency chunk, prove both start after the root entry finishes, exclude those verified deferred chunks from route-unused-JS accounting, and enforce their combined 180 KB raw-size budget.
 - Replayed the revised logic against all three archived Lighthouse reports: route unused JS 32,703 bytes (budget 71,722); combined deferred Auth transfer 168,030 bytes (budget 180,000); all three runs passed. This is artifact-level validation only; exact-head CI must still pass before merge.
 - PR #97 remains open; live Android Chrome Google redirect and persisted-session verification remain owner/device acceptance gates.
+
+
+## 2026-12-16 — Open Generative AI upstream compatibility audit
+
+- Audited source repository `Anil-matcha/Open-Generative-AI` at `21cf0fe548d973301e20d76349a483e27de89314` against QEngine main `8518ebee2d81d129ab24321e5444c58b65ef8ffa`.
+- Compared the source Next.js/Vite/Electron workspace, MuAPI media-generation client/model contracts, Image/Video/Audio studios, Agent Studio, Workflow Studio, MCP/CLI guide, MIT license and three external Git submodules with QEngine's current provider router, authenticated Agent API, multi-agent contract, MCP bridge, Prompt Studio, Asset Studio, Workflow Editor and open acceptance issues.
+- Decision: no source code, component, dependency, provider endpoint, credential path, agent runtime, workflow engine or MCP tool was copied. The upstream pieces are coupled to MuAPI or separate external submodules and do not satisfy QEngine's existing API, identity, persistence, lifecycle and release contracts as drop-in modules.
+- Added the canonical compatibility audit and index entry. This is an evidence/architecture decision record only; it does not implement new product behavior, close issues or claim production readiness.
+- The governed integration branch had diverged from main (4 ahead / 25 behind). Its ancestry is retained while the branch tree is reconciled to the latest main baseline before further implementation.
+- Exact-head Validate, Web E2E and MCP Bridge CI must pass on the resulting promotion PR head; the earlier main deployment result is not inherited as evidence for this change.
+
+
+### Draft promotion PR #99 — 2026-12-16
+
+- Opened draft PR #99 from `integration/asset-workspace-mainline` to `main` for the compatibility audit. Initial PR head: `543ec88db9c5e6a3dc12b513ce5f7e4be74204e3`.
+- A follow-up ledger synchronization commit advances the PR head; previous push-run evidence is not inherited. Validate, Web E2E, MCP Bridge and Secret Scanning must finish on the updated exact head.
+- PR remains Draft and unmerged. No upstream runtime, dependency or application code was copied.
+
+
+### Exact upstream submodule audit — 2026-12-16
+
+- Inspected the pinned Open-Poe-AI submodule after its repository rename to `Anil-matcha/open-ai-agents-hub`, the Vibe Workflow submodule and the Open AI Design Agent submodule.
+- Confirmed their distinct domains: MuAPI-backed agent library/proxy; media-generation React Flow graph; and media creative canvas/agent. QEngine's agent API, Game DNA workflow graph and prompt/design planning contracts are not drop-in equivalents.
+- Found that the pinned agent-hub tree has no LICENSE file despite README MIT wording; its FastAPI proxy uses process-level `MU_API_KEY` and the inspected routes do not enforce QEngine's user identity/token contract. Vibe Workflow and Design Agent pinned revisions include MIT licenses.
+- Rejected copying all three packages in this scope. Updated the compatibility audit and invalidated earlier exact-head CI for PR #99; the final updated head requires a fresh complete CI pass.
+
+
+### First-party repository code reuse — 2026-12-16
+
+- Added the source reuse registry covering Open Generative AI, MungilEngine, Mungil Engine V, Asset Craft Studio, Graphics Design Editor, T3d-Engine, Gengine and the prompt repository.
+- Adapted MungilEngine's deterministic offline video animator into `src/lib/offlineVideoAnimator.ts`; added upstream-derived headless regression coverage and a required CI command.
+- Kept the implementation dormant until it is connected to an existing media workflow and accepted. It must not be described as AI video generation.
+- Open Generative AI was audited for reusable generic contracts, but its Next.js/Electron app shell, MuAPI-specific provider and media workflow packages were not transplanted. MIT notices must be retained if substantial upstream source is later copied.
+- Exact current PR head: `9697b26b77c0640060b7f581016c2dbcf097c467`. Validate and Secret Scanning push runs were created; final results and PR-triggered Web E2E/MCP checks remain pending. PR #99 stays Draft and unmerged.
