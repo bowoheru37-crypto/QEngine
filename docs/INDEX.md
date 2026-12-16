@@ -66,3 +66,5 @@ This index is the navigation map for repository documentation. Keep one canonica
 7. Do not remove files solely because their bytes match. Vendored upstream files, app-specific assets, generated fixtures and platform resources may intentionally be identical.
 8. Preserve QDAS-001 directory layout, vendored Godot provenance, source archives, licenses, and historical Git/PR/issue evidence.
 
+
+- [Open Generative AI integration](OPEN_GENERATIVE_AI_INTEGRATION.md): selective capability adoption, upstream provenance, QEngine ownership boundaries and security/acceptance gates.
