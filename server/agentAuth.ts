@@ -33,7 +33,10 @@ export function isValidAgentBearerToken(supplied: string, expected: string): boo
 
     const suppliedPrintable = suppliedCode >= 0x21 && suppliedCode <= 0x7e;
     const expectedPrintable = expectedCode >= 0x21 && expectedCode <= 0x7e;
-    validFormat &= Number(suppliedPrintable && expectedPrintable);
+    const suppliedPresent = Number(index < supplied.length);
+    const expectedPresent = Number(index < expected.length);
+    validFormat &= (1 - suppliedPresent) | Number(suppliedPrintable);
+    validFormat &= (1 - expectedPresent) | Number(expectedPrintable);
   }
 
   const matches = timingSafeEqual(suppliedBytes, expectedBytes);
