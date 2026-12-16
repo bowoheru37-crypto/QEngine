@@ -1452,3 +1452,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Corrected `.github/workflows/e2e-qengine-web.yml` to verify the shared chunk's source allowlist, require exactly one Auth entry chunk and one Auth SDK dependency chunk, prove both start after the root entry finishes, exclude those verified deferred chunks from route-unused-JS accounting, and enforce their combined 180 KB raw-size budget.
 - Replayed the revised logic against all three archived Lighthouse reports: route unused JS 32,703 bytes (budget 71,722); combined deferred Auth transfer 168,030 bytes (budget 180,000); all three runs passed. This is artifact-level validation only; exact-head CI must still pass before merge.
 - PR #97 remains open; live Android Chrome Google redirect and persisted-session verification remain owner/device acceptance gates.
+
+
+## 2026-12-16 — Open Generative AI compatibility audit
+
+- Created isolated branch `integration/open-generative-ai-qengine` from `main`; no direct main mutation.
+- Inspected upstream package manifest, MIT license, studio model catalogue and Muapi API client. The upstream repository is a separate Next.js/Electron monorepo with required Git submodules; its model catalogue and API payloads are coupled to Muapi.
+- Confirmed the upstream client accepts a provider API key and sends it as `x-api-key`; upstream setup also documents browser-local key storage. This credential pattern must not be transplanted into QEngine.
+- Audited QEngine's root package/README, canonical AI provider adapters, asset import/manifest path and Firebase rules. Existing QEngine ownership boundaries are stronger and must remain canonical.
+- Added `docs/OPEN_GENERATIVE_AI_INTEGRATION.md` to record the selective integration decision, capability disposition, security gates and acceptance sequence.
+- This is an audit/design checkpoint only: no upstream runtime files were copied, no provider adapter is enabled, and no build/test/production acceptance is claimed by this documentation-only change.
