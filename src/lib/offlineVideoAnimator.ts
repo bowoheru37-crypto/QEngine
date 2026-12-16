@@ -8,7 +8,7 @@
 
 /**
  * Adapted from bowoheru37-crypto/MungilEngine:
- * src/engine/offlineVideoAnimator.ts (source commit d1ab0275e9f5534fddb09d988cb1c89c2cc2c389).
+ * https://github.com/bowoheru37-crypto/MungilEngine/blob/d1ab0275e9f5534fddb09d988cb1c89c2cc2c389/src/engine/offlineVideoAnimator.ts
  * QEngine adaptation: local media contracts and bounded browser-safe helpers.
  * This is deterministic offline animation, not AI/diffusion video generation.
  */
