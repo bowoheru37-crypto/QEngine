@@ -5,6 +5,7 @@ import {
 } from './gameAssets';
 import type { GameAssetFormat } from '../types/game';
 import { getAssetMimeType, type QEngineAssetFormat, type QEngineAssetKind } from '../types/assets';
+import { sanitizeSvgBytes } from './svgSanitizer';
 
 export const MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION = 16_384;
