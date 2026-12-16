@@ -162,7 +162,7 @@ jobs:
             ]
             allowed_auth_packages = (
               "@firebase/auth/", "@firebase/util/", "@firebase/app/",
-              "@firebase/component/", "/idb/", "/tslib/",
+              "@firebase/component/", "idb/", "tslib/",
             )
             assert auth_sdk_sources and all(
               any(package in source for package in allowed_auth_packages)
