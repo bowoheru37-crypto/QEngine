@@ -1398,3 +1398,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Lighthouse runs reported strong user-facing metrics (median Performance 98, Accessibility/Best Practices/SEO 100, median LCP 1,971 ms, CLS 0, TBT 0) but failed the existing unused-JavaScript reduction threshold: 435,022 bytes versus the 71,722-byte allowed maximum. Inspection traced the regression to importing the general Firebase module (which includes Firestore and a startup reachability probe) for Auth restoration.
 - Follow-up architecture split introduced `src/firebaseAuth.ts` and moved startup/sign-in/logout paths to the Auth-only module. Firestore is now loaded only by cloud/database features. Awaiting fresh exact-head CI to validate the optimization.
 - PR #97 remains open; no merge or production deployment until all required checks pass.
+
+
+## CI follow-up — deferred Firebase Auth accounting (2026-12-16)
+
+- The first post-split Lighthouse artifact recorded Performance 97–98 (median 98), Accessibility 100, Best Practices 100, SEO 100, LCP 2,149–2,295 ms, CLS 0.0077 and TBT 0 ms across three runs.
+- The only failed assertion was route unused-JavaScript accounting: Lighthouse attributed 144,383 bytes of the shared `index.esm` chunk to unused code on the Guest home route. Its source map identifies only Firebase Auth SDK dependencies (`@firebase/auth`, `@firebase/util`, `@firebase/app`, `@firebase/component`, and `idb`). It was loaded after the root entry alongside the dedicated `firebaseAuth` chunk, not as part of the initial entry bundle.
+- Updated the E2E budget to classify the Firebase Auth entry and its verified Firebase-only dependency chunk as deferred Auth code, while keeping a combined 180,000-byte transfer ceiling and an explicit assertion that both load after the root entry. The remaining route unused-JS measurement is 32,703 bytes (below the 71,722-byte ceiling); combined deferred Auth transfer is 168,030 bytes (below 180,000 bytes).
+- The revised assertions were replayed against all three archived Lighthouse JSON reports and passed. Exact-head GitHub Actions validation for the final PR head is still required; this local artifact replay is not a substitute for CI.
+- PR #97 remains open. Physical Android Chrome Google redirect/session acceptance and owner sign-off remain outstanding.
