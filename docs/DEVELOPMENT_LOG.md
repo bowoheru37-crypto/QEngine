@@ -1469,3 +1469,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Opened draft PR #99 from `integration/asset-workspace-mainline` to `main` for the compatibility audit. Initial PR head: `543ec88db9c5e6a3dc12b513ce5f7e4be74204e3`.
 - A follow-up ledger synchronization commit advances the PR head; previous push-run evidence is not inherited. Validate, Web E2E, MCP Bridge and Secret Scanning must finish on the updated exact head.
 - PR remains Draft and unmerged. No upstream runtime, dependency or application code was copied.
+
+
+### Exact upstream submodule audit — 2026-12-16
+
+- Inspected the pinned Open-Poe-AI submodule after its repository rename to `Anil-matcha/open-ai-agents-hub`, the Vibe Workflow submodule and the Open AI Design Agent submodule.
+- Confirmed their distinct domains: MuAPI-backed agent library/proxy; media-generation React Flow graph; and media creative canvas/agent. QEngine's agent API, Game DNA workflow graph and prompt/design planning contracts are not drop-in equivalents.
+- Found that the pinned agent-hub tree has no LICENSE file despite README MIT wording; its FastAPI proxy uses process-level `MU_API_KEY` and the inspected routes do not enforce QEngine's user identity/token contract. Vibe Workflow and Design Agent pinned revisions include MIT licenses.
+- Rejected copying all three packages in this scope. Updated the compatibility audit and invalidated earlier exact-head CI for PR #99; the final updated head requires a fresh complete CI pass.

@@ -1427,3 +1427,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - PR creation head: `543ec88db9c5e6a3dc12b513ce5f7e4be74204e3`; the ledger synchronization commit that follows PR creation advances the head, so all checks must be accepted only on the final updated PR head.
 - PR scope is documentation/Git-history only. No upstream application code, dependencies, provider credentials, APIs, MCP tools or UI are introduced.
 - Do not merge while Draft or before exact-final-head Validate, Web E2E, MCP Bridge and Secret Scanning complete successfully. Keep issues #28, #36 and #98 open.
+
+
+## Submodule audit addendum — 2026-12-16 (PR #99)
+
+- Completed exact-revision inspection of all three source submodules. `Open-Poe-AI` redirects to `Anil-matcha/open-ai-agents-hub@3e21ebc92d93bd699ffc6000bbcf980eaa8830cb`; `Vibe-Workflow@c65ce897e82bf73659c2725528c8492cd609d831`; `Open-AI-Design-Agent@ebc0ce7650baad0d13797ccd471c883e78be3161`.
+- Agent hub is a Next.js/FastAPI proxy to MuAPI using process-level `MU_API_KEY`; the inspected proxy routes do not establish QEngine Firebase UID or Agent bearer-token authorization. Its pinned tree has no LICENSE file despite README MIT wording. No reuse approved.
+- Vibe Workflow is MIT but its React Flow graph is for text/image/video/audio media generation; QEngine's Workflow Editor owns Game DNA mechanics/event edges/cross-modal cues and Mungil simulation. No reuse approved.
+- Open-AI-Design-Agent is MIT but its Next.js creative canvas calls a separate creative-agent API for media deliverables; it is not QEngine's game design/planning contract. No reuse approved.
+- Updated compatibility audit with exact pins, security and license findings. This follow-up changes the PR head; all prior CI evidence is invalidated for promotion. Re-run Validate, Web E2E, MCP Bridge and Secret Scanning on the final PR head.

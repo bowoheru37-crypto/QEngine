@@ -30,7 +30,7 @@ A visually similar upstream screen or a package name is not sufficient evidence 
 - `packages/studio` exports Image, Video, Audio, Workflow, Agent, Design Agent, MCP/CLI, Lip Sync, Cinema, Marketing, Clipping, Layers, Motion Control and related studios.
 - The studio package depends on React, workflow-builder and AI-agent packages, plus a large model catalog and MuAPI client.
 - The HTTP browser path routes API requests through the source application's `/api` proxy; generation calls send the supplied credential as an `x-api-key` header to the MuAPI-compatible API and use a request/poll/result lifecycle.
-- The source root references three external Git submodules: `Open-Poe-AI`, `Vibe-Workflow` and `Open-AI-Design-Agent`. They are pinned external repositories, not source files contained in this repository tree. Their internal implementation and licenses must be audited independently before any reuse.
+- The source root references three external Git submodules, now inspected at their exact pinned commits: `Open-Poe-AI` redirects to `Anil-matcha/open-ai-agents-hub` (`3e21ebc92d93bd699ffc6000bbcf980eaa8830cb`); `Vibe-Workflow` is `SamurAIGPT/Vibe-Workflow` (`c65ce897e82bf73659c2725528c8492cd609d831`); and `Open-AI-Design-Agent` is `Anil-matcha/Open-AI-Design-Agent` (`ebc0ce7650baad0d13797ccd471c883e78be3161`). Their contents and licenses were reviewed separately; findings are in section 4.
 
 ### QEngine
 
@@ -52,9 +52,9 @@ A visually similar upstream screen or a package name is not sufficient evidence 
 | Video generation, video editing, motion and lip sync | Existing media metadata/asset contracts are not proof of a connected video-generation or playback workflow | **Not adopted** | Upstream functions rely on MuAPI-specific endpoints, model fields, polling and hosted media URLs. QEngine must not advertise or enable video generation/preview without an approved existing acceptance scope and a complete bounded pipeline. |
 | Audio generation | Existing game audio/Web Audio and asset intake paths | **Not adopted as generation** | Audio playback/synthesis and uploaded audio assets are not equivalent to provider-backed music/audio generation. Do not add a parallel media generator. |
 | Model catalog and capability registry | Existing `server/aiProvider.ts` and QEngine prompt capability registry | **Keep QEngine canonical contracts** | Upstream model catalog describes MuAPI endpoints and parameter schemas. It cannot be imported as an OpenAI/Gemini registry or silently change QEngine's provider routing. |
-| Agent Studio and agent package | `server/agentAuth.ts`, `server/multiAgentContract.ts`, Agent REST API and issue #28 | **No direct copy** | Upstream Agent Studio is coupled to its own service and an external `Open-Poe-AI` submodule. QEngine's authenticated API and agent-workflow acceptance remain canonical. Future reuse requires a separately reviewed, provider-neutral adapter that satisfies issue #28; no new agent UI is authorized by this audit. |
-| Design Agent | Existing Prompt Studio / game design planning and the external `Open-AI-Design-Agent` submodule | **Deferred pending separate audit** | The pinned submodule is not included in the source tree. Its code, dependencies, license, runtime requirements and overlap with QEngine planning must be inspected before considering any adapter. |
-| Workflow Studio / visual workflow builder | Existing `src/components/WorkflowEditorView.tsx` and current project workflow/graph contracts | **Keep QEngine workflow owner** | Upstream workflow operations are backed by MuAPI workflow APIs and the external `Vibe-Workflow` submodule. Similar visual terminology does not establish schema, persistence, permission or execution compatibility. No second workflow engine is introduced. |
+| Agent Studio and agent package | `server/agentAuth.ts`, `server/multiAgentContract.ts`, Agent REST API and issue #28 | **No direct copy** | The pinned `open-ai-agents-hub` submodule is a Next.js/React agent library plus FastAPI proxy to MuAPI. Its routes proxy CRUD/chat/generation and its server helper reads a process-wide `MU_API_KEY`; the inspected proxy routes do not implement QEngine Firebase UID or Agent bearer-token authorization. The pinned tree has no `LICENSE` file although its README states MIT. It is not QEngine's dependency-aware game-agent workflow and is not eligible for copying without rights and security resolution. |
+| Design Agent | Existing Prompt Studio / game design planning and the pinned `Open-AI-Design-Agent` submodule | **Not adopted** | The pinned submodule is a Next.js creative canvas calling `/api/v1/creative-agent` and generation tools for image/video deliverables through MuAPI. Its purpose and API contract differ from QEngine's game design/planning contract. It has an MIT license, but that alone does not make its runtime or features compatible. |
+| Workflow Studio / visual workflow builder | Existing `src/components/WorkflowEditorView.tsx` and current project workflow/graph contracts | **Keep QEngine workflow owner** | The pinned Vibe Workflow builder is a React Flow media-generation graph with text/image/video/audio/API nodes and MuAPI-oriented model schemas. QEngine's `WorkflowEditorView` edits Game DNA gameplay mechanics, event edges, cross-modal cues and Mungil simulation. These are different graph domains and must not be conflated. Vibe Workflow is MIT-licensed, but no component or dependency is adopted. |
 | MCP and CLI | Existing `services/qengine-mcp/`, `docs/AI_PROVIDER_AND_CHATGPT_INTEGRATION.md`, Agent REST/OpenAPI contracts | **Keep QEngine MCP canonical** | The inspected upstream `McpCliStudio` is primarily a static guide to `muapi-cli`, `muapi-mcp-server` and MuAPI skills. It is not a QEngine MCP server implementation. QEngine currently exposes only operations backed by its secured Agent API; no additional tools are added without a matching authenticated QEngine API and acceptance tests. |
 | Cinema, clipping, marketing, influencer, recast, layers and motion-control studios | Existing game prompt, asset and runtime flows | **Not adopted** | These are distinct media-production workflows, not demonstrated gaps in existing QEngine product behavior. |
 | Electron/local inference | QEngine's browser-first web architecture and deployment boundaries | **Excluded** | Electron, local model binaries, desktop installers and local GPU inference are outside the active web product scope. |
@@ -68,6 +68,18 @@ A visually similar upstream screen or a package name is not sufficient evidence 
 5. **Agent/MCP permissions:** Upstream UI examples and CLI commands do not prove authorization parity. QEngine MCP tools must remain limited to secured operations backed by QEngine's canonical REST contract.
 6. **Dependency and provenance:** The root source package is MIT. Any later copied substantial code must retain the upstream copyright and MIT notice. The three external submodules need their own license/provenance review; the root repository's MIT license does not establish the submodules' licensing.
 7. **Resource constraints:** Upstream media generation and desktop local inference assumptions are not evidence of suitability for QEngine's low-resource mobile browser target.
+
+
+
+## 4.1 Exact pinned-submodule review
+
+| Submodule path in source | Repository and pinned commit | Verified contents / license | QEngine decision |
+|---|---|---|---|
+| `packages/Open-Poe-AI` | `Anil-matcha/open-ai-agents-hub@3e21ebc92d93bd699ffc6000bbcf980eaa8830cb` (repository was renamed; GitHub redirects the former name) | Next.js agent library, React agent builder/chat/profile components, FastAPI proxy routes for agent CRUD/chat/media generation, process-wide `MU_API_KEY`; README claims MIT but no `LICENSE` file exists in the pinned tree. | Reject direct copy. Different product and service contract; QEngine identity/authorization is not enforced by the inspected proxy routes; license notice needs clarification. |
+| `packages/Vibe-Workflow` | `SamurAIGPT/Vibe-Workflow@c65ce897e82bf73659c2725528c8492cd609d831` | MIT; 88 tree entries. Workflow-builder package uses React Flow 11 and media nodes (text/image/video/audio/API), with MuAPI-oriented node/model schemas and a separate backend/hosted API. | Reject direct copy. Its graph represents media generation; QEngine's graph represents Game DNA mechanics, event edges, cross-modal cues and Mungil simulation. |
+| `packages/Open-AI-Design-Agent` | `Anil-matcha/Open-AI-Design-Agent@ebc0ce7650baad0d13797ccd471c883e78be3161` | MIT; 59 tree entries. Next.js creative canvas and design-agent package call a dedicated `/api/v1/creative-agent` API and tools for image/video creative deliverables. | Reject direct copy. This is a media campaign/design agent, not the existing QEngine game-design planning contract; its service, UI and persistence are separate. |
+
+The external submodule review is limited to the pinned revisions above. It does not imply that their current default branches are identical to the pins or that their hosted services, live credentials, model quality or billing were tested.
 
 ## 5. Existing QEngine work that remains the target
 
@@ -94,7 +106,7 @@ For any future bounded code adoption:
 
 ## 7. Audit outcome
 
-**Accepted:** repository inventory, architecture comparison, license/provenance review boundary, security/lifecycle comparison and explicit adoption/exclusion decisions.
+**Accepted:** repository inventory, exact pinned-submodule inventory, architecture comparison, available license/provenance review, security/lifecycle comparison and explicit adoption/exclusion decisions.
 
 **Not accepted:** copying upstream UI, adding MuAPI or another media provider, importing external submodules, adding new Agent/MCP tools, introducing new dependencies, or claiming that the source application's studios are now QEngine capabilities.
 
