@@ -167,7 +167,7 @@ describe('project library file intake', () => {
   });
 
   it('rejects invalid SVG and keeps mismatched signatures unsupported', () => {
-    assert.throws(() => inspectProjectAssetFile('vector.svg', new TextEncoder().encode('<svg><script>bad()</script>')), /ASSET_SVG_UNSAFE_OR_EMPTY/);
+    assert.throws(() => inspectProjectAssetFile('vector.svg', new TextEncoder().encode(`<svg>${' '.repeat(512 * 1024)}</svg>`)), /ASSET_SVG_SIZE_INVALID/);
     assert.throws(() => inspectProjectAssetFile('sprite.png', oggOpusFixture()), /ASSET_SIGNATURE_MISMATCH/);
     assert.throws(() => inspectProjectAssetFile('model.glb', new Uint8Array([0x67, 0x6c, 0x54, 0x46])), /ASSET_FORMAT_UNSUPPORTED/);
     assert.throws(() => inspectProjectAssetFile('archive.zip', new Uint8Array([0x50, 0x4b, 0x03, 0x04])), /ASSET_FORMAT_UNSUPPORTED/);
