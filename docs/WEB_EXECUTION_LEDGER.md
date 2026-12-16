@@ -1436,3 +1436,17 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Vibe Workflow is MIT but its React Flow graph is for text/image/video/audio media generation; QEngine's Workflow Editor owns Game DNA mechanics/event edges/cross-modal cues and Mungil simulation. No reuse approved.
 - Open-AI-Design-Agent is MIT but its Next.js creative canvas calls a separate creative-agent API for media deliverables; it is not QEngine's game design/planning contract. No reuse approved.
 - Updated compatibility audit with exact pins, security and license findings. This follow-up changes the PR head; all prior CI evidence is invalidated for promotion. Re-run Validate, Web E2E, MCP Bridge and Secret Scanning on the final PR head.
+
+
+## Repository reuse execution — 2026-12-16 (first Mungil media code slice)
+
+- Owner direction: prefer copying/adapting existing free or first-party repository source over rebuilding equivalent capabilities, while retaining QEngine's architecture, contracts, providers, auth, storage, validators and CI.
+- Created `docs/OPEN_SOURCE_REUSE_REGISTRY_2026-12-16.md` with source inventory, license/provenance findings, compatibility decisions and next candidates.
+- Audited `Anil-matcha/Open-Generative-AI` (MIT) and its model/media contracts, MuAPI client, workspaces and submodules. The app shell is Next.js/Electron and the cloud generation path is MuAPI-backed; no MuAPI provider, new dependency, submodule, API credential or duplicate Agent/Workflow UI was imported.
+- Audited first-party `bowoheru37-crypto/MungilEngine` and selected the deterministic offline video kernel as a bounded fit for the existing media/asset acceptance scope.
+- Copied/adapted `src/engine/offlineVideoAnimator.ts` from MungilEngine source commit `15e84d79d1980bd57302047d2c86bd912b674715`, blob `d1ab0275e9f5534fddb09d988cb1c89c2cc2c389`, into QEngine `src/lib/offlineVideoAnimator.ts`. Replaced Mungil-only imports with local bounded media types/helpers. Retained cancellation and browser MediaRecorder cleanup. The output is explicitly deterministic offline motion graphics, not AI video generation.
+- Ported upstream deterministic kernel regression tests to `src/lib/offlineVideoAnimator.test.ts`; added `test:offline-video` and a required Validate workflow step.
+- QEngine commits: source `52aad1af27c76fd0aa38b3a9c8a3b07f4b581f94`; test `cdcebb7e1235762fcc009c7693b5ffe8d704bc9a`; registry `2c93dc2555dc6ffe15d0115754e0b5fd3846d3fa`; test script `6829e458fecf89d3bcd0ac98ebe7b0b531e3620c`; CI wiring `9697b26b77c0640060b7f581016c2dbcf097c467`.
+- Provenance note: MungilEngine currently has no root LICENSE file; this first-party same-owner reuse is based on repository ownership, not a public redistribution license. Do not treat it as third-party redistributable source without a separate license decision.
+- Status at ledger update: implementation and CI wiring committed; focused test and full exact-head CI are PENDING. The helper is not yet wired to an existing UI action and is not an enabled user-facing feature.
+- Branch remains `integration/asset-workspace-mainline`; PR #99 remains Draft and unmerged. No main write or production deployment was performed.
