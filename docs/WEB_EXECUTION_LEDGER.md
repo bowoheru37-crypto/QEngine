@@ -1419,3 +1419,11 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Existing issues #28 (agent workflow), #36 (asset pipeline) and #98 (production API hosting) remain open and retain their own acceptance criteria. This audit does not close or mark them accepted.
 - Validation status for this audit commit: documentation and Git history only; no application test has been run locally through the GitHub connector. Required Validate, Web E2E and MCP Bridge workflows must be checked on the exact resulting PR head. The latest observed Pages deployment run `49738528991` on the pre-audit main baseline `8518ebee2d81d129ab24321e5444c58b65ef8ffa` succeeded; it does not validate this audit change.
 - Next bounded action: use the compatibility matrix to select one already-authorized, unmet acceptance criterion from #28 or #36; inspect its exact current implementation and tests before changing code. Do not introduce MuAPI or new media-generation features as part of this audit.
+
+
+## Promotion PR opened — 2026-12-16 (Open Generative AI compatibility audit)
+
+- Draft promotion PR: [#99](https://github.com/bowoheru37-crypto/QEngine/pull/99), base `main`, head `integration/asset-workspace-mainline`.
+- PR creation head: `543ec88db9c5e6a3dc12b513ce5f7e4be74204e3`; the ledger synchronization commit that follows PR creation advances the head, so all checks must be accepted only on the final updated PR head.
+- PR scope is documentation/Git-history only. No upstream application code, dependencies, provider credentials, APIs, MCP tools or UI are introduced.
+- Do not merge while Draft or before exact-final-head Validate, Web E2E, MCP Bridge and Secret Scanning complete successfully. Keep issues #28, #36 and #98 open.

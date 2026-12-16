@@ -1462,3 +1462,10 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added the canonical compatibility audit and index entry. This is an evidence/architecture decision record only; it does not implement new product behavior, close issues or claim production readiness.
 - The governed integration branch had diverged from main (4 ahead / 25 behind). Its ancestry is retained while the branch tree is reconciled to the latest main baseline before further implementation.
 - Exact-head Validate, Web E2E and MCP Bridge CI must pass on the resulting promotion PR head; the earlier main deployment result is not inherited as evidence for this change.
+
+
+### Draft promotion PR #99 — 2026-12-16
+
+- Opened draft PR #99 from `integration/asset-workspace-mainline` to `main` for the compatibility audit. Initial PR head: `543ec88db9c5e6a3dc12b513ce5f7e4be74204e3`.
+- A follow-up ledger synchronization commit advances the PR head; previous push-run evidence is not inherited. Validate, Web E2E, MCP Bridge and Secret Scanning must finish on the updated exact head.
+- PR remains Draft and unmerged. No upstream runtime, dependency or application code was copied.
