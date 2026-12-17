@@ -45,6 +45,7 @@ const forbiddenInitialSources = [
   '/src/lib/qengineBinary.ts',
   '/src/lib/workspaceAdapter.ts',
   '/src/lib/godotZip.ts',
+  '/src/lib/exportTargets.ts',
   '/src/firebase.ts',
   '/src/lib/gameRepository.ts',
   '/src/data/promptPresets.ts',

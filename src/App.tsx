@@ -11,7 +11,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import { preparePlayableHtml } from './lib/playableHtml';
+import { buildHotReloadMessagePayload, preparePlayableHtml } from './lib/playableHtml';
 import type {
   AgentProgressStep,
   BundledGameAsset,
@@ -20,7 +20,23 @@ import type {
   GodotEcosystemStats,
 } from './types/game';
 import { createAssetProjectId, ensureAssetProjectId } from './lib/assetProjectIdentity';
-import { getGoogleAuthErrorMessage } from './lib/authErrors';
+import {
+  getGoogleAuthErrorMessage,
+  getGoogleSignOutErrorMessage,
+  shouldOfferStandaloneTabForAuthError,
+} from './lib/authErrors';
+import {
+  clearPersistedAuthSession,
+  clearServerAuthSession,
+  fetchServerAuthSession,
+  hasGoogleRedirectPending,
+  readPersistedAuthSession,
+  subscribeAuthSessionSync,
+  syncServerAuthSession,
+  writePersistedAuthSession,
+  type PersistedAuthSnapshot,
+} from './lib/authSessionPersistence';
+import { getApiUrl, isStaticPagesWithoutBackend } from './lib/apiBase';
 import { isFirebaseConfigured, shouldRequireGoogleAuthBeforeGenerate } from './lib/firebaseConfig';
 import { cloudDocToGeneratedGame } from './lib/gameMappers';
 import type { ConsoleLogEntry, UniversalGameDnaDocument } from './lib/workspaceAdapter';
@@ -110,10 +126,9 @@ export function App() {
 
   // Background Auth & Saved Games (lazy-loaded after idle or when drawer/cloud tabs open)
   const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [persistedSession, setPersistedSession] = useState<PersistedAuthSnapshot | null>(() => readPersistedAuthSession());
   const [authReady, setAuthReady] = useState(false);
-  const [authRedirectPending, setAuthRedirectPending] = useState(() => {
-    try { return sessionStorage.getItem('qengine-google-redirect-pending') === '1'; } catch { return false; }
-  });
+  const [authRedirectPending, setAuthRedirectPending] = useState(() => hasGoogleRedirectPending());
   const [authModalOpen, setAuthModalOpen] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -124,6 +139,10 @@ export function App() {
   });
   const [authModalSigningIn, setAuthModalSigningIn] = useState(false);
   const [authModalError, setAuthModalError] = useState<string | null>(null);
+  const [authModalStandaloneFallback, setAuthModalStandaloneFallback] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const signInAttemptIdRef = useRef(0);
+  const pendingCloudSaveRef = useRef(false);
   const [pendingGeneration, setPendingGeneration] = useState<{
     prompt: string;
     options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] };
@@ -321,6 +340,16 @@ export function App() {
   }, [pendingGeneration]);
 
   useEffect(() => {
+    return subscribeAuthSessionSync((snapshot) => {
+      setPersistedSession(snapshot);
+      if (!snapshot) {
+        setUserApiKeyMeta(null);
+        setMyGames([]);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
     if (authBootedRef.current || authStartPromiseRef.current) return;
 
     let cancelled = false;
@@ -340,7 +369,38 @@ export function App() {
           const redirectPendingAtStart = authRedirectPending;
           authUnsubscribeRef.current = authModule.onAuthStateChanged(firebaseModule.auth, (currentUser) => {
             setUser(currentUser);
-            if (!redirectPendingAtStart) setAuthReady(true);
+            if (currentUser) {
+              const snapshot = writePersistedAuthSession({
+                uid: currentUser.uid,
+                email: currentUser.email,
+                displayName: currentUser.displayName,
+                photoURL: currentUser.photoURL,
+                emailVerified: currentUser.emailVerified,
+                providerId: currentUser.providerData?.[0]?.providerId || 'google.com',
+                source: 'firebase',
+              });
+              setPersistedSession(snapshot);
+              void currentUser.getIdToken().then((token) => syncServerAuthSession(token)).catch(() => {});
+              setAuthReady(true);
+            } else if (!redirectPendingAtStart) {
+              void Promise.resolve(firebaseModule.auth.authStateReady?.())
+                .catch(() => {})
+                .finally(() => {
+                  if (firebaseModule.auth.currentUser) return;
+                  clearPersistedAuthSession();
+                  setPersistedSession(null);
+                  setAuthReady(true);
+                  void fetchServerAuthSession()
+                    .then((cookieSnap) => {
+                      if (cookieSnap && !firebaseModule.auth.currentUser) {
+                        clearPersistedAuthSession();
+                        setPersistedSession(null);
+                        return clearServerAuthSession();
+                      }
+                    })
+                    .catch(() => {});
+                });
+            }
           });
 
           if (redirectPendingAtStart) {
@@ -350,14 +410,33 @@ export function App() {
                 const restoredUser = redirectCred?.user ?? firebaseModule.auth.currentUser;
                 if (restoredUser) {
                   setUser(restoredUser);
+                  const snapshot = writePersistedAuthSession({
+                    uid: restoredUser.uid,
+                    email: restoredUser.email,
+                    displayName: restoredUser.displayName,
+                    photoURL: restoredUser.photoURL,
+                    emailVerified: restoredUser.emailVerified,
+                    providerId: restoredUser.providerData?.[0]?.providerId || 'google.com',
+                    source: 'firebase',
+                  });
+                  setPersistedSession(snapshot);
                   if (redirectCred?.user) {
                     notify('ok', `Masuk sebagai ${restoredUser.displayName || restoredUser.email || 'Akun Google'}.`);
                   }
+                } else {
+                  clearPersistedAuthSession();
+                  setPersistedSession(null);
                 }
               })
               .catch((error) => {
                 notify('err', getGoogleAuthErrorMessage(error));
+                setAuthModalError(getGoogleAuthErrorMessage(error));
+                setAuthModalStandaloneFallback(shouldOfferStandaloneTabForAuthError(error));
                 setUser(firebaseModule.auth.currentUser);
+                if (!firebaseModule.auth.currentUser) {
+                  clearPersistedAuthSession();
+                  setPersistedSession(null);
+                }
               })
               .finally(() => {
                 setAuthRedirectPending(false);
@@ -375,7 +454,14 @@ export function App() {
     };
 
     const needsImmediateAuth =
-      authRedirectPending || authModalOpen || menuOpen || activeTab === 'arcade' || activeTab === 'engine' || view === 'workspace';
+      authRedirectPending ||
+      Boolean(persistedSession) ||
+      authModalOpen ||
+      Boolean(pendingGeneration) ||
+      menuOpen ||
+      activeTab === 'arcade' ||
+      activeTab === 'engine' ||
+      view === 'workspace';
 
     if (needsImmediateAuth) {
       startAuth();
@@ -392,7 +478,7 @@ export function App() {
       }
       if (timeoutHandle !== undefined) window.clearTimeout(timeoutHandle);
     };
-  }, [authModalOpen, menuOpen, activeTab, view, authRedirectPending, notify]);
+  }, [authModalOpen, menuOpen, activeTab, view, authRedirectPending, persistedSession, notify]);
 
   const loadProjectWorldDocuments = useCallback(async (projectId?: string) => {
     if (!projectId) {
@@ -451,7 +537,20 @@ export function App() {
     if (!authReady) return;
     if (!user?.uid) {
       setUserApiKeyMeta(null);
+      setMyGames([]);
       return;
+    }
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('auth_gate')) {
+        url.searchParams.delete('auth_gate');
+        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+        if (!pendingGenerationRef.current && !pendingCloudSaveRef.current) {
+          setAuthModalOpen(false);
+        }
+      }
+    } catch {
+      // ignore URL history restrictions
     }
     let cancelled = false;
     void refreshSavedGames();
@@ -550,7 +649,7 @@ export function App() {
     fetch(staticIndexUrl, { cache: 'force-cache' })
       .then(async (response) => {
         if (response.ok) return response.json() as Promise<GodotEcosystemStats>;
-        const apiResponse = await fetch('/api/godot/ecosystem');
+        const apiResponse = await fetch(getApiUrl('/api/godot/ecosystem'));
         if (!apiResponse.ok) throw new Error('Godot index unavailable');
         return apiResponse.json() as Promise<GodotEcosystemStats>;
       })
@@ -583,8 +682,8 @@ export function App() {
       if (data?.type === 'qengine-runtime-error' && data.message) {
         appendConsoleLog({ level: 'error', source: 'iframe', message: data.message.slice(0, 220) });
         notify('err', `Error runtime game: ${data.message.slice(0, 120)}`);
-        if (engineSettings.telemetryOptIn) {
-          void fetch('/api/engine/telemetry', {
+        if (engineSettings.telemetryOptIn && !isStaticPagesWithoutBackend()) {
+          void fetch(getApiUrl('/api/engine/telemetry'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -621,14 +720,35 @@ export function App() {
     return () => window.removeEventListener('message', onMsg);
   }, [notify, appendConsoleLog, activeTab, activeGame.id, user?.emailVerified, engineSettings.telemetryOptIn, engineSettings.qualityPreset]);
 
+  const latestWorldDocsRef = useRef<QEngineWorldDocumentV1[]>(activeWorldDocuments);
+  latestWorldDocsRef.current = activeWorldDocuments;
+  const latestDnaRef = useRef<UniversalGameDnaDocument | undefined>(customDna);
+  latestDnaRef.current = customDna;
+
+  const pushHotReloadToIframe = useCallback(() => {
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    const payload = buildHotReloadMessagePayload({
+      projectId: activeGame.projectId,
+      worldDocuments: latestWorldDocsRef.current,
+      dna: latestDnaRef.current,
+    });
+    win.postMessage(payload, '*');
+  }, [activeGame.projectId]);
+
+  useEffect(() => {
+    if (view !== 'workspace') return;
+    pushHotReloadToIframe();
+  }, [view, activeWorldDocuments, customDna, pushHotReloadToIframe]);
+
   const safeHtmlGame = useMemo(
     () =>
       preparePlayableHtml(activeGame.htmlGame, {
         projectId: activeGame.projectId,
-        worldDocuments: activeWorldDocuments,
-        dna: customDna,
+        worldDocuments: latestWorldDocsRef.current,
+        dna: latestDnaRef.current,
       }),
-    [activeGame.htmlGame, activeGame.projectId, activeWorldDocuments, customDna]
+    [activeGame.htmlGame, activeGame.projectId, iframeKey]
   );
 
   const persistLocalDraft = (game: GeneratedGame) => {
@@ -721,8 +841,18 @@ export function App() {
         assets: assetsToUse,
       });
 
+      if (isStaticPagesWithoutBackend()) {
+        notify(
+          'err',
+          'GitHub Pages berjalan dalam mode statis. Hubungkan backend Cloud Run melalui VITE_QENGINE_API_BASE_URL untuk AI Generator, atau muat Starter Game / editor lokal.'
+        );
+        setView('home');
+        return;
+      }
+
       let headers = await getAuthenticatedAiHeaders(false);
-      let res = await fetch('/api/games/generate-stream', {
+      const generateUrl = getApiUrl('/api/games/generate-stream');
+      let res = await fetch(generateUrl, {
         method: 'POST',
         headers,
         signal: controller.signal,
@@ -731,7 +861,7 @@ export function App() {
 
       if (res.status === 401 && headers['X-QEngine-User-Key']) {
         headers = await getAuthenticatedAiHeaders(true);
-        res = await fetch('/api/games/generate-stream', {
+        res = await fetch(generateUrl, {
           method: 'POST',
           headers,
           signal: controller.signal,
@@ -745,6 +875,11 @@ export function App() {
           setPendingGeneration({ prompt: promptToUse, options });
           setAuthModalError(errData.message || 'Silakan login dengan Google untuk melanjutkan pembuatan game.');
           setAuthModalOpen(true);
+        } else if (res.status === 404 || res.status === 405) {
+          notify(
+            'err',
+            'Endpoint AI tidak tersedia pada host statis ini. Atur VITE_QENGINE_API_BASE_URL untuk menghubungkan backend QEngine.'
+          );
         } else {
           notify('err', errData.message || errData.error || 'Gagal membuat game. Coba lagi.');
         }
@@ -909,10 +1044,19 @@ export function App() {
     void runGenerationRequest(draftPrompt.prompt, draftPrompt.options);
   }, [authReady, user?.uid, isGenerating, runGenerationRequest]);
 
+  const handleCancelSigningIn = useCallback(() => {
+    signInAttemptIdRef.current += 1;
+    setAuthModalSigningIn(false);
+    setAuthModalError('Proses login Google dibatalkan. Klik "Coba Masuk Lagi" atau gunakan tab browser utama.');
+    setAuthModalStandaloneFallback(shouldOfferStandaloneTabForAuthError({ code: 'auth/popup-closed-by-user' }));
+  }, []);
+
   const handleModalGoogleSignIn = async () => {
     if (authModalSigningIn) return;
+    const attemptId = ++signInAttemptIdRef.current;
     setAuthModalSigningIn(true);
     setAuthModalError(null);
+    setAuthModalStandaloneFallback(false);
     if (pendingGenerationRef.current) {
       try {
         sessionStorage.setItem(
@@ -927,17 +1071,36 @@ export function App() {
       }
     }
     try {
-      const { signInWithGoogle } = await import('./firebaseAuth');
-      const cred = await signInWithGoogle();
-      if (!cred?.user) {
-        // Redirect flow triggered (mobile browser) — page will resume after Google redirect
-        return;
+      const firebaseModule = await import('./firebaseAuth');
+      let signedInUser = firebaseModule.auth.currentUser;
+      if (!signedInUser) {
+        const cred = await firebaseModule.signInWithGoogle();
+        if (signInAttemptIdRef.current !== attemptId) return;
+        if (!cred?.user) {
+          // Redirect flow triggered (standalone mobile browser) — page will resume after Google redirect
+          return;
+        }
+        signedInUser = cred.user;
       }
-      setUser(cred.user);
+      if (signInAttemptIdRef.current !== attemptId) return;
+
+      setUser(signedInUser);
       setAuthReady(true);
+      const snapshot = writePersistedAuthSession({
+        uid: signedInUser.uid,
+        email: signedInUser.email,
+        displayName: signedInUser.displayName,
+        photoURL: signedInUser.photoURL,
+        emailVerified: signedInUser.emailVerified,
+        providerId: signedInUser.providerData?.[0]?.providerId || 'google.com',
+        source: 'firebase',
+      });
+      setPersistedSession(snapshot);
 
       const { ensureUserApiKeyForCurrentUser } = await import('./lib/apiKeyService');
       const keyState = await ensureUserApiKeyForCurrentUser();
+      if (signInAttemptIdRef.current !== attemptId) return;
+
       setUserApiKeyMeta({
         keyPrefix: keyState.keyPrefix,
         keyLast4: keyState.keyLast4,
@@ -946,19 +1109,94 @@ export function App() {
       });
 
       setAuthModalOpen(false);
-      notify('ok', `Masuk sebagai ${cred.user.displayName || cred.user.email || 'Akun Google'} · API Key siap.`);
+      setAuthModalStandaloneFallback(false);
+      const accountLabel = signedInUser.displayName || signedInUser.email || 'Akun Google';
+      const staticMode = isStaticPagesWithoutBackend() || keyState.source === 'client-static';
+
+      if (pendingCloudSaveRef.current) {
+        pendingCloudSaveRef.current = false;
+        notify('ok', `Masuk sebagai ${accountLabel} · API Key & Cloud Save siap.`);
+        void handleSaveCloud();
+        return;
+      }
 
       const pending = pendingGenerationRef.current;
       if (pending) {
         setPendingGeneration(null);
         pendingGenerationRef.current = null;
         try { sessionStorage.removeItem('qengine-pending-gen-v1'); } catch {}
+        if (staticMode) {
+          notify(
+            'ok',
+            `Masuk sebagai ${accountLabel}. Cloud Save & Profil aktif; hubungkan VITE_QENGINE_API_BASE_URL untuk AI Generator.`
+          );
+          return;
+        }
+        notify('ok', `Masuk sebagai ${accountLabel} · API Key siap.`);
         await runGenerationRequest(pending.prompt, pending.options);
+        return;
+      }
+
+      notify(
+        'ok',
+        staticMode
+          ? `Masuk sebagai ${accountLabel} · Profil & Cloud Save aktif.`
+          : `Masuk sebagai ${accountLabel} · API Key siap.`
+      );
+    } catch (error) {
+      if (signInAttemptIdRef.current !== attemptId) return;
+      setAuthModalError(getGoogleAuthErrorMessage(error));
+      setAuthModalStandaloneFallback(shouldOfferStandaloneTabForAuthError(error));
+    } finally {
+      if (signInAttemptIdRef.current === attemptId) {
+        setAuthModalSigningIn(false);
+      }
+    }
+  };
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      signInAttemptIdRef.current += 1;
+      clearPersistedAuthSession();
+      setPersistedSession(null);
+      setUserApiKeyMeta(null);
+      setUser(null);
+      setMyGames([]);
+      setPendingGeneration(null);
+      pendingGenerationRef.current = null;
+      pendingCloudSaveRef.current = false;
+      setAuthModalError(null);
+      setAuthModalStandaloneFallback(false);
+      lastScoreSyncRef.current = { gameId: '', score: -1, at: 0 };
+      setActiveGame((prev) =>
+        prev.ownerId && !prev.isPublic
+          ? { ...prev, id: undefined, ownerId: undefined, isPublic: false }
+          : prev
+      );
+      try {
+        sessionStorage.removeItem('qengine-active-cloud-id');
+        sessionStorage.removeItem('qengine-pending-gen-v1');
+      } catch {
+        // ignore storage errors
+      }
+      const [{ clearCachedUserApiKeySession }, { logOut }] = await Promise.all([
+        import('./lib/apiKeyService'),
+        import('./firebaseAuth'),
+      ]);
+      clearCachedUserApiKeySession();
+      const logoutResult = await logOut();
+      setMenuOpen(false);
+      if (logoutResult?.warningError) {
+        notify('err', getGoogleSignOutErrorMessage(logoutResult.warningError));
+      } else {
+        notify('ok', 'Anda telah keluar dari akun Google.');
       }
     } catch (error) {
-      setAuthModalError(getGoogleAuthErrorMessage(error));
+      notify('err', getGoogleSignOutErrorMessage(error));
     } finally {
-      setAuthModalSigningIn(false);
+      setLoggingOut(false);
     }
   };
 
@@ -969,12 +1207,16 @@ export function App() {
       setAuthModalOpen(true);
       return;
     }
+    if (isStaticPagesWithoutBackend()) {
+      notify('err', 'Fitur AI Refine membutuhkan backend (VITE_QENGINE_API_BASE_URL) saat dijalankan dari GitHub Pages statis.');
+      return;
+    }
     setRefining(true);
     setStatusMsg(null);
     const assetsToUse = attachedAssets.length ? attachedAssets : activeGame.bundledAssets || [];
     try {
       const headers = await getAuthenticatedAiHeaders(false);
-      const res = await fetch('/api/games/refine', {
+      const res = await fetch(getApiUrl('/api/games/refine'), {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -1059,10 +1301,15 @@ export function App() {
       return;
     }
 
+    if (isStaticPagesWithoutBackend()) {
+      notify('err', 'Suara intro AI membutuhkan backend (VITE_QENGINE_API_BASE_URL) saat di GitHub Pages statis.');
+      return;
+    }
+
     setTtsLoading(true);
     try {
       const headers = await getAuthenticatedAiHeaders(false);
-      const res = await fetch('/api/games/tts', {
+      const res = await fetch(getApiUrl('/api/games/tts'), {
         method: 'POST',
         headers,
         body: JSON.stringify({ text: line, voiceName: 'Fenrir' }),
@@ -1092,13 +1339,11 @@ export function App() {
 
   const handleSaveCloud = async () => {
     if (!user) {
-      try {
-        const { signInWithGoogle } = await import('./firebaseAuth');
-        await signInWithGoogle();
-      } catch (error) {
-        notify('err', getGoogleAuthErrorMessage(error));
-        return;
-      }
+      pendingCloudSaveRef.current = true;
+      setMenuOpen(false);
+      setAuthModalError(null);
+      setAuthModalOpen(true);
+      return;
     }
     setSavingCloud(true);
     try {
@@ -1183,7 +1428,7 @@ export function App() {
   ];
 
   return (
-    <div className="h-[100dvh] flex flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#090d18] dark:text-[#edf3ff]">
+    <div className="h-[100dvh] w-full flex flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#090d18] dark:text-[#edf3ff]">
       {/* ULTRA-MINIMAL TOP BAR */}
       <header className="h-12 shrink-0 border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#090d18]">
         <div className="max-w-4xl mx-auto h-full px-2 sm:px-4 flex items-center justify-between gap-2">
@@ -1284,7 +1529,7 @@ export function App() {
                 : 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-[#a4f36c]'
             }`}
           >
-            <span className="truncate">{statusMsg.text}</span>
+            <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] line-clamp-2">{statusMsg.text}</span>
             <button
               type="button"
               aria-label="Tutup notifikasi"
@@ -1326,8 +1571,8 @@ export function App() {
                 className="w-full resize-none bg-transparent text-base leading-relaxed focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
 
-              <div className="flex items-center justify-between gap-2">
-                <label className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[#a4f36c] text-slate-700 dark:text-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[#a4f36c] text-slate-700 dark:text-slate-200 min-w-0">
                   <Paperclip className="w-3.5 h-3.5 shrink-0" />
                   <span>{attachedAssets.length > 0 ? `Aset (${attachedAssets.length}/8)` : 'Lampirkan Aset'}</span>
                   <input
@@ -1422,8 +1667,8 @@ export function App() {
                 publicGames={publicGames}
                 myGames={myGames}
                 localDrafts={localDrafts}
-                loading={!authReady}
-                isSignedIn={Boolean(user)}
+                loading={!authReady && !persistedSession}
+                isSignedIn={Boolean(user || (!authReady && persistedSession))}
                 onPlayGame={(game) => {
                   if (game.id && !game.id.startsWith('starter-')) {
                     try { sessionStorage.setItem('qengine-active-cloud-id', game.id); } catch {}
@@ -1534,11 +1779,10 @@ export function App() {
               <EngineArchitectureView
                 settings={engineSettings}
                 onUpdateSettings={setEngineSettings}
-                isSignedIn={Boolean(user)}
+                isSignedIn={Boolean(user || (!authReady && persistedSession))}
                 onSignIn={() => {
-                  void import('./firebaseAuth')
-                    .then(({ signInWithGoogle }) => signInWithGoogle())
-                    .catch((error) => notify('err', getGoogleAuthErrorMessage(error)));
+                  setAuthModalError(null);
+                  setAuthModalOpen(true);
                 }}
                 onSyncCloudSettings={async () => {
                   try {
@@ -1627,6 +1871,7 @@ export function App() {
               key={iframeKey}
               title={activeGame.title}
               srcDoc={safeHtmlGame}
+              onLoad={pushHotReloadToIframe}
               sandbox="allow-scripts"
               className="w-full h-full border-0 block"
             />
@@ -1664,7 +1909,10 @@ export function App() {
         <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-black/40 text-sm text-white">Memuat menu...</div>}>
           <StudioDrawer
             isWorkspace={view === 'workspace'} activeGame={activeGame} ttsLoading={ttsLoading}
-            savingCloud={savingCloud} cloudPublicOnSave={cloudPublicOnSave} savedPlayList={savedPlayList} user={user} dark={dark}
+            savingCloud={savingCloud} cloudPublicOnSave={cloudPublicOnSave} savedPlayList={savedPlayList} user={user}
+            sessionAccountLabel={!authReady ? (persistedSession?.displayName || persistedSession?.email || null) : null}
+            dark={dark}
+            loggingOut={loggingOut}
             userApiKeyMeta={userApiKeyMeta}
             onClose={() => setMenuOpen(false)}
             onFullscreen={() => { void iframeRef.current?.requestFullscreen?.().catch(() => {}); setMenuOpen(false); }}
@@ -1682,6 +1930,45 @@ export function App() {
                   dna: customDna,
                 })
               );
+              setMenuOpen(false);
+            }}
+            onDownloadPwa={() => {
+              void import('./lib/exportTargets')
+                .then(({ downloadPwaExportZip }) =>
+                  downloadPwaExportZip(activeGame, {
+                    projectId: activeGame.projectId,
+                    worldDocuments: activeWorldDocuments,
+                    dna: customDna,
+                  })
+                )
+                .then(() => notify('ok', 'Paket PWA (.zip) berhasil diunduh.'))
+                .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Gagal mengekspor paket PWA.'));
+              setMenuOpen(false);
+            }}
+            onDownloadDesktop={() => {
+              void import('./lib/exportTargets')
+                .then(({ downloadDesktopExportZip }) =>
+                  downloadDesktopExportZip(activeGame, {
+                    projectId: activeGame.projectId,
+                    worldDocuments: activeWorldDocuments,
+                    dna: customDna,
+                  })
+                )
+                .then(() => notify('ok', 'Paket Desktop Electron/Tauri (.zip) berhasil diunduh.'))
+                .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Gagal mengekspor paket Desktop.'));
+              setMenuOpen(false);
+            }}
+            onDownloadCapacitor={() => {
+              void import('./lib/exportTargets')
+                .then(({ downloadMobileCapacitorZip }) =>
+                  downloadMobileCapacitorZip(activeGame, {
+                    projectId: activeGame.projectId,
+                    worldDocuments: activeWorldDocuments,
+                    dna: customDna,
+                  })
+                )
+                .then(() => notify('ok', 'Paket Android Capacitor (.zip) berhasil diunduh.'))
+                .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Gagal mengekspor paket Android Capacitor.'));
               setMenuOpen(false);
             }}
             onGenerateTts={() => { setMenuOpen(false); void handleGenerateTts(); }}
@@ -1714,14 +2001,7 @@ export function App() {
               setAuthModalError(null);
               setAuthModalOpen(true);
             }}
-            onLogout={() => {
-              setUserApiKeyMeta(null);
-              try { sessionStorage.removeItem('qengine-active-cloud-id'); } catch {}
-              void import('./lib/apiKeyService')
-                .then(({ clearCachedUserApiKeySession }) => clearCachedUserApiKeySession())
-                .catch(() => {});
-              void import('./firebaseAuth').then(({ logOut }) => logOut());
-            }}
+            onLogout={() => { void handleLogout(); }}
           />
         </React.Suspense>
       )}
@@ -1731,12 +2011,21 @@ export function App() {
             open={authModalOpen}
             signingIn={authModalSigningIn}
             firebaseConfigured={isFirebaseConfigured()}
+            alreadyAuthenticated={Boolean(user)}
             pendingPromptPreview={pendingGeneration?.prompt || prompt.trim() || undefined}
             errorMessage={authModalError}
+            showStandaloneFallback={authModalStandaloneFallback}
             onGoogleSignIn={() => { void handleModalGoogleSignIn(); }}
+            onCancelSigningIn={handleCancelSigningIn}
             onClose={() => {
               if (!authModalSigningIn) {
                 setAuthModalOpen(false);
+                setAuthModalError(null);
+                setAuthModalStandaloneFallback(false);
+                pendingCloudSaveRef.current = false;
+                setPendingGeneration(null);
+                pendingGenerationRef.current = null;
+                try { sessionStorage.removeItem('qengine-pending-gen-v1'); } catch {}
               }
             }}
           />

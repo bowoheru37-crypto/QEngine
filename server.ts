@@ -59,6 +59,20 @@ import {
   type VerifiedGoogleUser,
 } from './server/userAuth.ts';
 import { buildMultiAgentExecutionReport } from './server/multiAgentContract.ts';
+import { resolveCorsAllowedOrigin } from './server/cors.ts';
+import {
+  createSignedSessionCookieValue,
+  extractCookieFromHeader,
+  isValidAuthCookieMutationOrigin,
+  serializeSessionSetCookie,
+  SESSION_TTL_SECONDS,
+  verifySignedSessionCookieValue,
+} from './server/sessionCookie.ts';
+import {
+  validateAiAssistPayload,
+  validateGeneratedGamePayload,
+  validateRefinedGamePayload,
+} from './server/aiSchemaValidator.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -95,11 +109,30 @@ app.disable('x-powered-by');
 
 // Baseline response hardening for the web app and API. HSTS is emitted only
 // in production, where the public ingress is expected to terminate HTTPS.
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   if (process.env.NODE_ENV === 'production') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  if (req.path.startsWith('/api/')) {
+    const allowedOrigin = resolveCorsAllowedOrigin(req.header('origin'));
+    if (allowedOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-QEngine-User-Key, X-Requested-With'
+      );
+      res.setHeader('Access-Control-Max-Age', '600');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(allowedOrigin ? 204 : 403).end();
+      return;
+    }
   }
   next();
 });
@@ -439,10 +472,16 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
       message: 'Output proyek Godot 4 belum memenuhi kontrak 3D (scene, shader, atau 16 modul). Silakan coba generate ulang.',
     };
   }
-  if (msg === 'GENERATED_HTML_INVALID' || msg === 'GENERATED_HTML_EXTERNAL_DEPENDENCY' || msg === 'GENERATED_HTML_TOO_LARGE') {
+  if (
+    msg === 'GENERATED_HTML_INVALID' ||
+    msg === 'GENERATED_HTML_EXTERNAL_DEPENDENCY' ||
+    msg === 'GENERATED_HTML_TOO_LARGE' ||
+    msg === 'AI_OUTPUT_INVALID_JSON' ||
+    msg === 'AI_OUTPUT_SCHEMA_INVALID'
+  ) {
     return {
       status: 502,
-      message: 'Output game HTML5 tidak valid dari model. Silakan coba generate ulang dengan prompt yang lebih jelas.',
+      message: 'Output game atau skema JSON dari model AI tidak valid. Silakan coba generate ulang dengan prompt yang lebih jelas.',
     };
   }
   if (/OPENAI_API_ERROR_(401|403)|PERMISSION_DENIED|API_KEY_INVALID|\\b403\\b|\\b401\\b/i.test(msg)) {
@@ -1031,28 +1070,17 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
   }
 
   throwIfAborted(pipelineSignal);
-  const parsed = JSON.parse(rawText) as {
-    title: string;
-    dimension?: string;
-    genre: string;
-    summary: string;
-    controls: string[];
-    announcerLine: string;
-    assetManifest: string[];
-    htmlGame: string;
-    godotMainScene?: string;
-    godotMainScript?: string;
-    godotAssetsScript?: string;
-    godotShader?: string;
-    engineeringPrompt: string;
-  };
+  const parsed = validateGeneratedGamePayload(rawText, {
+    includeGodot: input.includeGodot,
+    defaultDimension: dimension,
+  });
 
   const sanitizedBaseHtml = sanitizeHtmlGame(parsed.htmlGame);
   const htmlGame = bundledAssets.length
     ? sanitizeHtmlGame(injectBundledAssetsIntoHtml(sanitizedBaseHtml, bundledAssets))
     : sanitizedBaseHtml;
-  const title = (parsed.title || 'QEngine Game').slice(0, 120);
-  const resolvedDim: '2D' | '3D' = parsed.dimension === '3D' || dimension === '3D' ? '3D' : '2D';
+  const title = parsed.title;
+  const resolvedDim: '2D' | '3D' = parsed.dimension;
 
   if (input.includeGodot && resolvedDim === '3D') {
     const scene = parsed.godotMainScene || '';
@@ -1167,8 +1195,14 @@ app.get('/api/auth/api-key', rateLimit('auth-api-key', 30, 10 * 60 * 1000), asyn
     });
   } catch (err) {
     const code = err instanceof Error ? err.message : 'TOKEN_INVALID';
-    const status = code === 'FIREBASE_PROJECT_NOT_CONFIGURED' ? 503 : 401;
-    res.status(status).json({ error: code, message: 'Verifikasi token Google gagal.' });
+    const status = code === 'FIREBASE_PROJECT_NOT_CONFIGURED' || code.startsWith('AUTH_CERTS_') ? 503 : 401;
+    const message =
+      code === 'FIREBASE_PROJECT_NOT_CONFIGURED'
+        ? 'FIREBASE_PROJECT_ID belum disetel pada server untuk verifikasi token Google.'
+        : code === 'ID_TOKEN_EMAIL_UNVERIFIED'
+        ? 'Akun Google Anda belum terverifikasi emailnya.'
+        : `Verifikasi token Google gagal (${code}).`;
+    res.status(status).json({ error: code, message });
   }
 });
 
@@ -1210,10 +1244,99 @@ app.post('/api/auth/api-key', rateLimit('auth-api-key', 20, 10 * 60 * 1000), asy
     });
   } catch (err) {
     const code = err instanceof Error ? err.message : 'TOKEN_INVALID';
-    const status = code === 'FIREBASE_PROJECT_NOT_CONFIGURED' ? 503 : 401;
-    res.status(status).json({ error: code, message: 'Gagal membuat atau merotasi API key pengguna.' });
+    const status = code === 'FIREBASE_PROJECT_NOT_CONFIGURED' || code.startsWith('AUTH_CERTS_') ? 503 : 401;
+    const message =
+      code === 'FIREBASE_PROJECT_NOT_CONFIGURED'
+        ? 'FIREBASE_PROJECT_ID belum disetel pada server untuk membuat API key pribadi.'
+        : code === 'ID_TOKEN_EMAIL_UNVERIFIED'
+        ? 'EMAIL_UNVERIFIED: Akun Google harus memiliki email terverifikasi.'
+        : `Gagal membuat atau merotasi API key pengguna (${code}).`;
+    res.status(status).json({ error: code, message });
   }
 });
+
+app.get('/api/auth/session', rateLimit('auth-session', 60, 10 * 60 * 1000), (req, res) => {
+  const cookieValue = extractCookieFromHeader(req.header('cookie'));
+  const claims = verifySignedSessionCookieValue(cookieValue);
+  if (!claims) {
+    res.json({ ok: true, authenticated: false, user: null });
+    return;
+  }
+  res.json({
+    ok: true,
+    authenticated: true,
+    user: {
+      uid: claims.uid,
+      email: claims.email,
+      displayName: claims.displayName,
+      photoURL: claims.photoURL,
+      emailVerified: claims.emailVerified,
+      providerId: claims.providerId,
+      expiresAt: claims.exp * 1000,
+    },
+  });
+});
+
+app.post('/api/auth/session', rateLimit('auth-session', 30, 10 * 60 * 1000), async (req, res) => {
+  const allowedOrigin = resolveCorsAllowedOrigin(req.header('origin'));
+  if (
+    !isValidAuthCookieMutationOrigin({
+      origin: req.header('origin'),
+      host: req.header('host'),
+      forwardedHost: req.header('x-forwarded-host'),
+      xRequestedWith: req.header('x-requested-with'),
+      allowedCrossOrigin: allowedOrigin,
+    })
+  ) {
+    res.status(403).json({ error: 'ORIGIN_NOT_ALLOWED', message: 'Permintaan sesi ditolak oleh validasi origin.' });
+    return;
+  }
+
+  const idToken = extractBearerToken(req.header('authorization'));
+  if (!idToken) {
+    res.status(401).json({ error: 'AUTH_REQUIRED', message: 'Bearer Firebase ID token diperlukan.' });
+    return;
+  }
+
+  try {
+    const user = await verifyFirebaseIdToken(idToken);
+    const cookieValue = createSignedSessionCookieValue(user);
+    res.setHeader('Set-Cookie', serializeSessionSetCookie(cookieValue, SESSION_TTL_SECONDS));
+    res.json({
+      ok: true,
+      authenticated: true,
+      user: {
+        ...user,
+        expiresAt: Date.now() + SESSION_TTL_SECONDS * 1000,
+      },
+    });
+  } catch (err) {
+    const code = err instanceof Error ? err.message : 'TOKEN_INVALID';
+    const status = code === 'FIREBASE_PROJECT_NOT_CONFIGURED' || code.startsWith('AUTH_CERTS_') ? 503 : 401;
+    res.status(status).json({ error: code, message: `Sinkronisasi sesi cookie gagal (${code}).` });
+  }
+});
+
+function handleSessionLogout(req: Request, res: Response): void {
+  const allowedOrigin = resolveCorsAllowedOrigin(req.header('origin'));
+  if (
+    !isValidAuthCookieMutationOrigin({
+      origin: req.header('origin'),
+      host: req.header('host'),
+      forwardedHost: req.header('x-forwarded-host'),
+      xRequestedWith: req.header('x-requested-with'),
+      allowedCrossOrigin: allowedOrigin,
+    })
+  ) {
+    res.status(403).json({ error: 'ORIGIN_NOT_ALLOWED', message: 'Permintaan logout ditolak oleh validasi origin.' });
+    return;
+  }
+  res.setHeader('Set-Cookie', serializeSessionSetCookie('', 0));
+  res.json({ ok: true, authenticated: false });
+}
+
+app.post('/api/auth/logout', rateLimit('auth-session', 30, 10 * 60 * 1000), handleSessionLogout);
+app.delete('/api/auth/session', rateLimit('auth-session', 30, 10 * 60 * 1000), handleSessionLogout);
 
 app.post('/api/auth/api-key/revoke', rateLimit('auth-api-key', 10, 10 * 60 * 1000), async (req, res) => {
   const idToken = extractBearerToken(req.header('authorization'));
@@ -1231,8 +1354,8 @@ app.post('/api/auth/api-key/revoke', rateLimit('auth-api-key', 10, 10 * 60 * 100
     res.json({ ok: true, uid: user.uid, status: 'revoked' });
   } catch (err) {
     const code = err instanceof Error ? err.message : 'TOKEN_INVALID';
-    const status = code === 'FIREBASE_PROJECT_NOT_CONFIGURED' ? 503 : 401;
-    res.status(status).json({ error: code, message: 'Gagal mencabut API key pengguna.' });
+    const status = code === 'FIREBASE_PROJECT_NOT_CONFIGURED' || code.startsWith('AUTH_CERTS_') ? 503 : 401;
+    res.status(status).json({ error: code, message: `Gagal mencabut API key pengguna (${code}).` });
   }
 });
 
@@ -1412,11 +1535,11 @@ app.post(
         return (result.text || '').trim();
       }, { signal: assistSignal });
 
-      const parsed = JSON.parse(rawText) as Record<string, unknown>;
+      const parsed = validateAiAssistPayload(rawText, dim);
       setCachedAssist(assistCacheKey, {
         mode: 'gemini-4-hydrogen',
         concept,
-        suggestion: parsed,
+        suggestion: parsed as unknown as Record<string, unknown>,
       });
       if (!assistSignal.aborted && !res.destroyed) {
         res.json({
@@ -1832,14 +1955,11 @@ app.post(
       }
     }
 
-    const parsed = JSON.parse(rawText) as {
-      title: string;
-      summary: string;
-      changeNotes: string;
-      htmlGame: string;
-      godotMainScene?: string;
-      godotMainScript?: string;
-    };
+    const parsed = validateRefinedGamePayload(rawText, {
+      includeGodot,
+      fallbackTitle: currentGame.title,
+      fallbackSummary: '',
+    });
 
     const sanitizedRefined = sanitizeHtmlGame(parsed.htmlGame);
     const finalRefinedHtml = bundledAssets.length
@@ -1847,12 +1967,12 @@ app.post(
       : sanitizedRefined;
 
     res.json({
-      title: (parsed.title || currentGame.title || 'QEngine Game').slice(0, 120),
-      summary: (parsed.summary || '').slice(0, 1000),
-      changeNotes: (parsed.changeNotes || 'Game updated.').slice(0, 400),
+      title: parsed.title,
+      summary: parsed.summary,
+      changeNotes: parsed.changeNotes,
       htmlGame: finalRefinedHtml,
-      godotMainScene: parsed.godotMainScene || '',
-      godotMainScript: parsed.godotMainScript || '',
+      godotMainScene: parsed.godotMainScene,
+      godotMainScript: parsed.godotMainScript,
     });
   } catch (err) {
     if (!requestAbort.signal.aborted && !res.destroyed && !res.writableEnded) {

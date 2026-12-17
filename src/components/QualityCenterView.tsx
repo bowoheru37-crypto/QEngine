@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
+import { getApiUrl } from '../lib/apiBase';
 import {
   DEFAULT_MUNGIL_SOURCE,
   MUNGIL_V2_SHOWCASE,
@@ -94,7 +95,7 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
   const loadDiagnosticsSuite = async () => {
     setLoadingSuite(true);
     try {
-      const res = await fetch('/api/diagnostics/suite');
+      const res = await fetch(getApiUrl('/api/diagnostics/suite'));
       if (res.ok) {
         setSuite((await res.json()) as DiagnosticsSuitePayload);
       }
@@ -208,7 +209,7 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
     const t1 = performance.now();
     try {
       const candidateDna = dna ?? buildUniversalGameDNAFromGame(activeGame);
-      const res = await fetch('/api/dna/validate', {
+      const res = await fetch(getApiUrl('/api/dna/validate'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dna: candidateDna }),
@@ -236,7 +237,7 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
     // 3. Server Diagnostics & Godot Ecosystem
     const t2 = performance.now();
     try {
-      const res = await fetch('/api/diagnostics/suite');
+      const res = await fetch(getApiUrl('/api/diagnostics/suite'));
       const data = (await res.json()) as DiagnosticsSuitePayload;
       setSuite(data);
       out.push({
@@ -285,7 +286,7 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
     // 5. QEngine 11-Layer Architecture & QASM1/QEBN/WASM Server Parity Test
     const t4 = performance.now();
     try {
-      const res = await fetch('/api/engine/verify-binary', {
+      const res = await fetch(getApiUrl('/api/engine/verify-binary'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QEngine — Mengalihkan…</title>
+    <script>
+      (function () {
+        var loc = window.location;
+        var base = loc.pathname.indexOf('/QEngine') === 0 ? '/QEngine/' : '/';
+        var target = base + (loc.search || '') + (loc.hash || '');
+        window.location.replace(target);
+      })();
+    </script>
+  </head>
+  <body style="background:#090d18;color:#edf3ff;font-family:system-ui,sans-serif;padding:24px;">
+    <p>Mengalihkan kembali ke <a href="/QEngine/" style="color:#a4f36c;">QEngine</a>…</p>
+  </body>
+</html>

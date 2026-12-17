@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, Loader2, Paperclip, Play, RotateCcw, Sparkles, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Copy, Download, Loader2, Paperclip, Play, Redo2, RotateCcw, Sparkles, Undo2, X } from 'lucide-react';
 import { PROMPT_CAPABILITIES } from '../data/promptCapabilities';
 import { PROMPT_PRESETS, searchPresetsByKeyword } from '../data/promptPresets';
 import { ACCEPTED_ASSET_ACCEPT_ATTR } from '../lib/gameAssets';
+import { getApiUrl, isStaticPagesWithoutBackend } from '../lib/apiBase';
 
 import type { QualityPresetId } from '../lib/engineArchitecture';
 import type { BundledGameAsset } from '../types/game';
@@ -125,10 +126,35 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
     const query = presetSearch.trim().toLocaleLowerCase('id');
     return searchPresetsByKeyword(query).filter((item) => presetGenre === 'Semua genre' || item.genre === presetGenre).slice(0, 12);
   }, [presetSearch, presetGenre]);
+  const [historyPast, setHistoryPast] = useState<Array<typeof DEFAULT_FORM>>([]);
+  const [historyFuture, setHistoryFuture] = useState<Array<typeof DEFAULT_FORM>>([]);
+  const lastCommittedFormRef = useRef<typeof DEFAULT_FORM>(form);
+  const skipHistoryRef = useRef(false);
+
+  const pushSnapshot = useCallback((snapshot: typeof DEFAULT_FORM) => {
+    setHistoryPast((prev) => [...prev.slice(-19), snapshot]);
+    setHistoryFuture([]);
+  }, []);
+
+  const applyImmediateFormChange = useCallback(
+    (updater: (prev: typeof DEFAULT_FORM) => typeof DEFAULT_FORM) => {
+      skipHistoryRef.current = true;
+      setForm((prev: typeof DEFAULT_FORM) => {
+        const next = updater(prev);
+        if (JSON.stringify(prev) !== JSON.stringify(next)) {
+          pushSnapshot(prev);
+          lastCommittedFormRef.current = next;
+        }
+        return next;
+      });
+    },
+    [pushSnapshot],
+  );
+
   const applySelectedPreset = () => {
     if (!selectedPreset) return;
     const targetTier = selectedPreset.mobileTier === 'low-entry' ? 'Low-end Android; target stabil 30 FPS, DPR maksimal 1.5, entity/particle dibatasi, reduced-effects fallback.' : `${selectedPreset.mobileTier}; ukur CPU/GPU/memori dan sediakan fallback sesuai perangkat.`;
-    setForm((prev: typeof DEFAULT_FORM) => ({
+    applyImmediateFormChange((prev) => ({
       ...prev,
       project: selectedPreset.label,
       goal: selectedPreset.description,
@@ -163,7 +189,40 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
     } catch {
       // ignore storage errors
     }
-  }, [form]);
+    if (skipHistoryRef.current) {
+      skipHistoryRef.current = false;
+      return;
+    }
+    if (JSON.stringify(lastCommittedFormRef.current) === JSON.stringify(form)) return;
+    const snapshot = lastCommittedFormRef.current;
+    const timer = window.setTimeout(() => {
+      pushSnapshot(snapshot);
+      lastCommittedFormRef.current = form;
+    }, 550);
+    return () => window.clearTimeout(timer);
+  }, [form, pushSnapshot]);
+
+  const handleUndo = () => {
+    if (!historyPast.length) return;
+    const previous = historyPast[historyPast.length - 1];
+    skipHistoryRef.current = true;
+    setHistoryPast((prev) => prev.slice(0, -1));
+    setHistoryFuture((prev) => [form, ...prev.slice(0, 19)]);
+    lastCommittedFormRef.current = previous;
+    setForm(previous);
+    showToast('Perubahan brief dibatalkan (Undo).');
+  };
+
+  const handleRedo = () => {
+    if (!historyFuture.length) return;
+    const [next, ...rest] = historyFuture;
+    skipHistoryRef.current = true;
+    setHistoryPast((prev) => [...prev.slice(-19), form]);
+    setHistoryFuture(rest);
+    lastCommittedFormRef.current = next;
+    setForm(next);
+    showToast('Perubahan brief dipulihkan (Redo).');
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -178,6 +237,10 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
 
   const handleAiAssist = async () => {
     if (assistLoading) return;
+    if (isStaticPagesWithoutBackend()) {
+      setAssistError('Asisten AI membutuhkan backend (VITE_QENGINE_API_BASE_URL) saat berjalan di GitHub Pages statis.');
+      return;
+    }
     assistAbortRef.current?.abort();
     const controller = new AbortController();
     assistAbortRef.current = controller;
@@ -193,7 +256,7 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
         .join(' — ')
         .slice(0, 3500);
       const headers = getAiHeaders ? await getAiHeaders() : { 'Content-Type': 'application/json' };
-      const res = await fetch('/api/ai/assist', {
+      const res = await fetch(getApiUrl('/api/ai/assist'), {
         method: 'POST',
         headers,
         signal: controller.signal,
@@ -231,7 +294,7 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
       `Aset prosedural: ${suggestion.assetMetadata.slice(0, 3).join(', ')}`,
     ];
     const merged = Array.from(new Set([...existing, ...additions])).join('\n');
-    setForm((prev: typeof DEFAULT_FORM) => ({
+    applyImmediateFormChange((prev) => ({
       ...prev,
       goal: suggestion.prototypeHook || prev.goal,
       features: merged,
@@ -240,7 +303,7 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
   };
 
   const toggleItem = (field: 'devices' | 'quality' | 'capabilities', val: string) => {
-    setForm((prev: typeof DEFAULT_FORM) => {
+    applyImmediateFormChange((prev) => {
       const exists = prev[field].includes(val);
       return {
         ...prev,
@@ -370,6 +433,29 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
 
   const wordCount = generatedPrompt.trim().split(/\s+/).length;
 
+  const briefValidation = useMemo(() => {
+    const featureCount = form.features
+      .split('\n')
+      .map((s: string) => s.trim())
+      .filter(Boolean).length;
+    const hasSecretPattern = /(?:AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z]{20,}|ghp_[0-9A-Za-z]{20,}|qe_live_[0-9a-f]{16,})/.test(
+      `${form.repoContext} ${form.constraints}`,
+    );
+    const checks = [
+      { id: 'project', ok: form.project.trim().length >= 2, label: 'Nama proyek terisi' },
+      { id: 'goal', ok: form.goal.trim().length >= 12, label: 'Tujuan gameplay jelas (>= 12 karakter)' },
+      { id: 'features', ok: featureCount >= 2, label: `Fitur inti (${featureCount} baris, min 2)` },
+      { id: 'length', ok: generatedPrompt.length <= 12000, label: `Panjang brief ${generatedPrompt.length}/12000 karakter` },
+      { id: 'security', ok: !hasSecretPattern, label: hasSecretPattern ? 'Terdeteksi pola token/API key pada konteks' : 'Bebas kredensial sensitif' },
+    ];
+    const blockers = checks.filter((c) => !c.ok);
+    return {
+      checks,
+      ready: blockers.length === 0,
+      hasSecretPattern,
+    };
+  }, [form.project, form.goal, form.features, form.repoContext, form.constraints, generatedPrompt.length]);
+
   const copyPrompt = async () => {
     try {
       await navigator.clipboard.writeText(generatedPrompt);
@@ -395,27 +481,51 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <section className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-6 space-y-5">
-        <div className="flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <h2 className="text-lg font-bold">Engineering Prompt Builder</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Susun brief teknis terstruktur atau kirim langsung ke One-Prompt Game Generator.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setForm(DEFAULT_FORM);
-              setSelectedPresetId('');
-              setPresetSearch('');
-              setPresetGenre('Semua genre');
-              showToast('Form dikembalikan ke pengaturan awal.');
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!historyPast.length}
+              aria-label="Undo perubahan brief"
+              title={`Batalkan (${historyPast.length} riwayat)`}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span>Undo</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={!historyFuture.length}
+              aria-label="Redo perubahan brief"
+              title={`Pulihkan (${historyFuture.length} riwayat)`}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+              <span>Redo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                applyImmediateFormChange(() => DEFAULT_FORM);
+                setSelectedPresetId('');
+                setPresetSearch('');
+                setPresetGenre('Semua genre');
+                showToast('Form dikembalikan ke pengaturan awal.');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset
+            </button>
+          </div>
         </div>
 
         <section aria-labelledby="qengine-preset-heading" className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 p-4 space-y-3">
@@ -853,6 +963,25 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
           )}
         </div>
 
+        <div data-testid="prompt-validation-panel" className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-3 space-y-1.5 text-[11px]">
+          <div className="flex items-center justify-between gap-2 font-semibold">
+            <span>Validasi Real-Time Brief</span>
+            <span className={briefValidation.ready ? 'text-emerald-600 dark:text-[#a4f36c]' : 'text-amber-600 dark:text-amber-400'}>
+              {briefValidation.ready ? 'Siap Generate' : 'Perlu Perhatian'}
+            </span>
+          </div>
+          <ul className="space-y-1 text-slate-600 dark:text-slate-300">
+            {briefValidation.checks.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-2">
+                <span className="truncate">{item.label}</span>
+                <span className={`font-mono text-[10px] shrink-0 ${item.ok ? 'text-emerald-600 dark:text-[#a4f36c]' : 'text-amber-600 dark:text-amber-400'}`}>
+                  {item.ok ? 'OK' : 'CEK'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
         <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
           <input
             type="checkbox"
@@ -865,8 +994,9 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
 
         <button
           type="button"
+          disabled={briefValidation.hasSecretPattern || generatedPrompt.length > 12000}
           onClick={() => onSendToGenerator(generatedPrompt, { useSearchGrounding, assets: attachedAssets })}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#a4f36c] text-[#09121e] px-4 py-2.5 text-sm font-bold hover:opacity-90 transition-opacity"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#a4f36c] text-[#09121e] px-4 py-2.5 text-sm font-bold hover:opacity-90 disabled:opacity-40 transition-opacity"
         >
           <Play className="w-4 h-4" />
           Generate Playable Game dari Brief Ini

@@ -201,6 +201,9 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
 
   const [spritePlaying, setSpritePlaying] = useState(true);
   const [spriteFps, setSpriteFps] = useState(8);
+  const [gifPlaying, setGifPlaying] = useState(true);
+  const [svgScale, setSvgScale] = useState<1 | 1.5 | 2>(1);
+  const [showCheckerboard, setShowCheckerboard] = useState(true);
   const [midiPlaying, setMidiPlaying] = useState(false);
   const [mediaPreviewError, setMediaPreviewError] = useState('');
 
@@ -277,11 +280,13 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       ctx.fillStyle = '#070b14';
       ctx.fillRect(0, 0, w, h);
 
-      // Checkerboard backdrop for transparent sprites
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
-      for (let gx = 0; gx < w; gx += 16) {
-        for (let gy = 0; gy < h; gy += 16) {
-          if (((gx + gy) / 16) % 2 === 0) ctx.fillRect(gx, gy, 16, 16);
+      if (showCheckerboard) {
+        // Checkerboard backdrop for transparent sprites
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
+        for (let gx = 0; gx < w; gx += 16) {
+          for (let gy = 0; gy < h; gy += 16) {
+            if (((gx + gy) / 16) % 2 === 0) ctx.fillRect(gx, gy, 16, 16);
+          }
         }
       }
 
@@ -294,10 +299,11 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         const sh = img.naturalHeight / rows;
         const sx = (idx % cols) * sw;
         const sy = Math.floor(idx / cols) * sh;
-        const scale = Math.min((w - 24) / Math.max(1, sw), (h - 24) / Math.max(1, sh));
+        const baseScale = Math.min((w - 24) / Math.max(1, sw), (h - 24) / Math.max(1, sh));
+        const scale = asset.format === 'svg' ? baseScale * svgScale : baseScale;
         const dw = sw * scale;
         const dh = sh * scale;
-        ctx.imageSmoothingEnabled = false;
+        ctx.imageSmoothingEnabled = asset.format === 'svg';
         ctx.drawImage(img, sx, sy, sw, sh, (w - dw) / 2, (h - dh) / 2, dw, dh);
         if (total > 1) {
           ctx.fillStyle = '#a4f36c';
@@ -328,7 +334,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       disposed = true;
       if (timer) window.clearInterval(timer);
     };
-  }, [selectedImported, spritePlaying, spriteFps]);
+  }, [selectedImported, spritePlaying, spriteFps, svgScale, showCheckerboard]);
 
   const assetBudgetReport = useMemo(
     () =>
@@ -831,23 +837,42 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                 <div className="space-y-3">
                   {selectedImported.format === 'gif' && selectedImported.animationInfo?.animated ? (
                     <div className="space-y-2">
-                      <img
-                        src={selectedImported.dataUrl}
-                        alt={selectedImported.name}
-                        onError={() => setMediaPreviewError(`Pratinjau GIF animasi ${selectedImported.name} gagal dimuat di browser ini.`)}
-                        className="w-full h-40 object-contain rounded-xl border border-slate-800 bg-[#070b14]"
-                      />
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-emerald-700 dark:text-[#a4f36c]">
-                        <span className="rounded-md bg-[#a4f36c]/15 px-2 py-0.5 font-bold">
-                          GIF Animasi · {selectedImported.animationInfo.frameCount} frame · {(selectedImported.animationInfo.durationMs / 1000).toFixed(2)}s
-                        </span>
-                        <span className="text-slate-500 dark:text-slate-400">
-                          {selectedImported.animationInfo.loopCount === 0
-                            ? 'Loop tak terbatas'
-                            : selectedImported.animationInfo.loopCount !== null
-                            ? `Loop ${selectedImported.animationInfo.loopCount}×`
-                            : 'Single pass'}
-                        </span>
+                      {gifPlaying ? (
+                        <img
+                          src={selectedImported.dataUrl}
+                          alt={selectedImported.name}
+                          onError={() => setMediaPreviewError(`Pratinjau GIF animasi ${selectedImported.name} gagal dimuat di browser ini.`)}
+                          className="w-full h-40 object-contain rounded-xl border border-slate-800 bg-[#070b14]"
+                        />
+                      ) : (
+                        <canvas
+                          ref={spriteCanvasRef}
+                          width={420}
+                          height={160}
+                          className="w-full h-40 rounded-xl border border-slate-800 bg-[#070b14]"
+                        />
+                      )}
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-emerald-700 dark:text-[#a4f36c]">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold">
+                            GIF Animasi · {selectedImported.animationInfo.frameCount} frame · {(selectedImported.animationInfo.durationMs / 1000).toFixed(2)}s
+                          </span>
+                          <span className="text-slate-500 dark:text-slate-400">
+                            {selectedImported.animationInfo.loopCount === 0
+                              ? 'Loop tak terbatas'
+                              : selectedImported.animationInfo.loopCount !== null
+                              ? `Loop ${selectedImported.animationInfo.loopCount}×`
+                              : 'Single pass'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setGifPlaying((p) => !p)}
+                          className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] text-xs font-semibold inline-flex items-center gap-1"
+                        >
+                          {gifPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                          <span>{gifPlaying ? 'Jeda GIF' : 'Putar GIF'}</span>
+                        </button>
                       </div>
                     </div>
                   ) : (
@@ -859,6 +884,29 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                     />
                   )}
                   <div className="flex flex-wrap items-center gap-2 text-xs">
+                    {selectedImported.format === 'svg' && (
+                      <div className="flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 p-0.5">
+                        {([1, 1.5, 2] as const).map((scaleOpt) => (
+                          <button
+                            key={scaleOpt}
+                            type="button"
+                            onClick={() => setSvgScale(scaleOpt)}
+                            className={`min-h-[32px] px-2 rounded-md text-[11px] font-mono font-semibold ${
+                              svgScale === scaleOpt ? 'bg-[#a4f36c] text-[#09121e]' : 'text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {Math.round(scaleOpt * 100)}%
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowCheckerboard((c) => !c)}
+                      className="min-h-[38px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold"
+                    >
+                      Grid: {showCheckerboard ? 'Aktif' : 'Polos'}
+                    </button>
                     <button
                       type="button"
                       onClick={() =>

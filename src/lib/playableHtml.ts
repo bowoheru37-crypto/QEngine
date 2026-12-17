@@ -7,6 +7,15 @@ export interface PlayableRuntimeBindingOptions {
   dna?: UniversalGameDNA;
 }
 
+export function buildHotReloadMessagePayload(options?: PlayableRuntimeBindingOptions) {
+  return {
+    type: 'qengine-hot-reload' as const,
+    projectId: options?.projectId || '',
+    worldDocuments: options?.worldDocuments?.slice(0, 32) ?? [],
+    dna: options?.dna ?? null,
+  };
+}
+
 const SANDBOX_SHIM_SCRIPT = `<script>
 (function () {
   function installMemoryStorage(prop) {
@@ -46,6 +55,50 @@ const SANDBOX_SHIM_SCRIPT = `<script>
   }
   installMemoryStorage('localStorage');
   installMemoryStorage('sessionStorage');
+
+  function applyRuntimeState(payload) {
+    var docs = Array.isArray(payload && payload.documents) ? payload.documents
+      : Array.isArray(payload && payload.worldDocuments) ? payload.worldDocuments : [];
+    var scenes = docs.filter(function (d) { return d && d.schemaVersion === 'qengine.scene/v1'; });
+    var maps = docs.filter(function (d) { return d && d.schemaVersion === 'qengine.map/v1'; });
+    var levels = docs.filter(function (d) { return d && d.schemaVersion === 'qengine.level/v1'; });
+    function byId(list, id) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].id === id) return list[i];
+      }
+      return list[0] || null;
+    }
+    window.QEngineWorld = Object.freeze({
+      projectId: (payload && payload.projectId) || '',
+      documents: Object.freeze(docs),
+      scenes: Object.freeze(scenes),
+      maps: Object.freeze(maps),
+      levels: Object.freeze(levels),
+      getScene: function (id) { return byId(scenes, id); },
+      getMap: function (id) { return byId(maps, id); },
+      getLevel: function (id) { return byId(levels, id); }
+    });
+    if (payload && payload.dna) {
+      window.QEngineDNA = Object.freeze(payload.dna);
+    }
+  }
+  window.__qengineApplyRuntimeState = applyRuntimeState;
+
+  window.addEventListener('message', function (ev) {
+    if (ev.source !== window.parent) return;
+    var data = ev.data;
+    if (!data || data.type !== 'qengine-hot-reload') return;
+    applyRuntimeState(data);
+    try {
+      window.dispatchEvent(new CustomEvent('qengine:hot-reload', {
+        detail: {
+          projectId: data.projectId || '',
+          worldDocuments: Array.isArray(data.worldDocuments) ? data.worldDocuments : [],
+          dna: data.dna || null
+        }
+      }));
+    } catch (_) {}
+  });
 
   function postLog(level, msg) {
     try {
@@ -106,28 +159,8 @@ function buildWorldRuntimeScript(options?: PlayableRuntimeBindingOptions): strin
   return `<script>
 (function () {
   var data = ${payloadJson};
-  var docs = Array.isArray(data.documents) ? data.documents : [];
-  var scenes = docs.filter(function (d) { return d && d.schemaVersion === 'qengine.scene/v1'; });
-  var maps = docs.filter(function (d) { return d && d.schemaVersion === 'qengine.map/v1'; });
-  var levels = docs.filter(function (d) { return d && d.schemaVersion === 'qengine.level/v1'; });
-  function byId(list, id) {
-    for (var i = 0; i < list.length; i++) {
-      if (list[i] && list[i].id === id) return list[i];
-    }
-    return list[0] || null;
-  }
-  window.QEngineWorld = Object.freeze({
-    projectId: data.projectId,
-    documents: Object.freeze(docs),
-    scenes: Object.freeze(scenes),
-    maps: Object.freeze(maps),
-    levels: Object.freeze(levels),
-    getScene: function (id) { return byId(scenes, id); },
-    getMap: function (id) { return byId(maps, id); },
-    getLevel: function (id) { return byId(levels, id); }
-  });
-  if (data.dna) {
-    window.QEngineDNA = Object.freeze(data.dna);
+  if (typeof window.__qengineApplyRuntimeState === 'function') {
+    window.__qengineApplyRuntimeState(data);
   }
 })();
 </script>`;

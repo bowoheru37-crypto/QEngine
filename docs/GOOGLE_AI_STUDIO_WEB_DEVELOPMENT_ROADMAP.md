@@ -237,3 +237,21 @@ The overall Web project is not production-ready until every mandatory release ga
 
 ---
 **Change policy:** update this roadmap when a verified architectural decision changes. Preserve the prior decision and explain the replacement; do not silently rewrite history.
+
+## 8. Workspace progress snapshot — 2026-12-16
+
+> Live CI/branch state lives in `docs/WEB_EXECUTION_LEDGER.md`. Table below summarizes module completion inside the current `/app/applet` workspace (`2026-12-16`).
+
+| Package | Workspace Status | Verified Evidence / Remaining Gate |
+|---|---|---|
+| W0 — Baseline & continuity | Verified | Canonical ownership mapped in `docs/INDEX.md`; `docs/WEB_EXECUTION_LEDGER.md` reconciled through `2026-12-16`; no duplicate doc/code owners introduced. |
+| W1 — Architecture & ownership | Verified | Single owners preserved (`src/App.tsx`, `src/firebaseAuth.ts`, `src/lib/gameAssets.ts`, `src/lib/worldDocuments.ts`, `server/universalGameDNA.ts`, `server/sessionCookie.ts`, `src/lib/authSessionPersistence.ts`). |
+| W2 — Duplicate & conflict control | Verified | Shared MIME/format/auth-error/API-base helpers centralized; consolidated doc cleanup verified (`25` top-level `docs/*.md` + 3 subdirs). |
+| W3 — AI Studio workflow | Verified | FASE 1–4 + Auth/Pages hardening delivered incrementally with before/after verification (`272/272` unit/integration tests pass). |
+| W4 — Web app & generator stability | Implemented & locally tested | `AuthPromptModal` mobile responsive fix + `authErrors.ts`, `PromptStudioView` undo/redo + validation, `server/aiSchemaValidator.ts`, `qengine-hot-reload`, `Batal`/timeout cleanup pass locally. |
+| W5 — Assets, workspace & formats | Partial (core paths tested) | Embedded GLB 3D preview, DOMPurify SVG zoom, animated GIF toggle, visual Scene/Map/Level drag-drop, legacy migration tests & multi-target ZIP exporters pass; full MP4/WebM/FBX geometry decoding & external `.gltf` dependency resolution remain open. |
+| W6 — Security & privacy | Hardened locally; live check open | RS256 ID token check, HMAC-SHA256 API keys & `HttpOnly` `qengine_session` cookie, strict CSRF `Origin` guard, SVG CSS sanitizer, GLB bounds, `eslint firestore.rules` pass. Live deployed Firebase/Cloud Run check open. |
+| W7 — Performance, a11y & reliability | Locally checked; CI/device open | Entry bundle `98,112 B` (Auth/Firestore/exporters lazy-split); `playwright-cli` verified zero card overflow `280px`–`1440px`. Exact-head 3-run Lighthouse & physical `itel A70` retest remain open. |
+| W8 — Operational readiness | Partial / external gate | Static GitHub Pages `/QEngine/` build (`404.html`, `sw.js` `v3`) verified; optional `VITE_QENGINE_API_BASE_URL` + `CORS_ALLOW_GITHUB_PAGES` documented. External server/Upstash/monitoring provisioning remains owner-managed. |
+| W9 — Integration & release | Pending push | Workspace has no `.git` remote; requires commit, push, green exact-head CI, live browser & physical-device acceptance before release closure. |
+

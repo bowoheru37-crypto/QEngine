@@ -134,3 +134,32 @@ An itel A70 / Android Chrome screenshot showed the main QEngine UI and Studio dr
 ### Non-negotiable constraints
 
 Preserve the repository directory structure. Do not change Mungil Language as part of this mobile follow-up. Do not clear user browser storage as a troubleshooting step.
+
+---
+
+## Consolidated mobile WebView & Google OAuth follow-up — 2026-12-16
+
+### Screenshot evidence and diagnosis
+
+- Inspected user-uploaded mobile WebView captures stored in the repository:
+  - `public/assets/aistudio/Screenshot_20261217-083501_09d0d24e.png`: `AuthPromptModal` (`Masuk Google untuk Membuat Game`) rendered cleanly at portrait mobile width over blurred QEngine shell.
+  - `public/assets/aistudio/Screenshot_20261217-083504_9362740f.png`: Same mobile WebView surface displaying red error banner `"Koneksi ke Google/Firebase gagal. Periksa jaringan lalu coba kembali."` (`auth/network-request-failed`) above `Masuk dengan Google` / `Batal` buttons, pushing card height close to vertical viewport bounds inside an embedded container (`aistudio.google.com`).
+  - Historical baseline mobile screenshots also preserved under `public/assets/aistudio/Screenshot_20261213-024301_55826a22.png`, `Screenshot_20261213-033832_07f8fb08.png`, and `Screenshot_20261213-033836_a7309151.png`, alongside portrait 3D proof captures in `public/proof/`.
+- Root causes identified:
+  1. Embedded mobile WebViews/iframes frequently block third-party Google OAuth popup windows or OAuth cookies, surfacing `auth/network-request-failed` without telling users how to open the app in a standalone browser tab.
+  2. Very short/narrow mobile viewports (e.g. `320x568` or `667x375` landscape) needed an explicit `max-h-[calc(100dvh-1.5rem)] overflow-y-auto` scroll container and sticky action footer so error banners never clip the `Masuk dengan Google` or `Batal` buttons.
+  3. On mobile refresh, Firebase Auth cold hydration could fire `onAuthStateChanged(null)` before `authStateReady()` settled, resetting the local UI session prematurely.
+
+### Fixes implemented and verified
+
+- `src/components/AuthPromptModal.tsx`: responsive mobile container (`w-full max-w-md max-h-[calc(100dvh-1.5rem)] overflow-y-auto`), `min-w-0` wrapping, `touch-manipulation`, explicit standalone-tab fallback guidance inside iframe/webview contexts, and clear `Batal` / ESC close controls.
+- `src/lib/authErrors.ts`: dedicated mapping for `auth/network-request-failed`, `auth/popup-blocked`, `auth/unauthorized-domain`, and sign-out failures (verified in `src/lib/authErrors.test.ts`).
+- `src/App.tsx`, `src/lib/authSessionPersistence.ts`, and `server/sessionCookie.ts`: added `authStateReady()` wait before guest fallback, `localStorage` cross-tab session mirror, and HMAC-SHA256 `HttpOnly` cookie sync with strict CSRF `Origin` checks.
+- **Playwright viewport matrix against `http://localhost:3000/?auth_gate=1` (2026-12-16)**:
+  - `280x568`: `auth-prompt-card` `scrollWidth 259 === clientWidth 259` (0 card overflow; backdrop root clamped at `320px`).
+  - `320x568`, `360x640`, `390x844`, `667x375` (landscape), `1440x900`: `overflowX: false` and `clippedV: false` across every viewport, plus verified `Batal` modal dismissal (`dialogOpenAfterCancel: false`).
+
+### Remaining physical-device gate
+
+- Automated Playwright mobile verification and WebView screenshot triage do not replace a physical-device live Google OAuth sign-in, redirect return, reload persistence, and sign-out pass on `itel A70` Android Chrome against the deployed HTTPS origin.
+

@@ -15,6 +15,7 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
+import { getApiUrl } from '../lib/apiBase';
 import {
   MUNGIL_V3_PHYSICS_PRESET,
   buildUniversalGameDNAFromGame,
@@ -260,7 +261,7 @@ export const WorkflowEditorView: React.FC<WorkflowEditorViewProps> = ({
   const handleValidateContract = async () => {
     setValidating(true);
     try {
-      const res = await fetch('/api/dna/validate', {
+      const res = await fetch(getApiUrl('/api/dna/validate'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dna: effectiveDna }),

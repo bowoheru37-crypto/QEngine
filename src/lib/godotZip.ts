@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { getApiUrl, isStaticPagesWithoutBackend } from './apiBase';
 import { preparePlayableHtml, type PlayableRuntimeBindingOptions } from './playableHtml';
 import type { GeneratedGame } from '../types/game';
 
@@ -44,7 +45,12 @@ function validateGodotBundle(game: GeneratedGame): void {
 
 export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
   validateGodotBundle(game);
-  const moduleResponse = await fetch('/api/godot/modules', {
+  if (isStaticPagesWithoutBackend()) {
+    throw new Error(
+      'Paket ZIP Godot membutuhkan server backend (VITE_QENGINE_API_BASE_URL) untuk mengambil 16 modul engine/godot/. Anda tetap dapat mengunduh HTML5, PWA, Desktop, dan Android Capacitor ZIP.'
+    );
+  }
+  const moduleResponse = await fetch(getApiUrl('/api/godot/modules'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ paths: game.godotModules }),

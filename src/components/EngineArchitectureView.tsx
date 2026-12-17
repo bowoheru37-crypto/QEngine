@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Sliders,
 } from 'lucide-react';
+import { getApiUrl } from '../lib/apiBase';
 import {
   DEFAULT_ENGINE_TASK_GRAPH,
   ENGINE_LAYERS,
@@ -186,7 +187,7 @@ export const EngineArchitectureView: React.FC<EngineArchitectureViewProps> = ({
   const handleServerVerify = async () => {
     setServerVerifying(true);
     try {
-      const res = await fetch('/api/engine/verify-binary', {
+      const res = await fetch(getApiUrl('/api/engine/verify-binary'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

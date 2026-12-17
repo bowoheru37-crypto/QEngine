@@ -45,8 +45,10 @@ The root application is served locally at http://localhost:3000. The server hono
 - QENGINE_MUNGIL_PLANNING_ENABLED: optional server-side planning flag; defaults to `false`. Keep disabled unless deliberately enabled in an authorized environment after review.
 - VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID: required Firebase web-app configuration.
 - VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, and VITE_FIREBASE_DATABASE_ID: optional/feature-dependent Firebase configuration.
+- VITE_QENGINE_API_BASE_URL, CORS_ALLOW_GITHUB_PAGES, CORS_ALLOWED_ORIGINS: optional configuration for connecting the static GitHub Pages frontend (`/QEngine/`) to a separately hosted Express/Cloud Run backend with cross-origin `qengine_session` cookie sync.
+- FIREBASE_PROJECT_ID, QENGINE_API_KEY_PEPPER, QENGINE_REQUIRE_USER_AUTH, VITE_QENGINE_REQUIRE_USER_AUTH: server/client configuration for Google OAuth ID-token verification and per-user HMAC-SHA256 `qe_live_` API key binding.
 
-Every VITE_* value is included in the browser build and is **public client configuration**, not secret storage. Restrict the Firebase browser API key by exact HTTP referrers and allowed APIs in Google Cloud Console. Keep Admin SDK/service-account credentials and all AI provider keys server-side. See [Firebase and credential security](docs/SECURITY_FIREBASE.md). For GitHub Pages, add the required web-app values as repository Actions variables (preferred) or secrets; the Pages workflow maps either source. See [GitHub Pages Firebase configuration](docs/DEPLOYMENT_GITHUB_PAGES_FIREBASE.md).
+Every VITE_* value is included in the browser build and is **public client configuration**, not secret storage. Restrict the Firebase browser API key by exact HTTP referrers and allowed APIs in Google Cloud Console. Keep Admin SDK/service-account credentials, `QENGINE_API_KEY_PEPPER`, and all AI provider keys server-side. See [Firebase and credential security](docs/SECURITY_FIREBASE.md). For GitHub Pages, add the required web-app values as repository Actions variables (preferred) or secrets; the Pages workflow maps either source. See [GitHub Pages & Firebase configuration](docs/DEPLOYMENT_GITHUB_PAGES_FIREBASE.md).
 
 PORT defaults to 3000 locally and is read from the host environment when provided. The server defaults TRUST_PROXY_HOPS to 0. Set it only to the exact number of trusted reverse-proxy hops for the selected host; do not trust arbitrary forwarded headers. When horizontally scaling, configure both UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN and keep REQUIRE_SHARED_RATE_LIMIT=true; the production startup guard prevents silently relying on process-local counters.
 
@@ -76,11 +78,10 @@ The workflow also checks a generated Godot fixture with the Godot 4.8 stable hea
 
 ## Deployment status and migration guardrails
 
-- GitHub Pages still publishes apps/qengine-prompt-studio/. Keep this workflow and directory until a full-stack host serves the root React app and Express API successfully.
-- The root app must not be deployed as a static-only bundle: generation, refinement, TTS and Godot source endpoints require the Express API.
-- Before changing production routing, verify hosting, CORS, HTTPS, health checks, environment secrets, Firebase authorized domains/rules, rate limiting, SSRF controls, logs/alerts, smoke tests and a rollback path.
-- Hosting/deployment is intentionally outside the current repository task. No QEngine production service or public MCP endpoint is claimed; owner-managed server/provider configuration is a separate follow-up.
-- Legacy retirement is a separate evidence-based step. Do not delete the old Pages app, original source archive, Godot source tree, license notices or components used by the consolidated app merely to reduce repository size.
+- `.github/workflows/deploy-qengine-web.yml` builds and publishes the consolidated root Vite/React PWA (`dist/`) to GitHub Pages under `/QEngine/` (including SPA `public/404.html`, scoped `public/sw.js`, static Godot index, and `public/proof/` media).
+- GitHub Pages hosts static files only: standalone client Firebase Google OAuth login/logout, `localStorage` session persistence, and Firestore WebCrypto API-key sync work without an Express host, while server-backed AI generation, refinement, TTS, and `HttpOnly` cookie endpoints require a separately hosted Express/Cloud Run backend referenced via `VITE_QENGINE_API_BASE_URL` (with `CORS_ALLOW_GITHUB_PAGES` / `CORS_ALLOWED_ORIGINS`).
+- `apps/qengine-prompt-studio/` remains retained as the no-backend legacy static fallback until full production migration and retirement gates (`W6`–`W7`) pass.
+- Do not delete legacy fallback paths, original source archives, Godot source files, license notices, or shared modules without repository-wide reference proof. See [`docs/WEB_EXECUTION_LEDGER.md`](docs/WEB_EXECUTION_LEDGER.md) for current release gate status.
 
 ## Repository layout
 

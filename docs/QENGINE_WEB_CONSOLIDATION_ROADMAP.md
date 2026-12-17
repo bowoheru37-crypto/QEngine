@@ -507,3 +507,19 @@ The current `main` ref was compared with PR #77 merge SHA and returned `identica
 4. Verify production deployment, Firebase authentication/configuration, provider policy, monitoring, backup/restore and tested rollback with direct operational evidence.
 
 **Disposition:** three PRs (#74, #73, #77) are merged and their selected changes are in main. This is substantial mainline integration, not completion of every project issue or full production release. Keep umbrella issues #20, #28 and #36 open until all remaining acceptance criteria have evidence.
+
+---
+
+## Authoritative workspace progress reconciliation — 2026-12-16
+
+> **Live Status Authority:** `docs/WEB_EXECUTION_LEDGER.md` owns live CI/workspace state. This section updates staged P0–P6 / W0–W7 roadmap alignment as of `2026-12-16`.
+
+- **P0–P4 & P5 Implementation Slices (Locally Verified in Workspace)**:
+  - **Authentication & API Security**: Added trigger-gated Google OAuth 2.0 `AuthPromptModal` (mobile-responsive down to `320px`, embedded-webview guidance, actionable error recovery), per-user CSPRNG `qe_live_` API keys hashed via HMAC-SHA256 in Firestore, per-key/IP rate limiting, resilient `localStorage` + `HttpOnly` `qengine_session` cookie sync (`authStateReady()` hydration guard), and strict CSRF `Origin` checks.
+  - **Prompt Studio, World Editor & Runtime**: Added structured JSON schema validator (`server/aiSchemaValidator.ts`), `Undo`/`Redo` & real-time validation in Prompt Studio, visual drag-and-drop/snapping/tile painting in `ProjectWorldDocumentsEditor.tsx`, non-destructive `qengine-hot-reload` `postMessage` binding, animated GIF/SVG zoom & embedded GLB 3D preview, legacy asset-reference repair tests, and lazy PWA/Desktop/Android ZIP packagers.
+  - **GitHub Pages Routing & Hybrid Hosting Model**: Updated root Vite Pages workflow (`.github/workflows/deploy-qengine-web.yml`) to deploy `dist/` under `/QEngine/` with `404.html` subpath restore, `sw.js` (`qengine-shell-v3`), client-static Firebase OAuth/API-key sync, and optional `VITE_QENGINE_API_BASE_URL` + `CORS_ALLOW_GITHUB_PAGES` / `CORS_ALLOWED_ORIGINS` bridging for a separate Express/Cloud Run backend. (Reconciles earlier policy #3: GitHub Pages hosts the static React frontend cleanly with standalone client auth/saves or connected backend URL, while Express routes strictly require the external backend host.)
+  - **Verification Snapshot (`2026-12-16`)**: `272/272` automated Node tests pass (`193` planning-adapter + `14` world-documents + `65` asset-manifest), `tsc --noEmit`, `eslint firestore.rules`, `QENGINE_BUNDLE_ANALYSIS=1` (`98,112 B` entry / lazily split Firebase chunks), `QENGINE_GITHUB_PAGES=true npm run build`, and `playwright-cli` mobile/desktop modal viewport checks pass.
+- **P5/P6 Remaining Gates**:
+  - Push workspace commits and obtain exact-head GitHub Actions green status (`Validate`, `E2E` + 3-run Lighthouse, `Pages Deploy`, `Secret Scanning`, `Firebase Rules`).
+  - Complete physical `itel A70` Android Chrome retest (live Google redirect/popup login, logout, touch play, reload persistence), full MP4/WebM/FBX geometry decoding + external `.gltf` dependency packaging, production Express/Upstash Redis operations (`W6`), and legacy `apps/qengine-prompt-studio/` retirement sign-off (`W7`).
+

@@ -1,6 +1,6 @@
 /* QEngine project-site service worker. All paths are scoped to /QEngine/. */
 const CACHE_PREFIX = 'qengine-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 const SCOPE_URL = new URL(self.registration.scope);
 const SCOPE_PATH = SCOPE_URL.pathname;
 const APP_SHELL = [
@@ -47,6 +47,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE_PATH)) return;
   if (url.pathname.startsWith(`${SCOPE_PATH}api/`)) return;
+  if (url.pathname.includes('/__/auth/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {

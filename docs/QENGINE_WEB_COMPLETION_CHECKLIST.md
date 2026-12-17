@@ -457,4 +457,28 @@ This section supersedes older checkpoints above where branch/PR state differs.
   - Verify 320 CSS px reflow, 200% zoom, keyboard-only navigation, reduced motion/high contrast across all studio tabs and mobile portrait gameplay (`360x740` / `390x844`).
   - Complete remaining media fixtures (MP4/WebM/FBX geometry decoding beyond headers), external `.gltf` `.bin`/texture archive resolution, physical-device thermal/quota stress tests, and W6 production hosting/Firebase/CORS/observability/rollback gates.
 
+---
+
+## 28. Workspace Reconciliation & Auth/OAuth Acceptance Checkpoint — 2026-12-16
+
+> **Live Status Authority:** See `docs/WEB_EXECUTION_LEDGER.md` for live workspace/CI authority. Items marked `[x]` below reflect workspace implementation and local test/build/Playwright verification as of `2026-12-16`; release-gate `[ ]` items remain open until pushed to GitHub and verified on exact-head CI and live/physical environments.
+
+### Completed & locally verified workspace increments
+
+- [x] **Google OAuth 2.0 Prompt Gate & Mobile Modal (`AuthPromptModal.tsx`, `authErrors.ts`)**: Prompts unauthenticated users before generation, preserves mobile redirect drafts (`qengine-pending-gen-v1`), handles popup-blocked redirect fallback, shows embedded-webview standalone-tab launch guidance, maps auth/network/sign-out error codes cleanly, and renders without overflow down to `320px` (card `259px === 259px` at `280x568`).
+- [x] **Auto Per-User Hashed API Key (`apiKeyService.ts`, `server/userAuth.ts`, `firestore.rules`)**: Cryptographically verifies Firebase ID tokens, issues `qe_live_` keys bound to `google_uid`, stores HMAC-SHA256 hashes (`userApiKeys/{uid}`, `users/{uid}`), enforces per-key rate limits across `/api/ai/assist`, `/api/games/*`, and falls back to client-side WebCrypto Firestore sync on static GitHub Pages.
+- [x] **Resilient Cross-Mode Session Persistence (`authSessionPersistence.ts`, `server/sessionCookie.ts`, `App.tsx`)**: Mirrors active UI sessions in `localStorage` (`qengine-auth-session-v1`), waits for `firebaseModule.auth.authStateReady?.()` before resetting state on refresh, clears orphaned cookies via `clearServerAuthSession()`, and pairs with HMAC-SHA256 `HttpOnly` `qengine_session` cookies guarded by strict CSRF `Origin` checks.
+- [x] **AI Schema Validation & Prompt Studio (`server/aiSchemaValidator.ts`, `PromptStudioView.tsx`)**: Balanced JSON extraction + structural schema validation (`502` on malformed model payloads), real-time brief validation checklist, secret-token guard, and `Undo`/`Redo` edit history.
+- [x] **Visual Scene/Map/Level Editors & Non-Destructive Runtime Binding (`ProjectWorldDocumentsEditor.tsx`, `playableHtml.ts`, `App.tsx`)**: Grid-snapped SVG pointer drag-and-drop for Scene nodes & Level entities, continuous click/touch tile brush painting, and `qengine-hot-reload` `postMessage` synchronization updating `window.QEngineWorld` / `window.QEngineDNA` without resetting iframe gameplay.
+- [x] **GIF/SVG/GLB Preview, Legacy Asset Migration & Multi-Target Packaging (`AssetStudioView.tsx`, `svgSanitizer.ts`, `projectAssetReferences.test.ts`, `exportTargets.ts`)**: DOMPurify/linkedom SVG sanitization with `100%`/`150%`/`200%` zoom & checkerboard controls, animated GIF Play/Pause toggle, bounded embedded GLB/glTF 3D canvas preview, legacy `string[]` asset-reference repair regression suite (`65/65` pass), and lazy PWA/Desktop/Android ZIP exporters (`98,112 B` entry bundle).
+- [x] **GitHub Pages `/QEngine/` Subpath & Optional Backend CORS (`vite.config.ts`, `public/404.html`, `public/sw.js`, `server/cors.ts`)**: Built and verified static Pages output (`QENGINE_GITHUB_PAGES=true npm run build`) alongside optional external Express `VITE_QENGINE_API_BASE_URL` cookie/CORS support (`193/193` planning-adapter tests + `14/14` world-document tests + `65/65` asset-manifest tests = `272/272` pass; `tsc --noEmit` & `eslint firestore.rules` pass).
+
+### Remaining open release & capability gates (W3–W7)
+
+- [ ] **Git Commit, Push & Exact-Head CI Rerun**: Commit workspace changes and pass all required workflows (`Validate QEngine Web`, `QEngine Web E2E` + 3-run Lighthouse thresholds, `Build and deploy QEngine Web`, `Secret Scanning`, `Firebase Firestore Rules`) on the pushed exact SHA.
+- [ ] **Physical Device & Live Firebase Acceptance**: Verify live Google OAuth sign-in, reload persistence, sign-out, and touch gameplay on physical `itel A70` Android Chrome against deployed HTTPS origin (`bowoheru37-crypto.github.io` & optional backend).
+- [ ] **Remaining Complex Media Decoders**: Complete full MP4/WebM/FBX geometry decoding beyond container headers and external `.gltf` `.bin`/texture dependency resolution.
+- [ ] **Production Operations & Legacy Retirement (W6–W7)**: Provision external production backend secrets/Upstash Redis (if serving API endpoints alongside Pages), backup/restore/monitoring runbooks, WCAG assistive-tech audit, and formal sign-off before retiring `apps/qengine-prompt-studio/`.
+
+
 

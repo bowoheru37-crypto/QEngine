@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Archive, Check, CloudUpload, Copy, Download, Film, Gamepad2, KeyRound, LogOut, Maximize2, Moon, RefreshCw, Sun, Trash2, User, Volume2, X } from 'lucide-react';
+import { Archive, Check, CloudUpload, Copy, Download, Film, Gamepad2, Globe, KeyRound, LogOut, Maximize2, Monitor, Moon, RefreshCw, Smartphone, Sun, Trash2, User, Volume2, X } from 'lucide-react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { GeneratedGame } from '../types/game';
 
@@ -12,9 +12,13 @@ export interface StudioDrawerApiKeyMeta {
 }
 export interface StudioDrawerProps {
   isWorkspace: boolean; activeGame: GeneratedGame; ttsLoading: boolean; savingCloud: boolean; cloudPublicOnSave: boolean;
-  savedPlayList: SavedGameItem[]; user: FirebaseUser | null; dark: boolean;
+  savedPlayList: SavedGameItem[]; user: FirebaseUser | null;
+  sessionAccountLabel?: string | null;
+  dark: boolean;
+  loggingOut?: boolean;
   userApiKeyMeta?: StudioDrawerApiKeyMeta | null;
   onClose: () => void; onFullscreen: () => void; onDownloadGodot: () => void; onDownloadHtml: () => void;
+  onDownloadPwa?: () => void; onDownloadDesktop?: () => void; onDownloadCapacitor?: () => void;
   onGenerateTts: () => void; onToggleCloudPublicOnSave: () => void; onSaveCloud: () => void; onLoadStarter: () => void;
   onPlaySaved: (game: GeneratedGame) => void; onDeleteCloud: (id: string) => void;
   onShowProof: () => void; onToggleTheme: () => void; onLogin: () => void; onLogout: () => void;
@@ -22,7 +26,8 @@ export interface StudioDrawerProps {
 }
 
 export function StudioDrawer(props: StudioDrawerProps) {
-  const { isWorkspace, activeGame, ttsLoading, savingCloud, cloudPublicOnSave, savedPlayList, user, dark, userApiKeyMeta } = props;
+  const { isWorkspace, activeGame, ttsLoading, savingCloud, cloudPublicOnSave, savedPlayList, user, sessionAccountLabel, dark, userApiKeyMeta } = props;
+  const effectiveAccountLabel = user?.displayName || user?.email || sessionAccountLabel || '';
   const [copiedKey, setCopiedKey] = useState(false);
 
   const handleCopySessionKey = async () => {
@@ -51,6 +56,15 @@ export function StudioDrawer(props: StudioDrawerProps) {
               <button type="button" onClick={props.onFullscreen} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><Maximize2 className="w-4 h-4" /><span>Layar Penuh</span></button>
               <button type="button" disabled={!activeGame.godotProject || !activeGame.godotMainScene || !activeGame.godotMainScript} title={!activeGame.godotProject ? 'Pilih Godot 4 Web sebagai target ekspor untuk membuat paket Godot.' : 'Unduh proyek Godot 4 Web'} onClick={props.onDownloadGodot} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed"><Archive className="w-4 h-4" /><span>Unduh Proyek Godot 4 (.zip)</span></button>
               <button type="button" onClick={props.onDownloadHtml} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><Download className="w-4 h-4" /><span>Unduh HTML5 (.html)</span></button>
+              {props.onDownloadPwa && (
+                <button type="button" onClick={props.onDownloadPwa} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><Globe className="w-4 h-4" /><span>Ekspor PWA Bundle (.zip)</span></button>
+              )}
+              {props.onDownloadDesktop && (
+                <button type="button" onClick={props.onDownloadDesktop} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><Monitor className="w-4 h-4" /><span>Ekspor Desktop Electron/Tauri (.zip)</span></button>
+              )}
+              {props.onDownloadCapacitor && (
+                <button type="button" onClick={props.onDownloadCapacitor} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><Smartphone className="w-4 h-4" /><span>Ekspor Android Capacitor (.zip)</span></button>
+              )}
               <button type="button" disabled={ttsLoading} onClick={props.onGenerateTts} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><Volume2 className="w-4 h-4" /><span>Putar Suara Intro</span></button>
               <button type="button" disabled={savingCloud} onClick={props.onSaveCloud} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><CloudUpload className="w-4 h-4" /><span>{savingCloud ? 'Menyimpan...' : 'Simpan ke Cloud'}</span></button>
               <label className="min-h-[36px] px-3 rounded-lg flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800/60">
@@ -118,8 +132,18 @@ export function StudioDrawer(props: StudioDrawerProps) {
               </div>
             </div>
           )}
-          {user ? (
-            <button type="button" onClick={props.onLogout} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><LogOut className="w-4 h-4" /><span className="truncate">Keluar ({user.displayName || 'Akun'})</span></button>
+          {(user || effectiveAccountLabel) ? (
+            <button
+              type="button"
+              disabled={props.loggingOut}
+              onClick={props.onLogout}
+              className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 min-w-0"
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              <span className="truncate min-w-0 flex-1 text-left">
+                {props.loggingOut ? 'Sedang keluar...' : `Keluar (${effectiveAccountLabel || 'Akun'})`}
+              </span>
+            </button>
           ) : (
             <button type="button" onClick={props.onLogin} className="w-full min-h-[44px] px-3 rounded-xl bg-[#a4f36c] text-[#09121e] flex items-center justify-center gap-2 text-sm font-bold"><User className="w-4 h-4" /><span>Masuk Google</span></button>
           )}

@@ -120,11 +120,25 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
   const [selectedEntityId, setSelectedEntityId] = useState<string>('');
   const [activeLayerIdx, setActiveLayerIdx] = useState(0);
   const [activeBrush, setActiveBrush] = useState<number>(0);
+  const [snapStep, setSnapStep] = useState<number>(5);
+  const [draggingTarget, setDraggingTarget] = useState<{ kind: 'scene' | 'level'; id: string } | null>(null);
+  const [isMapPainting, setIsMapPainting] = useState(false);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState('');
   const [revision, setRevision] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+
+  useEffect(() => {
+    if (!isMapPainting) return;
+    const stopPainting = () => setIsMapPainting(false);
+    window.addEventListener('pointerup', stopPainting);
+    window.addEventListener('pointercancel', stopPainting);
+    return () => {
+      window.removeEventListener('pointerup', stopPainting);
+      window.removeEventListener('pointercancel', stopPainting);
+    };
+  }, [isMapPainting]);
 
   const selected = useMemo(
     () => documents.find((document) => documentKey(document) === selectedKey) || null,
@@ -315,35 +329,70 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
       commitVisualDraft({ ...doc, nodes: remaining });
     };
 
+    const applyScenePointerMove = (svgEl: SVGSVGElement, clientX: number, clientY: number, nodeId: string) => {
+      const target = doc.nodes.find((n) => n.id === nodeId);
+      if (!target) return;
+      const rect = svgEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const svgX = Math.max(-110, Math.min(110, ((clientX - rect.left) / rect.width) * 240 - 120));
+      const svgZ = Math.max(-70, Math.min(70, ((clientY - rect.top) / rect.height) * 160 - 80));
+      let worldX = svgX / 10;
+      let worldZ = svgZ / 10;
+      if (snapStep > 0) {
+        const unit = snapStep / 10;
+        worldX = Math.round(worldX / unit) * unit;
+        worldZ = Math.round(worldZ / unit) * unit;
+      }
+      updateNode(nodeId, {
+        position: [Number(worldX.toFixed(1)), target.position[1], Number(worldZ.toFixed(1))],
+      });
+    };
+
     return (
       <div className="space-y-3" data-testid="visual-scene-editor">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-            Stage Top-Down Scene ({doc.nodes.length} node · klik stage untuk memindah X/Z)
+            Stage Top-Down Scene ({doc.nodes.length} node · klik atau seret node)
           </div>
-          <button
-            type="button"
-            onClick={addSceneNode}
-            disabled={busy}
-            className="min-h-8 rounded-lg border border-emerald-400/50 px-2.5 text-[11px] font-bold text-emerald-700 dark:text-[#a4f36c]"
-          >
-            + Node Scene
-          </button>
+          <div className="flex items-center gap-1.5">
+            <label className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+              <span>Snap</span>
+              <select
+                aria-label="Snap grid scene"
+                value={snapStep}
+                onChange={(e) => setSnapStep(Number(e.target.value))}
+                className="min-h-8 rounded-lg border border-slate-300 bg-slate-50 px-1.5 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value={0}>Bebas</option>
+                <option value={5}>0.5m</option>
+                <option value={10}>1.0m</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={addSceneNode}
+              disabled={busy}
+              className="min-h-8 rounded-lg border border-emerald-400/50 px-2.5 text-[11px] font-bold text-emerald-700 dark:text-[#a4f36c]"
+            >
+              + Node Scene
+            </button>
+          </div>
         </div>
 
         <svg
           viewBox="-120 -80 240 160"
-          className="h-44 w-full cursor-crosshair rounded-lg border border-slate-200 bg-[#070b14] dark:border-slate-700"
+          className="h-44 w-full cursor-crosshair touch-none rounded-lg border border-slate-200 bg-[#070b14] dark:border-slate-700"
           role="img"
           aria-label="Kanvas top-down hierarki node scene"
+          onPointerMove={(ev) => {
+            if (draggingTarget?.kind !== 'scene') return;
+            applyScenePointerMove(ev.currentTarget, ev.clientX, ev.clientY, draggingTarget.id);
+          }}
+          onPointerUp={() => setDraggingTarget(null)}
+          onPointerCancel={() => setDraggingTarget(null)}
           onClick={(ev) => {
-            if (!activeNode) return;
-            const rect = ev.currentTarget.getBoundingClientRect();
-            const svgX = ((ev.clientX - rect.left) / rect.width) * 240 - 120;
-            const svgZ = ((ev.clientY - rect.top) / rect.height) * 160 - 80;
-            const worldX = Number((svgX / 10).toFixed(1));
-            const worldZ = Number((svgZ / 10).toFixed(1));
-            updateNode(activeNode.id, { position: [worldX, activeNode.position[1], worldZ] });
+            if (!activeNode || draggingTarget) return;
+            applyScenePointerMove(ev.currentTarget, ev.clientX, ev.clientY, activeNode.id);
           }}
         >
           <line x1="-120" y1="0" x2="120" y2="0" stroke="#1e293b" strokeWidth="1" />
@@ -372,11 +421,17 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
             return (
               <g
                 key={node.id}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setSelectedNodeId(node.id);
+                  setDraggingTarget({ kind: 'scene', id: node.id });
+                  try { e.currentTarget.closest('svg')?.setPointerCapture(e.pointerId); } catch {}
+                }}
                 onClick={(e) => {
                   e.stopPropagation();
                   setSelectedNodeId(node.id);
                 }}
-                style={{ cursor: 'pointer' }}
+                style={{ cursor: 'grab' }}
               >
                 <circle
                   cx={sx}
@@ -616,7 +671,8 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
             <div
               role="grid"
               aria-label="Grid tile peta"
-              className="grid gap-1"
+              className="grid gap-1 touch-none select-none"
+              onPointerLeave={() => setIsMapPainting(false)}
               style={{ gridTemplateColumns: `repeat(${renderW}, minmax(18px, 1fr))` }}
             >
               {Array.from({ length: renderH }, (_, row) =>
@@ -627,6 +683,14 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
                       key={`${row}-${col}`}
                       type="button"
                       aria-label={`Tile ${col},${row}: ${val}`}
+                      onPointerDown={(ev) => {
+                        ev.preventDefault();
+                        setIsMapPainting(true);
+                        paintCell(col, row);
+                      }}
+                      onPointerEnter={() => {
+                        if (isMapPainting) paintCell(col, row);
+                      }}
                       onClick={() => paintCell(col, row)}
                       className={`aspect-square min-h-[20px] rounded-sm border text-[9px] font-mono font-bold ${brushStyle(val)}`}
                     >
@@ -674,33 +738,66 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
       commitVisualDraft({ ...doc, entities: remaining });
     };
 
+    const applyLevelPointerMove = (svgEl: SVGSVGElement, clientX: number, clientY: number, entityId: string) => {
+      const rect = svgEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      let worldX = Math.max(-110, Math.min(110, ((clientX - rect.left) / rect.width) * 240 - 120));
+      let worldY = Math.max(-70, Math.min(70, ((clientY - rect.top) / rect.height) * 160 - 80));
+      if (snapStep > 0) {
+        worldX = Math.round(worldX / snapStep) * snapStep;
+        worldY = Math.round(worldY / snapStep) * snapStep;
+      } else {
+        worldX = Math.round(worldX);
+        worldY = Math.round(worldY);
+      }
+      updateEntity(entityId, { x: worldX, y: worldY });
+    };
+
     return (
       <div className="space-y-3" data-testid="visual-level-editor">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-            Level Spawn Stage ({doc.entities.length} entitas · klik arena untuk memindah)
+            Level Spawn Stage ({doc.entities.length} entitas · klik atau seret entitas)
           </span>
-          <button
-            type="button"
-            onClick={addEntity}
-            disabled={busy}
-            className="min-h-8 rounded-lg border border-emerald-400/50 px-2.5 text-[11px] font-bold text-emerald-700 dark:text-[#a4f36c]"
-          >
-            + Entity Level
-          </button>
+          <div className="flex items-center gap-1.5">
+            <label className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+              <span>Snap</span>
+              <select
+                aria-label="Snap grid level"
+                value={snapStep}
+                onChange={(e) => setSnapStep(Number(e.target.value))}
+                className="min-h-8 rounded-lg border border-slate-300 bg-slate-50 px-1.5 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value={0}>Bebas</option>
+                <option value={5}>5px</option>
+                <option value={10}>10px</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={addEntity}
+              disabled={busy}
+              className="min-h-8 rounded-lg border border-emerald-400/50 px-2.5 text-[11px] font-bold text-emerald-700 dark:text-[#a4f36c]"
+            >
+              + Entity Level
+            </button>
+          </div>
         </div>
 
         <svg
           viewBox="-120 -80 240 160"
-          className="h-44 w-full cursor-crosshair rounded-lg border border-slate-200 bg-[#070b14] dark:border-slate-700"
+          className="h-44 w-full cursor-crosshair touch-none rounded-lg border border-slate-200 bg-[#070b14] dark:border-slate-700"
           role="img"
           aria-label="Kanvas penempatan entitas level"
+          onPointerMove={(ev) => {
+            if (draggingTarget?.kind !== 'level') return;
+            applyLevelPointerMove(ev.currentTarget, ev.clientX, ev.clientY, draggingTarget.id);
+          }}
+          onPointerUp={() => setDraggingTarget(null)}
+          onPointerCancel={() => setDraggingTarget(null)}
           onClick={(ev) => {
-            if (!activeEntity) return;
-            const rect = ev.currentTarget.getBoundingClientRect();
-            const worldX = Math.round(((ev.clientX - rect.left) / rect.width) * 240 - 120);
-            const worldY = Math.round(((ev.clientY - rect.top) / rect.height) * 160 - 80);
-            updateEntity(activeEntity.id, { x: worldX, y: worldY });
+            if (!activeEntity || draggingTarget) return;
+            applyLevelPointerMove(ev.currentTarget, ev.clientX, ev.clientY, activeEntity.id);
           }}
         >
           <rect x="-116" y="-76" width="232" height="152" fill="none" stroke="#1e293b" strokeDasharray="4 4" />
@@ -711,11 +808,17 @@ export const ProjectWorldDocumentsEditor: React.FC<ProjectWorldDocumentsEditorPr
             return (
               <g
                 key={ent.id}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setSelectedEntityId(ent.id);
+                  setDraggingTarget({ kind: 'level', id: ent.id });
+                  try { e.currentTarget.closest('svg')?.setPointerCapture(e.pointerId); } catch {}
+                }}
                 onClick={(e) => {
                   e.stopPropagation();
                   setSelectedEntityId(ent.id);
                 }}
-                style={{ cursor: 'pointer' }}
+                style={{ cursor: 'grab' }}
               >
                 <rect
                   x={cx - 6}
