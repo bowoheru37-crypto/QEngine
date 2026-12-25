@@ -1,5 +1,5 @@
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
-import { createProceduralRefinementSchedule, refineProceduralSignal } from './proceduralRefinement';
+import { createProceduralRefinementSchedule, refineProceduralSignal, refineProceduralSvg, refineProceduralMesh } from './proceduralRefinement';
 
 export type OfflineGameArchetype = 'arena' | 'runner' | 'puzzle' | 'tower-defense';
 
@@ -426,14 +426,16 @@ function buildOfflineFigureSheet(
     '<linearGradient id="offline-metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="' + gold + '"/><stop offset=".5" stop-color="#f8fafc"/><stop offset="1" stop-color="' + accent + '"/></linearGradient>' +
     '</defs><rect width="' + width + '" height="' + height + '" fill="' + background + '"/>' +
     separators + cells + '</svg>';
-  const dataUrl = toSvgDataUrl(svg);
+  const svgStages = createProceduralRefinementSchedule({ domain: 'spritesheet', quality: 'balanced', seed: plan.seed });
+  const refinedSvg = refineProceduralSvg(svg, svgStages, plan.seed);
+  const dataUrl = toSvgDataUrl(refinedSvg);
   return {
     id: assetId,
     name: assetName,
     role: 'spritesheet',
     format: 'svg',
     mimeType: 'image/svg+xml',
-    byteLength: new TextEncoder().encode(svg).byteLength,
+    byteLength: new TextEncoder().encode(refinedSvg).byteLength,
     dataUrl,
     godotPath,
     summary,
@@ -650,6 +652,14 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan): BundledGameAsset {
   addBox(-0.2, 0.08, 0.09, 0.3, 0.16, 0.48); // left foot
   addBox(0.2, 0.08, 0.09, 0.3, 0.16, 0.48); // right foot
 
+  const meshStages = createProceduralRefinementSchedule({ domain: 'mesh', quality: 'detail', seed: plan.seed });
+  const refinedMesh = refineProceduralMesh({
+    positions: new Float32Array(positions),
+    indices: new Uint32Array(indices),
+  }, meshStages);
+  positions.splice(0, positions.length, ...refinedMesh.positions);
+  indices.splice(0, indices.length, ...refinedMesh.indices);
+
   const vertexCount = positions.length / 3;
   const positionBytes = positions.length * 4;
   const indexBytes = indices.length * 2;
@@ -737,14 +747,16 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan): BundledGameAsset {
 }
 
 function buildOfflineSceneAsset(plan: OfflineGamePlan, svg: string): BundledGameAsset {
+  const stages = createProceduralRefinementSchedule({ domain: 'scene', quality: 'balanced', seed: plan.seed });
+  const refinedSvg = refineProceduralSvg(svg, stages, plan.seed);
   return {
     id: `offline-scene-${plan.fingerprint}-${plan.seed.toString(16)}`,
     name: `Offline ${plan.theme} Scene Background`,
     role: 'sprite',
     format: 'svg',
     mimeType: 'image/svg+xml',
-    byteLength: new TextEncoder().encode(svg).byteLength,
-    dataUrl: toSvgDataUrl(svg),
+    byteLength: new TextEncoder().encode(refinedSvg).byteLength,
+    dataUrl: toSvgDataUrl(refinedSvg),
     godotPath: `assets/offline_scene_${plan.fingerprint}.svg`,
     summary: `Seeded procedural ${plan.theme.toLowerCase()} scene background for ${plan.genre}.`,
     width: 960,
