@@ -1022,6 +1022,11 @@ export function App() {
       return;
     }
 
+    if (isStaticPagesWithoutBackend()) {
+      await runGenerationRequest(promptToUse, options);
+      return;
+    }
+
     if (shouldRequireGoogleAuthBeforeGenerate() && !authReady) {
       setPendingGeneration({ prompt: promptToUse, options });
       try {
