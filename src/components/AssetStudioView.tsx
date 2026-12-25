@@ -38,7 +38,7 @@ import {
   playMidiEventsWithWebAudio,
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
-import { checkLocalDiffusionServer, generateLocalDiffusionImage } from '../lib/localDiffusion';
+import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, generateLocalDiffusionImage } from '../lib/localDiffusion';
 
 interface AssetStudioViewProps {
   activeGame: GeneratedGame;
@@ -617,7 +617,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     try {
       const generated = await generateLocalDiffusionImage({
         baseUrl: diffusionUrl,
-        prompt: diffusionPrompt,
+        prompt: buildLocalDiffusionPrompt(diffusionPrompt, diffusionRole),
         negativePrompt: diffusionNegativePrompt,
         width: 512,
         height: 512,
