@@ -778,6 +778,9 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   await page.getByLabel("Prompt visual aset").fill("A detailed fantasy ranger character, full body, neutral studio lighting");
   await page.getByLabel("Negative prompt").fill("blurry, malformed anatomy, watermark");
   await page.getByLabel("Peran aset").selectOption("character");
+  for (const role of ["sprite", "spritesheet", "tile", "atlas", "vfx"]) {
+    await expect(page.getByLabel("Peran aset").locator(`option[value="${role}"]`)).toHaveCount(1);
+  }
   await page.getByLabel("Arah / kamera").selectOption("right-90");
   await page.getByLabel("Denoising refinement").selectOption("8");
   await page.getByLabel("Seed (kosong = acak)").fill("4242");
@@ -795,6 +798,7 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   expect(generationRequest.prompt).toContain("right side view, 90 degree yaw");
   expect(generationRequest.prompt).toContain('"hires":{"enabled":true');
   expect(generationRequest.prompt).toContain('"denoising_strength":0.28');
+  expect(generationRequest.prompt).toContain('"target_width":512,"target_height":512,"steps":6');
 
   const overflow = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
