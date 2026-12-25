@@ -186,3 +186,8 @@ QEngine's canonical optional diffusion runtime is [stable-diffusion.cpp](https:/
 ### Current adapter contract
 
 The existing `src/lib/localDiffusion.ts` is the only browser-side adapter. It calls the local runtime's capabilities endpoint and image-generation endpoint, validates the loaded model and required output format, constrains output dimensions/bytes, uses the runtime's model-specific sampling defaults unless explicitly overridden, and returns the existing QEngine asset shape. Tests cover blocked public endpoints, malformed/incompatible capabilities, deterministic seed handling, output parsing and bounded image payloads.
+
+
+### Adapter quality note
+
+Asset Studio now injects the selected asset role and camera view into the actual diffusion prompt. Available camera instructions include all eight yaw directions and five additional perspective/orthographic studies. Each selection currently produces one image per request; this is not an automatic eight-image batch and does not guarantee identity consistency between separately generated character views. A model/runtime with reference-image or pose/depth conditioning plus visual acceptance is required before labeling a turnaround as production-ready.
