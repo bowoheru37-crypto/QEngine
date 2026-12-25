@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement, refineProceduralSvg, refineProceduralMesh } from './proceduralRefinement.ts';
+import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement, refineProceduralSvg, refineProceduralMesh, refineProceduralShader, refineProceduralParallaxLayers } from './proceduralRefinement.ts';
 import {
   buildLocalDiffusionPrompt,
   LOCAL_DIFFUSION_CAMERA_VIEWS,
@@ -247,4 +247,39 @@ test('mesh refinement welds duplicate vertices and removes degenerate faces with
     positions: Float32Array.from([0, 0, Number.NaN]),
     indices: Uint32Array.from([0, 0, 0]),
   }, stages), /COORDINATE_INVALID/);
+});
+
+
+test('shader refinement validates Godot shader domain and balanced source', () => {
+  const stages = createProceduralRefinementSchedule({ domain: 'shader', quality: 'detail', seed: 99 });
+  const shader = [
+    'shader_type spatial;',
+    'render_mode diffuse_lambert;',
+    'uniform float pulse = 1.0;',
+    'void fragment() {',
+    '  ALBEDO = vec3(pulse); // braces in comment: }',
+    '  EMISSION = vec3(0.0);',
+    '}',
+  ].join('\n');
+  assert.equal(refineProceduralShader(shader, stages, 99, 'spatial'), shader);
+  assert.throws(() => refineProceduralShader(shader, stages, 99, 'canvas_item'), /TYPE_MISMATCH/);
+  assert.throws(() => refineProceduralShader('void fragment() {', stages, 99), /TYPE_MISSING/);
+  assert.throws(() => refineProceduralShader('shader_type spatial; void fragment() { ALBEDO = vec3(1.0);', stages, 99), /UNCLOSED_TOKEN/);
+  assert.throws(() => refineProceduralShader('shader_type spatial; void fragment() { ALBEDO = vec3(NaN); }', stages, 99), /NONFINITE/);
+});
+
+test('parallax refinement validates, deduplicates and orders depth layers', () => {
+  const stages = createProceduralRefinementSchedule({ domain: 'parallax', quality: 'balanced', seed: 100 });
+  const refined = refineProceduralParallaxLayers([
+    { id: 'foreground', depth: 0.9, offsetX: 2 },
+    { id: 'background', depth: 0.1, opacity: 0.8 },
+    { id: 'midground', depth: 0.5, scale: 1.1 },
+  ], stages);
+  assert.deepEqual(refined.map((layer) => layer.id), ['background', 'midground', 'foreground']);
+  assert.throws(() => refineProceduralParallaxLayers([
+    { id: 'same', depth: 0.1 }, { id: 'same', depth: 0.2 },
+  ], stages), /PARALLAX_ID_INVALID/);
+  assert.throws(() => refineProceduralParallaxLayers([
+    { id: 'far', depth: 1.5 }, { id: 'near', depth: 0.1 },
+  ], stages), /PARALLAX_RANGE_INVALID/);
 });
