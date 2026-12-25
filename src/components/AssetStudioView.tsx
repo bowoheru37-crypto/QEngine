@@ -823,6 +823,11 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
               <option value="hud">HUD / UI Art</option>
               <option value="parallax">Parallax Layer</option>
               <option value="texture">Seamless Texture / Material</option>
+              <option value="sprite">2D Sprite</option>
+              <option value="spritesheet">Animation Spritesheet</option>
+              <option value="tile">Seamless Tile</option>
+              <option value="atlas">Texture / Sprite Atlas</option>
+              <option value="vfx">VFX Spritesheet</option>
             </select>
           </label>
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
