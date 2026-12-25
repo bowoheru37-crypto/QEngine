@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
 import test from 'node:test';
-import { buildOfflineGamePlan, createOfflineSeed, generateOfflineGame } from './offlineGameGenerator.ts';
+import { buildOfflineGamePlan, computeOfflinePbrShading, createOfflineSeed, generateConstrainedWorldGrid, generateOfflineFaceLandmarks68, generateOfflineGame, offlineFbm2D, quantizeOfflineNotan5, solveOfflineTwoBoneIk } from './offlineGameGenerator.ts';
 import { sanitizeSvgBytes } from './svgSanitizer.ts';
 
 test('offline game generation works without provider configuration', () => {
@@ -239,4 +239,82 @@ test('semantic environment prompts produce distinct theme-specific scene motifs 
     return svg;
   });
   assert.equal(new Set(scenes).size, prompts.length);
+});
+
+
+test('Loomis facial landmark kernel returns 68 stable points and changes with yaw', () => {
+  const front = generateOfflineFaceLandmarks68(120, 90, 24, 0);
+  const profile = generateOfflineFaceLandmarks68(120, 90, 24, Math.PI / 2);
+  assert.equal(front.length, 68);
+  assert.equal(profile.length, 68);
+  assert.notDeepEqual(front, profile);
+  assert.ok(front.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y)));
+});
+
+test('analytic two-bone IK respects limb lengths and clamps unreachable targets', () => {
+  const root = { x: 0, y: 0 };
+  const target = { x: 6, y: 0 };
+  const solved = solveOfflineTwoBoneIk(root, target, 4, 4, 1);
+  assert.equal(solved.clamped, false);
+  assert.ok(Math.abs(Math.hypot(solved.joint.x, solved.joint.y) - 4) < 1e-6);
+  assert.ok(Math.abs(Math.hypot(target.x - solved.joint.x, target.y - solved.joint.y) - 4) < 1e-6);
+  const clamped = solveOfflineTwoBoneIk(root, { x: 20, y: 0 }, 4, 4, -1);
+  assert.equal(clamped.clamped, true);
+  assert.ok(Math.hypot(clamped.end.x, clamped.end.y) < 8);
+  assert.throws(() => solveOfflineTwoBoneIk(root, target, 0, 4), /OFFLINE_IK_INPUT_INVALID/);
+});
+
+test('PBR and Notan shading kernels remain finite and within normalized ranges', () => {
+  const lit = computeOfflinePbrShading([0.2, 0.3, 0.9], [0.4, 0.7, 0.5]);
+  const shadow = computeOfflinePbrShading([0, 0, -1], [0.2, 0.4, 1]);
+  assert.ok(lit.total >= 0 && lit.total <= 1);
+  assert.ok(shadow.total >= 0 && shadow.total <= 1);
+  assert.ok([0, 0.25, 0.5, 0.75, 1].includes(lit.notan5));
+  assert.equal(quantizeOfflineNotan5(-1), 0);
+  assert.equal(quantizeOfflineNotan5(2), 1);
+});
+
+test('fBm and constrained tile-map kernels are deterministic and seed-sensitive', () => {
+  assert.equal(offlineFbm2D(2.2, 1.7, 4, 77), offlineFbm2D(2.2, 1.7, 4, 77));
+  assert.notEqual(offlineFbm2D(2.2, 1.7, 4, 77), offlineFbm2D(2.2, 1.7, 4, 78));
+  const first = generateConstrainedWorldGrid(8, 5, 77);
+  const replay = generateConstrainedWorldGrid(8, 5, 77);
+  const alternate = generateConstrainedWorldGrid(8, 5, 78);
+  assert.deepEqual(first, replay);
+  assert.notDeepEqual(first, alternate);
+  const allowed = {
+    water: ['water', 'grass', 'plaza'],
+    grass: ['grass', 'water', 'road', 'plaza'],
+    road: ['road', 'grass', 'plaza', 'building'],
+    plaza: ['plaza', 'road', 'building', 'grass', 'water'],
+    building: ['building', 'road', 'plaza'],
+  } as const;
+  for (let row = 0; row < first.length; row += 1) {
+    for (let col = 0; col < first[row].length; col += 1) {
+      if (col > 0) assert.ok(allowed[first[row][col - 1]].includes(first[row][col] as never));
+      if (row > 0) assert.ok(allowed[first[row - 1][col]].includes(first[row][col] as never));
+    }
+  }
+});
+
+test('offline character atlases carry IK, 68-point face and PBR construction metadata', () => {
+  const game = generateOfflineGame({ prompt: 'A heroic fantasy knight character', seed: 411 });
+  const atlas = game.bundledAssets?.find((asset) => asset.role === 'spritesheet');
+  assert.ok(atlas);
+  const svg = decodeURIComponent(atlas.dataUrl.split(',', 2)[1] ?? '');
+  assert.match(svg, /data-face-landmarks=/);
+  assert.match(svg, /data-pbr-notan=/);
+  assert.match(svg, /data-ik-clamped=/);
+  assert.match(svg, /data-yaw="315"/);
+});
+
+test('urban offline scenes use a seeded constrained tile map instead of a fixed skyline', () => {
+  const first = generateOfflineGame({ prompt: 'A futuristic urban cityscape survival arena', seed: 700 });
+  const replay = generateOfflineGame({ prompt: 'A futuristic urban cityscape survival arena', seed: 700 });
+  const alternate = generateOfflineGame({ prompt: 'A futuristic urban cityscape survival arena', seed: 701 });
+  const sceneOf = (game: ReturnType<typeof generateOfflineGame>) => decodeURIComponent(game.bundledAssets?.[0]?.dataUrl.split(',', 2)[1] ?? '');
+  const scene = sceneOf(first);
+  assert.equal(scene, sceneOf(replay));
+  assert.notEqual(scene, sceneOf(alternate));
+  assert.equal((scene.match(/data-tile=/g) ?? []).length, 40);
 });
