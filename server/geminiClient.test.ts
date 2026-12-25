@@ -52,6 +52,8 @@ test('Gemini SDK clients are reused for a stable key and separated by API surfac
 
 test('Gemini API key rotation replaces cached SDK clients', () => {
   process.env.GEMINI_API_KEY = 'qengine-test-gemini-key-0123456789abcdef';
+  process.env.GEMINI_API_FREE_TIER_CONFIRMED = 'true';
+  process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER = 'true';
   const previous = getAiClient();
 
   process.env.GEMINI_API_KEY = 'qengine-rotated-gemini-key-0123456789abcdef';
