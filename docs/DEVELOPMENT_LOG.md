@@ -1639,3 +1639,10 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - The adapter adds the native `hires` block only when the selected user profile is enabled. Asset Studio checks `features_by_mode.img_gen.hires` and the advertised `Latent` upscaler before allowing the second pass; models without the capability retain single-pass generation.
 - Kept output at the requested 512×512 dimensions and retained the 350 KB WebP mobile cap. This is native same-size second-pass refinement, not super-resolution, not a JavaScript denoising loop, and not a universal quality guarantee.
 - Added unit coverage for capability detection, payload, validation and browser E2E fixture coverage for the two-pass path. Exact-head CI and a live runtime/model check remain pending.
+
+
+### 2026-12-26 — Ten-repository open-source reference audit
+
+- Audited ten relevant projects spanning local diffusion, ControlNet, procedural noise/WFC, terrain, sprite atlas packing and procedural audio. Recorded project activity signals, source-license notes, platform fit and QEngine disposition in `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`.
+- High-fit references are stable-diffusion.cpp, ControlNet, FastNoiseLite, ghx_proc_gen, THREE.Terrain, ZzFX and ZzFXM; TerraForge3D, FastPack and axodox-machinelearning are retained as algorithm/platform research only. No whole repository or dependency was copied as part of this audit.
+- Explicitly separate source-code licenses from model weights, datasets, third-party binaries and assets. Every future assimilation needs exact upstream commit, notices, copied-file map and QEngine regression tests.
