@@ -1597,3 +1597,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Added Godot shader preflight/refinement and wired it into the server's generated project output. This checks shader type, dimension match, duplicate type declarations, finite values, balanced delimiters, comments and strings; Godot compilation remains authoritative.
 - Added deterministic parallax layer metadata refinement and applied four grouped layers to the offline scene SVG; tests verify ordering and replay.
 - Environment, provider integration, local AI contract, ledger and development log documentation updated. Exact-head CI is required before validation claims.
+
+### 2026-12-26 — Local asynchronous video diffusion adapter
+
+- Added `src/lib/localVideoDiffusion.ts` reusing QEngine's local endpoint normalizer. It requires a loaded model, explicit `vid_gen` support and WebM output advertised by the mode-aware capabilities response.
+- Added native `POST /sdcpp/v1/vid_gen` submission, safe server-issued job ID validation, bounded polling of `/sdcpp/v1/jobs/{id}`, abort-triggered `/cancel`, terminal failure handling and timeout cancellation.
+- Added bounded video settings (256×256 default, 5–81 requested frames, 1–30 FPS input hint, 1–30 sampling steps) and validates actual returned frame count/FPS rather than assuming the requested timing was honored.
+- Validates WebM signature, video codec track, metadata and the existing 350 KB mobile asset cap. Asset Studio imports only through the canonical asset parser and has a user-visible cancel/progress action.
+- Added unit tests for local-host/model/mode negotiation, successful job lifecycle, request fields, cancellation, malformed job state, invalid options and oversized video output. Registered the new suite in `test:planning-adapter`.
+- No hosted video provider, external runtime package, model weights or remote fallback was added. Live model inference/CORS and physical-device acceptance remain open.
