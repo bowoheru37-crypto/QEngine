@@ -166,6 +166,12 @@ async function mockExternalServices(page) {
 test("root React app generates a 3D fixture, receives keyboard/touch score and exports the Godot ZIP", async ({ page }) => {
   const consoleErrors = [];
   const pageErrors = [];
+  const authEntryRequests = [];
+  page.on("request", request => {
+    if (/\\/assets\\/firebaseAuth-[^/]+\\.js(?:\\?|$)/.test(request.url())) {
+      authEntryRequests.push(request.url());
+    }
+  });
   page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
   page.on("pageerror", error => pageErrors.push(error.message));
   await mockExternalServices(page);
@@ -184,11 +190,15 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
+  // The guest generator must not download the Firebase Auth entry chunk on
+  // initial page load. Entering a workspace below is an explicit auth workflow.
+  expect(authEntryRequests).toHaveLength(0);
   await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("Generate deterministic 3D fixture");
   await page.getByRole("button", { name: "Buat Game" }).click();
 
   const game = page.frameLocator("iframe");
   await expect(game.getByRole("button", { name: "Mulai" })).toBeVisible();
+  await expect.poll(() => authEntryRequests.length).toBe(1);
   await game.getByRole("button", { name: "Mulai" }).click();
   await expect(page.getByTestId("game-score")).toHaveText("0");
 
