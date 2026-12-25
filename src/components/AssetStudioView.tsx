@@ -38,7 +38,7 @@ import {
   playMidiEventsWithWebAudio,
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
-import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, generateLocalDiffusionImage, LOCAL_DIFFUSION_CAMERA_VIEWS, type LocalDiffusionAssetRole, type LocalDiffusionCameraView } from '../lib/localDiffusion';
+import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, generateLocalDiffusionImage, LOCAL_DIFFUSION_CAMERA_VIEWS, supportsLocalDiffusionRefinement, type LocalDiffusionAssetRole, type LocalDiffusionCameraView } from '../lib/localDiffusion';
 
 interface AssetStudioViewProps {
   activeGame: GeneratedGame;
@@ -216,6 +216,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [diffusionRole, setDiffusionRole] = useState<LocalDiffusionAssetRole>('scene');
   const [diffusionCameraView, setDiffusionCameraView] = useState<LocalDiffusionCameraView>('front-right-45');
   const [diffusionSteps, setDiffusionSteps] = useState(8);
+  const [diffusionRefinement, setDiffusionRefinement] = useState<'off' | 'balanced' | 'detail'>('balanced');
+  const [diffusionRefinementAvailable, setDiffusionRefinementAvailable] = useState(false);
   const [diffusionSeed, setDiffusionSeed] = useState('');
   const [diffusionLastSeed, setDiffusionLastSeed] = useState<number | null>(null);
   const [diffusionStatus, setDiffusionStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
@@ -590,6 +592,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     setDiffusionStatus('checking');
     try {
       const capabilities = await checkLocalDiffusionServer(diffusionUrl);
+      const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
+      setDiffusionRefinementAvailable(refinementAvailable);
       setDiffusionStatus('connected');
       const modes = Array.isArray(capabilities.supported_modes)
         ? capabilities.supported_modes.join(', ')
@@ -597,7 +601,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const model = capabilities.model && typeof capabilities.model === 'object'
         ? (capabilities.model as Record<string, unknown>).name
         : undefined;
-      onNotify('ok', `Runtime diffusion lokal siap: ${typeof model === 'string' ? model : 'model lokal'} (${modes}).`);
+      onNotify('ok', `Runtime diffusion lokal siap: ${typeof model === 'string' ? model : 'model lokal'} (${modes}). ${refinementAvailable ? 'Second-pass refinement tersedia.' : 'Model ini tidak mengiklankan second-pass refinement; gunakan base denoising.'}`);
     } catch (error) {
       setDiffusionStatus('error');
       onNotify('err', error instanceof Error ? error.message : 'Tidak dapat menghubungi runtime diffusion lokal.');
@@ -617,6 +621,17 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
 
     setDiffusionBusy(true);
     try {
+      const capabilities = await checkLocalDiffusionServer(diffusionUrl);
+      const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
+      setDiffusionRefinementAvailable(refinementAvailable);
+      if (diffusionRefinement !== 'off' && !refinementAvailable) {
+        throw new Error('LOCAL_DIFFUSION_REFINEMENT_UNSUPPORTED: pilih Off atau gunakan model/runtime yang mengiklankan hires + Latent.');
+      }
+      const refinement = diffusionRefinement === 'off' ? undefined : {
+        steps: diffusionRefinement === 'detail' ? 8 : 6,
+        denoisingStrength: diffusionRefinement === 'detail' ? 0.2 : 0.28,
+        upscaler: 'Latent' as const,
+      };
       const generated = await generateLocalDiffusionImage({
         baseUrl: diffusionUrl,
         prompt: buildLocalDiffusionPrompt(diffusionPrompt, diffusionRole, diffusionCameraView),
@@ -624,14 +639,16 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         width: 512,
         height: 512,
         steps: diffusionSteps,
+        refinement,
         seed: explicitSeed,
       });
+      const refinementSuffix = refinement ? `-r${refinement.steps}` : '';
       const asset = parseBundledGameAssetBytes(
-        `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}-s${diffusionSteps}.webp`,
+        `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}-s${diffusionSteps}${refinementSuffix}.webp`,
         generated.bytes,
         importedAssets.length
       );
-      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · 512×512 · ${diffusionSteps} denoising steps · seed ${generated.seed}`;
+      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · 512×512 · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} second-pass steps` : ''} · seed ${generated.seed}`;
       appendParsedAsset(asset);
       setDiffusionLastSeed(generated.seed);
       setDiffusionStatus('connected');
@@ -837,12 +854,20 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
             </select>
           </label>
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-            Denoising refinement
+            Base denoising steps
             <select value={diffusionSteps} onChange={(event) => setDiffusionSteps(Number(event.target.value))} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
               <option value={4}>4 steps · cepat</option>
               <option value={8}>8 steps · seimbang</option>
               <option value={12}>12 steps · detail</option>
               <option value={20}>20 steps · halus</option>
+            </select>
+          </label>
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Second-pass refinement
+            <select value={diffusionRefinement} onChange={(event) => setDiffusionRefinement(event.target.value as typeof diffusionRefinement)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
+              <option value="off">Off · single pass</option>
+              <option value="balanced" disabled={!diffusionRefinementAvailable}>Balanced · 6 refinement steps</option>
+              <option value="detail" disabled={!diffusionRefinementAvailable}>Detail · 8 refinement steps</option>
             </select>
           </label>
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
@@ -854,7 +879,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           </button>
         </div>
         {diffusionLastSeed !== null && <p className="text-[10px] text-slate-500">Seed hasil terakhir: <span className="font-mono">{diffusionLastSeed}</span>. Gunakan seed ini untuk mengulang hasil yang sama.</p>}
-        <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Output dibatasi 512×512 WebP dan 350 KB mengikuti anggaran aset mobile QEngine. Runtime harus aktif dengan model lokal yang sudah dimuat. Untuk akses dari GitHub Pages, izinkan origin QEngine melalui opsi <code>--cors-origins</code> pada server lokal.</p>
+        <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Second-pass tersedia bila model mengiklankan fitur hires dan Latent upscaler. Output dibatasi 512×512 WebP dan 350 KB mengikuti anggaran aset mobile QEngine. Runtime harus aktif dengan model lokal yang sudah dimuat. Untuk akses dari GitHub Pages, izinkan origin QEngine melalui opsi <code>--cors-origins</code> pada server lokal.</p>
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
