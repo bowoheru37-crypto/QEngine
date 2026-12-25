@@ -1506,3 +1506,7 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Follow-up refinement: `server/creativeVariation.ts` now retains multiple requested colors and additional explicit asset exclusions (watermark/border), rather than preserving only the first color token. Added a regression test; exact-head CI rerun required.
 
 - CI caught a template interpolation escaping error in the multi-color refinement (four focused tests failed). Corrected the string interpolation on the branch; final exact-head validation is required before review/merge.
+
+- Adapted the archive's constructive drawing methods into the existing creative variation planner without introducing a second drawing service/file: structured Loomis proportions, Vilppu gesture, Reilly rhythm, Bridgman masses, Asaro planes, Hampton anatomy, Bargue value/proportion checks, Notan/five-value grouping, silhouette and material checks.
+- Added machine-readable 8-view orthographic yaw and separate camera-study metadata, injected into the provider-neutral generation brief and covered by focused tests. Does not yet produce or validate image bytes, meshes, rigged animation or exported sprite atlases.
+- E2E rerun is required after the previous Lighthouse run had one LCP sample at 3,319ms (limit 2,500ms); median LCP was 2,226ms and other reported performance thresholds passed.
