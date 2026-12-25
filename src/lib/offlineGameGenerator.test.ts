@@ -122,7 +122,7 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.doesNotMatch(cameraSvg, /<script|foreignObject|https:/i);
   for (const svgText of [svg, cameraSvg]) {
     const sanitized = new TextDecoder().decode(sanitizeSvgBytes(new TextEncoder().encode(svgText)));
-    assert.match(sanitized, /<svg(?:\\s|>)/i);
+    assert.match(sanitized, /<svg(?:\s|>)/i);
     assert.doesNotMatch(sanitized, /<script|foreignObject|javascript:/i);
   }
   const model = game.bundledAssets?.find((asset) => asset.format === 'glb');
