@@ -39,7 +39,7 @@ import {
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
 import { checkLocalDiffusionServer, generateLocalDiffusionImage } from '../lib/localDiffusion';
-import type { QEngineAssetRole, QEngineCameraView } from '../lib/assetPromptContracts';
+import { resolveSpriteGridLayout, type QEngineAssetRole, type QEngineCameraView } from '../lib/assetPromptContracts';
 
 interface AssetStudioViewProps {
   activeGame: GeneratedGame;
@@ -216,6 +216,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [diffusionNegativePrompt, setDiffusionNegativePrompt] = useState('');
   const [diffusionRole, setDiffusionRole] = useState<QEngineAssetRole>('scene');
   const [diffusionCameraView, setDiffusionCameraView] = useState<QEngineCameraView>('front');
+  const [diffusionFrameCount, setDiffusionFrameCount] = useState(8);
+  const [diffusionDirectional, setDiffusionDirectional] = useState(false);
   const [diffusionSeed, setDiffusionSeed] = useState('');
   const [diffusionLastSeed, setDiffusionLastSeed] = useState<number | null>(null);
   const [diffusionStatus, setDiffusionStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
@@ -614,23 +616,54 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
 
     setDiffusionBusy(true);
     try {
+      const spriteGrid = diffusionRole === 'sprite'
+        ? resolveSpriteGridLayout(diffusionFrameCount, diffusionDirectional)
+        : null;
+      const outputWidth = spriteGrid?.cols === 3 ? 768 : 512;
+      const outputHeight = spriteGrid && spriteGrid.rows >= 3 ? 768 : 512;
       const generated = await generateLocalDiffusionImage({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
         negativePrompt: diffusionNegativePrompt,
-        width: 512,
-        height: 512,
+        width: outputWidth,
+        height: outputHeight,
         steps: 4,
         seed: explicitSeed,
         assetRole: diffusionRole,
         cameraView: diffusionCameraView,
+        frameCount: spriteGrid?.frameCount,
+        directional: spriteGrid?.directional,
       });
-      const asset = parseBundledGameAssetBytes(
-        `qengine-${diffusionRole}-${generated.seed}.webp`,
-        generated.bytes,
-        importedAssets.length
-      );
-      asset.summary = `Local diffusion · ${diffusionRole} · 512×512 · seed ${generated.seed}`;
+      const assetName = spriteGrid?.directional
+        ? `qengine-sprite-8dir-${generated.seed}.webp`
+        : spriteGrid
+          ? `qengine-sprite-${spriteGrid.frameCount}f-${generated.seed}.webp`
+          : `qengine-${diffusionRole}-${generated.seed}.webp`;
+      const asset = parseBundledGameAssetBytes(assetName, generated.bytes, importedAssets.length);
+      if (spriteGrid) {
+        asset.role = 'spritesheet';
+        asset.cols = spriteGrid.cols;
+        asset.rows = spriteGrid.rows;
+        const cellWidth = Math.floor((asset.width ?? outputWidth) / spriteGrid.cols);
+        const cellHeight = Math.floor((asset.height ?? outputHeight) / spriteGrid.rows);
+        asset.atlasFrames = Array.from({ length: spriteGrid.frameCount }, (_frame, index) => {
+          const col = index % spriteGrid.cols;
+          const row = Math.floor(index / spriteGrid.cols);
+          const x = col * cellWidth;
+          const y = row * cellHeight;
+          return {
+            name: spriteGrid.directions[index] ?? `frame-${index + 1}`,
+            x,
+            y,
+            w: col === spriteGrid.cols - 1 ? (asset.width ?? outputWidth) - x : cellWidth,
+            h: row === spriteGrid.rows - 1 ? (asset.height ?? outputHeight) - y : cellHeight,
+          };
+        });
+      }
+      const gridSummary = spriteGrid
+        ? ` · atlas ${spriteGrid.cols}×${spriteGrid.rows}${spriteGrid.directional ? ' · 8-direction' : ` · ${spriteGrid.frameCount} frames`}`
+        : '';
+      asset.summary = `Local diffusion · ${diffusionRole} · ${outputWidth}×${outputHeight}${gridSummary} · seed ${generated.seed}`;
       appendParsedAsset(asset);
       setDiffusionLastSeed(generated.seed);
       setDiffusionStatus('connected');
@@ -852,6 +885,20 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
             <Sparkles className="w-3.5 h-3.5" /> {diffusionBusy ? 'Generating…' : 'Generate lokal'}
           </button>
         </div>
+        {diffusionRole === 'sprite' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-200 dark:border-slate-800 p-3">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              Jumlah frame
+              <select value={diffusionDirectional ? 8 : diffusionFrameCount} disabled={diffusionDirectional} onChange={(event) => setDiffusionFrameCount(Number(event.target.value))} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal disabled:opacity-50">
+                {[4, 6, 8, 9, 12, 16].map((count) => <option key={count} value={count}>{count} frames</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 min-h-[40px]">
+              <input type="checkbox" checked={diffusionDirectional} onChange={(event) => setDiffusionDirectional(event.target.checked)} />
+              8-direction turnaround (4×2)
+            </label>
+          </div>
+        )}
         {diffusionLastSeed !== null && <p className="text-[10px] text-slate-500">Seed hasil terakhir: <span className="font-mono">{diffusionLastSeed}</span>. Gunakan seed ini untuk mengulang hasil yang sama.</p>}
         <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Output dibatasi 512×512 WebP dan 350 KB mengikuti anggaran aset mobile QEngine. Runtime harus aktif dengan model lokal yang sudah dimuat. Untuk akses dari GitHub Pages, izinkan origin QEngine melalui opsi <code>--cors-origins</code> pada server lokal.</p>
       </section>
