@@ -124,7 +124,7 @@ export function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ttsCacheRef = useRef<Map<string, string>>(new Map());
 
-  // Background Auth & Saved Games (lazy-loaded after idle or when drawer/cloud tabs open)
+  // On-demand Auth & Saved Games (loaded only for persisted sessions or auth-gated workflows)
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [persistedSession, setPersistedSession] = useState<PersistedAuthSnapshot | null>(() => readPersistedAuthSession());
   const [authReady, setAuthReady] = useState(false);
