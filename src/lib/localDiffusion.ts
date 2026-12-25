@@ -1,0 +1,196 @@
+/**
+ * Zero-provider-fee image generation through a user-owned local stable-diffusion.cpp server.
+ * This module never falls back to a public inference endpoint and never sends API keys.
+ */
+
+export interface LocalDiffusionOptions {
+  baseUrl: string;
+  prompt: string;
+  negativePrompt?: string;
+  width?: number;
+  height?: number;
+  steps?: number;
+  seed?: number;
+  signal?: AbortSignal;
+  fetchImpl?: typeof fetch;
+}
+
+export interface LocalDiffusionImage {
+  bytes: Uint8Array;
+  seed: number;
+  width: number;
+  height: number;
+  mimeType: 'image/webp';
+}
+
+const MAX_PROMPT_LENGTH = 4000;
+const MAX_NEGATIVE_PROMPT_LENGTH = 1200;
+const MAX_OUTPUT_BYTES = 350 * 1024;
+
+function isPrivateIpv4(host: string): boolean {
+  const parts = host.split('.');
+  if (parts.length !== 4 || parts.some((part) => !/^\d{1,3}$/.test(part))) return false;
+  const octets = parts.map(Number);
+  if (octets.some((part) => part < 0 || part > 255)) return false;
+  return octets[0] === 10 ||
+    (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+    (octets[0] === 192 && octets[1] === 168) ||
+    (octets[0] === 127) ||
+    (octets[0] === 169 && octets[1] === 254);
+}
+
+function isLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return host === 'localhost' ||
+    host === '::1' ||
+    host.startsWith('fc') ||
+    host.startsWith('fd') ||
+    host.startsWith('fe80:') ||
+    host.endsWith('.local') ||
+    isPrivateIpv4(host);
+}
+
+/** Restrict the adapter to loopback/private LAN hosts; public inference URLs are rejected. */
+export function normalizeLocalDiffusionBaseUrl(raw: string): string {
+  if (typeof raw !== 'string' || raw.trim().length === 0 || raw.length > 512) {
+    throw new Error('LOCAL_DIFFUSION_URL_INVALID');
+  }
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    throw new Error('LOCAL_DIFFUSION_URL_INVALID');
+  }
+  if (
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !isLocalHost(url.hostname)
+  ) {
+    throw new Error('LOCAL_DIFFUSION_LOCAL_HOST_REQUIRED');
+  }
+  return url.toString().replace(/\/+$/, '');
+}
+
+export function createLocalDiffusionSeed(
+  cryptoSource: Pick<Crypto, 'getRandomValues'> | null = globalThis.crypto
+): number {
+  try {
+    if (cryptoSource && typeof cryptoSource.getRandomValues === 'function') {
+      const value = new Uint32Array(1);
+      cryptoSource.getRandomValues(value);
+      return value[0]!;
+    }
+  } catch {
+    // Creative variation only; this seed is not used for security.
+  }
+  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+}
+
+function decodeBase64(value: string): Uint8Array {
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value) || value.length % 4 !== 0) {
+    throw new Error('LOCAL_DIFFUSION_RESPONSE_INVALID_BASE64');
+  }
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function validateImageBytes(bytes: Uint8Array): void {
+  const isWebp = bytes.byteLength >= 16 &&
+    bytes[0] === 0x52 && bytes[1] === 0x49 &&
+    bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 &&
+    bytes[10] === 0x42 && bytes[11] === 0x50;
+  if (!isWebp) throw new Error('LOCAL_DIFFUSION_RESPONSE_NOT_WEBP');
+  if (bytes.byteLength > MAX_OUTPUT_BYTES) {
+    throw new Error('LOCAL_DIFFUSION_OUTPUT_EXCEEDS_MOBILE_ASSET_LIMIT');
+  }
+}
+
+async function readError(response: Response): Promise<string> {
+  const detail = (await response.text().catch(() => '')).replace(/[\r\n\t]+/g, ' ').slice(0, 240);
+  return detail ? `LOCAL_DIFFUSION_HTTP_${response.status}: ${detail}` : `LOCAL_DIFFUSION_HTTP_${response.status}`;
+}
+
+export async function checkLocalDiffusionServer(
+  baseUrl: string,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal
+): Promise<Record<string, unknown>> {
+  const base = normalizeLocalDiffusionBaseUrl(baseUrl);
+  const response = await fetchImpl(`${base}/sdcpp/v1/capabilities`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  const payload = await response.json() as unknown;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new Error('LOCAL_DIFFUSION_CAPABILITIES_INVALID');
+  }
+  return payload as Record<string, unknown>;
+}
+
+export async function generateLocalDiffusionImage(
+  options: LocalDiffusionOptions
+): Promise<LocalDiffusionImage> {
+  const base = normalizeLocalDiffusionBaseUrl(options.baseUrl);
+  const prompt = options.prompt.trim();
+  const negativePrompt = (options.negativePrompt || '').trim();
+  const width = options.width ?? 512;
+  const height = options.height ?? 512;
+  const steps = options.steps ?? 4;
+  const seed = options.seed ?? createLocalDiffusionSeed();
+
+  if (!prompt || prompt.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_PROMPT_INVALID');
+  if (negativePrompt.length > MAX_NEGATIVE_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_NEGATIVE_PROMPT_INVALID');
+  if (!Number.isInteger(width) || !Number.isInteger(height) ||
+      width < 256 || height < 256 || width > 768 || height > 768 ||
+      width % 64 !== 0 || height % 64 !== 0) {
+    throw new Error('LOCAL_DIFFUSION_DIMENSIONS_INVALID');
+  }
+  if (!Number.isInteger(steps) || steps < 1 || steps > 30) {
+    throw new Error('LOCAL_DIFFUSION_STEPS_INVALID');
+  }
+  if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
+    throw new Error('LOCAL_DIFFUSION_SEED_INVALID');
+  }
+
+  // Native stable-diffusion.cpp controls are carried by its documented extension tag.
+  const nativeArgs = {
+    seed,
+    negative_prompt: negativePrompt,
+    sample_params: { sample_steps: steps },
+  };
+  const promptWithControls = `${prompt} <sd_cpp_extra_args>${JSON.stringify(nativeArgs)}</sd_cpp_extra_args>`;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const response = await fetchImpl(`${base}/v1/images/generations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      prompt: promptWithControls,
+      n: 1,
+      size: `${width}x${height}`,
+      output_format: 'webp',
+      output_compression: 65,
+    }),
+    signal: options.signal,
+  });
+  if (!response.ok) throw new Error(await readError(response));
+
+  const payload = await response.json() as {
+    data?: Array<{ b64_json?: unknown }>;
+  };
+  const encoded = payload.data?.[0]?.b64_json;
+  if (typeof encoded !== 'string') throw new Error('LOCAL_DIFFUSION_RESPONSE_MISSING_IMAGE');
+  const bytes = decodeBase64(encoded);
+  validateImageBytes(bytes);
+
+  return { bytes, seed, width, height, mimeType: 'image/webp' };
+}
