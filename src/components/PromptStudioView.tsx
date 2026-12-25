@@ -1027,15 +1027,18 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
             </div>
             <span className="shrink-0 rounded-full bg-slate-200 dark:bg-slate-800 px-2 py-1 text-[10px] font-mono">{learningMemory.notes.length}/40</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-2">
-            <select value={learningKind} onChange={(event) => setLearningKind(event.target.value as AiLearningNoteKind)} className="min-h-[38px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs">
+          <div className="space-y-1.5">
+            <label htmlFor="qengine-ai-learning-kind" className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300">Jenis pengetahuan</label>
+            <select id="qengine-ai-learning-kind" value={learningKind} onChange={(event) => setLearningKind(event.target.value as AiLearningNoteKind)} className="w-full min-h-[38px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs">
               <option value="preference">Preferensi hasil</option>
               <option value="workflow">Aturan workflow</option>
               <option value="art-technique">Teknik seni / aset</option>
             </select>
             <span className="self-center text-[10px] text-slate-500">Maks. 280 karakter/catatan</span>
           </div>
+          <label htmlFor="qengine-ai-learning-note" className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300">Catatan yang diajarkan</label>
           <textarea
+            id="qengine-ai-learning-note"
             value={learningDraft}
             onChange={(event) => setLearningDraft(event.target.value.slice(0, 280))}
             maxLength={280}
