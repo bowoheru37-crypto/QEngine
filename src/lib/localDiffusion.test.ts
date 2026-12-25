@@ -17,7 +17,7 @@ test('local diffusion accepts loopback and private LAN endpoints only', () => {
   assert.equal(normalizeLocalDiffusionBaseUrl('http://127.0.0.1:8368/'), 'http://127.0.0.1:8368');
   assert.equal(normalizeLocalDiffusionBaseUrl('http://192.168.1.22:8368'), 'http://192.168.1.22:8368');
   assert.equal(normalizeLocalDiffusionBaseUrl('http://qengine.local:8368'), 'http://qengine.local:8368');
-  assert.throws(() => normalizeLocalDiffusionBaseUrl('https://api.example.com'), /LOCAL_HOST_REQUIRED/);
+  assert.throws(() => normalizeLocalDiffusionBaseUrl('https://api.example.com'), /LOCAL_HOST_REQUIRED/);\n  assert.throws(() => normalizeLocalDiffusionBaseUrl('http://fc.example.com:8368'), /LOCAL_HOST_REQUIRED/);
   assert.throws(() => normalizeLocalDiffusionBaseUrl('http://user:pass@127.0.0.1:8368'), /LOCAL_HOST_REQUIRED/);
 });
 
