@@ -458,8 +458,7 @@ export function App() {
       Boolean(pendingGeneration) ||
       menuOpen ||
       activeTab === 'arcade' ||
-      activeTab === 'engine' ||
-      view === 'workspace';
+      activeTab === 'engine';
 
     if (needsImmediateAuth) {
       // Firebase is not needed to render the guest generator or use offline
