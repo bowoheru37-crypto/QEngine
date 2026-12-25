@@ -204,3 +204,20 @@ test('offline seed generation uses the cryptographic source when available', () 
   });
   assert.equal(seed, 0x12345678);
 });
+
+
+test('offline scene assets are reproducible per seed and visibly vary across seeds', () => {
+  const prompt = 'A moonlit fantasy forest survival arena with a hero character';
+  const first = generateOfflineGame({ prompt, seed: 501 });
+  const replay = generateOfflineGame({ prompt, seed: 501 });
+  const alternate = generateOfflineGame({ prompt, seed: 502 });
+  const sceneOf = (game: ReturnType<typeof generateOfflineGame>) =>
+    game.bundledAssets?.find((asset) => asset.role === 'scene')?.dataUrl;
+  assert.ok(sceneOf(first));
+  assert.equal(sceneOf(first), sceneOf(replay));
+  assert.notEqual(sceneOf(first), sceneOf(alternate));
+  const atlasOf = (game: ReturnType<typeof generateOfflineGame>) =>
+    game.bundledAssets?.find((asset) => asset.role === 'spritesheet')?.dataUrl;
+  assert.equal(atlasOf(first), atlasOf(replay));
+  assert.notEqual(atlasOf(first), atlasOf(alternate));
+});
