@@ -594,6 +594,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const capabilities = await checkLocalDiffusionServer(diffusionUrl);
       const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
       setDiffusionRefinementAvailable(refinementAvailable);
+      if (!refinementAvailable) setDiffusionRefinement('off');
       setDiffusionStatus('connected');
       const modes = Array.isArray(capabilities.supported_modes)
         ? capabilities.supported_modes.join(', ')
@@ -624,6 +625,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const capabilities = await checkLocalDiffusionServer(diffusionUrl);
       const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
       setDiffusionRefinementAvailable(refinementAvailable);
+      if (!refinementAvailable) setDiffusionRefinement('off');
       if (diffusionRefinement !== 'off' && !refinementAvailable) {
         throw new Error('LOCAL_DIFFUSION_REFINEMENT_UNSUPPORTED: pilih Off atau gunakan model/runtime yang mengiklankan hires + Latent.');
       }
