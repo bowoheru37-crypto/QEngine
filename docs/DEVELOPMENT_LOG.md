@@ -1689,3 +1689,10 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Asset Studio now labels whether the generated turnaround used a reference anchor or text-only fallback and asks the user to review identity consistency in either case.
 - Added regression tests for model capability, native reference payload, reuse of the first view, deterministic direction seeds, text-only fallback and abort.
 - Prompt/reference conditioning does not prove exact identity, geometry or perspective. A compatible live model and visual review remain required.
+
+### 2026-12-26 — Defer optional Firebase Auth startup for the first generator paint
+
+- Lighthouse artifact review for head `b93af1c199059f83666e68fac164ad1a5c341808`: mobile Performance 97/97/92, LCP 2.225/2.218/3.224 seconds, CLS 0.0077 and TBT 0/0/11 ms. The third individual LCP exceeded the unchanged 2.5-second ceiling.
+- The root bundle and Firebase Auth SDK were requested early in the first idle window. For new visitors without a persisted session or active auth-gated workflow, the Firebase Auth bootstrap now waits four seconds before scheduling idle work, reducing competition with the initial generator and offline screen.
+- Auth still starts immediately for persisted sessions, pending redirect results, an open auth modal, pending generation, menu interactions, Arcade/Engine tabs and workspace views.
+- Exact-head CI and three independent Lighthouse runs are pending; the improvement is not claimed until the new reports pass. No Lighthouse threshold was relaxed.
