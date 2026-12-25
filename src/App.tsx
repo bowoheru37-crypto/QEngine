@@ -463,7 +463,7 @@ export function App() {
     if (needsImmediateAuth) {
       // Firebase is not needed to render the guest generator or use offline
       // procedural generation. Load it only for persisted sessions, redirects,
-      // or an explicit auth-gated workflow such as opening the menu/workspace.
+      // or an explicit auth-gated workflow such as opening the Studio menu or entering Arcade/Engine.
       startAuth();
     }
 
