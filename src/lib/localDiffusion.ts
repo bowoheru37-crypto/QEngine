@@ -3,7 +3,7 @@
  * This module never falls back to a public inference endpoint and never sends API keys.
  */
 
-export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture';
+export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture' | 'sprite' | 'spritesheet' | 'tile' | 'atlas' | 'vfx';
 
 export const LOCAL_DIFFUSION_CAMERA_VIEWS = [
   { value: 'front-0', label: 'Front · 0°', directive: 'front view, 0 degree yaw, orthographic camera, fixed elevation and scale' },
@@ -35,6 +35,11 @@ const LOCAL_DIFFUSION_ROLE_DIRECTIVES: Record<LocalDiffusionAssetRole, string> =
   hud: 'Create a polished game HUD interface asset with clean alignment, readable hierarchy, crisp edges, consistent spacing and restrained visual effects; keep text legible and include only requested labels.',
   parallax: 'Create one seamless game parallax background depth layer, wide composition, consistent horizon and lighting, clear silhouette separation, no foreground characters or HUD elements.',
   texture: 'Create a seamless, tileable PBR-ready game texture or material surface. Use edge-matched repeating details, even texel density, controlled roughness cues, no perspective, no lighting gradients, no text, no border and no isolated object.',
+  sprite: 'Create one game-ready 2D sprite with a clean readable silhouette, consistent pivot, complete uncropped subject, transparent or explicitly requested background, crisp edges and no unintended shadow outside the sprite bounds.',
+  spritesheet: 'Create a tightly aligned game spritesheet on a strict equal-cell grid. Keep every frame fully inside its own cell, identical character scale and pivot, consistent baseline and lighting, transparent background, no labels, no cell borders and no overlap. Preserve the requested action sequence across frames.',
+  tile: 'Create a seamless top-down or requested-projection game tile. All four edges must match for repetition; preserve consistent scale, lighting and texel density, with no perspective distortion, border, text or isolated object.',
+  atlas: 'Create a game-ready texture or sprite atlas with a strict evenly spaced grid, consistent cell dimensions, clean transparent gutters, no overlap, no labels and no cropped content. Preserve the requested UV or frame grouping as a clear regular layout.',
+  vfx: 'Create a game VFX sprite-sheet study with a clear frame-by-frame progression, consistent canvas and pivot, transparent background, contained particles, no labels and no overlap between frames. Keep the effect readable at small mobile-game display sizes.',
 };
 
 /** Add role-specific art direction without changing the user's original brief. */
