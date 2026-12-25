@@ -9,6 +9,8 @@ test('accepts only the exact configured bearer token of sufficient length', () =
   assert.equal(isValidAgentBearerToken(secret.slice(0, -1), secret), false);
   assert.equal(isValidAgentBearerToken(secret, 'short'), false);
   assert.equal(isValidAgentBearerToken('', secret), false);
+  assert.equal(isValidAgentBearerToken('x'.repeat(129), secret), false);
+  assert.equal(isValidAgentBearerToken('é'.repeat(64), 'é'.repeat(64)), false);
 });
 
 test('extracts bearer credentials using HTTP whitespace and case-insensitive scheme', async () => {
