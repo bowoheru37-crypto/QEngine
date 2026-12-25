@@ -1,0 +1,248 @@
+import type { GeneratedGame } from '../types/game';
+
+export type OfflineGameArchetype = 'arena' | 'runner' | 'puzzle' | 'tower-defense';
+
+export interface OfflineGameOptions {
+  prompt: string;
+  /** Supply a seed for reproducible output. Omit to create a fresh variation. */
+  seed?: number;
+}
+
+export interface OfflineGamePlan {
+  schemaVersion: 1;
+  seed: number;
+  fingerprint: string;
+  archetype: OfflineGameArchetype;
+  genre: string;
+  theme: string;
+  title: string;
+  palette: readonly [string, string, string, string];
+  difficulty: number;
+  worldDetail: number;
+}
+
+const PALETTES: ReadonlyArray<readonly [string, string, string, string]> = [
+  ['#07111f', '#42d6c7', '#f8c15c', '#ff6688'],
+  ['#170f2d', '#a78bfa', '#67e8f9', '#fb7185'],
+  ['#111827', '#a3e635', '#fbbf24', '#f97316'],
+  ['#1b1220', '#fb7185', '#f9a8d4', '#facc15'],
+  ['#0b1720', '#60a5fa', '#a7f3d0', '#fda4af'],
+  ['#18181b', '#e4e4e7', '#facc15', '#a78bfa'],
+];
+
+function hash32(value: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+function freshSeed(): number {
+  try {
+    const values = new Uint32Array(1);
+    globalThis.crypto?.getRandomValues(values);
+    if (values[0] !== undefined) return values[0];
+  } catch {
+    // Use the non-cryptographic fallback only for visual variation, not security.
+  }
+  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+}
+
+function choose<T>(items: readonly T[], seed: number, offset = 0): T {
+  return items[(seed + offset) % items.length]!;
+}
+
+function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genre: string } {
+  const value = prompt.toLocaleLowerCase('id');
+  if (/tower[ -]?defen[cs]e|tower defense|menara pertahanan|pertahanan menara|td game/.test(value)) {
+    return { archetype: 'tower-defense', genre: 'Tower Defense' };
+  }
+  if (/puzzle|match[ -]?3|tile|teka[ -]?teki|cocokkan|pencocokan|block puzzle/.test(value)) {
+    return { archetype: 'puzzle', genre: 'Puzzle' };
+  }
+  if (/platformer|platform game|side[ -]?scroller|runner|endless run|lompati rintangan|lompat/.test(value)) {
+    return { archetype: 'runner', genre: /runner|endless run/.test(value) ? 'Endless Runner' : 'Platformer' };
+  }
+  if (/shooter|shoot[ -]?em[ -]?up|bullet|tembak|survival|arena|roguelike|roguelite|action rpg/.test(value)) {
+    return { archetype: 'arena', genre: /shooter|tembak|bullet/.test(value) ? 'Arena Shooter' : 'Survival Arena' };
+  }
+  return { archetype: 'arena', genre: 'Arcade Action' };
+}
+
+function inferTheme(prompt: string): string {
+  const value = prompt.toLocaleLowerCase('id');
+  if (/space|spatial|galaxy|planet|star|cosmic|angkasa|luar angkasa|bintang/.test(value)) return 'Cosmic';
+  if (/cyber|neon|hacker|digital|siber|futur/.test(value)) return 'Cyber';
+  if (/forest|jungle|nature|nature|hutan|alam|tumbuhan/.test(value)) return 'Wildwood';
+  if (/horror|ghost|haunted|dark|horor|hantu|seram/.test(value)) return 'Nocturne';
+  if (/fantasy|magic|wizard|dragon|medieval|sihir|naga|kerajaan/.test(value)) return 'Mythic';
+  if (/ocean|underwater|sea|laut|samudra/.test(value)) return 'Abyssal';
+  if (/desert|sand|gurun|pasir/.test(value)) return 'Dune';
+  return 'Prismatic';
+}
+
+function titleCase(value: string): string {
+  return value.replace(/(^|[\s-])([\p{L}])/gu, (_match, prefix: string, letter: string) => prefix + letter.toLocaleUpperCase('id'));
+}
+
+export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan {
+  if (!input || typeof input.prompt !== 'string' || input.prompt.trim().length < 3) {
+    throw new TypeError('OFFLINE_GAME_PROMPT_INVALID');
+  }
+  const prompt = input.prompt.normalize('NFC').trim().slice(0, 12_000);
+  const seed = input.seed === undefined ? freshSeed() : input.seed;
+  if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
+    throw new RangeError('OFFLINE_GAME_SEED_INVALID');
+  }
+  const archetype = inferArchetype(prompt);
+  const theme = inferTheme(prompt);
+  const fingerprint = hash32(prompt.toLocaleLowerCase('id')).toString(16).padStart(8, '0');
+  const mixedSeed = hash32(`${prompt.toLocaleLowerCase('id')}|${seed}`);
+  const palette = choose(PALETTES, mixedSeed);
+  const words = prompt.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter((word) => word.length > 3);
+  const subject = words.slice(0, 3).map((word) => titleCase(word)).join(' ');
+  const modeLabel: Record<OfflineGameArchetype, string> = {
+    arena: 'Arena',
+    runner: 'Run',
+    puzzle: 'Puzzle',
+    'tower-defense': 'Defense',
+  };
+  return {
+    schemaVersion: 1,
+    seed,
+    fingerprint,
+    archetype: archetype.archetype,
+    genre: archetype.genre,
+    theme,
+    title: subject ? `${theme} ${subject}` : `${theme} ${modeLabel[archetype.archetype]}`,
+    palette,
+    difficulty: 1 + (mixedSeed % 4),
+    worldDetail: 3 + ((mixedSeed >>> 5) % 6),
+  };
+}
+
+function htmlEscape(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char] ?? char);
+}
+
+function buildOfflineHtml(plan: OfflineGamePlan): string {
+  const config = JSON.stringify(plan).replace(/</g, '\\u003c');
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="${plan.palette[0]}">
+<title>${htmlEscape(plan.title)}</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:${plan.palette[0]};color:#f8fafc}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:${plan.palette[0]}}
+body{display:grid;place-items:center;touch-action:none}.shell{width:100%;height:100%;max-width:980px;display:flex;flex-direction:column;padding:clamp(8px,2vw,18px);gap:10px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.brand{min-width:0}.brand strong{display:block;font-size:clamp(13px,2.6vw,18px);letter-spacing:.04em}.brand small{display:block;color:#b8c6d8;font-size:10px}
+.stats{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}.stat{border:1px solid #ffffff22;background:#ffffff0b;border-radius:10px;padding:6px 9px;font-size:11px;white-space:nowrap}
+.stage{position:relative;flex:1;min-height:180px;border:1px solid #ffffff24;border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at 50% 10%,${plan.palette[1]}24,transparent 65%),linear-gradient(160deg,${plan.palette[0]},#020617)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+footer{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#cbd5e1;font-size:11px;min-height:42px}
+button{border:1px solid #ffffff2b;border-radius:11px;background:${plan.palette[1]}22;color:#fff;padding:9px 13px;font-weight:700;font-size:12px;min-height:40px}
+#hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(orientation:landscape) and (max-height:480px){.shell{padding:6px;gap:5px}header,footer{min-height:30px}.stat{padding:4px 7px}.stage{min-height:120px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header><div class="brand"><strong>${htmlEscape(plan.title)}</strong><small>${htmlEscape(plan.theme)} · Offline procedural prototype</small></div>
+<div class="stats"><span class="stat">Score <b id="score">0</b></span><span class="stat">Lives <b id="lives">3</b></span><span class="stat" id="mode">${htmlEscape(plan.genre)}</span></div></header>
+<div class="stage"><canvas id="game" aria-label="Interactive offline game canvas"></canvas></div>
+<footer><span id="hint">Loading game…</span><button id="restart" type="button">Restart</button></footer>
+</div>
+<script>
+(function(){
+'use strict';
+const C=${config};
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
+const scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives'),hint=document.getElementById('hint');
+const [bg,accent,gold,danger]=C.palette;
+let W=360,H=640,D=1,last=0,elapsed=0,score=0,lives=3,over=false,paused=false;
+let player={x:180,y:500,vy:0,grounded:true};
+let enemies=[],shots=[],obstacles=[],towers=[],board=[],particles=[],spawn=0,audio=null;
+const keys=new Set(),rng=(()=>{let n=(C.seed^0x9e3779b9)>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};})();
+const rand=(a,b)=>a+rng()*(b-a),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+function resize(){const r=canvas.getBoundingClientRect();D=Math.min(window.devicePixelRatio||1,1.5);W=Math.max(240,r.width);H=Math.max(180,r.height);canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0);player.x=clamp(player.x,18,W-18);player.y=clamp(player.y,30,H-25);if(C.archetype==='puzzle'&&!board.length)initBoard();}
+function initBoard(){board=Array.from({length:25},()=>Math.floor(rng()*4));}
+function sound(freq){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.value=freq;g.gain.setValueAtTime(.045,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.09);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.1);}catch(_){}}
+function updateHud(){scoreEl.textContent=String(score);livesEl.textContent=String(lives);}
+function reset(){score=0;lives=3;over=false;paused=false;elapsed=0;spawn=0;player={x:W*.5,y:H*.76,vy:0,grounded:true};enemies=[];shots=[];obstacles=[];towers=[];particles=[];initBoard();updateHud();hint.textContent=helpText();}
+function helpText(){if(C.archetype==='runner')return 'Tap / Space to jump over obstacles.';if(C.archetype==='puzzle')return 'Tap adjacent tiles of the same color to clear them.';if(C.archetype==='tower-defense')return 'Tap a lane to place a defense tower (cost 10).';return 'Drag to move. Avoid enemies; your pulse attacks automatically.';}
+function loseLife(){if(over)return;lives--;updateHud();if(lives<=0){over=true;hint.textContent='Game over — press Restart to play again.';sound(110);}}
+function burst(x,y,color){for(let i=0;i<8;i++)particles.push({x,y,vx:rand(-70,70),vy:rand(-80,45),life:rand(.2,.55),color});}
+function pointer(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();canvas.setPointerCapture?.(e.pointerId);const p=pointer(e);if(over){reset();return;}if(C.archetype==='runner'){if(player.grounded){player.vy=-Math.max(330,H*.62);player.grounded=false;sound(420);}return;}if(C.archetype==='puzzle'){const size=Math.min((W-28)/5,(H-50)/5),ox=(W-size*5)/2,oy=(H-size*5)/2,cx=Math.floor((p.x-ox)/size),cy=Math.floor((p.y-oy)/size);if(cx>=0&&cx<5&&cy>=0&&cy<5)clearGroup(cy*5+cx);return;}if(C.archetype==='tower-defense'){const lane=clamp(Math.floor(p.y/(H/4)),0,3);if(score>=0&&towers.filter(t=>t.lane===lane).length<5){towers.push({lane,x:W*.28+rand(-12,12),cool:0});sound(520);}return;}player.x=p.x;player.y=p.y;});
+canvas.addEventListener('pointermove',e=>{if(e.buttons&&C.archetype==='arena'){const p=pointer(e);player.x=p.x;player.y=p.y;}});
+function clearGroup(index){const color=board[index],stack=[index],seen=new Set(stack),group=[];while(stack.length){const i=stack.pop();group.push(i);const x=i%5,y=Math.floor(i/5);for(const n of [x>0?i-1:-1,x<4?i+1:-1,y>0?i-5:-1,y<4?i+5:-1])if(n>=0&&!seen.has(n)&&board[n]===color){seen.add(n);stack.push(n);}}if(group.length<2){board[index]=(board[index]+1)%4;sound(260);return;}for(const i of group)board[i]=-1;score+=group.length*10;updateHud();sound(660);for(let i=0;i<25;i++)if(board[i]<0)board[i]=Math.floor(rng()*4);}
+window.addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(e.key===' '){e.preventDefault();if(C.archetype==='runner'&&player.grounded){player.vy=-Math.max(330,H*.62);player.grounded=false;}}if(e.key.toLowerCase()==='p')paused=!paused;});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+function update(dt){if(over||paused)return;elapsed+=dt;spawn-=dt;const speed=90+C.difficulty*16+Math.min(elapsed*1.7,90);
+if(C.archetype==='arena'){const dx=(keys.has('arrowright')||keys.has('d')?1:0)-(keys.has('arrowleft')||keys.has('a')?1:0),dy=(keys.has('arrowdown')||keys.has('s')?1:0)-(keys.has('arrowup')||keys.has('w')?1:0);player.x=clamp(player.x+dx*230*dt,15,W-15);player.y=clamp(player.y+dy*230*dt,45,H-20);if(spawn<=0){enemies.push({x:rand(20,W-20),y:-20,r:rand(9,17),hp:1+C.difficulty*.2});spawn=clamp(1.15-C.difficulty*.12,.38,1.1);}for(const e of enemies){const a=Math.atan2(player.y-e.y,player.x-e.x);e.x+=Math.cos(a)*speed*dt;e.y+=Math.sin(a)*speed*dt;if(Math.hypot(player.x-e.x,player.y-e.y)<e.r+13){e.dead=true;loseLife();}}if(elapsed>.25&&(!shots.length||elapsed-(shots[shots.length-1].at||0)>.3)){const target=enemies.filter(e=>!e.dead).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0];if(target){shots.push({x:player.x,y:player.y,tx:target.x,ty:target.y,at:elapsed,life:.35});target.hp-=1;if(target.hp<=0){target.dead=true;score+=10;updateHud();burst(target.x,target.y,gold);}}}enemies=enemies.filter(e=>!e.dead&&e.y<H+35);shots=shots.filter(s=>elapsed-s.at<s.life);}
+else if(C.archetype==='runner'){if(spawn<=0){obstacles.push({x:W+20,w:rand(18,30),h:rand(28,58)});spawn=rand(.85,1.45)-C.difficulty*.04;}player.y+=player.vy*dt;player.vy+=900*dt;const floor=H*.82;if(player.y>=floor-24){player.y=floor-24;player.vy=0;player.grounded=true;}for(const o of obstacles){o.x-=speed*dt;if(o.x<W*.23+28&&o.x+o.w>W*.23-12&&player.y>floor-o.h-16){o.dead=true;loseLife();}}obstacles=obstacles.filter(o=>!o.dead&&o.x>-40);score+=Math.floor(dt*10);updateHud();player.x=W*.23;player.y=clamp(player.y,40,floor-20);}
+else if(C.archetype==='tower-defense'){if(spawn<=0){enemies.push({x:-15,y:(Math.floor(rand(0,4))+.5)*H/4,r:11,hp:1+C.difficulty*.6});spawn=clamp(1.35-C.difficulty*.16,.45,1.3);}for(const e of enemies){e.x+=speed*.62*dt;if(e.x>W+20){e.dead=true;loseLife();}}for(const t of towers){t.cool-=dt;const target=enemies.find(e=>!e.dead&&Math.abs(e.y-t.y)<H/8&&Math.abs(e.x-t.x)<170);if(target&&t.cool<=0){target.hp--;t.cool=.55;burst(target.x,target.y,accent);if(target.hp<=0){target.dead=true;score+=10;updateHud();}}}enemies=enemies.filter(e=>!e.dead);}
+for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}particles=particles.filter(p=>p.life>0);}
+function polygon(x,y,r,n,rotation,color){ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<n;i++){const a=rotation+i*Math.PI*2/n,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.closePath();ctx.fill();}
+function render(){ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);for(let i=0;i<C.worldDetail*10;i++){const x=(i*97+C.seed%W)%W,y=(i*151+C.seed%H)%H;ctx.fillStyle='#ffffff18';ctx.fillRect(x,y,2,2);}
+if(C.archetype==='puzzle'){const size=Math.min((W-28)/5,(H-50)/5),gap=5,ox=(W-size*5)/2,oy=(H-size*5)/2,cols=[accent,gold,danger,'#a5b4fc'];board.forEach((v,i)=>{const x=ox+(i%5)*size,y=oy+Math.floor(i/5)*size;ctx.fillStyle=cols[v]||'#64748b';ctx.beginPath();ctx.roundRect(x+gap,y+gap,size-gap*2,size-gap*2,9);ctx.fill();});}
+else if(C.archetype==='runner'){const floor=H*.82;ctx.fillStyle=accent+'55';ctx.fillRect(0,floor,W,H-floor);for(const o of obstacles){ctx.fillStyle=danger;ctx.fillRect(o.x,floor-o.h,o.w,o.h);}polygon(player.x,player.y,18,4,Math.PI/4,gold);}
+else if(C.archetype==='tower-defense'){for(let i=1;i<4;i++){ctx.strokeStyle='#ffffff28';ctx.beginPath();ctx.moveTo(0,i*H/4);ctx.lineTo(W,i*H/4);ctx.stroke();}for(const t of towers){t.y=(t.lane+.5)*H/4;polygon(t.x,t.y,14,6,0,accent);}for(const e of enemies)polygon(e.x,e.y,e.r,5,Math.PI/5,danger);}
+else{for(const e of enemies)polygon(e.x,e.y,e.r,6,elapsed,danger);polygon(player.x,player.y,17,4,Math.PI/4,accent);ctx.strokeStyle=gold;ctx.lineWidth=2;ctx.beginPath();ctx.arc(player.x,player.y,25+Math.sin(elapsed*5)*3,0,Math.PI*2);ctx.stroke();}
+for(const p of particles){ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4);}ctx.globalAlpha=1;
+if(paused||over){ctx.fillStyle='#020617bb';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='700 24px system-ui';ctx.fillText(over?'GAME OVER':'PAUSED',W/2,H/2);ctx.font='12px system-ui';ctx.fillText('Tap Restart to continue',W/2,H/2+25);}}
+function loop(now){const dt=Math.min(.04,Math.max(0,(now-last)/1000||0));last=now;if(!document.hidden)update(dt);render();requestAnimationFrame(loop);}
+document.getElementById('restart').addEventListener('click',reset);
+window.addEventListener('resize',resize);document.addEventListener('visibilitychange',()=>{last=performance.now();});
+resize();reset();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>`;
+}
+
+export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
+  const plan = buildOfflineGamePlan(input);
+  const prompt = input.prompt.normalize('NFC').trim().slice(0, 12_000);
+  const shortHash = plan.fingerprint;
+  return {
+    id: `offline-${shortHash}-${plan.seed.toString(16)}`,
+    title: plan.title,
+    dimension: '2D',
+    genre: plan.genre,
+    summary: `Offline procedural ${plan.archetype} prototype for the ${plan.theme.toLocaleLowerCase('id')} theme. The concept is derived locally from the prompt and variation seed.`,
+    controls: plan.archetype === 'runner'
+      ? ['Mobile: tap the play area to jump', 'Desktop: Space to jump; P to pause']
+      : plan.archetype === 'puzzle'
+        ? ['Mobile/Desktop: tap adjacent matching tiles to clear a group', 'Restart: reset the board']
+        : plan.archetype === 'tower-defense'
+          ? ['Mobile/Desktop: tap a lane to place a defense tower', 'P: pause; Restart: reset the wave']
+          : ['Mobile: drag to move the player', 'Desktop: WASD / Arrow keys; P to pause'],
+    announcerLine: `${plan.theme} ${plan.genre} — generated offline by QEngine procedural rules.`,
+    assetManifest: [
+      'Canvas 2D vector scene background',
+      'Seeded palette and geometric character/enemy silhouettes',
+      'Procedural particles and Web Audio oscillator effects',
+      'Responsive HUD and touch interaction layout',
+    ],
+    bundledAssets: [],
+    htmlGame: buildOfflineHtml(plan),
+    godotProject: '',
+    godotMainScene: '',
+    godotMainScript: '',
+    godotAssetsScript: '',
+    godotShader: '',
+    godotExportPreset: '',
+    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact.`,
+    godotModules: [],
+    promptUsed: prompt,
+  };
+}
