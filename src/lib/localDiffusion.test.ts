@@ -143,6 +143,18 @@ test('role-aware prompt conditioning preserves the brief and changes the asset d
   assert.match(texture, /seamless, tileable PBR-ready game texture/);
   assert.match(texture, /weathered basalt with fine mineral flecks/);
   assert.notEqual(texture, scene);
+
+  const sprite = buildLocalDiffusionPrompt('a silver ranger idle pose', 'sprite');
+  const spritesheet = buildLocalDiffusionPrompt('a silver ranger eight-frame run cycle', 'spritesheet');
+  const tile = buildLocalDiffusionPrompt('mossy stone floor', 'tile');
+  const atlas = buildLocalDiffusionPrompt('hand-painted armor atlas', 'atlas');
+  const vfx = buildLocalDiffusionPrompt('blue magical burst', 'vfx');
+  assert.match(sprite, /one game-ready 2D sprite/);
+  assert.match(spritesheet, /strict equal-cell grid/);
+  assert.match(tile, /All four edges must match/);
+  assert.match(atlas, /strict evenly spaced grid/);
+  assert.match(vfx, /frame-by-frame progression/);
+  assert.equal(new Set([sprite, spritesheet, tile, atlas, vfx]).size, 5);
   assert.throws(() => buildLocalDiffusionPrompt('   ', 'scene'), /LOCAL_DIFFUSION_PROMPT_REQUIRED/);
 });
 
