@@ -737,7 +737,8 @@ test("Asset Studio generates an image through a mocked private local diffusion r
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        headers: corsHeaders,\n        body: JSON.stringify({ supported_modes: ["img_gen"], model: { name: "local-fixture" } })
+        headers: corsHeaders,
+        body: JSON.stringify({ supported_modes: ["img_gen"], model: { name: "local-fixture" } })
       });
     }
     if (url.pathname === "/v1/images/generations") {
@@ -745,7 +746,8 @@ test("Asset Studio generates an image through a mocked private local diffusion r
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        headers: corsHeaders,\n        body: JSON.stringify({ data: [{ b64_json: webp }] })
+        headers: corsHeaders,
+        body: JSON.stringify({ data: [{ b64_json: webp }] })
       });
     }
     return route.fulfill({ status: 404, headers: corsHeaders, body: "not found" });
