@@ -1696,3 +1696,10 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - The root bundle and Firebase Auth SDK were requested early in the first idle window. For new visitors without a persisted session or active auth-gated workflow, the Firebase Auth bootstrap now waits four seconds before scheduling idle work, reducing competition with the initial generator and offline screen.
 - Auth still starts immediately for persisted sessions, pending redirect results, an open auth modal, pending generation, menu interactions, Arcade/Engine tabs and workspace views.
 - Exact-head CI and three independent Lighthouse runs are pending; the improvement is not claimed until the new reports pass. No Lighthouse threshold was relaxed.
+
+### 2026-12-26 — Strict on-demand Firebase Auth for guest-first mobile startup
+
+- Removed the remaining delayed idle timer for Firebase Auth. Fresh visitors on the guest Generator route no longer download Auth SDK chunks in the background.
+- Existing sessions and redirects still restore immediately; menu, Arcade, Engine, workspace, pending generation and auth-modal flows still initialize Auth as soon as needed.
+- Added browser E2E expectations for no Auth entry chunk on initial home load and one Auth entry request after the workspace workflow is opened. Updated three-run Lighthouse validation to assert zero Firebase Auth SDK transfers on the unauthenticated generator route; the existing performance and Web Vitals thresholds remain unchanged.
+- This final validation run will determine whether the no-Auth guest route and user-intent loading contract are stable in CI.
