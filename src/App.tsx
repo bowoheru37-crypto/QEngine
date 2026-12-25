@@ -353,8 +353,6 @@ export function App() {
     if (authBootedRef.current || authStartPromiseRef.current) return;
 
     let cancelled = false;
-    let idleHandle: number | undefined;
-    let timeoutHandle: number | undefined;
 
     const startAuth = () => {
       if (cancelled || authBootedRef.current || authStartPromiseRef.current) return;
@@ -464,29 +462,14 @@ export function App() {
       view === 'workspace';
 
     if (needsImmediateAuth) {
-      // Auth is critical only for an explicit auth/session workflow. For a
-      // fresh visitor, let the first generator screen render before downloading
-      // the Firebase SDK; requestIdleCallback alone may fire in the first idle
-      // gap while the browser is still establishing the initial content.
+      // Firebase is not needed to render the guest generator or use offline
+      // procedural generation. Load it only for persisted sessions, redirects,
+      // or an explicit auth-gated workflow such as opening the menu/workspace.
       startAuth();
-    } else {
-      timeoutHandle = window.setTimeout(() => {
-        timeoutHandle = undefined;
-        if (cancelled) return;
-        if (typeof window.requestIdleCallback === 'function') {
-          idleHandle = window.requestIdleCallback(startAuth, { timeout: 4000 });
-        } else {
-          startAuth();
-        }
-      }, 4000);
     }
 
     return () => {
       cancelled = true;
-      if (idleHandle !== undefined && typeof window.cancelIdleCallback === 'function') {
-        window.cancelIdleCallback(idleHandle);
-      }
-      if (timeoutHandle !== undefined) window.clearTimeout(timeoutHandle);
     };
   }, [authModalOpen, menuOpen, activeTab, view, authRedirectPending, persistedSession, notify]);
 
