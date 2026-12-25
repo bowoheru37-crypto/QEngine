@@ -39,6 +39,7 @@ import {
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
 import { checkLocalDiffusionServer, generateLocalDiffusionImage } from '../lib/localDiffusion';
+import type { QEngineAssetRole, QEngineCameraView } from '../lib/assetPromptContracts';
 
 interface AssetStudioViewProps {
   activeGame: GeneratedGame;
@@ -213,7 +214,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [diffusionUrl, setDiffusionUrl] = useState('http://127.0.0.1:8368');
   const [diffusionPrompt, setDiffusionPrompt] = useState('');
   const [diffusionNegativePrompt, setDiffusionNegativePrompt] = useState('');
-  const [diffusionRole, setDiffusionRole] = useState<'scene' | 'character' | 'prop' | 'hud' | 'parallax'>('scene');
+  const [diffusionRole, setDiffusionRole] = useState<QEngineAssetRole>('scene');
+  const [diffusionCameraView, setDiffusionCameraView] = useState<QEngineCameraView>('front');
   const [diffusionSeed, setDiffusionSeed] = useState('');
   const [diffusionLastSeed, setDiffusionLastSeed] = useState<number | null>(null);
   const [diffusionStatus, setDiffusionStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
@@ -620,6 +622,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         height: 512,
         steps: 4,
         seed: explicitSeed,
+        assetRole: diffusionRole,
+        cameraView: diffusionCameraView,
       });
       const asset = parseBundledGameAssetBytes(
         `qengine-${diffusionRole}-${generated.seed}.webp`,
@@ -808,7 +812,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           Negative prompt
           <textarea value={diffusionNegativePrompt} onChange={(event) => setDiffusionNegativePrompt(event.target.value)} rows={2} maxLength={1200} className="mt-1 w-full resize-y rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] p-3 text-xs font-normal" placeholder="blurry, malformed anatomy, extra limbs, text, watermark…" />
         </label>
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto] gap-2 items-end">
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Peran aset
             <select value={diffusionRole} onChange={(event) => setDiffusionRole(event.target.value as typeof diffusionRole)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
@@ -817,6 +821,27 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
               <option value="prop">Prop / Item</option>
               <option value="hud">HUD / UI Art</option>
               <option value="parallax">Parallax Layer</option>
+              <option value="tileset">Tileset / Terrain</option>
+              <option value="sprite">Sprite / Animation</option>
+              <option value="icon">Game Icon</option>
+            </select>
+          </label>
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Kamera / arah
+            <select value={diffusionCameraView} onChange={(event) => setDiffusionCameraView(event.target.value as QEngineCameraView)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
+              <option value="front">Front · 0°</option>
+              <option value="front-right">Front-right · 45°</option>
+              <option value="right">Right · 90°</option>
+              <option value="rear-right">Rear-right · 135°</option>
+              <option value="back">Back · 180°</option>
+              <option value="rear-left">Rear-left · 225°</option>
+              <option value="left">Left · 270°</option>
+              <option value="front-left">Front-left · 315°</option>
+              <option value="eye-level">Eye-level perspective</option>
+              <option value="high-angle">High-angle perspective</option>
+              <option value="low-angle">Low-angle perspective</option>
+              <option value="isometric">Isometric</option>
+              <option value="top-down">Top-down</option>
             </select>
           </label>
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
