@@ -406,6 +406,20 @@ function buildOfflineSceneSvg(plan: OfflineGamePlan): string {
   const terrain = plan.archetype === 'runner'
     ? `<path d="M0 ${horizon} Q150 ${horizon - 32} 310 ${horizon + 4} T640 ${horizon - 8} T960 ${horizon + 8} V540 H0Z" fill="${accent}" opacity=".24"/>`
     : `<path d="M0 ${horizon + 30} L150 ${horizon - 65} L270 ${horizon + 12} L430 ${horizon - 102} L610 ${horizon + 6} L770 ${horizon - 70} L960 ${horizon + 4} V540 H0Z" fill="${accent}" opacity=".18"/>`;
+  const urbanGrid = plan.theme === 'Urban' ? generateConstrainedWorldGrid(8, 5, plan.seed) : [];
+  const urbanMotif = urbanGrid.map((row, rowIndex) => row.map((tile, colIndex) => {
+    const x = 80 + colIndex * 100;
+    const y = 112 + rowIndex * 62;
+    const cellColor = tile === 'water' ? '#0EA5E9'
+      : tile === 'grass' ? accent
+        : tile === 'road' ? '#64748B'
+          : tile === 'plaza' ? gold : background;
+    const buildingHeight = 26 + offlineFbm2D(colIndex * 0.7, rowIndex * 0.6, 3, plan.seed) * 34;
+    const building = tile === 'building'
+      ? `<rect x="${x + 12}" y="${y + 62 - buildingHeight}" width="76" height="${buildingHeight}" rx="3" fill="${accent}" stroke="${gold}" stroke-width="2"/><path d="M${x + 26} ${y + 42 - buildingHeight}v8m18-8v8m18-8v8" stroke="${gold}" stroke-width="5" opacity=".7"/>`
+      : '';
+    return `<g data-tile="${tile}"><rect x="${x}" y="${y}" width="96" height="58" rx="4" fill="${cellColor}" opacity="${tile === 'road' ? '.42' : '.24'}"/>${building}</g>`;
+  }).join('')).join('');
   let motif: string;
   switch (plan.theme) {
     case 'Cosmic':
@@ -439,7 +453,7 @@ function buildOfflineSceneSvg(plan: OfflineGamePlan): string {
       motif = `<g fill="${accent}" opacity=".22"><path d="M80 380L170 130 260 380ZM260 380L370 180 480 380ZM700 380L810 100 920 380Z"/></g><g stroke="${gold}" stroke-width="4" opacity=".35"><path d="M170 130L170 270M130 225L210 225M810 100V280M770 220H850"/></g>`;
       break;
     case 'Urban':
-      motif = `<g fill="${background}" stroke="${accent}" stroke-width="4" opacity=".75"><path d="M80 390V210H190V390ZM210 390V130H350V390ZM370 390V250H470V390ZM690 390V170H810V390ZM830 390V220H930V390Z"/></g><g fill="${gold}" opacity=".5"><path d="M110 240h18v28h-18zM150 240h18v28h-18zM245 170h20v28h-20zM290 170h20v28h-20zM730 210h18v25h-18zM770 210h18v25h-18z"/></g>`;
+      motif = `<g>${urbanMotif}</g>`;
       break;
     default:
       motif = `<circle cx="780" cy="150" r="68" fill="${gold}" opacity=".12"/><path d="M0 270 Q240 210 480 270 T960 260" fill="none" stroke="${danger}" stroke-width="3" opacity=".18"/>`;
