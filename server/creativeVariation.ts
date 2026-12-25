@@ -152,7 +152,7 @@ function extractConstraints(prompt: string): string[] {
     const key = color[0].toLocaleLowerCase('en-US');
     if (!seenColors.has(key)) {
       seenColors.add(key);
-      result.push(`Preserve requested color: \${color[0]}.`);
+      result.push(`Preserve requested color: ${color[0]}.`);
     }
   }
   const exclusions = /\b(no text|without text|no logo|without logo|no watermark|without watermark|no border|without border|transparent background|plain background|tanpa teks|tanpa logo|tanpa watermark|tanpa bingkai|tanpa latar)\b/gi;
@@ -162,7 +162,7 @@ function extractConstraints(prompt: string): string[] {
     const key = match[0].toLocaleLowerCase('en-US');
     if (!seen.has(key)) {
       seen.add(key);
-      result.push(`Honor explicit exclusion: \${match[0]}.`);
+      result.push(`Honor explicit exclusion: ${match[0]}.`);
     }
   }
   return result;
