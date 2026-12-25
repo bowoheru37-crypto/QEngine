@@ -1655,3 +1655,10 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added tests for view order, deterministic seed schedule, seed variation, progress and cancellation; included them in `test:planning-adapter`.
 - Explicit limitation: separately sampled views are text-conditioned and are not reference-locked. Stable identity across the full turnaround requires model-supported image/reference conditioning and visual review.
 - Exact-head CI, live diffusion runtime, output consistency review and physical low-entry Android acceptance are pending.
+
+### 2026-12-26 — Procedural refinement expanded to SVG, spritesheet and GLB mesh
+
+- Added domain-native SVG refinement and security/structure checks, then wired it into offline scene and figure-sheet asset creation.
+- Added indexed-mesh refinement for the static GLB proxy: finite/bounded coordinates, exact-coordinate vertex welding, index validation and degenerate triangle removal before binary serialization.
+- Added regression tests for valid/invalid SVG, mesh deduplication and invalid geometry.
+- This is a genuine multi-pass procedural validation/refinement path for the adapters listed above, not learned diffusion or photorealistic generation. Native per-domain work remains open for shader, VFX, parallax, tile, PBR texture, video and source-code systems.
