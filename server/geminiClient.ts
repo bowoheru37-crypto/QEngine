@@ -15,7 +15,7 @@ let cachedTtsClient: GoogleGenAI | undefined;
 
 function getGeminiApiKey(): string {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
+  if (!apiKey) throw new Error('GEMINI_API_KEY_MISSING');
   if (!isGeminiAllowed()) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
   return apiKey;
 }
