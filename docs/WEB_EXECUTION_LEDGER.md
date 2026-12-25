@@ -1562,3 +1562,9 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Refinement is offered only when capabilities advertise `features_by_mode.img_gen.hires=true` and a `Latent` upscaler. Otherwise base-only generation remains available and requesting refinement fails with an actionable message.
 - Added unit and mocked browser E2E assertions for capability detection and native refinement payload. Output remains same-size 512×512 WebP under the existing 350 KB cap; no super-resolution claim.
 - Exact-head CI and live model validation pending.
+
+
+## 2026-12-26 — Open-source reference audit
+
+- Added `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`: ten relevant repositories audited for technical fit, license boundary, activity and selective adoption across local diffusion, ControlNet, noise/WFC, terrain, atlas packing and procedural audio.
+- No bulk-copy or dependency adoption from this research pass. Reuse only missing algorithms after checking canonical QEngine owners and tests.
