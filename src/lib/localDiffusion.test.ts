@@ -36,10 +36,34 @@ test('capability check calls only the local stable-diffusion.cpp endpoint', asyn
   let called = '';
   const result = await checkLocalDiffusionServer('http://127.0.0.1:8368', async (input) => {
     called = String(input);
-    return new Response(JSON.stringify({ supported_modes: ['img_gen'] }), { status: 200 });
+    return new Response(JSON.stringify({ supported_modes: ['img_gen'], model: { name: 'fixture-model' }, output_formats_by_mode: { img_gen: ['png', 'webp'] } }), { status: 200 });
   });
   assert.equal(called, 'http://127.0.0.1:8368/sdcpp/v1/capabilities');
   assert.deepEqual(result.supported_modes, ['img_gen']);
+});
+
+test('capability check rejects an API that responds but has no loaded model', async () => {
+  await assert.rejects(
+    checkLocalDiffusionServer('http://127.0.0.1:8368', async () =>
+      new Response(JSON.stringify({ supported_modes: ['img_gen'], model: { name: '' }, output_formats_by_mode: { img_gen: ['webp'] } }), { status: 200 })
+    ),
+    /LOCAL_DIFFUSION_MODEL_NOT_LOADED/
+  );
+});
+
+test('capability check rejects runtimes without image generation or WebP support', async () => {
+  await assert.rejects(
+    checkLocalDiffusionServer('http://127.0.0.1:8368', async () =>
+      new Response(JSON.stringify({ supported_modes: ['vid_gen'], model: { name: 'fixture-model' }, output_formats_by_mode: { img_gen: ['png'] } }), { status: 200 })
+    ),
+    /LOCAL_DIFFUSION_IMAGE_GENERATION_UNSUPPORTED/
+  );
+  await assert.rejects(
+    checkLocalDiffusionServer('http://127.0.0.1:8368', async () =>
+      new Response(JSON.stringify({ supported_modes: ['img_gen'], model: { name: 'fixture-model' }, output_formats_by_mode: { img_gen: ['png'] } }), { status: 200 })
+    ),
+    /LOCAL_DIFFUSION_WEBP_UNSUPPORTED/
+  );
 });
 
 test('image generation sends seed and bounded settings, then validates WebP bytes', async () => {
