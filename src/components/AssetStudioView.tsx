@@ -756,6 +756,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         videoFrames: 9,
         fps: 8,
         steps: diffusionSteps,
+        preferNativeHighNoise: true,
         seed: explicitSeed,
         signal: controller.signal,
         onProgress: (status, detail) => {
@@ -770,7 +771,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       if (asset.role !== 'video' || !asset.videoInfo?.hasVideoTrack) {
         throw new Error('LOCAL_VIDEO_ASSET_VALIDATION_FAILED');
       }
-      asset.summary = `Local video diffusion · ${generated.width}×${generated.height} · ${generated.frameCount} frame · ${generated.fps} FPS · ${generated.durationSec}s · seed ${generated.seed}`;
+      asset.summary = `Local video diffusion · ${generated.width}×${generated.height} · ${generated.frameCount} frame · ${generated.fps} FPS · ${generated.durationSec}s${generated.highNoiseRefinementApplied ? ' · high-noise refinement' : ''} · seed ${generated.seed}`;
       appendParsedAsset(asset);
       setDiffusionLastSeed(generated.seed);
       setDiffusionStatus('connected');
