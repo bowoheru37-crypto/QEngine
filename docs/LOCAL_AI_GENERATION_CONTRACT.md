@@ -141,3 +141,48 @@ Build or obtain the `sd-server` binary from the upstream project, download model
 - The QEngine offline procedural generator remains available without the diffusion runtime.
 - The adapter generates raster images only. It does not by itself create rigged 3D meshes, animation, eight-view turnarounds or photogrammetry-quality geometry. Those require separate reconstruction/rigging pipelines and validated references.
 - Browser-to-local-host access may require the browser's local-network permission and correct `--cors-origins` configuration. Failure is surfaced; there is no cloud fallback.
+
+
+## 10. Zero-service-fee local diffusion deployment
+
+### Runtime choice
+
+QEngine's canonical optional diffusion runtime is [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), an MIT-licensed C/C++ implementation with a local OpenAI-compatible image-generation endpoint and a mode-aware capabilities endpoint. It runs on user-controlled hardware; QEngine must not route image requests to a hosted inference API.
+
+- Runtime repository and build instructions: https://github.com/leejet/stable-diffusion.cpp
+- Current server API contract: https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/api.md
+- Runtime license: MIT (verify the exact pinned revision and included third-party notices before packaging).
+
+### Recommended model policy
+
+- Quality-first candidate: [FLUX.1-schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell), whose model card declares Apache-2.0 and 12B parameters. The model repository is access-gated and requires the user to accept its terms; it is not a paid inference service. The model weights are not part of the runtime license and must be reviewed/downloaded separately.
+- FLUX.1-schnell is a large model. Quantized GGUF variants reduce storage and memory requirements but do not make it suitable for every phone. Runtime documentation reports multi-gigabyte memory needs even for quantized diffusion weights, before accounting for text encoders, VAE, working buffers and output images.
+- Keep a smaller compatible model as an optional device profile for machines that cannot load FLUX.1-schnell. Model choice must be explicit and license-checked; never silently switch to a remote provider or claim that a smaller model has the same quality.
+- Do not download, commit, mirror or bundle multi-gigabyte weights into the QEngine Git repository or browser bundle. User-selected model files stay in the local runtime's model directory.
+
+### Zero-cost service guarantees
+
+1. No API key, hosted provider account, subscription, credits, request billing or external inference endpoint is required.
+2. Prompts, negative prompts, seeds and generated pixels stay on the user's configured local runtime.
+3. Runtime and model downloads may require ordinary network bandwidth once; after download, inference is offline-capable.
+4. The user still supplies compute hardware, storage, electricity and any local network equipment. "No provider fee" is not the same as "no compute cost".
+5. The app must show a clear offline/procedural fallback when no compatible local runtime/model is available. It must never fall back to paid or hosted inference.
+
+### Browser and network security
+
+- The browser adapter accepts loopback and private-LAN addresses only, rejects public hosts, and sends no credentials.
+- Prefer same-device loopback first. A secure-hosted QEngine page can be prevented by browser mixed-content/private-network rules from calling an HTTP service on another LAN device. For LAN access, require a trusted HTTPS local endpoint and explicit browser permission; do not disable browser security or expose the diffusion server to the public internet.
+- Configure runtime CORS to the exact QEngine origin, not wildcard origins with credentials. Bind the runtime to loopback by default. If LAN access is explicitly enabled, firewall it to the trusted local subnet and never port-forward it.
+- A successful HTTP response alone does not mean the runtime is ready. The QEngine handshake requires a non-empty loaded model name, `img_gen` support, and WebP output support.
+
+### Sampling and asset quality
+
+- Do not hard-code a universal step count. If the user does not override sampling, allow the selected model/runtime defaults to apply. FLUX.1-schnell and SD 1.x/SDXL-family models have different sampling behavior.
+- Always generate with an explicit seed and record it with the asset metadata. Same prompt + same seed + same model/runtime configuration should be replayable; a fresh seed should be used for a new variation.
+- A single generated view does not prove an eight-direction character set. A complete turnaround requires eight separately conditioned yaw views (0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°), consistent reference identity, camera elevation, focal/projection, scale, lighting and pivot. Without image-reference conditioning supported by the chosen model/runtime, label the output as a draft and require visual review.
+- For photorealistic output, use reference images, depth/pose/edge control or equivalent conditioning when supported by the chosen model. Loomis/Reilly/Bridgman/Asaro/Hampton/Bargue/Vilppu are construction and critique methods; text prompts alone do not guarantee correct anatomy or realism.
+- Keep the lightweight procedural generator as the guaranteed offline path for low-memory devices. Diffusion is an optional local capability selected according to measured RAM/VRAM and backend support.
+
+### Current adapter contract
+
+The existing `src/lib/localDiffusion.ts` is the only browser-side adapter. It calls the local runtime's capabilities endpoint and image-generation endpoint, validates the loaded model and required output format, constrains output dimensions/bytes, uses the runtime's model-specific sampling defaults unless explicitly overridden, and returns the existing QEngine asset shape. Tests cover blocked public endpoints, malformed/incompatible capabilities, deterministic seed handling, output parsing and bounded image payloads.
