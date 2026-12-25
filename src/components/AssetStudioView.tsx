@@ -215,6 +215,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [diffusionNegativePrompt, setDiffusionNegativePrompt] = useState('');
   const [diffusionRole, setDiffusionRole] = useState<LocalDiffusionAssetRole>('scene');
   const [diffusionCameraView, setDiffusionCameraView] = useState<LocalDiffusionCameraView>('front-right-45');
+  const [diffusionSteps, setDiffusionSteps] = useState(8);
   const [diffusionSeed, setDiffusionSeed] = useState('');
   const [diffusionLastSeed, setDiffusionLastSeed] = useState<number | null>(null);
   const [diffusionStatus, setDiffusionStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
@@ -622,14 +623,15 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         negativePrompt: diffusionNegativePrompt,
         width: 512,
         height: 512,
+        steps: diffusionSteps,
         seed: explicitSeed,
       });
       const asset = parseBundledGameAssetBytes(
-        `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}.webp`,
+        `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}-s${diffusionSteps}.webp`,
         generated.bytes,
         importedAssets.length
       );
-      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · 512×512 · seed ${generated.seed}`;
+      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · 512×512 · ${diffusionSteps} denoising steps · seed ${generated.seed}`;
       appendParsedAsset(asset);
       setDiffusionLastSeed(generated.seed);
       setDiffusionStatus('connected');
@@ -820,12 +822,22 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
               <option value="prop">Prop / Item</option>
               <option value="hud">HUD / UI Art</option>
               <option value="parallax">Parallax Layer</option>
+              <option value="texture">Seamless Texture / Material</option>
             </select>
           </label>
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Arah / kamera
             <select value={diffusionCameraView} onChange={(event) => setDiffusionCameraView(event.target.value as LocalDiffusionCameraView)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
               {LOCAL_DIFFUSION_CAMERA_VIEWS.map((view) => <option key={view.value} value={view.value}>{view.label}</option>)}
+            </select>
+          </label>
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Denoising refinement
+            <select value={diffusionSteps} onChange={(event) => setDiffusionSteps(Number(event.target.value))} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
+              <option value={4}>4 steps · cepat</option>
+              <option value={8}>8 steps · seimbang</option>
+              <option value={12}>12 steps · detail</option>
+              <option value={20}>20 steps · halus</option>
             </select>
           </label>
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
