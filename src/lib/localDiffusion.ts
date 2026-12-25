@@ -167,7 +167,7 @@ export async function generateLocalDiffusionImage(
     negative_prompt: negativePrompt,
     sample_params: { sample_steps: steps },
   };
-  const contract = buildAssetPromptContract(options.assetRole ?? 'scene', options.cameraView ?? 'eye-level');\n  const enrichedPrompt = `${prompt}\\n\\n${contract.positive}`;\n  const effectiveNegativePrompt = [negativePrompt, contract.negative].filter(Boolean).join(', ').slice(0, 2200);\n  const promptWithControls = `${enrichedPrompt} <sd_cpp_extra_args>${JSON.stringify({ ...nativeArgs, negative_prompt: effectiveNegativePrompt })}</sd_cpp_extra_args>`;
+  const contract = buildAssetPromptContract(options.assetRole ?? 'scene', options.cameraView ?? 'eye-level', { frameCount: options.frameCount, directional: options.directional });\n  const enrichedPrompt = `${prompt}\\n\\n${contract.positive}`;\n  const effectiveNegativePrompt = [negativePrompt, contract.negative].filter(Boolean).join(', ').slice(0, 2200);\n  const promptWithControls = `${enrichedPrompt} <sd_cpp_extra_args>${JSON.stringify({ ...nativeArgs, negative_prompt: effectiveNegativePrompt })}</sd_cpp_extra_args>`;
   const fetchImpl = options.fetchImpl ?? fetch;
   const response = await fetchImpl(`${base}/v1/images/generations`, {
     method: 'POST',
