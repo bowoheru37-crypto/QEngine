@@ -968,11 +968,11 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     buildOfflineSceneAsset(plan, sceneSvg),
     buildOfflineAudioAsset(plan),
     buildOfflineTileAsset(plan),
-    buildOfflineVfxSpritesheet(plan),
   ];
   if (plan.characterAsset) {
     generatedAssets.push(buildOfflineCharacterAtlas(plan), buildOfflineCameraStudyAtlas(plan), buildLowPolyCharacterGlb(plan));
   }
+  generatedAssets.push(buildOfflineVfxSpritesheet(plan));
   return {
     id: `offline-${shortHash}-${plan.seed.toString(16)}`,
     title: plan.title,
