@@ -42,15 +42,30 @@ function hash32(value: string): number {
   return hash >>> 0;
 }
 
-function freshSeed(): number {
+/**
+ * Create a per-generation seed. Crypto is used when available; the fallback
+ * deliberately runs when the API is absent as well as when it throws.
+ * This seed is for creative variation only, never for security decisions.
+ */
+export function createOfflineSeed(
+  cryptoSource: Pick<Crypto, 'getRandomValues'> | undefined = globalThis.crypto,
+  fallbackNow = Date.now(),
+  fallbackRandom = Math.random()
+): number {
   try {
-    const values = new Uint32Array(1);
-    globalThis.crypto?.getRandomValues(values);
-    if (values[0] !== undefined) return values[0];
+    if (cryptoSource && typeof cryptoSource.getRandomValues === 'function') {
+      const values = new Uint32Array(1);
+      cryptoSource.getRandomValues(values);
+      return values[0]!;
+    }
   } catch {
-    // Use the non-cryptographic fallback only for visual variation, not security.
+    // Continue to the non-cryptographic fallback for visual variation only.
   }
-  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  return (fallbackNow ^ Math.floor(fallbackRandom * 0xffffffff)) >>> 0;
+}
+
+function freshSeed(): number {
+  return createOfflineSeed();
 }
 
 function choose<T>(items: readonly T[], seed: number, offset = 0): T {
@@ -78,7 +93,7 @@ function inferTheme(prompt: string): string {
   const value = prompt.toLocaleLowerCase('id');
   if (/space|spatial|galaxy|planet|star|cosmic|angkasa|luar angkasa|bintang/.test(value)) return 'Cosmic';
   if (/cyber|neon|hacker|digital|siber|futur/.test(value)) return 'Cyber';
-  if (/forest|jungle|nature|nature|hutan|alam|tumbuhan/.test(value)) return 'Wildwood';
+  if (/forest|jungle|nature|hutan|alam|tumbuhan/.test(value)) return 'Wildwood';
   if (/horror|ghost|haunted|dark|horor|hantu|seram/.test(value)) return 'Nocturne';
   if (/fantasy|magic|wizard|dragon|medieval|sihir|naga|kerajaan/.test(value)) return 'Mythic';
   if (/ocean|underwater|sea|laut|samudra/.test(value)) return 'Abyssal';
