@@ -268,3 +268,5 @@ The initial browser profile is intentionally bounded: 256×256, 9 requested fram
 The native endpoint is optional and model/runtime-specific. A loaded image model does not imply video capability; the runtime must explicitly advertise `vid_gen` and `webm`. The user-owned host still needs adequate CPU/GPU memory and the correct video model components. This feature is not tested on a physical host or device until a real model/CORS smoke test is performed.
 
 Official API reference used for the adapter contract: https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/api.md
+
+The video adapter also supports an explicitly requested native high-noise stage when `features_by_mode.vid_gen.high_noise` is advertised. Asset Studio requests this optional stage; unsupported models omit its parameters and continue using their own recipe defaults. The completed result metadata reports whether QEngine applied the additional high-noise stage. This is model-native multi-stage denoising, not a second JavaScript diffusion implementation.
