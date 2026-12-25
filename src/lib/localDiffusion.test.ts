@@ -9,6 +9,7 @@ import {
   generateLocalDiffusionImage,
   normalizeLocalDiffusionBaseUrl,
   supportsLocalDiffusionRefinement,
+  supportsLocalDiffusionReferenceImages,
 } from './localDiffusion.ts';
 
 const webp = Uint8Array.from([
@@ -311,4 +312,43 @@ test('RGBA tile refinement makes opposite pixel edges match while preserving the
   const center = (32 * width + 32) * 4;
   assert.deepEqual(Array.from(refined.slice(center, center + 4)), Array.from(pixels.slice(center, center + 4)));
   assert.throws(() => refineProceduralRgbaTile(new Uint8ClampedArray(12), 4, 4, stages), /RGBA_TILE_INVALID/);
+});
+
+
+test('reference-image conditioning is available only when the loaded model advertises it', () => {
+  assert.equal(supportsLocalDiffusionReferenceImages({
+    features_by_mode: { img_gen: { ref_images: true } },
+  }), true);
+  assert.equal(supportsLocalDiffusionReferenceImages({
+    features_by_mode: { img_gen: { ref_images: false } },
+  }), false);
+  assert.equal(supportsLocalDiffusionReferenceImages({
+    features_by_mode: { img_gen: [] },
+  }), false);
+  assert.equal(supportsLocalDiffusionReferenceImages({}), false);
+});
+
+test('image generation transmits an explicitly supplied validated WebP reference image', async () => {
+  let requestPrompt = '';
+  await generateLocalDiffusionImage({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'same character, right side view',
+    referenceImage: webp,
+    seed: 808,
+    fetchImpl: async (_input, init) => {
+      const request = JSON.parse(String(init?.body)) as { prompt: string };
+      requestPrompt = request.prompt;
+      return new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 });
+    },
+  });
+  const match = requestPrompt.match(/<sd_cpp_extra_args>([^<]+)<\\/sd_cpp_extra_args>/);
+  assert.ok(match);
+  const args = JSON.parse(match[1]!) as Record<string, unknown>;
+  assert.deepEqual(args.ref_images, [`data:image/webp;base64,${encoded}`]);
+  await assert.rejects(generateLocalDiffusionImage({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'invalid reference',
+    referenceImage: Uint8Array.from([1, 2, 3]),
+    fetchImpl: async () => new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 }),
+  }), /RESPONSE_NOT_WEBP/);
 });
