@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { generateOpenAIStructuredJson, getGenerationProviderMode, isGeminiAllowed, isGeminiFreeTierConfirmed, isOpenAIAllowed, isOpenAIConfigured, isPaidAiProviderAllowed } from './aiProvider.ts';
+import { generateOpenAIStructuredJson, getGenerationProviderMode, isGeminiAllowed, isGeminiFreeTierConfirmed, isOpenAIAllowed, isOpenAIConfigured, isPaidAiProviderAllowed, isSharedGeminiFreeTierAllowed } from './aiProvider.ts';
 
 const originalFetch = globalThis.fetch;
 const originalApiKey = process.env.OPENAI_API_KEY;
@@ -9,6 +9,7 @@ const originalModel = process.env.OPENAI_MODEL;
 const originalPaid = process.env.AI_ALLOW_PAID_PROVIDER;
 const originalGeminiFree = process.env.GEMINI_API_FREE_TIER_CONFIRMED;
 const originalGeminiKey = process.env.GEMINI_API_KEY;
+const originalSharedGemini = process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -24,6 +25,8 @@ afterEach(() => {
   else process.env.GEMINI_API_FREE_TIER_CONFIRMED = originalGeminiFree;
   if (originalGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
   else process.env.GEMINI_API_KEY = originalGeminiKey;
+  if (originalSharedGemini === undefined) delete process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER;
+  else process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER = originalSharedGemini;
 });
 
 test('provider mode defaults to auto and rejects unknown values', () => {
@@ -128,9 +131,15 @@ test('Gemini is allowed only after explicit Free Tier attestation or paid opt-in
   delete process.env.AI_ALLOW_PAID_PROVIDER;
   process.env.GEMINI_API_FREE_TIER_CONFIRMED = 'true';
   assert.equal(isGeminiFreeTierConfirmed(), true);
+  assert.equal(isGeminiAllowed(), false);
+  assert.equal(isSharedGeminiFreeTierAllowed(), false);
+
+  process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER = 'true';
+  assert.equal(isSharedGeminiFreeTierAllowed(), true);
   assert.equal(isGeminiAllowed(), true);
 
   delete process.env.GEMINI_API_FREE_TIER_CONFIRMED;
+  delete process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER;
   assert.equal(isGeminiAllowed(), false);
 
   process.env.AI_ALLOW_PAID_PROVIDER = 'true';
