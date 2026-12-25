@@ -224,6 +224,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [diffusionStatus, setDiffusionStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
   const [diffusionBusy, setDiffusionBusy] = useState(false);
   const [diffusionTurnaroundProgress, setDiffusionTurnaroundProgress] = useState(0);
+  const [diffusionTurnaroundActive, setDiffusionTurnaroundActive] = useState(false);
   const diffusionAbortRef = useRef<AbortController | null>(null);
 
   const [valTriangles, setValTriangles] = useState(4200);
@@ -686,6 +687,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
 
     setDiffusionBusy(true);
     setDiffusionTurnaroundProgress(0);
+    setDiffusionTurnaroundActive(true);
     try {
       const capabilities = await checkLocalDiffusionServer(diffusionUrl);
       const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
@@ -729,6 +731,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       onNotify('err', message);
     } finally {
       diffusionAbortRef.current = null;
+      setDiffusionTurnaroundActive(false);
       setDiffusionBusy(false);
     }
   };
@@ -952,9 +955,9 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[10px] text-slate-500">Turnaround karakter menjalankan delapan request berurutan agar penggunaan memori tetap terkendali.</p>
           <button type="button" onClick={() => void handleGenerateLocalTurnaround()} disabled={diffusionBusy || !diffusionPrompt.trim() || diffusionRole !== 'character' || importedAssets.length + 8 > 8} className="min-h-[40px] px-4 rounded-lg border border-[#a4f36c] text-emerald-700 dark:text-[#a4f36c] text-xs font-bold disabled:opacity-40">
-            {diffusionBusy && diffusionTurnaroundProgress > 0 ? `Turnaround ${diffusionTurnaroundProgress}/8…` : 'Generate 8 arah karakter'}
+            {diffusionTurnaroundActive ? `Turnaround ${diffusionTurnaroundProgress}/8…` : 'Generate 8 arah karakter'}
           </button>
-          {diffusionBusy && (
+          {diffusionTurnaroundActive && (
             <button type="button" onClick={() => diffusionAbortRef.current?.abort()} className="min-h-[40px] px-3 rounded-lg border border-rose-300 text-rose-700 dark:text-rose-300 text-xs font-semibold">
               Batalkan
             </button>
