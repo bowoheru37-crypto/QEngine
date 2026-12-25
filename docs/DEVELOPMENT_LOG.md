@@ -1502,3 +1502,5 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Important limitation: this is prompt orchestration and not a diffusion/image model or proof of photorealistic output. Eight-direction/camera requirements are guidance for character asset generation; generated media still requires artifact inspection, consistency checks and runtime validation.
 - Validation status: GitHub branch created from main `b16de5869e199380f698564b299ea9e61fcecdb8`; exact-head CI has not yet completed at this log entry. No merge to main, deployment, live-provider call or physical-device test is claimed.
 - Next: run exact-head Validate, Web E2E, Agent API Container, MCP Bridge and Secret Scanning; inspect failures; then continue selective adaptation of local memory, procedural drawing, humanoid anatomy and generator QA only where QEngine has no canonical equivalent.
+
+- Follow-up refinement: `server/creativeVariation.ts` now retains multiple requested colors and additional explicit asset exclusions (watermark/border), rather than preserving only the first color token. Added a regression test; exact-head CI rerun required.
