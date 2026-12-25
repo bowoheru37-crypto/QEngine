@@ -1646,3 +1646,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Audited ten relevant projects spanning local diffusion, ControlNet, procedural noise/WFC, terrain, sprite atlas packing and procedural audio. Recorded project activity signals, source-license notes, platform fit and QEngine disposition in `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`.
 - High-fit references are stable-diffusion.cpp, ControlNet, FastNoiseLite, ghx_proc_gen, THREE.Terrain, ZzFX and ZzFXM; TerraForge3D, FastPack and axodox-machinelearning are retained as algorithm/platform research only. No whole repository or dependency was copied as part of this audit.
 - Explicitly separate source-code licenses from model weights, datasets, third-party binaries and assets. Every future assimilation needs exact upstream commit, notices, copied-file map and QEngine regression tests.
+
+### 2026-12-26 — Local diffusion eight-direction turnaround
+
+- Continued from PR #102 on `integration/mungil-genq-creative-intelligence`; no new branch or parallel asset pipeline created.
+- Added a sequential eight-view character turnaround adapter with fixed orthographic yaw order, derived per-view seeds, progress reporting and cancellation between requests.
+- Added Asset Studio action for character-only turnaround. It requires eight free asset slots and uses the existing canonical asset parser; it does not remove or replace user attachments.
+- Added tests for view order, deterministic seed schedule, seed variation, progress and cancellation; included them in `test:planning-adapter`.
+- Explicit limitation: separately sampled views are text-conditioned and are not reference-locked. Stable identity across the full turnaround requires model-supported image/reference conditioning and visual review.
+- Exact-head CI, live diffusion runtime, output consistency review and physical low-entry Android acceptance are pending.
