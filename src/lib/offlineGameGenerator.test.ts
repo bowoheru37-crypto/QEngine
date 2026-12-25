@@ -98,7 +98,27 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   const svg = decodeURIComponent(atlas.dataUrl.split(',', 2)[1] ?? '');
   assert.match(svg, /<svg[^>]+width="1024"[^>]+height="256"/);
   assert.doesNotMatch(svg, /<script|foreignObject|https:/i);
-  assert.match(atlas.summary, /vector proxy/i);
+  assert.match(atlas.summary, /Loomis-informed/i);
+  assert.match(svg, /data-methods="Vilppu Loomis Reilly Bridgman Asaro Hampton Bargue Notan"/);
+  assert.match(svg, /data-view="front-right" data-yaw="45" data-projection="orthographic"/);
+  assert.match(svg, /data-view="rear-left" data-yaw="225" data-projection="orthographic"/);
+  assert.match(svg, /<ellipse[^>]+rx=/);
+  const cameraAtlas = game.bundledAssets?.find((asset) => asset.name.includes('Camera Study'));
+  assert.ok(cameraAtlas);
+  assert.equal(cameraAtlas.cols, 4);
+  assert.equal(cameraAtlas.rows, 2);
+  assert.deepEqual(cameraAtlas.atlasFrames?.map((frame) => frame.name), [
+    'front-ortho', 'side-ortho', 'rear-ortho', 'eye-level', 'high-angle', 'low-angle', 'isometric',
+  ]);
+  assert.deepEqual(cameraAtlas.atlasFrames?.map((frame) => [frame.x, frame.y]), [
+    [0, 0], [256, 0], [512, 0], [768, 0], [0, 256], [256, 256], [512, 256],
+  ]);
+  const cameraSvg = decodeURIComponent(cameraAtlas.dataUrl.split(',', 2)[1] ?? '');
+  assert.match(cameraSvg, /width="1024" height="512"/);
+  assert.match(cameraSvg, /data-view="high-angle" data-yaw="35" data-projection="perspective" data-elevation="35"/);
+  assert.match(cameraSvg, /data-view="low-angle" data-yaw="35" data-projection="perspective" data-elevation="-25"/);
+  assert.match(cameraSvg, /data-view="isometric" data-yaw="45" data-projection="orthographic" data-elevation="35\.264"/);
+  assert.doesNotMatch(cameraSvg, /<script|foreignObject|https:/i);
   const model = game.bundledAssets?.find((asset) => asset.format === 'glb');
   assert.ok(model);
   assert.equal(model.modelInfo?.animationCount, 0);
