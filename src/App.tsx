@@ -471,7 +471,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [authModalOpen, menuOpen, activeTab, view, authRedirectPending, persistedSession, notify]);
+  }, [authModalOpen, menuOpen, activeTab, view, authRedirectPending, persistedSession, pendingGeneration, notify]);
 
   const loadProjectWorldDocuments = useCallback(async (projectId?: string) => {
     if (!projectId) {
