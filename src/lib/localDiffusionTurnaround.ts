@@ -2,6 +2,8 @@ import {
   buildLocalDiffusionPrompt,
   createLocalDiffusionSeed,
   generateLocalDiffusionImage,
+  checkLocalDiffusionServer,
+  supportsLocalDiffusionReferenceImages,
   type LocalDiffusionAssetRole,
   type LocalDiffusionCameraView,
   type LocalDiffusionImage,
@@ -27,6 +29,7 @@ export interface LocalDiffusionTurnaroundFrame {
 export interface LocalDiffusionTurnaroundResult {
   seed: number;
   frames: LocalDiffusionTurnaroundFrame[];
+  referenceConditioningApplied: boolean;
 }
 
 function deriveViewSeed(seed: number, index: number): number {
@@ -49,6 +52,8 @@ export async function generateLocalDiffusionTurnaround(
     throw new Error('LOCAL_DIFFUSION_SEED_INVALID');
   }
 
+  const capabilities = await checkLocalDiffusionServer(options.baseUrl, options.fetchImpl, options.signal);
+  const referenceConditioningApplied = supportsLocalDiffusionReferenceImages(capabilities);
   const frames: LocalDiffusionTurnaroundFrame[] = [];
   const views = LOCAL_DIFFUSION_TURNAROUND_VIEWS;
   for (let index = 0; index < views.length; index += 1) {
@@ -56,7 +61,7 @@ export async function generateLocalDiffusionTurnaround(
     const view = views[index]!.value;
     const viewSeed = deriveViewSeed(seed, index);
     const viewPrompt = buildLocalDiffusionPrompt(
-      `Character turnaround study. Preserve the same subject identity, facial features, costume, proportions, silhouette, materials, palette, lighting, camera elevation, orthographic scale and ground pivot across all eight views. This is view ${index + 1} of 8. Do not redesign the character. ${prompt}`,
+      `Character turnaround study. Preserve the same subject identity, facial features, costume, proportions, silhouette, materials, palette, lighting, camera elevation, orthographic scale and ground pivot across all eight views. This is view ${index + 1} of 8. Do not redesign the character. ${referenceConditioningApplied && index > 0 ? 'Use the supplied first-view reference image as the immutable identity anchor; change only the orthographic yaw and do not reinterpret the face, costume or proportions.' : ''} ${prompt}`,
       options.role ?? 'character',
       view
     );
@@ -64,10 +69,13 @@ export async function generateLocalDiffusionTurnaround(
       ...options,
       prompt: viewPrompt,
       seed: viewSeed,
+      ...(referenceConditioningApplied && index > 0 && frames[0]
+        ? { referenceImage: frames[0].image.bytes }
+        : {}),
     });
     frames.push({ view, seed: viewSeed, image });
     options.onProgress?.(index + 1, views.length, view);
   }
 
-  return { seed, frames };
+  return { seed, frames, referenceConditioningApplied };
 }
