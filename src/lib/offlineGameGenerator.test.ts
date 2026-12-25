@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
 import test from 'node:test';
 import { buildOfflineGamePlan, generateOfflineGame } from './offlineGameGenerator.ts';
+import { sanitizeSvgBytes } from './svgSanitizer.ts';
 
 test('offline game generation works without provider configuration', () => {
   const game = generateOfflineGame({ prompt: 'Create a cyberpunk tower defense game', seed: 123 });
@@ -119,6 +120,11 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.match(cameraSvg, /data-view="low-angle" data-yaw="35" data-projection="perspective" data-elevation="-25"/);
   assert.match(cameraSvg, /data-view="isometric" data-yaw="45" data-projection="orthographic" data-elevation="35\.264"/);
   assert.doesNotMatch(cameraSvg, /<script|foreignObject|https:/i);
+  for (const svgText of [svg, cameraSvg]) {
+    const sanitized = new TextDecoder().decode(sanitizeSvgBytes(new TextEncoder().encode(svgText)));
+    assert.match(sanitized, /<svg[\\s>]/i);
+    assert.doesNotMatch(sanitized, /<script|foreignObject|javascript:/i);
+  }
   const model = game.bundledAssets?.find((asset) => asset.format === 'glb');
   assert.ok(model);
   assert.equal(model.modelInfo?.animationCount, 0);
