@@ -190,6 +190,7 @@ jobs:
             requested_auth_sdk = [
               request for request in requests
               if request.get("url") in sdk_urls
+              or "/assets/index.esm-" in request.get("url", "")
             ]
             assert not requested_auth_entry and not requested_auth_sdk, (
               "Guest generator route made a Firebase Auth network request"
