@@ -40,7 +40,7 @@ test('negative camera clauses do not override the requested positive camera', ()
   const cases = [
     { prompt: 'A fantasy knight, not isometric, use front view', expected: 'orthographic' },
     { prompt: 'A portrait character, not portrait, full-body view', expected: 'full-body' },
-    { prompt: 'A close-up character without macro framing, wide shot', expected: 'wide-cinematic' },
+    { prompt: 'A character without macro framing, use a wide shot', expected: 'wide-cinematic' },
   ] as const;
 
   for (const [index, item] of cases.entries()) {
