@@ -1578,3 +1578,13 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Quality boundary: this is text-conditioned, not reference-locked identity preservation. It does not guarantee matching face/costume/proportions across independently generated views. Reference conditioning and visual QA remain required before production use.
 - Validation: new focused tests cover eight-view order, unique deterministic per-view seeds, same-seed replay, changed-seed variation, progress and abort. Exact-head CI has not yet run for this update; no test pass is claimed here.
 - Branch: `integration/mungil-genq-creative-intelligence`; PR #102 remains Draft and unmerged. Preserve history and do not promote until exact-head checks and live local-runtime/visual/mobile gates pass.
+
+### 2026-12-26 — Domain-native procedural refinement adapters
+
+- Extended the shared bounded refinement contract with an SVG-specific pass pipeline (structure, active-content rejection, finite-value checks and normalized output) and an indexed-triangle mesh pipeline (coordinate bounds, duplicate-vertex welding, invalid-index checks and degenerate-face removal).
+- Connected the SVG adapter to the canonical offline scene background and character/camera spritesheet generation before data-URL serialization.
+- Connected the mesh adapter to the existing static low-poly GLB proxy before buffer packing; geometry remains a clearly labelled static proxy, not a rigged character.
+- Added regression tests for SVG structure/security and mesh welding/degenerate-face removal, including invalid coordinate rejection.
+- The existing native local diffusion second pass remains the image refinement owner; the existing edge-aware signal pipeline remains the audio refinement owner.
+- Remaining unsupported/native-adapter gaps are explicitly listed in docs/LOCAL_AI_GENERATION_CONTRACT.md: shader compilation/reflection, advanced vertex/mesh refinement, VFX graph simulation, parallax decomposition, exact tile edge matching, PBR texture channel validation, video frame refinement and source-code AST refinement.
+- Changes are committed on integration/mungil-genq-creative-intelligence; exact-head CI is required before treating these changes as validated. PR #102 remains Draft/unmerged; no mainline history is changed.
