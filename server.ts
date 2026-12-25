@@ -456,7 +456,7 @@ function requireAgentAuth(req: Request, res: Response, next: NextFunction): void
 function mapGeminiError(err: unknown): { status: number; message: string } {
   const msg = err instanceof Error ? err.message : String(err);
   if (msg === 'OPENAI_API_KEY_MISSING' || msg === 'AI_PROVIDER_NOT_CONFIGURED') {
-    return { status: 503, message: 'Belum ada provider AI yang dikonfigurasi. Tambahkan OPENAI_API_KEY atau GEMINI_API_KEY pada server secrets.' };
+    return { status: 503, message: 'AI_PROVIDER_NOT_CONFIGURED: provider berbayar nonaktif secara default. Untuk Gemini tanpa biaya, konfirmasi hanya jika project benar-benar berada pada Free Tier dan billing tidak tertaut; jika tidak, generator lokal akan digunakan.' };
   }
   if (msg === 'AI_PROVIDER_INVALID') {
     return { status: 500, message: 'Konfigurasi AI_PROVIDER tidak valid. Gunakan auto, openai, atau gemini.' };
@@ -1055,7 +1055,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
     providerMode !== 'openai' && Boolean(ai) && isGeminiFreeTierConfirmed();
   const useOpenAiFirst =
     providerMode === 'openai' ||
-    (providerMode === 'auto' && openaiAllowed && !preferConfirmedFreeGemini && !ai);
+    (providerMode === 'auto' && openaiAllowed && !preferConfirmedFreeGemini);
 
   if (useOpenAiFirst) {
     try {
