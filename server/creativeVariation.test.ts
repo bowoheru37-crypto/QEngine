@@ -36,6 +36,23 @@ test('explicit camera and visual style remain hard constraints', () => {
   assert.ok(plan.constraints.some((item) => item.includes('no logo')));
 });
 
+test('negative camera clauses do not override the requested positive camera', () => {
+  const cases = [
+    { prompt: 'A fantasy knight, not isometric, use front view', expected: 'orthographic' },
+    { prompt: 'A portrait character, not portrait, full-body view', expected: 'full-body' },
+    { prompt: 'A close-up character without macro framing, wide shot', expected: 'wide-cinematic' },
+  ] as const;
+
+  for (const [index, item] of cases.entries()) {
+    const plan = buildCreativeVariationPlan({
+      prompt: item.prompt,
+      seed: 900 + index,
+      variationIndex: index,
+    });
+    assert.equal(plan.camera, item.expected, item.prompt);
+  }
+});
+
 test('character assets receive Loomis construction and separated eight-direction camera guidance', () => {
   const plan = buildCreativeVariationPlan({
     prompt: 'Create a game character sprite sheet for a fantasy knight',
