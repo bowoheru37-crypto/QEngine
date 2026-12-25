@@ -1679,3 +1679,5 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added Asset Studio controls for one locally generated 256×256 WebM clip, with progress text and cancellation. Requested frame count and FPS are only hints: actual model-family output metadata is authoritative.
 - Added a dedicated regression suite and included it in CI validation.
 - This delivers the client adapter and UI, not a claim that a video model is installed, inference succeeded on a live host, or output is production-quality. Runtime/model/CORS, visual motion review and physical Android acceptance remain pending.
+
+- Extended local video diffusion with capability-gated native high-noise denoising. Asset Studio requests the optional second video stage only when the loaded video model advertises support; unsupported models keep their native recipe defaults. The result metadata reports whether the pass ran.
