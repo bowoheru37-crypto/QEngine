@@ -1671,3 +1671,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added focused helper, shader, parallax and offline scene regression tests; registered the frontier helper suite in the required validation script.
 - No additional provider router, model runtime, model weight, npm runtime package or parallel asset schema was introduced.
 - These stages are still not equivalent to real Godot compilation, diffusion for video/3D/source-code, full PBR synthesis, exact raster tile seamlessness, rigged animation or reference-locked eight-direction output.
+
+### 2026-12-26 — Local video diffusion generation
+
+- Added a local-only asynchronous video diffusion adapter using stable-diffusion.cpp's native `vid_gen` job API, reusing QEngine's local URL validation and asset import contract.
+- Added capability negotiation, bounded polling, abort cancellation, WebM/video-track validation, returned frame/FPS metadata and hard mobile-size rejection.
+- Added Asset Studio controls for one locally generated 256×256 WebM clip, with progress text and cancellation. Requested frame count and FPS are only hints: actual model-family output metadata is authoritative.
+- Added a dedicated regression suite and included it in CI validation.
+- This delivers the client adapter and UI, not a claim that a video model is installed, inference succeeded on a live host, or output is production-quality. Runtime/model/CORS, visual motion review and physical Android acceptance remain pending.
