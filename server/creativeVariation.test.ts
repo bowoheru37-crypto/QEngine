@@ -59,6 +59,19 @@ test('negative color clauses are not promoted to positive constraints', () => {
   assert.ok(!plan.constraints.some((item) => item.includes('red')));
 });
 
+test('all requested colors and additional negative constraints are preserved', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'A red and blue armor with gold trim, without watermark, no border',
+    seed: 17,
+    variationIndex: 3,
+  });
+  assert.ok(plan.constraints.some((item) => item.includes('red')));
+  assert.ok(plan.constraints.some((item) => item.includes('blue')));
+  assert.ok(plan.constraints.some((item) => item.includes('gold')));
+  assert.ok(plan.constraints.some((item) => item.includes('without watermark')));
+  assert.ok(plan.constraints.some((item) => item.includes('no border')));
+});
+
 test('invalid seeds and variation indexes are rejected', () => {
   assert.throws(() => buildCreativeVariationPlan({ prompt: 'robot', seed: -1, variationIndex: 0 }), /CREATIVE_SEED/);
   assert.throws(() => buildCreativeVariationPlan({ prompt: 'robot', seed: 1, variationIndex: -1 }), /CREATIVE_VARIATION_INDEX/);
