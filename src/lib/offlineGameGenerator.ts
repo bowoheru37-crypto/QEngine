@@ -193,59 +193,243 @@ const CHARACTER_DIRECTIONS = [
   { name: 'front-left', yaw: 315 },
 ] as const;
 
-function buildOfflineCharacterAtlas(plan: OfflineGamePlan): BundledGameAsset {
+interface OfflineFigureStudy {
+  id: string;
+  yaw: number;
+  projection: 'orthographic' | 'perspective';
+  elevation: number;
+}
+
+const OFFLINE_CAMERA_STUDIES: readonly OfflineFigureStudy[] = [
+  { id: 'front-ortho', yaw: 0, projection: 'orthographic', elevation: 0 },
+  { id: 'side-ortho', yaw: 90, projection: 'orthographic', elevation: 0 },
+  { id: 'rear-ortho', yaw: 180, projection: 'orthographic', elevation: 0 },
+  { id: 'eye-level', yaw: 35, projection: 'perspective', elevation: 0 },
+  { id: 'high-angle', yaw: 35, projection: 'perspective', elevation: 35 },
+  { id: 'low-angle', yaw: 35, projection: 'perspective', elevation: -25 },
+  { id: 'isometric', yaw: 45, projection: 'orthographic', elevation: 35.264 },
+];
+
+interface OfflineFigureMetrics {
+  headScale: number;
+  verticalSquash: number;
+  shoulderScale: number;
+  pelvisScale: number;
+  legScale: number;
+  shadowY: number;
+}
+
+function getOfflineFigureMetrics(study: OfflineFigureStudy): OfflineFigureMetrics {
+  switch (study.id) {
+    case 'high-angle':
+      return { headScale: 1.16, verticalSquash: 0.88, shoulderScale: 1.12, pelvisScale: 0.84, legScale: 0.82, shadowY: 8 };
+    case 'low-angle':
+      return { headScale: 0.9, verticalSquash: 1.02, shoulderScale: 0.94, pelvisScale: 1.14, legScale: 1.12, shadowY: 3 };
+    case 'isometric':
+      return { headScale: 1.08, verticalSquash: 0.84, shoulderScale: 1.08, pelvisScale: 0.9, legScale: 0.9, shadowY: 10 };
+    default:
+      return { headScale: 1, verticalSquash: 1, shoulderScale: 1, pelvisScale: 1, legScale: 1, shadowY: 5 };
+  }
+}
+
+function buildOfflineFigureMarkup(
+  plan: OfflineGamePlan,
+  study: OfflineFigureStudy,
+  centerX: number,
+  cellTop: number,
+  cellWidth: number,
+  cellHeight: number,
+  label: string
+): string {
   const [background, accent, gold, danger] = plan.palette;
-  const cells = CHARACTER_DIRECTIONS.map((direction, index) => {
-    const center = index * 128 + 64;
-    const profile = direction.yaw === 90 || direction.yaw === 270;
-    const threeQuarter = direction.yaw === 45 || direction.yaw === 135 || direction.yaw === 225 || direction.yaw === 315;
-    const width = profile ? 0.48 : threeQuarter ? 0.78 : 1;
-    const faceVisible = direction.yaw !== 180 && direction.yaw !== 135 && direction.yaw !== 225;
-    const eye = faceVisible ? `<circle cx="5" cy="59" r="2.3" fill="#111827"/>` : '';
-    const nose = direction.yaw === 45 || direction.yaw === 90 || direction.yaw === 315
-      ? `<path d="M13 64 L24 69 L13 72Z" fill="${gold}"/>`
-      : '';
-    const rearMark = direction.yaw === 180 || direction.yaw === 135 || direction.yaw === 225
-      ? `<path d="M-14 88 Q0 78 14 88 L18 150 Q0 160 -18 150Z" fill="${danger}" opacity=".55"/>`
-      : '';
-    const flip = direction.yaw >= 180 ? -1 : 1;
-    return `<g transform="translate(${center} 0) scale(${flip * width} 1)">
-<ellipse cx="0" cy="226" rx="30" ry="7" fill="#020617" opacity=".55"/>
-<path d="M-12 76 Q0 69 12 76 L22 143 L-22 143Z" fill="${accent}" stroke="#f8fafc" stroke-opacity=".5" stroke-width="2"/>
-<path d="M-10 84 L-27 91 L-32 137 L-22 139 L-12 112 M10 84 L27 91 L32 137 L22 139 L12 112" fill="none" stroke="${gold}" stroke-width="9" stroke-linecap="round"/>
-<path d="M-18 140 L-18 197 L-24 220 L-7 222 L0 160 L7 222 L24 220 L18 197 L18 140Z" fill="${danger}" stroke="#f8fafc" stroke-opacity=".36" stroke-width="2"/>
-<path d="M-19 220 L-27 231 L-3 231 L-1 220 M19 220 L27 231 L3 231 L1 220" fill="#cbd5e1"/>
-<path d="M-16 84 Q0 73 16 84 L22 102 L0 117 L-22 102Z" fill="${gold}" opacity=".88"/>
-<ellipse cx="0" cy="57" rx="16" ry="20" fill="#d6a27b" stroke="#f8fafc" stroke-opacity=".55" stroke-width="2"/>
-<path d="M-16 55 Q-14 34 0 35 Q16 36 16 55 L10 49 Q0 44 -10 50Z" fill="${background}" stroke="${gold}" stroke-width="2"/>
-${eye}${nose}${rearMark}
-<path d="M-12 70 Q0 76 12 70" fill="none" stroke="#7c2d12" stroke-width="2" opacity=".7"/>
-</g>`;
+  const metrics = getOfflineFigureMetrics(study);
+  const yawRadians = study.yaw * Math.PI / 180;
+  const cosine = Math.cos(yawRadians);
+  const sine = Math.sin(yawRadians);
+  const profile = Math.abs(cosine) < 0.35;
+  const backFacing = cosine < -0.35;
+  const yawWidth = profile ? 0.58 : (Math.abs(cosine) < 0.9 ? 0.84 : 1);
+  const facingSign = sine >= 0 ? 1 : -1;
+  const baseY = cellTop + cellHeight * 0.91;
+  const figureTop = cellTop + cellHeight * 0.13;
+  const figureHeight = (baseY - figureTop) * metrics.verticalSquash;
+  const headUnit = figureHeight / 7.5;
+  const headRx = headUnit * 0.48 * metrics.headScale;
+  const headRy = headUnit * 0.58 * metrics.headScale;
+  const headCy = figureTop + headRy + 3;
+  const neckY = headCy + headRy * 0.82;
+  const shoulderY = figureTop + figureHeight * 0.29;
+  const ribTop = shoulderY + headUnit * 0.3;
+  const ribBottom = ribTop + headUnit * 1.12;
+  const pelvisTop = ribBottom + headUnit * 0.1;
+  const pelvisBottom = pelvisTop + headUnit * 0.76;
+  const shoulderSpan = headUnit * 0.91 * metrics.shoulderScale * yawWidth;
+  const pelvisSpan = headUnit * 0.62 * metrics.pelvisScale * yawWidth;
+  const elbowY = shoulderY + headUnit * 1.0;
+  const wristY = elbowY + headUnit * 0.86;
+  const hipY = pelvisTop + headUnit * 0.22;
+  const kneeY = pelvisBottom + headUnit * 1.0 * metrics.legScale;
+  const ankleY = Math.min(baseY - headUnit * 0.18, kneeY + headUnit * 0.98 * metrics.legScale);
+  const leftShoulderX = centerX - shoulderSpan;
+  const rightShoulderX = centerX + shoulderSpan;
+  const leftHipX = centerX - pelvisSpan * 0.62;
+  const rightHipX = centerX + pelvisSpan * 0.62;
+  const limbStroke = Math.max(4, headUnit * 0.28);
+  const legStroke = Math.max(5, headUnit * 0.34);
+  const sideOffset = profile ? facingSign * headUnit * 0.12 : 0;
+  const headCenterX = centerX + (profile ? facingSign * headUnit * 0.1 : 0);
+  const eyeMarkup = backFacing
+    ? ''
+    : profile
+      ? '<ellipse cx="' + (headCenterX + facingSign * headRx * 0.52) + '" cy="' + (headCy - headRy * 0.03) + '" rx="' + (headRx * 0.08) + '" ry="' + (headRy * 0.1) + '" fill="#172033"/>'
+      : '<ellipse cx="' + (headCenterX - headRx * 0.36) + '" cy="' + (headCy - headRy * 0.02) + '" rx="' + (headRx * 0.08) + '" ry="' + (headRy * 0.1) + '" fill="#172033"/><ellipse cx="' + (headCenterX + headRx * 0.36) + '" cy="' + (headCy - headRy * 0.02) + '" rx="' + (headRx * 0.08) + '" ry="' + (headRy * 0.1) + '" fill="#172033"/>';
+  const faceCenterline = backFacing
+    ? ''
+    : '<path d="M' + (headCenterX + sideOffset) + ' ' + (headCy - headRy * 0.72) + ' Q' + (headCenterX + sideOffset * 1.5) + ' ' + headCy + ' ' + (headCenterX + sideOffset) + ' ' + (headCy + headRy * 0.77) + '" fill="none" stroke="#713f32" stroke-width="1.1" opacity=".58"/>';
+  const hairMarkup = backFacing
+    ? '<path d="M' + (headCenterX - headRx * 1.02) + ' ' + (headCy - headRy * 0.15) + ' Q' + headCenterX + ' ' + (headCy - headRy * 1.3) + ' ' + (headCenterX + headRx * 1.02) + ' ' + (headCy - headRy * 0.15) + ' L' + (headCenterX + headRx * .84) + ' ' + (headCy + headRy * .95) + ' Q' + headCenterX + ' ' + (headCy + headRy * 1.15) + ' ' + (headCenterX - headRx * .84) + ' ' + (headCy + headRy * .95) + 'Z" fill="' + background + '" stroke="' + gold + '" stroke-width="1.7"/>'
+    : '<path d="M' + (headCenterX - headRx) + ' ' + (headCy - headRy * .12) + ' Q' + (headCenterX - headRx * .88) + ' ' + (headCy - headRy * 1.2) + ' ' + headCenterX + ' ' + (headCy - headRy * 1.12) + ' Q' + (headCenterX + headRx * 1.04) + ' ' + (headCy - headRy * .9) + ' ' + (headCenterX + headRx) + ' ' + (headCy - headRy * .08) + ' L' + (headCenterX + headRx * .56) + ' ' + (headCy - headRy * .32) + ' Q' + headCenterX + ' ' + (headCy - headRy * .64) + ' ' + (headCenterX - headRx * .58) + ' ' + (headCy - headRy * .28) + 'Z" fill="' + background + '" stroke="' + gold + '" stroke-width="1.7"/>';
+  const capeMarkup = backFacing
+    ? '<path d="M' + (centerX - shoulderSpan * .8) + ' ' + (shoulderY + 2) + ' Q' + centerX + ' ' + (shoulderY - 3) + ' ' + (centerX + shoulderSpan * .8) + ' ' + (shoulderY + 2) + ' L' + (centerX + pelvisSpan * .9) + ' ' + (baseY - headUnit * .6) + ' Q' + centerX + ' ' + (baseY + 2) + ' ' + (centerX - pelvisSpan * .9) + ' ' + (baseY - headUnit * .6) + 'Z" fill="' + danger + '" opacity=".42" stroke="' + gold + '" stroke-opacity=".45" stroke-width="1.3"/>'
+    : '';
+  const labelSize = Math.max(7, cellWidth * 0.055);
+  const viewLabel = '<text x="' + centerX + '" y="' + (cellTop + 13) + '" fill="#e2e8f0" font-size="' + labelSize + '" text-anchor="middle" font-family="system-ui,sans-serif">' + label + '</text>';
+  const horizonY = figureTop + figureHeight * (study.elevation > 0 ? 0.24 : (study.elevation < 0 ? 0.68 : 0.47));
+  const cameraHorizon = study.projection === 'perspective'
+    ? '<path d="M' + (centerX - cellWidth * .37) + ' ' + horizonY + ' H' + (centerX + cellWidth * .37) + '" stroke="#cbd5e1" stroke-width=".8" stroke-dasharray="3 3" opacity=".25"/>'
+    : '';
+  const armPath = 'M' + leftShoulderX + ' ' + (shoulderY + headUnit * .1) + ' Q' + (leftShoulderX - headUnit * .45) + ' ' + (elbowY - headUnit * .12) + ' ' + (centerX - shoulderSpan * .82) + ' ' + elbowY + ' L' + (centerX - shoulderSpan * .72) + ' ' + wristY + ' M' + rightShoulderX + ' ' + (shoulderY + headUnit * .1) + ' Q' + (rightShoulderX + headUnit * .45) + ' ' + (elbowY - headUnit * .12) + ' ' + (centerX + shoulderSpan * .82) + ' ' + elbowY + ' L' + (centerX + shoulderSpan * .72) + ' ' + wristY;
+  const legPath = 'M' + leftHipX + ' ' + hipY + ' L' + (leftHipX - headUnit * .08) + ' ' + kneeY + ' L' + (leftHipX - headUnit * .1) + ' ' + ankleY + ' M' + rightHipX + ' ' + hipY + ' L' + (rightHipX + headUnit * .08) + ' ' + kneeY + ' L' + (rightHipX + headUnit * .1) + ' ' + ankleY;
+  return viewLabel + cameraHorizon + '<g data-view="' + study.id + '" data-yaw="' + study.yaw + '" data-projection="' + study.projection + '" data-elevation="' + study.elevation + '">' +
+    '<ellipse cx="' + (centerX + cellWidth * .025) + '" cy="' + (baseY + metrics.shadowY) + '" rx="' + (headUnit * (profile ? .7 : 1)) + '" ry="' + (headUnit * .12) + '" fill="#020617" opacity=".42"/>' +
+    capeMarkup +
+    '<path d="M' + leftShoulderX + ' ' + shoulderY + ' Q' + centerX + ' ' + (shoulderY - headUnit * .28) + ' ' + rightShoulderX + ' ' + shoulderY + ' L' + (centerX + pelvisSpan * .65) + ' ' + pelvisTop + ' Q' + centerX + ' ' + (pelvisTop + headUnit * .12) + ' ' + (centerX - pelvisSpan * .65) + ' ' + pelvisTop + 'Z" fill="url(#offline-torso)" stroke="' + background + '" stroke-width="1.3"/>' +
+    '<ellipse cx="' + centerX + '" cy="' + ((ribTop + ribBottom) / 2) + '" rx="' + (headUnit * .67 * metrics.shoulderScale * yawWidth) + '" ry="' + (headUnit * .67) + '" fill="url(#offline-skin)" stroke="#f8fafc" stroke-opacity=".35" stroke-width="1.1"/>' +
+    '<path d="M' + (centerX - pelvisSpan) + ' ' + (pelvisTop + headUnit * .1) + ' Q' + centerX + ' ' + (pelvisTop - headUnit * .1) + ' ' + (centerX + pelvisSpan) + ' ' + (pelvisTop + headUnit * .1) + ' L' + (centerX + pelvisSpan * .82) + ' ' + pelvisBottom + ' Q' + centerX + ' ' + (pelvisBottom + headUnit * .24) + ' ' + (centerX - pelvisSpan * .82) + ' ' + pelvisBottom + 'Z" fill="' + danger + '" stroke="' + gold + '" stroke-width="1.4"/>' +
+    '<path d="M' + (centerX - pelvisSpan * .74) + ' ' + (pelvisTop + headUnit * .18) + ' Q' + centerX + ' ' + (pelvisTop + headUnit * .42) + ' ' + (centerX + pelvisSpan * .74) + ' ' + (pelvisTop + headUnit * .18) + '" fill="none" stroke="' + gold + '" stroke-width="1.3" opacity=".8"/>' +
+    '<path d="M' + (centerX - headUnit * .16) + ' ' + (neckY - 2) + ' L' + (centerX + headUnit * .16) + ' ' + (neckY - 2) + ' L' + (centerX + headUnit * .2) + ' ' + (shoulderY + headUnit * .25) + ' L' + (centerX - headUnit * .2) + ' ' + (shoulderY + headUnit * .25) + 'Z" fill="#b7795b" stroke="' + background + '" stroke-width="1"/>' +
+    '<path d="' + armPath + '" fill="none" stroke="' + gold + '" stroke-width="' + (limbStroke + 2) + '" stroke-linecap="round"/>' +
+    '<path d="' + armPath + '" fill="none" stroke="url(#offline-skin)" stroke-width="' + limbStroke + '" stroke-linecap="round"/>' +
+    '<path d="' + legPath + '" fill="none" stroke="' + danger + '" stroke-width="' + (legStroke + 2) + '" stroke-linecap="round"/>' +
+    '<path d="' + legPath + '" fill="none" stroke="url(#offline-skin)" stroke-width="' + legStroke + '" stroke-linecap="round"/>' +
+    '<path d="M' + (leftHipX - headUnit * .12) + ' ' + ankleY + ' L' + (leftHipX - headUnit * .34) + ' ' + (baseY - 2) + ' L' + (leftHipX + headUnit * .2) + ' ' + (baseY - 2) + ' M' + (rightHipX + headUnit * .12) + ' ' + ankleY + ' L' + (rightHipX + headUnit * .34) + ' ' + (baseY - 2) + ' L' + (rightHipX - headUnit * .2) + ' ' + (baseY - 2) + '" fill="none" stroke="#cbd5e1" stroke-width="' + Math.max(3, limbStroke * .72) + '" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path d="M' + leftShoulderX + ' ' + shoulderY + ' L' + leftHipX + ' ' + hipY + ' M' + rightShoulderX + ' ' + shoulderY + ' L' + rightHipX + ' ' + hipY + '" fill="none" stroke="' + gold + '" stroke-width="' + Math.max(1, headUnit * .08) + '" opacity=".85"/>' +
+    '<path d="M' + (centerX - headUnit * .55 * yawWidth) + ' ' + (ribTop + headUnit * .4) + ' Q' + centerX + ' ' + (ribTop + headUnit * .58) + ' ' + (centerX + headUnit * .55 * yawWidth) + ' ' + (ribTop + headUnit * .4) + ' M' + (centerX - headUnit * .48 * yawWidth) + ' ' + (ribBottom - headUnit * .25) + ' Q' + centerX + ' ' + (ribBottom - headUnit * .06) + ' ' + (centerX + headUnit * .48 * yawWidth) + ' ' + (ribBottom - headUnit * .25) + '" fill="none" stroke="#f8fafc" stroke-opacity=".42" stroke-width="1.1"/>' +
+    '<path d="M' + (centerX - headUnit * .46 * yawWidth) + ' ' + (shoulderY + headUnit * .04) + ' Q' + centerX + ' ' + (shoulderY - headUnit * .38) + ' ' + (centerX + headUnit * .46 * yawWidth) + ' ' + (shoulderY + headUnit * .04) + '" fill="none" stroke="' + gold + '" stroke-width="' + Math.max(2, headUnit * .18) + '" stroke-linecap="round"/>' +
+    '<ellipse cx="' + leftShoulderX + '" cy="' + shoulderY + '" rx="' + (headUnit * .25) + '" ry="' + (headUnit * .3) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.3"/>' +
+    '<ellipse cx="' + rightShoulderX + '" cy="' + shoulderY + '" rx="' + (headUnit * .25) + '" ry="' + (headUnit * .3) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.3"/>' +
+    '<circle cx="' + (centerX - shoulderSpan * .82) + '" cy="' + elbowY + '" r="' + (headUnit * .13) + '" fill="' + gold + '" stroke="' + background + '" stroke-width="1"/>' +
+    '<circle cx="' + (centerX + shoulderSpan * .82) + '" cy="' + elbowY + '" r="' + (headUnit * .13) + '" fill="' + gold + '" stroke="' + background + '" stroke-width="1"/>' +
+    '<circle cx="' + leftHipX + '" cy="' + hipY + '" r="' + (headUnit * .12) + '" fill="' + gold + '"/>' +
+    '<circle cx="' + rightHipX + '" cy="' + hipY + '" r="' + (headUnit * .12) + '" fill="' + gold + '"/>' +
+    '<circle cx="' + (leftHipX - headUnit * .08) + '" cy="' + kneeY + '" r="' + (headUnit * .17) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.2"/>' +
+    '<circle cx="' + (rightHipX + headUnit * .08) + '" cy="' + kneeY + '" r="' + (headUnit * .17) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.2"/>' +
+    '<path d="M' + (centerX - headUnit * .7 * yawWidth) + ' ' + (ribTop + headUnit * .1) + ' L' + centerX + ' ' + (ribTop + headUnit * .32) + ' L' + (centerX + headUnit * .7 * yawWidth) + ' ' + (ribTop + headUnit * .1) + '" fill="none" stroke="' + gold + '" stroke-width="1.1" opacity=".72"/>' +
+    '<ellipse cx="' + headCenterX + '" cy="' + headCy + '" rx="' + headRx + '" ry="' + headRy + '" fill="url(#offline-skin)" stroke="' + background + '" stroke-width="1.4"/>' +
+    '<path d="M' + (headCenterX - headRx * .72) + ' ' + (headCy + headRy * .25) + ' Q' + headCenterX + ' ' + (headCy + headRy * 1.2) + ' ' + (headCenterX + headRx * .72) + ' ' + (headCy + headRy * .25) + ' Q' + headCenterX + ' ' + (headCy + headRy * .5) + ' ' + (headCenterX - headRx * .72) + ' ' + (headCy + headRy * .25) + 'Z" fill="' + gold + '" fill-opacity=".18" stroke="' + background + '" stroke-opacity=".35" stroke-width=".8"/>' +
+    hairMarkup + eyeMarkup + faceCenterline +
+    '<path d="M' + (headCenterX - headRx * .7) + ' ' + (headCy - headRy * .2) + ' Q' + headCenterX + ' ' + (headCy - headRy * .38) + ' ' + (headCenterX + headRx * .7) + ' ' + (headCy - headRy * .2) + '" fill="none" stroke="' + background + '" stroke-width="1.2" opacity=".65"/>' +
+    '<path d="M' + (centerX - headUnit * .38 * yawWidth) + ' ' + (shoulderY + headUnit * .48) + ' Q' + centerX + ' ' + (shoulderY + headUnit * .68) + ' ' + (centerX + headUnit * .38 * yawWidth) + ' ' + (shoulderY + headUnit * .48) + '" fill="none" stroke="' + gold + '" stroke-width="1.6" opacity=".8"/>' +
+    '<path d="M' + (centerX - headUnit * .16) + ' ' + (pelvisTop + headUnit * .18) + ' L' + (centerX + headUnit * .16) + ' ' + (pelvisTop + headUnit * .18) + ' L' + (centerX + headUnit * .2) + ' ' + (pelvisBottom - headUnit * .06) + ' L' + (centerX - headUnit * .2) + ' ' + (pelvisBottom - headUnit * .06) + 'Z" fill="' + background + '" opacity=".42"/>' +
+    '</g>';
+}
+
+function buildOfflineFigureSheet(
+  plan: OfflineGamePlan,
+  studies: readonly OfflineFigureStudy[],
+  columns: number,
+  cellWidth: number,
+  cellHeight: number,
+  assetId: string,
+  assetName: string,
+  godotPath: string,
+  summary: string
+): BundledGameAsset {
+  const rows = Math.ceil(studies.length / columns);
+  const [background, accent, gold, danger] = plan.palette;
+  const cells = studies.map((study, index) => {
+    const col = index % columns;
+    const row = Math.floor(index / columns);
+    const x = col * cellWidth;
+    const y = row * cellHeight;
+    const center = x + cellWidth / 2;
+    const label = study.id + ' · ' + study.projection + ' · ' + study.yaw + '°/' + study.elevation + '°';
+    return '<g data-cell="' + index + '" data-id="' + study.id + '">' +
+      buildOfflineFigureMarkup(plan, study, center, y, cellWidth, cellHeight, label) +
+      '</g>';
   }).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="256" viewBox="0 0 1024 256">${cells}</svg>`;
+  const separators = studies.map((_study, index) => {
+    const col = index % columns;
+    const row = Math.floor(index / columns);
+    return '<rect x="' + (col * cellWidth) + '" y="' + (row * cellHeight) + '" width="' + cellWidth + '" height="' + cellHeight + '" fill="none" stroke="#cbd5e1" stroke-opacity=".2" stroke-width="1"/>';
+  }).join('');
+  const width = columns * cellWidth;
+  const height = rows * cellHeight;
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" data-methods="Vilppu Loomis Reilly Bridgman Asaro Hampton Bargue Notan">' +
+    '<defs>' +
+    '<linearGradient id="offline-skin" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5c7a2"/><stop offset=".55" stop-color="#c68b68"/><stop offset="1" stop-color="#6b4438"/></linearGradient>' +
+    '<linearGradient id="offline-torso" x1="0" y1="0" x2="0" y2="1"><stop stop-color="' + accent + '"/><stop offset=".48" stop-color="' + background + '"/><stop offset="1" stop-color="' + danger + '"/></linearGradient>' +
+    '<linearGradient id="offline-metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="' + gold + '"/><stop offset=".5" stop-color="#f8fafc"/><stop offset="1" stop-color="' + accent + '"/></linearGradient>' +
+    '</defs><rect width="' + width + '" height="' + height + '" fill="' + background + '"/>' +
+    separators + cells + '</svg>';
   const dataUrl = toSvgDataUrl(svg);
   return {
-    id: `offline-8dir-${plan.fingerprint}-${plan.seed.toString(16)}`,
-    name: `Offline 8-Direction Character Atlas ${plan.fingerprint}`,
+    id: assetId,
+    name: assetName,
     role: 'spritesheet',
     format: 'svg',
     mimeType: 'image/svg+xml',
     byteLength: new TextEncoder().encode(svg).byteLength,
     dataUrl,
-    godotPath: `assets/offline_character_8dir_${plan.fingerprint}.svg`,
-    summary: 'Procedural orthographic vector proxy atlas; 8 directions at 45-degree yaw increments. It is a lightweight placeholder, not a photorealistic image or rigged character.',
-    width: 1024,
-    height: 256,
-    cols: 8,
-    rows: 1,
-    atlasFrames: CHARACTER_DIRECTIONS.map((direction, index) => ({
-      name: direction.name,
-      x: index * 128,
-      y: 0,
-      w: 128,
-      h: 256,
+    godotPath,
+    summary,
+    width,
+    height,
+    cols: columns,
+    rows,
+    atlasFrames: studies.map((study, index) => ({
+      name: study.id,
+      x: (index % columns) * cellWidth,
+      y: Math.floor(index / columns) * cellHeight,
+      w: cellWidth,
+      h: cellHeight,
     })),
   };
+}
+
+/** Eight distinct, same-elevation orthographic views for sprite/turnaround use. */
+function buildOfflineCharacterAtlas(plan: OfflineGamePlan): BundledGameAsset {
+  return buildOfflineFigureSheet(
+    plan,
+    CHARACTER_DIRECTIONS.map((direction) => ({
+      id: direction.name,
+      yaw: direction.yaw,
+      projection: 'orthographic',
+      elevation: 0,
+    })),
+    8,
+    128,
+    256,
+    'offline-8dir-' + plan.fingerprint + '-' + plan.seed.toString(16),
+    'Offline 8-Direction Character Atlas ' + plan.fingerprint,
+    'assets/offline_character_8dir_' + plan.fingerprint + '.svg',
+    'Loomis-informed orthographic vector construction study: 8 directions at fixed 45-degree yaw increments, with gesture, ribcage/pelvis masses, joint landmarks and consistent ground plane. This is a vector proxy, not photorealistic artwork or rigged animation.'
+  );
+}
+
+/** Separate camera sheet: perspective studies do not alter canonical turnaround views. */
+function buildOfflineCameraStudyAtlas(plan: OfflineGamePlan): BundledGameAsset {
+  return buildOfflineFigureSheet(
+    plan,
+    OFFLINE_CAMERA_STUDIES,
+    4,
+    256,
+    256,
+    'offline-camera-' + plan.fingerprint + '-' + plan.seed.toString(16),
+    'Offline Character Camera Study Atlas ' + plan.fingerprint,
+    'assets/offline_character_camera_studies_' + plan.fingerprint + '.svg',
+    'Separate camera matrix: front/side/rear orthographic, eye-level/high-angle/low-angle perspective, and isometric orthographic. The perspective studies adjust form projection cues and horizon, and are not interchangeable with canonical turnaround views.'
+  );
 }
 
 function encodeBase64(bytes: Uint8Array): string {
