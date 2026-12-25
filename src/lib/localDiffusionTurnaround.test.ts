@@ -1,12 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { generateLocalDiffusionTurnaround, LOCAL_DIFFUSION_TURNAROUND_VIEWS } from './localDiffusionTurnaround.ts';
+import { checkLocalDiffusionServer } from './localDiffusion.ts';
 
 const webp = Uint8Array.from([
   0x52, 0x49, 0x46, 0x46, 0x08, 0, 0, 0,
   0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
 ]);
 const encoded = Buffer.from(webp).toString('base64');
+
+const imageCapabilities = {
+  model: { name: 'turnaround-fixture' },
+  supported_modes: ['img_gen'],
+  output_formats_by_mode: { img_gen: ['webp'] },
+  features_by_mode: { img_gen: { ref_images: true } },
+};
+const textOnlyCapabilities = {
+  ...imageCapabilities,
+  features_by_mode: { img_gen: { ref_images: false } },
+};
+
 
 test('turnaround generates all eight fixed yaw views sequentially and deterministically', async () => {
   const requests: Array<{ prompt: string; seed: number }> = [];
@@ -16,7 +29,11 @@ test('turnaround generates all eight fixed yaw views sequentially and determinis
     prompt: 'a bronze forest guardian with a red cloak',
     seed: 77,
     steps: 4,
-    fetchImpl: async (_input, init) => {
+    fetchImpl: async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/sdcpp/v1/capabilities')) {
+        return new Response(JSON.stringify(imageCapabilities), { status: 200 });
+      }
       const body = JSON.parse(String(init?.body)) as { prompt: string };
       const match = body.prompt.match(/"seed":(\d+)/);
       assert.ok(match);
@@ -28,7 +45,17 @@ test('turnaround generates all eight fixed yaw views sequentially and determinis
 
   assert.equal(result.seed, 77);
   assert.equal(result.frames.length, 8);
+  assert.equal(result.referenceConditioningApplied, true);
   assert.equal(requests.length, 8);
+  const nativeArgs = requests.map((request) => {
+    const match = request.prompt.match(/<sd_cpp_extra_args>([^<]+)<\\/sd_cpp_extra_args>/);
+    assert.ok(match);
+    return JSON.parse(match[1]!) as Record<string, unknown>;
+  });
+  assert.equal(nativeArgs[0]?.ref_images, undefined);
+  for (const args of nativeArgs.slice(1)) {
+    assert.deepEqual(args.ref_images, [`data:image/webp;base64,${encoded}`]);
+  }
   assert.equal(new Set(requests.map((request) => request.seed)).size, 8);
   assert.deepEqual(progress, [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.deepEqual(result.frames.map((frame) => frame.view), LOCAL_DIFFUSION_TURNAROUND_VIEWS.map((view) => view.value));
@@ -44,7 +71,11 @@ test('same turnaround seed replays view seeds; changed seed changes them', async
       baseUrl: 'http://127.0.0.1:8368',
       prompt: 'same character',
       seed,
-      fetchImpl: async (_input, init) => {
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        if (url.endsWith('/sdcpp/v1/capabilities')) {
+          return new Response(JSON.stringify(imageCapabilities), { status: 200 });
+        }
         const body = JSON.parse(String(init?.body)) as { prompt: string };
         const match = body.prompt.match(/"seed":(\d+)/);
         assert.ok(match);
@@ -66,11 +97,36 @@ test('turnaround aborts before starting another view', async () => {
     prompt: 'character',
     seed: 1,
     signal: controller.signal,
-    fetchImpl: async () => {
+    fetchImpl: async (input) => {
+      if (String(input).endsWith('/sdcpp/v1/capabilities')) {
+        return new Response(JSON.stringify(imageCapabilities), { status: 200 });
+      }
       requests += 1;
       controller.abort();
       return new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 });
     },
   }), { name: 'AbortError' });
   assert.equal(requests, 1);
+});
+
+
+test('turnaround falls back to text-only views when the model lacks reference-image conditioning', async () => {
+  const prompts: string[] = [];
+  const result = await generateLocalDiffusionTurnaround({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'a bronze guardian with a red cloak',
+    seed: 87,
+    fetchImpl: async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/sdcpp/v1/capabilities')) {
+        return new Response(JSON.stringify(textOnlyCapabilities), { status: 200 });
+      }
+      const body = JSON.parse(String(init?.body)) as { prompt: string };
+      prompts.push(body.prompt);
+      return new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 });
+    },
+  });
+  assert.equal(result.referenceConditioningApplied, false);
+  assert.equal(result.frames.length, 8);
+  assert.ok(prompts.every((prompt) => !prompt.includes('"ref_images"')));
 });
