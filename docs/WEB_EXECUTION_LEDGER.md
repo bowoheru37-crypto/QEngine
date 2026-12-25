@@ -1545,3 +1545,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Unit tests added for model readiness, supported mode, WebP capability, model-default sampling, role-conditioned prompts and all eight yaw/camera prompt variants.
 - The current 512×512 WebP / 350 KB ceiling remains unchanged; generated output still enters through the canonical Asset Studio asset parser.
 - **Pending:** exact-head CI; live local server/model inference; browser CORS/private-network validation; generated asset preview and persistence; low-memory Android fallback. No merge or production deployment.
+
+
+## 2026-12-26 — Expanded local diffusion asset roles
+
+- Added `sprite`, `spritesheet`, `tile`, `atlas`, and `vfx` prompt-conditioning roles to the existing local diffusion registry and Asset Studio selector; no new renderer or asset store.
+- Added unit tests verifying role-specific constraints are materially different and retain the user's brief.
+- Existing response contract remains one validated 512×512 WebP, max 350 KB, through the canonical parser. These are prompt instructions; exact grid, animation continuity, tile edge equality and production visual quality are not yet mechanically guaranteed.
+- Native shader source, vertex/mesh geometry, rigging, audio and video remain separate capabilities and are not represented as completed by this image adapter.
+- Validation: pending exact-head CI after the E2E filename/metadata correction and role expansion.
