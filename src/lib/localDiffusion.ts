@@ -67,6 +67,8 @@ export interface LocalDiffusionOptions {
   height?: number;
   steps?: number;
   refinement?: LocalDiffusionRefinement;
+  /** Optional WebP reference; caller must verify the model's ref_images capability first. */
+  referenceImage?: Uint8Array;
   seed?: number;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
@@ -84,6 +86,25 @@ export function supportsLocalDiffusionRefinement(capabilities: Record<string, un
     Boolean(item && typeof item === 'object' && (item as Record<string, unknown>).name === 'Latent')
   );
   return hires && hasLatent;
+}
+
+/** Model must advertise ref_images in features_by_mode.img_gen. */
+export function supportsLocalDiffusionReferenceImages(capabilities: Record<string, unknown>): boolean {
+  const modes = capabilities.features_by_mode;
+  if (!modes || typeof modes !== 'object' || Array.isArray(modes)) return false;
+  const imageFeatures = (modes as Record<string, unknown>).img_gen;
+  return Boolean(imageFeatures && typeof imageFeatures === 'object'
+    && !Array.isArray(imageFeatures)
+    && (imageFeatures as Record<string, unknown>).ref_images === true);
+}
+
+function encodeReferenceImage(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+  return btoa(binary);
 }
 
 export interface LocalDiffusionImage {
@@ -252,6 +273,7 @@ export async function generateLocalDiffusionImage(
     throw new Error('LOCAL_DIFFUSION_STEPS_INVALID');
   }
   const refinement = options.refinement;
+  if (options.referenceImage) validateImageBytes(options.referenceImage);
   if (refinement && (
     !Number.isInteger(refinement.steps) || refinement.steps < 1 || refinement.steps > 20 ||
     !Number.isFinite(refinement.denoisingStrength) ||
@@ -269,6 +291,7 @@ export async function generateLocalDiffusionImage(
     seed,
     negative_prompt: negativePrompt,
     ...(steps === undefined ? {} : { sample_params: { sample_steps: steps } }),
+    ...(options.referenceImage ? { ref_images: [`data:image/webp;base64,${encodeReferenceImage(options.referenceImage)}`] } : {}),
     ...(refinement ? {
       hires: {
         enabled: true,
