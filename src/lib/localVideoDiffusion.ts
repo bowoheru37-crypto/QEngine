@@ -17,6 +17,8 @@ export interface LocalVideoDiffusionOptions {
   videoFrames?: number;
   fps?: number;
   steps?: number;
+  /** Request a native high-noise video stage when the loaded model advertises it. */
+  preferNativeHighNoise?: boolean;
   seed?: number;
   maxWaitMs?: number;
   pollIntervalMs?: number;
@@ -36,6 +38,7 @@ export interface LocalVideoDiffusionResult {
   durationSec: number;
   mimeType: 'video/webm';
   jobId: string;
+  highNoiseRefinementApplied: boolean;
 }
 
 const MAX_PROMPT_LENGTH = 12_000;
@@ -122,6 +125,12 @@ export async function checkLocalVideoDiffusionServer(
   return capabilities;
 }
 
+export function supportsLocalVideoHighNoise(capabilities: Record<string, unknown>): boolean {
+  const modes = record(capabilities.features_by_mode);
+  const videoFeatures = record(modes?.vid_gen);
+  return videoFeatures?.high_noise === true;
+}
+
 export async function generateLocalDiffusionVideo(
   options: LocalVideoDiffusionOptions
 ): Promise<LocalVideoDiffusionResult> {
@@ -163,6 +172,7 @@ export async function generateLocalDiffusionVideo(
   const fetchImpl = options.fetchImpl ?? fetch;
   const capabilities = await checkLocalVideoDiffusionServer(base, fetchImpl, options.signal);
   const modelName = String(record(capabilities.model)?.name ?? 'local model');
+  const highNoiseRefinementApplied = options.preferNativeHighNoise === true && supportsLocalVideoHighNoise(capabilities);
   const response = await fetchImpl(`${base}/sdcpp/v1/vid_gen`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -179,6 +189,7 @@ export async function generateLocalDiffusionVideo(
       fps,
       seed,
       ...(steps === undefined ? {} : { sample_params: { sample_steps: steps } }),
+      ...(highNoiseRefinementApplied ? { high_noise_sample_params: { sample_steps: steps ?? 6 } } : {}),
       output_format: 'webm',
       output_compression: 80,
       preview: 'none',
@@ -267,6 +278,7 @@ export async function generateLocalDiffusionVideo(
         durationSec: Number((Number(frameCount) / Number(actualFps)).toFixed(3)),
         mimeType: 'video/webm',
         jobId,
+        highNoiseRefinementApplied,
       };
     }
     requestCancel();
