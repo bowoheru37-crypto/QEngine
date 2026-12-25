@@ -6,6 +6,8 @@ export interface OfflineGameOptions {
   prompt: string;
   /** Supply a seed for reproducible output. Omit to create a fresh variation. */
   seed?: number;
+  /** Explicitly taught user knowledge; advisory only. */
+  localMemoryContext?: string;
 }
 
 export interface OfflineGamePlan {
@@ -88,6 +90,16 @@ function titleCase(value: string): string {
   return value.replace(/(^|[\s-])([\p{L}])/gu, (_match, prefix: string, letter: string) => prefix + letter.toLocaleUpperCase('id'));
 }
 
+function inferMemoryPalettePreference(context: string): readonly number[] | undefined {
+  const value = context.normalize('NFC').toLocaleLowerCase('id').slice(0, 1600);
+  if (/\b(pastel|soft pastel|lembut)\b/.test(value)) return [1, 3, 4];
+  if (/\b(warm|hangat|earth tone|earthy)\b/.test(value)) return [0, 3, 5];
+  if (/\b(cool|dingin|sejuk)\b/.test(value)) return [1, 4, 5];
+  if (/\b(neon|vibrant|high contrast|kontras tinggi)\b/.test(value)) return [0, 2, 3];
+  if (/\b(muted|desaturated|redup)\b/.test(value)) return [4, 5, 0];
+  return undefined;
+}
+
 export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan {
   if (!input || typeof input.prompt !== 'string' || input.prompt.trim().length < 3) {
     throw new TypeError('OFFLINE_GAME_PROMPT_INVALID');
@@ -101,7 +113,13 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
   const theme = inferTheme(prompt);
   const fingerprint = hash32(prompt.toLocaleLowerCase('id')).toString(16).padStart(8, '0');
   const mixedSeed = hash32(`${prompt.toLocaleLowerCase('id')}|${seed}`);
-  const palette = choose(PALETTES, mixedSeed);
+  const memoryPalette = inferMemoryPalettePreference(
+    typeof input.localMemoryContext === 'string' ? input.localMemoryContext : ''
+  );
+  const promptHasPaletteConstraint = /\b(red|blue|green|yellow|purple|pink|orange|black|white|brown|gold|silver|cyan|teal|magenta|navy|beige|cream|maroon|turquoise|merah|biru|hijau|kuning|ungu|hitam|putih|cokelat|emas|perak|jingga|krem|monochrome|monokrom|pastel|neon|warm|cool)\b/i.test(prompt);
+  const palette = !promptHasPaletteConstraint && memoryPalette
+    ? PALETTES[choose(memoryPalette, mixedSeed)]!
+    : choose(PALETTES, mixedSeed);
   const words = prompt.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter((word) => word.length > 3);
   const subject = words.slice(0, 3).map((word) => titleCase(word)).join(' ');
   const modeLabel: Record<OfflineGameArchetype, string> = {
