@@ -841,12 +841,12 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           index
         );
         asset.role = 'sprite';
-        asset.summary = `Local diffusion turnaround · ${frame.view} · 512×512 · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} refinement steps` : ''} · seed ${frame.seed} · set ${turnaround.seed}`;
+        asset.summary = `Local diffusion turnaround · ${frame.view} · 512×512 · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} refinement steps` : ''} · ${turnaround.referenceConditioningApplied ? 'reference-conditioned identity anchor (best effort)' : 'text-only identity conditioning; review consistency'} · seed ${frame.seed} · set ${turnaround.seed}`;
         appendParsedAsset(asset);
       }
       setDiffusionLastSeed(turnaround.seed);
       setDiffusionStatus('connected');
-      onNotify('ok', `Turnaround delapan arah selesai. Seed set: ${turnaround.seed}. Periksa konsistensi identitas sebelum produksi.`);
+      onNotify('ok', `Turnaround delapan arah selesai. Seed set: ${turnaround.seed}. ${turnaround.referenceConditioningApplied ? 'Reference-image conditioning aktif sebagai anchor identitas; tetap lakukan pemeriksaan visual.' : 'Model tidak mendukung reference images; setiap view memakai text conditioning dan memerlukan pemeriksaan identitas.'}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Generasi turnaround lokal gagal.';
       setDiffusionStatus('error');
