@@ -129,7 +129,7 @@ test('image generation rejects invalid prompt, dimensions, oversized and malform
 });
 
 
-test('role-aware prompt conditioning preserves the brief and changes the asset direction', () => {
+test('role-aware prompt conditioning preserves the brief and changes the asset direction, including seamless textures', () => {
   const brief = 'A silver-haired ranger in a moonlit forest, emerald cloak';
   const character = buildLocalDiffusionPrompt(brief, 'character');
   const scene = buildLocalDiffusionPrompt(brief, 'scene');
@@ -137,6 +137,10 @@ test('role-aware prompt conditioning preserves the brief and changes the asset d
   assert.match(character, /full-body game character/);
   assert.match(scene, /game environment background/);
   assert.notEqual(character, scene);
+  const texture = buildLocalDiffusionPrompt('weathered basalt with fine mineral flecks', 'texture');
+  assert.match(texture, /seamless, tileable PBR-ready game texture/);
+  assert.match(texture, /weathered basalt with fine mineral flecks/);
+  assert.notEqual(texture, scene);
   assert.throws(() => buildLocalDiffusionPrompt('   ', 'scene'), /LOCAL_DIFFUSION_PROMPT_REQUIRED/);
 });
 
