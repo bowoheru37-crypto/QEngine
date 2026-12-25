@@ -39,8 +39,9 @@ function deriveViewSeed(seed: number, index: number): number {
 /**
  * Generate a deterministic eight-view character study with one request in flight.
  * Sequential execution bounds memory on mobile and keeps the caller in control of
- * partial-result policy. This is a best-effort text-conditioned turnaround: without
- * image-reference conditioning, the runtime cannot guarantee identical identity.
+ * partial-result policy. When the model advertises ref_images, the first view is
+ * reused as a reference anchor for the remaining seven views. This improves identity
+ * continuity but does not guarantee identical anatomy, costume or geometry.
  */
 export async function generateLocalDiffusionTurnaround(
   options: LocalDiffusionTurnaroundOptions
