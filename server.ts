@@ -1,4 +1,5 @@
 import express from 'express';
+import { randomInt } from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import { lookup } from 'node:dns/promises';
@@ -16,6 +17,7 @@ import {
 } from './server/geminiClient.ts';
 import { analyzeConceptPrompt } from './server/conceptIntelligence.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
+import { buildCreativeVariationPlan } from './server/creativeVariation.ts';
 import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isOpenAIConfigured } from './server/aiProvider.ts';
 import { extractAgentBearerToken, isValidAgentBearerToken } from './server/agentAuth.ts';
 import { sanitizeHtmlGame } from './server/gameArtifact.ts';
@@ -850,6 +852,14 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
     enabled: process.env.QENGINE_MUNGIL_PLANNING_ENABLED === 'true',
     includeGodot: input.includeGodot,
   });
+  // Each generation gets a fresh bounded art-direction salt. The plan is replayable
+  // when its seed/index are retained, while explicit user constraints stay locked.
+  const creativeVariation = buildCreativeVariationPlan({
+    prompt: input.prompt,
+    visualStyle: input.visualStyle,
+    seed: randomInt(0, 0x7fffffff),
+    variationIndex: randomInt(0, 1_000_000),
+  });
 
   const activeQualityPreset = parseQualityPreset(input.qualityPreset);
   const qualityDirective = buildGeminiQualityPresetDirective(activeQualityPreset, dimension, input.targetFps);
@@ -858,6 +868,7 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
 
   const generationPrompt = [
     planningGuidance || '',
+    creativeVariation.direction,
     input.includeGodot
       ? `Create a pro-grade ${dimension} playable HTML5 game and a complete optional Godot 4 Web project bundle.`
       : `Create a pro-grade ${dimension} browser game as a standalone playable HTML5 document only.`,
