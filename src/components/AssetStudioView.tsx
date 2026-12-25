@@ -592,7 +592,10 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const modes = Array.isArray(capabilities.supported_modes)
         ? capabilities.supported_modes.join(', ')
         : 'runtime aktif';
-      onNotify('ok', `Runtime diffusion lokal terhubung (${modes}).`);
+      const model = capabilities.model && typeof capabilities.model === 'object'
+        ? (capabilities.model as Record<string, unknown>).name
+        : undefined;
+      onNotify('ok', `Runtime diffusion lokal siap: ${typeof model === 'string' ? model : 'model lokal'} (${modes}).`);
     } catch (error) {
       setDiffusionStatus('error');
       onNotify('err', error instanceof Error ? error.message : 'Tidak dapat menghubungi runtime diffusion lokal.');
@@ -618,7 +621,6 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         negativePrompt: diffusionNegativePrompt,
         width: 512,
         height: 512,
-        steps: 4,
         seed: explicitSeed,
       });
       const asset = parseBundledGameAssetBytes(
