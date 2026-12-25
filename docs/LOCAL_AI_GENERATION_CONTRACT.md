@@ -201,3 +201,8 @@ The following outputs remain outside this image-only adapter and must be routed 
 The local diffusion adapter now distinguishes base sampling steps from a native second-pass refinement stage. When the loaded model's `features_by_mode.img_gen.hires` capability is true and the runtime advertises the built-in `Latent` upscaler, QEngine can submit the native `hires` block through `sd_cpp_extra_args`: enabled, target dimensions held at the requested asset size, a bounded second-pass step count, and a bounded denoising strength. The native runtime executes the second pass; QEngine does not simulate denoising in browser JavaScript.
 
 The UI exposes Off, Balanced (6 second-pass steps) and Detail (8 second-pass steps). The adapter rejects invalid step/strength values, and the UI refuses to request refinement when the capability handshake does not advertise it. Base-only generation remains available for compatible image models without the hires feature. This is model-dependent; no universal quality gain or runtime support is assumed. Keep the 512×512 WebP and 350 KB mobile asset ceiling. The current second pass holds the requested dimensions constant; it is refinement, not a claim of super-resolution. Model output and CORS still require a live runtime test.
+
+
+## 14. Open-source reference audit
+
+The ten-repository fit, source/model license boundaries, maturity signals, selective-adoption decisions and current QEngine validation gates are maintained in [`LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`](./LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md). Do not bulk-copy repositories or introduce parallel engines; follow its file-level provenance and canonical-owner rules.
