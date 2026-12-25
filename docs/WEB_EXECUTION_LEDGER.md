@@ -1568,3 +1568,13 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 
 - Added `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`: ten relevant repositories audited for technical fit, license boundary, activity and selective adoption across local diffusion, ControlNet, noise/WFC, terrain, atlas packing and procedural audio.
 - No bulk-copy or dependency adoption from this research pass. Reuse only missing algorithms after checking canonical QEngine owners and tests.
+
+### 2026-12-26 — Eight-direction local diffusion turnaround
+
+- Scope: extend the existing local diffusion image path with a sequential eight-view character turnaround; retain the canonical asset parser, local-only runtime policy and eight-asset budget.
+- Files added: `src/lib/localDiffusionTurnaround.ts`, `src/lib/localDiffusionTurnaround.test.ts`.
+- Files updated: `src/components/AssetStudioView.tsx`, `package.json`, `docs/LOCAL_AI_GENERATION_CONTRACT.md`.
+- Implementation: canonical 0°/45°/90°/135°/180°/225°/270°/315° orthographic yaw sequence; deterministic per-view seeds derived from one set seed; one request in flight; progress callback; abort between views; all completed frames imported using `parseBundledGameAssetBytes`; action is character-only and requires eight free slots so user attachments are not displaced.
+- Quality boundary: this is text-conditioned, not reference-locked identity preservation. It does not guarantee matching face/costume/proportions across independently generated views. Reference conditioning and visual QA remain required before production use.
+- Validation: new focused tests cover eight-view order, unique deterministic per-view seeds, same-seed replay, changed-seed variation, progress and abort. Exact-head CI has not yet run for this update; no test pass is claimed here.
+- Branch: `integration/mungil-genq-creative-intelligence`; PR #102 remains Draft and unmerged. Preserve history and do not promote until exact-head checks and live local-runtime/visual/mobile gates pass.
