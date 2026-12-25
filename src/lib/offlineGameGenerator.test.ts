@@ -221,3 +221,22 @@ test('offline scene assets are reproducible per seed and visibly vary across see
   assert.equal(atlasOf(first), atlasOf(replay));
   assert.notEqual(atlasOf(first), atlasOf(alternate));
 });
+
+
+test('semantic environment prompts produce distinct theme-specific scene motifs with the same seed', () => {
+  const prompts = [
+    ['A haunted horror ghost village', 'Nocturne'],
+    ['A magical fantasy dragon kingdom', 'Mythic'],
+    ['A dense forest and jungle adventure', 'Wildwood'],
+    ['A steampunk clockwork airship adventure', 'Clockwork'],
+  ] as const;
+  const scenes = prompts.map(([prompt, expectedTheme]) => {
+    const game = generateOfflineGame({ prompt, seed: 707 });
+    const scene = game.bundledAssets?.find((asset) => asset.role === 'scene');
+    assert.ok(scene);
+    const svg = decodeURIComponent(scene.dataUrl.split(',', 2)[1] ?? '');
+    assert.match(svg, new RegExp(`data-theme="${expectedTheme}"`));
+    return svg;
+  });
+  assert.equal(new Set(scenes).size, prompts.length);
+});
