@@ -13,6 +13,8 @@ import {
   Pause,
   Play,
   RotateCw,
+  Server,
+  Sparkles,
   Square,
   Upload,
   Volume2,
@@ -36,6 +38,7 @@ import {
   playMidiEventsWithWebAudio,
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
+import { checkLocalDiffusionServer, generateLocalDiffusionImage } from '../lib/localDiffusion';
 
 interface AssetStudioViewProps {
   activeGame: GeneratedGame;
@@ -206,6 +209,15 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [showCheckerboard, setShowCheckerboard] = useState(true);
   const [midiPlaying, setMidiPlaying] = useState(false);
   const [mediaPreviewError, setMediaPreviewError] = useState('');
+
+  const [diffusionUrl, setDiffusionUrl] = useState('http://127.0.0.1:8368');
+  const [diffusionPrompt, setDiffusionPrompt] = useState('');
+  const [diffusionNegativePrompt, setDiffusionNegativePrompt] = useState('');
+  const [diffusionRole, setDiffusionRole] = useState<'scene' | 'character' | 'prop' | 'hud' | 'parallax'>('scene');
+  const [diffusionSeed, setDiffusionSeed] = useState('');
+  const [diffusionLastSeed, setDiffusionLastSeed] = useState<number | null>(null);
+  const [diffusionStatus, setDiffusionStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
+  const [diffusionBusy, setDiffusionBusy] = useState(false);
 
   const [valTriangles, setValTriangles] = useState(4200);
   const [valTexturePx, setValTexturePx] = useState(1024);
@@ -572,6 +584,62 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     }
   };
 
+  const handleCheckLocalDiffusion = async () => {
+    setDiffusionStatus('checking');
+    try {
+      const capabilities = await checkLocalDiffusionServer(diffusionUrl);
+      setDiffusionStatus('connected');
+      const modes = Array.isArray(capabilities.supported_modes)
+        ? capabilities.supported_modes.join(', ')
+        : 'runtime aktif';
+      onNotify('ok', `Runtime diffusion lokal terhubung (${modes}).`);
+    } catch (error) {
+      setDiffusionStatus('error');
+      onNotify('err', error instanceof Error ? error.message : 'Tidak dapat menghubungi runtime diffusion lokal.');
+    }
+  };
+
+  const handleGenerateLocalDiffusion = async () => {
+    if (!diffusionPrompt.trim()) {
+      onNotify('err', 'Masukkan prompt aset terlebih dahulu.');
+      return;
+    }
+    const explicitSeed = diffusionSeed.trim() ? Number(diffusionSeed) : undefined;
+    if (explicitSeed !== undefined && (!Number.isSafeInteger(explicitSeed) || explicitSeed < 0 || explicitSeed > 0xffffffff)) {
+      onNotify('err', 'Seed harus berupa bilangan bulat 0 sampai 4294967295.');
+      return;
+    }
+
+    setDiffusionBusy(true);
+    try {
+      const generated = await generateLocalDiffusionImage({
+        baseUrl: diffusionUrl,
+        prompt: diffusionPrompt,
+        negativePrompt: diffusionNegativePrompt,
+        width: 512,
+        height: 512,
+        steps: 4,
+        seed: explicitSeed,
+      });
+      const asset = parseBundledGameAssetBytes(
+        `qengine-${diffusionRole}-${generated.seed}.webp`,
+        generated.bytes,
+        importedAssets.length
+      );
+      asset.summary = `Local diffusion · ${diffusionRole} · 512×512 · seed ${generated.seed}`;
+      appendParsedAsset(asset);
+      setDiffusionLastSeed(generated.seed);
+      setDiffusionStatus('connected');
+      onNotify('ok', `Aset ${diffusionRole} berhasil dibuat secara lokal. Seed: ${generated.seed}.`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Generasi diffusion lokal gagal.';
+      setDiffusionStatus('error');
+      onNotify('err', message);
+    } finally {
+      setDiffusionBusy(false);
+    }
+  };
+
   const handleLoadSampleGlb = () => {
     const sample = buildMinimalSampleGlbBuffer();
     setGlbInfo(parseGlbOrGltfInfo(sample, 'sample-orbital-ship.glb'));
@@ -712,6 +780,56 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           Uji MIDI Chiptune
         </button>
       </div>
+
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold inline-flex items-center gap-2"><Sparkles className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" /> Local Diffusion Studio</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Generate gambar di runtime milikmu sendiri. Tidak memakai API key, provider cloud, kredit, atau layanan inference berbayar.</p>
+          </div>
+          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${diffusionStatus === 'connected' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : diffusionStatus === 'error' ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+            {diffusionStatus === 'checking' ? 'Memeriksa…' : diffusionStatus === 'connected' ? 'Terhubung' : diffusionStatus === 'error' ? 'Tidak terhubung' : 'Offline'}
+          </span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-2">
+          <label className="min-w-0 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Alamat runtime lokal
+            <input value={diffusionUrl} onChange={(event) => { setDiffusionUrl(event.target.value); setDiffusionStatus('idle'); }} spellCheck={false} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal" placeholder="http://127.0.0.1:8368" />
+          </label>
+          <button type="button" onClick={() => void handleCheckLocalDiffusion()} disabled={diffusionStatus === 'checking' || diffusionBusy} className="self-end min-h-[40px] px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-1.5">
+            <Server className="w-3.5 h-3.5" /> Hubungkan
+          </button>
+        </div>
+        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+          Prompt visual aset
+          <textarea value={diffusionPrompt} onChange={(event) => setDiffusionPrompt(event.target.value)} rows={3} maxLength={4000} className="mt-1 w-full resize-y rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] p-3 text-xs font-normal" placeholder="Contoh: full-body heroic fantasy ranger, realistic anatomy, neutral studio lighting, front view, game character concept art…" />
+        </label>
+        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+          Negative prompt
+          <textarea value={diffusionNegativePrompt} onChange={(event) => setDiffusionNegativePrompt(event.target.value)} rows={2} maxLength={1200} className="mt-1 w-full resize-y rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] p-3 text-xs font-normal" placeholder="blurry, malformed anatomy, extra limbs, text, watermark…" />
+        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Peran aset
+            <select value={diffusionRole} onChange={(event) => setDiffusionRole(event.target.value as typeof diffusionRole)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
+              <option value="scene">Scene / Background</option>
+              <option value="character">Character / Concept</option>
+              <option value="prop">Prop / Item</option>
+              <option value="hud">HUD / UI Art</option>
+              <option value="parallax">Parallax Layer</option>
+            </select>
+          </label>
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Seed (kosong = acak)
+            <input type="number" min="0" max="4294967295" step="1" value={diffusionSeed} onChange={(event) => setDiffusionSeed(event.target.value)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal" placeholder="Random" />
+          </label>
+          <button type="button" onClick={() => void handleGenerateLocalDiffusion()} disabled={diffusionBusy || !diffusionPrompt.trim()} className="min-h-[40px] px-4 rounded-lg bg-[#a4f36c] text-[#09121e] text-xs font-bold disabled:opacity-50 inline-flex items-center justify-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" /> {diffusionBusy ? 'Generating…' : 'Generate lokal'}
+          </button>
+        </div>
+        {diffusionLastSeed !== null && <p className="text-[10px] text-slate-500">Seed hasil terakhir: <span className="font-mono">{diffusionLastSeed}</span>. Gunakan seed ini untuk mengulang hasil yang sama.</p>}
+        <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Output dibatasi 512×512 WebP dan 350 KB mengikuti anggaran aset mobile QEngine. Runtime harus aktif dengan model lokal yang sudah dimuat. Untuk akses dari GitHub Pages, izinkan origin QEngine melalui opsi <code>--cors-origins</code> pada server lokal.</p>
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Asset Browser + Thumbnails */}
