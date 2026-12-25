@@ -723,12 +723,21 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   const webp = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==";
   let generationRequest = null;
   await page.route("http://127.0.0.1:8368/**", async route => {
+    const corsHeaders = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-headers": "content-type",
+      "access-control-allow-private-network": "true"
+    };
+    if (route.request().method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: corsHeaders });
+    }
     const url = new URL(route.request().url());
     if (url.pathname === "/sdcpp/v1/capabilities") {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ supported_modes: ["img_gen"], model: { name: "local-fixture" } })
+        headers: corsHeaders,\n        body: JSON.stringify({ supported_modes: ["img_gen"], model: { name: "local-fixture" } })
       });
     }
     if (url.pathname === "/v1/images/generations") {
@@ -736,10 +745,10 @@ test("Asset Studio generates an image through a mocked private local diffusion r
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ data: [{ b64_json: webp }] })
+        headers: corsHeaders,\n        body: JSON.stringify({ data: [{ b64_json: webp }] })
       });
     }
-    return route.fulfill({ status: 404, body: "not found" });
+    return route.fulfill({ status: 404, headers: corsHeaders, body: "not found" });
   });
   await page.route("**/api/games/generate-stream", route => {
     const body = [
