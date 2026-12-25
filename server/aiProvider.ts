@@ -48,9 +48,20 @@ export function isGeminiFreeTierConfirmed(): boolean {
   return process.env.GEMINI_API_FREE_TIER_CONFIRMED === 'true';
 }
 
+/**
+ * The current server key is shared across requests, not user BYOK. Keep that
+ * path disabled unless the owner explicitly accepts shared Free Tier quota
+ * consumption. Per-user Gemini BYOK remains a separate, unimplemented gate.
+ */
+export function isSharedGeminiFreeTierAllowed(): boolean {
+  return process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER === 'true';
+}
+
 export function isGeminiAllowed(): boolean {
+  const freeTierSharedKeyAllowed =
+    isGeminiFreeTierConfirmed() && isSharedGeminiFreeTierAllowed();
   return Boolean(process.env.GEMINI_API_KEY?.trim()) &&
-    (isGeminiFreeTierConfirmed() || isPaidAiProviderAllowed());
+    (freeTierSharedKeyAllowed || isPaidAiProviderAllowed());
 }
 
 export function isOpenAIAllowed(): boolean {
@@ -72,6 +83,7 @@ export function getGenerationProviderStatus() {
     openaiAllowed: isOpenAIAllowed(),
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
     geminiFreeTierConfirmed: isGeminiFreeTierConfirmed(),
+    sharedGeminiFreeTierAllowed: isSharedGeminiFreeTierAllowed(),
     geminiAllowed: isGeminiAllowed(),
     openaiModel: process.env.OPENAI_MODEL || 'gpt-6.2-sol',
   };
