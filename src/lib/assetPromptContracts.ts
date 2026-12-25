@@ -30,12 +30,62 @@ export type QEngineCameraView =
   | 'isometric'
   | 'top-down';
 
+export interface SpriteGridLayout {
+  frameCount: number;
+  cols: number;
+  rows: number;
+  directional: boolean;
+  directions: readonly string[];
+}
+
 export interface AssetPromptContract {
   role: QEngineAssetRole;
   camera: QEngineCameraView;
   positive: string;
   negative: string;
   qualityChecks: readonly string[];
+  spriteGrid: SpriteGridLayout | null;
+}
+
+export function resolveSpriteGridLayout(frameCount = 8, directional = false): SpriteGridLayout {
+  if (directional) {
+    return {
+      frameCount: 8,
+      cols: 4,
+      rows: 2,
+      directional: true,
+      directions: ['front', 'front-right', 'right', 'rear-right', 'back', 'rear-left', 'left', 'front-left'],
+    };
+  }
+  if (!Number.isInteger(frameCount) || frameCount < 1 || frameCount > 16) {
+    throw new RangeError('SPRITE_FRAME_COUNT_OUT_OF_RANGE');
+  }
+  const layouts: Record<number, readonly [number, number]> = {
+    1: [1, 1],
+    2: [2, 1],
+    3: [3, 1],
+    4: [2, 2],
+    5: [3, 2],
+    6: [3, 2],
+    7: [4, 2],
+    8: [4, 2],
+    9: [3, 3],
+    10: [4, 3],
+    11: [4, 3],
+    12: [4, 3],
+    13: [4, 4],
+    14: [4, 4],
+    15: [4, 4],
+    16: [4, 4],
+  };
+  const [cols, rows] = layouts[frameCount];
+  return {
+    frameCount,
+    cols,
+    rows,
+    directional: false,
+    directions: [],
+  };
 }
 
 const CAMERA_DIRECTIVES: Record<QEngineCameraView, string> = {
@@ -135,13 +185,26 @@ export function inferQEngineCameraView(prompt: string): QEngineCameraView {
 export function buildAssetPromptContract(
   role: QEngineAssetRole,
   camera: QEngineCameraView,
+  options: { frameCount?: number; directional?: boolean } = {},
 ): AssetPromptContract {
   const directive = ROLE_DIRECTIVES[role];
+  const spriteGrid = role === 'sprite'
+    ? resolveSpriteGridLayout(options.frameCount ?? 8, options.directional ?? false)
+    : null;
+  const spriteLayout = spriteGrid
+    ? spriteGrid.directional
+      ? 'DIRECTIONAL TURNAROUND ATLAS: exactly eight orthographic yaw views in a 4-column by 2-row grid, ordered front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°. Keep one identity, same camera elevation, scale, lighting, pivot and baseline. Do not change perspective between direction cells.'
+      : `ANIMATION ATLAS: exactly ${spriteGrid.frameCount} frames in ${spriteGrid.cols} columns by ${spriteGrid.rows} rows. Use one action family, chronological motion phases, equal-size cells and stable body scale.`
+    : '';
+  const cameraDirective = spriteGrid?.directional
+    ? 'Separate camera studies (eye-level, high-angle, low-angle and isometric) must be separate assets, not turnaround cells.'
+    : CAMERA_DIRECTIVES[camera];
   return {
     role,
     camera,
-    positive: `${directive.positive} CAMERA: ${CAMERA_DIRECTIVES[camera]}`,
+    positive: [directive.positive, spriteLayout, `CAMERA: ${cameraDirective}`].filter(Boolean).join(' '),
     negative: directive.negative,
     qualityChecks: directive.checks,
+    spriteGrid,
   };
 }
