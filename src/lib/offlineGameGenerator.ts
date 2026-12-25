@@ -568,10 +568,34 @@ function buildOfflineFigureMarkup(
   const cameraHorizon = study.projection === 'perspective'
     ? '<path d="M' + (centerX - cellWidth * .37) + ' ' + horizonY + ' H' + (centerX + cellWidth * .37) + '" stroke="#cbd5e1" stroke-width=".8" stroke-dasharray="3 3" opacity=".25"/>'
     : '';
-  const armPath = 'M' + leftShoulderX + ' ' + (shoulderY + headUnit * .1) + ' Q' + (leftShoulderX - headUnit * .45) + ' ' + (elbowY - headUnit * .12) + ' ' + (centerX - shoulderSpan * .82) + ' ' + elbowY + ' L' + (centerX - shoulderSpan * .72) + ' ' + wristY + ' M' + rightShoulderX + ' ' + (shoulderY + headUnit * .1) + ' Q' + (rightShoulderX + headUnit * .45) + ' ' + (elbowY - headUnit * .12) + ' ' + (centerX + shoulderSpan * .82) + ' ' + elbowY + ' L' + (centerX + shoulderSpan * .72) + ' ' + wristY;
-  const legPath = 'M' + leftHipX + ' ' + hipY + ' L' + (leftHipX - headUnit * .08) + ' ' + kneeY + ' L' + (leftHipX - headUnit * .1) + ' ' + ankleY + ' M' + rightHipX + ' ' + hipY + ' L' + (rightHipX + headUnit * .08) + ' ' + kneeY + ' L' + (rightHipX + headUnit * .1) + ' ' + ankleY;
+  const leftArmIk = solveOfflineTwoBoneIk(
+    { x: leftShoulderX, y: shoulderY + headUnit * .1 },
+    { x: centerX - shoulderSpan * .72, y: wristY },
+    headUnit * 1.02, headUnit * 0.98, -1
+  );
+  const rightArmIk = solveOfflineTwoBoneIk(
+    { x: rightShoulderX, y: shoulderY + headUnit * .1 },
+    { x: centerX + shoulderSpan * .72, y: wristY },
+    headUnit * 1.02, headUnit * 0.98, 1
+  );
+  const leftLegIk = solveOfflineTwoBoneIk(
+    { x: leftHipX, y: hipY },
+    { x: leftHipX - headUnit * .1, y: ankleY },
+    headUnit * 0.98, headUnit * 0.98, -1
+  );
+  const rightLegIk = solveOfflineTwoBoneIk(
+    { x: rightHipX, y: hipY },
+    { x: rightHipX + headUnit * .1, y: ankleY },
+    headUnit * 0.98, headUnit * 0.98, 1
+  );
+  const faceLandmarks = generateOfflineFaceLandmarks68(headCenterX, headCy, headRy, yawRadians);
+  const faceLandmarkData = faceLandmarks.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(';');
+  const faceLighting = computeOfflinePbrShading([0.18, 0.24, 0.95], [0.38, 0.68, 0.62]);
+  const surfaceVariation = offlineFbm2D(plan.seed * 0.001, study.yaw / 360, 3, plan.seed).toFixed(3);
+  const armPath = 'M' + leftShoulderX + ' ' + (shoulderY + headUnit * .1) + ' L' + leftArmIk.joint.x.toFixed(1) + ' ' + leftArmIk.joint.y.toFixed(1) + ' L' + leftArmIk.end.x.toFixed(1) + ' ' + leftArmIk.end.y.toFixed(1) + ' M' + rightShoulderX + ' ' + (shoulderY + headUnit * .1) + ' L' + rightArmIk.joint.x.toFixed(1) + ' ' + rightArmIk.joint.y.toFixed(1) + ' L' + rightArmIk.end.x.toFixed(1) + ' ' + rightArmIk.end.y.toFixed(1);
+  const legPath = 'M' + leftHipX + ' ' + hipY + ' L' + leftLegIk.joint.x.toFixed(1) + ' ' + leftLegIk.joint.y.toFixed(1) + ' L' + leftLegIk.end.x.toFixed(1) + ' ' + leftLegIk.end.y.toFixed(1) + ' M' + rightHipX + ' ' + hipY + ' L' + rightLegIk.joint.x.toFixed(1) + ' ' + rightLegIk.joint.y.toFixed(1) + ' L' + rightLegIk.end.x.toFixed(1) + ' ' + rightLegIk.end.y.toFixed(1);
   const figureTransform = study.id === 'isometric' ? ' transform="skewX(-8)"' : '';
-  return viewLabel + cameraHorizon + '<g data-view="' + study.id + '" data-yaw="' + study.yaw + '" data-projection="' + study.projection + '" data-elevation="' + study.elevation + '"' + figureTransform + '>' +
+  return viewLabel + cameraHorizon + '<g data-view="' + study.id + '" data-yaw="' + study.yaw + '" data-projection="' + study.projection + '" data-elevation="' + study.elevation + '" data-face-landmarks="' + faceLandmarkData + '" data-pbr-notan="' + faceLighting.notan5 + '" data-surface-variation="' + surfaceVariation + '" data-ik-clamped="' + [leftArmIk.clamped, rightArmIk.clamped, leftLegIk.clamped, rightLegIk.clamped].filter(Boolean).length + '"' + figureTransform + '>' +
     '<ellipse cx="' + (centerX + cellWidth * .025) + '" cy="' + (baseY + metrics.shadowY) + '" rx="' + (headUnit * (profile ? .7 : 1)) + '" ry="' + (headUnit * .12) + '" fill="#020617" opacity=".42"/>' +
     capeMarkup +
     '<path d="M' + leftShoulderX + ' ' + shoulderY + ' Q' + centerX + ' ' + (shoulderY - headUnit * .28) + ' ' + rightShoulderX + ' ' + shoulderY + ' L' + (centerX + pelvisSpan * .65) + ' ' + pelvisTop + ' Q' + centerX + ' ' + (pelvisTop + headUnit * .12) + ' ' + (centerX - pelvisSpan * .65) + ' ' + pelvisTop + 'Z" fill="url(#offline-torso)" stroke="' + background + '" stroke-width="1.3"/>' +
@@ -589,12 +613,12 @@ function buildOfflineFigureMarkup(
     '<path d="M' + (centerX - headUnit * .46 * yawWidth) + ' ' + (shoulderY + headUnit * .04) + ' Q' + centerX + ' ' + (shoulderY - headUnit * .38) + ' ' + (centerX + headUnit * .46 * yawWidth) + ' ' + (shoulderY + headUnit * .04) + '" fill="none" stroke="' + gold + '" stroke-width="' + Math.max(2, headUnit * .18) + '" stroke-linecap="round"/>' +
     '<ellipse cx="' + leftShoulderX + '" cy="' + shoulderY + '" rx="' + (headUnit * .25) + '" ry="' + (headUnit * .3) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.3"/>' +
     '<ellipse cx="' + rightShoulderX + '" cy="' + shoulderY + '" rx="' + (headUnit * .25) + '" ry="' + (headUnit * .3) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.3"/>' +
-    '<circle cx="' + (centerX - shoulderSpan * .82) + '" cy="' + elbowY + '" r="' + (headUnit * .13) + '" fill="' + gold + '" stroke="' + background + '" stroke-width="1"/>' +
-    '<circle cx="' + (centerX + shoulderSpan * .82) + '" cy="' + elbowY + '" r="' + (headUnit * .13) + '" fill="' + gold + '" stroke="' + background + '" stroke-width="1"/>' +
+    '<circle cx="' + leftArmIk.joint.x + '" cy="' + leftArmIk.joint.y + '" r="' + (headUnit * .13) + '" fill="' + gold + '" stroke="' + background + '" stroke-width="1"/>' +
+    '<circle cx="' + rightArmIk.joint.x + '" cy="' + rightArmIk.joint.y + '" r="' + (headUnit * .13) + '" fill="' + gold + '" stroke="' + background + '" stroke-width="1"/>' +
     '<circle cx="' + leftHipX + '" cy="' + hipY + '" r="' + (headUnit * .12) + '" fill="' + gold + '"/>' +
     '<circle cx="' + rightHipX + '" cy="' + hipY + '" r="' + (headUnit * .12) + '" fill="' + gold + '"/>' +
-    '<circle cx="' + (leftHipX - headUnit * .08) + '" cy="' + kneeY + '" r="' + (headUnit * .17) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.2"/>' +
-    '<circle cx="' + (rightHipX + headUnit * .08) + '" cy="' + kneeY + '" r="' + (headUnit * .17) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.2"/>' +
+    '<circle cx="' + leftLegIk.joint.x + '" cy="' + leftLegIk.joint.y + '" r="' + (headUnit * .17) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.2"/>' +
+    '<circle cx="' + rightLegIk.joint.x + '" cy="' + rightLegIk.joint.y + '" r="' + (headUnit * .17) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.2"/>' +
     '<path d="M' + (centerX - headUnit * .7 * yawWidth) + ' ' + (ribTop + headUnit * .1) + ' L' + centerX + ' ' + (ribTop + headUnit * .32) + ' L' + (centerX + headUnit * .7 * yawWidth) + ' ' + (ribTop + headUnit * .1) + '" fill="none" stroke="' + gold + '" stroke-width="1.1" opacity=".72"/>' +
     '<ellipse cx="' + headCenterX + '" cy="' + headCy + '" rx="' + headRx + '" ry="' + headRy + '" fill="url(#offline-skin)" stroke="' + background + '" stroke-width="1.4"/>' +
     '<path d="M' + (headCenterX - headRx * .72) + ' ' + (headCy + headRy * .25) + ' Q' + headCenterX + ' ' + (headCy + headRy * 1.2) + ' ' + (headCenterX + headRx * .72) + ' ' + (headCy + headRy * .25) + ' Q' + headCenterX + ' ' + (headCy + headRy * .5) + ' ' + (headCenterX - headRx * .72) + ' ' + (headCy + headRy * .25) + 'Z" fill="' + gold + '" fill-opacity=".18" stroke="' + background + '" stroke-opacity=".35" stroke-width=".8"/>' +
