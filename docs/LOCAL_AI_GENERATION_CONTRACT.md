@@ -209,3 +209,10 @@ Asset Studio now injects the selected asset role and camera view into the actual
 For a separate PC/GPU host on the LAN, exposing `--listen-ip 0.0.0.0` is an explicit network-security decision: firewall the port to the trusted subnet, never port-forward it, and use a trusted HTTPS local reverse proxy when the browser blocks HTTP mixed content/private-network requests. CORS is not authentication and does not prevent arbitrary requests from reaching the server. The adapter has no credential support by design; do not place an unauthenticated server on an untrusted network.
 
 The QEngine GitHub Pages origin is HTTPS. Same-device loopback is the preferred first setup. A remote HTTP LAN endpoint may be blocked by browser mixed-content/private-network protections even when CORS is configured. Do not disable browser security to make it work.
+
+
+## 11. Multi-step local denoising refinement and texture role — 2026-12-26
+
+Asset Studio exposes explicit 4/8/12/20 sampling-step profiles and forwards the selected value to the stable-diffusion.cpp `sample_params.sample_steps` control. This delegates the actual denoising schedule to the selected model/runtime; QEngine does not pretend to implement a second diffusion sampler in JavaScript. The 8-step default is a practical starting profile for the Z-Image-Turbo candidate, not a universal optimum. Model defaults and quality/performance must be checked for each loaded model.
+
+The canonical local diffusion role registry now includes `texture`, with tileable/PBR-oriented prompt constraints for material generation. The existing output contract remains one validated WebP image, 512×512 by default, at most 350 KB, imported through the canonical game-asset parser. Texture seamlessness and actual material channel correctness require visual/in-engine validation; prompt text alone is not proof. The adapter still performs one model inference request per generated asset; its multi-step denoising occurs inside the local native runtime, not as repeated HTTP image-to-image passes.
