@@ -49,7 +49,7 @@ test('generated HTML escapes prompt-derived text and has parseable inline script
     seed: 44,
   });
   assert.ok(!game.htmlGame.includes('</script><img'));
-  const scripts = [...game.htmlGame.matchAll(/<script>([\s\S]*?)<\\/script>/gi)];
+  const scripts = [...game.htmlGame.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
   assert.equal(scripts.length, 1);
   assert.doesNotThrow(() => new Script(scripts[0]![1]!));
 });
