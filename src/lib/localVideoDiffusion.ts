@@ -220,6 +220,7 @@ export async function generateLocalDiffusionVideo(
   };
   options.signal?.addEventListener('abort', requestCancel, { once: true });
   const startedAt = Date.now();
+  let terminalStatus = false;
 
   try {
     options.onProgress?.('queued', `${modelName} · antrean video lokal`);
@@ -242,12 +243,17 @@ export async function generateLocalDiffusionVideo(
         await waitForPoll(pollIntervalMs, options.signal);
         continue;
       }
-      if (job.status === 'cancelled') throw new DOMException('Video generation cancelled by local runtime', 'AbortError');
+      if (job.status === 'cancelled') {
+        terminalStatus = true;
+        throw new DOMException('Video generation cancelled by local runtime', 'AbortError');
+      }
       if (job.status === 'failed') {
+        terminalStatus = true;
         const error = record(job.error);
         throw new Error(`LOCAL_VIDEO_GENERATION_FAILED: ${String(error?.message ?? error?.code ?? 'unknown').slice(0, 220)}`);
       }
       if (job.status !== 'completed') throw new Error('LOCAL_VIDEO_JOB_STATUS_UNSUPPORTED');
+      terminalStatus = true;
 
       const result = record(job.result);
       if (!result || result.output_format !== 'webm' || result.mime_type !== 'video/webm'
@@ -284,7 +290,7 @@ export async function generateLocalDiffusionVideo(
     requestCancel();
     throw new Error('LOCAL_VIDEO_GENERATION_TIMEOUT');
   } catch (error) {
-    if (options.signal?.aborted) requestCancel();
+    if (!terminalStatus) requestCancel();
     throw error;
   } finally {
     options.signal?.removeEventListener('abort', requestCancel);
