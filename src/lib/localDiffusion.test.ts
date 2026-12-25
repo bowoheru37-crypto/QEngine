@@ -94,6 +94,22 @@ test('image generation sends seed and bounded settings, then validates WebP byte
   assert.equal(requestBody.output_compression, 65);
 });
 
+test('image generation leaves sampling steps to the loaded model defaults when unspecified', async () => {
+  let requestBody: Record<string, unknown> = {};
+  await generateLocalDiffusionImage({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'a photorealistic game hero',
+    seed: 43,
+    fetchImpl: async (_input, init) => {
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 });
+    },
+  });
+  const prompt = String(requestBody.prompt);
+  assert.match(prompt, /"seed":43/);
+  assert.doesNotMatch(prompt, /sample_steps/);
+});
+
 test('image generation rejects invalid prompt, dimensions, oversized and malformed responses', async () => {
   const base = { baseUrl: 'http://127.0.0.1:8368', prompt: 'hero' };
   await assert.rejects(generateLocalDiffusionImage({ ...base, prompt: ' ' }), /PROMPT_INVALID/);
