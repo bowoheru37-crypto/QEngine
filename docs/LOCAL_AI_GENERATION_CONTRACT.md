@@ -258,3 +258,13 @@ The model review is not execution or visual proof. Godot compiler/headless tests
 - **Diffusion image:** model-native sampling and capability-gated second-pass refinement remain in the local stable-diffusion.cpp adapter.
 
 Still not complete: video frame diffusion/interpolation, shader compilation/reflection on a real Godot toolchain for all target renderers, source-code AST repair, true PBR texture channel synthesis, exact seamless raster-tile edge blending, a fully rigged/animated GLB pipeline and identity-locked reference-conditioned 8-view diffusion.
+
+## 20. Local async video diffusion and mobile asset acceptance
+
+QEngine now has one optional local video inference path in `src/lib/localVideoDiffusion.ts`, reusing the same local/private-host URL policy as image diffusion. It negotiates `vid_gen` mode and WebM availability through the model capability response, submits the native async video job, polls the server-owned job ID, requests cancellation on abort/timeout, validates the completed WebM video track and actual frame/FPS metadata, then imports through the existing `parseBundledGameAssetBytes` path in Asset Studio.
+
+The initial browser profile is intentionally bounded: 256×256, 9 requested frames, 8 FPS input hint, selected sampling steps, one job at a time and the existing 350 KB asset limit. The video model may align frame counts or override FPS according to its model family; QEngine records the actual completed metadata. An output that exceeds the asset budget, is not valid WebM, lacks a video track, or has invalid timing is rejected. No remote inference fallback, model weights, or new runtime package is introduced.
+
+The native endpoint is optional and model/runtime-specific. A loaded image model does not imply video capability; the runtime must explicitly advertise `vid_gen` and `webm`. The user-owned host still needs adequate CPU/GPU memory and the correct video model components. This feature is not tested on a physical host or device until a real model/CORS smoke test is performed.
+
+Official API reference used for the adapter contract: https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/api.md
