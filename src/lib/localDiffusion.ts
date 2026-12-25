@@ -167,7 +167,7 @@ export async function generateLocalDiffusionImage(
   const negativePrompt = (options.negativePrompt || '').trim();
   const width = options.width ?? 512;
   const height = options.height ?? 512;
-  const steps = options.steps ?? 4;
+  const steps = options.steps;
   const seed = options.seed ?? createLocalDiffusionSeed();
 
   if (!prompt || prompt.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_PROMPT_INVALID');
@@ -177,7 +177,7 @@ export async function generateLocalDiffusionImage(
       width % 64 !== 0 || height % 64 !== 0) {
     throw new Error('LOCAL_DIFFUSION_DIMENSIONS_INVALID');
   }
-  if (!Number.isInteger(steps) || steps < 1 || steps > 30) {
+  if (steps !== undefined && (!Number.isInteger(steps) || steps < 1 || steps > 30)) {
     throw new Error('LOCAL_DIFFUSION_STEPS_INVALID');
   }
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
@@ -188,7 +188,7 @@ export async function generateLocalDiffusionImage(
   const nativeArgs = {
     seed,
     negative_prompt: negativePrompt,
-    sample_params: { sample_steps: steps },
+    ...(steps === undefined ? {} : { sample_params: { sample_steps: steps } }),
   };
   const promptWithControls = `${prompt} <sd_cpp_extra_args>${JSON.stringify(nativeArgs)}</sd_cpp_extra_args>`;
   const fetchImpl = options.fetchImpl ?? fetch;
