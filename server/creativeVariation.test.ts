@@ -121,3 +121,28 @@ test('invalid seeds and variation indexes are rejected', () => {
   assert.throws(() => buildCreativeVariationPlan({ prompt: 'robot', seed: -1, variationIndex: 0 }), /CREATIVE_SEED/);
   assert.throws(() => buildCreativeVariationPlan({ prompt: 'robot', seed: 1, variationIndex: -1 }), /CREATIVE_VARIATION_INDEX/);
 });
+
+
+test('online creative variation shares canonical asset role and camera contracts', () => {
+  const character = buildCreativeVariationPlan({
+    prompt: 'A fantasy hero concept',
+    seed: 31,
+    variationIndex: 0,
+    assetRole: 'character',
+    cameraView: 'rear-left',
+  });
+  assert.equal(character.assetRole, 'character');
+  assert.equal(character.cameraView, 'rear-left');
+  assert.match(character.direction, /same identity/);
+  assert.match(character.direction, /rear-left three-quarter view/);
+  assert.match(character.direction, /Loomis cranial sphere/);
+
+  const tiles = buildCreativeVariationPlan({
+    prompt: 'Create a seamless terrain transition tileset',
+    seed: 32,
+    variationIndex: 0,
+  });
+  assert.equal(tiles.assetRole, 'tileset');
+  assert.match(tiles.direction, /seamless tileable game texture/);
+  assert.match(tiles.direction, /2x2 repeat/);
+});
