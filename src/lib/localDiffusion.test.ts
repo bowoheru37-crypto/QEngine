@@ -129,6 +129,13 @@ test('second-pass refinement is enabled only when the local model advertises hir
     features_by_mode: { img_gen: { hires: true } },
     upscalers: [{ name: 'Lanczos', model: false }],
   }), false);
+  assert.equal(supportsLocalDiffusionRefinement({
+    features_by_mode: { img_gen: { hires: true } },
+  }), false);
+  assert.equal(supportsLocalDiffusionRefinement({
+    features_by_mode: [{ hires: true }],
+    upscalers: [{ name: 'Latent', model: false }],
+  }), false);
 });
 
 test('image generation rejects invalid prompt, dimensions, oversized and malformed responses', async () => {
