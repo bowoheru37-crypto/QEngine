@@ -175,7 +175,9 @@ function toSvgDataUrl(svg: string): string {
 function buildOfflineSceneSvg(plan: OfflineGamePlan): string {
   const [background, accent, gold, danger] = plan.palette;
   const stars = Array.from({ length: plan.worldDetail * 18 }, (_, index) => {
-    const value = hash32(`${plan.seed}:star:${index}`);
+    // Bind procedural scene composition to both the explicit seed and prompt fingerprint.
+    // Same prompt + seed replays exactly; a changed brief changes the visual field even at the same seed.
+    const value = hash32(`${plan.fingerprint}:${plan.seed}:star:${index}`);
     const x = value % 960;
     const y = (value >>> 9) % 380;
     const radius = 0.7 + ((value >>> 17) % 18) / 10;
