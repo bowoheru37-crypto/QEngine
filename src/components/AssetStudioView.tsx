@@ -277,6 +277,10 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [localVideoProgress, setLocalVideoProgress] = useState('');
   const diffusionAbortRef = useRef<AbortController | null>(null);
 
+  useEffect(() => () => {
+    diffusionAbortRef.current?.abort();
+  }, []);
+
   const [valTriangles, setValTriangles] = useState(4200);
   const [valTexturePx, setValTexturePx] = useState(1024);
   const [valExtentM, setValExtentM] = useState(3.5);
