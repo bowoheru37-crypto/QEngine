@@ -1554,3 +1554,11 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Existing response contract remains one validated 512×512 WebP, max 350 KB, through the canonical parser. These are prompt instructions; exact grid, animation continuity, tile edge equality and production visual quality are not yet mechanically guaranteed.
 - Native shader source, vertex/mesh geometry, rigging, audio and video remain separate capabilities and are not represented as completed by this image adapter.
 - Validation: pending exact-head CI after the E2E filename/metadata correction and role expansion.
+
+
+## 2026-12-26 — Capability-gated two-pass diffusion refinement
+
+- Added native `hires` second-pass controls through the existing stable-diffusion.cpp prompt extension. Base sampling steps and refinement steps are separate; UI profiles are Balanced (6) and Detail (8).
+- Refinement is offered only when capabilities advertise `features_by_mode.img_gen.hires=true` and a `Latent` upscaler. Otherwise base-only generation remains available and requesting refinement fails with an actionable message.
+- Added unit and mocked browser E2E assertions for capability detection and native refinement payload. Output remains same-size 512×512 WebP under the existing 350 KB cap; no super-resolution claim.
+- Exact-head CI and live model validation pending.
