@@ -1504,3 +1504,5 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Next: run exact-head Validate, Web E2E, Agent API Container, MCP Bridge and Secret Scanning; inspect failures; then continue selective adaptation of local memory, procedural drawing, humanoid anatomy and generator QA only where QEngine has no canonical equivalent.
 
 - Follow-up refinement: `server/creativeVariation.ts` now retains multiple requested colors and additional explicit asset exclusions (watermark/border), rather than preserving only the first color token. Added a regression test; exact-head CI rerun required.
+
+- CI caught a template interpolation escaping error in the multi-color refinement (four focused tests failed). Corrected the string interpolation on the branch; final exact-head validation is required before review/merge.
