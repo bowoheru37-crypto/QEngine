@@ -1608,3 +1608,11 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - No hosted video provider, external runtime package, model weights or remote fallback was added. Live model inference/CORS and physical-device acceptance remain open.
 
 - Added capability-gated native `high_noise_sample_params.sample_steps` to the video job when the loaded model advertises `features_by_mode.vid_gen.high_noise`; unsupported models omit that stage and use their runtime defaults. Result metadata records whether the additional stage was applied.
+
+### 2026-12-26 — Reference-conditioned eight-direction local diffusion
+
+- Added `supportsLocalDiffusionReferenceImages` and optional validated WebP `referenceImage` input to the existing local image adapter. It emits `ref_images` only when the caller has verified model capability.
+- Updated the sequential eight-view turnaround to negotiate capabilities once, generate the first view, then use its WebP bytes as the reference anchor for the remaining seven yaw directions when `features_by_mode.img_gen.ref_images` is available.
+- Added explicit `referenceConditioningApplied` result metadata. Asset Studio summaries and notifications distinguish reference-conditioned best effort from text-only fallback.
+- Added tests for capability checks, reference payload serialization, reuse across later views, deterministic view seed order, fallback without support and cancellation.
+- This is reference-conditioned image consistency assistance, not an identity or anatomy guarantee and not a rigged/animated 3D character. Live inference and visual turnaround inspection remain open.
