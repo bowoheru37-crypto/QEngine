@@ -314,6 +314,11 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     `Art direction: ${artDirector}; lighting: ${lighting}; silhouette: ${silhouette}; detail density: ${detailDensity}.`,
     "Preserve the user's subject, action, named entities, explicit colors, framing and exclusions. Never randomize hard constraints.",
     ...constraints,
+    ...(characterConstruction ? [
+      \`STRUCTURED 8-DIRECTION YAW (orthographic, shared elevation): \${characterConstruction.directionViews.map((view) => \`\${view.id}=\${view.yawDeg}deg\`).join(', ')}.\`,
+      \`SEPARATE CAMERA STUDIES: \${characterConstruction.cameraStudies.map((study) => \`\${study.id} [\${study.projection}, yaw \${study.yawDeg}deg, elevation \${study.elevationDeg}deg]\`).join('; ')}.\`,
+      \`CONSTRUCTION: \${characterConstruction.headUnits} head-units; \${characterConstruction.lineOfAction}-curve gesture; cranial yaw \${characterConstruction.cranialYawDeg}deg, pitch \${characterConstruction.cranialPitchDeg}deg.\`,
+    ] : []),
     characterDirective,
   ].filter(Boolean).join('\n');
 
