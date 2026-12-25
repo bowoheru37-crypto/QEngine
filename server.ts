@@ -18,7 +18,7 @@ import {
 import { analyzeConceptPrompt } from './server/conceptIntelligence.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
 import { buildCreativeVariationPlan } from './server/creativeVariation.ts';
-import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isGeminiAllowed, isGeminiFreeTierConfirmed, isOpenAIConfigured, isOpenAIAllowed } from './server/aiProvider.ts';
+import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isGeminiAllowed, isGeminiFreeTierConfirmed, isOpenAIAllowed } from './server/aiProvider.ts';
 import { extractAgentBearerToken, isValidAgentBearerToken } from './server/agentAuth.ts';
 import { sanitizeHtmlGame } from './server/gameArtifact.ts';
 import { bindResponseAbort, throwIfAborted, withAbortSignal, withTransientRetry } from './server/requestLifecycle.ts';
