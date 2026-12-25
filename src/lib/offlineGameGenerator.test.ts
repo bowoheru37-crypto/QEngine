@@ -39,6 +39,27 @@ test('same prompt can generate distinct but replayable visual variants', () => {
   assert.deepEqual(a, replay);
 });
 
+test('user-taught palette preference influences offline output without overriding explicit prompt colors', () => {
+  const prompt = 'Create a fantasy action arena game';
+  const defaultPlan = buildOfflineGamePlan({ prompt, seed: 202 });
+  const taughtPlan = buildOfflineGamePlan({
+    prompt,
+    seed: 202,
+    localMemoryContext: 'USER-TAUGHT LOCAL KNOWLEDGE: prefer cool, cool palette, and restrained visual treatment.',
+  });
+  assert.notDeepEqual(taughtPlan.palette, defaultPlan.palette);
+  const explicitPrompt = buildOfflineGamePlan({
+    prompt: 'Create a fantasy blue and gold arena game',
+    seed: 202,
+    localMemoryContext: 'Prefer warm, warm palette and earthy colors.',
+  });
+  const noMemoryExplicit = buildOfflineGamePlan({
+    prompt: 'Create a fantasy blue and gold arena game',
+    seed: 202,
+  });
+  assert.deepEqual(explicitPrompt.palette, noMemoryExplicit.palette);
+});
+
 test('supported local archetypes expose appropriate controls and mechanics', () => {
   const runner = generateOfflineGame({ prompt: 'endless runner, jump over laser obstacles', seed: 2 });
   const puzzle = generateOfflineGame({ prompt: 'tile puzzle match adjacent gems', seed: 2 });
