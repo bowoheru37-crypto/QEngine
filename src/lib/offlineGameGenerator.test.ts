@@ -206,6 +206,17 @@ test('offline seed generation uses the cryptographic source when available', () 
 });
 
 
+test('different semantic prompts produce different procedural scene pixels with the same seed', () => {
+  const firstPrompt = 'A moonlit forest survival arena with a ranger hero';
+  const secondPrompt = 'A glowing forest survival arena with ancient ruins and crystal mushrooms';
+  const first = generateOfflineGame({ prompt: firstPrompt, seed: 707 });
+  const replay = generateOfflineGame({ prompt: firstPrompt, seed: 707 });
+  const differentBrief = generateOfflineGame({ prompt: secondPrompt, seed: 707 });
+  const sceneOf = (game: ReturnType<typeof generateOfflineGame>) => game.bundledAssets?.[0]?.dataUrl;
+  assert.equal(sceneOf(first), sceneOf(replay));
+  assert.notEqual(sceneOf(first), sceneOf(differentBrief));
+});
+
 test('offline scene assets are reproducible per seed and visibly vary across seeds', () => {
   const prompt = 'A moonlit fantasy forest survival arena with a hero character';
   const first = generateOfflineGame({ prompt, seed: 501 });
