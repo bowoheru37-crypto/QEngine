@@ -1681,3 +1681,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - This delivers the client adapter and UI, not a claim that a video model is installed, inference succeeded on a live host, or output is production-quality. Runtime/model/CORS, visual motion review and physical Android acceptance remain pending.
 
 - Extended local video diffusion with capability-gated native high-noise denoising. Asset Studio requests the optional second video stage only when the loaded video model advertises support; unsupported models keep their native recipe defaults. The result metadata reports whether the pass ran.
+
+### 2026-12-26 — Reference-image conditioned character turnaround
+
+- Integrated model-capability-gated `ref_images` conditioning into the local image adapter.
+- The eight-direction turnaround now samples the front view first and, when supported, supplies that image as a reference anchor for each of the seven remaining orthographic yaw views. Requests stay sequential to bound memory and preserve cancellation.
+- Asset Studio now labels whether the generated turnaround used a reference anchor or text-only fallback and asks the user to review identity consistency in either case.
+- Added regression tests for model capability, native reference payload, reuse of the first view, deterministic direction seeds, text-only fallback and abort.
+- Prompt/reference conditioning does not prove exact identity, geometry or perspective. A compatible live model and visual review remain required.
