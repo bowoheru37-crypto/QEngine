@@ -225,3 +225,18 @@ The offline procedural audio generator now runs its synthesized sample buffer th
 Important boundary: a shared schedule is not proof that every modality has a complete renderer or native denoiser. The audio path is wired to numeric signal refinement; the local image diffusion path uses the actual model/runtime denoising and capability-gated hires pass. Mesh, vertex, shader, video, sprite layout and other domain-specific generators still require their own invariant-preserving refinement adapters and validators before claiming full multi-pass integration. Do not apply image denoising to source code, geometry or structured asset metadata.
 
 Tests cover all declared domains, schedule bounds, deterministic signal refinement, dimension preservation, invalid strength/stage limits and cancellation. Exact-head CI and runtime/visual QA remain mandatory.
+
+
+## 17. Domain-native multi-pass refinement implementation checkpoint
+
+The shared schedule is now connected to real offline output adapters instead of being only a domain registry:
+
+- **Scene SVG:** bounded multi-pass normalization, root/viewBox structural checks, rejection of script/foreignObject/event-handler/external HTTP content, non-finite token checks and a refinement marker. The original seeded composition and prompt constraints remain unchanged.
+- **Character/spritesheet SVG:** the same SVG-specific refinement/validation is applied before data-URL serialization; the existing cell/frame manifest remains canonical.
+- **Static GLB mesh:** bounded indexed-triangle refinement validates finite coordinates and index ranges, welds duplicate vertices, removes degenerate faces and preserves authored silhouette geometry rather than applying indiscriminate Laplacian smoothing.
+- **Offline audio:** the existing edge-aware signal refinement remains connected before WAV encoding.
+- **Local diffusion image:** image denoising remains owned by stable-diffusion.cpp sampling and its capability-gated native second pass. The generic numeric signal filter is never applied to raster images.
+
+This does **not** yet mean native refinement adapters exist for every listed domain. Shader compilation/reflection, vertex/mesh editing beyond the static proxy, VFX graph/particle simulation, parallax layer decomposition, exact tile-edge matching, PBR texture channels, video frame interpolation and source-code AST refactoring still require their own typed generators and validators. Those capabilities must fail explicitly or route to a compatible model/runtime rather than reporting a procedural-refinement success.
+
+Acceptance remains: deterministic replay for equal prompt/seed/version; meaningful variation for changed seed/brief; semantic constraint preservation; valid SVG/WAV/GLB; exact local inference smoke test; visual review; and physical low-end Android profiling.
