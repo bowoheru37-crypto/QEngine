@@ -774,7 +774,7 @@ test("Asset Studio generates an image through a mocked private local diffusion r
 
   await expect(page.getByRole("heading", { name: "Local Diffusion Studio" })).toBeVisible();
   await page.getByRole("button", { name: "Hubungkan" }).click();
-  await expect(page.getByText("Terhubung")).toBeVisible();
+  await expect(page.getByText("Terhubung", { exact: true })).toBeVisible();
   await page.getByLabel("Prompt visual aset").fill("A detailed fantasy ranger character, full body, neutral studio lighting");
   await page.getByLabel("Negative prompt").fill("blurry, malformed anatomy, watermark");
   await page.getByLabel("Peran aset").selectOption("character");
