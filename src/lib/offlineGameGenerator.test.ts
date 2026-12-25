@@ -11,7 +11,7 @@ test('offline game generation works without provider configuration', () => {
   assert.equal(game.godotProject, '');
   assert.ok(game.htmlGame.includes('Offline procedural prototype'));
   assert.ok(game.htmlGame.includes('tower-defense'));
-  assert.equal(game.bundledAssets?.length, 2);
+  assert.equal(game.bundledAssets?.length, 4);
   assert.equal(game.bundledAssets?.[0]?.role, 'sprite');
   assert.equal(game.bundledAssets?.[0]?.format, 'svg');
   assert.equal(game.bundledAssets?.[1]?.role, 'audio');
@@ -263,4 +263,28 @@ test('offline scene exposes refined parallax groups with stable depth ordering',
     ['sky', 0.08], ['backdrop', 0.28], ['playfield', 0.62], ['foreground', 0.9],
   ]);
   assert.equal(svg, replaySvg);
+});
+
+
+test('offline generation emits a seamless repeat tile and a validated four-frame VFX sheet', () => {
+  const game = generateOfflineGame({ prompt: 'A neon puzzle game in an ancient crystal temple', seed: 1204 });
+  const tile = game.bundledAssets?.find((asset) => asset.name.includes('Seamless Tile'));
+  const vfx = game.bundledAssets?.find((asset) => asset.name.includes('VFX Burst Sheet'));
+  assert.ok(tile);
+  assert.equal(tile.format, 'svg');
+  const tileSvg = decodeURIComponent(tile.dataUrl.split(',', 2)[1] ?? '');
+  assert.match(tileSvg, /data-tile-contract="qengine\.tile\/v1"/);
+  assert.match(tileSvg, /patternUnits="userSpaceOnUse" width="64" height="64"/);
+  const sanitizedTile = new TextDecoder().decode(sanitizeSvgBytes(new TextEncoder().encode(tileSvg)));
+  assert.match(sanitizedTile, /<pattern/);
+
+  assert.ok(vfx);
+  assert.equal(vfx.role, 'spritesheet');
+  assert.equal(vfx.cols, 4);
+  assert.equal(vfx.rows, 1);
+  assert.equal(vfx.atlasFrames?.length, 4);
+  const vfxSvg = decodeURIComponent(vfx.dataUrl.split(',', 2)[1] ?? '');
+  assert.equal((vfxSvg.match(/data-vfx-frame="/g) ?? []).length, 4);
+  const sanitizedVfx = new TextDecoder().decode(sanitizeSvgBytes(new TextEncoder().encode(vfxSvg)));
+  assert.equal((sanitizedVfx.match(/data-vfx-frame="/g) ?? []).length, 4);
 });
