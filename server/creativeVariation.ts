@@ -181,13 +181,15 @@ function positiveMatch(prompt: string, pattern: RegExp): RegExpExecArray | null 
 }
 
 function explicitCamera(prompt: string): CreativeCamera | undefined {
-  if (/\b(isometric|isometrik)\b/i.test(prompt)) return 'isometric';
-  if (/\b(orthographic|front view|side view|profile view|tampak depan|tampak samping)\b/i.test(prompt)) return 'orthographic';
-  if (/\b(macro|close.?up|detail shot|close up)\b/i.test(prompt)) return 'macro-detail';
-  if (/\b(full.?body|head.?to.?toe|seluruh tubuh)\b/i.test(prompt)) return 'full-body';
-  if (/\b(portrait|bust|headshot|potret)\b/i.test(prompt)) return 'portrait';
-  if (/\b(wide shot|establishing shot|panorama)\b/i.test(prompt)) return 'wide-cinematic';
-  return undefined;
+  const candidates: ReadonlyArray<readonly [RegExp, CreativeCamera]> = [
+    [/\b(isometric|isometrik)\b/i, 'isometric'],
+    [/\b(orthographic|front view|side view|profile view|tampak depan|tampak samping)\b/i, 'orthographic'],
+    [/\b(macro|close.?up|detail shot|close up)\b/i, 'macro-detail'],
+    [/\b(full.?body|head.?to.?toe|seluruh tubuh)\b/i, 'full-body'],
+    [/\b(portrait|bust|headshot|potret)\b/i, 'portrait'],
+    [/\b(wide shot|establishing shot|panorama)\b/i, 'wide-cinematic'],
+  ];
+  return candidates.find(([pattern]) => positiveMatch(prompt, pattern))?.[1];
 }
 
 function extractConstraints(prompt: string): string[] {
