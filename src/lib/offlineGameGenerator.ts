@@ -300,7 +300,8 @@ function buildOfflineFigureMarkup(
     : '';
   const armPath = 'M' + leftShoulderX + ' ' + (shoulderY + headUnit * .1) + ' Q' + (leftShoulderX - headUnit * .45) + ' ' + (elbowY - headUnit * .12) + ' ' + (centerX - shoulderSpan * .82) + ' ' + elbowY + ' L' + (centerX - shoulderSpan * .72) + ' ' + wristY + ' M' + rightShoulderX + ' ' + (shoulderY + headUnit * .1) + ' Q' + (rightShoulderX + headUnit * .45) + ' ' + (elbowY - headUnit * .12) + ' ' + (centerX + shoulderSpan * .82) + ' ' + elbowY + ' L' + (centerX + shoulderSpan * .72) + ' ' + wristY;
   const legPath = 'M' + leftHipX + ' ' + hipY + ' L' + (leftHipX - headUnit * .08) + ' ' + kneeY + ' L' + (leftHipX - headUnit * .1) + ' ' + ankleY + ' M' + rightHipX + ' ' + hipY + ' L' + (rightHipX + headUnit * .08) + ' ' + kneeY + ' L' + (rightHipX + headUnit * .1) + ' ' + ankleY;
-  return viewLabel + cameraHorizon + '<g data-view="' + study.id + '" data-yaw="' + study.yaw + '" data-projection="' + study.projection + '" data-elevation="' + study.elevation + '">' +
+  const figureTransform = study.id === 'isometric' ? ' transform="skewX(-8)"' : '';
+  return viewLabel + cameraHorizon + '<g data-view="' + study.id + '" data-yaw="' + study.yaw + '" data-projection="' + study.projection + '" data-elevation="' + study.elevation + '"' + figureTransform + '>' +
     '<ellipse cx="' + (centerX + cellWidth * .025) + '" cy="' + (baseY + metrics.shadowY) + '" rx="' + (headUnit * (profile ? .7 : 1)) + '" ry="' + (headUnit * .12) + '" fill="#020617" opacity=".42"/>' +
     capeMarkup +
     '<path d="M' + leftShoulderX + ' ' + shoulderY + ' Q' + centerX + ' ' + (shoulderY - headUnit * .28) + ' ' + rightShoulderX + ' ' + shoulderY + ' L' + (centerX + pelvisSpan * .65) + ' ' + pelvisTop + ' Q' + centerX + ' ' + (pelvisTop + headUnit * .12) + ' ' + (centerX - pelvisSpan * .65) + ' ' + pelvisTop + 'Z" fill="url(#offline-torso)" stroke="' + background + '" stroke-width="1.3"/>' +
@@ -353,7 +354,7 @@ function buildOfflineFigureSheet(
     const x = col * cellWidth;
     const y = row * cellHeight;
     const center = x + cellWidth / 2;
-    const label = study.id + ' · ' + study.projection + ' · ' + study.yaw + '°/' + study.elevation + '°';
+    const label = study.id + ' · ' + study.yaw + '°';
     return '<g data-cell="' + index + '" data-id="' + study.id + '">' +
       buildOfflineFigureMarkup(plan, study, center, y, cellWidth, cellHeight, label) +
       '</g>';
