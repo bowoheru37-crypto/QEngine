@@ -286,7 +286,7 @@ export function refineProceduralShader(
           continue;
         }
         if (state === 'single' || state === 'double') {
-          if (char === '\\\\') { index += 1; continue; }
+          if (char === '\\') { index += 1; continue; }
           if ((state === 'single' && char === "'") || (state === 'double' && char === '"')) state = 'code';
           continue;
         }
