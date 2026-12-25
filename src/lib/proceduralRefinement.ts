@@ -116,3 +116,121 @@ export function refineProceduralSignal(
     }
   );
 }
+
+
+export interface ProceduralMeshData {
+  positions: Float32Array;
+  indices: Uint32Array;
+}
+
+/**
+ * Domain-native SVG refinement: bounded normalization and structural/security
+ * checks. It deliberately does not pretend that text transforms are diffusion.
+ */
+export function refineProceduralSvg(
+  input: string,
+  stages: readonly ProceduralRefinementStage[],
+  seed: number
+): string {
+  if (typeof input !== 'string' || input.length === 0 || input.length > 4_000_000) {
+    throw new TypeError('PROCEDURAL_REFINEMENT_SVG_INVALID');
+  }
+  if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
+    throw new RangeError('PROCEDURAL_REFINEMENT_SEED_INVALID');
+  }
+  return runProceduralRefinement(input, stages, (current, stage) => {
+    let value = current.replace(/\r\n?/g, '\n').trim();
+    if (stage.id === 'structure') {
+      if (!/^<svg\b[\s\S]*<\/svg>$/i.test(value) || !/\bviewBox=["'][^"']+["']/i.test(value)) {
+        throw new TypeError('PROCEDURAL_REFINEMENT_SVG_STRUCTURE_INVALID');
+      }
+    }
+    if (stage.id === 'consistency') {
+      if (/<\s*(script|foreignObject)\b|\son[a-z]+\s*=|(?:href|src)=["']https?:/i.test(value)) {
+        throw new TypeError('PROCEDURAL_REFINEMENT_SVG_UNSAFE_CONTENT');
+      }
+      if (/\b(?:NaN|Infinity)\b/.test(value)) {
+        throw new TypeError('PROCEDURAL_REFINEMENT_SVG_NONFINITE_VALUE');
+      }
+    }
+    if (stage.id === 'finish') {
+      value = value.replace('<svg ', '<svg data-qengine-refined="true" ');
+      if (!value.includes('data-qengine-refined="true"')) {
+        throw new TypeError('PROCEDURAL_REFINEMENT_SVG_FINISH_FAILED');
+      }
+    }
+    return value;
+  });
+}
+
+/**
+ * Refine indexed triangle geometry without smoothing away authored silhouettes:
+ * finite/bounded coordinates, exact-vertex welding and degenerate-face removal.
+ */
+export function refineProceduralMesh(
+  input: ProceduralMeshData,
+  stages: readonly ProceduralRefinementStage[]
+): ProceduralMeshData {
+  if (!(input.positions instanceof Float32Array) || !(input.indices instanceof Uint32Array)
+    || input.positions.length === 0 || input.positions.length % 3 !== 0
+    || input.indices.length % 3 !== 0 || input.positions.length > 3_000_000
+    || input.indices.length > 9_000_000) {
+    throw new TypeError('PROCEDURAL_REFINEMENT_MESH_INVALID');
+  }
+  return runProceduralRefinement(
+    { positions: new Float32Array(input.positions), indices: new Uint32Array(input.indices) },
+    stages,
+    (mesh, stage) => {
+      if (stage.id === 'coarse') {
+        for (let i = 0; i < mesh.positions.length; i += 1) {
+          const value = mesh.positions[i]!;
+          if (!Number.isFinite(value) || Math.abs(value) > 100_000) {
+            throw new RangeError('PROCEDURAL_REFINEMENT_MESH_COORDINATE_INVALID');
+          }
+        }
+      }
+      if (stage.id === 'detail') {
+        const remap = new Map<string, number>();
+        const welded: number[] = [];
+        const nextIndices = new Uint32Array(mesh.indices.length);
+        for (let vertex = 0; vertex < mesh.positions.length / 3; vertex += 1) {
+          const offset = vertex * 3;
+          const x = mesh.positions[offset]!, y = mesh.positions[offset + 1]!, z = mesh.positions[offset + 2]!;
+          const key = `${x.toPrecision(8)},${y.toPrecision(8)},${z.toPrecision(8)}`;
+          let target = remap.get(key);
+          if (target === undefined) {
+            target = welded.length / 3;
+            remap.set(key, target);
+            welded.push(x, y, z);
+          }
+          remap.set(`#${vertex}`, target);
+        }
+        for (let i = 0; i < mesh.indices.length; i += 1) {
+          const mapped = remap.get(`#${mesh.indices[i]}`);
+          if (mapped === undefined) throw new RangeError('PROCEDURAL_REFINEMENT_MESH_INDEX_INVALID');
+          nextIndices[i] = mapped;
+        }
+        return { positions: new Float32Array(welded), indices: nextIndices };
+      }
+      if (stage.id === 'consistency') {
+        const valid: number[] = [];
+        for (let i = 0; i < mesh.indices.length; i += 3) {
+          const a = mesh.indices[i]!, b = mesh.indices[i + 1]!, c = mesh.indices[i + 2]!;
+          const count = mesh.positions.length / 3;
+          if (a >= count || b >= count || c >= count) throw new RangeError('PROCEDURAL_REFINEMENT_MESH_INDEX_INVALID');
+          if (a === b || b === c || a === c) continue;
+          const ax = mesh.positions[a * 3]!, ay = mesh.positions[a * 3 + 1]!, az = mesh.positions[a * 3 + 2]!;
+          const bx = mesh.positions[b * 3]!, by = mesh.positions[b * 3 + 1]!, bz = mesh.positions[b * 3 + 2]!;
+          const cx = mesh.positions[c * 3]!, cy = mesh.positions[c * 3 + 1]!, cz = mesh.positions[c * 3 + 2]!;
+          const abx = bx - ax, aby = by - ay, abz = bz - az;
+          const acx = cx - ax, acy = cy - ay, acz = cz - az;
+          const nx = aby * acz - abz * acy, ny = abz * acx - abx * acz, nz = abx * acy - aby * acx;
+          if (nx * nx + ny * ny + nz * nz <= 1e-16) continue;
+          valid.push(a, b, c);
+        }
+        return { ...mesh, indices: new Uint32Array(valid) };
+      }
+      return mesh;
+    }
+  );
+}
