@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
 import test from 'node:test';
-import { buildOfflineGamePlan, generateOfflineGame } from './offlineGameGenerator.ts';
+import { buildOfflineGamePlan, createOfflineSeed, generateOfflineGame } from './offlineGameGenerator.ts';
 import { sanitizeSvgBytes } from './svgSanitizer.ts';
 
 test('offline game generation works without provider configuration', () => {
@@ -185,4 +185,22 @@ test('procedural scene SVG is embedded into the local playable canvas', () => {
 test('invalid prompt and seed values are rejected', () => {
   assert.throws(() => buildOfflineGamePlan({ prompt: '  ', seed: 1 }), /OFFLINE_GAME_PROMPT/);
   assert.throws(() => buildOfflineGamePlan({ prompt: 'puzzle', seed: -1 }), /OFFLINE_GAME_SEED/);
+});
+
+
+test('offline seed generation uses the non-zero fallback when Web Crypto is unavailable', () => {
+  const expected = (12345 ^ Math.floor(0.5 * 0xffffffff)) >>> 0;
+  assert.equal(createOfflineSeed(undefined, 12345, 0.5), expected);
+  assert.notEqual(createOfflineSeed(undefined, 12345, 0.5), 0);
+});
+
+test('offline seed generation uses the cryptographic source when available', () => {
+  const seed = createOfflineSeed({
+    getRandomValues<T extends ArrayBufferView | null>(array: T): T {
+      const view = array as unknown as Uint32Array;
+      view[0] = 0x12345678;
+      return array;
+    },
+  });
+  assert.equal(seed, 0x12345678);
 });
