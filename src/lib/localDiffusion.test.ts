@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement } from './proceduralRefinement.ts';
+import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement, refineProceduralSvg, refineProceduralMesh } from './proceduralRefinement.ts';
 import {
   buildLocalDiffusionPrompt,
   LOCAL_DIFFUSION_CAMERA_VIEWS,
@@ -223,4 +223,28 @@ test('procedural refinement enforces stage bounds and supports cancellation', ()
   const controller = new AbortController();
   controller.abort();
   assert.throws(() => runProceduralRefinement(1, [{ id: 'detail', strength: 0.1 }], (value) => value + 1, controller.signal), /AbortError/);
+});
+
+
+test('SVG refinement applies bounded structural and safety passes', () => {
+  const stages = createProceduralRefinementSchedule({ domain: 'scene', quality: 'detail', seed: 7 });
+  const svg = refineProceduralSvg('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4" viewBox="0 0 4 4"><rect width="4" height="4"/></svg>', stages, 7);
+  assert.match(svg, /data-qengine-refined="true"/);
+  assert.throws(() => refineProceduralSvg('<svg viewBox="0 0 1 1"><script>alert(1)</script></svg>', stages, 7), /SVG_UNSAFE_CONTENT/);
+  assert.throws(() => refineProceduralSvg('<svg width="1" height="1"></svg>', stages, 7), /SVG_STRUCTURE_INVALID/);
+});
+
+test('mesh refinement welds duplicate vertices and removes degenerate faces without invalid indices', () => {
+  const stages = createProceduralRefinementSchedule({ domain: 'mesh', quality: 'detail', seed: 11 });
+  const refined = refineProceduralMesh({
+    positions: Float32Array.from([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0]),
+    indices: Uint32Array.from([0, 1, 2, 0, 3, 1]),
+  }, stages);
+  assert.equal(refined.positions.length, 9);
+  assert.deepEqual(Array.from(refined.indices), [0, 1, 2]);
+  assert.ok(Array.from(refined.indices).every((index) => index < refined.positions.length / 3));
+  assert.throws(() => refineProceduralMesh({
+    positions: Float32Array.from([0, 0, Number.NaN]),
+    indices: Uint32Array.from([0, 0, 0]),
+  }, stages), /COORDINATE_INVALID/);
 });
