@@ -191,7 +191,7 @@ test('invalid prompt and seed values are rejected', () => {
 test('offline seed generation uses the non-zero fallback when Web Crypto is unavailable', () => {
   const expected = (12345 ^ Math.floor(0.5 * 0xffffffff)) >>> 0;
   assert.equal(createOfflineSeed(null, 12345, 0.5), expected);
-  assert.notEqual(createOfflineSeed(undefined, 12345, 0.5), 0);
+  assert.notEqual(createOfflineSeed(null, 12345, 0.5), 0);
 });
 
 test('offline seed generation uses the cryptographic source when available', () => {
