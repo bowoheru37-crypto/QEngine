@@ -781,7 +781,14 @@ export function App() {
       const { generateOfflineGame } = await import('./lib/offlineGameGenerator');
       const generated = generateOfflineGame({ prompt: promptToUse });
       generated.projectId = createAssetProjectId();
-      generated.bundledAssets = assets;
+      const seenAssetIds = new Set<string>();
+      generated.bundledAssets = [...(generated.bundledAssets ?? []), ...assets]
+        .filter((asset) => {
+          if (!asset?.id || seenAssetIds.has(asset.id)) return false;
+          seenAssetIds.add(asset.id);
+          return true;
+        })
+        .slice(0, 8);
       setActiveGame(generated);
       setCustomDna(undefined);
       setGameScore(0);
