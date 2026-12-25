@@ -78,3 +78,32 @@ Local model adapters should remain optional and lazy-loaded. Do not bundle large
 - Improve explicit feedback capture and safe knowledge retrieval without automatic preference inference.
 - Run physical low-end Android acceptance; CI viewport emulation is not a substitute.
 
+
+
+## 9. Open-source reference shortlist (adoption is selective, not wholesale)
+
+The following mature projects are reference implementations to learn from. They are not a mandate to install every engine or create parallel subsystems. Before copying code, pin a commit, inspect the exact license and notices, map the code to a canonical QEngine owner, measure bundle/runtime cost, and add regression tests.
+
+| Repository | Relevant capability | License noted in source | QEngine disposition |
+|---|---|---|---|
+| [Auburn/FastNoiseLite](https://github.com/Auburn/FastNoiseLite) | Portable 2D/3D noise, terrain, procedural texture fields | MIT | Adapt algorithm concepts into existing procedural world/texture paths only when needed; avoid a second noise API. |
+| [mxgmn/WaveFunctionCollapse](https://github.com/mxgmn/WaveFunctionCollapse) | Constraint-based tile/map synthesis from examples | MIT | Candidate for a bounded offline map/room generator behind existing world-document contracts. |
+| [mrdoob/three.js](https://github.com/mrdoob/three.js) | WebGL/WebGPU 3D scene, camera, materials and geometry | MIT | Reference/optional renderer; do not add beside an existing renderer without measured feature gap and bundle review. |
+| [phaserjs/phaser](https://github.com/phaserjs/phaser) | Mature 2D HTML5 game framework, Canvas/WebGL, desktop/mobile | MIT | Alternative runtime, not an automatic dependency; QEngine's current playable HTML contract remains canonical. |
+| [pixijs/pixijs](https://github.com/pixijs/pixijs) | High-performance 2D rendering, asset loading, text, filters; optional 3D extension | MIT | Candidate renderer for a separately justified 2D rendering gap; lazy-load and benchmark before adoption. |
+| [godotengine/godot](https://github.com/godotengine/godot) | Full 2D/3D engine and cross-platform export | MIT | Preserve existing optional Godot integration; do not copy its whole runtime into the web bundle. |
+| [Comfy-Org/ComfyUI](https://github.com/Comfy-Org/ComfyUI) | Node-based local image/video/3D/audio model workflows | GPL-3.0 | Keep as an optional external/local inference service or workflow adapter; do not embed GPL code into QEngine without a deliberate license decision. |
+| [leejet/stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | C/C++ local diffusion image and video inference; CPU/GPU backends | MIT | Strong candidate for an optional native/remote-local inference adapter; model weights remain separately licensed and compute-heavy. |
+| [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | Quantized local LLM inference across diverse hardware | MIT | Candidate for optional local planning/assistant runtime; not suitable to bundle into the low-entry mobile web app as a mandatory dependency. |
+| [mackron/miniaudio](https://github.com/mackron/miniaudio) | Compact C audio playback/capture and platform backends | Public Domain or MIT-0 | Reference for future native/WASM audio runtime; current browser audio path should stay Web Audio based unless a proven gap exists. |
+
+Additional focused references: [Tone.js](https://github.com/Tonejs/Tone.js) (MIT, browser synthesis/scheduling) and [FluidSynth](https://github.com/FluidSynth/fluidsynth) (LGPL, SoundFont/MIDI synthesis). Their license and packaging constraints must be reviewed before adoption.
+
+### Research conclusions
+
+- For actual high-fidelity image/video generation, prioritize an optional diffusion inference adapter and compatible model weights; prompt templates and procedural SVG cannot substitute for inference.
+- For local text planning, a small quantized LLM via llama.cpp is an optional device/runtime capability, not a promise of performance on every Android device.
+- For browser audio, Tone.js is a reference for synthesis/scheduling; the current dependency-free seeded WAV path remains the baseline until a justified need warrants another package.
+- FastNoiseLite and Wave Function Collapse provide reusable algorithm patterns for terrain, texture and map variation without replacing the existing QEngine schemas.
+- Phaser, PixiJS, three.js and Godot are overlapping runtime/rendering choices. Do not stack them by default; choose one canonical owner per responsibility.
+- Repository code license does not grant rights to model weights, datasets, sample packs, fonts, textures or generated training assets. Review each separately.
