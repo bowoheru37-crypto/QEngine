@@ -89,7 +89,7 @@ async function refineLocalTileWebpEdges(bytes: Uint8Array, seed: number): Promis
     imageData.data.set(refined);
     context.putImageData(imageData, 0, 0);
     const encoded = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
-    if (!encoded || encoded.size === 0 || encoded.size > MAX_SINGLE_ASSET_BYTES) {
+    if (!encoded || encoded.type !== 'image/webp' || encoded.size === 0 || encoded.size > MAX_SINGLE_ASSET_BYTES) {
       return { bytes, applied: false };
     }
     return { bytes: new Uint8Array(await encoded.arrayBuffer()), applied: true };
