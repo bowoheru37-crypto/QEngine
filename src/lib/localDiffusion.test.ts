@@ -125,3 +125,15 @@ test('image generation rejects invalid prompt, dimensions, oversized and malform
     fetchImpl: async () => new Response(JSON.stringify({ data: [{ b64_json: largeWebp.toString('base64') }] }), { status: 200 }),
   }), /EXCEEDS_MOBILE_ASSET_LIMIT/);
 });
+
+
+test('role-aware prompt conditioning preserves the brief and changes the asset direction', () => {
+  const brief = 'A silver-haired ranger in a moonlit forest, emerald cloak';
+  const character = buildLocalDiffusionPrompt(brief, 'character');
+  const scene = buildLocalDiffusionPrompt(brief, 'scene');
+  assert.ok(character.startsWith(brief));
+  assert.match(character, /full-body game character/);
+  assert.match(scene, /game environment background/);
+  assert.notEqual(character, scene);
+  assert.throws(() => buildLocalDiffusionPrompt('   ', 'scene'), /LOCAL_DIFFUSION_PROMPT_REQUIRED/);
+});
