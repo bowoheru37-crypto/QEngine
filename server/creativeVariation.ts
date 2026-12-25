@@ -47,6 +47,54 @@ export type CreativeComposition =
   | 'negative-space'
   | 'golden-ratio';
 
+export interface CharacterDirectionView {
+  id: 'front' | 'front-right' | 'right' | 'rear-right' | 'back' | 'rear-left' | 'left' | 'front-left';
+  label: string;
+  yawDeg: 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315;
+  camera: 'orthographic';
+}
+
+export interface CharacterCameraStudy {
+  id: 'front-ortho' | 'side-ortho' | 'rear-ortho' | 'eye-level' | 'high-angle' | 'low-angle' | 'isometric';
+  projection: 'orthographic' | 'perspective';
+  elevationDeg: number;
+  yawDeg: number;
+}
+
+export interface CharacterConstructionProfile {
+  methodStack: readonly string[];
+  headUnits: number;
+  lineOfAction: 'C' | 'S' | 'I';
+  cranialYawDeg: number;
+  cranialPitchDeg: number;
+  shoulderToPelvisRatio: number;
+  silhouetteChecks: readonly string[];
+  materialChecks: readonly string[];
+  directionViews: readonly CharacterDirectionView[];
+  cameraStudies: readonly CharacterCameraStudy[];
+}
+
+const CHARACTER_DIRECTION_VIEWS: readonly CharacterDirectionView[] = [
+  { id: 'front', label: 'Front', yawDeg: 0, camera: 'orthographic' },
+  { id: 'front-right', label: 'Front-right 3/4', yawDeg: 45, camera: 'orthographic' },
+  { id: 'right', label: 'Right profile', yawDeg: 90, camera: 'orthographic' },
+  { id: 'rear-right', label: 'Rear-right 3/4', yawDeg: 135, camera: 'orthographic' },
+  { id: 'back', label: 'Back', yawDeg: 180, camera: 'orthographic' },
+  { id: 'rear-left', label: 'Rear-left 3/4', yawDeg: 225, camera: 'orthographic' },
+  { id: 'left', label: 'Left profile', yawDeg: 270, camera: 'orthographic' },
+  { id: 'front-left', label: 'Front-left 3/4', yawDeg: 315, camera: 'orthographic' },
+];
+
+const CHARACTER_CAMERA_STUDIES: readonly CharacterCameraStudy[] = [
+  { id: 'front-ortho', projection: 'orthographic', elevationDeg: 0, yawDeg: 0 },
+  { id: 'side-ortho', projection: 'orthographic', elevationDeg: 0, yawDeg: 90 },
+  { id: 'rear-ortho', projection: 'orthographic', elevationDeg: 0, yawDeg: 180 },
+  { id: 'eye-level', projection: 'perspective', elevationDeg: 0, yawDeg: 35 },
+  { id: 'high-angle', projection: 'perspective', elevationDeg: 35, yawDeg: 35 },
+  { id: 'low-angle', projection: 'perspective', elevationDeg: -25, yawDeg: 35 },
+  { id: 'isometric', projection: 'orthographic', elevationDeg: 35.264, yawDeg: 45 },
+];
+
 export interface CreativeVariationInput {
   prompt: string;
   visualStyle?: string;
@@ -73,6 +121,7 @@ export interface CreativeVariationPlan {
   detailDensity: string;
   constraints: string[];
   characterAsset: boolean;
+  characterConstruction: CharacterConstructionProfile | null;
   direction: string;
 }
 
@@ -203,6 +252,46 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const detailDensity = pick(DETAIL, base >>> 17, variation, 1);
   const constraints = extractConstraints(prompt);
   const characterAsset = isCharacterAsset(prompt);
+  const chibi = /\\b(chibi|cute|mini|super.?deformed|mungil)\\b/i.test(prompt);
+  const heroic = /\\b(heroic|warrior|knight|paladin|samurai|titan|champion|ksatria|pendekar)\\b/i.test(prompt);
+  const slender = /\\b(slender|elf|graceful|slim|dancer|archer|mage|wizard|ramping)\\b/i.test(prompt);
+  const heavy = /\\b(heavy|tank|golem|brute|colossus|giant|raksasa)\\b/i.test(prompt);
+  const dynamicPose = /\\b(run|running|jump|jumping|dash|attack|leap|dance|dancing|fight|action|berlari|melompat|menyerang|menari)\\b/i.test(prompt);
+  const constructionHeadUnits = chibi ? 4.2 : heroic ? 8 : slender ? 7.8 : heavy ? 7 : 7.5;
+  const constructionYaw = /\\b(profile|side view|tampak samping)\\b/i.test(prompt) ? 90
+    : /\\b(front view|frontal|straight on|tampak depan)\\b/i.test(prompt) ? 0 : 25;
+  const constructionPitch = /\\b(low.?angle|worm|hero shot|looking up)\\b/i.test(prompt) ? 14
+    : /\\b(high.?angle|bird|top.?down|looking down)\\b/i.test(prompt) ? -14 : 0;
+  const characterConstruction: CharacterConstructionProfile | null = characterAsset ? {
+    methodStack: [
+      'Vilppu: gesture, line of action and weight-bearing',
+      'Loomis: cranial sphere, centerline, brow line, jaw wedge and head-unit proportions',
+      'Reilly: rhythmic facial flow and anatomical rhythm',
+      'Bridgman: interlocking structural masses and limb block construction',
+      'Asaro: planar head and form-plane transitions',
+      'Hampton: anatomical landmarks, muscle groups and insertion logic',
+      'Bargue: comparative proportion, value grouping and edge control',
+      'Notan and five-value study: readable light/shadow grouping',
+    ],
+    headUnits: constructionHeadUnits,
+    lineOfAction: dynamicPose ? 'S' : 'I',
+    cranialYawDeg: constructionYaw,
+    cranialPitchDeg: constructionPitch,
+    shoulderToPelvisRatio: heavy ? 1.2 : slender ? 1.05 : heroic ? 1.35 : 1.15,
+    silhouetteChecks: [
+      'Read the outer silhouette at thumbnail size before adding interior detail.',
+      'Check negative spaces between arms, torso and legs.',
+      'Keep center of gravity over the support polygon for the chosen pose.',
+      'Verify overlap, foreshortening and limb attachment at every view.',
+    ],
+    materialChecks: [
+      'Separate base color, roughness, metallic response, normal detail and ambient occlusion.',
+      'Keep key/fill/rim lighting direction and exposure consistent across turnaround views.',
+      'Use physically plausible skin, cloth, leather, wood and metal response; do not apply one shader to every material.',
+    ],
+    directionViews: CHARACTER_DIRECTION_VIEWS,
+    cameraStudies: CHARACTER_CAMERA_STUDIES,
+  } : null;
   const promptFingerprint = fingerprint(normalized);
   const variationId = fingerprint(`${promptFingerprint}:${seed}:${variation}`);
 
@@ -213,6 +302,9 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
         'GAME-READY TURNAROUND: create eight distinct yaw views in this fixed order: front, front-right 3/4, right profile, rear-right 3/4, back, rear-left 3/4, left profile, front-left 3/4. Keep identity, proportions, costume, material response, scale, lighting and ground contact consistent across views.',
         'CAMERA STUDIES ARE SEPARATE FROM YAW: provide orthographic front/side/rear references for modeling plus clearly labeled perspective studies at eye-level, high-angle, low-angle and isometric. Do not distort the canonical turnaround by changing camera elevation between its eight direction cells.',
         'SPRITE ATLAS: use equal-size cells, consistent pivot and baseline, no cell overlap, no cropped extremities, transparent or explicitly requested background, and metadata mapping direction to cell coordinates. Keep animation pose/action consistent across all eight directions.',
+        'CAMERA MATRIX: keep the eight yaw views orthographic and at identical elevation; create separate orthographic front/side/rear sheets and perspective eye-level/high-angle/low-angle studies. Isometric is a separate projection, not a substitute for a yaw direction.',
+        `CONSTRUCTION METRICS: ${constructionHeadUnits} head-units; line-of-action ${dynamicPose ? 'S' : 'I'}; shoulder/pelvis ratio ${characterConstruction?.shoulderToPelvisRatio ?? 1.15}; preserve facial centerline, cranial pitch/yaw, joint landmarks and weight-bearing.`,
+        'PHOTOREALISM CHECKS: use reference-led anatomy and material response, coherent light transport, roughness/metalness separation, contact shadows, ambient occlusion, edge hierarchy and controlled depth of field. These are production constraints, not a guarantee of model fidelity.',
       ].join('\n')
     : '';
 
@@ -243,6 +335,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     detailDensity,
     constraints,
     characterAsset,
+    characterConstruction,
     direction,
   };
 }
