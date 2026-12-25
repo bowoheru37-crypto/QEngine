@@ -7,6 +7,7 @@ import {
   createLocalDiffusionSeed,
   generateLocalDiffusionImage,
   normalizeLocalDiffusionBaseUrl,
+  supportsLocalDiffusionRefinement,
 } from './localDiffusion.ts';
 
 const webp = Uint8Array.from([
@@ -78,6 +79,7 @@ test('image generation sends seed and bounded settings, then validates WebP byte
     width: 512,
     height: 512,
     steps: 4,
+    refinement: { steps: 6, denoisingStrength: 0.25, upscaler: 'Latent' },
     seed: 42,
     fetchImpl: async (input, init) => {
       requestUrl = String(input);
@@ -113,11 +115,29 @@ test('image generation leaves sampling steps to the loaded model defaults when u
   assert.doesNotMatch(prompt, /sample_steps/);
 });
 
+
+test('second-pass refinement is enabled only when the local model advertises hires and Latent upscaling', () => {
+  assert.equal(supportsLocalDiffusionRefinement({
+    features_by_mode: { img_gen: { hires: true } },
+    upscalers: [{ name: 'Latent', model: false }],
+  }), true);
+  assert.equal(supportsLocalDiffusionRefinement({
+    features_by_mode: { img_gen: { hires: false } },
+    upscalers: [{ name: 'Latent', model: false }],
+  }), false);
+  assert.equal(supportsLocalDiffusionRefinement({
+    features_by_mode: { img_gen: { hires: true } },
+    upscalers: [{ name: 'Lanczos', model: false }],
+  }), false);
+});
+
 test('image generation rejects invalid prompt, dimensions, oversized and malformed responses', async () => {
   const base = { baseUrl: 'http://127.0.0.1:8368', prompt: 'hero' };
   await assert.rejects(generateLocalDiffusionImage({ ...base, prompt: ' ' }), /PROMPT_INVALID/);
   await assert.rejects(generateLocalDiffusionImage({ ...base, width: 500 }), /DIMENSIONS_INVALID/);
   await assert.rejects(generateLocalDiffusionImage({ ...base, steps: 31 }), /STEPS_INVALID/);
+  await assert.rejects(generateLocalDiffusionImage({ ...base, refinement: { steps: 21, denoisingStrength: 0.25 } }), /REFINEMENT_INVALID/);
+  await assert.rejects(generateLocalDiffusionImage({ ...base, refinement: { steps: 4, denoisingStrength: 0.8 } }), /REFINEMENT_INVALID/);
   await assert.rejects(generateLocalDiffusionImage({
     ...base,
     fetchImpl: async () => new Response(JSON.stringify({ data: [{ b64_json: 'bm90LWltYWdl' }] }), { status: 200 }),
