@@ -143,19 +143,26 @@ function explicitCamera(prompt: string): CreativeCamera | undefined {
 
 function extractConstraints(prompt: string): string[] {
   const result: string[] = [];
-  const color = positiveMatch(
-    prompt,
-    /\b(red|blue|green|yellow|purple|pink|orange|black|white|brown|gold|silver|merah|biru|hijau|kuning|ungu|hitam|putih|cokelat|emas|perak)\b/i,
-  );
-  if (color) result.push(`Preserve requested color: ${color[0]}.`);
-  const exclusions = /\b(no text|without text|no logo|without logo|transparent background|tanpa teks|tanpa logo|tanpa latar)\b/gi;
+  const colors = /\b(red|blue|green|yellow|purple|pink|orange|black|white|brown|gold|silver|cyan|teal|magenta|navy|beige|cream|maroon|turquoise|merah|biru|hijau|kuning|ungu|hitam|putih|cokelat|emas|perak|jingga|nila|krem)\b/gi;
+  const seenColors = new Set<string>();
+  let color: RegExpExecArray | null;
+  while ((color = colors.exec(prompt)) !== null && seenColors.size < 12) {
+    const prefix = prompt.slice(Math.max(0, color.index - 48), color.index);
+    if (/\b(no|not|without|exclude|avoid|tanpa|bukan|jangan|hindari)\s+(?:\w+\s+){0,3}$/i.test(prefix)) continue;
+    const key = color[0].toLocaleLowerCase('en-US');
+    if (!seenColors.has(key)) {
+      seenColors.add(key);
+      result.push(\`Preserve requested color: \${color[0]}.\`);
+    }
+  }
+  const exclusions = /\b(no text|without text|no logo|without logo|no watermark|without watermark|no border|without border|transparent background|plain background|tanpa teks|tanpa logo|tanpa watermark|tanpa bingkai|tanpa latar)\b/gi;
   const seen = new Set<string>();
   let match: RegExpExecArray | null;
-  while ((match = exclusions.exec(prompt)) !== null && seen.size < 8) {
+  while ((match = exclusions.exec(prompt)) !== null && seen.size < 12) {
     const key = match[0].toLocaleLowerCase('en-US');
     if (!seen.has(key)) {
       seen.add(key);
-      result.push(`Honor explicit exclusion: ${match[0]}.`);
+      result.push(\`Honor explicit exclusion: \${match[0]}.\`);
     }
   }
   return result;
