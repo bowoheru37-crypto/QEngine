@@ -1550,3 +1550,26 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Validation: exact-head GitHub Actions checks were requested after the parser/test commits; results must be read from the final head. The previous head's E2E run failed during Lighthouse trace collection with `NO_NAVSTART`; the five other workflow checks passed. A retry was started to distinguish a transient Lighthouse failure from a reproducible issue.
 - Not claimed: photorealistic model output, rigged/animated GLB, universal genre coverage, physical Android acceptance or release readiness.
 - Next: inspect exact-head CI; then selectively prototype camera projection/IK against the existing offline asset contract, with no second generator and no merge to `main` before all required checks pass.
+
+
+### 2026-12-26 — Mature open-source reference review and offline audio enhancement
+
+- Reference review (GitHub repository metadata and license files checked; star counts are approximate snapshots, not a ranking):
+  1. `Auburn/FastNoiseLite` — MIT, ~3.7k stars; candidate for seeded coherent terrain/biome noise.
+  2. `mxgmn/WaveFunctionCollapse` — MIT text verified in LICENSE, ~25.7k; candidate for constrained tileset/map adjacency.
+  3. `mrdoob/three.js` — MIT, ~122.7k; 3D visualization/reference renderer; do not add alongside another 3D runtime without a measured requirement.
+  4. `phaserjs/phaser` — MIT, ~41.2k; HTML5 2D game runtime; evaluate as an optional export target, not a duplicate of QEngine's self-contained Canvas runtime.
+  5. `pixijs/pixijs` — MIT, ~49.3k; 2D WebGL/WebGPU renderer; mutually exclusive with adding Phaser as a default runtime dependency unless a clear use case exists.
+  6. `godotengine/godot` — MIT, ~122.8k; existing optional Godot ecosystem/export path remains canonical; do not vendor engine source into the web app.
+  7. `Comfy-Org/ComfyUI` — GPL-3.0, ~153k; optional separate local diffusion workflow only; do not vendor GPL code into QEngine without a deliberate licensing decision. Python/PyTorch/GPU requirements make it unsuitable as a default low-end Android runtime.
+  8. `leejet/stable-diffusion.cpp` — MIT, ~8.5k; candidate external local image-inference adapter. Model-weight licenses, download size, RAM/VRAM and device support must be evaluated separately.
+  9. `ggml-org/llama.cpp` — MIT, ~140.7k; candidate external local text-model adapter; model licenses and device memory remain separate constraints.
+  10. `mackron/miniaudio` — Public Domain / MIT dual license text verified, ~7.8k; not needed in the browser path while Web Audio API and WAV asset contracts cover current needs.
+- Adoption rule: reference algorithms and public APIs first; vendor code only after license, dependency, bundle, mobile budget and test review. Repository license does not automatically license model weights, sample packs, generated assets or training data.
+- No package or model dependency was added in this research pass. Three.js/Phaser/PixiJS are alternatives, not a reason to bundle all renderers. Local diffusion/LLM inference is an optional external runtime and cannot be assumed to fit the itel A70.
+- Uploaded GenQ engine note: its `paintSheet` varies run phase using the direction-cell index; animation frame and yaw should be separate axes before using it as a production directional animation atlas.
+- Code change on the existing integration branch: adapted the uploaded engine's seeded scale/tempo/phrase/percussion synthesis into the canonical `buildOfflineAudioAsset` path. Output remains a bounded 2-second, 16 kHz mono PCM WAV within the existing BundledGameAsset contract; it uses no network or audio provider.
+- Tests added: same seed/prompt must replay byte-identical audio; a different seed and a different archetype must produce different bytes; WAV header, byte length and duration are checked.
+- Commits: `6b4ff77a30c32567d700aa747e9545022b3344d9` (audio synthesis), `814f101608a0ca57ef018e1896fdbe9eba745b81` (audio tests).
+- Validation: exact-head GitHub Actions run `814f101608a0ca57ef018e1896fdbe9eba745b81` is in progress; record final outcomes only after all required workflows complete.
+- Next: inspect exact-head test/build/E2E results; then evaluate true 3D camera projection and IK as a separate bounded change against the existing SVG/asset contract.
