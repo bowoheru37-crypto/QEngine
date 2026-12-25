@@ -32,6 +32,7 @@ import {
 } from '../lib/engineArchitecture';
 import {
   ACCEPTED_ASSET_ACCEPT_ATTR,
+  MAX_SINGLE_ASSET_BYTES,
   buildSampleMidiBuffer,
   dataUrlToBytes,
   parseBundledGameAssetBytes,
@@ -40,6 +41,7 @@ import {
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
 import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, generateLocalDiffusionImage, LOCAL_DIFFUSION_CAMERA_VIEWS, supportsLocalDiffusionRefinement, type LocalDiffusionAssetRole, type LocalDiffusionCameraView } from '../lib/localDiffusion';
 import { generateLocalDiffusionTurnaround } from '../lib/localDiffusionTurnaround';
+import { createProceduralRefinementSchedule, refineProceduralRgbaTile } from '../lib/proceduralRefinement';
 
 interface AssetStudioViewProps {
   activeGame: GeneratedGame;
@@ -51,6 +53,51 @@ interface AssetStudioViewProps {
   onRemoveAsset?: (id: string) => void;
   onUpdateAsset?: (id: string, patch: Partial<BundledGameAsset>) => void;
   onUseAssetsInGenerator?: () => void;
+}
+
+
+interface LocalTileEdgeResult {
+  bytes: Uint8Array;
+  applied: boolean;
+}
+
+/** Browser-side pixel edge blend for a diffusion-generated tile/texture WebP. */
+async function refineLocalTileWebpEdges(bytes: Uint8Array, seed: number): Promise<LocalTileEdgeResult> {
+  if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') {
+    return { bytes, applied: false };
+  }
+  let bitmap: ImageBitmap | undefined;
+  try {
+    const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'image/webp' });
+    bitmap = await createImageBitmap(blob);
+    if (bitmap.width < 4 || bitmap.height < 4 || bitmap.width > 2048 || bitmap.height > 2048) {
+      return { bytes, applied: false };
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return { bytes, applied: false };
+    context.drawImage(bitmap, 0, 0);
+    const imageData = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    const refined = refineProceduralRgbaTile(
+      imageData.data,
+      bitmap.width,
+      bitmap.height,
+      createProceduralRefinementSchedule({ domain: 'tile', quality: 'balanced', seed })
+    );
+    imageData.data.set(refined);
+    context.putImageData(imageData, 0, 0);
+    const encoded = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
+    if (!encoded || encoded.size === 0 || encoded.size > MAX_SINGLE_ASSET_BYTES) {
+      return { bytes, applied: false };
+    }
+    return { bytes: new Uint8Array(await encoded.arrayBuffer()), applied: true };
+  } catch {
+    return { bytes, applied: false };
+  } finally {
+    bitmap?.close();
+  }
 }
 
 function buildMinimalSampleGlbBuffer(): ArrayBuffer {
@@ -647,16 +694,22 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         seed: explicitSeed,
       });
       const refinementSuffix = refinement ? `-r${refinement.steps}` : '';
+      const needsSeamBlend = diffusionRole === 'tile' || diffusionRole === 'texture';
+      const tileEdgeResult = needsSeamBlend
+        ? await refineLocalTileWebpEdges(generated.bytes, generated.seed)
+        : { bytes: generated.bytes, applied: false };
       const asset = parseBundledGameAssetBytes(
-        `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}-s${diffusionSteps}${refinementSuffix}.webp`,
-        generated.bytes,
+        `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}-s${diffusionSteps}${refinementSuffix}${tileEdgeResult.applied ? '-seam' : ''}.webp`,
+        tileEdgeResult.bytes,
         importedAssets.length
       );
-      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · 512×512 · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} second-pass steps` : ''} · seed ${generated.seed}`;
+      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · 512×512 · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} second-pass steps` : ''}${needsSeamBlend ? (tileEdgeResult.applied ? ' · RGBA edge-matching pass applied' : ' · edge-matching pass unavailable; tiling QA required') : ''} · seed ${generated.seed}`;
       appendParsedAsset(asset);
       setDiffusionLastSeed(generated.seed);
       setDiffusionStatus('connected');
-      onNotify('ok', `Aset ${diffusionRole} berhasil dibuat secara lokal. Seed: ${generated.seed}.`);
+      onNotify('ok', needsSeamBlend
+        ? `Aset ${diffusionRole} dibuat secara lokal. ${tileEdgeResult.applied ? 'Penyamaan tepi piksel diterapkan.' : 'Penyamaan tepi belum diterapkan; uji tiling sebelum produksi.'} Seed: ${generated.seed}.`
+        : `Aset ${diffusionRole} berhasil dibuat secara lokal. Seed: ${generated.seed}.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Generasi diffusion lokal gagal.';
       setDiffusionStatus('error');
