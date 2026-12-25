@@ -1512,3 +1512,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - E2E rerun is required after the previous Lighthouse run had one LCP sample at 3,319ms (limit 2,500ms); median LCP was 2,226ms and other reported performance thresholds passed.
 
 - Follow-up CI: exact-head Validate, MCP, Agent API container, production build, and secret scan passed. E2E reached Lighthouse but the first audit failed with `NO_NAVSTART` trace-recording error, not a reported Web Vitals threshold regression. Reran the failed E2E job to distinguish transient runner/Chrome failure from a reproducible issue.
+
+
+### 2026-12-26 — Exact-head CI passed; local AI memory audit
+
+- Verified all six workflows on PR head `8c1c3234e55b77462f52bbf3efd4c03131ef840b`: Validate, MCP Bridge, Agent API Container, Web E2E, production Web Build and Secret Scanning all completed successfully.
+- Inspected the archive memory implementation rather than copying it blindly. `localAiMemory.ts` depends on archive-only studio payload/types and has an archive-specific localStorage key; it cannot be transplanted without rewriting its type and persistence boundary.
+- Identified a learning-quality defect in the source design: generation events themselves raise preference weights before a user rates the result. QEngine adaptation must separate exposure from positive/negative feedback and associate each feedback event with the generated artifact/variation fingerprint.
+- The archive knowledge base has useful bounded entry validation, search ranking, skill outcome scoring and validate-before-replace snapshot import, but is in-memory only. QEngine must provide persistence through its established per-user/local-first boundary rather than introduce a second project store.
+- No code or dependency changes were made during this audit. Next implementation unit: define and test a compact QEngine-local learning contract, wire it into the existing prompt/generation path, and keep explicit consent, per-user isolation, bounded storage, export/reset and offline behavior. Do not claim model-weight training or self-modifying code; learning is preference/knowledge adaptation plus deterministic self-repair under validators.
+- PR #102 remains Draft/unmerged; main unchanged. CI success applies to the exact head above, not to any future commits.
