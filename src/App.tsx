@@ -775,11 +775,12 @@ export function App() {
 
   const createOfflineGameAndOpen = async (
     promptToUse: string,
-    assets: BundledGameAsset[] = []
+    assets: BundledGameAsset[] = [],
+    localMemoryContext = ''
   ): Promise<boolean> => {
     try {
       const { generateOfflineGame } = await import('./lib/offlineGameGenerator');
-      const generated = generateOfflineGame({ prompt: promptToUse });
+      const generated = generateOfflineGame({ prompt: promptToUse, localMemoryContext });
       generated.projectId = createAssetProjectId();
       const seenAssetIds = new Set<string>();
       generated.bundledAssets = [...(generated.bundledAssets ?? []), ...assets]
@@ -882,7 +883,7 @@ export function App() {
       });
 
       if (isStaticPagesWithoutBackend()) {
-        await createOfflineGameAndOpen(promptToUse, assetsToUse);
+        await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '');
         return;
       }
 
@@ -914,7 +915,7 @@ export function App() {
           res.status === 429 ||
           (res.status === 503 && /AI_PROVIDER_NOT_CONFIGURED|GEMINI_API_KEY_MISSING|OPENAI_API_KEY_MISSING|provider AI/i.test(providerError));
         if (canUseOfflineFallback) {
-          await createOfflineGameAndOpen(promptToUse, assetsToUse);
+          await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '');
           return;
         }
         if (res.status === 401 && isFirebaseConfigured()) {
@@ -1001,7 +1002,7 @@ export function App() {
     } catch (err) {
       const isAbort = err instanceof DOMException && err.name === 'AbortError';
       if (!isAbort && err instanceof TypeError) {
-        await createOfflineGameAndOpen(promptToUse, assetsToUse);
+        await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '');
       } else {
         notify(
           'err',
