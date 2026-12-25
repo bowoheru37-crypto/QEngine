@@ -270,3 +270,11 @@ The native endpoint is optional and model/runtime-specific. A loaded image model
 Official API reference used for the adapter contract: https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/api.md
 
 The video adapter also supports an explicitly requested native high-noise stage when `features_by_mode.vid_gen.high_noise` is advertised. Asset Studio requests this optional stage; unsupported models omit its parameters and continue using their own recipe defaults. The completed result metadata reports whether QEngine applied the additional high-noise stage. This is model-native multi-stage denoising, not a second JavaScript diffusion implementation.
+
+## 21. Reference-conditioned eight-direction character turnaround
+
+The local image adapter accepts a validated WebP reference image through the native `ref_images` request field only when the loaded model advertises `features_by_mode.img_gen.ref_images`. The eight-view turnaround queries capabilities once, generates the first orthographic view, then reuses that output as the reference anchor for the remaining seven yaw views. Requests remain sequential and use derived per-view seeds, fixed camera yaw, the same pose/palette/costume brief, and the existing cancellation and output-byte limits. If reference-image conditioning is not advertised, the adapter falls back to separate text-conditioned views and reports that state in asset summaries and the UI notification.
+
+Reference conditioning can improve character-identity continuity but does not guarantee identical anatomy, facial geometry, costume details, lighting or true 3D camera consistency. The generated outputs still require contact-sheet review and acceptance in the target 2D/3D renderer. A raster image turnaround is not a rigged 3D model or an animation-ready skeleton.
+
+The tests cover capability detection, transmission of the WebP reference, reuse for views 2–8, deterministic view seeds, the text-only fallback path and cancellation. Live inference with a compatible model and visual QA remain required.
