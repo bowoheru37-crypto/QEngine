@@ -1463,3 +1463,5 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Main remains unchanged. No history was deleted or rewritten. No deployment or production-readiness claim.
 
 - Follow-up refinement: expanded explicit color preservation to collect multiple positive color tokens (including Indonesian variants) and added bounded exclusions for watermark/border; added regression coverage. Exact-head CI rerun required.
+
+- CI regression found a literal interpolation escape in the new multi-color directive (four focused tests failed); corrected the interpolation and retained the expanded assertions. Final exact-head CI is rerunning; earlier success on the pre-refinement SHA does not apply to the current head.
