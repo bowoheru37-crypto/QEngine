@@ -69,7 +69,7 @@ test('image generation sends seed and bounded settings, then validates WebP byte
   assert.match(prompt, /single full-body game character/);
   assert.match(prompt, /front-right three-quarter view/);
   assert.match(prompt, /"seed":42/);
-  assert.match(prompt, /"negative_prompt":"blurry"/);
+  assert.match(prompt, /"negative_prompt":"blurry,/);
   assert.equal(requestBody.output_format, 'webp');
   assert.equal(requestBody.output_compression, 65);
 });
@@ -88,4 +88,26 @@ test('image generation rejects invalid prompt, dimensions, oversized and malform
     ...base,
     fetchImpl: async () => new Response(JSON.stringify({ data: [{ b64_json: largeWebp.toString('base64') }] }), { status: 200 }),
   }), /EXCEEDS_MOBILE_ASSET_LIMIT/);
+});
+
+
+test('local diffusion prompt can request a complete eight-direction character turnaround atlas', async () => {
+  let requestBody: Record<string, unknown> = {};
+  await generateLocalDiffusionImage({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'same fantasy ranger identity across all views',
+    assetRole: 'sprite',
+    cameraView: 'front',
+    frameCount: 8,
+    directional: true,
+    seed: 9001,
+    fetchImpl: async (_input, init) => {
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 });
+    },
+  });
+  const prompt = String(requestBody.prompt);
+  assert.match(prompt, /DIRECTIONAL TURNAROUND ATLAS/);
+  assert.match(prompt, /4-column by 2-row grid/);
+  assert.match(prompt, /front 0°.*front-right 45°.*right 90°.*rear-right 135°.*back 180°.*rear-left 225°.*left 270°.*front-left 315°/);
 });
