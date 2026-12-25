@@ -10,9 +10,14 @@ test('offline game generation works without provider configuration', () => {
   assert.equal(game.godotProject, '');
   assert.ok(game.htmlGame.includes('Offline procedural prototype'));
   assert.ok(game.htmlGame.includes('tower-defense'));
-  assert.equal(game.bundledAssets?.length, 1);
+  assert.equal(game.bundledAssets?.length, 2);
   assert.equal(game.bundledAssets?.[0]?.role, 'sprite');
   assert.equal(game.bundledAssets?.[0]?.format, 'svg');
+  assert.equal(game.bundledAssets?.[1]?.role, 'audio');
+  assert.equal(game.bundledAssets?.[1]?.format, 'wav');
+  const wav = atob(game.bundledAssets?.[1]?.dataUrl.split(',', 2)[1] ?? '');
+  assert.equal(wav.slice(0, 4), 'RIFF');
+  assert.equal(wav.slice(8, 12), 'WAVE');
 });
 
 test('different prompt content produces different archetypes and fingerprints', () => {
@@ -73,6 +78,25 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.match(svg, /<svg[^>]+width="1024"[^>]+height="256"/);
   assert.doesNotMatch(svg, /<script|foreignObject|https:/i);
   assert.match(atlas.summary, /vector proxy/i);
+  const model = game.bundledAssets?.find((asset) => asset.format === 'glb');
+  assert.ok(model);
+  assert.equal(model.modelInfo?.animationCount, 0);
+  const glb = Uint8Array.from(atob(model.dataUrl.split(',', 2)[1] ?? ''), (char) => char.charCodeAt(0));
+  const view = new DataView(glb.buffer);
+  assert.equal(view.getUint32(0, true), 0x46546c67);
+  assert.equal(view.getUint32(4, true), 2);
+  assert.equal(view.getUint32(8, true), glb.byteLength);
+  const jsonLength = view.getUint32(12, true);
+  const gltf = JSON.parse(new TextDecoder().decode(glb.slice(20, 20 + jsonLength))) as {
+    asset?: { version?: string };
+    meshes?: unknown[];
+    materials?: unknown[];
+    animations?: unknown[];
+  };
+  assert.equal(gltf.asset?.version, '2.0');
+  assert.equal(gltf.meshes?.length, 1);
+  assert.equal(gltf.materials?.length, 1);
+  assert.equal(gltf.animations?.length ?? 0, 0);
 });
 
 test('procedural scene SVG is embedded into the local playable canvas', () => {
