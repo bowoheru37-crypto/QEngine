@@ -4,6 +4,7 @@ import { PROMPT_CAPABILITIES } from '../data/promptCapabilities';
 import { PROMPT_PRESETS, searchPresetsByKeyword } from '../data/promptPresets';
 import { ACCEPTED_ASSET_ACCEPT_ATTR } from '../lib/gameAssets';
 import { getApiUrl, isStaticPagesWithoutBackend } from '../lib/apiBase';
+import { addAiLearningNote, buildAiLearningContext, loadAiLearningMemory, removeAiLearningNote, saveAiLearningMemory, type AiLearningNoteKind } from '../lib/aiLearningMemory';
 
 import type { QualityPresetId } from '../lib/engineArchitecture';
 import type { BundledGameAsset } from '../types/game';
@@ -11,9 +12,10 @@ import type { BundledGameAsset } from '../types/game';
 interface PromptStudioViewProps {
   onSendToGenerator: (
     promptText: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string }
   ) => void;
   qualityPreset?: QualityPresetId;
+  memoryScope?: string;
   attachedAssets?: BundledGameAsset[];
   onAddAssetFiles?: (files: FileList | null) => Promise<void> | void;
   onRemoveAsset?: (id: string) => void;
@@ -78,6 +80,7 @@ const DEFAULT_FORM = {
 export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
   onSendToGenerator,
   qualityPreset = 'low-entry-android',
+  memoryScope = 'guest',
   attachedAssets = [],
   onAddAssetFiles,
   onRemoveAsset,
@@ -117,6 +120,40 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
     return DEFAULT_FORM;
   });
   const [toast, setToast] = useState('');
+  const [learningMemory, setLearningMemory] = useState(() => loadAiLearningMemory(memoryScope));
+  const [learningDraft, setLearningDraft] = useState('');
+  const [learningKind, setLearningKind] = useState<AiLearningNoteKind>('preference');
+
+  useEffect(() => {
+    setLearningMemory(loadAiLearningMemory(memoryScope));
+    setLearningDraft('');
+  }, [memoryScope]);
+
+  const teachLocalMemory = () => {
+    const result = addAiLearningNote(learningMemory, { kind: learningKind, content: learningDraft });
+    if (!result.added) {
+      showToast(result.note ? 'Pengetahuan serupa sudah tersimpan.' : 'Tulis catatan pengetahuan terlebih dahulu.');
+      return;
+    }
+    const saved = saveAiLearningMemory(memoryScope, result.memory);
+    if (!saved) {
+      showToast('Memori tidak dapat disimpan pada perangkat ini.');
+      return;
+    }
+    setLearningMemory(result.memory);
+    setLearningDraft('');
+    showToast('Pengetahuan tersimpan di memori lokal perangkat ini.');
+  };
+
+  const forgetLocalMemory = (id: string) => {
+    const next = removeAiLearningNote(learningMemory, id);
+    if (saveAiLearningMemory(memoryScope, next)) {
+      setLearningMemory(next);
+      showToast('Catatan dihapus dari memori lokal.');
+    } else {
+      showToast('Catatan belum dapat dihapus dari penyimpanan perangkat.');
+    }
+  };
   const [presetSearch, setPresetSearch] = useState('');
   const [presetGenre, setPresetGenre] = useState('Semua genre');
   const [selectedPresetId, setSelectedPresetId] = useState('');
@@ -982,6 +1019,48 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
           </ul>
         </div>
 
+        <section data-testid="ai-local-learning-memory" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">Memori & Pengetahuan AI Lokal</h3>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">Hanya catatan yang Anda ajarkan yang disimpan di perangkat.</p>
+            </div>
+            <span className="shrink-0 rounded-full bg-slate-200 dark:bg-slate-800 px-2 py-1 text-[10px] font-mono">{learningMemory.notes.length}/40</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <select value={learningKind} onChange={(event) => setLearningKind(event.target.value as AiLearningNoteKind)} className="min-h-[38px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs">
+              <option value="preference">Preferensi hasil</option>
+              <option value="workflow">Aturan workflow</option>
+              <option value="art-technique">Teknik seni / aset</option>
+            </select>
+            <span className="self-center text-[10px] text-slate-500">Maks. 280 karakter/catatan</span>
+          </div>
+          <textarea
+            value={learningDraft}
+            onChange={(event) => setLearningDraft(event.target.value.slice(0, 280))}
+            maxLength={280}
+            rows={2}
+            placeholder="Contoh: Untuk karakter, prioritaskan anatomi realistis, siluet mudah dibaca, dan material konsisten pada semua arah."
+            className="w-full resize-y rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+          />
+          <button type="button" onClick={teachLocalMemory} disabled={!learningDraft.trim() || learningMemory.notes.length >= 40} className="min-h-[38px] rounded-lg bg-slate-200 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-800 dark:text-slate-100 disabled:opacity-40">
+            Ajarkan ke memori lokal
+          </button>
+          {learningMemory.notes.length > 0 && (
+            <ul className="max-h-36 space-y-1.5 overflow-y-auto">
+              {learningMemory.notes.slice(-6).reverse().map((note) => (
+                <li key={note.id} className="flex items-start justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-2.5 py-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold text-slate-700 dark:text-slate-200">{note.title}</p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 break-words">{note.content}</p>
+                  </div>
+                  <button type="button" onClick={() => forgetLocalMemory(note.id)} aria-label={`Hapus catatan ${note.title}`} className="min-h-[30px] min-w-[30px] shrink-0 rounded-md text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30">×</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
           <input
             type="checkbox"
@@ -995,7 +1074,7 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
         <button
           type="button"
           disabled={briefValidation.hasSecretPattern || generatedPrompt.length > 12000}
-          onClick={() => onSendToGenerator(generatedPrompt, { useSearchGrounding, assets: attachedAssets })}
+          onClick={() => onSendToGenerator(generatedPrompt, { useSearchGrounding, assets: attachedAssets, localMemoryContext: buildAiLearningContext(learningMemory, generatedPrompt) })}
           className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#a4f36c] text-[#09121e] px-4 py-2.5 text-sm font-bold hover:opacity-90 disabled:opacity-40 transition-opacity"
         >
           <Play className="w-4 h-4" />
