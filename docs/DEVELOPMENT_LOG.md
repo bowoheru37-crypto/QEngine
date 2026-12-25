@@ -1703,3 +1703,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Existing sessions and redirects still restore immediately; menu, Arcade, Engine, pending generation and auth-modal flows still initialize Auth as soon as needed.
 - Added browser E2E expectations for no Auth entry chunk on initial home load and one Auth entry request after the user explicitly opens the Studio menu. Updated three-run Lighthouse validation to assert zero Firebase Auth SDK transfers on the unauthenticated generator route; the existing performance and Web Vitals thresholds remain unchanged.
 - This final validation run will determine whether the no-Auth guest route and user-intent loading contract are stable in CI.
+
+### 2026-12-26 — Six-workflow CI and strict guest-route Auth acceptance
+
+- Latest exact head `a454e69e4468f379f6df198dadd60317708d03ea` passed all six GitHub Actions workflows: Secret Scan, MCP Bridge, Agent API, Validate, Build/Deploy verification and Chromium desktop/mobile E2E.
+- The root browser test now proves the guest-first Auth contract: initial home and local game workspace load without Firebase Auth chunks; explicitly opening the Studio menu downloads the Auth entry + SDK dependency once.
+- Three-run Lighthouse metrics: Performance 97/97/98, Accessibility/Best Practices/SEO 100 in every run, LCP 2.385/2.415/2.247 seconds, CLS 0.00773 all runs, TBT 5/10/5 ms. No Firebase Auth request was recorded on the guest route.
+- All existing quality thresholds passed unchanged. This validates CI/browser/performance emulation for this head, not live local model inference, visual/photorealistic output quality, rigging/animation or physical low-end Android performance.
+- PR #102 remains Draft. Do not merge until remaining runtime/device/visual acceptance gates are reviewed and completed.
