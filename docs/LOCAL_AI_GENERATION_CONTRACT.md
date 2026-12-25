@@ -206,3 +206,11 @@ The UI exposes Off, Balanced (6 second-pass steps) and Detail (8 second-pass ste
 ## 14. Open-source reference audit
 
 The ten-repository fit, source/model license boundaries, maturity signals, selective-adoption decisions and current QEngine validation gates are maintained in [`LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`](./LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md). Do not bulk-copy repositories or introduce parallel engines; follow its file-level provenance and canonical-owner rules.
+
+## 15. Sequential eight-direction local diffusion turnaround
+
+The Asset Studio now exposes a character-only eight-view turnaround action backed by `src/lib/localDiffusionTurnaround.ts`. It issues one local image-generation request at a time for the canonical yaw sequence (0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°), derives a distinct deterministic per-view seed from one set seed, reports progress, supports cancellation between views, and imports the completed frames through the existing bundled-asset parser. The action requires eight free asset slots and does not evict user attachments.
+
+This is a text-conditioned turnaround study, not a reference-locked character identity guarantee. A runtime with image-reference/IP-adapter/ControlNet-style conditioning would be required to enforce the same face, costume and proportions across all views. The user must visually review the set before production use. Requests run sequentially to bound peak memory; eight images are not generated concurrently. Same set seed and generator version reproduce the per-view seed schedule; pixel-level replay still depends on the loaded model/runtime and deterministic backend settings.
+
+The eight orthographic yaw views are distinct from perspective camera studies. Use the existing separate eye-level, high-angle, low-angle, top-down and isometric camera options for camera studies; do not mix camera elevation or projection changes into the orthographic turnaround.
