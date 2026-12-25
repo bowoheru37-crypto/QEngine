@@ -109,41 +109,7 @@ Additional focused references: [Tone.js](https://github.com/Tonejs/Tone.js) (MIT
 - Repository code license does not grant rights to model weights, datasets, sample packs, fonts, textures or generated training assets. Review each separately.
 
 
-## 10. Zero-provider-cost local diffusion adapter
-
-QEngine's optional image-diffusion path uses a user-owned `stable-diffusion.cpp` server. Inference runs on the user's own computer or private LAN host. It does not call a hosted inference provider, require an API key, or silently fall back to a public endpoint.
-
-### Runtime and model choice
-
-- Runtime: [leejet/stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), MIT-licensed C/C++ implementation with CPU/GPU backends, Android builds and a local HTTP API. Preserve its MIT notice if source portions are ever vendored.
-- First model candidate: [FLUX.1-schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell), model card declares Apache-2.0, personal/scientific/commercial use and 1–4 inference steps. It is a 12B-parameter model; this is not a practical default for low-entry Android phones such as the itel A70. Run it on an owned desktop/GPU or a private LAN workstation.
-- Do not substitute SDXL-Turbo without reviewing its Stability AI Community License; its public model card says commercial use requires a separate Stability AI license.
-- Z-Image-Turbo is also Apache-2.0, but the published repository is approximately 32.9 GB and should not be treated as a lightweight mobile model.
-- Model weights, text encoders, VAEs, LoRAs and datasets are separate artifacts. Keep them outside Git and the browser bundle; verify each component's own license and provenance.
-
-### QEngine integration
-
-- `src/lib/localDiffusion.ts` is the single adapter for endpoint validation, local capability checks, seeded generation, response parsing and WebP signature/size checks.
-- `src/components/AssetStudioView.tsx` exposes the opt-in Local Diffusion Studio. It generates 512×512 WebP, four sampling steps, one image per request, and imports via the existing canonical `parseBundledGameAssetBytes` path.
-- `src/lib/localDiffusion.test.ts` is included in `test:planning-adapter`.
-- The adapter permits loopback, private IPv4, local IPv6 and `.local` hosts only. Public hosts, credentials in the URL, unsupported dimensions, oversized output and malformed image data are rejected.
-- Blank seed means fresh random seed. Reusing the returned seed with the same prompt, model, runtime version and settings is the reproducibility path. A different seed or prompt can yield a different diffusion output, but semantic quality remains model-dependent.
-- The existing 350 KB mobile asset limit remains in force; generated WebP that exceeds it is rejected rather than bypassing the asset budget.
-- No npm runtime dependency or model weight was added.
-
-### Local runtime setup
-
-Build or obtain the `sd-server` binary from the upstream project, download model files separately, and configure a compatible model recipe. For same-device access, use the default listener on `127.0.0.1:8368`. For a private LAN workstation, bind to the LAN interface and configure the QEngine browser origin explicitly, e.g. `--cors-origins https://bowoheru37-crypto.github.io,http://localhost:5173`. Do not expose the inference server to the public internet; use a private firewall/network. The app uses `GET /sdcpp/v1/capabilities` and `POST /v1/images/generations`.
-
-### Cost and capability boundary
-
-- Inference has no per-request provider fee because it runs locally. Hardware, electricity, storage, initial model downloads and any optional hosting remain the user's own infrastructure costs.
-- The QEngine offline procedural generator remains available without the diffusion runtime.
-- The adapter generates raster images only. It does not by itself create rigged 3D meshes, animation, eight-view turnarounds or photogrammetry-quality geometry. Those require separate reconstruction/rigging pipelines and validated references.
-- Browser-to-local-host access may require the browser's local-network permission and correct `--cors-origins` configuration. Failure is surfaced; there is no cloud fallback.
-
-
-## 10. Zero-service-fee local diffusion deployment
+## 10. Zero-provider-cost local diffusion deployment and runtime contract
 
 ### Runtime choice
 
