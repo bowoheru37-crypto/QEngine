@@ -1606,3 +1606,10 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added the canonical `texture` asset role with seamless/tileable PBR-material prompt conditioning; retained the existing scene, character, prop, HUD and parallax roles.
 - Included sampling-step information in generated asset metadata/name and added regression assertions for native sampling controls and texture-role conditioning.
 - The selected runtime/model performs denoising internally. This is not repeated image-to-image refinement, and seamlessness/PBR channel fidelity still require real model output and visual/in-engine QA.
+
+
+### Prompt-conditioned offline scene variation — 2026-12-26
+
+- Bound procedural scene ambient/star composition to both prompt fingerprint and explicit seed, not seed alone.
+- Added a regression test proving identical prompt+seed replays byte-for-byte while two different same-theme/same-archetype prompts with the same seed produce different scene image data.
+- This strengthens deterministic procedural diversity without adding dependencies; it does not claim semantic understanding or frontier diffusion quality.
