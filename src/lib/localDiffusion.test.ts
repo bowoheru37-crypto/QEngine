@@ -77,8 +77,10 @@ test('image generation rejects invalid prompt, dimensions, oversized and malform
     ...base,
     fetchImpl: async () => new Response(JSON.stringify({ data: [{ b64_json: 'bm90LWltYWdl' }] }), { status: 200 }),
   }), /NOT_WEBP/);
+  const largeWebp = Buffer.alloc(360 * 1024);
+  largeWebp.set(webp);
   await assert.rejects(generateLocalDiffusionImage({
     ...base,
-    fetchImpl: async () => new Response(JSON.stringify({ data: [{ b64_json: Buffer.alloc(360 * 1024).toString('base64') }] }), { status: 200 }),
-  }), /NOT_WEBP|EXCEEDS_MOBILE_ASSET_LIMIT/);
+    fetchImpl: async () => new Response(JSON.stringify({ data: [{ b64_json: largeWebp.toString('base64') }] }), { status: 200 }),
+  }), /EXCEEDS_MOBILE_ASSET_LIMIT/);
 });
