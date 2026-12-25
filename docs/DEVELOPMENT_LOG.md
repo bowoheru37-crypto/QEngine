@@ -1700,6 +1700,6 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 ### 2026-12-26 — Strict on-demand Firebase Auth for guest-first mobile startup
 
 - Removed the remaining delayed idle timer for Firebase Auth. Fresh visitors on the guest Generator route no longer download Auth SDK chunks in the background.
-- Existing sessions and redirects still restore immediately; menu, Arcade, Engine, workspace, pending generation and auth-modal flows still initialize Auth as soon as needed.
-- Added browser E2E expectations for no Auth entry chunk on initial home load and one Auth entry request after the workspace workflow is opened. Updated three-run Lighthouse validation to assert zero Firebase Auth SDK transfers on the unauthenticated generator route; the existing performance and Web Vitals thresholds remain unchanged.
+- Existing sessions and redirects still restore immediately; menu, Arcade, Engine, pending generation and auth-modal flows still initialize Auth as soon as needed.
+- Added browser E2E expectations for no Auth entry chunk on initial home load and one Auth entry request after the user explicitly opens the Studio menu. Updated three-run Lighthouse validation to assert zero Firebase Auth SDK transfers on the unauthenticated generator route; the existing performance and Web Vitals thresholds remain unchanged.
 - This final validation run will determine whether the no-Auth guest route and user-intent loading contract are stable in CI.
