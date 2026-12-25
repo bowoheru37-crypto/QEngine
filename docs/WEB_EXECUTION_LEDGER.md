@@ -1520,3 +1520,13 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Source review caveat: GenQ's `paintSheet` currently couples run-cycle phase to direction-cell index; keep animation frame and yaw as separate dimensions before adapting that path.
 - Commits: `6b4ff77a30c32567d700aa747e9545022b3344d9`, `814f101608a0ca57ef018e1896fdbe9eba745b81`.
 - Exact-head CI on the code commit was still running at documentation time. Do not mark this checkpoint passed until Validate, Web E2E, MCP Bridge, Agent API Container, Secret Scanning and Build/Deploy finish on the final head.
+
+
+## 2026-12-26 — Local diffusion adapter execution checkpoint
+
+- **Branch:** `integration/mungil-genq-creative-intelligence`; **PR:** #102 Draft; no merge or deployment.
+- **Issue:** #107 tracks zero-provider-cost local diffusion acceptance.
+- **Files changed:** `src/lib/localDiffusion.ts`, `src/lib/localDiffusion.test.ts`, `src/components/AssetStudioView.tsx`, `package.json`, and local AI development/contract docs. No model weights or external runtime binaries added.
+- **Security boundary:** endpoint allowlist rejects public hosts and URL credentials; no API key header; no public inference fallback.
+- **Asset boundary:** one 512×512 WebP per action, imported through canonical asset parser, existing 350 KB cap retained.
+- **Pending evidence:** exact-head CI, browser CORS/local-network acceptance, local model load and inference smoke test, asset preview/persistence, and physical low-end Android fallback check.
