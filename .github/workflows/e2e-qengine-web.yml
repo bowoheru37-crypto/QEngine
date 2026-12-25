@@ -116,11 +116,34 @@ jobs:
         run: |
           mkdir -p artifacts
           NODE_ENV=production bun server.ts >/tmp/qengine-root-server.log 2>&1 &
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health >/dev/null && break; sleep 1; done
+          server_ready=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health >/dev/null; then server_ready=1; break; fi
+            sleep 1
+          done
+          if [ "$server_ready" -ne 1 ]; then
+            cat /tmp/qengine-root-server.log
+            echo "QEngine root server did not become healthy for Lighthouse."
+            exit 1
+          fi
           CHROME_PATH="$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome | head -n 1)"
+          if [ -z "$CHROME_PATH" ]; then echo "Playwright Chrome binary not found."; exit 1; fi
           for run in 1 2 3; do
             "$CHROME_PATH" --version
-            CHROME_PATH="$CHROME_PATH" ./tests/node_modules/.bin/lighthouse http://127.0.0.1:3000 --chrome-flags="--headless --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path="./artifacts/lighthouse-run-$run"
+            attempt=1
+            while [ "$attempt" -le 3 ]; do
+              rm -f "./artifacts/lighthouse-run-$run.report.html" "./artifacts/lighthouse-run-$run.report.json"
+              if CHROME_PATH="$CHROME_PATH" ./tests/node_modules/.bin/lighthouse http://127.0.0.1:3000 --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path="./artifacts/lighthouse-run-$run"; then
+                break
+              fi
+              echo "Lighthouse audit $run failed on attempt $attempt/3; retrying transient Chrome/navigation failures."
+              if [ "$attempt" -eq 3 ]; then
+                echo "Lighthouse audit $run failed after three attempts."
+                exit 1
+              fi
+              sleep 3
+              attempt=$((attempt + 1))
+            done
           done
       - name: Enforce three-run Lighthouse and Web Vitals thresholds
         if: always() && steps.lighthouse-audit.outcome == 'success'
