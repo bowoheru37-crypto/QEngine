@@ -1,5 +1,5 @@
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
-import { createProceduralRefinementSchedule, refineProceduralSignal, refineProceduralSvg, refineProceduralMesh } from './proceduralRefinement';
+import { createProceduralRefinementSchedule, refineProceduralSignal, refineProceduralSvg, refineProceduralMesh, refineProceduralParallaxLayers } from './proceduralRefinement';
 
 export type OfflineGameArchetype = 'arena' | 'runner' | 'puzzle' | 'tower-defense';
 
@@ -227,11 +227,25 @@ function buildOfflineSceneSvg(plan: OfflineGamePlan): string {
     default:
       motif = `<circle cx="780" cy="150" r="68" fill="${gold}" opacity=".12"/><path d="M0 270 Q240 210 480 270 T960 260" fill="none" stroke="${danger}" stroke-width="3" opacity=".18"/>`;
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" data-theme="${plan.theme}" width="960" height="540" viewBox="0 0 960 540">
+  const layerContent: Record<string, string> = {
+    sky: stars,
+    backdrop: motif,
+    playfield: terrain,
+    foreground: `<path d="M0 390 Q240 330 480 388 T960 370 V540 H0Z" fill="url(#ground)"/><path d="M0 460 Q220 405 450 452 T960 440" fill="none" stroke="${gold}" stroke-width="2" opacity=".22"/>`,
+  };
+  const layerSeed = hash32(`${plan.fingerprint}:${plan.seed}:parallax`);
+  const parallaxLayers = refineProceduralParallaxLayers([
+    { id: 'sky', depth: 0.08, offsetX: 0, offsetY: 0, scale: 1, opacity: 1 },
+    { id: 'backdrop', depth: 0.28, offsetX: ((layerSeed & 7) - 3) * 0.15, offsetY: 0, scale: 1, opacity: 0.96 },
+    { id: 'playfield', depth: 0.62, offsetX: (((layerSeed >>> 4) & 7) - 3) * 0.2, offsetY: 0, scale: 1, opacity: 1 },
+    { id: 'foreground', depth: 0.9, offsetX: (((layerSeed >>> 8) & 7) - 3) * 0.25, offsetY: 0, scale: 1, opacity: 0.9 },
+  ], createProceduralRefinementSchedule({ domain: 'parallax', quality: 'balanced', seed: plan.seed }));
+  const parallaxMarkup = parallaxLayers.map((layer) =>
+    `<g data-parallax-layer="${layer.id}" data-depth="${layer.depth.toFixed(2)}" transform="translate(${layer.offsetX ?? 0} ${layer.offsetY ?? 0}) scale(${layer.scale ?? 1})" opacity="${layer.opacity ?? 1}">${layerContent[layer.id]}</g>`
+  ).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" data-theme="${plan.theme}" data-parallax-contract="qengine.parallax/v1" width="960" height="540" viewBox="0 0 960 540">
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${background}"/><stop offset="1" stop-color="#020617"/></linearGradient><linearGradient id="ground" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${accent}" stop-opacity=".28"/><stop offset="1" stop-color="${background}" stop-opacity=".04"/></linearGradient></defs>
-<rect width="960" height="540" fill="url(#sky)"/>${stars}${motif}${terrain}
-<path d="M0 390 Q240 330 480 388 T960 370 V540 H0Z" fill="url(#ground)"/>
-<path d="M0 460 Q220 405 450 452 T960 440" fill="none" stroke="${gold}" stroke-width="2" opacity=".22"/>
+<rect width="960" height="540" fill="url(#sky)"/>${parallaxMarkup}
 </svg>`;
 }
 
