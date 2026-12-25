@@ -1584,3 +1584,17 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - No runtime npm dependencies or model weights added. Runtime and weights remain user-owned external files.
 - Recommended first model candidate: FLUX.1-schnell (Apache-2.0 model card, 12B parameters, 1–4 steps); not practical for low-entry Android inference. Use a user-owned GPU workstation/private LAN host for diffusion and keep procedural generation as the small offline fallback.
 - CI and real local inference are not yet accepted; exact-head checks and a live runtime/model smoke test remain required.
+
+
+### 2026-12-26 — Local diffusion runtime readiness, role prompts and camera selection
+
+- Hardened the existing `stable-diffusion.cpp` browser adapter: HTTP 200 alone no longer means ready. The server must report a loaded model, image-generation mode and WebP output.
+- Sampling steps are now optional. When not explicitly overridden, the loaded model/runtime defaults are used instead of hardcoding four steps for every model.
+- Asset Studio's selected role now conditions the actual prompt (scene, character, prop, HUD, parallax). The role is no longer metadata-only.
+- Added selectable prompt-guided camera views for eight yaw directions plus eye-level/high/low perspective, top-down orthographic and isometric orthographic. View selection is stored with the generated asset.
+- Corrected a conflicting character/prop role directive that could override a selected camera view.
+- Fixed the E2E selector for the local diffusion connected badge to avoid an ambiguous text match.
+- Tests cover no-model/incompatible runtime responses, WebP capability, model-default sampling, role prompt differences and eight yaw/camera prompt variants.
+- No new file, npm dependency, model weight, runtime binary, or parallel adapter was introduced in this checkpoint.
+- The adapter still generates one 512×512 image per request. Eight prompts are available as separate camera instructions; identity-consistent eight-view production requires reference conditioning supported by the selected model and visual review. Prompt text alone cannot guarantee true camera geometry or photorealism.
+- Exact-head CI and live local runtime smoke test remain pending. Keep PR #102 Draft and do not merge to main.
