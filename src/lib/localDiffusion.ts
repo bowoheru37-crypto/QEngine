@@ -5,6 +5,29 @@
 
 export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax';
 
+export const LOCAL_DIFFUSION_CAMERA_VIEWS = [
+  { value: 'front-0', label: 'Front · 0°', directive: 'front view, 0 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'front-right-45', label: 'Front-right · 45°', directive: 'front-right three-quarter view, 45 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'right-90', label: 'Right · 90°', directive: 'right side view, 90 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'rear-right-135', label: 'Rear-right · 135°', directive: 'rear-right view, 135 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'back-180', label: 'Back · 180°', directive: 'back view, 180 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'rear-left-225', label: 'Rear-left · 225°', directive: 'rear-left view, 225 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'left-270', label: 'Left · 270°', directive: 'left side view, 270 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'front-left-315', label: 'Front-left · 315°', directive: 'front-left view, 315 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'eye-level-perspective', label: 'Eye-level perspective', directive: 'eye-level perspective camera, natural perspective convergence, neutral 50mm-equivalent lens' },
+  { value: 'high-angle-perspective', label: 'High-angle perspective', directive: 'high-angle perspective camera looking down approximately 30 degrees, preserve spatial proportions' },
+  { value: 'low-angle-perspective', label: 'Low-angle perspective', directive: 'low-angle perspective camera looking upward approximately 20 degrees, preserve spatial proportions' },
+  { value: 'top-down-orthographic', label: 'Top-down orthographic', directive: 'top-down 90 degree orthographic camera, parallel projection, no perspective convergence' },
+  { value: 'isometric-orthographic', label: 'Isometric orthographic', directive: 'true isometric orthographic projection, parallel axes, no perspective convergence' },
+] as const;
+
+export type LocalDiffusionCameraView = typeof LOCAL_DIFFUSION_CAMERA_VIEWS[number]['value'];
+
+function getCameraDirective(view: LocalDiffusionCameraView): string {
+  return LOCAL_DIFFUSION_CAMERA_VIEWS.find((camera) => camera.value === view)?.directive
+    ?? LOCAL_DIFFUSION_CAMERA_VIEWS[1].directive;
+}
+
 const LOCAL_DIFFUSION_ROLE_DIRECTIVES: Record<LocalDiffusionAssetRole, string> = {
   scene: 'Create a game environment background with deliberate playable-space composition, clear foreground/midground/background depth, coherent horizon and camera, no HUD overlay.',
   character: 'Create one full-body game character, centered with the complete silhouette visible, coherent anatomy and costume details, neutral three-quarter orthographic presentation, no extra characters and no cropped limbs.',
@@ -16,11 +39,12 @@ const LOCAL_DIFFUSION_ROLE_DIRECTIVES: Record<LocalDiffusionAssetRole, string> =
 /** Add role-specific art direction without changing the user's original brief. */
 export function buildLocalDiffusionPrompt(
   prompt: string,
-  role: LocalDiffusionAssetRole
+  role: LocalDiffusionAssetRole,
+  cameraView: LocalDiffusionCameraView = 'front-right-45'
 ): string {
   const brief = prompt.trim();
   if (!brief) throw new Error('LOCAL_DIFFUSION_PROMPT_REQUIRED');
-  return `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
+  return `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
 }
 
 export interface LocalDiffusionOptions {
