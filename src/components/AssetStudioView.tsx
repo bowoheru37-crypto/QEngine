@@ -38,7 +38,7 @@ import {
   playMidiEventsWithWebAudio,
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
-import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, generateLocalDiffusionImage } from '../lib/localDiffusion';
+import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, generateLocalDiffusionImage, type LocalDiffusionAssetRole } from '../lib/localDiffusion';
 
 interface AssetStudioViewProps {
   activeGame: GeneratedGame;
@@ -213,7 +213,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [diffusionUrl, setDiffusionUrl] = useState('http://127.0.0.1:8368');
   const [diffusionPrompt, setDiffusionPrompt] = useState('');
   const [diffusionNegativePrompt, setDiffusionNegativePrompt] = useState('');
-  const [diffusionRole, setDiffusionRole] = useState<'scene' | 'character' | 'prop' | 'hud' | 'parallax'>('scene');
+  const [diffusionRole, setDiffusionRole] = useState<LocalDiffusionAssetRole>('scene');
   const [diffusionSeed, setDiffusionSeed] = useState('');
   const [diffusionLastSeed, setDiffusionLastSeed] = useState<number | null>(null);
   const [diffusionStatus, setDiffusionStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
