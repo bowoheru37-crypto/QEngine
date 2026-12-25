@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { buildAssetPromptContract, inferQEngineAssetRole, inferQEngineCameraView, type AssetPromptContract, type QEngineAssetRole, type QEngineCameraView } from '../src/lib/assetPromptContracts';
 
 export type CreativeCamera =
   | 'portrait'
@@ -101,6 +102,8 @@ export interface CreativeVariationInput {
   /** Fresh per-request salt. Reuse it to replay the exact same plan. */
   seed: number;
   variationIndex: number;
+  assetRole?: QEngineAssetRole;
+  cameraView?: QEngineCameraView;
 }
 
 export interface CreativeVariationPlan {
@@ -122,6 +125,9 @@ export interface CreativeVariationPlan {
   constraints: string[];
   characterAsset: boolean;
   characterConstruction: CharacterConstructionProfile | null;
+  assetRole: QEngineAssetRole;
+  cameraView: QEngineCameraView;
+  assetPromptContract: AssetPromptContract;
   direction: string;
 }
 
@@ -253,7 +259,10 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const silhouette = pick(SILHOUETTES, base >>> 13, variation, 1);
   const detailDensity = pick(DETAIL, base >>> 17, variation, 1);
   const constraints = extractConstraints(prompt);
-  const characterAsset = isCharacterAsset(prompt);
+  const assetRole = input.assetRole ?? inferQEngineAssetRole(prompt);
+  const cameraView = input.cameraView ?? inferQEngineCameraView(prompt);
+  const assetPromptContract = buildAssetPromptContract(assetRole, cameraView);
+  const characterAsset = assetRole === 'character' || isCharacterAsset(prompt);
   const chibi = /\b(chibi|cute|mini|super.?deformed|mungil)\b/i.test(prompt);
   const heroic = /\b(heroic|warrior|knight|paladin|samurai|titan|champion|ksatria|pendekar)\b/i.test(prompt);
   const slender = /\b(slender|elf|graceful|slim|dancer|archer|mage|wizard|ramping)\b/i.test(prompt);
@@ -322,6 +331,9 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
       `CONSTRUCTION: ${characterConstruction.headUnits} head-units; ${characterConstruction.lineOfAction}-curve gesture; cranial yaw ${characterConstruction.cranialYawDeg}deg, pitch ${characterConstruction.cranialPitchDeg}deg.`,
     ] : []),
     characterDirective,
+    `ASSET ROLE: ${assetRole}. ${assetPromptContract.positive}`,
+    `NEGATIVE PROMPT: ${assetPromptContract.negative}`,
+    `ASSET ACCEPTANCE: ${assetPromptContract.qualityChecks.join(' ')}`,
   ].filter(Boolean).join('\n');
 
   return {
@@ -343,6 +355,9 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     constraints,
     characterAsset,
     characterConstruction,
+    assetRole,
+    cameraView,
+    assetPromptContract,
     direction,
   };
 }
