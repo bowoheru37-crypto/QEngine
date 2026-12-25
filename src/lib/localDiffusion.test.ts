@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement } from './proceduralRefinement.ts';
 import {
   buildLocalDiffusionPrompt,
   LOCAL_DIFFUSION_CAMERA_VIEWS,
@@ -194,4 +195,32 @@ test('camera prompt system covers eight yaw directions and perspective studies',
   assert.equal(new Set(prompts).size, 8);
   assert.match(buildLocalDiffusionPrompt('A fantasy city', 'scene', 'isometric-orthographic'), /true isometric orthographic projection/);
   assert.match(buildLocalDiffusionPrompt('A fantasy city', 'scene', 'high-angle-perspective'), /high-angle perspective camera/);
+});
+
+
+test('shared procedural refinement exposes bounded multi-pass schedules for every generator domain', () => {
+  const domains = ['image', 'scene', 'sprite', 'tile', 'spritesheet', 'atlas', 'mesh', 'vertex', 'shader', 'vfx', 'parallax', 'texture', 'audio', 'video', 'source-code', 'game'] as const;
+  for (const domain of domains) {
+    const schedule = createProceduralRefinementSchedule({ domain, quality: 'detail', seed: 42 });
+    assert.ok(schedule.length >= 2 && schedule.length <= 5, domain);
+    assert.ok(schedule.every((stage) => stage.strength >= 0 && stage.strength <= 0.25), domain);
+  }
+});
+
+test('procedural refinement is deterministic, multi-pass and preserves signal dimensions', () => {
+  const input = Float32Array.from([0, 0.2, 0.9, -0.8, 0.1, 0]);
+  const stages = createProceduralRefinementSchedule({ domain: 'audio', quality: 'detail', seed: 9 });
+  const first = refineProceduralSignal(input, stages);
+  const second = refineProceduralSignal(input, stages);
+  assert.equal(first.length, input.length);
+  assert.deepEqual(Array.from(first), Array.from(second));
+  assert.notDeepEqual(Array.from(first), Array.from(input));
+});
+
+test('procedural refinement enforces stage bounds and supports cancellation', () => {
+  assert.throws(() => runProceduralRefinement(1, Array.from({ length: 6 }, () => ({ id: 'detail' as const, strength: 0.1 })), (value) => value + 1), /STAGE_LIMIT/);
+  assert.throws(() => runProceduralRefinement(1, [{ id: 'detail', strength: 0.5 }], (value) => value + 1), /STRENGTH_INVALID/);
+  const controller = new AbortController();
+  controller.abort();
+  assert.throws(() => runProceduralRefinement(1, [{ id: 'detail', strength: 0.1 }], (value) => value + 1, controller.signal), /AbortError/);
 });
