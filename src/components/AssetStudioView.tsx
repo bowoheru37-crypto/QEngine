@@ -625,13 +625,11 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const capabilities = await checkLocalDiffusionServer(diffusionUrl);
       const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
       setDiffusionRefinementAvailable(refinementAvailable);
+      const refinementProfile = refinementAvailable ? diffusionRefinement : 'off';
       if (!refinementAvailable) setDiffusionRefinement('off');
-      if (diffusionRefinement !== 'off' && !refinementAvailable) {
-        throw new Error('LOCAL_DIFFUSION_REFINEMENT_UNSUPPORTED: pilih Off atau gunakan model/runtime yang mengiklankan hires + Latent.');
-      }
-      const refinement = diffusionRefinement === 'off' ? undefined : {
-        steps: diffusionRefinement === 'detail' ? 8 : 6,
-        denoisingStrength: diffusionRefinement === 'detail' ? 0.2 : 0.28,
+      const refinement = refinementProfile === 'off' ? undefined : {
+        steps: refinementProfile === 'detail' ? 8 : 6,
+        denoisingStrength: refinementProfile === 'detail' ? 0.2 : 0.28,
         upscaler: 'Latent' as const,
       };
       const generated = await generateLocalDiffusionImage({
