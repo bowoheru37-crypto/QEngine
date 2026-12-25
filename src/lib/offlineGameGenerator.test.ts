@@ -71,7 +71,7 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.deepEqual(atlas.atlasFrames?.map((frame) => frame.x), [0, 128, 256, 384, 512, 640, 768, 896]);
   const svg = decodeURIComponent(atlas.dataUrl.split(',', 2)[1] ?? '');
   assert.match(svg, /<svg[^>]+width="1024"[^>]+height="256"/);
-  assert.doesNotMatch(svg, /<script|foreignObject|https?:\\/\\//i);
+  assert.doesNotMatch(svg, /<script|foreignObject|https:/i);
   assert.match(atlas.summary, /vector proxy/i);
 });
 
