@@ -90,6 +90,7 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
       NODE_ENV: 'test',
       PORT: String(port),
       AI_PROVIDER: 'openai',
+      AI_ALLOW_PAID_PROVIDER: 'true',
       OPENAI_API_KEY: 'qengine-test-only-not-a-real-key',
       QENGINE_AGENT_API_KEY: TOKEN,
       QENGINE_MUNGIL_PLANNING_ENABLED: 'true',
