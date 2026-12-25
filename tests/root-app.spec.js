@@ -779,12 +779,13 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   await page.getByLabel("Negative prompt").fill("blurry, malformed anatomy, watermark");
   await page.getByLabel("Peran aset").selectOption("character");
   await page.getByLabel("Arah / kamera").selectOption("right-90");
+  await page.getByLabel("Denoising refinement").selectOption("8");
   await page.getByLabel("Seed (kosong = acak)").fill("4242");
   await page.getByRole("button", { name: "Generate lokal" }).click();
 
-  const generatedAssetRow = page.getByRole("button", { name: "qengine-character-right-90-4242.webp", exact: false }).first();
+  const generatedAssetRow = page.getByRole("button", { name: "qengine-character-right-90-4242-s8.webp", exact: false }).first();
   await expect(generatedAssetRow).toBeVisible();
-  await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · seed 4242/);
+  await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 denoising steps · seed 4242/);
   expect(generationRequest).not.toBeNull();
   expect(generationRequest.output_format).toBe("webp");
   expect(generationRequest.size).toBe("512x512");
