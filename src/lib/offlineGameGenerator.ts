@@ -48,7 +48,7 @@ function hash32(value: string): number {
  * This seed is for creative variation only, never for security decisions.
  */
 export function createOfflineSeed(
-  cryptoSource: Pick<Crypto, 'getRandomValues'> | undefined = globalThis.crypto,
+  cryptoSource: Pick<Crypto, 'getRandomValues'> | null = globalThis.crypto,
   fallbackNow = Date.now(),
   fallbackRandom = Math.random()
 ): number {
