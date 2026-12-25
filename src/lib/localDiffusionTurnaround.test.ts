@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { generateLocalDiffusionTurnaround, LOCAL_DIFFUSION_TURNAROUND_VIEWS } from './localDiffusionTurnaround.ts';
-import { checkLocalDiffusionServer } from './localDiffusion.ts';
 
 const webp = Uint8Array.from([
   0x52, 0x49, 0x46, 0x46, 0x08, 0, 0, 0,
@@ -48,7 +47,7 @@ test('turnaround generates all eight fixed yaw views sequentially and determinis
   assert.equal(result.referenceConditioningApplied, true);
   assert.equal(requests.length, 8);
   const nativeArgs = requests.map((request) => {
-    const match = request.prompt.match(/<sd_cpp_extra_args>([^<]+)<\\/sd_cpp_extra_args>/);
+    const match = request.prompt.match(/<sd_cpp_extra_args>([^<]+)<\/sd_cpp_extra_args>/);
     assert.ok(match);
     return JSON.parse(match[1]!) as Record<string, unknown>;
   });
