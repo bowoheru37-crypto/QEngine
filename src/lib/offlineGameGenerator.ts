@@ -1,4 +1,4 @@
-import type { GeneratedGame } from '../types/game';
+import type { BundledGameAsset, GeneratedGame } from '../types/game';
 
 export type OfflineGameArchetype = 'arena' | 'runner' | 'puzzle' | 'tower-defense';
 
@@ -19,6 +19,7 @@ export interface OfflineGamePlan {
   palette: readonly [string, string, string, string];
   difficulty: number;
   worldDetail: number;
+  characterAsset: boolean;
 }
 
 const PALETTES: ReadonlyArray<readonly [string, string, string, string]> = [
@@ -120,6 +121,7 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     palette,
     difficulty: 1 + (mixedSeed % 4),
     worldDetail: 3 + ((mixedSeed >>> 5) % 6),
+    characterAsset: /\\b(character|karakter|humanoid|hero|protagonist|npc|monster|creature|avatar|sprite|tokoh|pahlawan|musuh)\\b/i.test(prompt),
   };
 }
 
@@ -129,8 +131,123 @@ function htmlEscape(value: string): string {
   })[char] ?? char);
 }
 
-function buildOfflineHtml(plan: OfflineGamePlan): string {
-  const config = JSON.stringify(plan).replace(/</g, '\\u003c');
+function toSvgDataUrl(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function buildOfflineSceneSvg(plan: OfflineGamePlan): string {
+  const [background, accent, gold, danger] = plan.palette;
+  const stars = Array.from({ length: plan.worldDetail * 18 }, (_, index) => {
+    const value = hash32(`${plan.seed}:star:${index}`);
+    const x = value % 960;
+    const y = (value >>> 9) % 380;
+    const radius = 0.7 + ((value >>> 17) % 18) / 10;
+    const opacity = 0.18 + ((value >>> 23) % 55) / 100;
+    return `<circle cx="${x}" cy="${y}" r="${radius.toFixed(1)}" fill="#ffffff" opacity="${opacity.toFixed(2)}"/>`;
+  }).join('');
+  const horizon = plan.theme === 'Abyssal' ? 330 : plan.theme === 'Dune' ? 350 : 320;
+  const terrain = plan.archetype === 'runner'
+    ? `<path d="M0 ${horizon} Q150 ${horizon - 32} 310 ${horizon + 4} T640 ${horizon - 8} T960 ${horizon + 8} V540 H0Z" fill="${accent}" opacity=".24"/>`
+    : `<path d="M0 ${horizon + 30} L150 ${horizon - 65} L270 ${horizon + 12} L430 ${horizon - 102} L610 ${horizon + 6} L770 ${horizon - 70} L960 ${horizon + 4} V540 H0Z" fill="${accent}" opacity=".18"/>`;
+  const motif = plan.theme === 'Cosmic'
+    ? `<circle cx="760" cy="112" r="46" fill="${gold}" opacity=".22"/><circle cx="760" cy="112" r="66" fill="none" stroke="${gold}" opacity=".34"/>`
+    : plan.theme === 'Cyber'
+      ? `<path d="M620 0V420M700 0V420M780 0V420M860 0V420" stroke="${accent}" opacity=".13"/><path d="M560 250H960M560 300H960M560 350H960" stroke="${gold}" opacity=".16"/>`
+      : plan.theme === 'Abyssal'
+        ? `<path d="M0 180 Q160 120 320 180 T640 180 T960 180M0 240 Q160 180 320 240 T640 240 T960 240" fill="none" stroke="${accent}" stroke-width="4" opacity=".18"/>`
+        : `<circle cx="780" cy="150" r="68" fill="${gold}" opacity=".12"/><path d="M0 270 Q240 210 480 270 T960 260" fill="none" stroke="${danger}" stroke-width="3" opacity=".18"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${background}"/><stop offset="1" stop-color="#020617"/></linearGradient><linearGradient id="ground" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${accent}" stop-opacity=".28"/><stop offset="1" stop-color="${background}" stop-opacity=".04"/></linearGradient></defs>
+<rect width="960" height="540" fill="url(#sky)"/>${stars}${motif}${terrain}
+<path d="M0 390 Q240 330 480 388 T960 370 V540 H0Z" fill="url(#ground)"/>
+<path d="M0 460 Q220 405 450 452 T960 440" fill="none" stroke="${gold}" stroke-width="2" opacity=".22"/>
+</svg>`;
+}
+
+const CHARACTER_DIRECTIONS = [
+  { name: 'front', yaw: 0 },
+  { name: 'front-right', yaw: 45 },
+  { name: 'right', yaw: 90 },
+  { name: 'rear-right', yaw: 135 },
+  { name: 'back', yaw: 180 },
+  { name: 'rear-left', yaw: 225 },
+  { name: 'left', yaw: 270 },
+  { name: 'front-left', yaw: 315 },
+] as const;
+
+function buildOfflineCharacterAtlas(plan: OfflineGamePlan): BundledGameAsset {
+  const [background, accent, gold, danger] = plan.palette;
+  const cells = CHARACTER_DIRECTIONS.map((direction, index) => {
+    const center = index * 128 + 64;
+    const profile = direction.yaw === 90 || direction.yaw === 270;
+    const threeQuarter = direction.yaw === 45 || direction.yaw === 135 || direction.yaw === 225 || direction.yaw === 315;
+    const width = profile ? 0.48 : threeQuarter ? 0.78 : 1;
+    const faceVisible = direction.yaw !== 180 && direction.yaw !== 135 && direction.yaw !== 225;
+    const eye = faceVisible ? `<circle cx="5" cy="59" r="2.3" fill="#111827"/>` : '';
+    const nose = direction.yaw === 45 || direction.yaw === 90 || direction.yaw === 315
+      ? `<path d="M13 64 L24 69 L13 72Z" fill="${gold}"/>`
+      : '';
+    const rearMark = direction.yaw === 180 || direction.yaw === 135 || direction.yaw === 225
+      ? `<path d="M-14 88 Q0 78 14 88 L18 150 Q0 160 -18 150Z" fill="${danger}" opacity=".55"/>`
+      : '';
+    const flip = direction.yaw >= 180 ? -1 : 1;
+    return `<g transform="translate(${center} 0) scale(${flip * width} 1)">
+<ellipse cx="0" cy="226" rx="30" ry="7" fill="#020617" opacity=".55"/>
+<path d="M-12 76 Q0 69 12 76 L22 143 L-22 143Z" fill="${accent}" stroke="#f8fafc" stroke-opacity=".5" stroke-width="2"/>
+<path d="M-10 84 L-27 91 L-32 137 L-22 139 L-12 112 M10 84 L27 91 L32 137 L22 139 L12 112" fill="none" stroke="${gold}" stroke-width="9" stroke-linecap="round"/>
+<path d="M-18 140 L-18 197 L-24 220 L-7 222 L0 160 L7 222 L24 220 L18 197 L18 140Z" fill="${danger}" stroke="#f8fafc" stroke-opacity=".36" stroke-width="2"/>
+<path d="M-19 220 L-27 231 L-3 231 L-1 220 M19 220 L27 231 L3 231 L1 220" fill="#cbd5e1"/>
+<path d="M-16 84 Q0 73 16 84 L22 102 L0 117 L-22 102Z" fill="${gold}" opacity=".88"/>
+<ellipse cx="0" cy="57" rx="16" ry="20" fill="#d6a27b" stroke="#f8fafc" stroke-opacity=".55" stroke-width="2"/>
+<path d="M-16 55 Q-14 34 0 35 Q16 36 16 55 L10 49 Q0 44 -10 50Z" fill="${background}" stroke="${gold}" stroke-width="2"/>
+${eye}${nose}${rearMark}
+<path d="M-12 70 Q0 76 12 70" fill="none" stroke="#7c2d12" stroke-width="2" opacity=".7"/>
+</g>`;
+  }).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="256" viewBox="0 0 1024 256">${cells}</svg>`;
+  const dataUrl = toSvgDataUrl(svg);
+  return {
+    id: `offline-8dir-${plan.fingerprint}-${plan.seed.toString(16)}`,
+    name: `Offline 8-Direction Character Atlas ${plan.fingerprint}`,
+    role: 'spritesheet',
+    format: 'svg',
+    mimeType: 'image/svg+xml',
+    byteLength: new TextEncoder().encode(svg).byteLength,
+    dataUrl,
+    godotPath: `assets/offline_character_8dir_${plan.fingerprint}.svg`,
+    summary: 'Procedural orthographic vector proxy atlas; 8 directions at 45-degree yaw increments. It is a lightweight placeholder, not a photorealistic image or rigged character.',
+    width: 1024,
+    height: 256,
+    cols: 8,
+    rows: 1,
+    atlasFrames: CHARACTER_DIRECTIONS.map((direction, index) => ({
+      name: direction.name,
+      x: index * 128,
+      y: 0,
+      w: 128,
+      h: 256,
+    })),
+  };
+}
+
+function buildOfflineSceneAsset(plan: OfflineGamePlan, svg: string): BundledGameAsset {
+  return {
+    id: `offline-scene-${plan.fingerprint}-${plan.seed.toString(16)}`,
+    name: `Offline ${plan.theme} Scene Background`,
+    role: 'sprite',
+    format: 'svg',
+    mimeType: 'image/svg+xml',
+    byteLength: new TextEncoder().encode(svg).byteLength,
+    dataUrl: toSvgDataUrl(svg),
+    godotPath: `assets/offline_scene_${plan.fingerprint}.svg`,
+    summary: `Seeded procedural ${plan.theme.toLowerCase()} scene background for ${plan.genre}.`,
+    width: 960,
+    height: 540,
+  };
+}
+
+function buildOfflineHtml(plan: OfflineGamePlan, sceneDataUrl: string): string {
+  const config = JSON.stringify({ ...plan, sceneDataUrl }).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -166,7 +283,7 @@ button{border:1px solid #ffffff2b;border-radius:11px;background:${plan.palette[1
 const C=${config};
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
 const scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives'),hint=document.getElementById('hint');
-const [bg,accent,gold,danger]=C.palette;
+const [bg,accent,gold,danger]=C.palette;\nconst sceneImage=new Image();sceneImage.src=C.sceneDataUrl;
 let W=360,H=640,D=1,last=0,elapsed=0,score=0,lives=3,over=false,paused=false;
 let player={x:180,y:500,vy:0,grounded:true};
 let enemies=[],shots=[],obstacles=[],towers=[],board=[],particles=[],spawn=0,audio=null;
@@ -192,7 +309,7 @@ else if(C.archetype==='runner'){if(spawn<=0){obstacles.push({x:W+20,w:rand(18,30
 else if(C.archetype==='tower-defense'){if(spawn<=0){enemies.push({x:-15,y:(Math.floor(rand(0,4))+.5)*H/4,r:11,hp:1+C.difficulty*.6});spawn=clamp(1.35-C.difficulty*.16,.45,1.3);}for(const e of enemies){e.x+=speed*.62*dt;if(e.x>W+20){e.dead=true;loseLife();}}for(const t of towers){t.cool-=dt;const target=enemies.find(e=>!e.dead&&Math.abs(e.y-t.y)<H/8&&Math.abs(e.x-t.x)<170);if(target&&t.cool<=0){target.hp--;t.cool=.55;burst(target.x,target.y,accent);if(target.hp<=0){target.dead=true;score+=10;updateHud();}}}enemies=enemies.filter(e=>!e.dead);}
 for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}particles=particles.filter(p=>p.life>0);}
 function polygon(x,y,r,n,rotation,color){ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<n;i++){const a=rotation+i*Math.PI*2/n,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.closePath();ctx.fill();}
-function render(){ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);for(let i=0;i<C.worldDetail*10;i++){const x=(i*97+C.seed%W)%W,y=(i*151+C.seed%H)%H;ctx.fillStyle='#ffffff18';ctx.fillRect(x,y,2,2);}
+function render(){ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);if(sceneImage.complete&&sceneImage.naturalWidth>0){ctx.drawImage(sceneImage,0,0,W,H);}for(let i=0;i<C.worldDetail*10;i++){const x=(i*97+C.seed%W)%W,y=(i*151+C.seed%H)%H;ctx.fillStyle='#ffffff18';ctx.fillRect(x,y,2,2);}
 if(C.archetype==='puzzle'){const size=Math.min((W-28)/5,(H-50)/5),gap=5,ox=(W-size*5)/2,oy=(H-size*5)/2,cols=[accent,gold,danger,'#a5b4fc'];board.forEach((v,i)=>{const x=ox+(i%5)*size,y=oy+Math.floor(i/5)*size;ctx.fillStyle=cols[v]||'#64748b';ctx.beginPath();ctx.roundRect(x+gap,y+gap,size-gap*2,size-gap*2,9);ctx.fill();});}
 else if(C.archetype==='runner'){const floor=H*.82;ctx.fillStyle=accent+'55';ctx.fillRect(0,floor,W,H-floor);for(const o of obstacles){ctx.fillStyle=danger;ctx.fillRect(o.x,floor-o.h,o.w,o.h);}polygon(player.x,player.y,18,4,Math.PI/4,gold);}
 else if(C.archetype==='tower-defense'){for(let i=1;i<4;i++){ctx.strokeStyle='#ffffff28';ctx.beginPath();ctx.moveTo(0,i*H/4);ctx.lineTo(W,i*H/4);ctx.stroke();}for(const t of towers){t.y=(t.lane+.5)*H/4;polygon(t.x,t.y,14,6,0,accent);}for(const e of enemies)polygon(e.x,e.y,e.r,5,Math.PI/5,danger);}
@@ -213,6 +330,9 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
   const plan = buildOfflineGamePlan(input);
   const prompt = input.prompt.normalize('NFC').trim().slice(0, 12_000);
   const shortHash = plan.fingerprint;
+  const sceneSvg = buildOfflineSceneSvg(plan);
+  const generatedAssets: BundledGameAsset[] = [buildOfflineSceneAsset(plan, sceneSvg)];
+  if (plan.characterAsset) generatedAssets.push(buildOfflineCharacterAtlas(plan));
   return {
     id: `offline-${shortHash}-${plan.seed.toString(16)}`,
     title: plan.title,
