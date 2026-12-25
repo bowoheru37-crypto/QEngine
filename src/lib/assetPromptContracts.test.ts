@@ -4,6 +4,7 @@ import {
   buildAssetPromptContract,
   inferQEngineAssetRole,
   inferQEngineCameraView,
+  resolveSpriteGridLayout,
 } from './assetPromptContracts.ts';
 
 test('asset prompt contracts infer distinct gameplay roles from prompts', () => {
@@ -33,4 +34,18 @@ test('sprite, tileset and HUD contracts enforce their distinct production rules'
   assert.match(buildAssetPromptContract('sprite', 'front').positive, /equal-size cells/);
   assert.match(buildAssetPromptContract('tileset', 'top-down').qualityChecks.join(' '), /2x2 repeat/);
   assert.match(buildAssetPromptContract('hud', 'front').qualityChecks.join(' '), /32 pixels/);
+});
+
+
+test('sprite grids use multi-row action layouts and a fixed eight-direction turnaround order', () => {
+  assert.deepEqual(resolveSpriteGridLayout(4), { frameCount: 4, cols: 2, rows: 2, directional: false, directions: [] });
+  assert.deepEqual(resolveSpriteGridLayout(8), { frameCount: 8, cols: 4, rows: 2, directional: false, directions: [] });
+  assert.deepEqual(resolveSpriteGridLayout(16), { frameCount: 16, cols: 4, rows: 4, directional: false, directions: [] });
+  assert.equal(resolveSpriteGridLayout(3).rows, 2);
+  const turnaround = resolveSpriteGridLayout(1, true);
+  assert.equal(turnaround.frameCount, 8);
+  assert.equal(turnaround.cols, 4);
+  assert.equal(turnaround.rows, 2);
+  assert.deepEqual(turnaround.directions, ['front', 'front-right', 'right', 'rear-right', 'back', 'rear-left', 'left', 'front-left']);
+  assert.throws(() => resolveSpriteGridLayout(17), /SPRITE_FRAME_COUNT_OUT_OF_RANGE/);
 });
