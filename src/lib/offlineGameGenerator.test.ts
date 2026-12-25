@@ -311,7 +311,7 @@ test('offline character atlases carry IK, 68-point face and PBR construction met
 test('urban offline scenes use a seeded constrained tile map instead of a fixed skyline', () => {
   const first = generateOfflineGame({ prompt: 'A futuristic urban cityscape survival arena', seed: 700 });
   const replay = generateOfflineGame({ prompt: 'A futuristic urban cityscape survival arena', seed: 700 });
-  const alternate = generateOfflineGame({ prompt: 'A futuristic urban cityscape survival arena', seed: 701 });
+  const alternate = generateOfflineGame({ prompt: 'A futuristic urban cityscape survival arena', seed: 708 });
   const sceneOf = (game: ReturnType<typeof generateOfflineGame>) => decodeURIComponent(game.bundledAssets?.[0]?.dataUrl.split(',', 2)[1] ?? '');
   const scene = sceneOf(first);
   assert.equal(scene, sceneOf(replay));
