@@ -187,3 +187,10 @@ The canonical local diffusion role registry now includes `texture`, with tileabl
 ### Prompt-conditioned procedural scene variation — 2026-12-26
 
 The offline scene star/ambient field is now derived from both the normalized prompt fingerprint and the explicit variation seed. This closes a specific collision path where two different briefs with the same seed and same inferred environment could reuse the exact same background field. Same normalized prompt + same seed remains byte-reproducible; changing the prompt changes the generated scene field. This is deterministic procedural conditioning, not learned semantic image understanding or a replacement for diffusion.
+
+
+## 12. Expanded local diffusion image roles — 2026-12-26
+
+The existing local diffusion adapter now distinguishes these image-producing asset roles: scene, character, prop, HUD, parallax, seamless texture/material, single 2D sprite, animation spritesheet, seamless tile, texture/sprite atlas, and VFX spritesheet. Each role injects different composition, grid, edge-repeat, pivot, frame-progression or readability instructions into the actual inference prompt. The role remains metadata and prompt conditioning on the existing one-image WebP path; it does not add separate renderers or asset stores.
+
+The following outputs remain outside this image-only adapter and must be routed to their existing canonical generation/asset contracts: executable shader source, vertex/mesh geometry, rigged/skinned 3D models, audio/music, and video timelines. A diffusion image depicting a mesh, shader or VFX is not equivalent to a native mesh/shader/VFX implementation. Spritesheet/atlas grid alignment, per-frame identity, tile edge equality and VFX frame progression are prompt objectives only until a dedicated image-layout validator and visual regression prove them. Do not label such output production-ready based on prompt text alone.
