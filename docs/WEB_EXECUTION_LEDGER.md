@@ -1616,3 +1616,11 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Added explicit `referenceConditioningApplied` result metadata. Asset Studio summaries and notifications distinguish reference-conditioned best effort from text-only fallback.
 - Added tests for capability checks, reference payload serialization, reuse across later views, deterministic view seed order, fallback without support and cancellation.
 - This is reference-conditioned image consistency assistance, not an identity or anatomy guarantee and not a rigged/animated 3D character. Live inference and visual turnaround inspection remain open.
+
+### 2026-12-26 — Lighthouse cold-start LCP investigation and auth deferral
+
+- Reviewed all three Lighthouse JSON reports from PR #102 head `b93af1c199059f83666e68fac164ad1a5c341808`. Performance scores were 97/97/92; LCP was 2,225/2,218/3,224 ms; CLS 0.0077 in all runs; TBT 0/0/11 ms. The E2E Lighthouse gate failed because it enforces the 2,500 ms LCP ceiling on every run, not just the median. Median LCP was 2,225 ms.
+- The report shows Firebase Auth SDK chunks (~169 KB combined raw resource size) were requested at the first early idle callback, shortly after the root entry bundle, on the cold initial route. Auth is not needed for the public generator shell or offline generation.
+- Changed the background auth bootstrap: fresh visitors now wait 4 seconds before scheduling the idle callback. Existing persisted sessions, redirects, auth modal, generation/auth-gated actions, menu, Arcade, Engine and workspace continue to trigger Auth immediately.
+- Kept all Lighthouse thresholds unchanged. Do not weaken the maximum-LCP gate or infer success from the median.
+- New exact-head CI is required to verify whether the delayed optional SDK work stabilizes cold-start LCP. Physical low-end Android testing remains separate.
