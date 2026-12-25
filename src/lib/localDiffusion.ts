@@ -30,8 +30,8 @@ function getCameraDirective(view: LocalDiffusionCameraView): string {
 
 const LOCAL_DIFFUSION_ROLE_DIRECTIVES: Record<LocalDiffusionAssetRole, string> = {
   scene: 'Create a game environment background with deliberate playable-space composition, clear foreground/midground/background depth, coherent horizon and camera, no HUD overlay.',
-  character: 'Create one full-body game character, centered with the complete silhouette visible, coherent anatomy and costume details, neutral three-quarter orthographic presentation, no extra characters and no cropped limbs.',
-  prop: 'Create one distinct game prop, fully visible and isolated, centered three-quarter view, readable silhouette, believable material and scale, no duplicate objects.',
+  character: 'Create one full-body game character, centered with the complete silhouette visible, coherent anatomy and consistent costume details, neutral readable pose, no extra characters and no cropped limbs.',
+  prop: 'Create one distinct game prop, fully visible and isolated, centered in the selected camera view, readable silhouette, believable material and scale, no duplicate objects.',
   hud: 'Create a polished game HUD interface asset with clean alignment, readable hierarchy, crisp edges, consistent spacing and restrained visual effects; keep text legible and include only requested labels.',
   parallax: 'Create one seamless game parallax background depth layer, wide composition, consistent horizon and lighting, clear silhouette separation, no foreground characters or HUD elements.',
 };
