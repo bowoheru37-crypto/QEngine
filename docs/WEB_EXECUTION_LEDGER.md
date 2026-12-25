@@ -1530,3 +1530,18 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **Security boundary:** endpoint allowlist rejects public hosts and URL credentials; no API key header; no public inference fallback.
 - **Asset boundary:** one 512×512 WebP per action, imported through canonical asset parser, existing 350 KB cap retained.
 - **Pending evidence:** exact-head CI, browser CORS/local-network acceptance, local model load and inference smoke test, asset preview/persistence, and physical low-end Android fallback check.
+
+
+## 2026-12-26 — Local diffusion adapter hardening and role/camera conditioning
+
+- **Branch:** `integration/mungil-genq-creative-intelligence`; **PR:** #102 Draft/unmerged; **issue:** #107 remains open.
+- Reused the existing `src/lib/localDiffusion.ts` adapter and Asset Studio surface. No second diffusion adapter, runtime dependency, model-weight file, or duplicate asset pipeline was added.
+- Capability handshake now rejects an HTTP-200 server response unless a non-empty model is loaded, `img_gen` is supported, and the mode advertises WebP output. This prevents the UI from reporting a model-less runtime as ready.
+- Removed the universal hard-coded four-step override. Unless a user explicitly supplies steps, stable-diffusion.cpp applies the loaded model's own sampling defaults; this avoids forcing FLUX Schnell settings onto other model families.
+- Added role-aware prompt conditioning for scene, character, prop, HUD and parallax assets. The selected role now changes the actual inference prompt rather than only changing the asset summary.
+- Added 13 prompt-guided camera views: eight yaw directions (0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°), eye-level/high-angle/low-angle perspective, top-down orthographic and isometric orthographic. The chosen view is recorded in the generated asset filename/summary.
+- Camera values are model instructions, not a geometric guarantee. Separate diffusion generations do not guarantee identical character identity; a production turnaround still needs compatible reference-image/control conditioning and visual QA.
+- Corrected the browser E2E status selector to target the exact `Terhubung` badge rather than matching an ambiguous text occurrence.
+- Unit tests added for model readiness, supported mode, WebP capability, model-default sampling, role-conditioned prompts and all eight yaw/camera prompt variants.
+- The current 512×512 WebP / 350 KB ceiling remains unchanged; generated output still enters through the canonical Asset Studio asset parser.
+- **Pending:** exact-head CI; live local server/model inference; browser CORS/private-network validation; generated asset preview and persistence; low-memory Android fallback. No merge or production deployment.
