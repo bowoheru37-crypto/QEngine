@@ -1613,3 +1613,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Bound procedural scene ambient/star composition to both prompt fingerprint and explicit seed, not seed alone.
 - Added a regression test proving identical prompt+seed replays byte-for-byte while two different same-theme/same-archetype prompts with the same seed produce different scene image data.
 - This strengthens deterministic procedural diversity without adding dependencies; it does not claim semantic understanding or frontier diffusion quality.
+
+
+### 2026-12-26 — Exact-head E2E failure analysis and correction
+
+- Inspected failed PR #102 workflow run for head `a5574850c33f1f810e8566f578c3cd473bd3c3f8` (run 51853782629).
+- Root-mobile local diffusion test expected the pre-refinement filename `qengine-character-right-90-4242.webp`, but the implementation correctly includes the selected sampling profile in the canonical filename (`...-s8.webp`) and summary (`8 denoising steps`). Updated the browser test to explicitly select 8 steps and assert the actual metadata contract. This is a test/contract alignment correction, not a runtime behavior change.
+- Lighthouse failed its strict per-run LCP gate: observed 3,362 ms, 2,195 ms and 2,305 ms (median 2,305 ms). Performance scores were 91/97/97; CLS 0.0077, TBT 0 ms, unused JS 43,849 bytes and deferred Auth transfer 169,195 bytes. Keep the 2,500 ms gate; investigate and improve the cold-run LCP rather than weakening the threshold.
+- The E2E job also reports 38 project-scoped IndexedDB tests passing. The local diffusion UI test is the single Playwright failure in the root mobile suite.
+- Main has advanced beyond the PR base. PR #102 branch is 158 commits ahead / 6 behind; PR #99 is 24 ahead / 7 behind. No force-push, history rewrite, or merge was performed. Reconcile the branch baselines after the exact-head test correction and review.
+- Pending: new exact-head CI, Lighthouse cold-run investigation, merge-base reconciliation, live local diffusion/model/CORS test, and physical low-end Android fallback acceptance. PR #102 and linked issues remain open.
