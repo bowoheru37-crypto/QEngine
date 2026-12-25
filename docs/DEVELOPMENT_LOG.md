@@ -1598,3 +1598,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - No new file, npm dependency, model weight, runtime binary, or parallel adapter was introduced in this checkpoint.
 - The adapter still generates one 512×512 image per request. Eight prompts are available as separate camera instructions; identity-consistent eight-view production requires reference conditioning supported by the selected model and visual review. Prompt text alone cannot guarantee true camera geometry or photorealism.
 - Exact-head CI and live local runtime smoke test remain pending. Keep PR #102 Draft and do not merge to main.
+
+
+### Local diffusion sampling controls and seamless texture role — 2026-12-26
+
+- Added an explicit Asset Studio denoising-step selector (4/8/12/20) and forwards the selected sampling count to the existing stable-diffusion.cpp `sample_params.sample_steps` control. No second JS diffusion implementation or extra runtime dependency was introduced.
+- Added the canonical `texture` asset role with seamless/tileable PBR-material prompt conditioning; retained the existing scene, character, prop, HUD and parallax roles.
+- Included sampling-step information in generated asset metadata/name and added regression assertions for native sampling controls and texture-role conditioning.
+- The selected runtime/model performs denoising internally. This is not repeated image-to-image refinement, and seamlessness/PBR channel fidelity still require real model output and visual/in-engine QA.
