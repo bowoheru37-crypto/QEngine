@@ -92,6 +92,7 @@ test('image generation sends seed and bounded settings, then validates WebP byte
   assert.match(prompt, /a photorealistic game hero/);
   assert.match(prompt, /"seed":42/);
   assert.match(prompt, /"negative_prompt":"blurry"/);
+  assert.match(prompt, /"sample_steps":4/);
   assert.equal(requestBody.output_format, 'webp');
   assert.equal(requestBody.output_compression, 65);
 });
@@ -116,6 +117,7 @@ test('image generation rejects invalid prompt, dimensions, oversized and malform
   const base = { baseUrl: 'http://127.0.0.1:8368', prompt: 'hero' };
   await assert.rejects(generateLocalDiffusionImage({ ...base, prompt: ' ' }), /PROMPT_INVALID/);
   await assert.rejects(generateLocalDiffusionImage({ ...base, width: 500 }), /DIMENSIONS_INVALID/);
+  await assert.rejects(generateLocalDiffusionImage({ ...base, steps: 31 }), /STEPS_INVALID/);
   await assert.rejects(generateLocalDiffusionImage({
     ...base,
     fetchImpl: async () => new Response(JSON.stringify({ data: [{ b64_json: 'bm90LWltYWdl' }] }), { status: 200 }),
