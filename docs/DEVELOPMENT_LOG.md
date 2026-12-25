@@ -1582,7 +1582,7 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Kept the existing 350 KB mobile asset ceiling; malformed or oversized generated output is rejected.
 - Added endpoint allowlist, capability request, payload, seed, WebP signature and size-boundary tests; registered the test in `test:planning-adapter`.
 - No runtime npm dependencies or model weights added. Runtime and weights remain user-owned external files.
-- Recommended first model candidate: FLUX.1-schnell (Apache-2.0 model card, 12B parameters, 1–4 steps); not practical for low-entry Android inference. Use a user-owned GPU workstation/private LAN host for diffusion and keep procedural generation as the small offline fallback.
+- Primary model candidate updated after compatibility research: Z-Image-Turbo (Apache-2.0, 6B, eight NFEs) with the stable-diffusion.cpp-compatible GGUF conversion; matching VAE and Qwen text encoder are additional weights. FLUX.1-schnell (Apache-2.0, 12B) remains a secondary candidate. Neither is assumed practical on low-entry Android; use a user-owned GPU workstation/private LAN host for diffusion and keep procedural generation as the small offline fallback.
 - CI and real local inference are not yet accepted; exact-head checks and a live runtime/model smoke test remain required.
 
 
