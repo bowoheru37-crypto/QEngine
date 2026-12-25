@@ -1631,3 +1631,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added role-specific prompt tests for equal-cell grids, tile edge matching, atlas spacing and VFX frame progression. All outputs continue through the same 512×512 WebP response validator and canonical asset parser.
 - Explicit boundary: these roles are prompt-conditioned image outputs, not a native shader/vertex/mesh/audio/video pipeline. Grid alignment, exact edge seamlessness, frame identity and animation continuity still need output validators and visual review; no production-ready claim.
 - The previous E2E mismatch was corrected by asserting the selected denoising profile in filename and summary. The next exact-head CI must validate all changes together.
+
+
+### 2026-12-26 — Capability-gated two-pass diffusion refinement
+
+- Added a native second-pass refinement option to the existing stable-diffusion.cpp adapter. Base sample steps and second-pass steps are separate controls; Balanced uses 6 second-pass steps, Detail uses 8, with bounded denoising strength.
+- The adapter adds the native `hires` block only when the selected user profile is enabled. Asset Studio checks `features_by_mode.img_gen.hires` and the advertised `Latent` upscaler before allowing the second pass; models without the capability retain single-pass generation.
+- Kept output at the requested 512×512 dimensions and retained the 350 KB WebP mobile cap. This is native same-size second-pass refinement, not super-resolution, not a JavaScript denoising loop, and not a universal quality guarantee.
+- Added unit coverage for capability detection, payload, validation and browser E2E fixture coverage for the two-pass path. Exact-head CI and a live runtime/model check remain pending.
