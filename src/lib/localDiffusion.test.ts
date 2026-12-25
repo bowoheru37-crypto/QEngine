@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement, refineProceduralSvg, refineProceduralMesh, refineProceduralShader, refineProceduralParallaxLayers } from './proceduralRefinement.ts';
+import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement, refineProceduralSvg, refineProceduralMesh, refineProceduralShader, refineProceduralParallaxLayers, refineProceduralRgbaTile } from './proceduralRefinement.ts';
 import {
   buildLocalDiffusionPrompt,
   LOCAL_DIFFUSION_CAMERA_VIEWS,
@@ -282,4 +282,33 @@ test('parallax refinement validates, deduplicates and orders depth layers', () =
   assert.throws(() => refineProceduralParallaxLayers([
     { id: 'far', depth: 1.5 }, { id: 'near', depth: 0.1 },
   ], stages), /PARALLAX_RANGE_INVALID/);
+});
+
+
+test('RGBA tile refinement makes opposite pixel edges match while preserving the interior', () => {
+  const width = 64;
+  const height = 64;
+  const pixels = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const index = (y * width + x) * 4;
+      pixels[index] = x < width / 2 ? 255 : 0;
+      pixels[index + 1] = y < height / 2 ? 0 : 255;
+      pixels[index + 2] = (x * 3 + y * 7) & 0xff;
+      pixels[index + 3] = 255;
+    }
+  }
+  const stages = createProceduralRefinementSchedule({ domain: 'tile', quality: 'balanced', seed: 12 });
+  const refined = refineProceduralRgbaTile(pixels, width, height, stages);
+  for (let y = 0; y < height; y += 1) {
+    assert.deepEqual(Array.from(refined.slice((y * width) * 4, (y * width) * 4 + 4)),
+      Array.from(refined.slice((y * width + width - 1) * 4, (y * width + width) * 4)));
+  }
+  for (let x = 0; x < width; x += 1) {
+    assert.deepEqual(Array.from(refined.slice(x * 4, x * 4 + 4)),
+      Array.from(refined.slice(((height - 1) * width + x) * 4, ((height - 1) * width + x) * 4 + 4)));
+  }
+  const center = (32 * width + 32) * 4;
+  assert.deepEqual(Array.from(refined.slice(center, center + 4)), Array.from(pixels.slice(center, center + 4)));
+  assert.throws(() => refineProceduralRgbaTile(new Uint8ClampedArray(12), 4, 4, stages), /RGBA_TILE_INVALID/);
 });
