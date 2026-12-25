@@ -158,10 +158,18 @@ test('local video generation rejects invalid input, malformed media and oversize
   await assert.rejects(generateLocalDiffusionVideo({
     baseUrl: 'http://127.0.0.1:8368',
     prompt: 'A forest',
-    fetchImpl: async (input) => String(input).endsWith('/sdcpp/v1/capabilities')
-      ? jsonResponse(capability)
-      : jsonResponse({ id: 'job_bad', kind: 'vid_gen', status: 'queued' }, 202),
-  }), /LOCAL_VIDEO_JOB_STATUS_INVALID|LOCAL_VIDEO_TIMEOUT/);
+    fetchImpl: async (input) => {
+      const url = String(input);
+      if (url.endsWith('/sdcpp/v1/capabilities')) return jsonResponse(capability);
+      if (url.endsWith('/sdcpp/v1/vid_gen')) {
+        return jsonResponse({ id: 'job_bad', kind: 'vid_gen', status: 'queued' }, 202);
+      }
+      if (url.endsWith('/sdcpp/v1/jobs/job_bad')) {
+        return jsonResponse({ id: 'job_bad', kind: 'vid_gen', status: 7 });
+      }
+      throw new Error(`Unexpected local URL: ${url}`);
+    },
+  }), /LOCAL_VIDEO_JOB_STATUS_INVALID/);
 
   const tooLarge = Buffer.alloc(350 * 1024 + 1);
   tooLarge.set(videoBytes());
