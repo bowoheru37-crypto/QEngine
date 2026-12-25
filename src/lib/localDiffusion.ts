@@ -133,7 +133,30 @@ export async function checkLocalDiffusionServer(
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error('LOCAL_DIFFUSION_CAPABILITIES_INVALID');
   }
-  return payload as Record<string, unknown>;
+
+  const capabilities = payload as Record<string, unknown>;
+  const model = capabilities.model;
+  const modelName = model && typeof model === 'object' && !Array.isArray(model)
+    ? (model as Record<string, unknown>).name
+    : undefined;
+  if (typeof modelName !== 'string' || modelName.trim().length === 0) {
+    throw new Error('LOCAL_DIFFUSION_MODEL_NOT_LOADED');
+  }
+
+  const supportedModes = capabilities.supported_modes;
+  if (!Array.isArray(supportedModes) || !supportedModes.includes('img_gen')) {
+    throw new Error('LOCAL_DIFFUSION_IMAGE_GENERATION_UNSUPPORTED');
+  }
+
+  const formatsByMode = capabilities.output_formats_by_mode;
+  const imageFormats = formatsByMode && typeof formatsByMode === 'object' && !Array.isArray(formatsByMode)
+    ? (formatsByMode as Record<string, unknown>).img_gen
+    : undefined;
+  if (!Array.isArray(imageFormats) || !imageFormats.includes('webp')) {
+    throw new Error('LOCAL_DIFFUSION_WEBP_UNSUPPORTED');
+  }
+
+  return capabilities;
 }
 
 export async function generateLocalDiffusionImage(
