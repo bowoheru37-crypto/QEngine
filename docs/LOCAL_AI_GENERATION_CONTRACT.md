@@ -240,3 +240,21 @@ The shared schedule is now connected to real offline output adapters instead of 
 This does **not** yet mean native refinement adapters exist for every listed domain. Shader compilation/reflection, vertex/mesh editing beyond the static proxy, VFX graph/particle simulation, parallax layer decomposition, exact tile-edge matching, PBR texture channels, video frame interpolation and source-code AST refactoring still require their own typed generators and validators. Those capabilities must fail explicitly or route to a compatible model/runtime rather than reporting a procedural-refinement success.
 
 Acceptance remains: deterministic replay for equal prompt/seed/version; meaningful variation for changed seed/brief; semantic constraint preservation; valid SVG/WAV/GLB; exact local inference smoke test; visual review; and physical low-end Android profiling.
+
+
+## 18. Bounded frontier-model critic and repair pass
+
+The online game pipeline now supports an optional one-pass model critique/refinement after the first structured generation and before final domain checks. Enable it with `QENGINE_AI_REFINE_PASSES=1`; the default is `0`. Values other than `0` or `1` are rejected. The same existing provider policy, response schema, abort signal and retry lifecycle are reused; this does not add a second provider router.
+
+The review prompt preserves the user's brief, explicit exclusions, creative-variation plan, dimension and quality target. It asks the model to repair concrete gameplay, state, control, mobile, accessibility, performance and structural defects without introducing external dependencies, network references, secrets or unsupported engine APIs. The candidate must pass the canonical game payload validator and HTML preflight before replacing the first valid result. On provider failure, timeout, oversized candidate or malformed output, the first valid candidate is retained. This pass increases provider quota use and latency; keep it off for quota-sensitive defaults and enable deliberately for high-quality requests.
+
+The model review is not execution or visual proof. Godot compiler/headless tests, browser E2E, live model inference, visual review and physical Android checks remain separate gates.
+
+## 19. Expanded native refinement coverage
+
+- **Shader:** bounded Godot shader-source preflight checks supported `shader_type`, expected 2D/3D type, duplicate declarations, finite values, balanced delimiters, strings and comments. The authoritative compiler remains Godot.
+- **Parallax:** bounded layer metadata validates unique IDs, depth/transform/opacity ranges and deterministic back-to-front ordering. Offline scene SVG now contains four explicit groups: sky, backdrop, playfield and foreground, with seeded bounded offsets.
+- **Scene/spritesheet SVG, static GLB mesh and audio signal:** use their previously documented native adapters.
+- **Diffusion image:** model-native sampling and capability-gated second-pass refinement remain in the local stable-diffusion.cpp adapter.
+
+Still not complete: video frame diffusion/interpolation, shader compilation/reflection on a real Godot toolchain for all target renderers, source-code AST repair, true PBR texture channel synthesis, exact seamless raster-tile edge blending, a fully rigged/animated GLB pipeline and identity-locked reference-conditioned 8-view diffusion.
