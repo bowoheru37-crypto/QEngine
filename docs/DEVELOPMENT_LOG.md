@@ -1623,3 +1623,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - The E2E job also reports 38 project-scoped IndexedDB tests passing. The local diffusion UI test is the single Playwright failure in the root mobile suite.
 - Main has advanced beyond the PR base. PR #102 branch is 158 commits ahead / 6 behind; PR #99 is 24 ahead / 7 behind. No force-push, history rewrite, or merge was performed. Reconcile the branch baselines after the exact-head test correction and review.
 - Pending: new exact-head CI, Lighthouse cold-run investigation, merge-base reconciliation, live local diffusion/model/CORS test, and physical low-end Android fallback acceptance. PR #102 and linked issues remain open.
+
+
+### 2026-12-26 — Expanded local diffusion image asset roles
+
+- Extended the existing local diffusion role registry and Asset Studio selector with single 2D sprite, animation spritesheet, seamless tile, texture/sprite atlas and VFX spritesheet conditioning. Existing scene/character/prop/HUD/parallax/texture roles remain.
+- Added role-specific prompt tests for equal-cell grids, tile edge matching, atlas spacing and VFX frame progression. All outputs continue through the same 512×512 WebP response validator and canonical asset parser.
+- Explicit boundary: these roles are prompt-conditioned image outputs, not a native shader/vertex/mesh/audio/video pipeline. Grid alignment, exact edge seamlessness, frame identity and animation continuity still need output validators and visual review; no production-ready claim.
+- The previous E2E mismatch was corrected by asserting the selected denoising profile in filename and summary. The next exact-head CI must validate all changes together.
