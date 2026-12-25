@@ -717,6 +717,74 @@ test("Project Asset Studio remains usable on a narrow mobile viewport", async ({
 });
 
 
+test("Asset Studio generates an image through a mocked private local diffusion runtime", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockExternalServices(page);
+  const webp = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==";
+  let generationRequest = null;
+  await page.route("http://127.0.0.1:8368/**", async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/sdcpp/v1/capabilities") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ supported_modes: ["img_gen"], model: { name: "local-fixture" } })
+      });
+    }
+    if (url.pathname === "/v1/images/generations") {
+      generationRequest = route.request().postDataJSON();
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [{ b64_json: webp }] })
+      });
+    }
+    return route.fulfill({ status: 404, body: "not found" });
+  });
+  await page.route("**/api/games/generate-stream", route => {
+    const body = [
+      'event: progress\\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\\n\\n") + "\\n\\n";
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      headers: { "cache-control": "no-cache" },
+      body
+    });
+  });
+
+  await page.goto("/");
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("Local diffusion asset fixture");
+  await page.getByRole("button", { name: "Buat Game" }).click();
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
+  await page.getByRole("button", { name: "Buat game baru" }).click();
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+
+  await expect(page.getByRole("heading", { name: "Local Diffusion Studio" })).toBeVisible();
+  await page.getByRole("button", { name: "Hubungkan" }).click();
+  await expect(page.getByText("Terhubung")).toBeVisible();
+  await page.getByLabel("Prompt visual aset").fill("A detailed fantasy ranger character, full body, neutral studio lighting");
+  await page.getByLabel("Negative prompt").fill("blurry, malformed anatomy, watermark");
+  await page.getByLabel("Peran aset").selectOption("character");
+  await page.getByLabel("Seed (kosong = acak)").fill("4242");
+  await page.getByRole("button", { name: "Generate lokal" }).click();
+
+  await expect(page.getByText("qengine-character-4242.webp")).toBeVisible();
+  await expect(page.getByText(/Local diffusion · character · 512×512 · seed 4242/)).toBeVisible();
+  expect(generationRequest).not.toBeNull();
+  expect(generationRequest.output_format).toBe("webp");
+  expect(generationRequest.size).toBe("512x512");
+  expect(generationRequest.prompt).toContain('"seed":4242');
+  expect(generationRequest.prompt).toContain('"negative_prompt":"blurry, malformed anatomy, watermark"');
+
+  const overflow = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth
+  }));
+  expect(overflow.document).toBeLessThanOrEqual(overflow.viewport);
+});
+
 test("Project Asset Library lets users repair an unresolved legacy game asset reference", async ({ page }) => {
   await mockExternalServices(page);
   await page.route("**/api/games/generate-stream", route => {
