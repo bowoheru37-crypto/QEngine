@@ -251,3 +251,16 @@ test('semantic environment prompts produce distinct theme-specific scene motifs 
   });
   assert.equal(new Set(scenes).size, prompts.length);
 });
+
+
+test('offline scene exposes refined parallax groups with stable depth ordering', () => {
+  const first = generateOfflineGame({ prompt: 'A cosmic runner through ancient star gates', seed: 909 });
+  const replay = generateOfflineGame({ prompt: 'A cosmic runner through ancient star gates', seed: 909 });
+  const svg = decodeURIComponent(first.bundledAssets?.[0]?.dataUrl.split(',', 2)[1] ?? '');
+  const replaySvg = decodeURIComponent(replay.bundledAssets?.[0]?.dataUrl.split(',', 2)[1] ?? '');
+  assert.match(svg, /data-parallax-contract="qengine\.parallax\/v1"/);
+  assert.deepEqual([...svg.matchAll(/data-parallax-layer="([^"]+)" data-depth="([0-9.]+)"/g)].map((m) => [m[1], Number(m[2])]), [
+    ['sky', 0.08], ['backdrop', 0.28], ['playfield', 0.62], ['foreground', 0.9],
+  ]);
+  assert.equal(svg, replaySvg);
+});
