@@ -813,7 +813,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           Negative prompt
           <textarea value={diffusionNegativePrompt} onChange={(event) => setDiffusionNegativePrompt(event.target.value)} rows={2} maxLength={1200} className="mt-1 w-full resize-y rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] p-3 text-xs font-normal" placeholder="blurry, malformed anatomy, extra limbs, text, watermark…" />
         </label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1.2fr_1.2fr_1fr_auto] gap-2 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-2 items-end">
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Peran aset
             <select value={diffusionRole} onChange={(event) => setDiffusionRole(event.target.value as typeof diffusionRole)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
