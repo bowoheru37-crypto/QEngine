@@ -782,7 +782,8 @@ test("Asset Studio generates an image through a mocked private local diffusion r
     await expect(page.getByLabel("Peran aset").locator(`option[value="${role}"]`)).toHaveCount(1);
   }
   await page.getByLabel("Arah / kamera").selectOption("right-90");
-  await page.getByLabel("Denoising refinement").selectOption("8");
+  await page.getByLabel("Base denoising steps").selectOption("8");
+  await page.getByLabel("Second-pass refinement").selectOption("balanced");
   await page.getByLabel("Seed (kosong = acak)").fill("4242");
   await page.getByRole("button", { name: "Generate lokal" }).click();
 
