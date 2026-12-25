@@ -374,8 +374,8 @@ export function refineProceduralRgbaTile(
     const band = Math.min(24, Math.max(1, Math.floor(Math.min(width, height) * 0.08)));
     const blend = (aIndex: number, bIndex: number, amount: number) => {
       for (let channel = 0; channel < 4; channel += 1) {
-        const a = current[aIndex + channel]!;
-        const b = current[bIndex + channel]!;
+        const a = next[aIndex + channel]!;
+        const b = next[bIndex + channel]!;
         const value = Math.round(a + (b - a) * amount);
         next[aIndex + channel] = value;
         next[bIndex + channel] = value;
