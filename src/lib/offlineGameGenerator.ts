@@ -446,6 +446,74 @@ function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
   const sampleRate = 16_000;
   const seconds = 2;
   const sampleCount = sampleRate * seconds;
+  const samples = new Float32Array(sampleCount);
+  const seed = hash32(`${plan.seed}:audio:${plan.theme}:${plan.archetype}`);
+  let state = seed || 0x6d2b79f5;
+  const random = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
+  };
+  const scales: Record<OfflineGameArchetype, readonly number[]> = {
+    arena: [0, 3, 5, 7, 10],
+    runner: [0, 2, 4, 7, 9],
+    puzzle: [0, 2, 4, 7, 9],
+    'tower-defense': [0, 2, 3, 5, 7, 9, 10],
+  };
+  const tempos: Record<OfflineGameArchetype, number> = {
+    arena: 112,
+    runner: 124,
+    puzzle: 88,
+    'tower-defense': 100,
+  };
+  const scale = scales[plan.archetype];
+  const tempo = tempos[plan.archetype];
+  const rootFrequency = 82 + (hash32(`${plan.theme}:root`) % 60);
+  const stepSamples = Math.max(1, Math.floor(sampleRate * 30 / tempo));
+  const eventCount = Math.ceil(sampleCount / stepSamples);
+
+  for (let event = 0; event < eventCount; event += 1) {
+    const start = event * stepSamples;
+    const note = scale[Math.floor(random() * scale.length)]!;
+    const octave = random() < 0.24 ? 2 : 1;
+    const frequency = rootFrequency * Math.pow(2, note / 12) * octave;
+    const duration = Math.floor(stepSamples * (0.38 + random() * 0.4));
+    const amplitude = 0.14 + random() * 0.055;
+
+    for (let offset = 0; offset < duration && start + offset < sampleCount; offset += 1) {
+      const time = offset / sampleRate;
+      const attack = Math.min(1, offset / Math.max(1, sampleRate * 0.012));
+      const envelope = attack * Math.exp(-time * 3.2);
+      const fundamental = Math.sin(2 * Math.PI * frequency * time);
+      const overtone = Math.sin(4 * Math.PI * frequency * time) * 0.22;
+      samples[start + offset]! += (fundamental + overtone) * amplitude * envelope;
+    }
+
+    if (event % 2 === 0) {
+      const bassFrequency = rootFrequency * 0.5;
+      const bassDuration = Math.min(stepSamples, Math.floor(sampleRate * 0.12));
+      for (let offset = 0; offset < bassDuration && start + offset < sampleCount; offset += 1) {
+        const time = offset / sampleRate;
+        const envelope = Math.exp(-time * 18);
+        samples[start + offset]! += Math.sin(2 * Math.PI * bassFrequency * time) * 0.12 * envelope;
+      }
+
+      const hatDuration = Math.min(700, sampleCount - start);
+      for (let offset = 0; offset < hatDuration; offset += 1) {
+        const envelope = Math.exp(-offset / 150);
+        samples[start + offset]! += (random() * 2 - 1) * 0.035 * envelope;
+      }
+    }
+  }
+
+  let peak = 0.001;
+  for (let index = 0; index < sampleCount; index += 1) {
+    const fade = Math.min(1, index / 320, (sampleCount - 1 - index) / 320);
+    samples[index] *= Math.max(0, fade);
+    peak = Math.max(peak, Math.abs(samples[index]!));
+  }
+
   const bytes = new Uint8Array(44 + sampleCount * 2);
   const view = new DataView(bytes.buffer);
   const writeAscii = (offset: number, value: string) => {
@@ -464,29 +532,22 @@ function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
   view.setUint16(34, 16, true);
   writeAscii(36, 'data');
   view.setUint32(40, sampleCount * 2, true);
-  const baseFrequency = 110 + (hash32(`${plan.seed}:music`) % 220);
-  const notes = [1, 1.25, 1.5, 1.25, 1.125, 1.5, 1.25, 1];
   for (let index = 0; index < sampleCount; index += 1) {
-    const time = index / sampleRate;
-    const note = notes[Math.floor(time * 2) % notes.length]!;
-    const frequency = baseFrequency * note;
-    const envelope = 0.55 + 0.45 * Math.sin(Math.PI * (time / seconds));
-    const fundamental = Math.sin(2 * Math.PI * frequency * time);
-    const overtone = Math.sin(2 * Math.PI * frequency * 2.01 * time) * 0.22;
-    const sample = Math.max(-1, Math.min(1, (fundamental + overtone) * 0.12 * envelope));
-    view.setInt16(44 + index * 2, Math.round(sample * 32767), true);
+    const normalized = Math.max(-1, Math.min(1, samples[index]! / peak * 0.88));
+    view.setInt16(44 + index * 2, Math.round(normalized * 32767), true);
   }
+
   const dataUrl = `data:audio/wav;base64,${encodeBase64(bytes)}`;
   return {
     id: `offline-audio-${plan.fingerprint}-${plan.seed.toString(16)}`,
-    name: `Offline ${plan.theme} Loop.wav`,
+    name: `Offline ${plan.theme} ${plan.archetype} Loop.wav`,
     role: 'audio',
     format: 'wav',
     mimeType: 'audio/wav',
     byteLength: bytes.byteLength,
     dataUrl,
     godotPath: `assets/audio/offline_${plan.fingerprint}.wav`,
-    summary: 'Two-second seeded mono PCM loop synthesized locally. No external audio provider or sample library.',
+    summary: `Two-second seeded procedural music loop: ${tempo} BPM, genre-aware scale, bass pulse and synthesized percussion. No external audio provider or sample library.`,
     durationSec: seconds,
   };
 }
