@@ -464,11 +464,21 @@ export function App() {
       view === 'workspace';
 
     if (needsImmediateAuth) {
+      // Auth is critical only for an explicit auth/session workflow. For a
+      // fresh visitor, let the first generator screen render before downloading
+      // the Firebase SDK; requestIdleCallback alone may fire in the first idle
+      // gap while the browser is still establishing the initial content.
       startAuth();
-    } else if (typeof window.requestIdleCallback === 'function') {
-      idleHandle = window.requestIdleCallback(startAuth, { timeout: 2500 });
     } else {
-      timeoutHandle = window.setTimeout(startAuth, 1500);
+      timeoutHandle = window.setTimeout(() => {
+        timeoutHandle = undefined;
+        if (cancelled) return;
+        if (typeof window.requestIdleCallback === 'function') {
+          idleHandle = window.requestIdleCallback(startAuth, { timeout: 4000 });
+        } else {
+          startAuth();
+        }
+      }, 4000);
     }
 
     return () => {
