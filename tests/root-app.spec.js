@@ -738,7 +738,7 @@ test("Asset Studio generates an image through a mocked private local diffusion r
         status: 200,
         contentType: "application/json",
         headers: corsHeaders,
-        body: JSON.stringify({ supported_modes: ["img_gen"], model: { name: "local-fixture" } })
+        body: JSON.stringify({ supported_modes: ["img_gen"], model: { name: "local-fixture" }, output_formats_by_mode: { img_gen: ["png", "webp"] } })
       });
     }
     if (url.pathname === "/v1/images/generations") {
