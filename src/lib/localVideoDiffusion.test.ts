@@ -9,7 +9,7 @@ const capability = {
   model: { name: 'local-wan-test' },
   supported_modes: ['img_gen', 'vid_gen'],
   output_formats_by_mode: { img_gen: ['webp'], vid_gen: ['webm'] },
-  features_by_mode: { vid_gen: { init_image: true } },
+  features_by_mode: { vid_gen: { init_image: true, high_noise: true } },
 };
 
 function videoBytes(): Uint8Array {
@@ -88,6 +88,7 @@ test('local video generation submits and polls a native async job, then validate
     videoFrames: 9,
     fps: 8,
     steps: 6,
+    preferNativeHighNoise: true,
     seed: 1234,
     fetchImpl: fetchMock,
     onProgress: (status) => progress.push(status),
@@ -97,6 +98,7 @@ test('local video generation submits and polls a native async job, then validate
   assert.equal(result.fps, 8);
   assert.equal(result.durationSec, 1.125);
   assert.equal(result.mimeType, 'video/webm');
+  assert.equal(result.highNoiseRefinementApplied, true);
   assert.deepEqual(Array.from(result.bytes), Array.from(videoBytes()));
   assert.deepEqual(progress, ['queued']);
   const submit = calls.find((call) => call.url.endsWith('/sdcpp/v1/vid_gen'));
@@ -107,6 +109,7 @@ test('local video generation submits and polls a native async job, then validate
   assert.equal(body.seed, 1234);
   assert.equal(body.output_format, 'webm');
   assert.equal((body.sample_params as { sample_steps: number }).sample_steps, 6);
+  assert.equal((body.high_noise_sample_params as { sample_steps: number }).sample_steps, 6);
   assert.ok(calls.some((call) => call.url.endsWith('/sdcpp/v1/jobs/job_123')));
   assert.ok(!calls.some((call) => call.url.endsWith('/ignored/untrusted/path')));
 });
@@ -200,4 +203,35 @@ test('local video generation rejects invalid input, malformed media and oversize
     prompt: 'A forest',
     fetchImpl: fetchMock,
   }), /BASE64_INVALID_OR_TOO_LARGE|OUTPUT_INVALID_OR_EXCEEDS_MOBILE_LIMIT/);
+});
+
+
+test('local video high-noise pass is omitted when the loaded model does not advertise it', async () => {
+  const encoded = Buffer.from(videoBytes()).toString('base64');
+  let submittedBody: Record<string, unknown> | undefined;
+  const fetchMock: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith('/sdcpp/v1/capabilities')) {
+      return jsonResponse({ ...capability, features_by_mode: { vid_gen: { high_noise: false } } });
+    }
+    if (url.endsWith('/sdcpp/v1/vid_gen')) {
+      submittedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return jsonResponse({ id: 'job_single_stage', kind: 'vid_gen', status: 'queued' }, 202);
+    }
+    if (url.endsWith('/sdcpp/v1/jobs/job_single_stage')) return jsonResponse({
+      id: 'job_single_stage',
+      kind: 'vid_gen',
+      status: 'completed',
+      result: { output_format: 'webm', mime_type: 'video/webm', fps: 8, frame_count: 9, b64_json: encoded },
+    });
+    throw new Error('Unexpected local URL');
+  };
+  const result = await generateLocalDiffusionVideo({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'A silver ship crossing a quiet ocean',
+    preferNativeHighNoise: true,
+    fetchImpl: fetchMock,
+  });
+  assert.equal(result.highNoiseRefinementApplied, false);
+  assert.equal(submittedBody?.high_noise_sample_params, undefined);
 });
