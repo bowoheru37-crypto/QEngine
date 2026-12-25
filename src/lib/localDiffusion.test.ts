@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildLocalDiffusionPrompt,
+  LOCAL_DIFFUSION_CAMERA_VIEWS,
   checkLocalDiffusionServer,
   createLocalDiffusionSeed,
   generateLocalDiffusionImage,
@@ -137,4 +138,15 @@ test('role-aware prompt conditioning preserves the brief and changes the asset d
   assert.match(scene, /game environment background/);
   assert.notEqual(character, scene);
   assert.throws(() => buildLocalDiffusionPrompt('   ', 'scene'), /LOCAL_DIFFUSION_PROMPT_REQUIRED/);
+});
+
+
+test('camera prompt system covers eight yaw directions and perspective studies', () => {
+  const yawViews = LOCAL_DIFFUSION_CAMERA_VIEWS.filter((view) => /^(front|right|rear|back|left)/.test(view.value));
+  assert.equal(yawViews.length, 8);
+  assert.equal(new Set(yawViews.map((view) => view.value)).size, 8);
+  const prompts = yawViews.map((view) => buildLocalDiffusionPrompt('A silver ranger', 'character', view.value));
+  assert.equal(new Set(prompts).size, 8);
+  assert.match(buildLocalDiffusionPrompt('A fantasy city', 'scene', 'isometric-orthographic'), /true isometric orthographic projection/);
+  assert.match(buildLocalDiffusionPrompt('A fantasy city', 'scene', 'high-angle-perspective'), /high-angle perspective camera/);
 });
