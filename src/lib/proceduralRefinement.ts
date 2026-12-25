@@ -349,3 +349,55 @@ export function refineProceduralParallaxLayers(
     return current;
   });
 }
+
+/**
+ * Seam refinement for a decoded RGBA tile/texture. Opposite border bands are
+ * blended symmetrically so first/last edge pixels match exactly while the
+ * interior remains intact. This is a pixel-boundary operation, not semantic
+ * material synthesis; normal/roughness/height channels must be processed as
+ * their own linear data, not as sRGB color.
+ */
+export function refineProceduralRgbaTile(
+  input: Uint8ClampedArray,
+  width: number,
+  height: number,
+  stages: readonly ProceduralRefinementStage[]
+): Uint8ClampedArray {
+  if (!(input instanceof Uint8ClampedArray) || !Number.isInteger(width) || !Number.isInteger(height)
+    || width < 4 || height < 4 || width > 2048 || height > 2048
+    || input.length !== width * height * 4) {
+    throw new TypeError('PROCEDURAL_REFINEMENT_RGBA_TILE_INVALID');
+  }
+  return runProceduralRefinement(new Uint8ClampedArray(input), stages, (current, stage) => {
+    if (stage.id !== 'consistency' && stage.id !== 'finish') return current;
+    const next = new Uint8ClampedArray(current);
+    const band = Math.min(24, Math.max(1, Math.floor(Math.min(width, height) * 0.08)));
+    const blend = (aIndex: number, bIndex: number, amount: number) => {
+      for (let channel = 0; channel < 4; channel += 1) {
+        const a = current[aIndex + channel]!;
+        const b = current[bIndex + channel]!;
+        const value = Math.round(a + (b - a) * amount);
+        next[aIndex + channel] = value;
+        next[bIndex + channel] = value;
+      }
+    };
+    for (let offset = 0; offset < band; offset += 1) {
+      const amount = stage.id === 'finish'
+        ? 1
+        : Math.min(1, stage.strength * 20 * (1 - offset / band));
+      const rightX = width - 1 - offset;
+      for (let y = 0; y < height; y += 1) {
+        const leftIndex = (y * width + offset) * 4;
+        const rightIndex = (y * width + rightX) * 4;
+        blend(leftIndex, rightIndex, amount);
+      }
+      const bottomY = height - 1 - offset;
+      for (let x = 0; x < width; x += 1) {
+        const topIndex = (offset * width + x) * 4;
+        const bottomIndex = (bottomY * width + x) * 4;
+        blend(topIndex, bottomIndex, amount);
+      }
+    }
+    return next;
+  });
+}
