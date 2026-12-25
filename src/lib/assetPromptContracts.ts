@@ -62,8 +62,8 @@ export function resolveSpriteGridLayout(frameCount = 8, directional = false): Sp
   }
   const layouts: Record<number, readonly [number, number]> = {
     1: [1, 1],
-    2: [2, 1],
-    3: [3, 1],
+    2: [1, 2],
+    3: [2, 2],
     4: [2, 2],
     5: [3, 2],
     6: [3, 2],
