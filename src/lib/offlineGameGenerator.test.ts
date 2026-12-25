@@ -10,7 +10,9 @@ test('offline game generation works without provider configuration', () => {
   assert.equal(game.godotProject, '');
   assert.ok(game.htmlGame.includes('Offline procedural prototype'));
   assert.ok(game.htmlGame.includes('tower-defense'));
-  assert.deepEqual(game.bundledAssets, []);
+  assert.equal(game.bundledAssets?.length, 1);
+  assert.equal(game.bundledAssets?.[0]?.role, 'sprite');
+  assert.equal(game.bundledAssets?.[0]?.format, 'svg');
 });
 
 test('different prompt content produces different archetypes and fingerprints', () => {
@@ -52,6 +54,34 @@ test('generated HTML escapes prompt-derived text and has parseable inline script
   const scripts = [...game.htmlGame.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
   assert.equal(scripts.length, 1);
   assert.doesNotThrow(() => new Script(scripts[0]![1]!));
+});
+
+test('character prompts include an 8-direction orthographic SVG atlas with frame metadata', () => {
+  const game = generateOfflineGame({
+    prompt: 'Create a fantasy knight hero character sprite sheet',
+    seed: 81,
+  });
+  const atlas = game.bundledAssets?.find((asset) => asset.role === 'spritesheet');
+  assert.ok(atlas);
+  assert.equal(atlas.cols, 8);
+  assert.equal(atlas.rows, 1);
+  assert.deepEqual(atlas.atlasFrames?.map((frame) => frame.name), [
+    'front', 'front-right', 'right', 'rear-right', 'back', 'rear-left', 'left', 'front-left',
+  ]);
+  assert.deepEqual(atlas.atlasFrames?.map((frame) => frame.x), [0, 128, 256, 384, 512, 640, 768, 896]);
+  const svg = decodeURIComponent(atlas.dataUrl.split(',', 2)[1] ?? '');
+  assert.match(svg, /<svg[^>]+width="1024"[^>]+height="256"/);
+  assert.doesNotMatch(svg, /<script|foreignObject|https?:\\/\\//i);
+  assert.match(atlas.summary, /vector proxy/i);
+});
+
+test('procedural scene SVG is embedded into the local playable canvas', () => {
+  const game = generateOfflineGame({ prompt: 'A cosmic endless runner', seed: 71 });
+  const scene = game.bundledAssets?.[0];
+  assert.ok(scene);
+  assert.match(scene.summary, /procedural cosmic scene/i);
+  assert.ok(game.htmlGame.includes('sceneImage.src=C.sceneDataUrl'));
+  assert.ok(game.htmlGame.includes('ctx.drawImage(sceneImage,0,0,W,H)'));
 });
 
 test('invalid prompt and seed values are rejected', () => {
