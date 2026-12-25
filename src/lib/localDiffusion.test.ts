@@ -52,7 +52,7 @@ test('image generation sends seed and bounded settings, then validates WebP byte
     width: 512,
     height: 512,
     steps: 4,
-    seed: 42,
+    seed: 42,\n    assetRole: 'character',\n    cameraView: 'front-right',
     fetchImpl: async (input, init) => {
       requestUrl = String(input);
       requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -63,7 +63,7 @@ test('image generation sends seed and bounded settings, then validates WebP byte
   assert.equal(result.seed, 42);
   assert.deepEqual(Array.from(result.bytes), Array.from(webp));
   const prompt = String(requestBody.prompt);
-  assert.match(prompt, /a photorealistic game hero/);
+  assert.match(prompt, /a photorealistic game hero/);\n  assert.match(prompt, /single full-body game character/);\n  assert.match(prompt, /front-right three-quarter view/);
   assert.match(prompt, /"seed":42/);
   assert.match(prompt, /"negative_prompt":"blurry"/);
   assert.equal(requestBody.output_format, 'webp');
