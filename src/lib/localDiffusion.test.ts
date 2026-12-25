@@ -341,7 +341,7 @@ test('image generation transmits an explicitly supplied validated WebP reference
       return new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 });
     },
   });
-  const match = requestPrompt.match(/<sd_cpp_extra_args>([^<]+)<\\/sd_cpp_extra_args>/);
+  const match = requestPrompt.match(/<sd_cpp_extra_args>([^<]+)<\/sd_cpp_extra_args>/);
   assert.ok(match);
   const args = JSON.parse(match[1]!) as Record<string, unknown>;
   assert.deepEqual(args.ref_images, [`data:image/webp;base64,${encoded}`]);
