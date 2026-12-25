@@ -1606,3 +1606,5 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Validates WebM signature, video codec track, metadata and the existing 350 KB mobile asset cap. Asset Studio imports only through the canonical asset parser and has a user-visible cancel/progress action.
 - Added unit tests for local-host/model/mode negotiation, successful job lifecycle, request fields, cancellation, malformed job state, invalid options and oversized video output. Registered the new suite in `test:planning-adapter`.
 - No hosted video provider, external runtime package, model weights or remote fallback was added. Live model inference/CORS and physical-device acceptance remain open.
+
+- Added capability-gated native `high_noise_sample_params.sample_steps` to the video job when the loaded model advertises `features_by_mode.vid_gen.high_noise`; unsupported models omit that stage and use their runtime defaults. Result metadata records whether the additional stage was applied.
