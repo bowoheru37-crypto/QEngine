@@ -1588,3 +1588,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - The existing native local diffusion second pass remains the image refinement owner; the existing edge-aware signal pipeline remains the audio refinement owner.
 - Remaining unsupported/native-adapter gaps are explicitly listed in docs/LOCAL_AI_GENERATION_CONTRACT.md: shader compilation/reflection, advanced vertex/mesh refinement, VFX graph simulation, parallax decomposition, exact tile edge matching, PBR texture channel validation, video frame refinement and source-code AST refinement.
 - Changes are committed on integration/mungil-genq-creative-intelligence; exact-head CI is required before treating these changes as validated. PR #102 remains Draft/unmerged; no mainline history is changed.
+
+### 2026-12-26 — Frontier critic and shader/parallax generation stages
+
+- Added a bounded, opt-in frontier model critic/repair pass to the existing authoritative `runGameGenerationPipeline`. It reuses the same allowed provider mode, response schema, request cancellation and retry policy; default is disabled through `QENGINE_AI_REFINE_PASSES=0`, with a maximum of one extra pass when explicitly set to `1`.
+- The review stage receives the original prompt, creative variation direction, quality target and complete first candidate. It must preserve prompt constraints and avoid new dependencies/network/service claims. Candidate replacement requires canonical schema validation and HTML preflight; failures preserve the first valid result.
+- Added helper tests for strict pass bounds, prompt preservation and oversized candidate rejection; registered the suite in `test:planning-adapter`.
+- Added Godot shader preflight/refinement and wired it into the server's generated project output. This checks shader type, dimension match, duplicate type declarations, finite values, balanced delimiters, comments and strings; Godot compilation remains authoritative.
+- Added deterministic parallax layer metadata refinement and applied four grouped layers to the offline scene SVG; tests verify ordering and replay.
+- Environment, provider integration, local AI contract, ledger and development log documentation updated. Exact-head CI is required before validation claims.
