@@ -43,8 +43,7 @@ function isLocalHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   return host === 'localhost' ||
     host === '::1' ||
-    host.startsWith('fc') ||
-    host.startsWith('fd') ||
+    /^(?:fc|fd)[0-9a-f]{2}:/i.test(host) ||
     host.startsWith('fe80:') ||
     host.endsWith('.local') ||
     isPrivateIpv4(host);
