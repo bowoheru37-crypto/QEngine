@@ -723,7 +723,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     buildOfflineAudioAsset(plan),
   ];
   if (plan.characterAsset) {
-    generatedAssets.push(buildOfflineCharacterAtlas(plan), buildLowPolyCharacterGlb(plan));
+    generatedAssets.push(buildOfflineCharacterAtlas(plan), buildOfflineCameraStudyAtlas(plan), buildLowPolyCharacterGlb(plan));
   }
   return {
     id: `offline-${shortHash}-${plan.seed.toString(16)}`,
@@ -741,7 +741,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     announcerLine: `${plan.theme} ${plan.genre} — generated offline by QEngine procedural rules.`,
     assetManifest: [
       'Seeded SVG scene background',
-      ...(plan.characterAsset ? ['Procedural 8-direction orthographic character atlas (vector proxy; 45-degree yaw steps)'] : []),
+      ...(plan.characterAsset ? ['Procedural 8-direction orthographic character atlas (vector construction study; 45-degree yaw steps)', 'Separate 7-view camera study atlas: 3 orthographic, 3 perspective, 1 isometric (vector proxy)'] : []),
       'Canvas 2D vector scene rendering',
       'Seeded palette and geometric character/enemy silhouettes',
       'Procedural particles and Web Audio oscillator effects',
@@ -755,7 +755,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     godotAssetsScript: '',
     godotShader: '',
     godotExportPreset: '',
-    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact.${plan.characterAsset ? ' Character sheet yaw views: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315° (orthographic). Separate future camera studies: front/side/rear orthographic, eye-level/high-angle/low-angle perspective, and 35.264°/45° isometric orthographic.' : ''}`,
+    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact.${plan.characterAsset ? ' Character sheet yaw views: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315° (orthographic). Separate generated camera study atlas: front/side/rear orthographic, eye-level/high-angle/low-angle perspective, and 35.264°/45° isometric orthographic.' : ''}`,
     godotModules: [],
     promptUsed: prompt,
   };
