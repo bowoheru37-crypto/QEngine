@@ -98,6 +98,10 @@ function inferTheme(prompt: string): string {
   if (/fantasy|magic|wizard|dragon|medieval|sihir|naga|kerajaan/.test(value)) return 'Mythic';
   if (/ocean|underwater|sea|laut|samudra/.test(value)) return 'Abyssal';
   if (/desert|sand|gurun|pasir/.test(value)) return 'Dune';
+  if (/steampunk|clockwork|brass|airship|mesin uap|roda gigi/.test(value)) return 'Clockwork';
+  if (/volcano|volcanic|lava|magma|gunung berapi|lahar/.test(value)) return 'Volcanic';
+  if (/arctic|ice kingdom|frozen|snow|salju|es abadi|kutub/.test(value)) return 'Frost';
+  if (/cityscape|metropolis|urban|city streets|kota futuristik|gedung pencakar/.test(value)) return 'Urban';
   return 'Prismatic';
 }
 
@@ -182,14 +186,45 @@ function buildOfflineSceneSvg(plan: OfflineGamePlan): string {
   const terrain = plan.archetype === 'runner'
     ? `<path d="M0 ${horizon} Q150 ${horizon - 32} 310 ${horizon + 4} T640 ${horizon - 8} T960 ${horizon + 8} V540 H0Z" fill="${accent}" opacity=".24"/>`
     : `<path d="M0 ${horizon + 30} L150 ${horizon - 65} L270 ${horizon + 12} L430 ${horizon - 102} L610 ${horizon + 6} L770 ${horizon - 70} L960 ${horizon + 4} V540 H0Z" fill="${accent}" opacity=".18"/>`;
-  const motif = plan.theme === 'Cosmic'
-    ? `<circle cx="760" cy="112" r="46" fill="${gold}" opacity=".22"/><circle cx="760" cy="112" r="66" fill="none" stroke="${gold}" opacity=".34"/>`
-    : plan.theme === 'Cyber'
-      ? `<path d="M620 0V420M700 0V420M780 0V420M860 0V420" stroke="${accent}" opacity=".13"/><path d="M560 250H960M560 300H960M560 350H960" stroke="${gold}" opacity=".16"/>`
-      : plan.theme === 'Abyssal'
-        ? `<path d="M0 180 Q160 120 320 180 T640 180 T960 180M0 240 Q160 180 320 240 T640 240 T960 240" fill="none" stroke="${accent}" stroke-width="4" opacity=".18"/>`
-        : `<circle cx="780" cy="150" r="68" fill="${gold}" opacity=".12"/><path d="M0 270 Q240 210 480 270 T960 260" fill="none" stroke="${danger}" stroke-width="3" opacity=".18"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  let motif: string;
+  switch (plan.theme) {
+    case 'Cosmic':
+      motif = `<circle cx="760" cy="112" r="46" fill="${gold}" opacity=".22"/><circle cx="760" cy="112" r="66" fill="none" stroke="${gold}" opacity=".34"/><path d="M620 150Q760 40 900 150" fill="none" stroke="${accent}" stroke-width="2" opacity=".3"/>`;
+      break;
+    case 'Cyber':
+      motif = `<path d="M620 0V420M700 0V420M780 0V420M860 0V420" stroke="${accent}" opacity=".13"/><path d="M560 250H960M560 300H960M560 350H960" stroke="${gold}" opacity=".16"/><path d="M600 200L700 130 790 200 880 110" fill="none" stroke="${danger}" stroke-width="3" opacity=".42"/>`;
+      break;
+    case 'Wildwood':
+      motif = `<g fill="${accent}" opacity=".24"><circle cx="110" cy="235" r="76"/><circle cx="205" cy="190" r="96"/><circle cx="320" cy="248" r="68"/><circle cx="850" cy="225" r="94"/></g><g stroke="${gold}" stroke-width="12" opacity=".22"><path d="M110 230V430M205 185V430M320 245V430M850 220V430"/></g><g fill="${danger}" opacity=".35"><circle cx="175" cy="170" r="7"/><circle cx="280" cy="215" r="6"/><circle cx="820" cy="180" r="8"/></g>`;
+      break;
+    case 'Nocturne':
+      motif = `<circle cx="760" cy="120" r="58" fill="${gold}" opacity=".2"/><path d="M600 360V220L650 170 700 220V360M720 360V190L790 120 860 190V360" fill="${background}" stroke="${danger}" stroke-width="5" opacity=".7"/><path d="M120 170q28-28 56 0q28-28 56 0" fill="none" stroke="${gold}" stroke-width="4" opacity=".45"/>`;
+      break;
+    case 'Mythic':
+      motif = `<path d="M100 380L220 180 330 380 450 130 590 380 720 205 850 380" fill="${accent}" opacity=".2"/><path d="M610 360V230L680 160 750 230V360M650 360V275H710V360" fill="${background}" stroke="${gold}" stroke-width="5"/><circle cx="680" cy="245" r="24" fill="none" stroke="${danger}" stroke-width="3" opacity=".65"/>`;
+      break;
+    case 'Abyssal':
+      motif = `<path d="M0 180 Q160 120 320 180 T640 180 T960 180M0 240 Q160 180 320 240 T640 240 T960 240" fill="none" stroke="${accent}" stroke-width="4" opacity=".18"/><g fill="none" stroke="${gold}" stroke-width="3" opacity=".3"><path d="M160 120q-30 35 0 70q30-35 0-70M820 150q-30 35 0 70q30-35 0-70"/></g>`;
+      break;
+    case 'Dune':
+      motif = `<circle cx="760" cy="125" r="56" fill="${gold}" opacity=".25"/><path d="M0 300Q180 210 360 300T720 300T1080 300M0 355Q220 270 440 355T880 355" fill="none" stroke="${danger}" stroke-width="7" opacity=".28"/><path d="M180 330V245M160 270l20-22 20 22M820 350V285" stroke="${accent}" stroke-width="9" opacity=".45"/>`;
+      break;
+    case 'Clockwork':
+      motif = `<g fill="none" stroke="${gold}" opacity=".34"><circle cx="720" cy="170" r="84" stroke-width="12"/><circle cx="720" cy="170" r="28" stroke-width="8"/><path d="M720 72V108M720 232V268M622 170H658M782 170H818M650 100L676 126M764 214L790 240M790 100L764 126M676 214L650 240" stroke-width="12"/></g><path d="M560 340L650 250 740 340 830 250 920 340" fill="none" stroke="${accent}" stroke-width="8" opacity=".24"/>`;
+      break;
+    case 'Volcanic':
+      motif = `<path d="M0 380L180 250 290 330 450 110 610 340 760 210 960 380" fill="${background}" stroke="${danger}" stroke-width="8"/><path d="M390 210L450 110 510 210 480 260 420 260Z" fill="${gold}" opacity=".5"/><path d="M450 105q-40-60 10-90q35 40 15 85" fill="${danger}" opacity=".42"/>`;
+      break;
+    case 'Frost':
+      motif = `<g fill="${accent}" opacity=".22"><path d="M80 380L170 130 260 380ZM260 380L370 180 480 380ZM700 380L810 100 920 380Z"/></g><g stroke="${gold}" stroke-width="4" opacity=".35"><path d="M170 130L170 270M130 225L210 225M810 100V280M770 220H850"/></g>`;
+      break;
+    case 'Urban':
+      motif = `<g fill="${background}" stroke="${accent}" stroke-width="4" opacity=".75"><path d="M80 390V210H190V390ZM210 390V130H350V390ZM370 390V250H470V390ZM690 390V170H810V390ZM830 390V220H930V390Z"/></g><g fill="${gold}" opacity=".5"><path d="M110 240h18v28h-18zM150 240h18v28h-18zM245 170h20v28h-20zM290 170h20v28h-20zM730 210h18v25h-18zM770 210h18v25h-18z"/></g>`;
+      break;
+    default:
+      motif = `<circle cx="780" cy="150" r="68" fill="${gold}" opacity=".12"/><path d="M0 270 Q240 210 480 270 T960 260" fill="none" stroke="${danger}" stroke-width="3" opacity=".18"/>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" data-theme="${plan.theme}" width="960" height="540" viewBox="0 0 960 540">
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${background}"/><stop offset="1" stop-color="#020617"/></linearGradient><linearGradient id="ground" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${accent}" stop-opacity=".28"/><stop offset="1" stop-color="${background}" stop-opacity=".04"/></linearGradient></defs>
 <rect width="960" height="540" fill="url(#sky)"/>${stars}${motif}${terrain}
 <path d="M0 390 Q240 330 480 388 T960 370 V540 H0Z" fill="url(#ground)"/>
