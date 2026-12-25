@@ -760,6 +760,106 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan): BundledGameAsset {
   };
 }
 
+function buildOfflineTileAsset(plan: OfflineGamePlan): BundledGameAsset {
+  const [background, accent, gold, danger] = plan.palette;
+  const tileSeed = hash32(`${plan.fingerprint}:${plan.seed}:tile:${plan.theme}`);
+  const marks = Array.from({ length: 18 }, (_, index) => {
+    const value = hash32(`${tileSeed}:mark:${index}`);
+    const x = 4 + (value % 56);
+    const y = 4 + ((value >>> 8) % 56);
+    const radius = 0.6 + ((value >>> 17) % 16) / 10;
+    const color = index % 3 === 0 ? gold : index % 3 === 1 ? accent : danger;
+    const opacity = 0.08 + ((value >>> 24) % 24) / 100;
+    return `<circle cx="${x}" cy="${y}" r="${radius.toFixed(1)}" fill="${color}" opacity="${opacity.toFixed(2)}"/>`;
+  }).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" data-theme="${plan.theme}" data-tile-contract="qengine.tile/v1">
+<defs>
+  <pattern id="qengine-tile" patternUnits="userSpaceOnUse" width="64" height="64">
+    <rect width="64" height="64" fill="${background}"/>
+    <path d="M0 16H64M0 48H64M16 0V64M48 0V64" stroke="${accent}" stroke-opacity=".16" stroke-width="1"/>
+    <path d="M0 0H64V64H0Z" fill="none" stroke="${gold}" stroke-opacity=".12"/>
+    ${marks}
+  </pattern>
+  <linearGradient id="qengine-tile-shade" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="${accent}" stop-opacity=".12"/><stop offset="1" stop-color="${background}" stop-opacity=".04"/>
+  </linearGradient>
+</defs>
+<rect width="256" height="256" fill="url(#qengine-tile)"/>
+<rect width="256" height="256" fill="url(#qengine-tile-shade)"/>
+</svg>`;
+  const stages = createProceduralRefinementSchedule({ domain: 'tile', quality: 'balanced', seed: plan.seed });
+  const refinedSvg = refineProceduralSvg(svg, stages, plan.seed);
+  return {
+    id: `offline-tile-${plan.fingerprint}-${plan.seed.toString(16)}`,
+    name: `Offline ${plan.theme} Seamless Tile`,
+    role: 'sprite',
+    format: 'svg',
+    mimeType: 'image/svg+xml',
+    byteLength: new TextEncoder().encode(refinedSvg).byteLength,
+    dataUrl: toSvgDataUrl(refinedSvg),
+    godotPath: `assets/offline_tile_${plan.fingerprint}.svg`,
+    summary: `Seeded seamless 64×64 repeating SVG tile for ${plan.theme}; review palette/material response in-engine.`,
+    width: 256,
+    height: 256,
+  };
+}
+
+function buildOfflineVfxSpritesheet(plan: OfflineGamePlan): BundledGameAsset {
+  const [_background, accent, gold, danger] = plan.palette;
+  const cellSize = 128;
+  const frames = Array.from({ length: 4 }, (_, frame) => {
+    const cx = frame * cellSize + cellSize / 2;
+    const cy = cellSize / 2;
+    const radius = 13 + frame * 12;
+    const opacity = 0.9 - frame * 0.17;
+    const sparks = Array.from({ length: 18 }, (_, index) => {
+      const value = hash32(`${plan.fingerprint}:${plan.seed}:vfx:${frame}:${index}`);
+      const angle = (Math.PI * 2 * index) / 18 + (value % 100) / 1000;
+      const inner = radius * (0.58 + ((value >>> 8) % 24) / 100);
+      const outer = radius + 12 + ((value >>> 16) % 18);
+      const x1 = cx + Math.cos(angle) * inner;
+      const y1 = cy + Math.sin(angle) * inner;
+      const x2 = cx + Math.cos(angle) * outer;
+      const y2 = cy + Math.sin(angle) * outer;
+      const color = index % 3 === 0 ? gold : index % 3 === 1 ? accent : danger;
+      return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}" stroke="${color}" stroke-width="${(1 + (value % 3)).toFixed(1)}" stroke-linecap="round" opacity="${(opacity * 0.72).toFixed(2)}"/>`;
+    }).join('');
+    return `<g data-vfx-frame="${frame}" data-time-slice="${frame}/4">
+      <circle cx="${cx}" cy="${cy}" r="${radius.toFixed(1)}" fill="none" stroke="${frame % 2 ? accent : gold}" stroke-width="${Math.max(1, 5 - frame)}" opacity="${opacity.toFixed(2)}"/>
+      <circle cx="${cx}" cy="${cy}" r="${(radius * 0.42).toFixed(1)}" fill="${danger}" opacity="${(opacity * 0.16).toFixed(2)}"/>
+      ${sparks}
+    </g>`;
+  }).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="128" viewBox="0 0 512 128" data-vfx-contract="qengine.vfx/v1">${frames}</svg>`;
+  const refinedSvg = refineProceduralSvg(
+    svg,
+    createProceduralRefinementSchedule({ domain: 'vfx', quality: 'balanced', seed: plan.seed }),
+    plan.seed
+  );
+  return {
+    id: `offline-vfx-${plan.fingerprint}-${plan.seed.toString(16)}`,
+    name: `Offline ${plan.theme} VFX Burst Sheet`,
+    role: 'spritesheet',
+    format: 'svg',
+    mimeType: 'image/svg+xml',
+    byteLength: new TextEncoder().encode(refinedSvg).byteLength,
+    dataUrl: toSvgDataUrl(refinedSvg),
+    godotPath: `assets/offline_vfx_${plan.fingerprint}.svg`,
+    summary: 'Seeded four-frame radial burst VFX spritesheet; frames progress from a compact core to an expanded dissipating ring.',
+    width: 512,
+    height: 128,
+    cols: 4,
+    rows: 1,
+    atlasFrames: Array.from({ length: 4 }, (_, index) => ({
+      name: `burst-${index}`,
+      x: index * cellSize,
+      y: 0,
+      w: cellSize,
+      h: cellSize,
+    })),
+  };
+}
+
 function buildOfflineSceneAsset(plan: OfflineGamePlan, svg: string): BundledGameAsset {
   const stages = createProceduralRefinementSchedule({ domain: 'scene', quality: 'balanced', seed: plan.seed });
   const refinedSvg = refineProceduralSvg(svg, stages, plan.seed);
@@ -867,6 +967,8 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
   const generatedAssets: BundledGameAsset[] = [
     buildOfflineSceneAsset(plan, sceneSvg),
     buildOfflineAudioAsset(plan),
+    buildOfflineTileAsset(plan),
+    buildOfflineVfxSpritesheet(plan),
   ];
   if (plan.characterAsset) {
     generatedAssets.push(buildOfflineCharacterAtlas(plan), buildOfflineCameraStudyAtlas(plan), buildLowPolyCharacterGlb(plan));
@@ -886,7 +988,9 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
           : ['Mobile: drag to move the player', 'Desktop: WASD / Arrow keys; P to pause'],
     announcerLine: `${plan.theme} ${plan.genre} — generated offline by QEngine procedural rules.`,
     assetManifest: [
-      'Seeded SVG scene background',
+      'Seeded SVG scene background with four ordered parallax groups',
+      'Seeded 64×64 seamless repeating SVG tile texture',
+      'Seeded four-frame radial VFX burst spritesheet',
       ...(plan.characterAsset ? ['Procedural 8-direction orthographic character atlas (vector construction study; 45-degree yaw steps)', 'Separate 7-view camera study atlas: 3 orthographic, 3 perspective, 1 isometric (vector proxy)'] : []),
       'Canvas 2D vector scene rendering',
       'Seeded palette and geometric character/enemy silhouettes',
