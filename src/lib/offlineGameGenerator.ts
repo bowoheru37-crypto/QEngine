@@ -1,4 +1,5 @@
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
+import { createProceduralRefinementSchedule, refineProceduralSignal } from './proceduralRefinement';
 
 export type OfflineGameArchetype = 'arena' | 'runner' | 'puzzle' | 'tower-defense';
 
@@ -559,11 +560,16 @@ function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
     }
   }
 
+  // Multi-pass, edge-aware denoising/refinement is shared with QEngine's other offline domains.
+  // The audio profile preserves transients while gently reducing procedural noise between notes.
+  const audioStages = createProceduralRefinementSchedule({ domain: 'audio', quality: 'balanced', seed: plan.seed });
+  const refinedSamples = refineProceduralSignal(samples, audioStages);
+
   let peak = 0.001;
   for (let index = 0; index < sampleCount; index += 1) {
     const fade = Math.min(1, index / 320, (sampleCount - 1 - index) / 320);
-    samples[index] *= Math.max(0, fade);
-    peak = Math.max(peak, Math.abs(samples[index]!));
+    refinedSamples[index] *= Math.max(0, fade);
+    peak = Math.max(peak, Math.abs(refinedSamples[index]!));
   }
 
   const bytes = new Uint8Array(44 + sampleCount * 2);
@@ -585,7 +591,7 @@ function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
   writeAscii(36, 'data');
   view.setUint32(40, sampleCount * 2, true);
   for (let index = 0; index < sampleCount; index += 1) {
-    const normalized = Math.max(-1, Math.min(1, samples[index]! / peak * 0.88));
+    const normalized = Math.max(-1, Math.min(1, refinedSamples[index]! / peak * 0.88));
     view.setInt16(44 + index * 2, Math.round(normalized * 32767), true);
   }
 
