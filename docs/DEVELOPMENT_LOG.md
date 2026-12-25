@@ -1573,3 +1573,14 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Commits: `6b4ff77a30c32567d700aa747e9545022b3344d9` (audio synthesis), `814f101608a0ca57ef018e1896fdbe9eba745b81` (audio tests).
 - Validation: exact-head GitHub Actions run `814f101608a0ca57ef018e1896fdbe9eba745b81` is in progress; record final outcomes only after all required workflows complete.
 - Next: inspect exact-head test/build/E2E results; then evaluate true 3D camera projection and IK as a separate bounded change against the existing SVG/asset contract.
+
+
+## 2026-12-26 — Zero-provider-cost local diffusion integration
+
+- Added an opt-in browser adapter for a user-owned `stable-diffusion.cpp` HTTP server. It restricts destinations to loopback/private LAN, never attaches API keys, and never falls back to public inference.
+- Added Asset Studio Local Diffusion Studio: user prompt, negative prompt, asset role, optional explicit seed, capability check, and one 512×512 WebP output imported through the existing canonical asset parser.
+- Kept the existing 350 KB mobile asset ceiling; malformed or oversized generated output is rejected.
+- Added endpoint allowlist, capability request, payload, seed, WebP signature and size-boundary tests; registered the test in `test:planning-adapter`.
+- No runtime npm dependencies or model weights added. Runtime and weights remain user-owned external files.
+- Recommended first model candidate: FLUX.1-schnell (Apache-2.0 model card, 12B parameters, 1–4 steps); not practical for low-entry Android inference. Use a user-owned GPU workstation/private LAN host for diffusion and keep procedural generation as the small offline fallback.
+- CI and real local inference are not yet accepted; exact-head checks and a live runtime/model smoke test remain required.
