@@ -53,6 +53,12 @@ export function buildLocalDiffusionPrompt(
   return `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
 }
 
+export interface LocalDiffusionRefinement {
+  steps: number;
+  denoisingStrength: number;
+  upscaler?: 'Latent';
+}
+
 export interface LocalDiffusionOptions {
   baseUrl: string;
   prompt: string;
@@ -60,9 +66,24 @@ export interface LocalDiffusionOptions {
   width?: number;
   height?: number;
   steps?: number;
+  refinement?: LocalDiffusionRefinement;
   seed?: number;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
+}
+
+/** Model capability is advertised per generation mode by stable-diffusion.cpp. */
+export function supportsLocalDiffusionRefinement(capabilities: Record<string, unknown>): boolean {
+  const modes = capabilities.features_by_mode;
+  if (!modes || typeof modes !== 'object' || Array.isArray(modes)) return false;
+  const imageFeatures = (modes as Record<string, unknown>).img_gen;
+  if (!imageFeatures || typeof imageFeatures !== 'object' || Array.isArray(imageFeatures)) return false;
+  const hires = (imageFeatures as Record<string, unknown>).hires === true;
+  const upscalers = capabilities.upscalers;
+  const hasLatent = Array.isArray(upscalers) && upscalers.some((item) =>
+    Boolean(item && typeof item === 'object' && (item as Record<string, unknown>).name === 'Latent')
+  );
+  return hires && hasLatent;
 }
 
 export interface LocalDiffusionImage {
@@ -230,6 +251,15 @@ export async function generateLocalDiffusionImage(
   if (steps !== undefined && (!Number.isInteger(steps) || steps < 1 || steps > 30)) {
     throw new Error('LOCAL_DIFFUSION_STEPS_INVALID');
   }
+  const refinement = options.refinement;
+  if (refinement && (
+    !Number.isInteger(refinement.steps) || refinement.steps < 1 || refinement.steps > 20 ||
+    !Number.isFinite(refinement.denoisingStrength) ||
+    refinement.denoisingStrength < 0.05 || refinement.denoisingStrength > 0.5 ||
+    (refinement.upscaler !== undefined && refinement.upscaler !== 'Latent')
+  )) {
+    throw new Error('LOCAL_DIFFUSION_REFINEMENT_INVALID');
+  }
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
     throw new Error('LOCAL_DIFFUSION_SEED_INVALID');
   }
@@ -239,6 +269,18 @@ export async function generateLocalDiffusionImage(
     seed,
     negative_prompt: negativePrompt,
     ...(steps === undefined ? {} : { sample_params: { sample_steps: steps } }),
+    ...(refinement ? {
+      hires: {
+        enabled: true,
+        upscaler: refinement.upscaler ?? 'Latent',
+        scale: 1,
+        target_width: width,
+        target_height: height,
+        steps: refinement.steps,
+        denoising_strength: refinement.denoisingStrength,
+        upscale_tile_size: 128,
+      },
+    } : {}),
   };
   const promptWithControls = `${prompt} <sd_cpp_extra_args>${JSON.stringify(nativeArgs)}</sd_cpp_extra_args>`;
   const fetchImpl = options.fetchImpl ?? fetch;
