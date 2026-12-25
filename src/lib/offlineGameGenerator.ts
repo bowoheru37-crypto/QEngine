@@ -121,7 +121,7 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     palette,
     difficulty: 1 + (mixedSeed % 4),
     worldDetail: 3 + ((mixedSeed >>> 5) % 6),
-    characterAsset: /\\b(character|karakter|humanoid|hero|protagonist|npc|monster|creature|avatar|sprite|tokoh|pahlawan|musuh)\\b/i.test(prompt),
+    characterAsset: /\b(character|karakter|humanoid|hero|protagonist|npc|monster|creature|avatar|sprite|tokoh|pahlawan|musuh)\b/i.test(prompt),
   };
 }
 
@@ -283,7 +283,8 @@ button{border:1px solid #ffffff2b;border-radius:11px;background:${plan.palette[1
 const C=${config};
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
 const scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives'),hint=document.getElementById('hint');
-const [bg,accent,gold,danger]=C.palette;\nconst sceneImage=new Image();sceneImage.src=C.sceneDataUrl;
+const [bg,accent,gold,danger]=C.palette;
+const sceneImage=new Image();sceneImage.src=C.sceneDataUrl;
 let W=360,H=640,D=1,last=0,elapsed=0,score=0,lives=3,over=false,paused=false;
 let player={x:180,y:500,vy:0,grounded:true};
 let enemies=[],shots=[],obstacles=[],towers=[],board=[],particles=[],spawn=0,audio=null;
@@ -348,13 +349,15 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
           : ['Mobile: drag to move the player', 'Desktop: WASD / Arrow keys; P to pause'],
     announcerLine: `${plan.theme} ${plan.genre} — generated offline by QEngine procedural rules.`,
     assetManifest: [
-      'Canvas 2D vector scene background',
+      'Seeded SVG scene background',
+      ...(plan.characterAsset ? ['Procedural 8-direction orthographic character atlas (vector proxy; 45-degree yaw steps)'] : []),
+      'Canvas 2D vector scene rendering',
       'Seeded palette and geometric character/enemy silhouettes',
       'Procedural particles and Web Audio oscillator effects',
       'Responsive HUD and touch interaction layout',
     ],
-    bundledAssets: [],
-    htmlGame: buildOfflineHtml(plan),
+    bundledAssets: generatedAssets,
+    htmlGame: buildOfflineHtml(plan, toSvgDataUrl(sceneSvg)),
     godotProject: '',
     godotMainScene: '',
     godotMainScript: '',
