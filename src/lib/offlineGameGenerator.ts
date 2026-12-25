@@ -230,6 +230,190 @@ ${eye}${nose}${rearMark}
   };
 }
 
+function encodeBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
+  const sampleRate = 16_000;
+  const seconds = 2;
+  const sampleCount = sampleRate * seconds;
+  const bytes = new Uint8Array(44 + sampleCount * 2);
+  const view = new DataView(bytes.buffer);
+  const writeAscii = (offset: number, value: string) => {
+    for (let index = 0; index < value.length; index += 1) bytes[offset + index] = value.charCodeAt(index);
+  };
+  writeAscii(0, 'RIFF');
+  view.setUint32(4, bytes.byteLength - 8, true);
+  writeAscii(8, 'WAVE');
+  writeAscii(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(36, 'data');
+  view.setUint32(40, sampleCount * 2, true);
+  const baseFrequency = 110 + (hash32(`${plan.seed}:music`) % 220);
+  const notes = [1, 1.25, 1.5, 1.25, 1.125, 1.5, 1.25, 1];
+  for (let index = 0; index < sampleCount; index += 1) {
+    const time = index / sampleRate;
+    const note = notes[Math.floor(time * 2) % notes.length]!;
+    const frequency = baseFrequency * note;
+    const envelope = 0.55 + 0.45 * Math.sin(Math.PI * (time / seconds));
+    const fundamental = Math.sin(2 * Math.PI * frequency * time);
+    const overtone = Math.sin(2 * Math.PI * frequency * 2.01 * time) * 0.22;
+    const sample = Math.max(-1, Math.min(1, (fundamental + overtone) * 0.12 * envelope));
+    view.setInt16(44 + index * 2, Math.round(sample * 32767), true);
+  }
+  const dataUrl = `data:audio/wav;base64,${encodeBase64(bytes)}`;
+  return {
+    id: `offline-audio-${plan.fingerprint}-${plan.seed.toString(16)}`,
+    name: `Offline ${plan.theme} Loop.wav`,
+    role: 'audio',
+    format: 'wav',
+    mimeType: 'audio/wav',
+    byteLength: bytes.byteLength,
+    dataUrl,
+    godotPath: `assets/audio/offline_${plan.fingerprint}.wav`,
+    summary: 'Two-second seeded mono PCM loop synthesized locally. No external audio provider or sample library.',
+    durationSec: seconds,
+  };
+}
+
+function buildLowPolyCharacterGlb(plan: OfflineGamePlan): BundledGameAsset {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const addBox = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number) => {
+    const start = positions.length / 3;
+    for (const [x, y, z] of [
+      [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+      [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1],
+    ]) positions.push(cx + x * sx / 2, cy + y * sy / 2, cz + z * sz / 2);
+    for (const value of [
+      0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7,
+      0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6,
+      0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5,
+    ]) indices.push(start + value);
+  };
+  const addOctahedron = (cx: number, cy: number, cz: number, radius: number) => {
+    const start = positions.length / 3;
+    positions.push(
+      cx, cy + radius, cz,
+      cx + radius, cy, cz,
+      cx, cy, cz + radius,
+      cx - radius, cy, cz,
+      cx, cy, cz - radius,
+      cx, cy - radius, cz,
+    );
+    for (const value of [
+      0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1,
+      5, 2, 1, 5, 3, 2, 5, 4, 3, 5, 1, 4,
+    ]) indices.push(start + value);
+  };
+
+  addBox(0, 1.22, 0, 0.72, 0.88, 0.38); // torso
+  addOctahedron(0, 1.98, 0, 0.27); // head
+  addBox(-0.49, 1.3, 0, 0.2, 0.74, 0.22); // left arm
+  addBox(0.49, 1.3, 0, 0.2, 0.74, 0.22); // right arm
+  addBox(-0.2, 0.43, 0, 0.23, 0.82, 0.25); // left leg
+  addBox(0.2, 0.43, 0, 0.23, 0.82, 0.25); // right leg
+  addBox(-0.2, 0.08, 0.09, 0.3, 0.16, 0.48); // left foot
+  addBox(0.2, 0.08, 0.09, 0.3, 0.16, 0.48); // right foot
+
+  const vertexCount = positions.length / 3;
+  const positionBytes = positions.length * 4;
+  const indexBytes = indices.length * 2;
+  const binary = new Uint8Array(positionBytes + indexBytes);
+  const binaryView = new DataView(binary.buffer);
+  positions.forEach((value, index) => binaryView.setFloat32(index * 4, value, true));
+  indices.forEach((value, index) => binaryView.setUint16(positionBytes + index * 2, value, true));
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (let index = 0; index < positions.length; index += 3) {
+    for (let axis = 0; axis < 3; axis += 1) {
+      min[axis] = Math.min(min[axis]!, positions[index + axis]!);
+      max[axis] = Math.max(max[axis]!, positions[index + axis]!);
+    }
+  }
+  const color = plan.palette[1];
+  const materialColor = [
+    Number.parseInt(color.slice(1, 3), 16) / 255,
+    Number.parseInt(color.slice(3, 5), 16) / 255,
+    Number.parseInt(color.slice(5, 7), 16) / 255,
+    1,
+  ];
+  const document = {
+    asset: { version: '2.0', generator: 'QEngine Offline Procedural Generator' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ name: 'QEngine_Offline_LowPoly_Character', mesh: 0 }],
+    meshes: [{
+      name: 'Procedural Humanoid Proxy',
+      primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0, mode: 4 }],
+    }],
+    materials: [{
+      name: 'Seeded PBR Material',
+      pbrMetallicRoughness: { baseColorFactor: materialColor, metallicFactor: 0.12, roughnessFactor: 0.78 },
+      doubleSided: true,
+    }],
+    buffers: [{ byteLength: binary.byteLength }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: positionBytes, target: 34962 },
+      { buffer: 0, byteOffset: positionBytes, byteLength: indexBytes, target: 34963 },
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: vertexCount, type: 'VEC3', min, max },
+      { bufferView: 1, componentType: 5123, count: indices.length, type: 'SCALAR' },
+    ],
+  };
+  const json = new TextEncoder().encode(JSON.stringify(document));
+  const jsonLength = Math.ceil(json.byteLength / 4) * 4;
+  const binaryLength = Math.ceil(binary.byteLength / 4) * 4;
+  const totalLength = 12 + 8 + jsonLength + 8 + binaryLength;
+  const glb = new Uint8Array(totalLength);
+  const glbView = new DataView(glb.buffer);
+  glbView.setUint32(0, 0x46546c67, true);
+  glbView.setUint32(4, 2, true);
+  glbView.setUint32(8, totalLength, true);
+  glbView.setUint32(12, jsonLength, true);
+  glbView.setUint32(16, 0x4e4f534a, true);
+  glb.set(json, 20);
+  glb.fill(0x20, 20 + json.byteLength, 20 + jsonLength);
+  const binaryHeader = 20 + jsonLength;
+  glbView.setUint32(binaryHeader, binaryLength, true);
+  glbView.setUint32(binaryHeader + 4, 0x004e4942, true);
+  glb.set(binary, binaryHeader + 8);
+  const dataUrl = `data:model/gltf-binary;base64,${encodeBase64(glb)}`;
+  return {
+    id: `offline-glb-${plan.fingerprint}-${plan.seed.toString(16)}`,
+    name: 'Offline Low-Poly Character Proxy.glb',
+    role: 'model-3d',
+    format: 'glb',
+    mimeType: 'model/gltf-binary',
+    byteLength: glb.byteLength,
+    dataUrl,
+    godotPath: `assets/models/offline_character_${plan.fingerprint}.glb`,
+    summary: 'Static low-poly humanoid proxy mesh with one PBR material. No skeleton, skinning or animation is included.',
+    modelInfo: {
+      format: 'GLB',
+      meshCount: 1,
+      materialCount: 1,
+      animationCount: 0,
+      nodeNames: ['QEngine_Offline_LowPoly_Character'],
+      materialNames: ['Seeded PBR Material'],
+      warnings: ['Static proxy geometry only; not photorealistic, rigged or animated.'],
+    },
+  };
+}
+
 function buildOfflineSceneAsset(plan: OfflineGamePlan, svg: string): BundledGameAsset {
   return {
     id: `offline-scene-${plan.fingerprint}-${plan.seed.toString(16)}`,
@@ -332,8 +516,13 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
   const prompt = input.prompt.normalize('NFC').trim().slice(0, 12_000);
   const shortHash = plan.fingerprint;
   const sceneSvg = buildOfflineSceneSvg(plan);
-  const generatedAssets: BundledGameAsset[] = [buildOfflineSceneAsset(plan, sceneSvg)];
-  if (plan.characterAsset) generatedAssets.push(buildOfflineCharacterAtlas(plan));
+  const generatedAssets: BundledGameAsset[] = [
+    buildOfflineSceneAsset(plan, sceneSvg),
+    buildOfflineAudioAsset(plan),
+  ];
+  if (plan.characterAsset) {
+    generatedAssets.push(buildOfflineCharacterAtlas(plan), buildLowPolyCharacterGlb(plan));
+  }
   return {
     id: `offline-${shortHash}-${plan.seed.toString(16)}`,
     title: plan.title,
