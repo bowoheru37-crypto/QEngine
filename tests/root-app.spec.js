@@ -778,16 +778,19 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   await page.getByLabel("Prompt visual aset").fill("A detailed fantasy ranger character, full body, neutral studio lighting");
   await page.getByLabel("Negative prompt").fill("blurry, malformed anatomy, watermark");
   await page.getByLabel("Peran aset").selectOption("character");
+  await page.getByLabel("Arah / kamera").selectOption("right-90");
   await page.getByLabel("Seed (kosong = acak)").fill("4242");
   await page.getByRole("button", { name: "Generate lokal" }).click();
 
-  await expect(page.getByText("qengine-character-4242.webp")).toBeVisible();
-  await expect(page.getByText(/Local diffusion · character · 512×512 · seed 4242/)).toBeVisible();
+  await expect(page.getByText("qengine-character-right-90-4242.webp")).toBeVisible();
+  await expect(page.getByText(/Local diffusion · character · right-90 · 512×512 · seed 4242/)).toBeVisible();
   expect(generationRequest).not.toBeNull();
   expect(generationRequest.output_format).toBe("webp");
   expect(generationRequest.size).toBe("512x512");
   expect(generationRequest.prompt).toContain('"seed":4242');
   expect(generationRequest.prompt).toContain('"negative_prompt":"blurry, malformed anatomy, watermark"');
+  expect(generationRequest.prompt).toContain("QEngine asset role: character");
+  expect(generationRequest.prompt).toContain("right side view, 90 degree yaw");
 
   const overflow = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
