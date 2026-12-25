@@ -38,7 +38,7 @@ import {
   playMidiEventsWithWebAudio,
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
-import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, generateLocalDiffusionImage, type LocalDiffusionAssetRole } from '../lib/localDiffusion';
+import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, generateLocalDiffusionImage, LOCAL_DIFFUSION_CAMERA_VIEWS, type LocalDiffusionAssetRole, type LocalDiffusionCameraView } from '../lib/localDiffusion';
 
 interface AssetStudioViewProps {
   activeGame: GeneratedGame;
@@ -214,6 +214,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [diffusionPrompt, setDiffusionPrompt] = useState('');
   const [diffusionNegativePrompt, setDiffusionNegativePrompt] = useState('');
   const [diffusionRole, setDiffusionRole] = useState<LocalDiffusionAssetRole>('scene');
+  const [diffusionCameraView, setDiffusionCameraView] = useState<LocalDiffusionCameraView>('front-right-45');
   const [diffusionSeed, setDiffusionSeed] = useState('');
   const [diffusionLastSeed, setDiffusionLastSeed] = useState<number | null>(null);
   const [diffusionStatus, setDiffusionStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
@@ -617,18 +618,18 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     try {
       const generated = await generateLocalDiffusionImage({
         baseUrl: diffusionUrl,
-        prompt: buildLocalDiffusionPrompt(diffusionPrompt, diffusionRole),
+        prompt: buildLocalDiffusionPrompt(diffusionPrompt, diffusionRole, diffusionCameraView),
         negativePrompt: diffusionNegativePrompt,
         width: 512,
         height: 512,
         seed: explicitSeed,
       });
       const asset = parseBundledGameAssetBytes(
-        `qengine-${diffusionRole}-${generated.seed}.webp`,
+        `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}.webp`,
         generated.bytes,
         importedAssets.length
       );
-      asset.summary = `Local diffusion · ${diffusionRole} · 512×512 · seed ${generated.seed}`;
+      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · 512×512 · seed ${generated.seed}`;
       appendParsedAsset(asset);
       setDiffusionLastSeed(generated.seed);
       setDiffusionStatus('connected');
@@ -810,7 +811,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           Negative prompt
           <textarea value={diffusionNegativePrompt} onChange={(event) => setDiffusionNegativePrompt(event.target.value)} rows={2} maxLength={1200} className="mt-1 w-full resize-y rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] p-3 text-xs font-normal" placeholder="blurry, malformed anatomy, extra limbs, text, watermark…" />
         </label>
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1.2fr_1.2fr_1fr_auto] gap-2 items-end">
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Peran aset
             <select value={diffusionRole} onChange={(event) => setDiffusionRole(event.target.value as typeof diffusionRole)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
@@ -819,6 +820,12 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
               <option value="prop">Prop / Item</option>
               <option value="hud">HUD / UI Art</option>
               <option value="parallax">Parallax Layer</option>
+            </select>
+          </label>
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Arah / kamera
+            <select value={diffusionCameraView} onChange={(event) => setDiffusionCameraView(event.target.value as LocalDiffusionCameraView)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
+              {LOCAL_DIFFUSION_CAMERA_VIEWS.map((view) => <option key={view.value} value={view.value}>{view.label}</option>)}
             </select>
           </label>
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
