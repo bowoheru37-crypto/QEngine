@@ -19,6 +19,7 @@ import { analyzeConceptPrompt } from './server/conceptIntelligence.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
 import { buildCreativeVariationPlan } from './server/creativeVariation.ts';
 import { createProceduralRefinementSchedule, refineProceduralShader } from './src/lib/proceduralRefinement.ts';
+import { buildFrontierRefinementPrompt, FRONTIER_REFINEMENT_SYSTEM_INSTRUCTION, getFrontierRefinementPasses } from './server/frontierRefinement.ts';
 import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isGeminiAllowed, isGeminiFreeTierConfirmed, isOpenAIAllowed } from './server/aiProvider.ts';
 import { extractAgentBearerToken, isValidAgentBearerToken } from './server/agentAuth.ts';
 import { sanitizeHtmlGame } from './server/gameArtifact.ts';
@@ -1095,6 +1096,94 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
     includeGodot: input.includeGodot,
     defaultDimension: dimension,
   });
+
+  // One bounded optional frontier-model critic/repair pass. Disabled by default
+  // to preserve Free Tier quotas, predictable latency and low-entry workflows.
+  const frontierPasses = getFrontierRefinementPasses(process.env.QENGINE_AI_REFINE_PASSES);
+  for (let pass = 0; pass < frontierPasses; pass += 1) {
+    onProgress?.({
+      id: 'refining',
+      status: 'active',
+      label: `Frontier AI review/refinement ${pass + 1}/${frontierPasses}`,
+      detail: 'Menilai gameplay, kontrol, struktur, aksesibilitas, performa mobile, keamanan dan kepatuhan prompt.',
+    });
+    try {
+      const frontierPrompt = buildFrontierRefinementPrompt({
+        userPrompt: input.prompt,
+        variationDirective: creativeVariation.direction,
+        candidate: parsed,
+        qualityPreset: activeQualityPreset,
+        targetFps: input.targetFps ?? QUALITY_PRESETS[activeQualityPreset].targetFps,
+        includeGodot: input.includeGodot,
+      });
+      const frontierSystem = `${systemInstruction}\\n\\n${FRONTIER_REFINEMENT_SYSTEM_INSTRUCTION}`;
+      const runFrontierGemini = () => withTransientRetry(async (activeSignal) => {
+        if (!ai) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
+        const response = await withAbortSignal(ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: frontierPrompt,
+          config: {
+            systemInstruction: frontierSystem,
+            responseMimeType: 'application/json',
+            responseSchema,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal: activeSignal,
+          },
+        }), activeSignal);
+        return (response.text || '').trim();
+      }, { signal: pipelineSignal });
+      const runFrontierOpenAI = () => generateOpenAIStructuredJson({
+        systemInstruction: frontierSystem,
+        prompt: frontierPrompt,
+        responseSchema: responseSchema as unknown as Record<string, unknown>,
+        signal: pipelineSignal,
+        schemaName: input.includeGodot ? 'qengine_godot_game_refinement' : 'qengine_browser_game_refinement',
+      });
+
+      let frontierText: string;
+      if (useOpenAiFirst) {
+        try {
+          frontierText = await runFrontierOpenAI();
+        } catch (openaiError) {
+          if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
+          if (providerMode !== 'auto' || !ai) throw openaiError;
+          frontierText = await runFrontierGemini();
+        }
+      } else {
+        try {
+          frontierText = await runFrontierGemini();
+        } catch (geminiError) {
+          if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
+          if (providerMode !== 'auto' || !openaiAllowed) throw geminiError;
+          frontierText = await runFrontierOpenAI();
+        }
+      }
+
+      throwIfAborted(pipelineSignal);
+      const candidate = validateGeneratedGamePayload(frontierText, {
+        includeGodot: input.includeGodot,
+        defaultDimension: dimension,
+      });
+      sanitizeHtmlGame(candidate.htmlGame);
+      parsed = candidate;
+      onProgress?.({
+        id: 'refining',
+        status: 'done',
+        label: 'Frontier AI review/refinement diterima',
+        detail: 'Kandidat hasil refinement lolos schema dan preflight HTML; pemeriksaan domain lanjutan tetap berjalan.',
+      });
+    } catch (refinementError) {
+      if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
+      const message = refinementError instanceof Error ? refinementError.message : 'REFINEMENT_FAILED';
+      onProgress?.({
+        id: 'refining',
+        status: 'done',
+        label: 'Refinement tambahan dilewati; hasil valid awal dipertahankan',
+        detail: message.slice(0, 180),
+      });
+      break;
+    }
+  }
 
   // Keep generated shaders on a domain-specific refinement/validation path.
   // The Godot compiler remains the final authority; this catches structural
