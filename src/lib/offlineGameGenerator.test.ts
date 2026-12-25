@@ -286,6 +286,6 @@ test('offline generation emits a seamless repeat tile and a validated four-frame
   const vfxSvg = decodeURIComponent(vfx.dataUrl.split(',', 2)[1] ?? '');
   assert.equal((vfxSvg.match(/data-vfx-frame="/g) ?? []).length, 4);
   const sanitizedVfx = new TextDecoder().decode(sanitizeSvgBytes(new TextEncoder().encode(vfxSvg)));
-  assert.match(sanitizedVfx, /^<svg(?:\\s|>)/);
-  assert.equal((sanitizedVfx.match(/<path\\b/g) ?? []).length, 72);
+  assert.match(sanitizedVfx, /^<svg(?:\s|>)/);
+  assert.equal((sanitizedVfx.match(/<path\b/g) ?? []).length, 72);
 });
