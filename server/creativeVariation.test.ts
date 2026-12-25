@@ -72,6 +72,32 @@ test('all requested colors and additional negative constraints are preserved', (
   assert.ok(plan.constraints.some((item) => item.includes('no border')));
 });
 
+test('character construction exposes eight orthographic yaw views and separate camera studies', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Create a heroic fantasy knight character, full-body, dynamic running pose',
+    seed: 19,
+    variationIndex: 2,
+  });
+  const construction = plan.characterConstruction;
+  assert.ok(construction);
+  assert.equal(construction.headUnits, 8);
+  assert.deepEqual(construction.directionViews.map((view) => view.yawDeg), [0, 45, 90, 135, 180, 225, 270, 315]);
+  assert.ok(construction.directionViews.every((view) => view.camera === 'orthographic'));
+  assert.ok(construction.cameraStudies.some((study) => study.id === 'high-angle' && study.projection === 'perspective'));
+  assert.ok(construction.cameraStudies.some((study) => study.id === 'isometric' && study.projection === 'orthographic'));
+  assert.ok(construction.methodStack.some((method) => method.startsWith('Loomis:')));
+  assert.ok(construction.methodStack.some((method) => method.startsWith('Asaro:')));
+});
+
+test('non-character prompts do not receive a humanoid construction rig', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Create an isometric medieval village environment scene',
+    seed: 3,
+    variationIndex: 1,
+  });
+  assert.equal(plan.characterConstruction, null);
+});
+
 test('invalid seeds and variation indexes are rejected', () => {
   assert.throws(() => buildCreativeVariationPlan({ prompt: 'robot', seed: -1, variationIndex: 0 }), /CREATIVE_SEED/);
   assert.throws(() => buildCreativeVariationPlan({ prompt: 'robot', seed: 1, variationIndex: -1 }), /CREATIVE_VARIATION_INDEX/);
