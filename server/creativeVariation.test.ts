@@ -88,7 +88,7 @@ test('character construction exposes eight orthographic yaw views and separate c
   assert.ok(construction.methodStack.some((method) => method.startsWith('Loomis:')));
   assert.ok(construction.methodStack.some((method) => method.startsWith('Asaro:')));
   assert.match(plan.direction, /front=0deg.*front-right=45deg.*right=90deg.*rear-right=135deg.*back=180deg.*rear-left=225deg.*left=270deg.*front-left=315deg/);
-  assert.match(plan.direction, /high-angle \\[perspective, yaw 35deg, elevation 35deg\\]/);
+  assert.match(plan.direction, /high-angle \[perspective, yaw 35deg, elevation 35deg\]/);
 });
 
 test('non-character prompts do not receive a humanoid construction rig', () => {
