@@ -234,3 +234,118 @@ export function refineProceduralMesh(
     }
   );
 }
+
+/**
+ * Domain-specific shader refinement/preflight for Godot shader source.
+ * It normalizes line endings and checks shader type, token budget and balanced
+ * delimiters while respecting comments and quoted strings. Compilation remains
+ * the Godot toolchain's responsibility.
+ */
+export function refineProceduralShader(
+  input: string,
+  stages: readonly ProceduralRefinementStage[],
+  seed: number,
+  expectedType?: 'spatial' | 'canvas_item'
+): string {
+  if (typeof input !== 'string' || input.trim().length === 0 || input.length > 160_000) {
+    throw new TypeError('PROCEDURAL_REFINEMENT_SHADER_INVALID');
+  }
+  if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
+    throw new RangeError('PROCEDURAL_REFINEMENT_SEED_INVALID');
+  }
+
+  return runProceduralRefinement(input, stages, (current, stage) => {
+    const source = current.replace(/\r\n?/g, '\n').trim();
+    if (stage.id === 'coarse') {
+      if (/\b(?:NaN|Infinity)\b/.test(source)) {
+        throw new TypeError('PROCEDURAL_REFINEMENT_SHADER_NONFINITE');
+      }
+    }
+    if (stage.id === 'structure') {
+      const header = source.match(/^shader_type\s+(spatial|canvas_item|particles|sky|fog)\s*;/m);
+      if (!header) throw new TypeError('PROCEDURAL_REFINEMENT_SHADER_TYPE_MISSING');
+      if (expectedType && header[1] !== expectedType) {
+        throw new TypeError('PROCEDURAL_REFINEMENT_SHADER_TYPE_MISMATCH');
+      }
+      if ((source.match(/^shader_type\s+/gm) ?? []).length !== 1) {
+        throw new TypeError('PROCEDURAL_REFINEMENT_SHADER_TYPE_DUPLICATE');
+      }
+    }
+    if (stage.id === 'consistency') {
+      const stack: string[] = [];
+      let state: 'code' | 'line' | 'block' | 'single' | 'double' = 'code';
+      for (let index = 0; index < source.length; index += 1) {
+        const char = source[index]!;
+        const next = source[index + 1] ?? '';
+        if (state === 'line') {
+          if (char === '\n') state = 'code';
+          continue;
+        }
+        if (state === 'block') {
+          if (char === '*' && next === '/') { state = 'code'; index += 1; }
+          continue;
+        }
+        if (state === 'single' || state === 'double') {
+          if (char === '\\\\') { index += 1; continue; }
+          if ((state === 'single' && char === "'") || (state === 'double' && char === '"')) state = 'code';
+          continue;
+        }
+        if (char === '/' && next === '/') { state = 'line'; index += 1; continue; }
+        if (char === '/' && next === '*') { state = 'block'; index += 1; continue; }
+        if (char === "'") { state = 'single'; continue; }
+        if (char === '"') { state = 'double'; continue; }
+        if (char === '{' || char === '(' || char === '[') stack.push(char);
+        if (char === '}' || char === ')' || char === ']') {
+          const opening = stack.pop();
+          const matches = (opening === '{' && char === '}')
+            || (opening === '(' && char === ')')
+            || (opening === '[' && char === ']');
+          if (!matches) throw new TypeError('PROCEDURAL_REFINEMENT_SHADER_DELIMITER_INVALID');
+        }
+      }
+      if (state === 'block' || state === 'single' || state === 'double' || stack.length > 0) {
+        throw new TypeError('PROCEDURAL_REFINEMENT_SHADER_UNCLOSED_TOKEN');
+      }
+    }
+    return source;
+  });
+}
+
+/** Stable, ordered parallax layer metadata with explicit depth and transform bounds. */
+export interface ProceduralParallaxLayer {
+  id: string;
+  depth: number;
+  offsetX?: number;
+  offsetY?: number;
+  scale?: number;
+  opacity?: number;
+}
+
+export function refineProceduralParallaxLayers(
+  layers: readonly ProceduralParallaxLayer[],
+  stages: readonly ProceduralRefinementStage[]
+): ProceduralParallaxLayer[] {
+  if (!Array.isArray(layers) || layers.length < 2 || layers.length > 16) {
+    throw new RangeError('PROCEDURAL_REFINEMENT_PARALLAX_LAYER_COUNT');
+  }
+  return runProceduralRefinement(layers.map((layer) => ({ ...layer })), stages, (current, stage) => {
+    const ids = new Set<string>();
+    for (const layer of current) {
+      if (!/^[a-z0-9][a-z0-9_-]{0,47}$/i.test(layer.id) || ids.has(layer.id)) {
+        throw new TypeError('PROCEDURAL_REFINEMENT_PARALLAX_ID_INVALID');
+      }
+      ids.add(layer.id);
+      const values = [layer.depth, layer.offsetX ?? 0, layer.offsetY ?? 0, layer.scale ?? 1, layer.opacity ?? 1];
+      if (values.some((value) => !Number.isFinite(value))) {
+        throw new TypeError('PROCEDURAL_REFINEMENT_PARALLAX_VALUE_INVALID');
+      }
+      if (layer.depth < 0 || layer.depth > 1 || Math.abs(layer.offsetX ?? 0) > 100_000
+        || Math.abs(layer.offsetY ?? 0) > 100_000 || (layer.scale ?? 1) <= 0
+        || (layer.scale ?? 1) > 100 || (layer.opacity ?? 1) < 0 || (layer.opacity ?? 1) > 1) {
+        throw new RangeError('PROCEDURAL_REFINEMENT_PARALLAX_RANGE_INVALID');
+      }
+    }
+    if (stage.id === 'consistency') return [...current].sort((a, b) => a.depth - b.depth);
+    return current;
+  });
+}
