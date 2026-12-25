@@ -3,7 +3,7 @@
  * This module never falls back to a public inference endpoint and never sends API keys.
  */
 
-export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax';
+export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture';
 
 export const LOCAL_DIFFUSION_CAMERA_VIEWS = [
   { value: 'front-0', label: 'Front · 0°', directive: 'front view, 0 degree yaw, orthographic camera, fixed elevation and scale' },
@@ -34,6 +34,7 @@ const LOCAL_DIFFUSION_ROLE_DIRECTIVES: Record<LocalDiffusionAssetRole, string> =
   prop: 'Create one distinct game prop, fully visible and isolated, centered in the selected camera view, readable silhouette, believable material and scale, no duplicate objects.',
   hud: 'Create a polished game HUD interface asset with clean alignment, readable hierarchy, crisp edges, consistent spacing and restrained visual effects; keep text legible and include only requested labels.',
   parallax: 'Create one seamless game parallax background depth layer, wide composition, consistent horizon and lighting, clear silhouette separation, no foreground characters or HUD elements.',
+  texture: 'Create a seamless, tileable PBR-ready game texture or material surface. Use edge-matched repeating details, even texel density, controlled roughness cues, no perspective, no lighting gradients, no text, no border and no isolated object.',
 };
 
 /** Add role-specific art direction without changing the user's original brief. */
