@@ -18,7 +18,7 @@ import {
 import { analyzeConceptPrompt } from './server/conceptIntelligence.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
 import { buildCreativeVariationPlan } from './server/creativeVariation.ts';
-import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isOpenAIConfigured } from './server/aiProvider.ts';
+import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isGeminiAllowed, isGeminiFreeTierConfirmed, isOpenAIConfigured, isOpenAIAllowed } from './server/aiProvider.ts';
 import { extractAgentBearerToken, isValidAgentBearerToken } from './server/agentAuth.ts';
 import { sanitizeHtmlGame } from './server/gameArtifact.ts';
 import { bindResponseAbort, throwIfAborted, withAbortSignal, withTransientRetry } from './server/requestLifecycle.ts';
@@ -609,11 +609,12 @@ async function runGameGenerationPipeline(
     : deadlineSignal;
   throwIfAborted(pipelineSignal);
   const providerMode = getGenerationProviderMode();
-  const ai = process.env.GEMINI_API_KEY?.trim() ? getAiClient() : null;
-  if (input.includeGodot && !ai) throw new Error('GEMINI_API_KEY_MISSING');
-  if (providerMode === 'gemini' && !ai) throw new Error('GEMINI_API_KEY_MISSING');
-  if (providerMode === 'openai' && !isOpenAIConfigured()) throw new Error('OPENAI_API_KEY_MISSING');
-  if (!ai && !isOpenAIConfigured()) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
+  const ai = isGeminiAllowed() ? getAiClient() : null;
+  const openaiAllowed = isOpenAIAllowed();
+  if (input.includeGodot && !ai) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
+  if (providerMode === 'gemini' && !ai) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
+  if (providerMode === 'openai' && !openaiAllowed) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
+  if (!ai && !openaiAllowed) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
   let subsystems: Awaited<ReturnType<typeof matchGodotSubsystems>>['subsystems'] = [];
   let embeddingMethod = 'not used (browser-only generation)';
   let dimension: '2D' | '3D' = /\b3d\b/i.test(input.prompt) ? '3D' : '2D';
@@ -1050,9 +1051,15 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
     signal: pipelineSignal,
   });
 
-  if (providerMode === 'openai' || (providerMode === 'auto' && isOpenAIConfigured())) {
+  const preferConfirmedFreeGemini =
+    providerMode !== 'openai' && Boolean(ai) && isGeminiFreeTierConfirmed();
+  const useOpenAiFirst =
+    providerMode === 'openai' ||
+    (providerMode === 'auto' && openaiAllowed && !preferConfirmedFreeGemini && !ai);
+
+  if (useOpenAiFirst) {
     try {
-      onProgress?.({ id: 'generating', status: 'active', label: 'Menghasilkan game melalui OpenAI Responses API...' });
+      onProgress?.({ id: 'generating', status: 'active', label: 'Menghasilkan game melalui OpenAI Responses API (paid opt-in)...' });
       rawText = await generateWithOpenAI();
     } catch (openaiError) {
       if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
@@ -1060,8 +1067,8 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       onProgress?.({
         id: 'generating',
         status: 'active',
-        label: 'OpenAI tidak tersedia; beralih otomatis ke Gemini...',
-        detail: 'Mempertahankan prompt, kontrak output, dan validasi QEngine.',
+        label: 'OpenAI tidak tersedia; beralih ke Gemini yang diizinkan...',
+        detail: 'Fallback hanya memakai Gemini yang sudah dikonfirmasi Free Tier atau diizinkan operator.',
       });
       rawText = await runGeminiWithRetry();
     }
@@ -1071,12 +1078,12 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       rawText = await runGeminiWithRetry();
     } catch (geminiError) {
       if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
-      if (providerMode !== 'auto' || !isOpenAIConfigured()) throw geminiError;
+      if (providerMode !== 'auto' || !openaiAllowed) throw geminiError;
       onProgress?.({
         id: 'generating',
         status: 'active',
-        label: 'Gemini tidak tersedia; beralih otomatis ke OpenAI...',
-        detail: 'Mempertahankan prompt, kontrak output, dan validasi QEngine.',
+        label: 'Gemini tidak tersedia; beralih ke OpenAI atas izin paid provider...',
+        detail: 'Fallback berbayar hanya aktif dengan AI_ALLOW_PAID_PROVIDER=true.',
       });
       rawText = await generateWithOpenAI();
     }
@@ -1903,10 +1910,11 @@ app.post(
     const targetFps = body.targetFps === 30 || body.targetFps === 60 ? body.targetFps : undefined;
     const qualityDirective = buildGeminiQualityPresetDirective(qualityPreset, refinedDim, targetFps);
     const providerMode = getGenerationProviderMode();
-    const ai = process.env.GEMINI_API_KEY?.trim() ? getAiClient() : null;
-    if (providerMode === 'gemini' && !ai) throw new Error('GEMINI_API_KEY_MISSING');
-    if (providerMode === 'openai' && !isOpenAIConfigured()) throw new Error('OPENAI_API_KEY_MISSING');
-    if (!ai && !isOpenAIConfigured()) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
+    const ai = isGeminiAllowed() ? getAiClient() : null;
+    const openaiAllowed = isOpenAIAllowed();
+    if (providerMode === 'gemini' && !ai) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
+    if (providerMode === 'openai' && !openaiAllowed) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
+    if (!ai && !openaiAllowed) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
     const refinePrompt = [
       includeGodot
         ? 'Apply this requested upgrade/fix to BOTH the playable HTML5 game and the optional Godot 4.x project while preserving responsive desktop/mobile controls, accessibility and performance.'
@@ -1952,7 +1960,12 @@ app.post(
       }), activeSignal);
       return (refineRes.text || '').trim();
     }, { signal: refineSignal });
-    if (providerMode === 'openai' || (providerMode === 'auto' && isOpenAIConfigured())) {
+    const preferConfirmedFreeGemini =
+      providerMode !== 'openai' && Boolean(ai) && isGeminiFreeTierConfirmed();
+    const useOpenAiFirst =
+      providerMode === 'openai' ||
+      (providerMode === 'auto' && openaiAllowed && !preferConfirmedFreeGemini && !ai);
+    if (useOpenAiFirst) {
       try {
         rawText = await generateWithOpenAI();
       } catch (openaiError) {
@@ -1965,7 +1978,7 @@ app.post(
         rawText = await generateWithGemini();
       } catch (geminiError) {
         if (refineSignal.aborted) throwIfAborted(refineSignal);
-        if (providerMode !== 'auto' || !isOpenAIConfigured()) throw geminiError;
+        if (providerMode !== 'auto' || !openaiAllowed) throw geminiError;
         rawText = await generateWithOpenAI();
       }
     }
