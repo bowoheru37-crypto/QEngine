@@ -115,8 +115,8 @@ QEngine's optional image-diffusion path uses a user-owned `stable-diffusion.cpp`
 
 ### Runtime and model choice
 
-- Runtime: [leejet/stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), MIT-licensed C/C++ implementation with CPU/GPU backends and a local HTTP API.
-- First model candidate: [FLUX.1-schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell), model card declares Apache-2.0 and 1–4 inference steps. It is a 12B-parameter model; this is not a practical default for low-entry Android phones. Run it on an owned desktop/GPU or a private LAN workstation.
+- Runtime: [leejet/stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), MIT-licensed C/C++ implementation with CPU/GPU backends, Android builds and a local HTTP API. Preserve its MIT notice if source portions are ever vendored.
+- First model candidate: [FLUX.1-schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell), model card declares Apache-2.0, personal/scientific/commercial use and 1–4 inference steps. It is a 12B-parameter model; this is not a practical default for low-entry Android phones such as the itel A70. Run it on an owned desktop/GPU or a private LAN workstation.
 - Do not substitute SDXL-Turbo without reviewing its Stability AI Community License; its public model card says commercial use requires a separate Stability AI license.
 - Z-Image-Turbo is also Apache-2.0, but the published repository is approximately 32.9 GB and should not be treated as a lightweight mobile model.
 - Model weights, text encoders, VAEs, LoRAs and datasets are separate artifacts. Keep them outside Git and the browser bundle; verify each component's own license and provenance.
