@@ -783,7 +783,7 @@ export function App() {
       const generated = generateOfflineGame({ prompt: promptToUse, localMemoryContext });
       generated.projectId = createAssetProjectId();
       const seenAssetIds = new Set<string>();
-      generated.bundledAssets = [...(generated.bundledAssets ?? []), ...assets]
+      generated.bundledAssets = [...assets, ...(generated.bundledAssets ?? [])]
         .filter((asset) => {
           if (!asset?.id || seenAssetIds.has(asset.id)) return false;
           seenAssetIds.add(asset.id);
