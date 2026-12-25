@@ -252,16 +252,16 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const detailDensity = pick(DETAIL, base >>> 17, variation, 1);
   const constraints = extractConstraints(prompt);
   const characterAsset = isCharacterAsset(prompt);
-  const chibi = /\\b(chibi|cute|mini|super.?deformed|mungil)\\b/i.test(prompt);
-  const heroic = /\\b(heroic|warrior|knight|paladin|samurai|titan|champion|ksatria|pendekar)\\b/i.test(prompt);
-  const slender = /\\b(slender|elf|graceful|slim|dancer|archer|mage|wizard|ramping)\\b/i.test(prompt);
-  const heavy = /\\b(heavy|tank|golem|brute|colossus|giant|raksasa)\\b/i.test(prompt);
-  const dynamicPose = /\\b(run|running|jump|jumping|dash|attack|leap|dance|dancing|fight|action|berlari|melompat|menyerang|menari)\\b/i.test(prompt);
+  const chibi = /\b(chibi|cute|mini|super.?deformed|mungil)\b/i.test(prompt);
+  const heroic = /\b(heroic|warrior|knight|paladin|samurai|titan|champion|ksatria|pendekar)\b/i.test(prompt);
+  const slender = /\b(slender|elf|graceful|slim|dancer|archer|mage|wizard|ramping)\b/i.test(prompt);
+  const heavy = /\b(heavy|tank|golem|brute|colossus|giant|raksasa)\b/i.test(prompt);
+  const dynamicPose = /\b(run|running|jump|jumping|dash|attack|leap|dance|dancing|fight|action|berlari|melompat|menyerang|menari)\b/i.test(prompt);
   const constructionHeadUnits = chibi ? 4.2 : heroic ? 8 : slender ? 7.8 : heavy ? 7 : 7.5;
-  const constructionYaw = /\\b(profile|side view|tampak samping)\\b/i.test(prompt) ? 90
-    : /\\b(front view|frontal|straight on|tampak depan)\\b/i.test(prompt) ? 0 : 25;
-  const constructionPitch = /\\b(low.?angle|worm|hero shot|looking up)\\b/i.test(prompt) ? 14
-    : /\\b(high.?angle|bird|top.?down|looking down)\\b/i.test(prompt) ? -14 : 0;
+  const constructionYaw = /\b(profile|side view|tampak samping)\b/i.test(prompt) ? 90
+    : /\b(front view|frontal|straight on|tampak depan)\b/i.test(prompt) ? 0 : 25;
+  const constructionPitch = /\b(low.?angle|worm|hero shot|looking up)\b/i.test(prompt) ? 14
+    : /\b(high.?angle|bird|top.?down|looking down)\b/i.test(prompt) ? -14 : 0;
   const characterConstruction: CharacterConstructionProfile | null = characterAsset ? {
     methodStack: [
       'Vilppu: gesture, line of action and weight-bearing',
