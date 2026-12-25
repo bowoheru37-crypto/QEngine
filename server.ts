@@ -1964,7 +1964,7 @@ app.post(
       providerMode !== 'openai' && Boolean(ai) && isGeminiFreeTierConfirmed();
     const useOpenAiFirst =
       providerMode === 'openai' ||
-      (providerMode === 'auto' && openaiAllowed && !preferConfirmedFreeGemini && !ai);
+      (providerMode === 'auto' && openaiAllowed && !preferConfirmedFreeGemini);
     if (useOpenAiFirst) {
       try {
         rawText = await generateWithOpenAI();
