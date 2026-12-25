@@ -62,10 +62,18 @@ function cleanText(value: unknown, maxChars: number): string {
     .slice(0, maxChars);
 }
 
+const MEMORY_STOP_WORDS = new Set([
+  'a', 'an', 'the', 'to', 'for', 'and', 'or', 'with', 'from', 'of', 'in', 'on',
+  'use', 'using', 'create', 'build', 'make', 'generate', 'please', 'this', 'that',
+  'game', 'games', 'asset', 'assets', 'scene', 'scenes', 'mobile', 'browser',
+  'character', 'characters', 'portrait', 'image', 'visual', 'qengine',
+  'dan', 'yang', 'untuk', 'dengan', 'dari', 'atau', 'buat', 'buatkan', 'gambar',
+]);
+
 function tokens(value: string): string[] {
   return [...new Set(
-    value.toLocaleLowerCase('id')
-      .match(/[\p{L}\p{N}][\p{L}\p{N}_+-]{1,}/gu) ?? []
+    (value.toLocaleLowerCase('id').match(/[\p{L}\p{N}]{2,}/gu) ?? [])
+      .filter((token) => !MEMORY_STOP_WORDS.has(token))
   )].slice(0, MAX_TAGS);
 }
 
