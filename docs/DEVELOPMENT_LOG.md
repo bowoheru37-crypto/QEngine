@@ -1662,3 +1662,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added indexed-mesh refinement for the static GLB proxy: finite/bounded coordinates, exact-coordinate vertex welding, index validation and degenerate triangle removal before binary serialization.
 - Added regression tests for valid/invalid SVG, mesh deduplication and invalid geometry.
 - This is a genuine multi-pass procedural validation/refinement path for the adapters listed above, not learned diffusion or photorealistic generation. Native per-domain work remains open for shader, VFX, parallax, tile, PBR texture, video and source-code systems.
+
+### 2026-12-26 — Optional frontier review and shader/parallax refinement
+
+- Added an opt-in one-pass frontier-model critic/repair stage to the existing online game pipeline. It reuses QEngine provider gates, response schema, retries and cancellation. The first valid response remains the fallback if refinement fails. `QENGINE_AI_REFINE_PASSES=0` is default; `1` explicitly enables one extra inference call.
+- Added bounded Godot shader-source preflight and integrated it into server-side generated project handling.
+- Added parallax layer validation and deterministic four-layer grouping in the offline scene SVG.
+- Added focused helper, shader, parallax and offline scene regression tests; registered the frontier helper suite in the required validation script.
+- No additional provider router, model runtime, model weight, npm runtime package or parallel asset schema was introduced.
+- These stages are still not equivalent to real Godot compilation, diffusion for video/3D/source-code, full PBR synthesis, exact raster tile seamlessness, rigged animation or reference-locked eight-direction output.
