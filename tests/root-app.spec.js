@@ -167,10 +167,14 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   const consoleErrors = [];
   const pageErrors = [];
   const authEntryRequests = [];
+  const authSdkRequests = [];
   page.on("request", request => {
     const requestPath = new URL(request.url()).pathname;
     if (requestPath.includes("/assets/firebaseAuth-") && requestPath.endsWith(".js")) {
       authEntryRequests.push(request.url());
+    }
+    if (requestPath.includes("/assets/index.esm-") && requestPath.endsWith(".js")) {
+      authSdkRequests.push(request.url());
     }
   });
   page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
@@ -200,6 +204,7 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   const game = page.frameLocator("iframe");
   await expect(game.getByRole("button", { name: "Mulai" })).toBeVisible();
   await expect.poll(() => authEntryRequests.length).toBe(1);
+  await expect.poll(() => authSdkRequests.length).toBe(1);
   await game.getByRole("button", { name: "Mulai" }).click();
   await expect(page.getByTestId("game-score")).toHaveText("0");
 
