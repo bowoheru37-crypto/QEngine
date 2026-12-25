@@ -42,6 +42,226 @@ function hash32(value: string): number {
   return hash >>> 0;
 }
 
+export interface OfflinePoint2D {
+  x: number;
+  y: number;
+}
+
+export function solveOfflineTwoBoneIk(
+  root: OfflinePoint2D,
+  target: OfflinePoint2D,
+  firstLength: number,
+  secondLength: number,
+  bendDirection: 1 | -1 = 1
+): { joint: OfflinePoint2D; end: OfflinePoint2D; clamped: boolean } {
+  if (![root.x, root.y, target.x, target.y, firstLength, secondLength].every(Number.isFinite) ||
+      firstLength <= 0 || secondLength <= 0) {
+    throw new RangeError('OFFLINE_IK_INPUT_INVALID');
+  }
+  const dx = target.x - root.x;
+  const dy = target.y - root.y;
+  const rawDistance = Math.hypot(dx, dy);
+  const minDistance = Math.abs(firstLength - secondLength) + 1e-4;
+  const maxDistance = firstLength + secondLength - 1e-4;
+  const distance = Math.max(minDistance, Math.min(maxDistance, rawDistance));
+  const clamped = Math.abs(distance - rawDistance) > 1e-3;
+  const baseAngle = Math.atan2(dy, dx);
+  const cosine = Math.max(-1, Math.min(1,
+    (firstLength ** 2 + distance ** 2 - secondLength ** 2) / (2 * firstLength * distance)
+  ));
+  const firstAngle = baseAngle + bendDirection * Math.acos(cosine);
+  return {
+    joint: {
+      x: root.x + Math.cos(firstAngle) * firstLength,
+      y: root.y + Math.sin(firstAngle) * firstLength,
+    },
+    end: clamped
+      ? { x: root.x + Math.cos(baseAngle) * distance, y: root.y + Math.sin(baseAngle) * distance }
+      : { x: target.x, y: target.y },
+    clamped,
+  };
+}
+
+export function generateOfflineFaceLandmarks68(
+  centerX: number,
+  centerY: number,
+  radius: number,
+  yawRadians = 0,
+  expression: 'neutral' | 'smile' | 'serious' | 'surprised' | 'determined' = 'neutral'
+): OfflinePoint2D[] {
+  const sinYaw = Math.sin(yawRadians);
+  const cosYaw = Math.cos(yawRadians);
+  const shift = sinYaw * radius * 0.65;
+  const xScale = Math.max(0.28, Math.abs(cosYaw));
+  const browY = centerY;
+  const noseY = browY + radius * 0.58;
+  const mouthY = browY + radius * 0.92;
+  const chinY = centerY + radius * 1.48;
+  const browLift = expression === 'surprised' ? -radius * 0.08
+    : expression === 'serious' || expression === 'determined' ? radius * 0.05 : 0;
+  const smileLift = expression === 'smile' ? -radius * 0.08 : expression === 'serious' ? radius * 0.04 : 0;
+  const points: OfflinePoint2D[] = [];
+
+  for (let index = 0; index < 17; index += 1) {
+    const t = index / 16;
+    const angle = Math.PI * (0.08 + t * 0.84);
+    points.push({
+      x: centerX + Math.cos(angle) * radius * 0.86 + shift * 0.25 * Math.sin(t * Math.PI),
+      y: centerY + Math.sin(angle) * (chinY - centerY) * 0.96,
+    });
+  }
+  for (let index = 0; index < 5; index += 1) {
+    const t = index / 4;
+    points.push({ x: centerX + shift - radius * (0.52 - t * 0.34) * xScale, y: browY - Math.sin(t * Math.PI) * radius * 0.07 + browLift });
+  }
+  for (let index = 0; index < 5; index += 1) {
+    const t = index / 4;
+    points.push({ x: centerX + shift + radius * (0.18 + t * 0.34) * xScale, y: browY - Math.sin(t * Math.PI) * radius * 0.07 + browLift });
+  }
+  for (let index = 0; index < 4; index += 1) {
+    points.push({ x: centerX + shift + sinYaw * radius * 0.08 * index, y: browY + radius * 0.1 + index * radius * 0.15 });
+  }
+  for (let index = 0; index < 5; index += 1) {
+    const u = (index - 2) / 2;
+    points.push({ x: centerX + shift + sinYaw * radius * 0.3 + u * radius * 0.18 * xScale, y: noseY + Math.abs(u) * radius * 0.03 });
+  }
+  const eyeOpen = expression === 'surprised' ? radius * 0.09 : radius * 0.055;
+  for (let side = 0; side < 2; side += 1) {
+    for (let index = 0; index < 6; index += 1) {
+      const angle = (index / 6) * Math.PI * 2;
+      const sign = side === 0 ? -1 : 1;
+      points.push({
+        x: centerX + shift + sign * radius * 0.28 * xScale + Math.cos(angle) * radius * 0.12 * xScale,
+        y: browY + radius * 0.18 + Math.sin(angle) * eyeOpen,
+      });
+    }
+  }
+  for (let index = 0; index < 12; index += 1) {
+    const angle = (index / 12) * Math.PI * 2;
+    points.push({
+      x: centerX + shift + Math.cos(angle) * radius * 0.24 * xScale,
+      y: mouthY + Math.sin(angle) * radius * (expression === 'surprised' ? 0.09 : 0.05) + Math.abs(Math.cos(angle)) * smileLift,
+    });
+  }
+  for (let index = 0; index < 8; index += 1) {
+    const angle = (index / 8) * Math.PI * 2;
+    points.push({
+      x: centerX + shift + Math.cos(angle) * radius * 0.14 * xScale,
+      y: mouthY + Math.sin(angle) * radius * (expression === 'surprised' ? 0.05 : 0.02) + smileLift * 0.5,
+    });
+  }
+  return points;
+}
+
+export interface OfflinePbrShade {
+  diffuse: number;
+  specular: number;
+  fresnel: number;
+  subsurface: number;
+  bounce: number;
+  total: number;
+  notan5: number;
+}
+
+export function quantizeOfflineNotan5(value: number): number {
+  return Math.round(Math.max(0, Math.min(1, value)) * 4) / 4;
+}
+
+export function computeOfflinePbrShading(
+  normal: [number, number, number],
+  light: [number, number, number],
+  view: [number, number, number] = [0, 0, 1],
+  specularPower = 28,
+  ambientOcclusion = 1,
+  subsurfaceStrength = 0.16
+): OfflinePbrShade {
+  const normalize = (vector: [number, number, number]): [number, number, number] => {
+    const length = Math.hypot(...vector) || 1;
+    return [vector[0] / length, vector[1] / length, vector[2] / length];
+  };
+  const n = normalize(normal);
+  const l = normalize(light);
+  const v = normalize(view);
+  const ndl = n[0] * l[0] + n[1] * l[1] + n[2] * l[2];
+  const diffuse = Math.max(0, ndl);
+  const half = normalize([l[0] + v[0], l[1] + v[1], l[2] + v[2]]);
+  const ndh = Math.max(0, n[0] * half[0] + n[1] * half[1] + n[2] * half[2]);
+  const specular = diffuse > 0 ? Math.pow(ndh, Math.max(1, Math.min(128, specularPower))) : 0;
+  const ndv = Math.max(0, n[0] * v[0] + n[1] * v[1] + n[2] * v[2]);
+  const fresnel = Math.pow(1 - ndv, 3);
+  const subsurface = Math.max(0, (-ndl + 0.35) / 1.35) * Math.max(0, Math.min(1, subsurfaceStrength));
+  const bounce = Math.max(0, n[1]) * 0.12;
+  const total = Math.max(0, Math.min(1,
+    (0.12 + diffuse * 0.68 + bounce + subsurface) * Math.max(0, Math.min(1, ambientOcclusion)) +
+    specular * 0.42 + fresnel * 0.22
+  ));
+  return { diffuse, specular, fresnel, subsurface, bounce, total, notan5: quantizeOfflineNotan5(total) };
+}
+
+function offlineHash2D(x: number, y: number, seed: number): number {
+  return hash32(`${x}:${y}:${seed}`) / 4294967296;
+}
+
+export function offlineFbm2D(x: number, y: number, octaves = 4, seed = 42): number {
+  const boundedOctaves = Math.max(1, Math.min(6, Math.floor(octaves)));
+  let sum = 0;
+  let amplitude = 0.5;
+  let frequency = 1;
+  let normalization = 0;
+  for (let octave = 0; octave < boundedOctaves; octave += 1) {
+    const ix = Math.floor(x * frequency);
+    const iy = Math.floor(y * frequency);
+    const fx = x * frequency - ix;
+    const fy = y * frequency - iy;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = offlineHash2D(ix, iy, seed + octave * 31);
+    const b = offlineHash2D(ix + 1, iy, seed + octave * 31);
+    const c = offlineHash2D(ix, iy + 1, seed + octave * 31);
+    const d = offlineHash2D(ix + 1, iy + 1, seed + octave * 31);
+    const noise = a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    sum += noise * amplitude;
+    normalization += amplitude;
+    amplitude *= 0.5;
+    frequency *= 2.02;
+  }
+  return normalization > 0 ? sum / normalization : 0;
+}
+
+export type OfflineWorldTile = 'grass' | 'road' | 'plaza' | 'building' | 'water';
+
+/** Deterministic neighbor-constrained tile collapse for lightweight offline maps. */
+export function generateConstrainedWorldGrid(cols: number, rows: number, seed: number): OfflineWorldTile[][] {
+  if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 1 || rows < 1 || cols * rows > 256) {
+    throw new RangeError('OFFLINE_WORLD_GRID_DIMENSIONS_INVALID');
+  }
+  const neighbors: Record<OfflineWorldTile, readonly OfflineWorldTile[]> = {
+    water: ['water', 'grass', 'plaza'],
+    grass: ['grass', 'water', 'road', 'plaza'],
+    road: ['road', 'grass', 'plaza', 'building'],
+    plaza: ['plaza', 'road', 'building', 'grass', 'water'],
+    building: ['building', 'road', 'plaza'],
+  };
+  const all: OfflineWorldTile[] = ['grass', 'road', 'plaza', 'building', 'water'];
+  const grid: OfflineWorldTile[][] = Array.from({ length: rows }, () => new Array<OfflineWorldTile>(cols).fill('grass'));
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      let candidates = all.filter((tile) => {
+        const left = col > 0 ? grid[row][col - 1] : undefined;
+        const top = row > 0 ? grid[row - 1][col] : undefined;
+        return (!left || neighbors[left].includes(tile)) &&
+          (!top || neighbors[top].includes(tile)) &&
+          (!left || neighbors[tile].includes(left)) &&
+          (!top || neighbors[tile].includes(top));
+      });
+      if (!candidates.length) candidates = ['grass'];
+      const roll = offlineHash2D(col, row, seed);
+      grid[row][col] = candidates[Math.min(candidates.length - 1, Math.floor(roll * candidates.length))]!;
+    }
+  }
+  return grid;
+}
+
 /**
  * Create a per-generation seed. Crypto is used when available; the fallback
  * deliberately runs when the API is absent as well as when it throws.
