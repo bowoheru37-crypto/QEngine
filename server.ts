@@ -1756,7 +1756,7 @@ app.post(
       qualityPreset: parseQualityPreset(body.qualityPreset),
       targetFps: body.targetFps === 30 || body.targetFps === 60 ? body.targetFps : undefined,
       assets: sanitizeIncomingAssets(body.assets),
-      localMemoryContext: typeof body.localMemoryContext === 'string' ? body.localMemoryContext.normalize('NFC').replace(/[\\u0000-\\u001F\\u007F]/g, ' ').slice(0, 1600) : '',
+      localMemoryContext: typeof body.localMemoryContext === 'string' ? body.localMemoryContext.normalize('NFC').replace(/[\u0000-\u001F\u007F]/g, ' ').slice(0, 1600) : '',
     }, undefined, requestAbort.signal);
     if (!requestAbort.signal.aborted && !res.destroyed) res.json(result);
   } catch (err) {
@@ -1841,7 +1841,7 @@ app.post(
         qualityPreset,
         targetFps,
         assets,
-        localMemoryContext: typeof body.localMemoryContext === 'string' ? body.localMemoryContext.normalize('NFC').replace(/[\\u0000-\\u001F\\u007F]/g, ' ').slice(0, 1600) : '',
+        localMemoryContext: typeof body.localMemoryContext === 'string' ? body.localMemoryContext.normalize('NFC').replace(/[\u0000-\u001F\u007F]/g, ' ').slice(0, 1600) : '',
       },
       (step) => sendEvent('progress', step),
       requestAbort.signal
