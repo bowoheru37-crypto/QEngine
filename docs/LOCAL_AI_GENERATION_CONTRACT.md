@@ -155,9 +155,10 @@ QEngine's canonical optional diffusion runtime is [stable-diffusion.cpp](https:/
 
 ### Recommended model policy
 
-- Quality-first candidate: [FLUX.1-schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell), whose model card declares Apache-2.0 and 12B parameters. The model repository is access-gated and requires the user to accept its terms; it is not a paid inference service. The model weights are not part of the runtime license and must be reviewed/downloaded separately.
-- FLUX.1-schnell is a large model. Quantized GGUF variants reduce storage and memory requirements but do not make it suitable for every phone. Runtime documentation reports multi-gigabyte memory needs even for quantized diffusion weights, before accounting for text encoders, VAE, working buffers and output images.
-- Keep a smaller compatible model as an optional device profile for machines that cannot load FLUX.1-schnell. Model choice must be explicit and license-checked; never silently switch to a remote provider or claim that a smaller model has the same quality.
+- Primary quality/efficiency candidate: [Tongyi-MAI/Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo), a 6B model whose model card declares Apache-2.0 and eight NFEs. Upstream describes strong photorealistic generation and consumer-GPU operation; treat those as upstream claims, not a guarantee on every device.
+- Compatible quantized weights: [leejet/Z-Image-Turbo-GGUF](https://huggingface.co/leejet/Z-Image-Turbo-GGUF), whose repository states that the quantized weights follow the original Apache-2.0 license and are converted for stable-diffusion.cpp. The Z-Image pipeline also needs its matching VAE and Qwen text-encoder/LLM component; the diffusion GGUF size alone is not total memory usage.
+- Secondary quality candidate: [FLUX.1-schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell), whose model card declares Apache-2.0 and 12B parameters. Its model repository is access-gated and requires the user to accept its terms; it is not a paid inference service. Quantized GGUF diffusion weights remain multi-gigabyte before text encoders, VAE and working buffers.
+- Keep a smaller compatible model as an optional device profile for machines that cannot load these models. Model choice must be explicit and license-checked; never silently switch to a remote provider or claim that a smaller model has the same quality.
 - Do not download, commit, mirror or bundle multi-gigabyte weights into the QEngine Git repository or browser bundle. User-selected model files stay in the local runtime's model directory.
 
 ### Zero-cost service guarantees
