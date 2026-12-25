@@ -214,3 +214,14 @@ The Asset Studio now exposes a character-only eight-view turnaround action backe
 This is a text-conditioned turnaround study, not a reference-locked character identity guarantee. A runtime with image-reference/IP-adapter/ControlNet-style conditioning would be required to enforce the same face, costume and proportions across all views. The user must visually review the set before production use. Requests run sequentially to bound peak memory; eight images are not generated concurrently. Same set seed and generator version reproduce the per-view seed schedule; pixel-level replay still depends on the loaded model/runtime and deterministic backend settings.
 
 The eight orthographic yaw views are distinct from perspective camera studies. Use the existing separate eye-level, high-angle, low-angle, top-down and isometric camera options for camera studies; do not mix camera elevation or projection changes into the orthographic turnaround.
+
+
+## 16. Shared multi-pass procedural refinement — 2026-12-26
+
+`src/lib/proceduralRefinement.ts` defines the single bounded refinement schedule used by offline generator domains (image, scene, sprite, tile, spritesheet, atlas, mesh, vertex, shader, VFX, parallax, texture, audio, video, source-code and game). It provides fast/balanced/detail schedules, a deterministic generic pass runner, abort support, a five-stage maximum, and a lightweight edge-aware numeric-signal refinement function.
+
+The offline procedural audio generator now runs its synthesized sample buffer through the shared balanced multi-pass refinement before normalization and WAV serialization. This reduces procedural roughness while retaining transients and the original sample count. The change adds no runtime package and remains bounded to the existing two-second, 16 kHz audio asset.
+
+Important boundary: a shared schedule is not proof that every modality has a complete renderer or native denoiser. The audio path is wired to numeric signal refinement; the local image diffusion path uses the actual model/runtime denoising and capability-gated hires pass. Mesh, vertex, shader, video, sprite layout and other domain-specific generators still require their own invariant-preserving refinement adapters and validators before claiming full multi-pass integration. Do not apply image denoising to source code, geometry or structured asset metadata.
+
+Tests cover all declared domains, schedule bounds, deterministic signal refinement, dimension preservation, invalid strength/stage limits and cancellation. Exact-head CI and runtime/visual QA remain mandatory.
