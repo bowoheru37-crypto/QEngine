@@ -196,7 +196,7 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
   // The guest generator must not download the Firebase Auth entry chunk on
-  // initial page load. Entering a workspace below is an explicit auth workflow.
+  // initial page load or while using a local game workspace. Opening the Studio menu below is the explicit account workflow.
   expect(authEntryRequests).toHaveLength(0);
   await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("Generate deterministic 3D fixture");
   await page.getByRole("button", { name: "Buat Game" }).click();
