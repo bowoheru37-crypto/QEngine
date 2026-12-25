@@ -1493,3 +1493,20 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Provider cost controls: paid OpenAI/Gemini calls are off by default. OpenAI/paid Gemini require `AI_ALLOW_PAID_PROVIDER=true`. The existing shared Gemini key requires both `GEMINI_API_FREE_TIER_CONFIRMED=true` and `AI_ALLOW_SHARED_GEMINI_FREE_TIER=true`; these are explicit operator gates, not remote billing verification. Per-user Gemini BYOK and Cloudflare Workers AI integration are not implemented. When no provider is permitted, eligible no-backend/offline paths use local generation; hosted model inference is not promised to be unlimited or fully free.
 - Exact-head CI on `a056e34af5094067bd7d055ebd935a649b089f10`: all six workflows passed — Validate QEngine Web, QEngine Web E2E, Build and deploy QEngine Web (artifact build; PR deploy step skipped), QEngine Agent API Container, QEngine MCP Bridge and Secret Scanning. E2E included root mobile/game/offline tests, headless Godot export validation, three Lighthouse audits and Web Vitals threshold enforcement. Prompt Studio static checks, production build/typecheck, planner/memory/offline generator tests, world documents, asset manifest/project identity tests, PORT smoke test and Docker smoke test passed.
 - This evidence confirms the tested integration slice only. It does not establish photorealism, rigged/animated character readiness, support for every game genre, production deployment, physical itel A70 acceptance, all-runtime bug freedom, or completion of all roadmap stages. PR stays Draft; review and explicit owner approval are still required before promotion.
+
+
+## 2026-12-26 — Uploaded Grok workspace audit and prompt interpretation fix
+
+- Source: user-uploaded `grok-workspace.zip` (312 archive entries).
+- Relevant code reviewed: `src/lib/genq/engine.ts` (2,077 lines; seeded generator, Canvas renderer, IK/skeleton, Loomis/Asaro guides, eight-direction sheets, camera studies, procedural WAV); `src/components/studio/Studio.tsx`; 18 Grok skill definitions and their references/scripts.
+- Reuse map:
+  - Existing canonical prompt variation: `server/creativeVariation.ts`.
+  - Existing canonical local knowledge: `src/lib/aiLearningMemory.ts`.
+  - Existing canonical offline game/asset generation: `src/lib/offlineGameGenerator.ts`.
+  - Existing QEngine asset contract: `src/types/game.ts` and `src/lib/gameAssets.ts`.
+- No bulk import: archive planner/memory/8-direction/camera/audio responsibilities overlap existing QEngine modules. Grok tool skills, Vercel deployment output, platform scaffold, and package lock are excluded from QEngine runtime.
+- Gap candidates retained for focused follow-up: true camera projection (the existing QEngine camera sheet is a vector study with simplified camera metrics), more complete skeletal/IK posing, face construction/rendering, and animation-shot sequencing. The archive's Canvas “photoreal” label is not evidence of photorealistic image synthesis.
+- Change on integration branch: explicit camera detection now respects negative language by reusing `positiveMatch`; added three regression cases covering “not isometric”, “not portrait”, and “without macro”.
+- Commits: `0296de2b6ab07a04439005364a1c7998bcc5c100`; `01e5a70b74ecd8eee84b728e7979b65c5e06faae`.
+- Previous exact-head CI: Validate, MCP Bridge, Secret Scanning, Agent API Container, and Build/Deploy passed; Web E2E failed only at Lighthouse trace collection (`NO_NAVSTART`). Retry was initiated. New parser/test commits require fresh exact-head CI.
+- Production branch unchanged. PR #102 remains Draft. No merge or deployment promotion performed.
