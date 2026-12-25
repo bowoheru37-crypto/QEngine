@@ -168,7 +168,8 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   const pageErrors = [];
   const authEntryRequests = [];
   page.on("request", request => {
-    if (/\\/assets\\/firebaseAuth-[^/]+\\.js(?:\\?|$)/.test(request.url())) {
+    const requestPath = new URL(request.url()).pathname;
+    if (requestPath.includes("/assets/firebaseAuth-") && requestPath.endsWith(".js")) {
       authEntryRequests.push(request.url());
     }
   });
