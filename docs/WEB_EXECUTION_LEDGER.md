@@ -1631,3 +1631,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Firebase Auth now loads only when there is a persisted session, pending Google redirect, open auth modal, pending generation, open Studio menu, or Arcade/Engine tab. Those are explicit session/auth-gated workflows; guest generator and offline procedural use remain free of Firebase Auth SDK transfer.
 - Updated the root browser E2E to assert no `firebaseAuth` entry chunk is requested on the initial guest route, and that the entry and its SDK dependency are requested once when the user opens the Studio menu. Updated Lighthouse enforcement to reject any Auth SDK traffic on the guest route while preserving all existing LCP/CLS/TBT and unused-JavaScript thresholds.
 - Exact-head CI must verify the no-auth initial route, explicit workflow loading, all six workflows and three Lighthouse runs. This is not considered accepted until those checks pass.
+
+### 2026-12-26 — Exact-head acceptance: on-demand Auth and all six CI workflows green
+
+- Final integration head: `a454e69e4468f379f6df198dadd60317708d03ea` on `integration/mungil-genq-creative-intelligence`.
+- All six exact-head workflows passed: Secret scanning, QEngine MCP Bridge, QEngine Agent API Container, Validate QEngine Web, Build and deploy QEngine Web (build verification; PR deployment skipped as expected), and QEngine Web E2E.
+- Browser E2E passed the guest-first contract: no Firebase Auth requests on initial home, no Auth while using local game workspace, then exactly one Auth entry chunk and SDK dependency after opening Studio menu.
+- All three Lighthouse audits passed with Performance 97/97/98; Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100; LCP 2,385/2,415/2,247 ms; CLS 0.00773/0.00773/0.00773; TBT 5/10/5 ms. No Firebase Auth chunk or SDK dependency request appeared on the guest route.
+- Existing Lighthouse limits were unchanged: per-run LCP ≤2,500 ms, CLS ≤0.05, TBT ≤150 ms; median Performance ≥90 and each run ≥85; Accessibility/Best Practices/SEO ≥95; route unused JavaScript reduction ≥50%.
+- Exact-head browser CI is accepted for this integration checkpoint. Live local image/video model inference, CORS against a real host, visual output/identity/seam quality review, rigged 3D animation, and physical low-entry Android acceptance remain open. PR #102 is still Draft/unmerged; mainline and Git history have not been changed.
