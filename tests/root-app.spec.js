@@ -203,8 +203,10 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
 
   const game = page.frameLocator("iframe");
   await expect(game.getByRole("button", { name: "Mulai" })).toBeVisible();
-  await expect.poll(() => authEntryRequests.length).toBe(1);
-  await expect.poll(() => authSdkRequests.length).toBe(1);
+  // A locally generated workspace remains usable without Firebase; Auth is
+  // required only after the user opens the Studio menu or cloud workflow.
+  expect(authEntryRequests).toHaveLength(0);
+  expect(authSdkRequests).toHaveLength(0);
   await game.getByRole("button", { name: "Mulai" }).click();
   await expect(page.getByTestId("game-score")).toHaveText("0");
 
@@ -217,6 +219,9 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   await expect(page.getByTestId("game-score")).toHaveText("135");
 
   await page.getByRole("button", { name: "Menu lainnya" }).click();
+  await expect(page.getByText("Menu Studio")).toBeVisible();
+  await expect.poll(() => authEntryRequests.length).toBe(1);
+  await expect.poll(() => authSdkRequests.length).toBe(1);
   const downloadPromise = page.waitForEvent("download");
   await page.getByText("Unduh Proyek Godot 4 (.zip)").click();
   const download = await downloadPromise;
