@@ -41,6 +41,7 @@ import {
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
 import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, generateLocalDiffusionImage, LOCAL_DIFFUSION_CAMERA_VIEWS, supportsLocalDiffusionRefinement, type LocalDiffusionAssetRole, type LocalDiffusionCameraView } from '../lib/localDiffusion';
 import { generateLocalDiffusionTurnaround } from '../lib/localDiffusionTurnaround';
+import { generateLocalDiffusionVideo } from '../lib/localVideoDiffusion';
 import { createProceduralRefinementSchedule, refineProceduralRgbaTile } from '../lib/proceduralRefinement';
 
 interface AssetStudioViewProps {
@@ -272,6 +273,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [diffusionBusy, setDiffusionBusy] = useState(false);
   const [diffusionTurnaroundProgress, setDiffusionTurnaroundProgress] = useState(0);
   const [diffusionTurnaroundActive, setDiffusionTurnaroundActive] = useState(false);
+  const [localVideoGenerationActive, setLocalVideoGenerationActive] = useState(false);
+  const [localVideoProgress, setLocalVideoProgress] = useState('');
   const diffusionAbortRef = useRef<AbortController | null>(null);
 
   const [valTriangles, setValTriangles] = useState(4200);
@@ -719,6 +722,67 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     }
   };
 
+  const handleGenerateLocalVideo = async () => {
+    if (!diffusionPrompt.trim()) {
+      onNotify('err', 'Masukkan prompt video terlebih dahulu.');
+      return;
+    }
+    if (importedAssets.length >= 8) {
+      onNotify('err', 'Tidak ada slot aset kosong. Ekspor atau hapus aset sementara terlebih dahulu.');
+      return;
+    }
+    const explicitSeed = diffusionSeed.trim() ? Number(diffusionSeed) : undefined;
+    if (explicitSeed !== undefined && (!Number.isSafeInteger(explicitSeed) || explicitSeed < 0 || explicitSeed > 0xffffffff)) {
+      onNotify('err', 'Seed harus berupa bilangan bulat 0 sampai 4294967295.');
+      return;
+    }
+
+    const controller = new AbortController();
+    diffusionAbortRef.current = controller;
+    setDiffusionBusy(true);
+    setLocalVideoGenerationActive(true);
+    setLocalVideoProgress('Menghubungkan ke runtime video lokal…');
+    try {
+      const generated = await generateLocalDiffusionVideo({
+        baseUrl: diffusionUrl,
+        prompt: diffusionPrompt,
+        negativePrompt: diffusionNegativePrompt,
+        width: 256,
+        height: 256,
+        videoFrames: 9,
+        fps: 8,
+        steps: diffusionSteps,
+        seed: explicitSeed,
+        signal: controller.signal,
+        onProgress: (status, detail) => {
+          setLocalVideoProgress(detail ? `${status}: ${detail}` : status);
+        },
+      });
+      const asset = parseBundledGameAssetBytes(
+        `qengine-local-video-${generated.seed}.webm`,
+        generated.bytes,
+        importedAssets.length
+      );
+      if (asset.role !== 'video' || !asset.videoInfo?.hasVideoTrack) {
+        throw new Error('LOCAL_VIDEO_ASSET_VALIDATION_FAILED');
+      }
+      asset.summary = `Local video diffusion · ${generated.width}×${generated.height} · ${generated.frameCount} frame · ${generated.fps} FPS · ${generated.durationSec}s · seed ${generated.seed}`;
+      appendParsedAsset(asset);
+      setDiffusionLastSeed(generated.seed);
+      setDiffusionStatus('connected');
+      onNotify('ok', `Video WebM lokal berhasil dibuat: ${generated.frameCount} frame, ${generated.durationSec}s. Seed: ${generated.seed}.`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Generasi video lokal gagal.';
+      setDiffusionStatus('error');
+      onNotify('err', message);
+    } finally {
+      diffusionAbortRef.current = null;
+      setLocalVideoGenerationActive(false);
+      setLocalVideoProgress('');
+      setDiffusionBusy(false);
+    }
+  };
+
   const handleGenerateLocalTurnaround = async () => {
     if (diffusionRole !== 'character') {
       onNotify('err', 'Pilih peran Character / Concept untuk membuat turnaround delapan arah.');
@@ -934,7 +998,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-sm font-bold inline-flex items-center gap-2"><Sparkles className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" /> Local Diffusion Studio</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Generate gambar di runtime milikmu sendiri. Tidak memakai API key, provider cloud, kredit, atau layanan inference berbayar.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Generate gambar dan video di runtime lokal milikmu sendiri. Tidak memakai API key provider cloud, kredit, atau layanan inference berbayar. Model video tetap membutuhkan GPU/RAM host yang kompatibel.</p>
           </div>
           <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${diffusionStatus === 'connected' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : diffusionStatus === 'error' ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
             {diffusionStatus === 'checking' ? 'Memeriksa…' : diffusionStatus === 'connected' ? 'Terhubung' : diffusionStatus === 'error' ? 'Tidak terhubung' : 'Offline'}
@@ -1006,18 +1070,28 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           </button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[10px] text-slate-500">Video diffusion lokal memakai job asynchronous native; 9 frame diminta, runtime dapat menyelaraskan jumlah frame sesuai model.</p>
+          <button type="button" onClick={() => void handleGenerateLocalVideo()} disabled={diffusionBusy || !diffusionPrompt.trim() || importedAssets.length >= 8} className="min-h-[40px] px-4 rounded-lg border border-indigo-300 text-indigo-700 dark:text-indigo-300 text-xs font-bold disabled:opacity-40 inline-flex items-center gap-1.5">
+            <Film className="w-3.5 h-3.5" /> {localVideoGenerationActive ? 'Generating video…' : 'Generate video lokal'}
+          </button>
           <p className="text-[10px] text-slate-500">Turnaround karakter menjalankan delapan request berurutan agar penggunaan memori tetap terkendali.</p>
           <button type="button" onClick={() => void handleGenerateLocalTurnaround()} disabled={diffusionBusy || !diffusionPrompt.trim() || diffusionRole !== 'character' || importedAssets.length + 8 > 8} className="min-h-[40px] px-4 rounded-lg border border-[#a4f36c] text-emerald-700 dark:text-[#a4f36c] text-xs font-bold disabled:opacity-40">
             {diffusionTurnaroundActive ? `Turnaround ${diffusionTurnaroundProgress}/8…` : 'Generate 8 arah karakter'}
           </button>
           {diffusionTurnaroundActive && (
             <button type="button" onClick={() => diffusionAbortRef.current?.abort()} className="min-h-[40px] px-3 rounded-lg border border-rose-300 text-rose-700 dark:text-rose-300 text-xs font-semibold">
-              Batalkan
+              Batalkan turnaround
+            </button>
+          )}
+          {localVideoGenerationActive && (
+            <button type="button" onClick={() => diffusionAbortRef.current?.abort()} className="min-h-[40px] px-3 rounded-lg border border-rose-300 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+              Batalkan video
             </button>
           )}
         </div>
+        {localVideoGenerationActive && <p className="text-[10px] text-indigo-600 dark:text-indigo-300" aria-live="polite">{localVideoProgress || 'Video sedang diproses…'}</p>}
         {diffusionLastSeed !== null && <p className="text-[10px] text-slate-500">Seed hasil terakhir: <span className="font-mono">{diffusionLastSeed}</span>. Gunakan seed ini untuk mengulang hasil yang sama.</p>}
-        <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Second-pass tersedia bila model mengiklankan fitur hires dan Latent upscaler. Output dibatasi 512×512 WebP dan 350 KB mengikuti anggaran aset mobile QEngine. Runtime harus aktif dengan model lokal yang sudah dimuat. Untuk akses dari GitHub Pages, izinkan origin QEngine melalui opsi <code>--cors-origins</code> pada server lokal.</p>
+        <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Image output dibatasi 512×512 WebP; video dibatasi 256×256 WebM dan 350 KB mengikuti anggaran aset mobile QEngine. Video native membutuhkan mode vid_gen dan model yang mendukungnya. Runtime dapat mengubah jumlah frame/FPS sesuai keluarga model; periksa hasil dan kualitas gerak sebelum produksi. Second-pass hires gambar tersedia bila model mengiklankan fitur hires dan Latent upscaler. Runtime harus aktif dengan model lokal yang sudah dimuat. Untuk akses dari GitHub Pages, izinkan origin QEngine melalui opsi <code>--cors-origins</code> pada server lokal.</p>
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
