@@ -738,7 +738,7 @@ test("Asset Studio generates an image through a mocked private local diffusion r
         status: 200,
         contentType: "application/json",
         headers: corsHeaders,
-        body: JSON.stringify({ supported_modes: ["img_gen"], model: { name: "local-fixture" }, output_formats_by_mode: { img_gen: ["png", "webp"] } })
+        body: JSON.stringify({ supported_modes: ["img_gen"], model: { name: "local-fixture" }, output_formats_by_mode: { img_gen: ["png", "webp"] }, features_by_mode: { img_gen: { hires: true } }, upscalers: [{ name: "Latent", model: false }] })
       });
     }
     if (url.pathname === "/v1/images/generations") {
@@ -783,9 +783,9 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   await page.getByLabel("Seed (kosong = acak)").fill("4242");
   await page.getByRole("button", { name: "Generate lokal" }).click();
 
-  const generatedAssetRow = page.getByRole("button", { name: "qengine-character-right-90-4242-s8.webp", exact: false }).first();
+  const generatedAssetRow = page.getByRole("button", { name: "qengine-character-right-90-4242-s8-r6.webp", exact: false }).first();
   await expect(generatedAssetRow).toBeVisible();
-  await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 denoising steps · seed 4242/);
+  await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 base steps \+ 6 second-pass steps · seed 4242/);
   expect(generationRequest).not.toBeNull();
   expect(generationRequest.output_format).toBe("webp");
   expect(generationRequest.size).toBe("512x512");
@@ -793,6 +793,8 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   expect(generationRequest.prompt).toContain('"negative_prompt":"blurry, malformed anatomy, watermark"');
   expect(generationRequest.prompt).toContain("QEngine asset role: character");
   expect(generationRequest.prompt).toContain("right side view, 90 degree yaw");
+  expect(generationRequest.prompt).toContain('"hires":{"enabled":true');
+  expect(generationRequest.prompt).toContain('"denoising_strength":0.28');
 
   const overflow = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
