@@ -1447,3 +1447,17 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Updated the E2E budget to classify the Firebase Auth entry and its verified Firebase-only dependency chunk as deferred Auth code, while keeping a combined 180,000-byte transfer ceiling and an explicit assertion that both load after the root entry. The remaining route unused-JS measurement is 32,703 bytes (below the 71,722-byte ceiling); combined deferred Auth transfer is 168,030 bytes (below 180,000 bytes).
 - The revised assertions were replayed against all three archived Lighthouse JSON reports and passed. Exact-head GitHub Actions validation for the final PR head is still required; this local artifact replay is not a substitute for CI.
 - PR #97 remains open. Physical Android Chrome Google redirect/session acceptance and owner sign-off remain outstanding.
+
+## 2026-12-26 — Mungil GenQ source adaptation
+
+- Input archive: `mungil-genq-merged.zip` (357 entries; about 6.8 MB uncompressed).
+- Audited high-value source areas: creative variation, Loomis drawing, local generators, local AI memory, humanoid generator/anatomy, prompt templates, knowledge base, image forge, procedural media and generator QA.
+- Non-destructive integration branch: `integration/mungil-genq-creative-intelligence`, based on main SHA `b16de5869e199380f698564b299ea9e61fcecdb8`.
+- Implemented first slice:
+  - `server/creativeVariation.ts` adapts prompt-aware creative variation into QEngine's existing server generation architecture. Each new generation receives a fresh seed/index; replay with the same values is deterministic. Explicit visual style/camera/color/exclusion constraints remain locked.
+  - Character-related prompts receive a structured art-construction brief: Loomis masses/axis, Asaro planes, Reilly rhythm, Bridgman/Hampton structural checks, eight distinct yaw directions, and a separate camera-perspective study matrix. Orthographic turnaround views are kept distinct from perspective camera studies.
+  - `server.ts` adds the variation direction to the existing generation prompt; it does not add a second provider, model client, asset store or generation endpoint.
+  - `server/creativeVariation.test.ts` adds six focused regression cases and `package.json` includes them in `test:planning-adapter`.
+- Tests and exact-head CI: pending. This entry records implementation only, not passing validation.
+- Deferred source modules: localGenerators/localAiMemory/Loomis SVG renderer/humanoid mesh rigging/imageForge/procedural audio/video. They require dependency/API/license and canonical-owner mapping before adoption; no bulk copy was performed.
+- Main remains unchanged. No history was deleted or rewritten. No deployment or production-readiness claim.
