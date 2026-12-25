@@ -21,6 +21,33 @@ test('offline game generation works without provider configuration', () => {
   assert.equal(wav.slice(8, 12), 'WAVE');
 });
 
+test('offline audio synthesis is deterministic per seed and varies by seed and archetype', () => {
+  const render = (prompt: string, seed: number) => {
+    const game = generateOfflineGame({ prompt, seed });
+    const audio = game.bundledAssets?.find((asset) => asset.role === 'audio');
+    assert.ok(audio);
+    assert.equal(audio.format, 'wav');
+    assert.equal(audio.durationSec, 2);
+    const bytes = Uint8Array.from(
+      atob(audio.dataUrl.split(',', 2)[1] ?? ''),
+      (char) => char.charCodeAt(0)
+    );
+    assert.equal(bytes.byteLength, 64_044);
+    assert.equal(new TextDecoder().decode(bytes.slice(0, 4)), 'RIFF');
+    assert.equal(new TextDecoder().decode(bytes.slice(8, 12)), 'WAVE');
+    return bytes;
+  };
+
+  const prompt = 'A cyberpunk survival arena with synth music';
+  const first = render(prompt, 321);
+  const replay = render(prompt, 321);
+  const differentSeed = render(prompt, 322);
+  const differentArchetype = render('An endless runner with synth music', 321);
+  assert.deepEqual(first, replay);
+  assert.notDeepEqual(first, differentSeed);
+  assert.notDeepEqual(first, differentArchetype);
+});
+
 test('different prompt content produces different archetypes and fingerprints', () => {
   const tower = buildOfflineGamePlan({ prompt: 'tower defense against robots', seed: 10 });
   const puzzle = buildOfflineGamePlan({ prompt: 'match 3 puzzle with gems', seed: 10 });
