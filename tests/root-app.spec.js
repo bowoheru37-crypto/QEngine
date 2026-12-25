@@ -782,8 +782,9 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   await page.getByLabel("Seed (kosong = acak)").fill("4242");
   await page.getByRole("button", { name: "Generate lokal" }).click();
 
-  await expect(page.getByText("qengine-character-right-90-4242.webp")).toBeVisible();
-  await expect(page.getByText(/Local diffusion · character · right-90 · 512×512 · seed 4242/)).toBeVisible();
+  const generatedAssetRow = page.getByRole("button", { name: /qengine-character-right-90-4242\\.webp/ });
+  await expect(generatedAssetRow).toBeVisible();
+  await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · seed 4242/);
   expect(generationRequest).not.toBeNull();
   expect(generationRequest.output_format).toBe("webp");
   expect(generationRequest.size).toBe("512x512");
