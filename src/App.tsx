@@ -145,11 +145,11 @@ export function App() {
   const pendingCloudSaveRef = useRef(false);
   const [pendingGeneration, setPendingGeneration] = useState<{
     prompt: string;
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] };
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string };
   } | null>(null);
   const pendingGenerationRef = useRef<{
     prompt: string;
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] };
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string };
   } | null>(null);
   const [userApiKeyMeta, setUserApiKeyMeta] = useState<{
     keyPrefix: string;
@@ -814,7 +814,7 @@ export function App() {
 
   const runGenerationRequest = useCallback(async (
     promptToUse: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean; localMemoryContext?: string }
   ) => {
     const assetsToUse = options?.assets ?? attachedAssets;
     setActiveTab('generator');
@@ -839,6 +839,7 @@ export function App() {
         qualityPreset: engineSettings.qualityPreset,
         targetFps: engineSettings.targetFps,
         assets: assetsToUse,
+        localMemoryContext: typeof options?.localMemoryContext === 'string' ? options.localMemoryContext.slice(0, 1600) : '',
       });
 
       if (isStaticPagesWithoutBackend()) {
@@ -969,7 +970,7 @@ export function App() {
 
   const handleGenerate = async (
     overridePrompt?: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string }
   ) => {
     const promptToUse = (overridePrompt ?? prompt).trim();
     if (promptToUse.length < 3 || isGenerating) {
@@ -984,7 +985,7 @@ export function App() {
       try {
         sessionStorage.setItem(
           'qengine-pending-gen-v1',
-          JSON.stringify({ prompt: promptToUse, useSearchGrounding: Boolean(options?.useSearchGrounding) })
+          JSON.stringify({ prompt: promptToUse, useSearchGrounding: Boolean(options?.useSearchGrounding), localMemoryContext: options?.localMemoryContext?.slice(0, 1600) ?? '' })
         );
       } catch {
         // ignore storage quota
@@ -997,7 +998,7 @@ export function App() {
       try {
         sessionStorage.setItem(
           'qengine-pending-gen-v1',
-          JSON.stringify({ prompt: promptToUse, useSearchGrounding: Boolean(options?.useSearchGrounding) })
+          JSON.stringify({ prompt: promptToUse, useSearchGrounding: Boolean(options?.useSearchGrounding), localMemoryContext: options?.localMemoryContext?.slice(0, 1600) ?? '' })
         );
       } catch {
         // ignore storage quota
@@ -1017,11 +1018,11 @@ export function App() {
       try {
         const raw = sessionStorage.getItem('qengine-pending-gen-v1');
         if (raw) {
-          const parsed = JSON.parse(raw) as { prompt?: string; useSearchGrounding?: boolean };
+          const parsed = JSON.parse(raw) as { prompt?: string; useSearchGrounding?: boolean; localMemoryContext?: string };
           if (parsed.prompt && parsed.prompt.trim().length >= 3) {
             draftPrompt = {
               prompt: parsed.prompt.trim(),
-              options: { useSearchGrounding: Boolean(parsed.useSearchGrounding) },
+              options: { useSearchGrounding: Boolean(parsed.useSearchGrounding), localMemoryContext: typeof parsed.localMemoryContext === 'string' ? parsed.localMemoryContext.slice(0, 1600) : '' },
             };
           }
         }
@@ -1064,6 +1065,7 @@ export function App() {
           JSON.stringify({
             prompt: pendingGenerationRef.current.prompt,
             useSearchGrounding: Boolean(pendingGenerationRef.current.options?.useSearchGrounding),
+            localMemoryContext: pendingGenerationRef.current.options?.localMemoryContext?.slice(0, 1600) ?? '',
           })
         );
       } catch {
@@ -1650,6 +1652,7 @@ export function App() {
             {activeTab === 'prompt' && (
               <PromptStudioView
                 qualityPreset={engineSettings.qualityPreset}
+                memoryScope={user?.uid ? `user:${user.uid}` : 'guest'}
                 attachedAssets={attachedAssets}
                 onAddAssetFiles={handleAttachAssetFiles}
                 onRemoveAsset={handleRemoveAttachedAsset}
