@@ -213,7 +213,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     `CREATIVE VARIATION ${variationId}: vary the visual solution for this generation, not the requested subject.`,
     `Art style: ${visualStyle}; camera: ${camera}; palette: ${palette}; line language: ${lineLanguage}; surface: ${surface}; composition: ${composition}.`,
     `Art direction: ${artDirector}; lighting: ${lighting}; silhouette: ${silhouette}; detail density: ${detailDensity}.`,
-    'Preserve the user's subject, action, named entities, explicit colors, framing and exclusions. Never randomize hard constraints.',
+    "Preserve the user's subject, action, named entities, explicit colors, framing and exclusions. Never randomize hard constraints.",
     ...constraints,
     characterDirective,
   ].filter(Boolean).join('\n');
