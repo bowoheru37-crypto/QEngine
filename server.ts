@@ -18,6 +18,7 @@ import {
 import { analyzeConceptPrompt } from './server/conceptIntelligence.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
 import { buildCreativeVariationPlan } from './server/creativeVariation.ts';
+import { createProceduralRefinementSchedule, refineProceduralShader } from './src/lib/proceduralRefinement.ts';
 import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isGeminiAllowed, isGeminiFreeTierConfirmed, isOpenAIAllowed } from './server/aiProvider.ts';
 import { extractAgentBearerToken, isValidAgentBearerToken } from './server/agentAuth.ts';
 import { sanitizeHtmlGame } from './server/gameArtifact.ts';
@@ -1090,10 +1091,26 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
   }
 
   throwIfAborted(pipelineSignal);
-  const parsed = validateGeneratedGamePayload(rawText, {
+  let parsed = validateGeneratedGamePayload(rawText, {
     includeGodot: input.includeGodot,
     defaultDimension: dimension,
   });
+
+  // Keep generated shaders on a domain-specific refinement/validation path.
+  // The Godot compiler remains the final authority; this catches structural
+  // failures before a broken shader can enter a project bundle.
+  const refinedGodotShader = input.includeGodot && parsed.godotShader?.trim()
+    ? refineProceduralShader(
+        parsed.godotShader,
+        createProceduralRefinementSchedule({
+          domain: 'shader',
+          quality: activeQualityPreset === 'desktop-ultra' ? 'detail' : 'balanced',
+          seed: creativeVariation.seed,
+        }),
+        creativeVariation.seed,
+        parsed.dimension === '3D' ? 'spatial' : 'canvas_item'
+      )
+    : (parsed.godotShader || '');
 
   const sanitizedBaseHtml = sanitizeHtmlGame(parsed.htmlGame);
   const htmlGame = bundledAssets.length
@@ -1104,7 +1121,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
 
   if (input.includeGodot && resolvedDim === '3D') {
     const scene = parsed.godotMainScene || '';
-    const shader = parsed.godotShader || '';
+    const shader = refinedGodotShader;
     const assetsScript = parsed.godotAssetsScript || '';
     const uniqueModules = [...new Set(matchedFiles)];
     const hasSceneNode = (type: string) => new RegExp('type="' + type + '"').test(scene);
@@ -1161,7 +1178,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       godotMainScene: parsed.godotMainScene || '',
       godotMainScript: parsed.godotMainScript || '',
       godotAssetsScript: parsed.godotAssetsScript || '',
-      godotShader: parsed.godotShader || '',
+      godotShader: refinedGodotShader,
       godotExportPreset: input.includeGodot ? buildGodotExportPresets() : '',
       engineeringPrompt: parsed.engineeringPrompt,
       godotModules: input.includeGodot ? matchedFiles.slice(0, 16) : [],
