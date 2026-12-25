@@ -1510,3 +1510,13 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Commits: `0296de2b6ab07a04439005364a1c7998bcc5c100`; `01e5a70b74ecd8eee84b728e7979b65c5e06faae`.
 - Previous exact-head CI: Validate, MCP Bridge, Secret Scanning, Agent API Container, and Build/Deploy passed; Web E2E failed only at Lighthouse trace collection (`NO_NAVSTART`). Retry was initiated. New parser/test commits require fresh exact-head CI.
 - Production branch unchanged. PR #102 remains Draft. No merge or deployment promotion performed.
+
+
+## 2026-12-26 — Offline audio and mature OSS reference review
+
+- Reviewed 10 mature reference repositories: FastNoiseLite (MIT), WaveFunctionCollapse (MIT text verified), Three.js (MIT), Phaser (MIT), PixiJS (MIT), Godot (MIT), ComfyUI (GPL-3.0), stable-diffusion.cpp (MIT), llama.cpp (MIT), and miniaudio (Public Domain/MIT dual). Current star counts and license decisions are recorded in `docs/DEVELOPMENT_LOG.md`.
+- No new runtime package, engine, model or provider was added. Keep Phaser/PixiJS/Three.js as alternatives, not a bundle of competing runtimes. ComfyUI remains a separate optional tool due GPL-3.0 and heavyweight Python/PyTorch runtime. Model-weight and asset licenses must be checked independently from repository code licenses.
+- Adapted the uploaded GenQ engine's seeded music synthesis approach into existing `buildOfflineAudioAsset`; output remains a 2-second 16 kHz mono PCM WAV using the existing BundledGameAsset contract. Added deterministic replay/variation and WAV-integrity tests.
+- Source review caveat: GenQ's `paintSheet` currently couples run-cycle phase to direction-cell index; keep animation frame and yaw as separate dimensions before adapting that path.
+- Commits: `6b4ff77a30c32567d700aa747e9545022b3344d9`, `814f101608a0ca57ef018e1896fdbe9eba745b81`.
+- Exact-head CI on the code commit was still running at documentation time. Do not mark this checkpoint passed until Validate, Web E2E, MCP Bridge, Agent API Container, Secret Scanning and Build/Deploy finish on the final head.
