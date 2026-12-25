@@ -39,6 +39,7 @@ import {
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
 import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, generateLocalDiffusionImage, LOCAL_DIFFUSION_CAMERA_VIEWS, supportsLocalDiffusionRefinement, type LocalDiffusionAssetRole, type LocalDiffusionCameraView } from '../lib/localDiffusion';
+import { generateLocalDiffusionTurnaround } from '../lib/localDiffusionTurnaround';
 
 interface AssetStudioViewProps {
   activeGame: GeneratedGame;
@@ -222,6 +223,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [diffusionLastSeed, setDiffusionLastSeed] = useState<number | null>(null);
   const [diffusionStatus, setDiffusionStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
   const [diffusionBusy, setDiffusionBusy] = useState(false);
+  const [diffusionTurnaroundProgress, setDiffusionTurnaroundProgress] = useState(0);
 
   const [valTriangles, setValTriangles] = useState(4200);
   const [valTexturePx, setValTexturePx] = useState(1024);
@@ -662,6 +664,72 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     }
   };
 
+  const handleGenerateLocalTurnaround = async () => {
+    if (diffusionRole !== 'character') {
+      onNotify('err', 'Pilih peran Character / Concept untuk membuat turnaround delapan arah.');
+      return;
+    }
+    if (!diffusionPrompt.trim()) {
+      onNotify('err', 'Masukkan prompt karakter terlebih dahulu.');
+      return;
+    }
+    if (importedAssets.length + 8 > 8) {
+      onNotify('err', 'Turnaround membutuhkan delapan slot aset kosong. Ekspor atau hapus aset sementara terlebih dahulu agar lampiran pengguna tetap diprioritaskan.');
+      return;
+    }
+    const explicitSeed = diffusionSeed.trim() ? Number(diffusionSeed) : undefined;
+    if (explicitSeed !== undefined && (!Number.isSafeInteger(explicitSeed) || explicitSeed < 0 || explicitSeed > 0xffffffff)) {
+      onNotify('err', 'Seed harus berupa bilangan bulat 0 sampai 4294967295.');
+      return;
+    }
+
+    setDiffusionBusy(true);
+    setDiffusionTurnaroundProgress(0);
+    try {
+      const capabilities = await checkLocalDiffusionServer(diffusionUrl);
+      const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
+      setDiffusionRefinementAvailable(refinementAvailable);
+      const refinementProfile = refinementAvailable ? diffusionRefinement : 'off';
+      if (!refinementAvailable) setDiffusionRefinement('off');
+      const refinement = refinementProfile === 'off' ? undefined : {
+        steps: refinementProfile === 'detail' ? 8 : 6,
+        denoisingStrength: refinementProfile === 'detail' ? 0.2 : 0.28,
+        upscaler: 'Latent' as const,
+      };
+      const turnaround = await generateLocalDiffusionTurnaround({
+        baseUrl: diffusionUrl,
+        prompt: diffusionPrompt,
+        negativePrompt: diffusionNegativePrompt,
+        width: 512,
+        height: 512,
+        steps: diffusionSteps,
+        refinement,
+        seed: explicitSeed,
+        onProgress: (completed) => setDiffusionTurnaroundProgress(completed),
+      });
+      for (let index = 0; index < turnaround.frames.length; index += 1) {
+        const frame = turnaround.frames[index]!;
+        const asset = parseBundledGameAssetBytes(
+          `qengine-character-turnaround-${frame.view}-${frame.seed}-s${diffusionSteps}.webp`,
+          frame.image.bytes,
+          index
+        );
+        asset.role = 'sprite';
+        asset.summary = `Local diffusion turnaround · ${frame.view} · 512×512 · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} refinement steps` : ''} · seed ${frame.seed} · set ${turnaround.seed}`;
+        appendParsedAsset(asset);
+      }
+      setDiffusionLastSeed(turnaround.seed);
+      setDiffusionStatus('connected');
+      onNotify('ok', `Turnaround delapan arah selesai. Seed set: ${turnaround.seed}. Periksa konsistensi identitas sebelum produksi.`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Generasi turnaround lokal gagal.';
+      setDiffusionStatus('error');
+      onNotify('err', message);
+    } finally {
+      setDiffusionBusy(false);
+    }
+  };
+
   const handleLoadSampleGlb = () => {
     const sample = buildMinimalSampleGlbBuffer();
     setGlbInfo(parseGlbOrGltfInfo(sample, 'sample-orbital-ship.glb'));
@@ -876,6 +944,12 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           </label>
           <button type="button" onClick={() => void handleGenerateLocalDiffusion()} disabled={diffusionBusy || !diffusionPrompt.trim()} className="min-h-[40px] px-4 rounded-lg bg-[#a4f36c] text-[#09121e] text-xs font-bold disabled:opacity-50 inline-flex items-center justify-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" /> {diffusionBusy ? 'Generating…' : 'Generate lokal'}
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[10px] text-slate-500">Turnaround karakter menjalankan delapan request berurutan agar penggunaan memori tetap terkendali.</p>
+          <button type="button" onClick={() => void handleGenerateLocalTurnaround()} disabled={diffusionBusy || !diffusionPrompt.trim() || diffusionRole !== 'character' || importedAssets.length + 8 > 8} className="min-h-[40px] px-4 rounded-lg border border-[#a4f36c] text-emerald-700 dark:text-[#a4f36c] text-xs font-bold disabled:opacity-40">
+            {diffusionBusy && diffusionTurnaroundProgress > 0 ? `Turnaround ${diffusionTurnaroundProgress}/8…` : 'Generate 8 arah karakter'}
           </button>
         </div>
         {diffusionLastSeed !== null && <p className="text-[10px] text-slate-500">Seed hasil terakhir: <span className="font-mono">{diffusionLastSeed}</span>. Gunakan seed ini untuk mengulang hasil yang sama.</p>}
