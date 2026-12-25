@@ -224,6 +224,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [diffusionStatus, setDiffusionStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
   const [diffusionBusy, setDiffusionBusy] = useState(false);
   const [diffusionTurnaroundProgress, setDiffusionTurnaroundProgress] = useState(0);
+  const diffusionAbortRef = useRef<AbortController | null>(null);
 
   const [valTriangles, setValTriangles] = useState(4200);
   const [valTexturePx, setValTexturePx] = useState(1024);
@@ -705,6 +706,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         steps: diffusionSteps,
         refinement,
         seed: explicitSeed,
+        signal: (() => { const controller = new AbortController(); diffusionAbortRef.current = controller; return controller.signal; })(),
         onProgress: (completed) => setDiffusionTurnaroundProgress(completed),
       });
       for (let index = 0; index < turnaround.frames.length; index += 1) {
@@ -726,6 +728,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       setDiffusionStatus('error');
       onNotify('err', message);
     } finally {
+      diffusionAbortRef.current = null;
       setDiffusionBusy(false);
     }
   };
@@ -951,6 +954,11 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           <button type="button" onClick={() => void handleGenerateLocalTurnaround()} disabled={diffusionBusy || !diffusionPrompt.trim() || diffusionRole !== 'character' || importedAssets.length + 8 > 8} className="min-h-[40px] px-4 rounded-lg border border-[#a4f36c] text-emerald-700 dark:text-[#a4f36c] text-xs font-bold disabled:opacity-40">
             {diffusionBusy && diffusionTurnaroundProgress > 0 ? `Turnaround ${diffusionTurnaroundProgress}/8…` : 'Generate 8 arah karakter'}
           </button>
+          {diffusionBusy && (
+            <button type="button" onClick={() => diffusionAbortRef.current?.abort()} className="min-h-[40px] px-3 rounded-lg border border-rose-300 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+              Batalkan
+            </button>
+          )}
         </div>
         {diffusionLastSeed !== null && <p className="text-[10px] text-slate-500">Seed hasil terakhir: <span className="font-mono">{diffusionLastSeed}</span>. Gunakan seed ini untuk mengulang hasil yang sama.</p>}
         <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Second-pass tersedia bila model mengiklankan fitur hires dan Latent upscaler. Output dibatasi 512×512 WebP dan 350 KB mengikuti anggaran aset mobile QEngine. Runtime harus aktif dengan model lokal yang sudah dimuat. Untuk akses dari GitHub Pages, izinkan origin QEngine melalui opsi <code>--cors-origins</code> pada server lokal.</p>
