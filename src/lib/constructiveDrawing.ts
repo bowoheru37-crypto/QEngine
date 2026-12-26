@@ -314,7 +314,7 @@ export function computeLoomisAtelierMetrics(
     cranialPitchDeg = -14;
   }
 
-  const dynamicPose = hasPositivePromptMatch(text, /\b(run|running|jump|jumping|dash|attack|leap|dance|dancing|fight|action|berlari|melompat|menyerang|menari)\b/i);
+  const dynamicPose = hasPositivePromptMatch(text, /\b(run|running|jump|jumping|dash|attack|leap|dance|dancing|fight|berlari|melompat|menyerang|menari)\b/i);
   const rawTilt = Math.round((dynamicPose ? 9 : 4) * (jitter(10) >= 0 ? 1 : -1) + jitter(15) * 3);
   const ribcageTiltDeg = Math.max(-12, Math.min(12, category === 'building' || category === 'furniture' ? 0 : rawTilt));
   const pelvisCounterTiltDeg = Math.max(-10, Math.min(10, -Math.round(ribcageTiltDeg * 0.78)));
