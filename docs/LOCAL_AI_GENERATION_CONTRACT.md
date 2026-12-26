@@ -413,7 +413,7 @@ The turnaround prompt now also carries an explicit identity ledger on every view
 
 **Verification boundary:** automated tests prove the generated prompt contains the identity lock, side-map, grip, style and strict-profile directives. They do not prove that a diffusion model obeys them. Visual comparison of the eight actual model outputs, asymmetric marker review, grip/contact review and physical mobile-device inference remain separate acceptance gates.
 
-## 14. Shared anatomical 3D mesh and camera-projection contract
+## 14. Shared anatomical 3D mesh and camera-projection contract (initial static baseline; superseded by section 15)
 
 The canonical offline owner remains `src/lib/offlineGameGenerator.ts`. When the prompt requires a character, the generator builds one bounded anatomical mesh and reuses it for all related outputs; it does not independently redraw each direction.
 
@@ -438,3 +438,17 @@ This section supersedes the interim static/unskinned GLB limitation recorded in 
 
 **Verification boundary:** tests parse the GLB JSON and binary chunks, verify all 29 joints, inverse bind matrices, per-vertex four-weight normalization, animation names, bone targets, key-time ordering and normalized quaternions. This verifies structural glTF data and procedural baseline tracks, not final deformation quality in every engine. Godot visual round-trip, joint deformation/artifact review, motion polish, retargeting and physical low-entry Android profiling remain acceptance gates.
 
+
+## 16. Prompt-conditioned construction metrics, fresh variation and zero-fee routing — 2026-12-26
+
+The existing offline and local-diffusion paths now consume the canonical constructive-drawing planner rather than maintaining a second anatomy prompt system.
+
+- **Prompt ownership:** `src/lib/constructiveDrawing.ts` owns bounded Loomis metrics, head-unit profiles, jaw-wedge ratio, shoulder/pelvis proportion, ribcage/pelvis counter-tilt, construction method selection and conditional photorealism review guidance.
+- **Offline mesh conditioning:** `src/lib/offlineGameGenerator.ts` attaches one construction plan to character generation and uses its head/jaw/shoulder metrics in the shared humanoid mesh and bone layout. The same mesh feeds the eight orthographic yaw views, seven separate camera studies and the 29-bone/four-influence/19-clip GLB path documented in section 15.
+- **Local diffusion conditioning:** `src/lib/localDiffusion.ts` uses the same planner in the role-aware image prompt. The eight-view turnaround keeps a shared construction identity seed while deriving a distinct deterministic inference seed for each view. Reference conditioning is used only when the local runtime advertises support.
+- **Variation contract:** omitted seeds create a fresh per-generation seed; an explicit seed remains replayable. Tests compare actual scene asset data, not only variation IDs. Prompt features, negative constraints and style remain authoritative; the seed changes exploration, not the user's requested subject.
+- **Audio type safety:** optional sample-rate and duration inputs in `src/lib/offlineMusicSynth.ts` are narrowed before numeric use, preserving safe defaults for missing/non-finite values.
+- **Zero-provider-fee policy:** paid OpenAI and paid Gemini inference remain hard-disabled in `server/aiProvider.ts`. Gemini may be used only when a server key, explicit Free Tier attestation and shared-key opt-in are all present. This is an operator-controlled shared quota, not per-user BYOK. Without an allowed provider, use the offline procedural generator or a user-owned local inference runtime. A cloud Free Tier is subject to current provider eligibility and quotas; QEngine does not promise unlimited hosted inference.
+- **Mobile boundary:** no new source file, package dependency, bundled model weight or Three.js runtime was added in this slice. Procedural output remains bounded and provider-free. Local diffusion is optional and requires a compatible local model/runtime and sufficient device or host memory/compute.
+
+**Verification boundary:** explicit-seed replay, fresh default seeds, prompt-conditioned Loomis metrics, the eight-direction camera contract, offline audio generation, SVG/GLB structural checks and the existing generator suite are covered by the planning-adapter workflow. Prompt construction and procedural low-poly geometry do not prove photorealistic model fidelity. Actual local diffusion output review, model-specific reference/pose conditioning, GLB deformation/playback review and physical low-end Android inference remain separate acceptance gates.
