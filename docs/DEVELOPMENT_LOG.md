@@ -1945,3 +1945,12 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - **Verified checks:** `npm run test:planning-adapter` (PASS), `npm run test:asset-manifest` (69/69 PASS), `npm run test:offline-video` (2/2 PASS), `constructiveDrawing` + `offlineMusicSynth` + `promptSemantics` (17/17 PASS), `QENGINE_BUNDLE_ANALYSIS=1 npm run build && node scripts/report-web-bundle.mjs` (PASS; `index-CgDxUvdM.js` unchanged at `100,481 B`, 35 sources, `158,636 B` sourceBytes).
 - **Honest open gates:** No `sd`/`sd-server` binary or listener at `127.0.0.1:8368` exists in this container, and no physical low-end Android device was tested. Both remain open for host/device verification.
 
+## 2026-12-27 — P0 live diffusion / visual / Android acceptance protocol
+
+- Created a dedicated QA branch `qa/live-diffusion-visual-android-acceptance` from current `main` head `4662c39f3deeedfc6845d68ffa5db459fe363977`; no source code, dependencies, model weights or production branch were modified.
+- Added the acceptance protocol to the canonical `docs/LOCAL_AI_GENERATION_CONTRACT.md` (section 20) rather than creating another overlapping policy/checklist file.
+- Defined real-runtime smoke gates for private-LAN stable-diffusion.cpp, exact-origin CORS, loaded model/capability verification, scene/character/prop/HUD prompts, seed-vs-prompt variation, asset import/reload, and explicit negative-path handling without remote fallback.
+- Defined eight-view evidence requirements: original eight images, master/derived seeds, model/reference-conditioning details, per-view 0–4 rubric, strict rejection criteria and real GLB round-trip. Explicitly state that reusing the first image as a reference is best-effort, not pose/identity locking.
+- Defined physical low-entry Android matrix: host online/offline, 20 generate/import/preview cycles, 30-minute soak, UI responsiveness/cancellation, memory/crash/network observations, no model weights in bundle and procedural fallback.
+- **Execution status:** protocol/documentation only. No live local model host or physical Android device was available to this repository session; therefore live inference, image quality, visual consistency and device acceptance remain **NOT RUN / NOT VERIFIED**. No test result is fabricated.
+- Next action is to execute the protocol on a user-owned local model host and physical Android device, attach raw evidence, then fix only defects reproduced by those tests. Keep issues #107 and #112 open until all relevant gates pass.
