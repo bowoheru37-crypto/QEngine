@@ -204,6 +204,30 @@ test('negative character and asset-role clauses do not trigger humanoid construc
   assert.equal(propsOnly.characterConstruction, null);
 });
 
+test('negated anatomy, pose and camera descriptors do not alter character construction metrics', () => {
+  const neutral = buildCreativeVariationPlan({
+    prompt: 'A heroic knight, not chibi, not heavy, no tank build, not running, no profile view, not high-angle; use front view and eye-level camera',
+    seed: 96,
+    variationIndex: 0,
+  });
+  assert.equal(neutral.characterAsset, true);
+  assert.equal(neutral.characterConstruction?.headUnits, 8);
+  assert.equal(neutral.characterConstruction?.lineOfAction, 'I');
+  assert.equal(neutral.characterConstruction?.shoulderToPelvisRatio, 1.35);
+  assert.equal(neutral.characterConstruction?.cranialYawDeg, 0);
+  assert.equal(neutral.characterConstruction?.cranialPitchDeg, 0);
+
+  const positive = buildCreativeVariationPlan({
+    prompt: 'A chibi tank knight running in profile from a low angle',
+    seed: 97,
+    variationIndex: 0,
+  });
+  assert.equal(positive.characterConstruction?.headUnits, 4.2);
+  assert.equal(positive.characterConstruction?.lineOfAction, 'S');
+  assert.equal(positive.characterConstruction?.cranialYawDeg, 90);
+  assert.equal(positive.characterConstruction?.cranialPitchDeg, 14);
+});
+
 
 test('distinct concrete prompt details become explicit semantic conditioning signals', () => {
   const moonlit = buildCreativeVariationPlan({
