@@ -410,17 +410,6 @@ export function computeLoomisAtelierMetrics(
   };
 }
 
-function hasPositivePhotorealismCue(prompt: string): boolean {
-  const terms = /\b(?:photoreal\w*|realistic|realism|hyperreal\w*|pbr|cinematic portrait|realis\w*)\b/giu;
-  const negation = /\b(?:not|no|without|avoid|exclude|excluding|never|don't|do not|tanpa|bukan|jangan|hindari)\s+(?:[\p{L}\p{N}_-]+\s+){0,2}$/iu;
-  for (const match of prompt.matchAll(terms)) {
-    const index = match.index ?? 0;
-    const prefix = prompt.slice(Math.max(0, index - 96), index);
-    if (!negation.test(prefix)) return true;
-  }
-  return false;
-}
-
 export function buildConstructiveDrawingPlan(prompt: string, seed = 0): ConstructiveDrawingPlan {
   if (typeof prompt !== 'string') throw new TypeError('DRAWING_PROMPT_MUST_BE_A_STRING');
   if (!Number.isSafeInteger(seed)) throw new RangeError('DRAWING_SEED_MUST_BE_A_SAFE_INTEGER');
