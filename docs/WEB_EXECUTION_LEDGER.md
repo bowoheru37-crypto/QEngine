@@ -1675,7 +1675,7 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 
 - **Branch:** `integration/reconciled-genq-assets-mainline`
 - **Code:** `server/creativeVariation.ts` now emits deterministic jaw-wedge, ribcage/pelvis counter-tilt, Notan, Golden-Ratio focal and recommended-method metrics as part of the character conditioning direction.
-- **Tests:** `server/creativeVariation.test.ts` covers replay determinism and chibi/assassin/photoreal portrait variants.
+- **Tests:** `server/creativeVariation.test.ts` covers replay determinism, chibi/assassin/photoreal portrait variants, and left-facing Golden-Ratio focal placement.
 - **Scope boundary:** prompt/construction planning only; not a geometry solver, live photorealistic renderer, skin-weighted rig or animation exporter.
 - **File hygiene:** existing canonical modules only; no new files, dependencies or parallel engines.
 - **Validation:** exact-head CI must pass after this commit; live local inference and visual/device gates remain open.
