@@ -1797,3 +1797,10 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Chromium desktop/mobile E2E passed, including root React mobile/game/offline E2E and headless Godot export validation. Three Lighthouse audits passed: Performance 96/97/98; Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100; LCP 2374.9/2373.7/2252.5 ms; CLS 0.00773455 each; TBT 0.5/8/8 ms.
 - This validates the tested build and automated browser/device emulation only. It does not validate a live local diffusion/video model, private-network/CORS from the user's browser, visual photorealism, reference-consistent eight-view output, rigged 3D animation, or physical low-entry Android performance.
 - PR #113 remains Draft and mergeable; `main` remains unchanged. Do not merge or close issues #107–#112 until their separate live-runtime, visual and device acceptance gates are met.
+
+## 2026-12-26 — Extended connected repository coverage
+
+- Extended the connected-repository audit to include Mungil-Engine-v, DevMber, SectIdle and LiteMber, in addition to the previously inspected MungilEngine, Mungil-engine-prompt-, T3d-Engine, graphics-design-editor, asset-craft-studio and Gengine.
+- Mungil-Engine-v is a related TypeScript rules-based engine with no root LICENSE in the inspected tree; its world/generator/asset/local-AI modules overlap QEngine's canonical owners. DevMber is Apache-2.0 Android Kotlin and contains Bytebeat DSP; SectIdle is MIT Android Java/Kotlin with voxel/texture/sprite tools; LiteMber has no root LICENSE and includes a separate image/audio engine. None was copied because of runtime, licensing or duplication constraints.
+- The connected-repository audit now records all code-bearing generator candidates inspected. `idleSect-Web`, `mungil-web`, `mobiDev` and `pocket-app-studio` had no matching generator/AI/media engine paths in the inspected default-branch trees.
+- No source code, image asset, runtime dependency or additional generator was added from these repositories.
