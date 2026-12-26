@@ -649,6 +649,7 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   await expect(preview).toContainText("server/mungilPlanningAdapter.ts");
   await expect(preview).toContainText("QENGINE_MUNGIL_PLANNING_ENABLED=true");
   await expect(preview).toContainText("Disabled by default");
+  await expect(page.getByRole("button", { name: /Generate Playable Game dari Brief Ini/ })).toBeEnabled();
 
   await page.getByRole("button", { name: /Generate Playable Game dari Brief Ini/ }).click();
   await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
@@ -659,7 +660,7 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   expect(submitted[0].prompt).toContain("src/lib/localDiffusionTurnaround.ts");
   expect(submitted[0].prompt).toContain("server/mungilPlanningAdapter.ts");
   expect(submitted[0].prompt).toContain("QENGINE_MUNGIL_PLANNING_ENABLED=true");
-  expect(submitted[0].prompt).toContain("Jangan menganggap URL repository");
+  expect(submitted[0].prompt).toContain("A repository URL is not proof of access");
 });
 
 test("Firebase auth and quick prompt presets stay unloaded until user intent", async ({ page }) => {
@@ -667,7 +668,7 @@ test("Firebase auth and quick prompt presets stay unloaded until user intent", a
   const presetChunkRequests = [];
   page.on("request", request => {
     if (request.url().includes("firebaseAuth-") || request.url().includes("firebase-")) firebaseChunkRequests.push(request.url());
-    if (/promptPresets-[^/]+\\.js/.test(request.url())) presetChunkRequests.push(request.url());
+    if (/promptPresets-[^/]+\.js/.test(request.url())) presetChunkRequests.push(request.url());
   });
 
   await mockExternalServices(page);
