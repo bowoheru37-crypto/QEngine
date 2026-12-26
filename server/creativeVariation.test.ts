@@ -148,3 +148,35 @@ test('genre and asset role are inferred from prompt when explicit metadata is ab
   assert.equal(plan.assetRole, 'hud');
   assert.match(plan.direction, /ASSET ROLE: HUD/);
 });
+
+
+test('distinct concrete prompt details become explicit semantic conditioning signals', () => {
+  const moonlit = buildCreativeVariationPlan({
+    prompt: 'A moonlit forest with a wooden ranger running through fog',
+    seed: 707,
+    variationIndex: 0,
+  });
+  const crystal = buildCreativeVariationPlan({
+    prompt: 'A glowing forest with ancient crystal ruins and mushrooms',
+    seed: 707,
+    variationIndex: 0,
+  });
+  assert.ok(moonlit.semanticSignals.some((signal) => signal.includes('moonlit')));
+  assert.ok(moonlit.semanticSignals.some((signal) => signal.includes('wood')));
+  assert.ok(moonlit.semanticSignals.some((signal) => signal.includes('running')));
+  assert.ok(crystal.semanticSignals.some((signal) => signal.includes('glowing')));
+  assert.ok(crystal.semanticSignals.some((signal) => signal.includes('crystal')));
+  assert.notDeepEqual(moonlit.semanticSignals, crystal.semanticSignals);
+  assert.match(crystal.direction, /SEMANTIC FEATURES:/);
+});
+
+test('semantic extraction respects negative clauses', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'A forest scene without fog, no crystal material, with wooden props',
+    seed: 708,
+    variationIndex: 0,
+  });
+  assert.ok(!plan.semanticSignals.some((signal) => signal.includes('fog')));
+  assert.ok(!plan.semanticSignals.some((signal) => signal.includes('crystal')));
+  assert.ok(plan.semanticSignals.some((signal) => signal.includes('wood')));
+});
