@@ -2,7 +2,9 @@ import type { BundledGameAsset, GeneratedGame } from '../types/game';
 import { buildConstructiveDrawingPlan, type ConstructiveDrawingPlan } from './constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import { hasPositivePromptMatch } from './promptSemantics';
-import { createProceduralRefinementSchedule, refineProceduralSignal, refineProceduralSvg, refineProceduralParallaxLayers } from './proceduralRefinement';
+import { bytesToBase64 } from './gameAssets';
+import { synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
+import { hashString32, refineProceduralSvg, refineProceduralParallaxLayers } from './proceduralRefinement';
 
 export type OfflineGameArchetype = 'arena' | 'runner' | 'puzzle' | 'tower-defense';
 
@@ -82,12 +84,7 @@ const PALETTES: ReadonlyArray<readonly [string, string, string, string]> = [
 ];
 
 function hash32(value: string): number {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
+  return hashString32(value);
 }
 
 /**
@@ -946,127 +943,49 @@ function buildOfflineCameraStudyAtlas(plan: OfflineGamePlan, mesh: OfflineHumano
   );
 }
 
-function encodeBase64(bytes: Uint8Array): string {
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let index = 0; index < bytes.length; index += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
-  }
-  return btoa(binary);
-}
 
 function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
-  const sampleRate = 16_000;
-  const seconds = 2;
-  const sampleCount = sampleRate * seconds;
-  const samples = new Float32Array(sampleCount);
-  const seed = hash32(`${plan.seed}:audio:${plan.theme}:${plan.archetype}`);
-  let state = seed || 0x6d2b79f5;
-  const random = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let value = Math.imul(state ^ (state >>> 15), 1 | state);
-    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
-    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
-  };
-  const scales: Record<OfflineGameArchetype, readonly number[]> = {
-    arena: [0, 3, 5, 7, 10],
-    runner: [0, 2, 4, 7, 9],
-    puzzle: [0, 2, 4, 7, 9],
-    'tower-defense': [0, 2, 3, 5, 7, 9, 10],
-  };
-  const tempos: Record<OfflineGameArchetype, number> = {
-    arena: 112,
-    runner: 124,
-    puzzle: 88,
-    'tower-defense': 100,
-  };
-  const scale = scales[plan.archetype];
-  const tempo = tempos[plan.archetype];
-  const rootFrequency = 82 + (hash32(`${plan.theme}:root`) % 60);
-  const stepSamples = Math.max(1, Math.floor(sampleRate * 30 / tempo));
-  const eventCount = Math.ceil(sampleCount / stepSamples);
-
-  for (let event = 0; event < eventCount; event += 1) {
-    const start = event * stepSamples;
-    const note = scale[Math.floor(random() * scale.length)]!;
-    const octave = random() < 0.24 ? 2 : 1;
-    const frequency = rootFrequency * Math.pow(2, note / 12) * octave;
-    const duration = Math.floor(stepSamples * (0.38 + random() * 0.4));
-    const amplitude = 0.14 + random() * 0.055;
-
-    for (let offset = 0; offset < duration && start + offset < sampleCount; offset += 1) {
-      const time = offset / sampleRate;
-      const attack = Math.min(1, offset / Math.max(1, sampleRate * 0.012));
-      const envelope = attack * Math.exp(-time * 3.2);
-      const fundamental = Math.sin(2 * Math.PI * frequency * time);
-      const overtone = Math.sin(4 * Math.PI * frequency * time) * 0.22;
-      samples[start + offset]! += (fundamental + overtone) * amplitude * envelope;
-    }
-
-    if (event % 2 === 0) {
-      const bassFrequency = rootFrequency * 0.5;
-      const bassDuration = Math.min(stepSamples, Math.floor(sampleRate * 0.12));
-      for (let offset = 0; offset < bassDuration && start + offset < sampleCount; offset += 1) {
-        const time = offset / sampleRate;
-        const envelope = Math.exp(-time * 18);
-        samples[start + offset]! += Math.sin(2 * Math.PI * bassFrequency * time) * 0.12 * envelope;
-      }
-
-      const hatDuration = Math.min(700, sampleCount - start);
-      for (let offset = 0; offset < hatDuration; offset += 1) {
-        const envelope = Math.exp(-offset / 150);
-        samples[start + offset]! += (random() * 2 - 1) * 0.035 * envelope;
-      }
-    }
-  }
-
-  // Multi-pass, edge-aware denoising/refinement is shared with QEngine's other offline domains.
-  // The audio profile preserves transients while gently reducing procedural noise between notes.
-  const audioStages = createProceduralRefinementSchedule({ domain: 'audio', quality: 'balanced', seed: plan.seed });
-  const refinedSamples = refineProceduralSignal(samples, audioStages);
-
-  let peak = 0.001;
-  for (let index = 0; index < sampleCount; index += 1) {
-    const fade = Math.min(1, index / 320, (sampleCount - 1 - index) / 320);
-    refinedSamples[index] *= Math.max(0, fade);
-    peak = Math.max(peak, Math.abs(refinedSamples[index]!));
-  }
-
-  const bytes = new Uint8Array(44 + sampleCount * 2);
-  const view = new DataView(bytes.buffer);
-  const writeAscii = (offset: number, value: string) => {
-    for (let index = 0; index < value.length; index += 1) bytes[offset + index] = value.charCodeAt(index);
-  };
-  writeAscii(0, 'RIFF');
-  view.setUint32(4, bytes.byteLength - 8, true);
-  writeAscii(8, 'WAVE');
-  writeAscii(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeAscii(36, 'data');
-  view.setUint32(40, sampleCount * 2, true);
-  for (let index = 0; index < sampleCount; index += 1) {
-    const normalized = Math.max(-1, Math.min(1, refinedSamples[index]! / peak * 0.88));
-    view.setInt16(44 + index * 2, Math.round(normalized * 32767), true);
-  }
-
-  const dataUrl = `data:audio/wav;base64,${encodeBase64(bytes)}`;
+  const mode = plan.archetype === 'puzzle' ? 'ambient' : plan.archetype === 'arena' ? 'soundtrack' : 'bgm';
+  const music = synthesizeOfflineMusicWav({
+    prompt: plan.theme + ' ' + plan.genre + ' ' + plan.archetype + ' game soundtrack',
+    seed: hash32(plan.seed + ':audio:' + plan.theme + ':' + plan.archetype),
+    mode,
+    sampleRate: 22_050,
+    durationSec: plan.archetype === 'puzzle' ? 12 : plan.archetype === 'arena' ? 10 : 9,
+  });
   return {
-    id: `offline-audio-${plan.fingerprint}-${plan.seed.toString(16)}`,
-    name: `Offline ${plan.theme} ${plan.archetype} Loop.wav`,
+    id: 'offline-audio-' + plan.fingerprint + '-' + plan.seed.toString(16) + '-bgm',
+    name: 'Offline ' + plan.theme + ' ' + plan.archetype + ' Music.wav',
     role: 'audio',
     format: 'wav',
     mimeType: 'audio/wav',
-    byteLength: bytes.byteLength,
-    dataUrl,
-    godotPath: `assets/audio/offline_${plan.fingerprint}.wav`,
-    summary: `Two-second seeded procedural music loop: ${tempo} BPM, genre-aware scale, bass pulse and synthesized percussion. No external audio provider or sample library.`,
-    durationSec: seconds,
+    byteLength: music.wavBytes.byteLength,
+    dataUrl: music.wavDataUrl,
+    godotPath: 'assets/audio/offline_' + plan.fingerprint + '_bgm.wav',
+    summary: music.durationSec + '-second seeded offline music: ' + music.bpm + ' BPM, ' + music.styleId + ' timbre=' + music.timbre + ', ' + music.mood + ' mood, key=' + music.keyLabel + ', ' + music.noteCount + ' note events. No external provider or sample library.',
+    durationSec: music.durationSec,
+  };
+}
+
+function buildOfflineSoundEffectAsset(plan: OfflineGamePlan): BundledGameAsset {
+  const formula = plan.archetype === 'runner' ? 'coin' : plan.archetype === 'puzzle' ? 'click' : plan.archetype === 'tower-defense' ? 'arcade-burst' : 'impact';
+  const effect = synthesizeBytebeatWav({
+    formula,
+    seed: hash32(plan.seed + ':sfx:' + plan.theme + ':' + plan.archetype),
+    sampleRate: 22_050,
+    durationSec: plan.archetype === 'puzzle' ? 0.22 : 0.42,
+  });
+  return {
+    id: 'offline-audio-' + plan.fingerprint + '-' + plan.seed.toString(16) + '-sfx',
+    name: 'Offline ' + plan.archetype + ' Sound Effect.wav',
+    role: 'audio',
+    format: 'wav',
+    mimeType: 'audio/wav',
+    byteLength: effect.wavBytes.byteLength,
+    dataUrl: effect.wavDataUrl,
+    godotPath: 'assets/audio/offline_' + plan.fingerprint + '_sfx.wav',
+    summary: 'Seeded local ' + effect.formula + ' sound effect, ' + effect.durationSec.toFixed(2) + ' seconds at ' + effect.sampleRate + ' Hz. No external provider or sample library.',
+    durationSec: effect.durationSec,
   };
 }
 
@@ -1516,7 +1435,7 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
   glbView.setUint32(binaryHeader, binaryLength, true);
   glbView.setUint32(binaryHeader + 4, 0x004e4942, true);
   glb.set(binary, binaryHeader + 8);
-  const dataUrl = 'data:model/gltf-binary;base64,' + encodeBase64(glb);
+  const dataUrl = 'data:model/gltf-binary;base64,' + bytesToBase64(glb);
   return {
     id: 'offline-glb-' + plan.fingerprint + '-' + plan.seed.toString(16),
     name: 'Offline Anatomical 29-Bone Animated Humanoid.glb',
@@ -1746,6 +1665,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
   const generatedAssets: BundledGameAsset[] = [
     buildOfflineSceneAsset(plan, sceneSvg),
     buildOfflineAudioAsset(plan),
+    buildOfflineSoundEffectAsset(plan),
     buildOfflineTileAsset(plan),
   ];
   if (plan.characterAsset) {
