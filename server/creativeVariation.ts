@@ -227,37 +227,37 @@ function extractConstraints(prompt: string): string[] {
 
 function inferCreativeGenre(prompt: string): string {
   const rules: ReadonlyArray<readonly [RegExp, string]> = [
-    [/\\b(horror|survival horror|hantu|horor)\\b/i, 'horror'],
-    [/\\b(rpg|role.?playing|fantasy quest)\\b/i, 'rpg'],
-    [/\\b(platformer|platform game|side.?scroll)\\b/i, 'platformer'],
-    [/\\b(puzzle|match.?3|logic game)\\b/i, 'puzzle'],
-    [/\\b(strategy|tower defense|tactical)\\b/i, 'strategy'],
-    [/\\b(racing|racer|balapan)\\b/i, 'racing'],
-    [/\\b(shooter|fps|tps|bullet hell)\\b/i, 'shooter'],
-    [/\\b(simulation|simulator|farming sim)\\b/i, 'simulation'],
-    [/\\b(survival|crafting|roguelike)\\b/i, 'survival'],
-    [/\\b(adventure|exploration|petualangan)\\b/i, 'adventure'],
-    [/\\b(action|combat|fighting|beat.?em.?up)\\b/i, 'action'],
+    [/\b(horror|survival horror|hantu|horor)\b/i, 'horror'],
+    [/\b(rpg|role.?playing|fantasy quest)\b/i, 'rpg'],
+    [/\b(platformer|platform game|side.?scroll)\b/i, 'platformer'],
+    [/\b(puzzle|match.?3|logic game)\b/i, 'puzzle'],
+    [/\b(strategy|tower defense|tactical)\b/i, 'strategy'],
+    [/\b(racing|racer|balapan)\b/i, 'racing'],
+    [/\b(shooter|fps|tps|bullet hell)\b/i, 'shooter'],
+    [/\b(simulation|simulator|farming sim)\b/i, 'simulation'],
+    [/\b(survival|crafting|roguelike)\b/i, 'survival'],
+    [/\b(adventure|exploration|petualangan)\b/i, 'adventure'],
+    [/\b(action|combat|fighting|beat.?em.?up)\b/i, 'action'],
   ];
   return rules.find(([pattern]) => pattern.test(prompt))?.[1] ?? 'general';
 }
 
 function inferAssetRole(prompt: string): string {
   const rules: ReadonlyArray<readonly [RegExp, string]> = [
-    [/\\b(hud|heads.?up display|ui overlay)\\b/i, 'hud'],
-    [/\\b(spritesheet|sprite sheet|atlas)\\b/i, 'spritesheet'],
-    [/\\b(character|karakter|humanoid|hero|protagonist|npc|enemy|monster|creature)\\b/i, 'character'],
-    [/\\b(parallax|background layer)\\b/i, 'parallax'],
-    [/\\b(tile.?set|tileset|seamless tile)\\b/i, 'tile'],
-    [/\\b(texture|pbr material|albedo|roughness map)\\b/i, 'texture'],
-    [/\\b(vfx|particle|visual effect)\\b/i, 'vfx'],
-    [/\\b(mesh|3d model|gltf|glb)\\b/i, 'mesh'],
-    [/\\b(shader)\\b/i, 'shader'],
-    [/\\b(audio|sound effect|music|soundtrack)\\b/i, 'audio'],
-    [/\\b(video|cinematic|cutscene)\\b/i, 'video'],
-    [/\\b(prop|item|weapon|furniture|object)\\b/i, 'prop'],
-    [/\\b(scene|environment|level|map|world)\\b/i, 'scene'],
-    [/\\b(web|website|landing page)\\b/i, 'web'],
+    [/\b(hud|heads.?up display|ui overlay)\b/i, 'hud'],
+    [/\b(spritesheet|sprite sheet|atlas)\b/i, 'spritesheet'],
+    [/\b(character|karakter|humanoid|hero|protagonist|npc|enemy|monster|creature)\b/i, 'character'],
+    [/\b(parallax|background layer)\b/i, 'parallax'],
+    [/\b(tile.?set|tileset|seamless tile)\b/i, 'tile'],
+    [/\b(texture|pbr material|albedo|roughness map)\b/i, 'texture'],
+    [/\b(vfx|particle|visual effect)\b/i, 'vfx'],
+    [/\b(mesh|3d model|gltf|glb)\b/i, 'mesh'],
+    [/\b(shader)\b/i, 'shader'],
+    [/\b(audio|sound effect|music|soundtrack)\b/i, 'audio'],
+    [/\b(video|cinematic|cutscene)\b/i, 'video'],
+    [/\b(prop|item|weapon|furniture|object)\b/i, 'prop'],
+    [/\b(scene|environment|level|map|world)\b/i, 'scene'],
+    [/\b(web|website|landing page)\b/i, 'web'],
   ];
   return rules.find(([pattern]) => pattern.test(prompt))?.[1] ?? 'general';
 }
