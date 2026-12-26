@@ -121,3 +121,20 @@ test('hybrid retrieval ranks prompt-matched techniques and keeps global preferen
   assert.equal(unrelated.filter((item) => item.reason === 'global-preference').length, 1);
   assert.ok(!unrelated.some((item) => item.note.kind !== 'preference'));
 });
+
+
+test('retrieved memory notes are separated by real newline characters', () => {
+  let memory = createEmptyAiLearningMemory(1);
+  memory = addAiLearningNote(memory, {
+    kind: 'preference',
+    content: 'Preserve the requested art direction.',
+  }, 2).memory;
+  memory = addAiLearningNote(memory, {
+    kind: 'art-technique',
+    content: 'Use Loomis cranial construction for character heads.',
+  }, 3).memory;
+
+  const context = buildAiLearningContext(memory, 'Create a character head with Loomis construction.');
+  assert.match(context, /\n- \[art-technique\]/);
+  assert.doesNotMatch(context, /\\n- \[art-technique\]/);
+});
