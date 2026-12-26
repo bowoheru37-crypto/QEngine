@@ -458,7 +458,7 @@ function requireAgentAuth(req: Request, res: Response, next: NextFunction): void
 function mapGeminiError(err: unknown): { status: number; message: string } {
   const msg = err instanceof Error ? err.message : String(err);
   if (msg === 'OPENAI_API_KEY_MISSING' || msg === 'AI_PROVIDER_NOT_CONFIGURED') {
-    return { status: 503, message: 'AI_PROVIDER_NOT_CONFIGURED: provider berbayar nonaktif secara default. Untuk Gemini tanpa biaya, konfirmasi hanya jika project benar-benar berada pada Free Tier dan billing tidak tertaut; jika tidak, generator lokal akan digunakan.' };
+    return { status: 503, message: 'AI_PROVIDER_NOT_CONFIGURED: provider berbayar dinonaktifkan permanen oleh kebijakan zero-fee. Gemini hanya aktif dengan Free Tier terkonfirmasi dan shared-key opt-in; jika tidak, gunakan generator lokal.' };
   }
   if (msg === 'AI_PROVIDER_INVALID') {
     return { status: 500, message: 'Konfigurasi AI_PROVIDER tidak valid. Gunakan auto, openai, atau gemini.' };
@@ -1070,7 +1070,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
         id: 'generating',
         status: 'active',
         label: 'OpenAI tidak tersedia; beralih ke Gemini yang diizinkan...',
-        detail: 'Fallback hanya memakai Gemini yang sudah dikonfirmasi Free Tier atau diizinkan operator.',
+        detail: 'Fallback hanya memakai Gemini yang sudah dikonfirmasi Free Tier; provider berbayar tidak tersedia.',
       });
       rawText = await runGeminiWithRetry();
     }
@@ -1085,7 +1085,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
         id: 'generating',
         status: 'active',
         label: 'Gemini tidak tersedia; beralih ke OpenAI atas izin paid provider...',
-        detail: 'Fallback berbayar hanya aktif dengan AI_ALLOW_PAID_PROVIDER=true.',
+        detail: 'Provider berbayar diblokir oleh kebijakan zero-fee; tidak ada fallback berbayar.',
       });
       rawText = await generateWithOpenAI();
     }
