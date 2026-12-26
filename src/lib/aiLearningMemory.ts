@@ -72,7 +72,7 @@ const MEMORY_STOP_WORDS = new Set([
 
 function tokens(value: string, limit = 48): string[] {
   return [...new Set(
-    (value.toLocaleLowerCase('id').match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])
+    (value.toLocaleLowerCase('id').match(/[\p{L}\p{N}]{2,}/gu) ?? [])
       .filter((token) => !MEMORY_STOP_WORDS.has(token))
   )].slice(0, limit);
 }
