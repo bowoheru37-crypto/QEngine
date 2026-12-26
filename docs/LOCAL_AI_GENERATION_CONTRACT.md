@@ -284,3 +284,48 @@ The local image adapter accepts a validated WebP reference image through the nat
 Reference conditioning can improve character-identity continuity but does not guarantee identical anatomy, facial geometry, costume details, lighting or true 3D camera consistency. The generated outputs still require contact-sheet review and acceptance in the target 2D/3D renderer. A raster image turnaround is not a rigged 3D model or an animation-ready skeleton.
 
 The tests cover capability detection, transmission of the WebP reference, reuse for views 2–8, deterministic view seeds, the text-only fallback path and cancellation. Live inference with a compatible model and visual QA remain required.
+
+
+## 12. Source archive assimilation and P0 acceptance — 2026-12-26
+
+### Archive disposition
+
+The supplied `mungil-genq-merged.zip` and `grok-workspace.zip` were re-opened and reviewed for the requested memory, semantic retrieval, creative variation, drawing construction, generator QA and local image generation work. The existing QEngine owners remain canonical:
+
+- `src/lib/aiLearningMemory.ts` owns bounded, user-scoped taught knowledge. GenQ's `semanticSearch.ts` weighted token/bigram/prefix cosine approach is adapted inside this owner; no second memory store or standalone semantic-search module is added.
+- `server/creativeVariation.ts` owns prompt-to-art-direction planning. It now includes gameplay genre and target asset role in the variation identity and role-specific instructions; existing callers remain source-compatible because these fields are optional and inferable from prompt text.
+- `src/lib/localDiffusion.ts` and `src/lib/localDiffusionTurnaround.ts` remain the sole local stable-diffusion.cpp image and eight-view adapter owners.
+- Existing QEngine constructive drawing, humanoid anatomy, asset parsing, procedural refinement, validation and export modules remain authoritative. Archive modules are not copied where they would create a second owner or duplicate responsibility.
+
+### Memory retrieval contract
+
+- Explicitly taught preferences are global advisory defaults, capped at two retrieved notes.
+- Workflow and art-technique notes are selected by weighted lexical cosine similarity using tokens, adjacent bigrams and short prefixes, capped at three matched notes.
+- Unrelated workflows and drawing techniques are not injected as a recency fallback.
+- The retrieval is deterministic, bounded and local; it is not an embedding model, online RAG service or model-weight training.
+- Note tags remain capped; stored note count, content size, storage scope and context size remain bounded.
+
+### Creative variation contract
+
+- Prompt fingerprint identifies the normalized prompt; variation identity also includes genre, asset role, seed and variation index.
+- Fixed prompt + fixed genre/role + fixed seed + fixed variation index must replay the same plan.
+- A changed genre or asset role must change variation identity and apply its corresponding design constraints.
+- Explicit camera, palette, subject, colors, framing and exclusions remain hard constraints; only unconstrained art-direction dimensions may vary.
+- Genre/role inference is a bounded lexical heuristic. It is not a trained classifier and should be overridden by explicit metadata when the caller has it.
+
+### Local diffusion live acceptance
+
+Automated adapter tests validate endpoint allow-listing, capability negotiation, request payload construction, output signature/size checks, reference-image feature gating, deterministic view seeds, sequential execution and cancellation. These tests use controlled fixtures; they do not prove that a real model is loaded or that a physical device can complete inference.
+
+Live acceptance requires a user-owned stable-diffusion.cpp-compatible host with a loaded image model and the matching encoder/VAE assets, reachable from the browser over a permitted private/loopback endpoint. Record:
+- runtime version, model identifier, weight/encoder/VAE provenance and license;
+- endpoint capability response and successful real inference;
+- output dimensions, format, file size, latency, peak RAM/VRAM and any fallback;
+- human visual review of prompt adherence, anatomy, text artifacts, materials, camera angle and cross-view identity;
+- eight-view reference conditioning result, plus explicit disclosure if only text conditioning is supported.
+
+No hosted inference endpoint, API key or paid provider is part of this baseline. Local compute, storage, electricity and model download bandwidth are still required. The browser-connected local runtime is not available to this repository integration session, so live inference and visual acceptance remain OPEN until the user-owned host can be reached.
+
+### Exact-head verification checkpoint
+
+The six CI workflows must pass on the final integration head after all edits. Do not mark P0 complete from an earlier head, fixture-only tests, or successful static build alone. Do not merge or promote to `main` while CI, live inference, visual review or physical low-memory Android acceptance remains open.
