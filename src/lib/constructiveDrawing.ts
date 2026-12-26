@@ -9,6 +9,8 @@
  * This module plans drawing structure; it does not claim to be a diffusion model.
  */
 
+import { CAMERA_ELEVATION_PRESETS, CAMERA_PERSPECTIVE_FOCAL_LENGTH_MM, CAMERA_PROJECTION_MODES, EIGHT_DIRECTION_VIEWS } from './cameraDirections';
+
 function truncateCodePoints(value: string, limit: number): string {
   return Array.from(value).slice(0, limit).join('');
 }
@@ -106,21 +108,12 @@ export interface PhotorealismConstructionProfile {
   ];
   requiredViews: readonly ['front', 'side', 'three-quarter'];
   /** Eight canonical facing directions for turn-based, top-down, isometric and side gameplay. */
-  directionalViews: readonly [
-    { direction: 'front'; azimuthDeg: 0 },
-    { direction: 'front-right'; azimuthDeg: 45 },
-    { direction: 'right'; azimuthDeg: 90 },
-    { direction: 'rear-right'; azimuthDeg: 135 },
-    { direction: 'back'; azimuthDeg: 180 },
-    { direction: 'rear-left'; azimuthDeg: 225 },
-    { direction: 'left'; azimuthDeg: 270 },
-    { direction: 'front-left'; azimuthDeg: 315 }
-  ];
+  directionalViews: typeof EIGHT_DIRECTION_VIEWS;
   cameraSystem: {
-    orbitElevationDeg: readonly [10, 25, 45];
-    perspectiveFocalLengthMm: 50;
+    orbitElevationDeg: typeof CAMERA_ELEVATION_PRESETS;
+    perspectiveFocalLengthMm: typeof CAMERA_PERSPECTIVE_FOCAL_LENGTH_MM;
     orthographicForSpriteSheets: true;
-    supportedProjectionModes: readonly ['perspective', 'orthographic'];
+    supportedProjectionModes: typeof CAMERA_PROJECTION_MODES;
     framing: 'shared-subject-bounds-and-ground-contact';
     lockSubjectScaleAcrossDirections: true;
   };
@@ -506,21 +499,12 @@ export function buildConstructiveDrawingPlan(prompt: string, seed = 0): Construc
       'artifact-validation',
     ],
     requiredViews: ['front', 'side', 'three-quarter'],
-    directionalViews: [
-      { direction: 'front', azimuthDeg: 0 },
-      { direction: 'front-right', azimuthDeg: 45 },
-      { direction: 'right', azimuthDeg: 90 },
-      { direction: 'rear-right', azimuthDeg: 135 },
-      { direction: 'back', azimuthDeg: 180 },
-      { direction: 'rear-left', azimuthDeg: 225 },
-      { direction: 'left', azimuthDeg: 270 },
-      { direction: 'front-left', azimuthDeg: 315 },
-    ],
+    directionalViews: EIGHT_DIRECTION_VIEWS,
     cameraSystem: {
-      orbitElevationDeg: [10, 25, 45],
-      perspectiveFocalLengthMm: 50,
+      orbitElevationDeg: CAMERA_ELEVATION_PRESETS,
+      perspectiveFocalLengthMm: CAMERA_PERSPECTIVE_FOCAL_LENGTH_MM,
       orthographicForSpriteSheets: true,
-      supportedProjectionModes: ['perspective', 'orthographic'],
+      supportedProjectionModes: CAMERA_PROJECTION_MODES,
       framing: 'shared-subject-bounds-and-ground-contact',
       lockSubjectScaleAcrossDirections: true,
     },
