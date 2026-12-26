@@ -406,7 +406,7 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
       .filter(Boolean);
     const selectedCapabilities = PROMPT_CAPABILITIES.filter((capability) => form.capabilities.includes(capability.id));
     const capabilityBrief = selectedCapabilities.length
-      ? selectedCapabilities.map((capability) => `- ${capability.label} [${capability.status}]\n  - Fungsi: ${capability.summary}\n  - Bukti repository: ${capability.evidence.join(', ')}\n  - Aktivasi/batas: ${capability.activation}`).join('\n')
+      ? selectedCapabilities.map((capability) => `- ${capability.label} [${capability.status}]: ${capability.summary} | Source: ${capability.evidence.join(', ')} | Gate: ${capability.activation}`).join('\n')
       : '- Tidak ada modul opsional dipilih; gunakan alur browser dasar dan jangan mengaktifkan integrasi tambahan.';
 
     const attachedAssetsBrief = attachedAssets.length
@@ -458,9 +458,8 @@ ${selectedPreset ? `${selectedPreset.prompt}
 
 ## 1.1 Selected repository capability modules
 ${capabilityBrief}
-- Status di atas adalah bukti kode pada repository, bukan jaminan konfigurasi, kredensial, izin, deployment, atau runtime tersedia. Verifikasi lagi pada branch/commit target sebelum pemakaian.
-- Integrasikan melalui entry point yang tercantum; jangan membuat implementasi paralel. Jangan pernah menaruh provider secret di client.
-- Jangan menganggap URL repository sebagai bukti bahwa browser telah memindai repository; lakukan inspeksi hanya melalui akses agent/repository yang benar-benar tersedia.
+- Verify access, configuration, credentials, permissions, deployment and runtime separately; repository presence is not activation.
+- Reuse listed entry points; do not duplicate modules or expose provider secrets in the client. A repository URL is not proof of access; inspect only through verified tools.
 
 ## 2. Product Brief
 - Nama proyek: ${form.project || 'Belum ditentukan'}
