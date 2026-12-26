@@ -33,6 +33,41 @@ export function isOpenAIConfigured(): boolean {
   return Boolean(process.env.OPENAI_API_KEY?.trim());
 }
 
+/** QEngine zero-fee policy: paid inference is hard-disabled, including env opt-ins. */
+export function isPaidAiProviderAllowed(): boolean {
+  return false;
+}
+
+/**
+ * This is an operator attestation, not a remote billing verification. Set it
+ * only after confirming the Gemini project is eligible for Free Tier and has
+ * no linked billing account. Google does not expose project billing tier via
+ * the inference API key.
+ */
+export function isGeminiFreeTierConfirmed(): boolean {
+  return process.env.GEMINI_API_FREE_TIER_CONFIRMED === 'true';
+}
+
+/**
+ * The current server key is shared across requests, not user BYOK. Keep that
+ * path disabled unless the owner explicitly accepts shared Free Tier quota
+ * consumption. Per-user Gemini BYOK remains a separate, unimplemented gate.
+ */
+export function isSharedGeminiFreeTierAllowed(): boolean {
+  return process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER === 'true';
+}
+
+export function isGeminiAllowed(): boolean {
+  const freeTierSharedKeyAllowed =
+    isGeminiFreeTierConfirmed() && isSharedGeminiFreeTierAllowed();
+  return Boolean(process.env.GEMINI_API_KEY?.trim()) &&
+    freeTierSharedKeyAllowed;
+}
+
+export function isOpenAIAllowed(): boolean {
+  return isOpenAIConfigured() && isPaidAiProviderAllowed();
+}
+
 export function getGenerationProviderMode(): 'auto' | GenerationProvider {
   const value = (process.env.AI_PROVIDER || 'auto').trim().toLowerCase();
   if (value === 'openai' || value === 'gemini' || value === 'auto') return value;
@@ -42,8 +77,14 @@ export function getGenerationProviderMode(): 'auto' | GenerationProvider {
 export function getGenerationProviderStatus() {
   return {
     mode: getGenerationProviderMode(),
+    costPolicy: isPaidAiProviderAllowed() ? 'paid-explicit-opt-in' : 'free-only',
+    paidProviderAllowed: isPaidAiProviderAllowed(),
     openaiConfigured: isOpenAIConfigured(),
+    openaiAllowed: isOpenAIAllowed(),
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    geminiFreeTierConfirmed: isGeminiFreeTierConfirmed(),
+    sharedGeminiFreeTierAllowed: isSharedGeminiFreeTierAllowed(),
+    geminiAllowed: isGeminiAllowed(),
     openaiModel: process.env.OPENAI_MODEL || 'gpt-6.2-sol',
   };
 }
@@ -57,6 +98,7 @@ export async function generateOpenAIStructuredJson(options: {
 }): Promise<string> {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) throw new Error('OPENAI_API_KEY_MISSING');
+  if (!isPaidAiProviderAllowed()) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
 
   const schema = toJsonSchema(options.responseSchema);
   const configuredMaxTokens = Number(process.env.OPENAI_MAX_OUTPUT_TOKENS || 24000);

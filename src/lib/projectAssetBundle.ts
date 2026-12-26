@@ -17,7 +17,7 @@ export const MAX_PROJECT_ASSET_BUNDLE_UNCOMPRESSED_BYTES = 18 * 1024 * 1024;
 export const MAX_PROJECT_ASSET_BUNDLE_ENTRIES = MAX_PROJECT_ASSET_COUNT + 2;
 export const MAX_PROJECT_ASSET_BUNDLE_RATIO = 100;
 
-const SUPPORTED_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'mp3', 'ogg', 'wav']);
+const SUPPORTED_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav']);
 const FIXED_ZIP_DATE = new Date('2000-01-01T00:00:00.000Z');
 
 export interface ProjectAssetBundleEntry {
@@ -438,6 +438,10 @@ export function assertImportedFileMatchesAsset(asset: QEngineAssetRecord, bytes:
     || (asset.width !== undefined && (asset.width !== parsed.width || asset.height !== parsed.height))
     || (asset.durationMs !== undefined && asset.durationMs !== parsed.durationMs)
   ) zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
+  if (parsed.normalizedBytes && !parsed.normalizedBytes.every((value, index) => value === bytes[index])
+    || parsed.normalizedBytes && parsed.normalizedBytes.byteLength !== bytes.byteLength) {
+    zipFail('ASSET_BUNDLE_SVG_NOT_SANITIZED');
+  }
 }
 
 export async function parseProjectAssetBundle(

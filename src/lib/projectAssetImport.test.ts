@@ -100,8 +100,8 @@ function gifFixture(width = 1, height = 1): Uint8Array {
 
 describe('project library file intake', () => {
   it('exposes one canonical allowlist for the file picker and byte inspector', () => {
-    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'webp', 'gif', 'mp3', 'ogg', 'wav']);
-    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.webp,.gif,.mp3,.ogg,.wav');
+    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav']);
+    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.webp,.gif,.svg,.mp3,.ogg,.wav');
   });
 
   it('accepts a structurally complete PNG and returns bounded dimensions', () => {
@@ -152,9 +152,23 @@ describe('project library file intake', () => {
     assert.throws(() => inspectProjectAssetFile('short.wav', new TextEncoder().encode('RIFF0000WAVE')), /ASSET_MEDIA_STRUCTURE_INVALID/);
   });
 
-  it('rejects mismatched signatures and unsupported active/complex formats', () => {
+  it('sanitizes SVG before returning bytes for persistent storage', () => {
+    const source = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" onload="alert(1)"><script>evil()</script><rect width="16" height="16" fill="#38bdf8"/></svg>');
+    const result = inspectProjectAssetFile('vector.svg', source);
+    assert.equal(result.format, 'svg');
+    assert.equal(result.kind, 'image');
+    assert.equal(result.mimeType, 'image/svg+xml');
+    assert.ok(result.normalizedBytes);
+    const sanitized = new TextDecoder().decode(result.normalizedBytes);
+    assert.match(sanitized, /^<svg/i);
+    assert.match(sanitized, /<rect/i);
+    assert.doesNotMatch(sanitized, /<script|onload|evil\(\)/i);
+    assert.notDeepEqual(result.normalizedBytes, source);
+  });
+
+  it('rejects invalid SVG and keeps mismatched signatures unsupported', () => {
+    assert.throws(() => inspectProjectAssetFile('vector.svg', new TextEncoder().encode(`<svg>${' '.repeat(512 * 1024)}</svg>`)), /ASSET_SVG_SIZE_INVALID/);
     assert.throws(() => inspectProjectAssetFile('sprite.png', oggOpusFixture()), /ASSET_SIGNATURE_MISMATCH/);
-    assert.throws(() => inspectProjectAssetFile('vector.svg', new TextEncoder().encode('<svg></svg>')), /ASSET_FORMAT_UNSUPPORTED/);
     assert.throws(() => inspectProjectAssetFile('model.glb', new Uint8Array([0x67, 0x6c, 0x54, 0x46])), /ASSET_FORMAT_UNSUPPORTED/);
     assert.throws(() => inspectProjectAssetFile('archive.zip', new Uint8Array([0x50, 0x4b, 0x03, 0x04])), /ASSET_FORMAT_UNSUPPORTED/);
   });

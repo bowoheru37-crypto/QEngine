@@ -1,0 +1,333 @@
+/**
+ * Zero-provider-fee image generation through a user-owned local stable-diffusion.cpp server.
+ * This module never falls back to a public inference endpoint and never sends API keys.
+ */
+
+export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture' | 'sprite' | 'spritesheet' | 'tile' | 'atlas' | 'vfx';
+
+export const LOCAL_DIFFUSION_CAMERA_VIEWS = [
+  { value: 'front-0', label: 'Front · 0°', directive: 'front view, 0 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'front-right-45', label: 'Front-right · 45°', directive: 'front-right three-quarter view, 45 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'right-90', label: 'Right · 90°', directive: 'right side view, 90 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'rear-right-135', label: 'Rear-right · 135°', directive: 'rear-right view, 135 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'back-180', label: 'Back · 180°', directive: 'back view, 180 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'rear-left-225', label: 'Rear-left · 225°', directive: 'rear-left view, 225 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'left-270', label: 'Left · 270°', directive: 'left side view, 270 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'front-left-315', label: 'Front-left · 315°', directive: 'front-left view, 315 degree yaw, orthographic camera, fixed elevation and scale' },
+  { value: 'eye-level-perspective', label: 'Eye-level perspective', directive: 'eye-level perspective camera, natural perspective convergence, neutral 50mm-equivalent lens' },
+  { value: 'high-angle-perspective', label: 'High-angle perspective', directive: 'high-angle perspective camera looking down approximately 30 degrees, preserve spatial proportions' },
+  { value: 'low-angle-perspective', label: 'Low-angle perspective', directive: 'low-angle perspective camera looking upward approximately 20 degrees, preserve spatial proportions' },
+  { value: 'top-down-orthographic', label: 'Top-down orthographic', directive: 'top-down 90 degree orthographic camera, parallel projection, no perspective convergence' },
+  { value: 'isometric-orthographic', label: 'Isometric orthographic', directive: 'true isometric orthographic projection, parallel axes, no perspective convergence' },
+] as const;
+
+export type LocalDiffusionCameraView = typeof LOCAL_DIFFUSION_CAMERA_VIEWS[number]['value'];
+
+function getCameraDirective(view: LocalDiffusionCameraView): string {
+  return LOCAL_DIFFUSION_CAMERA_VIEWS.find((camera) => camera.value === view)?.directive
+    ?? LOCAL_DIFFUSION_CAMERA_VIEWS[1].directive;
+}
+
+const LOCAL_DIFFUSION_ROLE_DIRECTIVES: Record<LocalDiffusionAssetRole, string> = {
+  scene: 'Create a game environment background with deliberate playable-space composition, clear foreground/midground/background depth, coherent horizon and camera, no HUD overlay.',
+  character: 'Create one full-body game character, centered with the complete silhouette visible, coherent anatomy and consistent costume details, neutral readable pose, no extra characters and no cropped limbs.',
+  prop: 'Create one distinct game prop, fully visible and isolated, centered in the selected camera view, readable silhouette, believable material and scale, no duplicate objects.',
+  hud: 'Create a polished game HUD interface asset with clean alignment, readable hierarchy, crisp edges, consistent spacing and restrained visual effects; keep text legible and include only requested labels.',
+  parallax: 'Create one seamless game parallax background depth layer, wide composition, consistent horizon and lighting, clear silhouette separation, no foreground characters or HUD elements.',
+  texture: 'Create a seamless, tileable PBR-ready game texture or material surface. Use edge-matched repeating details, even texel density, controlled roughness cues, no perspective, no lighting gradients, no text, no border and no isolated object.',
+  sprite: 'Create one game-ready 2D sprite with a clean readable silhouette, consistent pivot, complete uncropped subject, transparent or explicitly requested background, crisp edges and no unintended shadow outside the sprite bounds.',
+  spritesheet: 'Create a tightly aligned game spritesheet on a strict equal-cell grid. Keep every frame fully inside its own cell, identical character scale and pivot, consistent baseline and lighting, transparent background, no labels, no cell borders and no overlap. Preserve the requested action sequence across frames.',
+  tile: 'Create a seamless top-down or requested-projection game tile. All four edges must match for repetition; preserve consistent scale, lighting and texel density, with no perspective distortion, border, text or isolated object.',
+  atlas: 'Create a game-ready texture or sprite atlas with a strict evenly spaced grid, consistent cell dimensions, clean transparent gutters, no overlap, no labels and no cropped content. Preserve the requested UV or frame grouping as a clear regular layout.',
+  vfx: 'Create a game VFX sprite-sheet study with a clear frame-by-frame progression, consistent canvas and pivot, transparent background, contained particles, no labels and no overlap between frames. Keep the effect readable at small mobile-game display sizes.',
+};
+
+/** Add role-specific art direction without changing the user's original brief. */
+export function buildLocalDiffusionPrompt(
+  prompt: string,
+  role: LocalDiffusionAssetRole,
+  cameraView: LocalDiffusionCameraView = 'front-right-45'
+): string {
+  const brief = prompt.trim();
+  if (!brief) throw new Error('LOCAL_DIFFUSION_PROMPT_REQUIRED');
+  return `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
+}
+
+export interface LocalDiffusionRefinement {
+  steps: number;
+  denoisingStrength: number;
+  upscaler?: 'Latent';
+}
+
+export interface LocalDiffusionOptions {
+  baseUrl: string;
+  prompt: string;
+  negativePrompt?: string;
+  width?: number;
+  height?: number;
+  steps?: number;
+  refinement?: LocalDiffusionRefinement;
+  /** Optional WebP reference; caller must verify the model's ref_images capability first. */
+  referenceImage?: Uint8Array;
+  seed?: number;
+  signal?: AbortSignal;
+  fetchImpl?: typeof fetch;
+}
+
+/** Model capability is advertised per generation mode by stable-diffusion.cpp. */
+export function supportsLocalDiffusionRefinement(capabilities: Record<string, unknown>): boolean {
+  const modes = capabilities.features_by_mode;
+  if (!modes || typeof modes !== 'object' || Array.isArray(modes)) return false;
+  const imageFeatures = (modes as Record<string, unknown>).img_gen;
+  if (!imageFeatures || typeof imageFeatures !== 'object' || Array.isArray(imageFeatures)) return false;
+  const hires = (imageFeatures as Record<string, unknown>).hires === true;
+  const upscalers = capabilities.upscalers;
+  const hasLatent = Array.isArray(upscalers) && upscalers.some((item) =>
+    Boolean(item && typeof item === 'object' && (item as Record<string, unknown>).name === 'Latent')
+  );
+  return hires && hasLatent;
+}
+
+/** Model must advertise ref_images in features_by_mode.img_gen. */
+export function supportsLocalDiffusionReferenceImages(capabilities: Record<string, unknown>): boolean {
+  const modes = capabilities.features_by_mode;
+  if (!modes || typeof modes !== 'object' || Array.isArray(modes)) return false;
+  const imageFeatures = (modes as Record<string, unknown>).img_gen;
+  return Boolean(imageFeatures && typeof imageFeatures === 'object'
+    && !Array.isArray(imageFeatures)
+    && (imageFeatures as Record<string, unknown>).ref_images === true);
+}
+
+function encodeReferenceImage(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+  return btoa(binary);
+}
+
+export interface LocalDiffusionImage {
+  bytes: Uint8Array;
+  seed: number;
+  width: number;
+  height: number;
+  mimeType: 'image/webp';
+}
+
+const MAX_PROMPT_LENGTH = 4000;
+const MAX_NEGATIVE_PROMPT_LENGTH = 1200;
+const MAX_OUTPUT_BYTES = 350 * 1024;
+
+function isPrivateIpv4(host: string): boolean {
+  const parts = host.split('.');
+  if (parts.length !== 4 || parts.some((part) => !/^\d{1,3}$/.test(part))) return false;
+  const octets = parts.map(Number);
+  if (octets.some((part) => part < 0 || part > 255)) return false;
+  return octets[0] === 10 ||
+    (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+    (octets[0] === 192 && octets[1] === 168) ||
+    (octets[0] === 127) ||
+    (octets[0] === 169 && octets[1] === 254);
+}
+
+function isLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return host === 'localhost' ||
+    host === '::1' ||
+    /^(?:fc|fd)[0-9a-f]{2}:/i.test(host) ||
+    host.startsWith('fe80:') ||
+    host.endsWith('.local') ||
+    isPrivateIpv4(host);
+}
+
+/** Restrict the adapter to loopback/private LAN hosts; public inference URLs are rejected. */
+export function normalizeLocalDiffusionBaseUrl(raw: string): string {
+  if (typeof raw !== 'string' || raw.trim().length === 0 || raw.length > 512) {
+    throw new Error('LOCAL_DIFFUSION_URL_INVALID');
+  }
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    throw new Error('LOCAL_DIFFUSION_URL_INVALID');
+  }
+  if (
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !isLocalHost(url.hostname)
+  ) {
+    throw new Error('LOCAL_DIFFUSION_LOCAL_HOST_REQUIRED');
+  }
+  return url.toString().replace(/\/+$/, '');
+}
+
+export function createLocalDiffusionSeed(
+  cryptoSource: Pick<Crypto, 'getRandomValues'> | null = globalThis.crypto
+): number {
+  try {
+    if (cryptoSource && typeof cryptoSource.getRandomValues === 'function') {
+      const value = new Uint32Array(1);
+      cryptoSource.getRandomValues(value);
+      return value[0]!;
+    }
+  } catch {
+    // Creative variation only; this seed is not used for security.
+  }
+  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+}
+
+function decodeBase64(value: string): Uint8Array {
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value) || value.length % 4 !== 0) {
+    throw new Error('LOCAL_DIFFUSION_RESPONSE_INVALID_BASE64');
+  }
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function validateImageBytes(bytes: Uint8Array): void {
+  const isWebp = bytes.byteLength >= 16 &&
+    bytes[0] === 0x52 && bytes[1] === 0x49 &&
+    bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 &&
+    bytes[10] === 0x42 && bytes[11] === 0x50;
+  if (!isWebp) throw new Error('LOCAL_DIFFUSION_RESPONSE_NOT_WEBP');
+  if (bytes.byteLength > MAX_OUTPUT_BYTES) {
+    throw new Error('LOCAL_DIFFUSION_OUTPUT_EXCEEDS_MOBILE_ASSET_LIMIT');
+  }
+}
+
+async function readError(response: Response): Promise<string> {
+  const detail = (await response.text().catch(() => '')).replace(/[\r\n\t]+/g, ' ').slice(0, 240);
+  return detail ? `LOCAL_DIFFUSION_HTTP_${response.status}: ${detail}` : `LOCAL_DIFFUSION_HTTP_${response.status}`;
+}
+
+export async function checkLocalDiffusionServer(
+  baseUrl: string,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal
+): Promise<Record<string, unknown>> {
+  const base = normalizeLocalDiffusionBaseUrl(baseUrl);
+  const response = await fetchImpl(`${base}/sdcpp/v1/capabilities`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  const payload = await response.json() as unknown;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new Error('LOCAL_DIFFUSION_CAPABILITIES_INVALID');
+  }
+
+  const capabilities = payload as Record<string, unknown>;
+  const model = capabilities.model;
+  const modelName = model && typeof model === 'object' && !Array.isArray(model)
+    ? (model as Record<string, unknown>).name
+    : undefined;
+  if (typeof modelName !== 'string' || modelName.trim().length === 0) {
+    throw new Error('LOCAL_DIFFUSION_MODEL_NOT_LOADED');
+  }
+
+  const supportedModes = capabilities.supported_modes;
+  if (!Array.isArray(supportedModes) || !supportedModes.includes('img_gen')) {
+    throw new Error('LOCAL_DIFFUSION_IMAGE_GENERATION_UNSUPPORTED');
+  }
+
+  const formatsByMode = capabilities.output_formats_by_mode;
+  const imageFormats = formatsByMode && typeof formatsByMode === 'object' && !Array.isArray(formatsByMode)
+    ? (formatsByMode as Record<string, unknown>).img_gen
+    : undefined;
+  if (!Array.isArray(imageFormats) || !imageFormats.includes('webp')) {
+    throw new Error('LOCAL_DIFFUSION_WEBP_UNSUPPORTED');
+  }
+
+  return capabilities;
+}
+
+export async function generateLocalDiffusionImage(
+  options: LocalDiffusionOptions
+): Promise<LocalDiffusionImage> {
+  const base = normalizeLocalDiffusionBaseUrl(options.baseUrl);
+  const prompt = options.prompt.trim();
+  const negativePrompt = (options.negativePrompt || '').trim();
+  const width = options.width ?? 512;
+  const height = options.height ?? 512;
+  const steps = options.steps;
+  const seed = options.seed ?? createLocalDiffusionSeed();
+
+  if (!prompt || prompt.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_PROMPT_INVALID');
+  if (negativePrompt.length > MAX_NEGATIVE_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_NEGATIVE_PROMPT_INVALID');
+  if (!Number.isInteger(width) || !Number.isInteger(height) ||
+      width < 256 || height < 256 || width > 768 || height > 768 ||
+      width % 64 !== 0 || height % 64 !== 0) {
+    throw new Error('LOCAL_DIFFUSION_DIMENSIONS_INVALID');
+  }
+  if (steps !== undefined && (!Number.isInteger(steps) || steps < 1 || steps > 30)) {
+    throw new Error('LOCAL_DIFFUSION_STEPS_INVALID');
+  }
+  const refinement = options.refinement;
+  if (options.referenceImage) validateImageBytes(options.referenceImage);
+  if (refinement && (
+    !Number.isInteger(refinement.steps) || refinement.steps < 1 || refinement.steps > 20 ||
+    !Number.isFinite(refinement.denoisingStrength) ||
+    refinement.denoisingStrength < 0.05 || refinement.denoisingStrength > 0.5 ||
+    (refinement.upscaler !== undefined && refinement.upscaler !== 'Latent')
+  )) {
+    throw new Error('LOCAL_DIFFUSION_REFINEMENT_INVALID');
+  }
+  if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
+    throw new Error('LOCAL_DIFFUSION_SEED_INVALID');
+  }
+
+  // Native stable-diffusion.cpp controls are carried by its documented extension tag.
+  const nativeArgs = {
+    seed,
+    negative_prompt: negativePrompt,
+    ...(steps === undefined ? {} : { sample_params: { sample_steps: steps } }),
+    ...(options.referenceImage ? { ref_images: [`data:image/webp;base64,${encodeReferenceImage(options.referenceImage)}`] } : {}),
+    ...(refinement ? {
+      hires: {
+        enabled: true,
+        upscaler: refinement.upscaler ?? 'Latent',
+        scale: 1,
+        target_width: width,
+        target_height: height,
+        steps: refinement.steps,
+        denoising_strength: refinement.denoisingStrength,
+        upscale_tile_size: 128,
+      },
+    } : {}),
+  };
+  const promptWithControls = `${prompt} <sd_cpp_extra_args>${JSON.stringify(nativeArgs)}</sd_cpp_extra_args>`;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const response = await fetchImpl(`${base}/v1/images/generations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      prompt: promptWithControls,
+      n: 1,
+      size: `${width}x${height}`,
+      output_format: 'webp',
+      output_compression: 65,
+    }),
+    signal: options.signal,
+  });
+  if (!response.ok) throw new Error(await readError(response));
+
+  const payload = await response.json() as {
+    data?: Array<{ b64_json?: unknown }>;
+  };
+  const encoded = payload.data?.[0]?.b64_json;
+  if (typeof encoded !== 'string') throw new Error('LOCAL_DIFFUSION_RESPONSE_MISSING_IMAGE');
+  const bytes = decodeBase64(encoded);
+  validateImageBytes(bytes);
+
+  return { bytes, seed, width, height, mimeType: 'image/webp' };
+}

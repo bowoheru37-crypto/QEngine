@@ -1,0 +1,354 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement, refineProceduralSvg, refineProceduralMesh, refineProceduralShader, refineProceduralParallaxLayers, refineProceduralRgbaTile } from './proceduralRefinement.ts';
+import {
+  buildLocalDiffusionPrompt,
+  LOCAL_DIFFUSION_CAMERA_VIEWS,
+  checkLocalDiffusionServer,
+  createLocalDiffusionSeed,
+  generateLocalDiffusionImage,
+  normalizeLocalDiffusionBaseUrl,
+  supportsLocalDiffusionRefinement,
+  supportsLocalDiffusionReferenceImages,
+} from './localDiffusion.ts';
+
+const webp = Uint8Array.from([
+  0x52, 0x49, 0x46, 0x46, 0x08, 0, 0, 0,
+  0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
+]);
+const encoded = Buffer.from(webp).toString('base64');
+
+test('local diffusion accepts loopback and private LAN endpoints only', () => {
+  assert.equal(normalizeLocalDiffusionBaseUrl('http://127.0.0.1:8368/'), 'http://127.0.0.1:8368');
+  assert.equal(normalizeLocalDiffusionBaseUrl('http://192.168.1.22:8368'), 'http://192.168.1.22:8368');
+  assert.equal(normalizeLocalDiffusionBaseUrl('http://qengine.local:8368'), 'http://qengine.local:8368');
+  assert.throws(() => normalizeLocalDiffusionBaseUrl('https://api.example.com'), /LOCAL_HOST_REQUIRED/);
+  assert.throws(() => normalizeLocalDiffusionBaseUrl('http://fc.example.com:8368'), /LOCAL_HOST_REQUIRED/);
+  assert.throws(() => normalizeLocalDiffusionBaseUrl('http://user:pass@127.0.0.1:8368'), /LOCAL_HOST_REQUIRED/);
+});
+
+test('local seed uses crypto when available and a fallback when explicitly unavailable', () => {
+  assert.equal(createLocalDiffusionSeed({
+    getRandomValues<T extends ArrayBufferView | null>(array: T): T {
+      (array as unknown as Uint32Array)[0] = 123456;
+      return array;
+    },
+  }), 123456);
+  assert.equal(typeof createLocalDiffusionSeed(null), 'number');
+});
+
+test('capability check calls only the local stable-diffusion.cpp endpoint', async () => {
+  let called = '';
+  const result = await checkLocalDiffusionServer('http://127.0.0.1:8368', async (input) => {
+    called = String(input);
+    return new Response(JSON.stringify({ supported_modes: ['img_gen'], model: { name: 'fixture-model' }, output_formats_by_mode: { img_gen: ['png', 'webp'] } }), { status: 200 });
+  });
+  assert.equal(called, 'http://127.0.0.1:8368/sdcpp/v1/capabilities');
+  assert.deepEqual(result.supported_modes, ['img_gen']);
+});
+
+test('capability check rejects an API that responds but has no loaded model', async () => {
+  await assert.rejects(
+    checkLocalDiffusionServer('http://127.0.0.1:8368', async () =>
+      new Response(JSON.stringify({ supported_modes: ['img_gen'], model: { name: '' }, output_formats_by_mode: { img_gen: ['webp'] } }), { status: 200 })
+    ),
+    /LOCAL_DIFFUSION_MODEL_NOT_LOADED/
+  );
+});
+
+test('capability check rejects runtimes without image generation or WebP support', async () => {
+  await assert.rejects(
+    checkLocalDiffusionServer('http://127.0.0.1:8368', async () =>
+      new Response(JSON.stringify({ supported_modes: ['vid_gen'], model: { name: 'fixture-model' }, output_formats_by_mode: { img_gen: ['png'] } }), { status: 200 })
+    ),
+    /LOCAL_DIFFUSION_IMAGE_GENERATION_UNSUPPORTED/
+  );
+  await assert.rejects(
+    checkLocalDiffusionServer('http://127.0.0.1:8368', async () =>
+      new Response(JSON.stringify({ supported_modes: ['img_gen'], model: { name: 'fixture-model' }, output_formats_by_mode: { img_gen: ['png'] } }), { status: 200 })
+    ),
+    /LOCAL_DIFFUSION_WEBP_UNSUPPORTED/
+  );
+});
+
+test('image generation sends seed and bounded settings, then validates WebP bytes', async () => {
+  let requestUrl = '';
+  let requestBody: Record<string, unknown> = {};
+  const result = await generateLocalDiffusionImage({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'a photorealistic game hero',
+    negativePrompt: 'blurry',
+    width: 512,
+    height: 512,
+    steps: 4,
+    refinement: { steps: 6, denoisingStrength: 0.25, upscaler: 'Latent' },
+    seed: 42,
+    fetchImpl: async (input, init) => {
+      requestUrl = String(input);
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 });
+    },
+  });
+  assert.equal(requestUrl, 'http://127.0.0.1:8368/v1/images/generations');
+  assert.equal(result.seed, 42);
+  assert.deepEqual(Array.from(result.bytes), Array.from(webp));
+  const prompt = String(requestBody.prompt);
+  assert.match(prompt, /a photorealistic game hero/);
+  assert.match(prompt, /"seed":42/);
+  assert.match(prompt, /"negative_prompt":"blurry"/);
+  assert.match(prompt, /"sample_steps":4/);
+  assert.equal(requestBody.output_format, 'webp');
+  assert.equal(requestBody.output_compression, 65);
+});
+
+test('image generation leaves sampling steps to the loaded model defaults when unspecified', async () => {
+  let requestBody: Record<string, unknown> = {};
+  await generateLocalDiffusionImage({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'a photorealistic game hero',
+    seed: 43,
+    fetchImpl: async (_input, init) => {
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 });
+    },
+  });
+  const prompt = String(requestBody.prompt);
+  assert.match(prompt, /"seed":43/);
+  assert.doesNotMatch(prompt, /sample_steps/);
+});
+
+
+test('second-pass refinement is enabled only when the local model advertises hires and Latent upscaling', () => {
+  assert.equal(supportsLocalDiffusionRefinement({
+    features_by_mode: { img_gen: { hires: true } },
+    upscalers: [{ name: 'Latent', model: false }],
+  }), true);
+  assert.equal(supportsLocalDiffusionRefinement({
+    features_by_mode: { img_gen: { hires: false } },
+    upscalers: [{ name: 'Latent', model: false }],
+  }), false);
+  assert.equal(supportsLocalDiffusionRefinement({
+    features_by_mode: { img_gen: { hires: true } },
+    upscalers: [{ name: 'Lanczos', model: false }],
+  }), false);
+  assert.equal(supportsLocalDiffusionRefinement({
+    features_by_mode: { img_gen: { hires: true } },
+  }), false);
+  assert.equal(supportsLocalDiffusionRefinement({
+    features_by_mode: [{ hires: true }],
+    upscalers: [{ name: 'Latent', model: false }],
+  }), false);
+});
+
+test('image generation rejects invalid prompt, dimensions, oversized and malformed responses', async () => {
+  const base = { baseUrl: 'http://127.0.0.1:8368', prompt: 'hero' };
+  await assert.rejects(generateLocalDiffusionImage({ ...base, prompt: ' ' }), /PROMPT_INVALID/);
+  await assert.rejects(generateLocalDiffusionImage({ ...base, width: 500 }), /DIMENSIONS_INVALID/);
+  await assert.rejects(generateLocalDiffusionImage({ ...base, steps: 31 }), /STEPS_INVALID/);
+  await assert.rejects(generateLocalDiffusionImage({ ...base, refinement: { steps: 21, denoisingStrength: 0.25 } }), /REFINEMENT_INVALID/);
+  await assert.rejects(generateLocalDiffusionImage({ ...base, refinement: { steps: 4, denoisingStrength: 0.8 } }), /REFINEMENT_INVALID/);
+  await assert.rejects(generateLocalDiffusionImage({
+    ...base,
+    fetchImpl: async () => new Response(JSON.stringify({ data: [{ b64_json: 'bm90LWltYWdl' }] }), { status: 200 }),
+  }), /NOT_WEBP/);
+  const largeWebp = Buffer.alloc(360 * 1024);
+  largeWebp.set(webp);
+  await assert.rejects(generateLocalDiffusionImage({
+    ...base,
+    fetchImpl: async () => new Response(JSON.stringify({ data: [{ b64_json: largeWebp.toString('base64') }] }), { status: 200 }),
+  }), /EXCEEDS_MOBILE_ASSET_LIMIT/);
+});
+
+
+test('role-aware prompt conditioning preserves the brief and changes the asset direction, including seamless textures', () => {
+  const brief = 'A silver-haired ranger in a moonlit forest, emerald cloak';
+  const character = buildLocalDiffusionPrompt(brief, 'character');
+  const scene = buildLocalDiffusionPrompt(brief, 'scene');
+  assert.ok(character.startsWith(brief));
+  assert.match(character, /full-body game character/);
+  assert.match(scene, /game environment background/);
+  assert.notEqual(character, scene);
+  const texture = buildLocalDiffusionPrompt('weathered basalt with fine mineral flecks', 'texture');
+  assert.match(texture, /seamless, tileable PBR-ready game texture/);
+  assert.match(texture, /weathered basalt with fine mineral flecks/);
+  assert.notEqual(texture, scene);
+
+  const sprite = buildLocalDiffusionPrompt('a silver ranger idle pose', 'sprite');
+  const spritesheet = buildLocalDiffusionPrompt('a silver ranger eight-frame run cycle', 'spritesheet');
+  const tile = buildLocalDiffusionPrompt('mossy stone floor', 'tile');
+  const atlas = buildLocalDiffusionPrompt('hand-painted armor atlas', 'atlas');
+  const vfx = buildLocalDiffusionPrompt('blue magical burst', 'vfx');
+  assert.match(sprite, /one game-ready 2D sprite/);
+  assert.match(spritesheet, /strict equal-cell grid/);
+  assert.match(tile, /All four edges must match/);
+  assert.match(atlas, /strict evenly spaced grid/);
+  assert.match(vfx, /frame-by-frame progression/);
+  assert.equal(new Set([sprite, spritesheet, tile, atlas, vfx]).size, 5);
+  assert.throws(() => buildLocalDiffusionPrompt('   ', 'scene'), /LOCAL_DIFFUSION_PROMPT_REQUIRED/);
+});
+
+
+test('camera prompt system covers eight yaw directions and perspective studies', () => {
+  const yawViews = LOCAL_DIFFUSION_CAMERA_VIEWS.filter((view) => /^(front|right|rear|back|left)/.test(view.value));
+  assert.equal(yawViews.length, 8);
+  assert.equal(new Set(yawViews.map((view) => view.value)).size, 8);
+  const prompts = yawViews.map((view) => buildLocalDiffusionPrompt('A silver ranger', 'character', view.value));
+  assert.equal(new Set(prompts).size, 8);
+  assert.match(buildLocalDiffusionPrompt('A fantasy city', 'scene', 'isometric-orthographic'), /true isometric orthographic projection/);
+  assert.match(buildLocalDiffusionPrompt('A fantasy city', 'scene', 'high-angle-perspective'), /high-angle perspective camera/);
+});
+
+
+test('shared procedural refinement exposes bounded multi-pass schedules for every generator domain', () => {
+  const domains = ['image', 'scene', 'sprite', 'tile', 'spritesheet', 'atlas', 'mesh', 'vertex', 'shader', 'vfx', 'parallax', 'texture', 'audio', 'video', 'source-code', 'game'] as const;
+  for (const domain of domains) {
+    const schedule = createProceduralRefinementSchedule({ domain, quality: 'detail', seed: 42 });
+    assert.ok(schedule.length >= 2 && schedule.length <= 5, domain);
+    assert.ok(schedule.every((stage) => stage.strength >= 0 && stage.strength <= 0.25), domain);
+  }
+});
+
+test('procedural refinement is deterministic, multi-pass and preserves signal dimensions', () => {
+  const input = Float32Array.from([0, 0.2, 0.9, -0.8, 0.1, 0]);
+  const stages = createProceduralRefinementSchedule({ domain: 'audio', quality: 'detail', seed: 9 });
+  const first = refineProceduralSignal(input, stages);
+  const second = refineProceduralSignal(input, stages);
+  assert.equal(first.length, input.length);
+  assert.deepEqual(Array.from(first), Array.from(second));
+  assert.notDeepEqual(Array.from(first), Array.from(input));
+});
+
+test('procedural refinement enforces stage bounds and supports cancellation', () => {
+  assert.throws(() => runProceduralRefinement(1, Array.from({ length: 6 }, () => ({ id: 'detail' as const, strength: 0.1 })), (value) => value + 1), /STAGE_LIMIT/);
+  assert.throws(() => runProceduralRefinement(1, [{ id: 'detail', strength: 0.5 }], (value) => value + 1), /STRENGTH_INVALID/);
+  const controller = new AbortController();
+  controller.abort();
+  assert.throws(() => runProceduralRefinement(1, [{ id: 'detail', strength: 0.1 }], (value) => value + 1, controller.signal), /AbortError/);
+});
+
+
+test('SVG refinement applies bounded structural and safety passes', () => {
+  const stages = createProceduralRefinementSchedule({ domain: 'scene', quality: 'detail', seed: 7 });
+  const svg = refineProceduralSvg('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4" viewBox="0 0 4 4"><rect width="4" height="4"/></svg>', stages, 7);
+  assert.match(svg, /data-qengine-refined="true"/);
+  assert.throws(() => refineProceduralSvg('<svg viewBox="0 0 1 1"><script>alert(1)</script></svg>', stages, 7), /SVG_UNSAFE_CONTENT/);
+  assert.throws(() => refineProceduralSvg('<svg width="1" height="1"></svg>', stages, 7), /SVG_STRUCTURE_INVALID/);
+});
+
+test('mesh refinement welds duplicate vertices and removes degenerate faces without invalid indices', () => {
+  const stages = createProceduralRefinementSchedule({ domain: 'mesh', quality: 'detail', seed: 11 });
+  const refined = refineProceduralMesh({
+    positions: Float32Array.from([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0]),
+    indices: Uint32Array.from([0, 1, 2, 0, 3, 1]),
+  }, stages);
+  assert.equal(refined.positions.length, 9);
+  assert.deepEqual(Array.from(refined.indices), [0, 1, 2]);
+  assert.ok(Array.from(refined.indices).every((index) => index < refined.positions.length / 3));
+  assert.throws(() => refineProceduralMesh({
+    positions: Float32Array.from([0, 0, Number.NaN]),
+    indices: Uint32Array.from([0, 0, 0]),
+  }, stages), /COORDINATE_INVALID/);
+});
+
+
+test('shader refinement validates Godot shader domain and balanced source', () => {
+  const stages = createProceduralRefinementSchedule({ domain: 'shader', quality: 'detail', seed: 99 });
+  const shader = [
+    'shader_type spatial;',
+    'render_mode diffuse_lambert;',
+    'uniform float pulse = 1.0;',
+    'void fragment() {',
+    '  ALBEDO = vec3(pulse); // braces in comment: }',
+    '  EMISSION = vec3(0.0);',
+    '}',
+  ].join('\n');
+  assert.equal(refineProceduralShader(shader, stages, 99, 'spatial'), shader);
+  assert.throws(() => refineProceduralShader(shader, stages, 99, 'canvas_item'), /TYPE_MISMATCH/);
+  assert.throws(() => refineProceduralShader('void fragment() {', stages, 99), /TYPE_MISSING/);
+  assert.throws(() => refineProceduralShader('shader_type spatial; void fragment() { ALBEDO = vec3(1.0);', stages, 99), /UNCLOSED_TOKEN/);
+  assert.throws(() => refineProceduralShader('shader_type spatial; void fragment() { ALBEDO = vec3(NaN); }', stages, 99), /NONFINITE/);
+});
+
+test('parallax refinement validates, deduplicates and orders depth layers', () => {
+  const stages = createProceduralRefinementSchedule({ domain: 'parallax', quality: 'balanced', seed: 100 });
+  const refined = refineProceduralParallaxLayers([
+    { id: 'foreground', depth: 0.9, offsetX: 2 },
+    { id: 'background', depth: 0.1, opacity: 0.8 },
+    { id: 'midground', depth: 0.5, scale: 1.1 },
+  ], stages);
+  assert.deepEqual(refined.map((layer) => layer.id), ['background', 'midground', 'foreground']);
+  assert.throws(() => refineProceduralParallaxLayers([
+    { id: 'same', depth: 0.1 }, { id: 'same', depth: 0.2 },
+  ], stages), /PARALLAX_ID_INVALID/);
+  assert.throws(() => refineProceduralParallaxLayers([
+    { id: 'far', depth: 1.5 }, { id: 'near', depth: 0.1 },
+  ], stages), /PARALLAX_RANGE_INVALID/);
+});
+
+
+test('RGBA tile refinement makes opposite pixel edges match while preserving the interior', () => {
+  const width = 64;
+  const height = 64;
+  const pixels = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const index = (y * width + x) * 4;
+      pixels[index] = x < width / 2 ? 255 : 0;
+      pixels[index + 1] = y < height / 2 ? 0 : 255;
+      pixels[index + 2] = (x * 3 + y * 7) & 0xff;
+      pixels[index + 3] = 255;
+    }
+  }
+  const stages = createProceduralRefinementSchedule({ domain: 'tile', quality: 'balanced', seed: 12 });
+  const refined = refineProceduralRgbaTile(pixels, width, height, stages);
+  for (let y = 0; y < height; y += 1) {
+    assert.deepEqual(Array.from(refined.slice((y * width) * 4, (y * width) * 4 + 4)),
+      Array.from(refined.slice((y * width + width - 1) * 4, (y * width + width) * 4)));
+  }
+  for (let x = 0; x < width; x += 1) {
+    assert.deepEqual(Array.from(refined.slice(x * 4, x * 4 + 4)),
+      Array.from(refined.slice(((height - 1) * width + x) * 4, ((height - 1) * width + x) * 4 + 4)));
+  }
+  const center = (32 * width + 32) * 4;
+  assert.deepEqual(Array.from(refined.slice(center, center + 4)), Array.from(pixels.slice(center, center + 4)));
+  assert.throws(() => refineProceduralRgbaTile(new Uint8ClampedArray(12), 4, 4, stages), /RGBA_TILE_INVALID/);
+});
+
+
+test('reference-image conditioning is available only when the loaded model advertises it', () => {
+  assert.equal(supportsLocalDiffusionReferenceImages({
+    features_by_mode: { img_gen: { ref_images: true } },
+  }), true);
+  assert.equal(supportsLocalDiffusionReferenceImages({
+    features_by_mode: { img_gen: { ref_images: false } },
+  }), false);
+  assert.equal(supportsLocalDiffusionReferenceImages({
+    features_by_mode: { img_gen: [] },
+  }), false);
+  assert.equal(supportsLocalDiffusionReferenceImages({}), false);
+});
+
+test('image generation transmits an explicitly supplied validated WebP reference image', async () => {
+  let requestPrompt = '';
+  await generateLocalDiffusionImage({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'same character, right side view',
+    referenceImage: webp,
+    seed: 808,
+    fetchImpl: async (_input, init) => {
+      const request = JSON.parse(String(init?.body)) as { prompt: string };
+      requestPrompt = request.prompt;
+      return new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 });
+    },
+  });
+  const match = requestPrompt.match(/<sd_cpp_extra_args>([^<]+)<\/sd_cpp_extra_args>/);
+  assert.ok(match);
+  const args = JSON.parse(match[1]!) as Record<string, unknown>;
+  assert.deepEqual(args.ref_images, [`data:image/webp;base64,${encoded}`]);
+  await assert.rejects(generateLocalDiffusionImage({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'invalid reference',
+    referenceImage: Uint8Array.from([1, 2, 3]),
+    fetchImpl: async () => new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 }),
+  }), /RESPONSE_NOT_WEBP/);
+});

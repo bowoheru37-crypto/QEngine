@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  addAiLearningNote,
+  buildAiLearningContext,
+  createEmptyAiLearningMemory,
+  getAiLearningMemoryStorageKey,
+  loadAiLearningMemory,
+  removeAiLearningNote,
+  rankAiLearningNotes,
+  saveAiLearningMemory,
+  type AiMemoryStorage,
+} from './aiLearningMemory.ts';
+
+class MemoryStorage implements AiMemoryStorage {
+  readonly values = new Map<string, string>();
+  getItem(key: string): string | null { return this.values.get(key) ?? null; }
+  setItem(key: string, value: string): void { this.values.set(key, value); }
+}
+
+test('local learning memory is isolated by user scope and survives reload', () => {
+  const storage = new MemoryStorage();
+  const taught = addAiLearningNote(createEmptyAiLearningMemory(10), {
+    kind: 'preference',
+    content: 'Gunakan siluet yang jelas dan kontras tinggi untuk aset karakter.',
+  }, 11);
+  assert.equal(taught.added, true);
+  assert.ok(saveAiLearningMemory('user-a', taught.memory, storage));
+  assert.equal(loadAiLearningMemory('user-a', storage).notes.length, 1);
+  assert.equal(loadAiLearningMemory('user-b', storage).notes.length, 0);
+  assert.equal(getAiLearningMemoryStorageKey('user-a'), 'qengine-ai-learning-v1:user-a');
+});
+
+test('duplicate taught notes are not inserted twice and note count stays bounded', () => {
+  let memory = createEmptyAiLearningMemory(1);
+  const first = addAiLearningNote(memory, { kind: 'workflow', content: 'Jaga konsistensi pivot sprite.' }, 2);
+  memory = first.memory;
+  const duplicate = addAiLearningNote(memory, { kind: 'workflow', content: '  Jaga konsistensi pivot sprite.  ' }, 3);
+  assert.equal(first.added, true);
+  assert.equal(duplicate.added, false);
+  assert.equal(duplicate.memory.notes.length, 1);
+
+  for (let i = 0; i < 45; i += 1) {
+    memory = addAiLearningNote(memory, { kind: 'art-technique', content: `Technique note ${i} for asset generation.` }, 10 + i).memory;
+  }
+  assert.equal(memory.notes.length, 40);
+  assert.equal(memory.notes.some((note) => note.content.includes('Technique note 0')), false);
+});
+
+test('prompt context ranks matching notes and enforces a hard context budget', () => {
+  let memory = createEmptyAiLearningMemory(1);
+  memory = addAiLearningNote(memory, { kind: 'art-technique', content: 'Loomis head construction and consistent facial centerlines.' }, 2).memory;
+  memory = addAiLearningNote(memory, { kind: 'workflow', content: 'Use compressed ambient audio loops for mobile scenes.' }, 3).memory;
+  const relevant = buildAiLearningContext(memory, 'Create a Loomis-based character portrait.', 600);
+  assert.match(relevant, /Loomis head construction/);
+  assert.doesNotMatch(relevant, /compressed ambient audio/);
+  assert.ok(buildAiLearningContext(memory, 'unrelated prompt', 160).length <= 160);
+});
+
+test('invalid or corrupted storage is ignored without throwing', () => {
+  const storage = new MemoryStorage();
+  storage.values.set(getAiLearningMemoryStorageKey('bad'), '{broken');
+  assert.equal(loadAiLearningMemory('bad', storage).notes.length, 0);
+  const brokenStorage: AiMemoryStorage = {
+    getItem: () => null,
+    setItem: () => { throw new Error('quota'); },
+  };
+  assert.equal(saveAiLearningMemory('x', createEmptyAiLearningMemory(), brokenStorage), false);
+});
+
+test('invalid notes are rejected and users can remove taught knowledge', () => {
+  const memory = createEmptyAiLearningMemory();
+  const invalid = addAiLearningNote(memory, { kind: 'preference', content: '   ' }, 2);
+  assert.equal(invalid.added, false);
+  const valid = addAiLearningNote(memory, { kind: 'preference', content: 'Do not alter explicit color choices.' }, 3);
+  assert.equal(valid.added, true);
+  assert.equal(removeAiLearningNote(valid.memory, valid.note!.id, 4).notes.length, 0);
+});
+
+
+test('memory retrieval keeps explicit preferences global and excludes unrelated techniques', () => {
+  let memory = createEmptyAiLearningMemory(1);
+  memory = addAiLearningNote(memory, {
+    kind: 'preference',
+    content: 'Always preserve the requested silhouette and never override explicit constraints.',
+  }, 2).memory;
+  memory = addAiLearningNote(memory, {
+    kind: 'art-technique',
+    content: 'Use Loomis cranial sphere construction and facial centerlines for portraits.',
+  }, 3).memory;
+  const unrelated = buildAiLearningContext(memory, 'Create a coastal puzzle map with readable tile paths.');
+  assert.match(unrelated, /Always preserve the requested silhouette/);
+  assert.doesNotMatch(unrelated, /Loomis cranial sphere/);
+
+  const noGlobalPreference = createEmptyAiLearningMemory(4);
+  const techniqueOnly = addAiLearningNote(noGlobalPreference, {
+    kind: 'art-technique',
+    content: 'Use Loomis cranial sphere construction and facial centerlines for portraits.',
+  }, 5).memory;
+  assert.equal(buildAiLearningContext(techniqueOnly, 'Create a coastal puzzle map.'), '');
+});
+
+
+test('hybrid retrieval ranks prompt-matched techniques and keeps global preferences bounded', () => {
+  let memory = createEmptyAiLearningMemory(1);
+  memory = addAiLearningNote(memory, { kind: 'preference', content: 'Always preserve explicit silhouette and palette constraints.' }, 2).memory;
+  memory = addAiLearningNote(memory, { kind: 'art-technique', content: 'Use Loomis cranial sphere, brow line and jaw wedge for character portraits.' }, 3).memory;
+  memory = addAiLearningNote(memory, { kind: 'workflow', content: 'Use deterministic tile pivots and atlas frame metadata for spritesheets.' }, 4).memory;
+  memory = addAiLearningNote(memory, { kind: 'art-technique', content: 'Use physically based roughness and metallic maps for a 3D prop.' }, 5).memory;
+
+  const portrait = rankAiLearningNotes(memory, 'Create a character portrait using Loomis cranial sphere and jaw wedge.');
+  assert.equal(portrait[0]?.reason, 'global-preference');
+  assert.ok(portrait.some((item) => item.note.content.includes('Loomis cranial sphere')));
+  assert.ok(!portrait.some((item) => item.note.content.includes('tile pivots')));
+
+  const sprite = rankAiLearningNotes(memory, 'Create a spritesheet with atlas frame metadata and deterministic tile pivots.');
+  assert.ok(sprite.some((item) => item.note.content.includes('atlas frame metadata')));
+  assert.ok(!sprite.some((item) => item.note.content.includes('Loomis cranial sphere')));
+
+  const unrelated = rankAiLearningNotes(memory, 'Compose a coastal puzzle soundtrack.');
+  assert.equal(unrelated.filter((item) => item.reason === 'global-preference').length, 1);
+  assert.ok(!unrelated.some((item) => item.note.kind !== 'preference'));
+});

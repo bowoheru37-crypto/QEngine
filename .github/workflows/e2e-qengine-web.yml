@@ -116,11 +116,34 @@ jobs:
         run: |
           mkdir -p artifacts
           NODE_ENV=production bun server.ts >/tmp/qengine-root-server.log 2>&1 &
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health >/dev/null && break; sleep 1; done
+          server_ready=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health >/dev/null; then server_ready=1; break; fi
+            sleep 1
+          done
+          if [ "$server_ready" -ne 1 ]; then
+            cat /tmp/qengine-root-server.log
+            echo "QEngine root server did not become healthy for Lighthouse."
+            exit 1
+          fi
           CHROME_PATH="$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome | head -n 1)"
+          if [ -z "$CHROME_PATH" ]; then echo "Playwright Chrome binary not found."; exit 1; fi
           for run in 1 2 3; do
             "$CHROME_PATH" --version
-            CHROME_PATH="$CHROME_PATH" ./tests/node_modules/.bin/lighthouse http://127.0.0.1:3000 --chrome-flags="--headless --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path="./artifacts/lighthouse-run-$run"
+            attempt=1
+            while [ "$attempt" -le 3 ]; do
+              rm -f "./artifacts/lighthouse-run-$run.report.html" "./artifacts/lighthouse-run-$run.report.json"
+              if CHROME_PATH="$CHROME_PATH" ./tests/node_modules/.bin/lighthouse http://127.0.0.1:3000 --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --only-categories=performance,accessibility,best-practices,seo --output=html,json --output-path="./artifacts/lighthouse-run-$run"; then
+                break
+              fi
+              echo "Lighthouse audit $run failed on attempt $attempt/3; retrying transient Chrome/navigation failures."
+              if [ "$attempt" -eq 3 ]; then
+                echo "Lighthouse audit $run failed after three attempts."
+                exit 1
+              fi
+              sleep 3
+              attempt=$((attempt + 1))
+            done
           done
       - name: Enforce three-run Lighthouse and Web Vitals thresholds
         if: always() && steps.lighthouse-audit.outcome == 'success'
@@ -137,73 +160,43 @@ jobs:
           cls = [item["cumulative-layout-shift"]["numericValue"] for item in audits]
           tbt = [item["total-blocking-time"]["numericValue"] for item in audits]
           unused = []
-          deferred_auth_bytes = []
-          deferred_auth_chunks = []
+          guest_route_auth_bytes = []
+          guest_route_auth_chunks = []
           for item in audits:
             entries = item["unused-javascript"].get("details", {}).get("items", [])
-            # Firebase Auth's Vite output has a small firebaseAuth entry chunk
-            # plus a shared index.esm chunk containing only Firebase Auth SDK
-            # dependencies. Lighthouse sees the latter as unused on the Guest
-            # home route even though it is intentionally deferred until after
-            # the app entry has loaded. Exclude both from route JS waste, but
-            # enforce one combined transfer-size budget and prove the SDK
-            # dependency chunk contains only Firebase-owned modules.
+            # The unauthenticated generator route must not load Firebase Auth at all.
+            # Authentication is now on-demand: persisted sessions, redirects and
+            # explicit auth-gated actions load the SDK only after user intent.
             auth_sdk_entries = [
               entry for entry in entries
-              if any("@firebase/auth/" in source for source in (
-                child.get("source", "") for child in entry.get("subItems", {}).get("items", [])
-              ))
+              if any("@firebase/auth/" in child.get("source", "")
+                for child in entry.get("subItems", {}).get("items", []))
             ]
-            assert len(auth_sdk_entries) == 1, "Expected exactly one deferred Firebase Auth SDK dependency chunk"
-            auth_sdk_entry = auth_sdk_entries[0]
-            auth_sdk_sources = [
-              child.get("source", "")
-              for child in auth_sdk_entry.get("subItems", {}).get("items", [])
-            ]
-            allowed_auth_packages = (
-              "@firebase/auth/", "@firebase/util/", "@firebase/app/",
-              "@firebase/component/", "idb/", "tslib/",
-            )
-            assert auth_sdk_sources and all(
-              any(package in source for package in allowed_auth_packages)
-              for source in auth_sdk_sources
-            ), "Deferred Firebase Auth SDK chunk contains an unexpected non-Firebase dependency"
-
-            route_entries = [
+            auth_entry_chunks = [
               entry for entry in entries
-              if "/assets/firebaseAuth-" not in entry.get("url", "")
-              and entry.get("url") != auth_sdk_entry.get("url")
+              if "/assets/firebaseAuth-" in entry.get("url", "")
             ]
-            unused.append(max((entry.get("wastedBytes", 0) for entry in route_entries), default=0))
+            assert not auth_sdk_entries and not auth_entry_chunks, (
+              "Firebase Auth must not be downloaded on the guest generator route"
+            )
+            unused.append(max((entry.get("wastedBytes", 0) for entry in entries), default=0))
 
             requests = item["network-requests"].get("details", {}).get("items", [])
-            auth_requests = [
+            requested_auth_entry = [
               request for request in requests
               if "/assets/firebaseAuth-" in request.get("url", "")
             ]
-            assert len(auth_requests) == 1, "Firebase Auth must load exactly once as a dedicated deferred chunk"
-            auth_sdk_requests = [
+            sdk_urls = {entry.get("url") for entry in auth_sdk_entries if entry.get("url")}
+            requested_auth_sdk = [
               request for request in requests
-              if request.get("url") == auth_sdk_entry.get("url")
+              if request.get("url") in sdk_urls
+              or "/assets/index.esm-" in request.get("url", "")
             ]
-            assert len(auth_sdk_requests) == 1, "Firebase Auth SDK dependency chunk must load exactly once"
-            entry_requests = [
-              request for request in requests
-              if request.get("url", "").endswith(".js")
-              and "/assets/index-" in request.get("url", "")
-            ]
-            assert entry_requests, "Could not identify the root entry bundle"
-            entry_end = entry_requests[0].get("networkEndTime", 0)
-            deferred_requests = auth_requests + auth_sdk_requests
-            assert all(
-              request.get("rendererStartTime", 0) >= entry_end
-              for request in deferred_requests
-            ), "Firebase Auth chunks must not delay the root entry bundle"
-            deferred_auth_bytes.append(sum(request.get("resourceSize", 0) for request in deferred_requests))
-            deferred_auth_chunks.append([
-              {"url": request.get("url"), "resourceSize": request.get("resourceSize", 0)}
-              for request in deferred_requests
-            ])
+            assert not requested_auth_entry and not requested_auth_sdk, (
+              "Guest generator route made a Firebase Auth network request"
+            )
+            guest_route_auth_bytes.append(0)
+            guest_route_auth_chunks.append([])
 
           medians = {
             "performance": statistics.median(scores["performance"]),
@@ -219,8 +212,8 @@ jobs:
             "cls": cls,
             "tbt_ms": tbt,
             "unused_js_bytes": unused,
-            "deferred_auth_bytes": deferred_auth_bytes,
-            "deferred_auth_chunks": deferred_auth_chunks,
+            "guest_route_auth_bytes": guest_route_auth_bytes,
+            "guest_route_auth_chunks": guest_route_auth_chunks,
             "medians": medians,
             "unused_js_baseline_bytes": 143445,
             "unused_js_reduction_percent": round((1 - medians["unused_js_bytes"] / 143445) * 100, 2),
@@ -236,7 +229,7 @@ jobs:
           assert max(cls) <= 0.05, "CLS exceeds 0.05 in at least one run"
           assert max(tbt) <= 150, "TBT exceeds 150ms in at least one run"
           assert medians["unused_js_bytes"] <= 71722, "Root-route unused JavaScript reduction is below 50%"
-          assert max(deferred_auth_bytes) <= 180000, "Deferred Firebase Auth chunks exceed their combined 180KB raw-size budget"
+          assert max(guest_route_auth_bytes) == 0, "Firebase Auth must remain unloaded on the guest generator route"
           PY
 
       - name: Upload Lighthouse report

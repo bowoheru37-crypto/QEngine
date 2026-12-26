@@ -166,6 +166,17 @@ async function mockExternalServices(page) {
 test("root React app generates a 3D fixture, receives keyboard/touch score and exports the Godot ZIP", async ({ page }) => {
   const consoleErrors = [];
   const pageErrors = [];
+  const authEntryRequests = [];
+  const authSdkRequests = [];
+  page.on("request", request => {
+    const requestPath = new URL(request.url()).pathname;
+    if (requestPath.includes("/assets/firebaseAuth-") && requestPath.endsWith(".js")) {
+      authEntryRequests.push(request.url());
+    }
+    if (requestPath.includes("/assets/index.esm-") && requestPath.endsWith(".js")) {
+      authSdkRequests.push(request.url());
+    }
+  });
   page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
   page.on("pageerror", error => pageErrors.push(error.message));
   await mockExternalServices(page);
@@ -184,11 +195,18 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
+  // The guest generator must not download the Firebase Auth entry chunk on
+  // initial page load or while using a local game workspace. Opening the Studio menu below is the explicit account workflow.
+  expect(authEntryRequests).toHaveLength(0);
   await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("Generate deterministic 3D fixture");
   await page.getByRole("button", { name: "Buat Game" }).click();
 
   const game = page.frameLocator("iframe");
   await expect(game.getByRole("button", { name: "Mulai" })).toBeVisible();
+  // A locally generated workspace remains usable without Firebase; Auth is
+  // required only after the user opens the Studio menu or cloud workflow.
+  expect(authEntryRequests).toHaveLength(0);
+  expect(authSdkRequests).toHaveLength(0);
   await game.getByRole("button", { name: "Mulai" }).click();
   await expect(page.getByTestId("game-score")).toHaveText("0");
 
@@ -201,6 +219,9 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
   await expect(page.getByTestId("game-score")).toHaveText("135");
 
   await page.getByRole("button", { name: "Menu lainnya" }).click();
+  await expect(page.getByText("Menu Studio")).toBeVisible();
+  await expect.poll(() => authEntryRequests.length).toBe(1);
+  await expect.poll(() => authSdkRequests.length).toBe(1);
   const downloadPromise = page.waitForEvent("download");
   await page.getByText("Unduh Proyek Godot 4 (.zip)").click();
   const download = await downloadPromise;
@@ -287,14 +308,14 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
     "base64"
   );
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
-  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.mp3,.ogg,.wav");
+  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.svg,.mp3,.ogg,.wav");
 
   // Browser accept filters are only a UX hint: a crafted file selection must
   // still be rejected by byte-level format inspection before IndexedDB writes.
   await input.setInputFiles({
-    name: "untrusted.svg",
-    mimeType: "image/svg+xml",
-    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+    name: "untrusted.html",
+    mimeType: "text/html",
+    buffer: Buffer.from("<!doctype html><script>alert(1)</script>")
   });
   await expect(page.getByRole("alert")).toContainText("Format file belum didukung");
   await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
@@ -625,7 +646,7 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   expect(submitted[0].prompt).toContain("Jangan menganggap URL repository");
 });
 
-test("Firebase auth initializes after first render and is shared with account UI", async ({ page }) => {
+test("Firebase auth stays unloaded on guest home and initializes when account UI opens", async ({ page }) => {
   const firebaseChunkRequests = [];
   page.on("request", request => {
     if (request.url().includes("firebaseAuth-") || request.url().includes("firebase-")) firebaseChunkRequests.push(request.url());
@@ -634,10 +655,11 @@ test("Firebase auth initializes after first render and is shared with account UI
   await mockExternalServices(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
-  await expect.poll(() => firebaseChunkRequests.length, { timeout: 5000 }).toBe(1);
+  expect(firebaseChunkRequests).toHaveLength(0);
 
   await page.getByRole("button", { name: "Menu lainnya" }).click();
-  await expect.poll(() => firebaseChunkRequests.length).toBe(1);
+  await expect(page.getByText("Menu Studio")).toBeVisible();
+  await expect.poll(() => firebaseChunkRequests.length, { timeout: 5000 }).toBe(1);
 });
 
 test("starter game payload is fetched only after the user selects the starter game", async ({ page }) => {
@@ -690,7 +712,7 @@ test("Project Asset Studio remains usable on a narrow mobile viewport", async ({
     "base64"
   );
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
-  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.mp3,.ogg,.wav");
+  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.svg,.mp3,.ogg,.wav");
   await input.setInputFiles({ name: "mobile.png", mimeType: "image/png", buffer: png });
   await expect(page.getByRole("button", { name: "mobile.png" })).toBeVisible();
   await expect(page.locator('img[alt="mobile.png"]')).toBeVisible();
@@ -716,6 +738,97 @@ test("Project Asset Studio remains usable on a narrow mobile viewport", async ({
   await expect(page.getByText("Belum ada aset pada proyek ini.")).toBeVisible();
 });
 
+
+test("Asset Studio generates an image through a mocked private local diffusion runtime", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockExternalServices(page);
+  const webp = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==";
+  let generationRequest = null;
+  await page.route("http://127.0.0.1:8368/**", async route => {
+    const corsHeaders = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-headers": "content-type",
+      "access-control-allow-private-network": "true"
+    };
+    if (route.request().method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: corsHeaders });
+    }
+    const url = new URL(route.request().url());
+    if (url.pathname === "/sdcpp/v1/capabilities") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: corsHeaders,
+        body: JSON.stringify({ supported_modes: ["img_gen"], model: { name: "local-fixture" }, output_formats_by_mode: { img_gen: ["png", "webp"] }, features_by_mode: { img_gen: { hires: true } }, upscalers: [{ name: "Latent", model: false }] })
+      });
+    }
+    if (url.pathname === "/v1/images/generations") {
+      generationRequest = route.request().postDataJSON();
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: corsHeaders,
+        body: JSON.stringify({ data: [{ b64_json: webp }] })
+      });
+    }
+    return route.fulfill({ status: 404, headers: corsHeaders, body: "not found" });
+  });
+  await page.route("**/api/games/generate-stream", route => {
+    const body = [
+      'event: progress\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\n\n") + "\n\n";
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      headers: { "cache-control": "no-cache" },
+      body
+    });
+  });
+
+  await page.goto("/");
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("Local diffusion asset fixture");
+  await page.getByRole("button", { name: "Buat Game" }).click();
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
+  await page.getByRole("button", { name: "Buat game baru" }).click();
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+
+  await expect(page.getByRole("heading", { name: "Local Diffusion Studio" })).toBeVisible();
+  await page.getByRole("button", { name: "Hubungkan" }).click();
+  await expect(page.getByText("Terhubung", { exact: true })).toBeVisible();
+  await page.getByLabel("Prompt visual aset").fill("A detailed fantasy ranger character, full body, neutral studio lighting");
+  await page.getByLabel("Negative prompt").fill("blurry, malformed anatomy, watermark");
+  await page.getByLabel("Peran aset").selectOption("character");
+  for (const role of ["sprite", "spritesheet", "tile", "atlas", "vfx"]) {
+    await expect(page.getByLabel("Peran aset").locator(`option[value="${role}"]`)).toHaveCount(1);
+  }
+  await page.getByLabel("Arah / kamera").selectOption("right-90");
+  await page.getByLabel("Base denoising steps").selectOption("8");
+  await page.getByLabel("Second-pass refinement").selectOption("balanced");
+  await page.getByLabel("Seed (kosong = acak)").fill("4242");
+  await page.getByRole("button", { name: "Generate lokal" }).click();
+
+  const generatedAssetRow = page.getByRole("button", { name: "qengine-character-right-90-4242-s8-r6.webp", exact: false }).first();
+  await expect(generatedAssetRow).toBeVisible();
+  await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 base steps \+ 6 second-pass steps · seed 4242/);
+  expect(generationRequest).not.toBeNull();
+  expect(generationRequest.output_format).toBe("webp");
+  expect(generationRequest.size).toBe("512x512");
+  expect(generationRequest.prompt).toContain('"seed":4242');
+  expect(generationRequest.prompt).toContain('"negative_prompt":"blurry, malformed anatomy, watermark"');
+  expect(generationRequest.prompt).toContain("QEngine asset role: character");
+  expect(generationRequest.prompt).toContain("right side view, 90 degree yaw");
+  expect(generationRequest.prompt).toContain('"hires":{"enabled":true');
+  expect(generationRequest.prompt).toContain('"denoising_strength":0.28');
+  expect(generationRequest.prompt).toContain('"target_width":512,"target_height":512,"steps":6');
+
+  const overflow = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth
+  }));
+  expect(overflow.document).toBeLessThanOrEqual(overflow.viewport);
+});
 
 test("Project Asset Library lets users repair an unresolved legacy game asset reference", async ({ page }) => {
   await mockExternalServices(page);

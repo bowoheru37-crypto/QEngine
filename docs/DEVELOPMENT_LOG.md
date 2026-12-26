@@ -1489,3 +1489,225 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
   - `public/proof/screen_1_prompt.png`, `screen_1b_prompt_filled.png`, `screen_2_loading.png`, `screen_3_start_3d.png`, `screen_4_gameplay_3d.png`, `screen_5_godot_menu.png`, and `workflow_3d_portrait.webm` (3D portrait game proof gallery media).
 - **Remaining Handoff Gates**: This workspace lacks a `.git` repo/remote push state. After committing and pushing to GitHub, run the full exact-head GitHub Actions matrix (`Validate QEngine Web`, `QEngine Web E2E` + 3-run Lighthouse, `Build and deploy QEngine Web`, `Secret Scanning`, `Firebase Firestore Rules`), verify live Google OAuth login/logout + cookie sync on the deployed GitHub Pages / backend URLs, and retest on physical `itel A70` Android Chrome.
 
+### 2026-12-26 — Mungil GenQ creative-variation integration (branch validation pending)
+
+- Source reviewed: user-provided `mungil-genq-merged.zip` (357 archive entries; approximately 6.8 MB uncompressed).
+- Scope selected: adapt the archive's `src/engine/creativeVariation.ts` concept into the canonical QEngine server generation path. The archive also contains local generators, local memory, Loomis drawing, humanoid anatomy/rigging, procedural media and QA modules; these remain under compatibility/licence/dependency audit and are not bulk-copied.
+- Existing canonical overlap confirmed: QEngine already owns concept analysis/planning (`server/conceptIntelligence.ts`, `server/mungilPlanningAdapter.ts`), versioned game DNA (`server/universalGameDNA.ts`), asset intake/pipeline (`server/assetPipeline.ts`, `src/lib/gameAssets.ts`), and Prompt Studio. These are retained as owners; no parallel replacement was created.
+- Files changed on `integration/mungil-genq-creative-intelligence`:
+  - Added `server/creativeVariation.ts`: bounded, prompt-aware variation plan with stable replay by seed/index, per-run variation identity, art direction dimensions, preservation of explicit style/camera/color/exclusion constraints, and character-focused Loomis/Asaro/Reilly/Bridgman/Hampton construction plus eight-direction turnaround and separate camera studies.
+  - Added `server/creativeVariation.test.ts`: deterministic replay, variation divergence, hard constraints, character turnaround, negative color clauses and invalid input tests.
+  - Updated `server.ts`: inject one fresh variation directive into the canonical game-generation prompt; the variation plan is created once per request, so retries retain the same direction.
+  - Updated `package.json`: include the new tests in `test:planning-adapter`.
+- Important limitation: this is prompt orchestration and not a diffusion/image model or proof of photorealistic output. Eight-direction/camera requirements are guidance for character asset generation; generated media still requires artifact inspection, consistency checks and runtime validation.
+- Validation status: GitHub branch created from main `b16de5869e199380f698564b299ea9e61fcecdb8`; exact-head CI has not yet completed at this log entry. No merge to main, deployment, live-provider call or physical-device test is claimed.
+- Next: run exact-head Validate, Web E2E, Agent API Container, MCP Bridge and Secret Scanning; inspect failures; then continue selective adaptation of local memory, procedural drawing, humanoid anatomy and generator QA only where QEngine has no canonical equivalent.
+
+- Follow-up refinement: `server/creativeVariation.ts` now retains multiple requested colors and additional explicit asset exclusions (watermark/border), rather than preserving only the first color token. Added a regression test; exact-head CI rerun required.
+
+- CI caught a template interpolation escaping error in the multi-color refinement (four focused tests failed). Corrected the string interpolation on the branch; final exact-head validation is required before review/merge.
+
+- Adapted the archive's constructive drawing methods into the existing creative variation planner without introducing a second drawing service/file: structured Loomis proportions, Vilppu gesture, Reilly rhythm, Bridgman masses, Asaro planes, Hampton anatomy, Bargue value/proportion checks, Notan/five-value grouping, silhouette and material checks.
+- Added machine-readable 8-view orthographic yaw and separate camera-study metadata, injected into the provider-neutral generation brief and covered by focused tests. Does not yet produce or validate image bytes, meshes, rigged animation or exported sprite atlases.
+- E2E rerun is required after the previous Lighthouse run had one LCP sample at 3,319ms (limit 2,500ms); median LCP was 2,226ms and other reported performance thresholds passed.
+
+- Follow-up CI: exact-head Validate, MCP, Agent API container, production build, and secret scan passed. E2E reached Lighthouse but the first audit failed with `NO_NAVSTART` trace-recording error, not a reported Web Vitals threshold regression. Reran the failed E2E job to distinguish transient runner/Chrome failure from a reproducible issue.
+
+
+### 2026-12-26 — Exact-head CI passed; local AI memory audit
+
+- Verified all six workflows on PR head `8c1c3234e55b77462f52bbf3efd4c03131ef840b`: Validate, MCP Bridge, Agent API Container, Web E2E, production Web Build and Secret Scanning all completed successfully.
+- Inspected the archive memory implementation rather than copying it blindly. `localAiMemory.ts` depends on archive-only studio payload/types and has an archive-specific localStorage key; it cannot be transplanted without rewriting its type and persistence boundary.
+- Identified a learning-quality defect in the source design: generation events themselves raise preference weights before a user rates the result. QEngine adaptation must separate exposure from positive/negative feedback and associate each feedback event with the generated artifact/variation fingerprint.
+- The archive knowledge base has useful bounded entry validation, search ranking, skill outcome scoring and validate-before-replace snapshot import, but is in-memory only. QEngine must provide persistence through its established per-user/local-first boundary rather than introduce a second project store.
+- No code or dependency changes were made during this audit. Next implementation unit: define and test a compact QEngine-local learning contract, wire it into the existing prompt/generation path, and keep explicit consent, per-user isolation, bounded storage, export/reset and offline behavior. Do not claim model-weight training or self-modifying code; learning is preference/knowledge adaptation plus deterministic self-repair under validators.
+- PR #102 remains Draft/unmerged; main unchanged. CI success applies to the exact head above, not to any future commits.
+
+
+### 2026-12-26 — Local learning, free-only provider gates and offline procedural assets (verified tranche)
+
+- Implemented and connected the QEngine user-taught local memory layer to Prompt Studio, request-pending persistence and existing generation path. The storage is user-scoped and bounded; explicit prompt constraints outrank memory suggestions; generated exposure is not treated as positive feedback. Added tests for isolation, reload, dedupe, capacity, ranking, malformed storage, quota failure and deletion.
+- Added lazy-loaded offline game generation for four supported archetypes (arena, runner/platformer, puzzle, tower defense). The generator produces a seeded playable Canvas prototype and varied themes/palettes without external inference.
+- Added actual procedural outputs: SVG scene background, locally synthesized PCM WAV, eight-view orthographic vector figure atlas, separate seven-view camera-study atlas, and static low-poly GLB proxy. Tests validate 8-direction yaw/cell mapping, separate camera projection/elevation matrix, SVG through the canonical sanitizer, WAV RIFF/WAVE header, GLB v2 structure and model metadata.
+- Replaced the rough character atlas with a more structured vector figure construction using head proportion, ribcage and pelvis masses, gesture, visible joint landmarks, face centerline, silhouette, cape/armor and contact-shadow cues. This is still a stylized vector proxy; not a photorealistic renderer, not a rigged model and not an animation export.
+- Added default-deny cost guards for paid providers and explicit shared Gemini Free Tier gates. Updated README, `.env.example`, and provider integration documentation. The shared key remains off by default; the free-tier environment flag is an operator assertion, not a billing-state API check. Cloudflare Workers AI was evaluated as an optional capped online candidate but no adapter/account binding has been added. Per-user provider BYOK remains future work.
+- Corrected the offline asset merge order so user attachments remain first within the existing eight-asset cap.
+- Test failure investigation: one focused SVG test had an over-escaped whitespace regex. The sanitizer output was valid; corrected only the test matcher after reproducing the actual output. Latest exact head passes all CI checks.
+- Exact head `a056e34af5094067bd7d055ebd935a649b089f10` passed all six workflows: Validate, Web E2E (including mobile/game/offline, Godot headless, three Lighthouse/Web Vitals checks), Web Build artifact, Agent API Container, MCP Bridge and Secret Scan.
+- Latest work still does not deliver offline frontier-grade LLM/diffusion inference, true photorealistic media, complete rigging/animation, automatic model-weight self-learning, autonomous source-code self-modification, per-user Gemini BYOK, full coverage of every genre/asset type, a public Cloudflare AI endpoint, live deployment, or physical-device acceptance. Do not promote as release-complete. PR #102 is Draft/unmerged; main and history remain unchanged.
+
+
+### 2026-12-26 — Grok workspace source audit and creative prompt parser hardening
+
+- Scope: inspect the user-provided `grok-workspace.zip` and continue the existing GenQ integration without introducing a second generator or duplicate memory/provider/asset systems.
+- Archive audit: 312 entries; relevant portable source includes `src/lib/genq/engine.ts` (2,077 lines, approximately 71 KB, no external imports), with seeded planning, Canvas character rendering, skeletal/IK construction, face construction guides, eight-direction sheets, camera studies, procedural audio synthesis and bounded local memory.
+- Reuse decision: QEngine already owns `server/creativeVariation.ts`, `src/lib/aiLearningMemory.ts`, and `src/lib/offlineGameGenerator.ts`. The archive's planner, memory, eight-direction atlas, camera-study atlas and WAV generation overlap those canonical implementations; do not bulk-copy the 2,077-line engine or create a parallel generator.
+- Compatibility decision: Grok-only `.grok/skills` workflows that require `imagine_text_to_image` / `imagine_image_to_video`, the Grok/Vercel scaffold, generated `.vercel/output`, and its package/lockfile are not portable QEngine runtime dependencies. Retain only domain knowledge that can be expressed through existing QEngine contracts.
+- Selective-adaptation candidates: the source engine's 3D-to-2D camera projection, skeletal/IK pose construction, detailed face construction and shot timeline. These require a focused design and regression tests before entering the canonical asset path. The source's `photoreal` Canvas mode is still procedural illustration, not photorealistic diffusion or a guarantee of professional-grade realism.
+- Code change: `server/creativeVariation.ts` now uses the existing negation-aware `positiveMatch` helper when detecting explicit camera instructions. Negative clauses such as “not isometric” no longer override a positive camera request.
+- Test change: `server/creativeVariation.test.ts` adds regression cases for negated isometric, portrait and macro camera phrases.
+- Commits: `0296de2b6ab07a04439005364a1c7998bcc5c100` (parser fix), `01e5a70b74ecd8eee84b728e7979b65c5e06faae` (regression tests).
+- Validation: exact-head GitHub Actions checks were requested after the parser/test commits; results must be read from the final head. The previous head's E2E run failed during Lighthouse trace collection with `NO_NAVSTART`; the five other workflow checks passed. A retry was started to distinguish a transient Lighthouse failure from a reproducible issue.
+- Not claimed: photorealistic model output, rigged/animated GLB, universal genre coverage, physical Android acceptance or release readiness.
+- Next: inspect exact-head CI; then selectively prototype camera projection/IK against the existing offline asset contract, with no second generator and no merge to `main` before all required checks pass.
+
+
+### 2026-12-26 — Mature open-source reference review and offline audio enhancement
+
+- Reference review (GitHub repository metadata and license files checked; star counts are approximate snapshots, not a ranking):
+  1. `Auburn/FastNoiseLite` — MIT, ~3.7k stars; candidate for seeded coherent terrain/biome noise.
+  2. `mxgmn/WaveFunctionCollapse` — MIT text verified in LICENSE, ~25.7k; candidate for constrained tileset/map adjacency.
+  3. `mrdoob/three.js` — MIT, ~122.7k; 3D visualization/reference renderer; do not add alongside another 3D runtime without a measured requirement.
+  4. `phaserjs/phaser` — MIT, ~41.2k; HTML5 2D game runtime; evaluate as an optional export target, not a duplicate of QEngine's self-contained Canvas runtime.
+  5. `pixijs/pixijs` — MIT, ~49.3k; 2D WebGL/WebGPU renderer; mutually exclusive with adding Phaser as a default runtime dependency unless a clear use case exists.
+  6. `godotengine/godot` — MIT, ~122.8k; existing optional Godot ecosystem/export path remains canonical; do not vendor engine source into the web app.
+  7. `Comfy-Org/ComfyUI` — GPL-3.0, ~153k; optional separate local diffusion workflow only; do not vendor GPL code into QEngine without a deliberate licensing decision. Python/PyTorch/GPU requirements make it unsuitable as a default low-end Android runtime.
+  8. `leejet/stable-diffusion.cpp` — MIT, ~8.5k; candidate external local image-inference adapter. Model-weight licenses, download size, RAM/VRAM and device support must be evaluated separately.
+  9. `ggml-org/llama.cpp` — MIT, ~140.7k; candidate external local text-model adapter; model licenses and device memory remain separate constraints.
+  10. `mackron/miniaudio` — Public Domain / MIT dual license text verified, ~7.8k; not needed in the browser path while Web Audio API and WAV asset contracts cover current needs.
+- Adoption rule: reference algorithms and public APIs first; vendor code only after license, dependency, bundle, mobile budget and test review. Repository license does not automatically license model weights, sample packs, generated assets or training data.
+- No package or model dependency was added in this research pass. Three.js/Phaser/PixiJS are alternatives, not a reason to bundle all renderers. Local diffusion/LLM inference is an optional external runtime and cannot be assumed to fit the itel A70.
+- Uploaded GenQ engine note: its `paintSheet` varies run phase using the direction-cell index; animation frame and yaw should be separate axes before using it as a production directional animation atlas.
+- Code change on the existing integration branch: adapted the uploaded engine's seeded scale/tempo/phrase/percussion synthesis into the canonical `buildOfflineAudioAsset` path. Output remains a bounded 2-second, 16 kHz mono PCM WAV within the existing BundledGameAsset contract; it uses no network or audio provider.
+- Tests added: same seed/prompt must replay byte-identical audio; a different seed and a different archetype must produce different bytes; WAV header, byte length and duration are checked.
+- Commits: `6b4ff77a30c32567d700aa747e9545022b3344d9` (audio synthesis), `814f101608a0ca57ef018e1896fdbe9eba745b81` (audio tests).
+- Validation: exact-head GitHub Actions run `814f101608a0ca57ef018e1896fdbe9eba745b81` is in progress; record final outcomes only after all required workflows complete.
+- Next: inspect exact-head test/build/E2E results; then evaluate true 3D camera projection and IK as a separate bounded change against the existing SVG/asset contract.
+
+
+## 2026-12-26 — Zero-provider-cost local diffusion integration
+
+- Added an opt-in browser adapter for a user-owned `stable-diffusion.cpp` HTTP server. It restricts destinations to loopback/private LAN, never attaches API keys, and never falls back to public inference.
+- Added Asset Studio Local Diffusion Studio: user prompt, negative prompt, asset role, optional explicit seed, capability check, and one 512×512 WebP output imported through the existing canonical asset parser.
+- Kept the existing 350 KB mobile asset ceiling; malformed or oversized generated output is rejected.
+- Added endpoint allowlist, capability request, payload, seed, WebP signature and size-boundary tests; registered the test in `test:planning-adapter`.
+- No runtime npm dependencies or model weights added. Runtime and weights remain user-owned external files.
+- Primary model candidate updated after compatibility research: Z-Image-Turbo (Apache-2.0, 6B, eight NFEs) with the stable-diffusion.cpp-compatible GGUF conversion; matching VAE and Qwen text encoder are additional weights. FLUX.1-schnell (Apache-2.0, 12B) remains a secondary candidate. Neither is assumed practical on low-entry Android; use a user-owned GPU workstation/private LAN host for diffusion and keep procedural generation as the small offline fallback.
+- CI and real local inference are not yet accepted; exact-head checks and a live runtime/model smoke test remain required.
+
+
+### 2026-12-26 — Local diffusion runtime readiness, role prompts and camera selection
+
+- Hardened the existing `stable-diffusion.cpp` browser adapter: HTTP 200 alone no longer means ready. The server must report a loaded model, image-generation mode and WebP output.
+- Sampling steps are now optional. When not explicitly overridden, the loaded model/runtime defaults are used instead of hardcoding four steps for every model.
+- Asset Studio's selected role now conditions the actual prompt (scene, character, prop, HUD, parallax). The role is no longer metadata-only.
+- Added selectable prompt-guided camera views for eight yaw directions plus eye-level/high/low perspective, top-down orthographic and isometric orthographic. View selection is stored with the generated asset.
+- Corrected a conflicting character/prop role directive that could override a selected camera view.
+- Fixed the E2E selector for the local diffusion connected badge to avoid an ambiguous text match.
+- Tests cover no-model/incompatible runtime responses, WebP capability, model-default sampling, role prompt differences and eight yaw/camera prompt variants.
+- No new file, npm dependency, model weight, runtime binary, or parallel adapter was introduced in this checkpoint.
+- The adapter still generates one 512×512 image per request. Eight prompts are available as separate camera instructions; identity-consistent eight-view production requires reference conditioning supported by the selected model and visual review. Prompt text alone cannot guarantee true camera geometry or photorealism.
+- Exact-head CI and live local runtime smoke test remain pending. Keep PR #102 Draft and do not merge to main.
+
+
+### Local diffusion sampling controls and seamless texture role — 2026-12-26
+
+- Added an explicit Asset Studio denoising-step selector (4/8/12/20) and forwards the selected sampling count to the existing stable-diffusion.cpp `sample_params.sample_steps` control. No second JS diffusion implementation or extra runtime dependency was introduced.
+- Added the canonical `texture` asset role with seamless/tileable PBR-material prompt conditioning; retained the existing scene, character, prop, HUD and parallax roles.
+- Included sampling-step information in generated asset metadata/name and added regression assertions for native sampling controls and texture-role conditioning.
+- The selected runtime/model performs denoising internally. This is not repeated image-to-image refinement, and seamlessness/PBR channel fidelity still require real model output and visual/in-engine QA.
+
+
+### Prompt-conditioned offline scene variation — 2026-12-26
+
+- Bound procedural scene ambient/star composition to both prompt fingerprint and explicit seed, not seed alone.
+- Added a regression test proving identical prompt+seed replays byte-for-byte while two different same-theme/same-archetype prompts with the same seed produce different scene image data.
+- This strengthens deterministic procedural diversity without adding dependencies; it does not claim semantic understanding or frontier diffusion quality.
+
+
+### 2026-12-26 — Exact-head E2E failure analysis and correction
+
+- Inspected failed PR #102 workflow run for head `a5574850c33f1f810e8566f578c3cd473bd3c3f8` (run 51853782629).
+- Root-mobile local diffusion test expected the pre-refinement filename `qengine-character-right-90-4242.webp`, but the implementation correctly includes the selected sampling profile in the canonical filename (`...-s8.webp`) and summary (`8 denoising steps`). Updated the browser test to explicitly select 8 steps and assert the actual metadata contract. This is a test/contract alignment correction, not a runtime behavior change.
+- Lighthouse failed its strict per-run LCP gate: observed 3,362 ms, 2,195 ms and 2,305 ms (median 2,305 ms). Performance scores were 91/97/97; CLS 0.0077, TBT 0 ms, unused JS 43,849 bytes and deferred Auth transfer 169,195 bytes. Keep the 2,500 ms gate; investigate and improve the cold-run LCP rather than weakening the threshold.
+- The E2E job also reports 38 project-scoped IndexedDB tests passing. The local diffusion UI test is the single Playwright failure in the root mobile suite.
+- Main has advanced beyond the PR base. PR #102 branch is 158 commits ahead / 6 behind; PR #99 is 24 ahead / 7 behind. No force-push, history rewrite, or merge was performed. Reconcile the branch baselines after the exact-head test correction and review.
+- Pending: new exact-head CI, Lighthouse cold-run investigation, merge-base reconciliation, live local diffusion/model/CORS test, and physical low-end Android fallback acceptance. PR #102 and linked issues remain open.
+
+
+### 2026-12-26 — Expanded local diffusion image asset roles
+
+- Extended the existing local diffusion role registry and Asset Studio selector with single 2D sprite, animation spritesheet, seamless tile, texture/sprite atlas and VFX spritesheet conditioning. Existing scene/character/prop/HUD/parallax/texture roles remain.
+- Added role-specific prompt tests for equal-cell grids, tile edge matching, atlas spacing and VFX frame progression. All outputs continue through the same 512×512 WebP response validator and canonical asset parser.
+- Explicit boundary: these roles are prompt-conditioned image outputs, not a native shader/vertex/mesh/audio/video pipeline. Grid alignment, exact edge seamlessness, frame identity and animation continuity still need output validators and visual review; no production-ready claim.
+- The previous E2E mismatch was corrected by asserting the selected denoising profile in filename and summary. The next exact-head CI must validate all changes together.
+
+
+### 2026-12-26 — Capability-gated two-pass diffusion refinement
+
+- Added a native second-pass refinement option to the existing stable-diffusion.cpp adapter. Base sample steps and second-pass steps are separate controls; Balanced uses 6 second-pass steps, Detail uses 8, with bounded denoising strength.
+- The adapter adds the native `hires` block only when the selected user profile is enabled. Asset Studio checks `features_by_mode.img_gen.hires` and the advertised `Latent` upscaler before allowing the second pass; models without the capability retain single-pass generation.
+- Kept output at the requested 512×512 dimensions and retained the 350 KB WebP mobile cap. This is native same-size second-pass refinement, not super-resolution, not a JavaScript denoising loop, and not a universal quality guarantee.
+- Added unit coverage for capability detection, payload, validation and browser E2E fixture coverage for the two-pass path. Exact-head CI and a live runtime/model check remain pending.
+
+
+### 2026-12-26 — Ten-repository open-source reference audit
+
+- Audited ten relevant projects spanning local diffusion, ControlNet, procedural noise/WFC, terrain, sprite atlas packing and procedural audio. Recorded project activity signals, source-license notes, platform fit and QEngine disposition in `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`.
+- High-fit references are stable-diffusion.cpp, ControlNet, FastNoiseLite, ghx_proc_gen, THREE.Terrain, ZzFX and ZzFXM; TerraForge3D, FastPack and axodox-machinelearning are retained as algorithm/platform research only. No whole repository or dependency was copied as part of this audit.
+- Explicitly separate source-code licenses from model weights, datasets, third-party binaries and assets. Every future assimilation needs exact upstream commit, notices, copied-file map and QEngine regression tests.
+
+### 2026-12-26 — Local diffusion eight-direction turnaround
+
+- Continued from PR #102 on `integration/mungil-genq-creative-intelligence`; no new branch or parallel asset pipeline created.
+- Added a sequential eight-view character turnaround adapter with fixed orthographic yaw order, derived per-view seeds, progress reporting and cancellation between requests.
+- Added Asset Studio action for character-only turnaround. It requires eight free asset slots and uses the existing canonical asset parser; it does not remove or replace user attachments.
+- Added tests for view order, deterministic seed schedule, seed variation, progress and cancellation; included them in `test:planning-adapter`.
+- Explicit limitation: separately sampled views are text-conditioned and are not reference-locked. Stable identity across the full turnaround requires model-supported image/reference conditioning and visual review.
+- Exact-head CI, live diffusion runtime, output consistency review and physical low-entry Android acceptance are pending.
+
+### 2026-12-26 — Procedural refinement expanded to SVG, spritesheet and GLB mesh
+
+- Added domain-native SVG refinement and security/structure checks, then wired it into offline scene and figure-sheet asset creation.
+- Added indexed-mesh refinement for the static GLB proxy: finite/bounded coordinates, exact-coordinate vertex welding, index validation and degenerate triangle removal before binary serialization.
+- Added regression tests for valid/invalid SVG, mesh deduplication and invalid geometry.
+- This is a genuine multi-pass procedural validation/refinement path for the adapters listed above, not learned diffusion or photorealistic generation. Native per-domain work remains open for shader, VFX, parallax, tile, PBR texture, video and source-code systems.
+
+### 2026-12-26 — Optional frontier review and shader/parallax refinement
+
+- Added an opt-in one-pass frontier-model critic/repair stage to the existing online game pipeline. It reuses QEngine provider gates, response schema, retries and cancellation. The first valid response remains the fallback if refinement fails. `QENGINE_AI_REFINE_PASSES=0` is default; `1` explicitly enables one extra inference call.
+- Added bounded Godot shader-source preflight and integrated it into server-side generated project handling.
+- Added parallax layer validation and deterministic four-layer grouping in the offline scene SVG.
+- Added focused helper, shader, parallax and offline scene regression tests; registered the frontier helper suite in the required validation script.
+- No additional provider router, model runtime, model weight, npm runtime package or parallel asset schema was introduced.
+- These stages are still not equivalent to real Godot compilation, diffusion for video/3D/source-code, full PBR synthesis, exact raster tile seamlessness, rigged animation or reference-locked eight-direction output.
+
+### 2026-12-26 — Local video diffusion generation
+
+- Added a local-only asynchronous video diffusion adapter using stable-diffusion.cpp's native `vid_gen` job API, reusing QEngine's local URL validation and asset import contract.
+- Added capability negotiation, bounded polling, abort cancellation, WebM/video-track validation, returned frame/FPS metadata and hard mobile-size rejection.
+- Added Asset Studio controls for one locally generated 256×256 WebM clip, with progress text and cancellation. Requested frame count and FPS are only hints: actual model-family output metadata is authoritative.
+- Added a dedicated regression suite and included it in CI validation.
+- This delivers the client adapter and UI, not a claim that a video model is installed, inference succeeded on a live host, or output is production-quality. Runtime/model/CORS, visual motion review and physical Android acceptance remain pending.
+
+- Extended local video diffusion with capability-gated native high-noise denoising. Asset Studio requests the optional second video stage only when the loaded video model advertises support; unsupported models keep their native recipe defaults. The result metadata reports whether the pass ran.
+
+### 2026-12-26 — Reference-image conditioned character turnaround
+
+- Integrated model-capability-gated `ref_images` conditioning into the local image adapter.
+- The eight-direction turnaround now samples the front view first and, when supported, supplies that image as a reference anchor for each of the seven remaining orthographic yaw views. Requests stay sequential to bound memory and preserve cancellation.
+- Asset Studio now labels whether the generated turnaround used a reference anchor or text-only fallback and asks the user to review identity consistency in either case.
+- Added regression tests for model capability, native reference payload, reuse of the first view, deterministic direction seeds, text-only fallback and abort.
+- Prompt/reference conditioning does not prove exact identity, geometry or perspective. A compatible live model and visual review remain required.
+
+### 2026-12-26 — Defer optional Firebase Auth startup for the first generator paint
+
+- Lighthouse artifact review for head `b93af1c199059f83666e68fac164ad1a5c341808`: mobile Performance 97/97/92, LCP 2.225/2.218/3.224 seconds, CLS 0.0077 and TBT 0/0/11 ms. The third individual LCP exceeded the unchanged 2.5-second ceiling.
+- The root bundle and Firebase Auth SDK were requested early in the first idle window. For new visitors without a persisted session or active auth-gated workflow, the Firebase Auth bootstrap now waits four seconds before scheduling idle work, reducing competition with the initial generator and offline screen.
+- Auth still starts immediately for persisted sessions, pending redirect results, an open auth modal, pending generation, menu interactions, Arcade/Engine tabs and workspace views.
+- Exact-head CI and three independent Lighthouse runs are pending; the improvement is not claimed until the new reports pass. No Lighthouse threshold was relaxed.
+
+### 2026-12-26 — Strict on-demand Firebase Auth for guest-first mobile startup
+
+- Removed the remaining delayed idle timer for Firebase Auth. Fresh visitors on the guest Generator route no longer download Auth SDK chunks in the background.
+- Existing sessions and redirects still restore immediately; menu, Arcade, Engine, pending generation and auth-modal flows still initialize Auth as soon as needed.
+- Added browser E2E expectations for no Auth entry chunk on initial home load and one Auth entry request after the user explicitly opens the Studio menu. Updated three-run Lighthouse validation to assert zero Firebase Auth SDK transfers on the unauthenticated generator route; the existing performance and Web Vitals thresholds remain unchanged.
+- This final validation run will determine whether the no-Auth guest route and user-intent loading contract are stable in CI.
+
+### 2026-12-26 — Six-workflow CI and strict guest-route Auth acceptance
+
+- Latest exact head `a454e69e4468f379f6df198dadd60317708d03ea` passed all six GitHub Actions workflows: Secret Scan, MCP Bridge, Agent API, Validate, Build/Deploy verification and Chromium desktop/mobile E2E.
+- The root browser test now proves the guest-first Auth contract: initial home and local game workspace load without Firebase Auth chunks; explicitly opening the Studio menu downloads the Auth entry + SDK dependency once.
+- Three-run Lighthouse metrics: Performance 97/97/98, Accessibility/Best Practices/SEO 100 in every run, LCP 2.385/2.415/2.247 seconds, CLS 0.00773 all runs, TBT 5/10/5 ms. No Firebase Auth request was recorded on the guest route.
+- All existing quality thresholds passed unchanged. This validates CI/browser/performance emulation for this head, not live local model inference, visual/photorealistic output quality, rigging/animation or physical low-end Android performance.
+- PR #102 remains Draft. Do not merge until remaining runtime/device/visual acceptance gates are reviewed and completed.

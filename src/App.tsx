@@ -124,7 +124,7 @@ export function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ttsCacheRef = useRef<Map<string, string>>(new Map());
 
-  // Background Auth & Saved Games (lazy-loaded after idle or when drawer/cloud tabs open)
+  // On-demand Auth & Saved Games (loaded only for persisted sessions or auth-gated workflows)
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [persistedSession, setPersistedSession] = useState<PersistedAuthSnapshot | null>(() => readPersistedAuthSession());
   const [authReady, setAuthReady] = useState(false);
@@ -145,11 +145,11 @@ export function App() {
   const pendingCloudSaveRef = useRef(false);
   const [pendingGeneration, setPendingGeneration] = useState<{
     prompt: string;
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] };
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string };
   } | null>(null);
   const pendingGenerationRef = useRef<{
     prompt: string;
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] };
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string };
   } | null>(null);
   const [userApiKeyMeta, setUserApiKeyMeta] = useState<{
     keyPrefix: string;
@@ -353,8 +353,6 @@ export function App() {
     if (authBootedRef.current || authStartPromiseRef.current) return;
 
     let cancelled = false;
-    let idleHandle: number | undefined;
-    let timeoutHandle: number | undefined;
 
     const startAuth = () => {
       if (cancelled || authBootedRef.current || authStartPromiseRef.current) return;
@@ -460,25 +458,19 @@ export function App() {
       Boolean(pendingGeneration) ||
       menuOpen ||
       activeTab === 'arcade' ||
-      activeTab === 'engine' ||
-      view === 'workspace';
+      activeTab === 'engine';
 
     if (needsImmediateAuth) {
+      // Firebase is not needed to render the guest generator or use offline
+      // procedural generation. Load it only for persisted sessions, redirects,
+      // or an explicit auth-gated workflow such as opening the Studio menu or entering Arcade/Engine.
       startAuth();
-    } else if (typeof window.requestIdleCallback === 'function') {
-      idleHandle = window.requestIdleCallback(startAuth, { timeout: 2500 });
-    } else {
-      timeoutHandle = window.setTimeout(startAuth, 1500);
     }
 
     return () => {
       cancelled = true;
-      if (idleHandle !== undefined && typeof window.cancelIdleCallback === 'function') {
-        window.cancelIdleCallback(idleHandle);
-      }
-      if (timeoutHandle !== undefined) window.clearTimeout(timeoutHandle);
     };
-  }, [authModalOpen, menuOpen, activeTab, view, authRedirectPending, persistedSession, notify]);
+  }, [authModalOpen, menuOpen, activeTab, view, authRedirectPending, persistedSession, pendingGeneration, notify]);
 
   const loadProjectWorldDocuments = useCallback(async (projectId?: string) => {
     if (!projectId) {
@@ -773,6 +765,46 @@ export function App() {
     });
   };
 
+  const createOfflineGameAndOpen = async (
+    promptToUse: string,
+    assets: BundledGameAsset[] = [],
+    localMemoryContext = ''
+  ): Promise<boolean> => {
+    try {
+      const { generateOfflineGame } = await import('./lib/offlineGameGenerator');
+      const generated = generateOfflineGame({ prompt: promptToUse, localMemoryContext });
+      generated.projectId = createAssetProjectId();
+      const seenAssetIds = new Set<string>();
+      generated.bundledAssets = [...assets, ...(generated.bundledAssets ?? [])]
+        .filter((asset) => {
+          if (!asset?.id || seenAssetIds.has(asset.id)) return false;
+          seenAssetIds.add(asset.id);
+          return true;
+        })
+        .slice(0, 8);
+      setActiveGame(generated);
+      setCustomDna(undefined);
+      setGameScore(0);
+      setIframeKey((key) => key + 1);
+      persistLocalDraft(generated);
+      setActiveTab('generator');
+      setSubmittedPrompt(promptToUse);
+      setAgentSteps([{
+        id: 'offline-generation',
+        status: 'done',
+        label: 'Generator lokal selesai',
+        detail: `Prototipe ${generated.genre} dibuat dengan Canvas 2D dan variasi prosedural. Tidak ada permintaan ke provider AI.`,
+      }]);
+      setView('workspace');
+      notify('ok', 'Mode offline: prototipe playable dibuat secara lokal tanpa biaya provider AI.');
+      return true;
+    } catch (error) {
+      notify('err', error instanceof Error ? error.message : 'Generator lokal QEngine gagal.');
+      setView('home');
+      return false;
+    }
+  };
+
   const upsertAgentStep = (incoming: AgentProgressStep) => {
     setAgentSteps((prev) => {
       const idx = prev.findIndex((s) => s.id === incoming.id);
@@ -814,7 +846,7 @@ export function App() {
 
   const runGenerationRequest = useCallback(async (
     promptToUse: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean; localMemoryContext?: string }
   ) => {
     const assetsToUse = options?.assets ?? attachedAssets;
     setActiveTab('generator');
@@ -839,14 +871,11 @@ export function App() {
         qualityPreset: engineSettings.qualityPreset,
         targetFps: engineSettings.targetFps,
         assets: assetsToUse,
+        localMemoryContext: typeof options?.localMemoryContext === 'string' ? options.localMemoryContext.slice(0, 1600) : '',
       });
 
       if (isStaticPagesWithoutBackend()) {
-        notify(
-          'err',
-          'GitHub Pages berjalan dalam mode statis. Hubungkan backend Cloud Run melalui VITE_QENGINE_API_BASE_URL untuk AI Generator, atau muat Starter Game / editor lokal.'
-        );
-        setView('home');
+        await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '');
         return;
       }
 
@@ -871,6 +900,16 @@ export function App() {
 
       if (!res.ok || !res.body) {
         const errData = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+        const providerError = `${errData.error ?? ''} ${errData.message ?? ''}`;
+        const canUseOfflineFallback =
+          res.status === 404 ||
+          res.status === 405 ||
+          res.status === 429 ||
+          (res.status === 503 && /AI_PROVIDER_NOT_CONFIGURED|GEMINI_API_KEY_MISSING|OPENAI_API_KEY_MISSING|provider AI/i.test(providerError));
+        if (canUseOfflineFallback) {
+          await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '');
+          return;
+        }
         if (res.status === 401 && isFirebaseConfigured()) {
           setPendingGeneration({ prompt: promptToUse, options });
           setAuthModalError(errData.message || 'Silakan login dengan Google untuk melanjutkan pembuatan game.');
@@ -954,13 +993,17 @@ export function App() {
       }
     } catch (err) {
       const isAbort = err instanceof DOMException && err.name === 'AbortError';
-      notify(
-        'err',
-        isAbort
-          ? 'Permintaan melebihi batas waktu. Silakan coba lagi.'
-          : 'Koneksi terputus saat membuat game. Coba lagi.'
-      );
-      setView('home');
+      if (!isAbort && err instanceof TypeError) {
+        await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '');
+      } else {
+        notify(
+          'err',
+          isAbort
+            ? 'Permintaan melebihi batas waktu. Silakan coba lagi.'
+            : 'Koneksi terputus saat membuat game. Coba lagi.'
+        );
+        setView('home');
+      }
     } finally {
       window.clearTimeout(timeoutId);
       setIsGenerating(false);
@@ -969,7 +1012,7 @@ export function App() {
 
   const handleGenerate = async (
     overridePrompt?: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[] }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string }
   ) => {
     const promptToUse = (overridePrompt ?? prompt).trim();
     if (promptToUse.length < 3 || isGenerating) {
@@ -979,12 +1022,17 @@ export function App() {
       return;
     }
 
+    if (isStaticPagesWithoutBackend()) {
+      await runGenerationRequest(promptToUse, options);
+      return;
+    }
+
     if (shouldRequireGoogleAuthBeforeGenerate() && !authReady) {
       setPendingGeneration({ prompt: promptToUse, options });
       try {
         sessionStorage.setItem(
           'qengine-pending-gen-v1',
-          JSON.stringify({ prompt: promptToUse, useSearchGrounding: Boolean(options?.useSearchGrounding) })
+          JSON.stringify({ prompt: promptToUse, useSearchGrounding: Boolean(options?.useSearchGrounding), localMemoryContext: options?.localMemoryContext?.slice(0, 1600) ?? '' })
         );
       } catch {
         // ignore storage quota
@@ -997,7 +1045,7 @@ export function App() {
       try {
         sessionStorage.setItem(
           'qengine-pending-gen-v1',
-          JSON.stringify({ prompt: promptToUse, useSearchGrounding: Boolean(options?.useSearchGrounding) })
+          JSON.stringify({ prompt: promptToUse, useSearchGrounding: Boolean(options?.useSearchGrounding), localMemoryContext: options?.localMemoryContext?.slice(0, 1600) ?? '' })
         );
       } catch {
         // ignore storage quota
@@ -1017,11 +1065,11 @@ export function App() {
       try {
         const raw = sessionStorage.getItem('qengine-pending-gen-v1');
         if (raw) {
-          const parsed = JSON.parse(raw) as { prompt?: string; useSearchGrounding?: boolean };
+          const parsed = JSON.parse(raw) as { prompt?: string; useSearchGrounding?: boolean; localMemoryContext?: string };
           if (parsed.prompt && parsed.prompt.trim().length >= 3) {
             draftPrompt = {
               prompt: parsed.prompt.trim(),
-              options: { useSearchGrounding: Boolean(parsed.useSearchGrounding) },
+              options: { useSearchGrounding: Boolean(parsed.useSearchGrounding), localMemoryContext: typeof parsed.localMemoryContext === 'string' ? parsed.localMemoryContext.slice(0, 1600) : '' },
             };
           }
         }
@@ -1064,6 +1112,7 @@ export function App() {
           JSON.stringify({
             prompt: pendingGenerationRef.current.prompt,
             useSearchGrounding: Boolean(pendingGenerationRef.current.options?.useSearchGrounding),
+            localMemoryContext: pendingGenerationRef.current.options?.localMemoryContext?.slice(0, 1600) ?? '',
           })
         );
       } catch {
@@ -1650,6 +1699,7 @@ export function App() {
             {activeTab === 'prompt' && (
               <PromptStudioView
                 qualityPreset={engineSettings.qualityPreset}
+                memoryScope={user?.uid ? `user:${user.uid}` : 'guest'}
                 attachedAssets={attachedAssets}
                 onAddAssetFiles={handleAttachAssetFiles}
                 onRemoveAsset={handleRemoveAttachedAsset}

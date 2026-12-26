@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { generateOpenAIStructuredJson, getGenerationProviderMode, isOpenAIConfigured } from './aiProvider.ts';
+import { generateOpenAIStructuredJson, getGenerationProviderMode, isGeminiAllowed, isGeminiFreeTierConfirmed, isOpenAIAllowed, isOpenAIConfigured, isPaidAiProviderAllowed, isSharedGeminiFreeTierAllowed } from './aiProvider.ts';
 
 const originalFetch = globalThis.fetch;
 const originalApiKey = process.env.OPENAI_API_KEY;
 const originalProvider = process.env.AI_PROVIDER;
 const originalModel = process.env.OPENAI_MODEL;
+const originalPaid = process.env.AI_ALLOW_PAID_PROVIDER;
+const originalGeminiFree = process.env.GEMINI_API_FREE_TIER_CONFIRMED;
+const originalGeminiKey = process.env.GEMINI_API_KEY;
+const originalSharedGemini = process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -15,6 +19,14 @@ afterEach(() => {
   else process.env.AI_PROVIDER = originalProvider;
   if (originalModel === undefined) delete process.env.OPENAI_MODEL;
   else process.env.OPENAI_MODEL = originalModel;
+  if (originalPaid === undefined) delete process.env.AI_ALLOW_PAID_PROVIDER;
+  else process.env.AI_ALLOW_PAID_PROVIDER = originalPaid;
+  if (originalGeminiFree === undefined) delete process.env.GEMINI_API_FREE_TIER_CONFIRMED;
+  else process.env.GEMINI_API_FREE_TIER_CONFIRMED = originalGeminiFree;
+  if (originalGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+  else process.env.GEMINI_API_KEY = originalGeminiKey;
+  if (originalSharedGemini === undefined) delete process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER;
+  else process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER = originalSharedGemini;
 });
 
 test('provider mode defaults to auto and rejects unknown values', () => {
@@ -26,46 +38,31 @@ test('provider mode defaults to auto and rejects unknown values', () => {
   assert.throws(() => getGenerationProviderMode(), /AI_PROVIDER_INVALID/);
 });
 
-test('OpenAI adapter sends server credential and strict JSON schema through Responses API', async () => {
+test('OpenAI inference is hard-disabled even when a paid opt-in variable is set', async () => {
+  process.env.AI_ALLOW_PAID_PROVIDER = 'true';
   process.env.OPENAI_API_KEY = 'test-secret';
-  process.env.OPENAI_MODEL = 'test-model';
-  let request: { url?: string; init?: RequestInit } = {};
-  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-    request = { url: String(input), init };
-    return new Response(JSON.stringify({
-      status: 'completed',
-      output: [{ type: 'message', content: [{ type: 'output_text', text: '{"title":"Test"}' }] }],
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  let requests = 0;
+  globalThis.fetch = (async () => {
+    requests += 1;
+    return new Response('{}', { status: 200 });
   }) as typeof fetch;
 
-  const result = await generateOpenAIStructuredJson({
-    systemInstruction: 'System rules',
-    prompt: 'Create a game',
-    responseSchema: {
-      type: 'OBJECT',
-      properties: {
-        title: { type: 'STRING' },
-        controls: { type: 'ARRAY', items: { type: 'STRING' } },
-      },
-      required: ['title', 'controls'],
-    },
-  });
-
-  assert.equal(result, '{"title":"Test"}');
-  assert.equal(request.url, 'https://api.openai.com/v1/responses');
-  assert.equal((request.init?.headers as Record<string, string>).Authorization, 'Bearer test-secret');
-  const body = JSON.parse(String(request.init?.body));
-  assert.equal(body.model, 'test-model');
-  assert.equal(body.text.format.type, 'json_schema');
-  assert.equal(body.text.format.strict, true);
-  assert.deepEqual(body.text.format.schema.required, ['title', 'controls']);
-  assert.equal(body.text.format.schema.additionalProperties, false);
-  assert.equal(body.text.format.schema.properties.controls.items.type, 'string');
+  assert.equal(isPaidAiProviderAllowed(), false);
+  assert.equal(isOpenAIAllowed(), false);
+  await assert.rejects(
+    generateOpenAIStructuredJson({
+      systemInstruction: 'System rules',
+      prompt: 'Create a game',
+      responseSchema: { type: 'OBJECT', properties: {}, required: [] },
+    }),
+    /AI_PROVIDER_NOT_CONFIGURED/,
+  );
+  assert.equal(requests, 0);
 });
 
-test('OpenAI adapter requires a server-side API key and validates returned JSON', async () => {
+test('OpenAI adapter fails closed when key is absent or paid inference is disabled', async () => {
+  process.env.AI_ALLOW_PAID_PROVIDER = 'true';
   delete process.env.OPENAI_API_KEY;
-  assert.equal(isOpenAIConfigured(), false);
   await assert.rejects(
     generateOpenAIStructuredJson({
       systemInstruction: 'rules',
@@ -76,15 +73,45 @@ test('OpenAI adapter requires a server-side API key and validates returned JSON'
   );
 
   process.env.OPENAI_API_KEY = 'test-secret';
-  globalThis.fetch = (async () => new Response(JSON.stringify({
-    status: 'completed',
-    output: [{ type: 'message', content: [{ type: 'output_text', text: 'not-json' }] }],
-  }), { status: 200 })) as typeof fetch;
   await assert.rejects(
     generateOpenAIStructuredJson({
       systemInstruction: 'rules',
       prompt: 'prompt',
       responseSchema: { type: 'OBJECT', properties: {}, required: [] },
     }),
+    /AI_PROVIDER_NOT_CONFIGURED/,
   );
+});
+
+test('paid providers stay disabled even when an API key and paid opt-in variable exist', () => {
+  process.env.AI_ALLOW_PAID_PROVIDER = 'true';
+  process.env.OPENAI_API_KEY = 'configured-secret';
+  process.env.GEMINI_API_KEY = 'configured-gemini-secret';
+  delete process.env.GEMINI_API_FREE_TIER_CONFIRMED;
+  assert.equal(isOpenAIConfigured(), true);
+  assert.equal(isPaidAiProviderAllowed(), false);
+  assert.equal(isOpenAIAllowed(), false);
+  assert.equal(isGeminiFreeTierConfirmed(), false);
+  assert.equal(isGeminiAllowed(), false);
+});
+
+test('Gemini is allowed only after explicit Free Tier attestation and shared-key opt-in', () => {
+  process.env.GEMINI_API_KEY = 'configured-gemini-secret';
+  delete process.env.AI_ALLOW_PAID_PROVIDER;
+  process.env.GEMINI_API_FREE_TIER_CONFIRMED = 'true';
+  assert.equal(isGeminiFreeTierConfirmed(), true);
+  assert.equal(isGeminiAllowed(), false);
+  assert.equal(isSharedGeminiFreeTierAllowed(), false);
+
+  process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER = 'true';
+  assert.equal(isSharedGeminiFreeTierAllowed(), true);
+  assert.equal(isGeminiAllowed(), true);
+
+  delete process.env.GEMINI_API_FREE_TIER_CONFIRMED;
+  delete process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER;
+  assert.equal(isGeminiAllowed(), false);
+
+  process.env.AI_ALLOW_PAID_PROVIDER = 'true';
+  assert.equal(isGeminiAllowed(), false);
+  assert.equal(isOpenAIAllowed(), false);
 });
