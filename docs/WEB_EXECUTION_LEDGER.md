@@ -1688,3 +1688,10 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **Lighthouse:** Performance 96/97/98; Accessibility, Best Practices and SEO each 100/100/100; LCP 2374.9/2373.7/2252.5 ms; CLS 0.00773455 each; TBT 0.5/8/8 ms.
 - **Still unverified:** live local image/video model + CORS/private network, visual photorealism and 8-view identity, rigged/animated 3D, physical low-entry Android resource/performance.
 - **Promotion:** PR #113 stays Draft and mergeable; mainline unchanged pending the remaining issue-level acceptance gates.
+
+## 2026-12-26 — Extended connected repository audit
+
+- Inspected additional connected generator candidates: Mungil-Engine-v (TypeScript rules engine, no root license), DevMber (Apache-2.0 Android Kotlin including Bytebeat DSP), SectIdle (MIT Android Java/Kotlin voxel/sprite/texture tools), and LiteMber (TypeScript asset/audio engine, no root license).
+- Their code was not copied: it overlaps canonical QEngine generation/asset owners or is tied to Android/Compose/Bitmap/Canvas/AudioTrack runtime. QEngine already has offline WAV generation and a single canonical asset import/export path.
+- Other inspected default-branch trees (`idleSect-Web`, `mungil-web`, `mobiDev`, `pocket-app-studio`) exposed no matching prompt/generator/local-AI/media-engine paths.
+- Full decisions are recorded in `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`; no source/dependency/file was added.
