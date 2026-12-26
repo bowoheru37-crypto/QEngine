@@ -131,6 +131,11 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.match(svg, /data-view="front-right" data-yaw="45" data-projection="orthographic"/);
   assert.match(svg, /data-view="rear-left" data-yaw="225" data-projection="orthographic"/);
   assert.match(svg, /<ellipse[^>]+rx=/);
+  assert.match(svg, /data-geometry-source="shared-3d-humanoid"/);
+  assert.match(svg, /data-mesh-hash="[a-f0-9]+"/);
+  assert.ok((svg.match(/<polygon\\b/g) ?? []).length > 100, 'eight views must project the shared 3D triangle mesh');
+  const viewMeshHashes = [...svg.matchAll(/data-mesh-hash="([a-f0-9]+)"/g)].map((match) => match[1]);
+  assert.equal(new Set(viewMeshHashes).size, 1, 'all yaw views must derive from the same source mesh');
   const cameraAtlas = game.bundledAssets?.find((asset) => asset.name.includes('Camera Study'));
   assert.ok(cameraAtlas);
   assert.equal(cameraAtlas.cols, 4);
@@ -144,6 +149,8 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   const cameraSvg = decodeURIComponent(cameraAtlas.dataUrl.split(',', 2)[1] ?? '');
   assert.match(cameraSvg, /width="1024" height="512"/);
   assert.match(cameraSvg, /data-view="high-angle" data-yaw="35" data-projection="perspective" data-elevation="35"/);
+  assert.match(cameraSvg, /data-geometry-source="shared-3d-humanoid"/);
+  assert.ok((cameraSvg.match(/<polygon\\b/g) ?? []).length > 100, 'camera studies must project actual mesh triangles');
   assert.match(cameraSvg, /data-view="low-angle" data-yaw="35" data-projection="perspective" data-elevation="-25"/);
   assert.match(cameraSvg, /data-view="isometric" data-yaw="45" data-projection="orthographic" data-elevation="35\.264"/);
   assert.doesNotMatch(cameraSvg, /<script|foreignObject|https:/i);
@@ -169,6 +176,10 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   };
   assert.equal(gltf.asset?.version, '2.0');
   assert.equal(gltf.meshes?.length, 1);
+  const primitive = (gltf.meshes?.[0] as { primitives?: Array<{ attributes?: Record<string, number> }> })?.primitives?.[0];
+  assert.ok(primitive?.attributes?.POSITION !== undefined);
+  assert.ok(primitive?.attributes?.NORMAL !== undefined, 'anatomical GLB must include vertex normals');
+  assert.ok(primitive?.attributes?.COLOR_0 !== undefined, 'anatomical GLB must include per-vertex material colors');
   assert.equal(gltf.materials?.length, 1);
   assert.equal(gltf.animations?.length ?? 0, 0);
 });
