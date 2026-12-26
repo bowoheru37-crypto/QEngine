@@ -77,7 +77,7 @@ test('one bounded local memory stores facts, decisions, patterns, pitfalls, refe
   const restored = loadAiLearningMemory('skill-user', storage);
   assert.deepEqual(restored.notes.map((note) => note.kind), entries.map((entry) => entry.kind));
   assert.ok(rankAiLearningNotes(restored, 'turnaround left-right identity markers').some((match) => match.note.kind === 'pitfall'));
-  assert.ok(buildAiLearningContext(restored, 'Loomis cranial sphere and jaw wedge', 2000).includes('[skill-note]'));
+  assert.ok(buildAiLearningContext(restored, 'Notan silhouette material detail', 2000).includes('[skill-note]'));
   assert.ok(buildAiLearningContext(restored, '8 direction character pose row-major', 2000).includes('[decision]'));
 });
 
