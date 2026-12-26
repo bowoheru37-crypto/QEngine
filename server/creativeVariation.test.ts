@@ -259,3 +259,34 @@ test('semantic extraction respects negative clauses', () => {
   assert.ok(!plan.semanticSignals.some((signal) => signal.includes('crystal')));
   assert.ok(plan.semanticSignals.some((signal) => signal.includes('wood')));
 });
+
+
+test('explicit rendering styles select coherent palette, line and surface techniques', () => {
+  const make = (visualStyle: string) => buildCreativeVariationPlan({
+    prompt: 'Create a reusable game character asset',
+    visualStyle,
+    seed: 811,
+    variationIndex: 7,
+  });
+
+  const photoreal = make('photorealistic');
+  assert.equal(photoreal.palette, 'naturalistic');
+  assert.equal(photoreal.lineLanguage, 'technical-precision');
+  assert.equal(photoreal.surface, 'micro-detail');
+
+  const pixel = make('pixel art');
+  assert.equal(pixel.palette, 'limited-accent');
+  assert.equal(pixel.lineLanguage, 'clean-contour');
+  assert.equal(pixel.surface, 'flat-cutout');
+
+  const watercolor = make('watercolor');
+  assert.equal(watercolor.lineLanguage, 'painterly-lost-edge');
+  assert.equal(watercolor.surface, 'layered-wash');
+
+  const cel = make('cel-shaded anime');
+  assert.equal(cel.lineLanguage, 'variable-ink');
+  assert.equal(cel.surface, 'cel-ramp');
+
+  const lowPoly = make('low-poly');
+  assert.equal(lowPoly.surface, 'faceted-shading');
+});
