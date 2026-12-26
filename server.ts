@@ -1061,7 +1061,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
 
   if (useOpenAiFirst) {
     try {
-      onProgress?.({ id: 'generating', status: 'active', label: 'Menghasilkan game melalui OpenAI Responses API (paid opt-in)...' });
+      onProgress?.({ id: 'generating', status: 'active', label: 'Mengecek provider gratis yang diizinkan...' });
       rawText = await generateWithOpenAI();
     } catch (openaiError) {
       if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
@@ -1084,7 +1084,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       onProgress?.({
         id: 'generating',
         status: 'active',
-        label: 'Gemini tidak tersedia; beralih ke OpenAI atas izin paid provider...',
+        label: 'Gemini tidak tersedia; provider berbayar diblokir...',
         detail: 'Provider berbayar diblokir oleh kebijakan zero-fee; tidak ada fallback berbayar.',
       });
       rawText = await generateWithOpenAI();
