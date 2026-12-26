@@ -134,3 +134,15 @@ Godot itself is also MIT licensed and is already present in QEngine's vendored `
 - A permissive code license does not grant rights to model weights, training datasets, generated asset packs, fonts, sounds or other separately licensed content. Each model and asset still needs its own license/provenance check.
 - “Local” removes the paid provider API request only when the entire inference runs on a user-controlled device/host. It does not remove model-download, storage, GPU/CPU, memory, bandwidth or electricity requirements.
 - No dependency, runtime, binary, model weight or source file from this shortlist was added in this audit. Any future adoption must include license notices, reproducible tests, bundle-size analysis and the low-entry Android fallback.
+
+### Additional user-owned source audit — Mungil Engine V7 humanoid geometry
+
+| Source | License / provenance | Relevant capability | QEngine disposition |
+|---|---|---|---|
+| [bowoheru37-crypto/Mungil-engine-prompt-](https://github.com/bowoheru37-crypto/Mungil-engine-prompt-) — `src/engine/humanoid3d.ts` | MIT; copyright notice identifies 2026 Mungil Engine V7 Contributors (Bowo: Guardian of Light) | Pure 7.5-head anatomical low-poly mesh construction, lofted torso/limb/head geometry, profile-dependent accessories; the same file also contains a separate Three.js live rig implementation | Adapted the pure geometry approach into the existing `src/lib/offlineGameGenerator.ts`; no Three.js runtime or new module/dependency was copied. Full MIT notice is retained in root `THIRD_PARTY_NOTICES.md`. |
+| [bowoheru37-crypto/MungilEngine](https://github.com/bowoheru37-crypto/MungilEngine) — `src/engine/humanCharacterSystem.ts`, `multiViewConsistency.ts` | No repository LICENSE file was found in the audited `main` tree; user ownership is not a substitute for a public redistribution license if third-party code is present | Facade over Loomis/anatomy/rig owners and a separate RGBA multi-view consistency verifier | Audited as a design/reference source only in this slice; no source copied. Verify ownership and all third-party dependency notices before a later code adaptation. |
+
+The anatomical adaptation replaces the prior box-only static proxy and the hand-drawn 2D figure approximations with one shared mesh used by the 8-yaw SVG atlas, the separate seven-view camera matrix and the static GLB. Camera rotation, elevation and perspective are computed from the same 3D vertices. The SVG renderer retains the complete bounded mesh face set using compact per-face paths, and the GLB includes POSITION, flat NORMAL and COLOR_0 attributes.
+
+This remains a static, unskinned low-poly model, not a photorealistic diffusion render or an animated skeletal rig. The existing offline generator remains the canonical owner; no new source file or npm dependency was added.
+
