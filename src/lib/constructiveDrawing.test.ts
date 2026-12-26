@@ -10,7 +10,7 @@ import {
   sampleConstructiveValueNoise2D,
   sampleConstructiveVoronoi2D,
   solveConstructiveTwoBoneIk2D,
-} from './constructiveDrawing.ts';
+} from './constructiveDrawing';
 
 test('constructive drawing classifies all supported subject families', () => {
   const cases = [
