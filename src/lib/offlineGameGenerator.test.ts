@@ -16,6 +16,8 @@ test('offline game generation works without provider configuration', () => {
   assert.equal(game.bundledAssets?.[0]?.format, 'svg');
   assert.equal(game.bundledAssets?.[1]?.role, 'audio');
   assert.equal(game.bundledAssets?.[1]?.format, 'wav');
+  assert.equal(game.bundledAssets?.[2]?.role, 'audio');
+  assert.equal(game.bundledAssets?.[2]?.format, 'wav');
   const wav = atob(game.bundledAssets?.[1]?.dataUrl.split(',', 2)[1] ?? '');
   assert.equal(wav.slice(0, 4), 'RIFF');
   assert.equal(wav.slice(8, 12), 'WAVE');
@@ -27,12 +29,15 @@ test('offline audio synthesis is deterministic per seed and varies by seed and a
     const audio = game.bundledAssets?.find((asset) => asset.role === 'audio');
     assert.ok(audio);
     assert.equal(audio.format, 'wav');
-    assert.equal(audio.durationSec, 2);
+    assert.ok((audio.durationSec ?? 0) >= 6 && (audio.durationSec ?? 99) <= 14);
     const bytes = Uint8Array.from(
       atob(audio.dataUrl.split(',', 2)[1] ?? ''),
       (char) => char.charCodeAt(0)
     );
-    assert.equal(bytes.byteLength, 64_044);
+    assert.ok(bytes.byteLength > 44 && bytes.byteLength < 2 * 1024 * 1024);
+    const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    assert.equal(header.getUint32(24, true), 22_050);
+    assert.equal(header.getUint32(40, true), bytes.byteLength - 44);
     assert.equal(new TextDecoder().decode(bytes.slice(0, 4)), 'RIFF');
     assert.equal(new TextDecoder().decode(bytes.slice(8, 12)), 'WAVE');
     return bytes;
@@ -46,6 +51,15 @@ test('offline audio synthesis is deterministic per seed and varies by seed and a
   assert.deepEqual(first, replay);
   assert.notDeepEqual(first, differentSeed);
   assert.notDeepEqual(first, differentArchetype);
+});
+
+test('offline game generation emits a separate short sound-effect asset', () => {
+  const game = generateOfflineGame({ prompt: 'Create an endless runner with coin pickups', seed: 77 });
+  const audioAssets = game.bundledAssets?.filter((asset) => asset.role === 'audio') ?? [];
+  assert.equal(audioAssets.length, 2);
+  assert.ok((audioAssets[0]?.durationSec ?? 0) >= 6);
+  assert.ok((audioAssets[1]?.durationSec ?? 2) <= 1);
+  assert.match(audioAssets[1]?.summary ?? '', /Seeded local coin sound effect/);
 });
 
 test('different prompt content produces different archetypes and fingerprints', () => {
