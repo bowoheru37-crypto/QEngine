@@ -402,3 +402,42 @@ test('local character diffusion uses constructive anatomy and conditional photor
   const excluded = buildLocalDiffusionPrompt('A fantasy knight, not photorealistic', 'character');
   assert.doesNotMatch(excluded, /Photorealism review:/);
 });
+
+test('local diffusion art direction varies with seed and replays exactly for the same prompt and seed', () => {
+  const brief = 'A fantasy ranger with silver hair and an emerald cloak';
+  const first = buildLocalDiffusionPrompt(brief, 'character', 'front-right-45', 1701);
+  const replay = buildLocalDiffusionPrompt(brief, 'character', 'front-right-45', 1701);
+  const alternate = buildLocalDiffusionPrompt(brief, 'character', 'front-right-45', 1702);
+  assert.equal(first, replay);
+  assert.notEqual(first, alternate);
+  assert.ok(first.startsWith(brief));
+  assert.match(first, /Creative exploration \(deterministic set seed 1701\)/);
+  assert.match(first, /Lock identity, anatomy, pose, silhouette, costume structure/);
+});
+
+test('explicit composition, lighting and material constraints are not replaced by random art direction', () => {
+  const brief = 'A silver ranger in a centered asymmetrical composition, moonlit side-lit scene, weathered bronze armor';
+  const prompt = buildLocalDiffusionPrompt(brief, 'character', 'front-0', 881);
+  assert.match(prompt, /retain the composition and framing specified by the user/);
+  assert.match(prompt, /retain the lighting and time-of-day specified by the user/);
+  assert.match(prompt, /retain the material, finish and surface features specified by the user/);
+  assert.doesNotMatch(prompt, /broad soft key light with restrained fill/);
+  assert.doesNotMatch(prompt, /fine edge wear at contact points/);
+});
+
+test('eight-direction turnaround shares the same creative variation while camera views remain distinct', () => {
+  const brief = 'A fantasy ranger with a left-cheek scar and a brass lantern in the right hand';
+  const front = buildLocalDiffusionPrompt('View 1/8; front orthographic. ' + brief, 'character', 'front-0', 51, brief);
+  const rear = buildLocalDiffusionPrompt('View 5/8; true rear orthographic. ' + brief, 'character', 'back-180', 51, brief);
+  const variation = (value: string) => value.match(/Creative exploration \(deterministic set seed 51\):[^\\n]+/)?.[0];
+  assert.ok(variation(front));
+  assert.equal(variation(front), variation(rear));
+  assert.notEqual(front, rear);
+  assert.match(front, /front view, 0 degree yaw/);
+  assert.match(rear, /back view, 180 degree yaw/);
+});
+
+test('local diffusion rejects invalid art-direction seeds', () => {
+  assert.throws(() => buildLocalDiffusionPrompt('A ranger', 'character', 'front-0', -1), /VARIATION_SEED_INVALID/);
+});
+
