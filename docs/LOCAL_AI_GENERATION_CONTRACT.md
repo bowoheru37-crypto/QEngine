@@ -329,3 +329,14 @@ No hosted inference endpoint, API key or paid provider is part of this baseline.
 ### Exact-head verification checkpoint
 
 The six CI workflows must pass on the final integration head after all edits. Do not mark P0 complete from an earlier head, fixture-only tests, or successful static build alone. Do not merge or promote to `main` while CI, live inference, visual review or physical low-memory Android acceptance remains open.
+
+
+## 7. Canonical consolidation and deduplication policy
+
+- Similar filenames, matching names, or superficial code similarity are not sufficient grounds to delete a file.
+- When two or more files implement the same responsibility and their behavior can be reconciled safely, merge the behavior, tests, types, documentation and call sites into one canonical owner file/module. Prefer extending the existing owner over creating another parallel implementation.
+- Before consolidation, compare exported APIs, side effects, persistence formats, security boundaries, runtime environments, error semantics, import graphs, tests and external consumers. Preserve distinct behavior behind explicit strategies or adapters when it is genuinely different.
+- Move or combine tests with the canonical implementation; retain regression coverage for every behavior being absorbed. Update all imports, package scripts, documentation indexes, workflows and provenance records in the same integration unit.
+- Only remove a redundant file after proving that its behavior has been absorbed, no live references or external contracts depend on it, tests cover the replacement, and its source/history remains recoverable in Git. Do not rewrite or delete historical commits or source branches as part of cleanup.
+- Keep one canonical implementation for each concern (prompt interpretation, creative variation, local memory, provider routing, generation, asset validation/import/export). Format-specific adapters are allowed when they call the canonical contract rather than duplicating it.
+- Record every consolidation as: source paths, canonical destination, behavior retained, behavior intentionally excluded, changed call sites, tests run, exact commit and CI evidence.
