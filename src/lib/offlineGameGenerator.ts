@@ -768,7 +768,7 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
     );
   }
 
-  const handX = 0.36 * widthScale;
+  const handX = 0.36 * widthScale * shoulderScale;
   const handY = 0.84 * heightScale;
   const handZ = 0.14;
   if (profile.weapon === 'staff') {
