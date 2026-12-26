@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement, refineProceduralSvg, refineProceduralMesh, refineProceduralShader, refineProceduralParallaxLayers, refineProceduralRgbaTile } from './proceduralRefinement.ts';
+import { CAMERA_ELEVATION_PRESETS, CAMERA_VIEW_PRESETS, EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import {
   buildLocalDiffusionPrompt,
   LOCAL_DIFFUSION_CAMERA_VIEWS,
@@ -17,6 +18,17 @@ const webp = Uint8Array.from([
   0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
 ]);
 const encoded = Buffer.from(webp).toString('base64');
+
+test('all generator paths share one canonical eight-direction and camera preset registry', () => {
+  assert.deepEqual(LOCAL_DIFFUSION_CAMERA_VIEWS.slice(0, 8).map((view) => view.value),
+    EIGHT_DIRECTION_VIEWS.map((view) => view.value));
+  assert.deepEqual(LOCAL_DIFFUSION_CAMERA_VIEWS.map((view) => view.value),
+    CAMERA_VIEW_PRESETS.map((view) => view.value));
+  assert.deepEqual(EIGHT_DIRECTION_VIEWS.map((view) => view.azimuthDeg),
+    [0, 45, 90, 135, 180, 225, 270, 315]);
+  assert.deepEqual(CAMERA_ELEVATION_PRESETS, [10, 25, 45]);
+  assert.equal(OFFLINE_CAMERA_STUDY_VIEWS.length, 7);
+});
 
 test('local diffusion accepts loopback and private LAN endpoints only', () => {
   assert.equal(normalizeLocalDiffusionBaseUrl('http://127.0.0.1:8368/'), 'http://127.0.0.1:8368');
