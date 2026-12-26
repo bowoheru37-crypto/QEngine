@@ -1087,6 +1087,228 @@ function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
   };
 }
 
+type OfflineEulerDegrees = [number, number, number];
+type OfflineVector3 = [number, number, number];
+interface OfflineHumanoidAnimationTrack {
+  bone: string;
+  path: 'rotation' | 'translation';
+  values: number[];
+}
+interface OfflineHumanoidAnimationClip {
+  name: string;
+  loop: boolean;
+  category: 'transition' | 'locomotion' | 'combat' | 'reaction' | 'interaction' | 'emote';
+  tracks: OfflineHumanoidAnimationTrack[];
+}
+const OFFLINE_ANIMATION_TIMES = [0, 0.25, 0.5, 0.75, 1] as const;
+
+function offlineEulerToQuaternion(degrees: OfflineEulerDegrees): [number, number, number, number] {
+  const x = degrees[0] * Math.PI / 360;
+  const y = degrees[1] * Math.PI / 360;
+  const z = degrees[2] * Math.PI / 360;
+  const sx = Math.sin(x), cx = Math.cos(x);
+  const sy = Math.sin(y), cy = Math.cos(y);
+  const sz = Math.sin(z), cz = Math.cos(z);
+  const quaternion: [number, number, number, number] = [
+    sx * cy * cz + cx * sy * sz,
+    cx * sy * cz - sx * cy * sz,
+    cx * cy * sz + sx * sy * cz,
+    cx * cy * cz - sx * sy * sz,
+  ];
+  const length = Math.hypot(...quaternion) || 1;
+  return quaternion.map((value) => value / length) as [number, number, number, number];
+}
+
+function buildOfflineHumanoidAnimationLibrary(mesh: OfflineHumanoidMesh): OfflineHumanoidAnimationClip[] {
+  const hips = mesh.bones.find((bone) => bone.name === 'Hips')?.position ?? [0, 0.88, 0];
+  const rotation = (bone: string, frames: OfflineEulerDegrees[]): OfflineHumanoidAnimationTrack => ({
+    bone, path: 'rotation', values: frames.flatMap((frame) => offlineEulerToQuaternion(frame)),
+  });
+  const translation = (bone: string, frames: OfflineVector3[]): OfflineHumanoidAnimationTrack => ({
+    bone, path: 'translation', values: frames.flatMap((frame) => frame),
+  });
+  const idle = [[0, 0, 0], [1, 0, 0], [0, 0, 0], [-1, 0, 0], [0, 0, 0]] as OfflineEulerDegrees[];
+  const idleHead = [[0, 0, 0], [0, 2, 0], [0, 0, 0], [0, -2, 0], [0, 0, 0]] as OfflineEulerDegrees[];
+  const idleArmL = [[0, 0, 0], [1, 0, 2], [0, 0, 0], [-1, 0, -2], [0, 0, 0]] as OfflineEulerDegrees[];
+  const idleArmR = [[0, 0, 0], [-1, 0, -2], [0, 0, 0], [1, 0, 2], [0, 0, 0]] as OfflineEulerDegrees[];
+  const zero = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]] as OfflineEulerDegrees[];
+  const baseHips: OfflineVector3 = [hips[0], hips[1], hips[2]];
+  const hipsAt = (x: number, y: number, z: number): OfflineVector3[] => [
+    baseHips,
+    [baseHips[0] + x, baseHips[1] + y, baseHips[2] + z],
+    baseHips,
+    [baseHips[0] - x, baseHips[1] + y * 0.5, baseHips[2] - z],
+    baseHips,
+  ];
+  return [
+    {
+      name: 'Start', loop: false, category: 'transition',
+      tracks: [
+        rotation('Chest', [[0, 0, 0], [-4, 0, 0], [-2, 0, 0], [0, 0, 0], [0, 0, 0]]),
+        rotation('LeftUpperArm', [[0, 0, 0], [-8, 0, 0], [-3, 0, 0], [0, 0, 0], [0, 0, 0]]),
+        rotation('RightUpperArm', [[0, 0, 0], [-8, 0, 0], [-3, 0, 0], [0, 0, 0], [0, 0, 0]]),
+      ],
+    },
+    {
+      name: 'Idle', loop: true, category: 'transition',
+      tracks: [rotation('Chest', idle), rotation('Head', idleHead), rotation('LeftUpperArm', idleArmL), rotation('RightUpperArm', idleArmR)],
+    },
+    {
+      name: 'Walk', loop: true, category: 'locomotion',
+      tracks: [
+        rotation('LeftUpperLeg', [[25, 0, 0], [0, 0, 0], [-25, 0, 0], [0, 0, 0], [25, 0, 0]]),
+        rotation('RightUpperLeg', [[-25, 0, 0], [0, 0, 0], [25, 0, 0], [0, 0, 0], [-25, 0, 0]]),
+        rotation('LeftLowerLeg', [[0, 0, 0], [18, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]),
+        rotation('RightLowerLeg', [[0, 0, 0], [0, 0, 0], [0, 0, 0], [18, 0, 0], [0, 0, 0]]),
+        rotation('LeftUpperArm', [[-15, 0, 0], [0, 0, 0], [15, 0, 0], [0, 0, 0], [-15, 0, 0]]),
+        rotation('RightUpperArm', [[15, 0, 0], [0, 0, 0], [-15, 0, 0], [0, 0, 0], [15, 0, 0]]),
+      ],
+    },
+    {
+      name: 'Run', loop: true, category: 'locomotion',
+      tracks: [
+        rotation('Chest', [[-8, 0, 0], [-10, 0, 0], [-8, 0, 0], [-10, 0, 0], [-8, 0, 0]]),
+        rotation('LeftUpperLeg', [[42, 0, 0], [0, 0, 0], [-42, 0, 0], [0, 0, 0], [42, 0, 0]]),
+        rotation('RightUpperLeg', [[-42, 0, 0], [0, 0, 0], [42, 0, 0], [0, 0, 0], [-42, 0, 0]]),
+        rotation('LeftLowerLeg', [[0, 0, 0], [32, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]),
+        rotation('RightLowerLeg', [[0, 0, 0], [0, 0, 0], [0, 0, 0], [32, 0, 0], [0, 0, 0]]),
+        rotation('LeftUpperArm', [[-28, 0, 0], [0, 0, 0], [28, 0, 0], [0, 0, 0], [-28, 0, 0]]),
+        rotation('RightUpperArm', [[28, 0, 0], [0, 0, 0], [-28, 0, 0], [0, 0, 0], [28, 0, 0]]),
+      ],
+    },
+    {
+      name: 'StrafeLeft', loop: true, category: 'locomotion',
+      tracks: [
+        rotation('Hips', [[0, -8, 0], [0, -12, 0], [0, -8, 0], [0, -12, 0], [0, -8, 0]]),
+        rotation('Chest', [[0, -4, 0], [0, -6, 0], [0, -4, 0], [0, -6, 0], [0, -4, 0]]),
+        rotation('LeftUpperLeg', [[0, 0, -15], [0, 0, -8], [0, 0, 15], [0, 0, 8], [0, 0, -15]]),
+        rotation('RightUpperLeg', [[0, 0, 10], [0, 0, 5], [0, 0, -10], [0, 0, -5], [0, 0, 10]]),
+      ],
+    },
+    {
+      name: 'StrafeRight', loop: true, category: 'locomotion',
+      tracks: [
+        rotation('Hips', [[0, 8, 0], [0, 12, 0], [0, 8, 0], [0, 12, 0], [0, 8, 0]]),
+        rotation('Chest', [[0, 4, 0], [0, 6, 0], [0, 4, 0], [0, 6, 0], [0, 4, 0]]),
+        rotation('LeftUpperLeg', [[0, 0, 10], [0, 0, 5], [0, 0, -10], [0, 0, -5], [0, 0, 10]]),
+        rotation('RightUpperLeg', [[0, 0, -15], [0, 0, -8], [0, 0, 15], [0, 0, 8], [0, 0, -15]]),
+      ],
+    },
+    {
+      name: 'Jump', loop: false, category: 'locomotion',
+      tracks: [
+        translation('Hips', [baseHips, [hips[0], hips[1] + 0.08, hips[2]], [hips[0], hips[1] + 0.2, hips[2]], [hips[0], hips[1] + 0.12, hips[2]], baseHips]),
+        rotation('LeftUpperLeg', zero.map((_frame, index) => [[0, 0, 0], [12, 0, 0], [28, 0, 0], [16, 0, 0], [0, 0, 0]][index]!)),
+        rotation('RightUpperLeg', [[0, 0, 0], [12, 0, 0], [28, 0, 0], [16, 0, 0], [0, 0, 0]]),
+        rotation('LeftUpperArm', [[0, 0, 0], [-35, 0, -12], [-55, 0, -18], [-35, 0, -12], [0, 0, 0]]),
+        rotation('RightUpperArm', [[0, 0, 0], [-35, 0, 12], [-55, 0, 18], [-35, 0, 12], [0, 0, 0]]),
+      ],
+    },
+    {
+      name: 'Fall', loop: false, category: 'locomotion',
+      tracks: [
+        rotation('Chest', [[0, 0, 0], [18, 0, 0], [42, 0, 0], [62, 0, 0], [78, 0, 0]]),
+        rotation('LeftUpperArm', [[0, 0, 0], [-35, 0, -35], [-55, 0, -45], [-65, 0, -50], [-70, 0, -55]]),
+        rotation('RightUpperArm', [[0, 0, 0], [-35, 0, 35], [-55, 0, 45], [-65, 0, 50], [-70, 0, 55]]),
+      ],
+    },
+    {
+      name: 'Land', loop: false, category: 'locomotion',
+      tracks: [
+        translation('Hips', [baseHips, [hips[0], hips[1] - 0.08, hips[2]], [hips[0], hips[1] - 0.12, hips[2]], [hips[0], hips[1] - 0.04, hips[2]], baseHips]),
+        rotation('LeftUpperLeg', [[0, 0, 0], [24, 0, 0], [34, 0, 0], [12, 0, 0], [0, 0, 0]]),
+        rotation('RightUpperLeg', [[0, 0, 0], [24, 0, 0], [34, 0, 0], [12, 0, 0], [0, 0, 0]]),
+        rotation('Chest', [[0, 0, 0], [12, 0, 0], [8, 0, 0], [2, 0, 0], [0, 0, 0]]),
+      ],
+    },
+    {
+      name: 'Attack', loop: false, category: 'combat',
+      tracks: [
+        rotation('Chest', [[0, 0, 0], [0, -8, 0], [0, 18, 0], [0, 4, 0], [0, 0, 0]]),
+        rotation('RightUpperArm', [[0, 0, 0], [-35, 0, 0], [-82, 0, 0], [18, 0, 0], [0, 0, 0]]),
+        rotation('RightLowerArm', [[0, 0, 0], [-18, 0, 0], [-32, 0, 0], [0, 0, 0], [0, 0, 0]]),
+        rotation('LeftUpperArm', [[0, 0, 0], [12, 0, -8], [18, 0, -12], [4, 0, 0], [0, 0, 0]]),
+      ],
+    },
+    {
+      name: 'AttackCombo', loop: false, category: 'combat',
+      tracks: [
+        rotation('RightUpperArm', [[0, -12, 0], [-48, 0, 0], [28, 18, 0], [-58, -18, 0], [0, 0, 0]]),
+        rotation('RightLowerArm', [[0, 0, 0], [-24, 0, 0], [12, 0, 0], [-22, 0, 0], [0, 0, 0]]),
+        rotation('Chest', [[0, 0, 0], [0, 16, 0], [0, -14, 0], [0, 18, 0], [0, 0, 0]]),
+      ],
+    },
+    {
+      name: 'HitReact', loop: false, category: 'reaction',
+      tracks: [
+        rotation('Chest', [[0, 0, 0], [0, 0, -18], [14, 0, -10], [6, 0, 0], [0, 0, 0]]),
+        rotation('Head', [[0, 0, 0], [8, 0, -8], [4, 0, 4], [0, 0, 0], [0, 0, 0]]),
+        rotation('LeftUpperArm', [[0, 0, 0], [-35, 0, -28], [-24, 0, -20], [-8, 0, -8], [0, 0, 0]]),
+        rotation('RightUpperArm', [[0, 0, 0], [-35, 0, 28], [-24, 0, 20], [-8, 0, 8], [0, 0, 0]]),
+      ],
+    },
+    {
+      name: 'Dodge', loop: false, category: 'reaction',
+      tracks: [
+        translation('Hips', hipsAt(-0.16, 0.02, 0)),
+        rotation('Hips', [[0, 0, 0], [0, 0, -20], [0, 0, 18], [0, 0, 4], [0, 0, 0]]),
+        rotation('LeftUpperLeg', [[0, 0, 0], [12, 0, -15], [22, 0, -8], [8, 0, 0], [0, 0, 0]]),
+        rotation('RightUpperLeg', [[0, 0, 0], [12, 0, 15], [22, 0, 8], [8, 0, 0], [0, 0, 0]]),
+      ],
+    },
+    {
+      name: 'Block', loop: true, category: 'combat',
+      tracks: [
+        rotation('LeftUpperArm', [[-38, 0, -18], [-42, 0, -18], [-38, 0, -18], [-42, 0, -18], [-38, 0, -18]]),
+        rotation('RightUpperArm', [[-38, 0, 18], [-42, 0, 18], [-38, 0, 18], [-42, 0, 18], [-38, 0, 18]]),
+        rotation('LeftLowerArm', [[-24, 0, 0], [-28, 0, 0], [-24, 0, 0], [-28, 0, 0], [-24, 0, 0]]),
+        rotation('RightLowerArm', [[-24, 0, 0], [-28, 0, 0], [-24, 0, 0], [-28, 0, 0], [-24, 0, 0]]),
+      ],
+    },
+    {
+      name: 'Interact', loop: false, category: 'interaction',
+      tracks: [
+        rotation('RightUpperArm', [[0, 0, 0], [-24, 0, 0], [-42, 0, 0], [-18, 0, 0], [0, 0, 0]]),
+        rotation('RightLowerArm', [[0, 0, 0], [-28, 0, 0], [-42, 0, 0], [-18, 0, 0], [0, 0, 0]]),
+        rotation('Head', [[0, 0, 0], [4, 0, 0], [8, 0, 0], [4, 0, 0], [0, 0, 0]]),
+      ],
+    },
+    {
+      name: 'EmoteWave', loop: true, category: 'emote',
+      tracks: [
+        rotation('RightUpperArm', [[-72, 0, 18], [-82, 0, 18], [-72, 0, 18], [-82, 0, 18], [-72, 0, 18]]),
+        rotation('RightLowerArm', [[0, 0, 0], [0, 0, 32], [0, 0, -32], [0, 0, 32], [0, 0, 0]]),
+        rotation('Head', [[0, 0, 0], [0, 8, 0], [0, 0, 0], [0, -8, 0], [0, 0, 0]]),
+      ],
+    },
+    {
+      name: 'Turn', loop: false, category: 'transition',
+      tracks: [
+        rotation('Hips', [[0, 0, 0], [0, 45, 0], [0, 90, 0], [0, 135, 0], [0, 180, 0]]),
+        rotation('Chest', [[0, 0, 0], [0, 18, 0], [0, 35, 0], [0, 18, 0], [0, 0, 0]]),
+      ],
+    },
+    {
+      name: 'Stop', loop: false, category: 'transition',
+      tracks: [
+        rotation('LeftUpperLeg', [[-18, 0, 0], [-8, 0, 0], [0, 0, 0], [4, 0, 0], [0, 0, 0]]),
+        rotation('RightUpperLeg', [[18, 0, 0], [8, 0, 0], [0, 0, 0], [-4, 0, 0], [0, 0, 0]]),
+        rotation('Chest', [[-6, 0, 0], [-3, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]),
+      ],
+    },
+    {
+      name: 'Death', loop: false, category: 'reaction',
+      tracks: [
+        translation('Hips', [baseHips, [hips[0], hips[1] - 0.08, hips[2]], [hips[0], hips[1] - 0.18, hips[2]], [hips[0], hips[1] - 0.28, hips[2]], [hips[0], hips[1] - 0.3, hips[2]]]),
+        rotation('Chest', [[0, 0, 0], [16, 0, 0], [42, 0, 0], [68, 0, 0], [82, 0, 0]]),
+        rotation('Head', [[0, 0, 0], [12, 0, 0], [28, 0, 0], [38, 0, 0], [42, 0, 0]]),
+        rotation('LeftUpperArm', [[0, 0, 0], [-28, 0, -20], [-55, 0, -38], [-70, 0, -45], [-72, 0, -48]]),
+        rotation('RightUpperArm', [[0, 0, 0], [-28, 0, 20], [-55, 0, 38], [-70, 0, 45], [-72, 0, 48]]),
+      ],
+    },
+  ];
+}
+
 function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMesh): BundledGameAsset {
   if (mesh.triangles.length === 0 || mesh.triangles.length > 800 || mesh.bones.length !== 29) {
     throw new Error('OFFLINE_HUMANOID_GLB_GEOMETRY_OR_RIG_BUDGET_INVALID');
