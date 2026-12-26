@@ -173,3 +173,24 @@ The user's Library archives were inspected before any copy/import. Archive conte
 The nested `GenQ-main.zip` inside `grok-workspace.zip` is a separate 70-entry archive without a root LICENSE; it is not assumed to be byte-identical to `mungil-genq-merged.zip`. Its overlapping `App.tsx`, `main.tsx` and stylesheet files differ, so no whole-app replacement is justified.
 
 **Outcome:** no library archive was copied wholesale, no new QEngine file or package dependency was introduced by this audit, and no existing source history was rewritten. Existing selective adaptations remain in the canonical QEngine files documented above. Any later port must identify exact source files, license/provenance, runtime dependencies, mobile memory budget, overlap with canonical owners and focused acceptance tests before implementation.
+
+### Connected owner-repository cross-check — 2026-12-26
+
+The connected owner repositories were rechecked for code that could materially strengthen QEngine's prompt, generator or local-AI path. Repository availability alone is not a reason to vendor another app or runtime.
+
+| Repository | License/provenance and relevant capability | QEngine decision |
+|---|---|---|
+| `asset-craft-studio` | No root LICENSE found. React/TanStack asset editor with image transforms, flood-fill background removal, sprite/tileset/tilemap UI and AI endpoints using a Lovable API key; its AI endpoints explicitly return credit/quota errors. | Useful workflow reference only. The hosted image and tilemap routes violate the zero-provider-fee baseline; its app shell, Supabase store and UI duplicate QEngine Asset Studio/asset persistence. No code or dependency copied. |
+| `graphics-design-editor` | No root LICENSE found. Native Android/Java and web graphics editor with layers, touch gestures, bitmap caching and undo/redo. | Useful future native image-editor reference, but not a prompt/generator engine and would introduce a second editor architecture. No code copied in this slice. |
+| `T3d-Engine` | No root LICENSE found in the inspected root. Android/Gradle project and Sketchware project structure. | Native 3D application reference only. No compatible, isolated generator algorithm was established for this web-first QEngine change; no source or build system imported. |
+| `DevMber` | Apache-2.0. Android/Kotlin Studio AI and Bytebeat DSP/audio synthesis. | Its Bytebeat and low-memory design are useful references, but QEngine already has seeded offline music/SFX WAV synthesis. Do not add a second audio engine or Android runtime. Preserve Apache notice if a future isolated native port is justified. |
+| `LiteMber` | No root LICENSE found. TypeScript sprite catalog, image/animation and audio modules. | Overlaps QEngine's canonical asset parser, spritesheet/atlas and offline audio responsibilities. No code or bundled asset copied. |
+| `Gengine` | GPL-2.0; inspected repository root contains only a short README and LICENSE, with no engine implementation files. | No source contribution to port. Do not introduce GPL-2.0 obligations into the MIT QEngine codebase without an explicit compatibility decision. |
+| `mungil-web` | Same-owner mobile-first Canvas/PWA prototype; no root LICENSE found in the inspected tree. | Architecture and low-entry performance reference. Its generator shell overlaps QEngine's active web project; no second app shell or service worker imported. |
+| `SectIdle` | MIT. A game-specific idle cultivation RPG and simulation. | Game content/simulation reference, not a reusable prompt or generator subsystem. No source copied. |
+| `pocket-app-studio` | Same-owner app-builder prototype. | Not a game-asset generator. Its dynamic action execution approach is not imported into QEngine's sandbox or prompt pipeline. |
+| `mobiDev` | README-only repository at the inspected main root. | No source subsystem to integrate. |
+
+Private or unrelated owner repositories were not copied into QEngine. No credentials, `.env` values or unrelated user data were inspected or imported.
+
+**Decision:** QEngine retains one Prompt Studio, one creative-variation planner, one scoped learning-memory store, one local diffusion adapter, one offline game generator, one canonical asset parser/manifest and one runtime. Reuse is selective and gap-driven; hosted AI routes that consume credits, duplicate app shells, unlicensed source and incompatible copyleft code are excluded from the zero-fee baseline.
