@@ -1731,3 +1731,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Validation: GitHub Actions were triggered for the updated branch head. Secret Scanning passed on the regression-test commit; Web Validation, Web E2E, Agent API Container and MCP Bridge were still running at the time of this log entry. Do not treat this as full acceptance until every exact-head run completes successfully.
 - Capability boundary: this repair improves prompt-context formatting only; it does not claim neural embeddings, model training, autonomous learning, live diffusion quality, or photorealistic image output.
 - Next actions: verify all exact-head workflows; continue focused tests for prompt semantic conditioning, variation diversity, memory retrieval relevance, offline/local diffusion runtime behavior, asset validity and low-end Android resource budgets; retain PR #113 as Draft until all required acceptance evidence is complete.
+
+
+### 2026-12-26 — Merge-first deduplication governance
+
+- Owner clarification: do not delete files merely because their names or contents appear similar. Prefer merging compatible responsibilities, tests, contracts and call sites into one canonical owner file/module.
+- Added the canonical consolidation policy to `docs/LOCAL_AI_GENERATION_CONTRACT.md`: compare behavior, APIs, side effects, persistence, security, imports and consumers; preserve distinct behavior through explicit adapters/strategies; move regression tests and update all references; delete only after replacement coverage and reference/history checks.
+- No source files were deleted or renamed in this change.
+- PR #102 and PR #99 were closed as superseded because PR #113 contains every changed path from both PRs (35/35 and 15/15 respectively) and its reconciliation record preserves the source branches/merge parents. Their branches and commits were not deleted or rewritten.
+- Exact-head CI for prior source head `f3fa916d1b0a697e7c01acb179340d4fd2738c7a` passed all six workflows. This new documentation commit requires its own exact-head CI before acceptance.
+- PR #113 remains Draft: live local image/video inference, output visual QA, geometric 8-view/rig acceptance, low-entry Android profiling and issue-level criteria are still outstanding.
