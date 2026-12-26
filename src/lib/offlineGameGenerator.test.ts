@@ -57,6 +57,25 @@ test('different prompt content produces different archetypes and fingerprints', 
   assert.notEqual(tower.title, puzzle.title);
 });
 
+test('offline humanoid plans apply prompt-conditioned Loomis metrics and eight-direction construction guidance', () => {
+  const chibi = buildOfflineGamePlan({ prompt: 'Create a chibi knight character', seed: 81 });
+  const heroic = buildOfflineGamePlan({ prompt: 'Create a photorealistic heroic warrior character', seed: 81 });
+  assert.ok(chibi.constructionPlan);
+  assert.ok(heroic.constructionPlan);
+  assert.equal(chibi.constructionPlan.loomisMetrics.headUnits, 4.2);
+  assert.equal(heroic.constructionPlan.loomisMetrics.headUnits, 8);
+  assert.equal(heroic.constructionPlan.photorealismProfile.enabled, true);
+  assert.deepEqual(heroic.constructionPlan.photorealismProfile.directionalViews.map((view) => view.azimuthDeg),
+    [0, 45, 90, 135, 180, 225, 270, 315]);
+
+  const game = generateOfflineGame({ prompt: 'Create a photorealistic heroic warrior character', seed: 81 });
+  assert.match(game.engineeringPrompt, /Loomis scaffold/);
+  assert.match(game.engineeringPrompt, /planner-constraints-only/);
+  const model = game.bundledAssets?.find((asset) => asset.format === 'glb');
+  assert.ok(model);
+  assert.match(model.summary, /8-head Loomis-proportioned/);
+});
+
 test('same prompt can generate distinct but replayable visual variants', () => {
   const prompt = 'A space survival arena with glowing comets';
   const a = buildOfflineGamePlan({ prompt, seed: 21 });
