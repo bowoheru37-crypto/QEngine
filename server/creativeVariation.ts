@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isPromptClauseNegatedAt, positivePromptMatch } from '../src/lib/promptSemantics';
 
 export type CreativeCamera =
   | 'portrait'
@@ -211,17 +212,6 @@ function pick<T>(items: readonly T[], base: number, variation: number, stride: n
   return items[(base + (variation % items.length) * stride) % items.length]!;
 }
 
-function positiveMatch(prompt: string, pattern: RegExp): RegExpExecArray | null {
-  const re = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : pattern.flags + 'g');
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(prompt)) !== null) {
-    const prefix = prompt.slice(Math.max(0, match.index - 36), match.index);
-    if (!/\b(no|not|without|exclude|avoid|tanpa|bukan|jangan|hindari)\s+(?:\w+\s+){0,3}$/i.test(prefix)) return match;
-    if (re.lastIndex === match.index) re.lastIndex += 1;
-  }
-  return null;
-}
-
 function explicitCamera(prompt: string): CreativeCamera | undefined {
   const candidates: ReadonlyArray<readonly [RegExp, CreativeCamera]> = [
     [/\b(isometric|isometrik)\b/i, 'isometric'],
@@ -231,7 +221,7 @@ function explicitCamera(prompt: string): CreativeCamera | undefined {
     [/\b(portrait|bust|headshot|potret)\b/i, 'portrait'],
     [/\b(wide shot|establishing shot|panorama)\b/i, 'wide-cinematic'],
   ];
-  return candidates.find(([pattern]) => positiveMatch(prompt, pattern))?.[1];
+  return candidates.find(([pattern]) => positivePromptMatch(prompt, pattern))?.[1];
 }
 
 function extractConstraints(prompt: string): string[] {
@@ -240,8 +230,7 @@ function extractConstraints(prompt: string): string[] {
   const seenColors = new Set<string>();
   let color: RegExpExecArray | null;
   while ((color = colors.exec(prompt)) !== null && seenColors.size < 12) {
-    const prefix = prompt.slice(Math.max(0, color.index - 48), color.index);
-    if (/\b(no|not|without|exclude|avoid|tanpa|bukan|jangan|hindari)\s+(?:\w+\s+){0,3}$/i.test(prefix)) continue;
+    if (isPromptClauseNegatedAt(prompt, color.index, 48)) continue;
     const key = color[0].toLocaleLowerCase('en-US');
     if (!seenColors.has(key)) {
       seenColors.add(key);
@@ -275,7 +264,7 @@ function inferCreativeGenre(prompt: string): string {
     [/\b(adventure|exploration|petualangan)\b/i, 'adventure'],
     [/\b(action|combat|fighting|beat.?em.?up)\b/i, 'action'],
   ];
-  return rules.find(([pattern]) => positiveMatch(prompt, pattern) !== null)?.[1] ?? 'general';
+  return rules.find(([pattern]) => positivePromptMatch(prompt, pattern) !== null)?.[1] ?? 'general';
 }
 
 function inferAssetRole(prompt: string): string {
@@ -296,7 +285,7 @@ function inferAssetRole(prompt: string): string {
     [/\b(scene|environment|level|map|world)\b/i, 'scene'],
     [/\b(web|website|landing page)\b/i, 'web'],
   ];
-  return rules.find(([pattern]) => positiveMatch(prompt, pattern) !== null)?.[1] ?? 'general';
+  return rules.find(([pattern]) => positivePromptMatch(prompt, pattern) !== null)?.[1] ?? 'general';
 }
 
 
@@ -316,7 +305,7 @@ function extractSemanticSignals(prompt: string): string[] {
   ];
   const signals: string[] = [];
   for (const [category, patterns] of groups) {
-    const matches = patterns.map((pattern) => positiveMatch(prompt, pattern)?.[0]).filter(Boolean);
+    const matches = patterns.map((pattern) => positivePromptMatch(prompt, pattern)?.[0]).filter(Boolean);
     const unique = [...new Set(matches.map((value) => value!.toLocaleLowerCase('en-US')))];
     if (unique.length) signals.push(`${category}: ${unique.join(', ')}`);
   }
@@ -350,7 +339,7 @@ function isCharacterAsset(prompt: string, assetRole: string): boolean {
   // Only explicit character/creature intent or a resolved character role enables
   // Loomis/anatomy guidance; coins, icons, props and tiles must not inherit it.
   if (assetRole === 'character') return true;
-  return positiveMatch(prompt, /\b(character|karakter|humanoid|hero|protagonist|npc|enemy|monster|creature|warrior|knight|paladin|samurai|archer|mage|wizard|soldier|villager|zombie|skeleton|android|robot|assassin|ranger|guardian|walk.?cycle|turnaround|tokoh|pahlawan|ksatria|pendekar)\b/i) !== null;
+  return positivePromptMatch(prompt, /\b(character|karakter|humanoid|hero|protagonist|npc|enemy|monster|creature|warrior|knight|paladin|samurai|archer|mage|wizard|soldier|villager|zombie|skeleton|android|robot|assassin|ranger|guardian|walk.?cycle|turnaround|tokoh|pahlawan|ksatria|pendekar)\b/i) !== null;
 }
 
 /**
@@ -374,7 +363,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const requestedCamera = explicitCamera(prompt);
   const camera = requestedCamera ?? pick(CAMERAS, base >>> 3, variation, 1);
   const visualStyle = (input.visualStyle?.trim() || '').slice(0, 100) ||
-    positiveMatch(prompt, /\b(pixel.?art|anime|photorealistic|photoreal|realistic|watercolor|low.?poly|isometric|cyberpunk|cartoon|hand.?drawn)\b/i)?.[0] ||
+    positivePromptMatch(prompt, /\b(pixel.?art|anime|photorealistic|photoreal|realistic|watercolor|low.?poly|isometric|cyberpunk|cartoon|hand.?drawn)\b/i)?.[0] ||
     'provider-neutral art direction';
   const style = styleOverrides(visualStyle);
   const palette = style.palette ?? pick(PALETTES, base >>> 7, variation, 1);
@@ -388,37 +377,37 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const constraints = extractConstraints(prompt);
   const semanticSignals = extractSemanticSignals(prompt);
   const characterAsset = isCharacterAsset(prompt, assetRole);
-  const chibi = positiveMatch(prompt, /\b(chibi|cute|mini|super.?deformed|mungil)\b/i) !== null;
-  const heroic = positiveMatch(prompt, /\b(heroic|warrior|knight|paladin|samurai|titan|champion|ksatria|pendekar)\b/i) !== null;
-  const slender = positiveMatch(prompt, /\b(slender|elf|graceful|slim|dancer|archer|mage|wizard|ramping)\b/i) !== null;
-  const heavy = positiveMatch(prompt, /\b(heavy|tank|golem|brute|colossus|giant|raksasa)\b/i) !== null;
-  const dynamicPose = positiveMatch(prompt, /\b(run|running|jump|jumping|dash|attack|leap|dance|dancing|fight|action|berlari|melompat|menyerang|menari)\b/i) !== null;
+  const chibi = positivePromptMatch(prompt, /\b(chibi|cute|mini|super.?deformed|mungil)\b/i) !== null;
+  const heroic = positivePromptMatch(prompt, /\b(heroic|warrior|knight|paladin|samurai|titan|champion|ksatria|pendekar)\b/i) !== null;
+  const slender = positivePromptMatch(prompt, /\b(slender|elf|graceful|slim|dancer|archer|mage|wizard|ramping)\b/i) !== null;
+  const heavy = positivePromptMatch(prompt, /\b(heavy|tank|golem|brute|colossus|giant|raksasa)\b/i) !== null;
+  const dynamicPose = positivePromptMatch(prompt, /\b(run|running|jump|jumping|dash|attack|leap|dance|dancing|fight|action|berlari|melompat|menyerang|menari)\b/i) !== null;
   const constructionHeadUnits = chibi ? 4.2 : heroic ? 8 : slender ? 7.8 : heavy ? 7 : 7.5;
-  const constructionYaw = positiveMatch(prompt, /\b(profile|side view|tampak samping)\b/i) ? 90
-    : positiveMatch(prompt, /\b(front view|frontal|straight on|tampak depan)\b/i) ? 0 : 25;
-  const constructionPitch = positiveMatch(prompt, /\b(low.?angle|worm|hero shot|looking up)\b/i) ? 14
-    : positiveMatch(prompt, /\b(high.?angle|bird|top.?down|looking down)\b/i) ? -14 : 0;
-  const constructionShape = positiveMatch(prompt, /\b(chibi|cute|mini|super.?deformed|mungil|round|friendly|bubble)\b/i)
+  const constructionYaw = positivePromptMatch(prompt, /\b(profile|side view|tampak samping)\b/i) ? 90
+    : positivePromptMatch(prompt, /\b(front view|frontal|straight on|tampak depan)\b/i) ? 0 : 25;
+  const constructionPitch = positivePromptMatch(prompt, /\b(low.?angle|worm|hero shot|looking up)\b/i) ? 14
+    : positivePromptMatch(prompt, /\b(high.?angle|bird|top.?down|looking down)\b/i) ? -14 : 0;
+  const constructionShape = positivePromptMatch(prompt, /\b(chibi|cute|mini|super.?deformed|mungil|round|friendly|bubble)\b/i)
     ? 'circle'
-    : positiveMatch(prompt, /\b(assassin|ninja|blade|razor|fierce|predator|spike|demon)\b/i)
+    : positivePromptMatch(prompt, /\b(assassin|ninja|blade|razor|fierce|predator|spike|demon)\b/i)
       ? 'triangle'
       : 'square';
   const jawWedgeRatio = constructionShape === 'triangle' ? 0.62 : constructionShape === 'circle' ? 0.78 : 0.88;
   const tiltSign = (base & 1) === 0 ? 1 : -1;
   const ribcageTiltDeg = tiltSign * (dynamicPose ? 9 : 4);
   const pelvisCounterTiltDeg = -Math.round(ribcageTiltDeg * 0.78);
-  const notanTargetLightRatio = positiveMatch(prompt, /\b(dark|noir|chiaroscuro|shadow|moonlit|night|horror|malam|gelap|dungeon)\b/i)
+  const notanTargetLightRatio = positivePromptMatch(prompt, /\b(dark|noir|chiaroscuro|shadow|moonlit|night|horror|malam|gelap|dungeon)\b/i)
     ? 0.36
-    : positiveMatch(prompt, /\b(bright|pastel|daylight|sunny|cheerful|snow|holy|cerah|siang)\b/i) ? 0.62 : 0.48;
-  const facingLeft = positiveMatch(prompt, /\b(left-facing|facing left|turning left|left profile|tampak kiri|menghadap kiri)\b/i) !== null;
+    : positivePromptMatch(prompt, /\b(bright|pastel|daylight|sunny|cheerful|snow|holy|cerah|siang)\b/i) ? 0.62 : 0.48;
+  const facingLeft = positivePromptMatch(prompt, /\b(left-facing|facing left|turning left|left profile|tampak kiri|menghadap kiri)\b/i) !== null;
   const goldenRatioFocalX = facingLeft ? 0.618 : 0.382;
-  const goldenRatioFocalY = positiveMatch(prompt, /\b(face|head|portrait|bust|wajah|kepala|potret)\b/i) ? 0.382 : 0.618;
+  const goldenRatioFocalY = positivePromptMatch(prompt, /\b(face|head|portrait|bust|wajah|kepala|potret)\b/i) ? 0.382 : 0.618;
   const recommendedConstructionMode: CharacterConstructionProfile['recommendedConstructionMode'] =
-    positiveMatch(prompt, /\b(asaro|photoreal\w*|hyperreal\w*|realistic|pbr)\b/i) ? 'asaro'
-      : positiveMatch(prompt, /\b(loomis|portrait|face|head|wajah|kepala)\b/i) ? 'loomis'
-        : positiveMatch(prompt, /\b(reilly|anime|manga|chibi)\b/i) ? 'reilly'
-          : positiveMatch(prompt, /\b(bridgman|foreshorten|hand|hands|foreshortening)\b/i) ? 'bridgman'
-            : positiveMatch(prompt, /\b(hogarth|muscle|muscular|dynamic anatomy)\b/i) ? 'hogarth'
+    positivePromptMatch(prompt, /\b(asaro|photoreal\w*|hyperreal\w*|realistic|pbr)\b/i) ? 'asaro'
+      : positivePromptMatch(prompt, /\b(loomis|portrait|face|head|wajah|kepala)\b/i) ? 'loomis'
+        : positivePromptMatch(prompt, /\b(reilly|anime|manga|chibi)\b/i) ? 'reilly'
+          : positivePromptMatch(prompt, /\b(bridgman|foreshorten|hand|hands|foreshortening)\b/i) ? 'bridgman'
+            : positivePromptMatch(prompt, /\b(hogarth|muscle|muscular|dynamic anatomy)\b/i) ? 'hogarth'
               : dynamicPose ? 'vilppu' : 'loomis';
   const characterConstruction: CharacterConstructionProfile | null = characterAsset ? {
     methodStack: [
