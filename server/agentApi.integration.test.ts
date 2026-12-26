@@ -6,7 +6,6 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { request as httpRequest } from 'node:http';
 
 const REPO_ROOT = process.cwd();
 const TOKEN = 'qengine-integration-test-token-0123456789';
