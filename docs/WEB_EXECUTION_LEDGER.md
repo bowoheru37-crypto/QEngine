@@ -1904,3 +1904,11 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Audit branch remediation: delete the unreferenced root applet config, ignore future generated copies, correct `.env.example` to environment-only Firebase config, and run the shared-rate-limit integration fixture in `NODE_ENV=test` while retaining production HTTPS assertions in `server/envConfig.test.ts`.
 - These are narrowly scoped corrections to a verified CI regression; no runtime dependency or duplicate Firebase configuration owner is introduced.
 - **Status:** remediation committed to the audit branch; exact-head CI is required before merge. Preserve `main` until validation passes.
+
+
+### Exact duplicate-blob audit — 2026-12-27
+
+- Inspected the complete recursive Git tree for `main` (7,254 blob entries; GitHub reported `truncated=false`) and grouped files by identical Git blob SHA.
+- Found 114 identical-blob groups. 111 groups are within the vendored `engine/godot/` tree (including repeated upstream build templates, editor assets and test fixtures); these are expected vendor/test reuse and are not deletion candidates.
+- The only three groups outside `engine/godot/` are the identical `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` files shared between `apps/qengine-prompt-studio/` and `public/`. These are intentionally retained while the legacy static fallback and root PWA are separate deployable apps.
+- **Result:** no unexplained exact duplicate blobs were identified outside the vendored Godot tree. No files were deleted. This hash-based pass does not detect semantically duplicated functions/classes or near-identical assets; source-level symbol ownership and dependency audit remain separate checks.
