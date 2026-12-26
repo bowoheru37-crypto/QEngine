@@ -398,13 +398,143 @@ const OFFLINE_CAMERA_STUDIES: readonly OfflineFigureStudy[] = [
   { id: 'isometric', yaw: 45, projection: 'orthographic', elevation: 35.264 },
 ];
 
-type OfflineMeshVertex = { x: number; y: number; z: number };
+type OfflineMeshVertex = { x: number; y: number; z: number; jointIndices: [number, number, number, number]; jointWeights: [number, number, number, number] };
 type OfflineMeshTriangle = { a: number; b: number; c: number; color: string };
+interface OfflineHumanoidBone { name: string; parent: string | null; position: [number, number, number] }
 interface OfflineHumanoidMesh {
   vertices: OfflineMeshVertex[];
   triangles: OfflineMeshTriangle[];
+  bones: OfflineHumanoidBone[];
   hash: string;
 }
+const OFFLINE_HUMANOID_BONE_NAMES = [
+  'Root', 'Hips', 'Spine', 'Chest', 'UpperChest', 'Neck', 'Head',
+  'LeftShoulder', 'LeftUpperArm', 'LeftLowerArm', 'LeftHand',
+  'LeftThumbProximal', 'LeftIndexProximal', 'LeftMiddleProximal',
+  'RightShoulder', 'RightUpperArm', 'RightLowerArm', 'RightHand',
+  'RightThumbProximal', 'RightIndexProximal', 'RightMiddleProximal',
+  'LeftUpperLeg', 'LeftLowerLeg', 'LeftFoot', 'LeftToes',
+  'RightUpperLeg', 'RightLowerLeg', 'RightFoot', 'RightToes',
+] as const;
+
+function buildOfflineHumanoidBones(widthScale: number, heightScale: number): OfflineHumanoidBone[] {
+  const x = (value: number) => Number((value * widthScale).toFixed(5));
+  const y = (value: number) => Number((value * heightScale).toFixed(5));
+  return [
+    { name: 'Root', parent: null, position: [0, 0, 0] },
+    { name: 'Hips', parent: 'Root', position: [0, y(0.88), 0] },
+    { name: 'Spine', parent: 'Hips', position: [0, y(0.08), 0] },
+    { name: 'Chest', parent: 'Spine', position: [0, y(0.19), 0] },
+    { name: 'UpperChest', parent: 'Chest', position: [0, y(0.18), 0] },
+    { name: 'Neck', parent: 'UpperChest', position: [0, y(0.14), 0] },
+    { name: 'Head', parent: 'Neck', position: [0, y(0.14), 0] },
+    { name: 'LeftShoulder', parent: 'UpperChest', position: [x(-0.21), y(0.01), 0] },
+    { name: 'LeftUpperArm', parent: 'LeftShoulder', position: [x(-0.07), y(-0.14), 0.02] },
+    { name: 'LeftLowerArm', parent: 'LeftUpperArm', position: [x(-0.05), y(-0.17), 0.05] },
+    { name: 'LeftHand', parent: 'LeftLowerArm', position: [x(-0.02), y(-0.10), 0.06] },
+    { name: 'LeftThumbProximal', parent: 'LeftHand', position: [x(-0.035), y(-0.018), 0.035] },
+    { name: 'LeftIndexProximal', parent: 'LeftHand', position: [x(-0.018), y(-0.018), 0.065] },
+    { name: 'LeftMiddleProximal', parent: 'LeftHand', position: [x(-0.018), y(-0.018), 0.015] },
+    { name: 'RightShoulder', parent: 'UpperChest', position: [x(0.21), y(0.01), 0] },
+    { name: 'RightUpperArm', parent: 'RightShoulder', position: [x(0.07), y(-0.14), 0.02] },
+    { name: 'RightLowerArm', parent: 'RightUpperArm', position: [x(0.05), y(-0.17), 0.05] },
+    { name: 'RightHand', parent: 'RightLowerArm', position: [x(0.02), y(-0.10), 0.06] },
+    { name: 'RightThumbProximal', parent: 'RightHand', position: [x(0.035), y(-0.018), 0.035] },
+    { name: 'RightIndexProximal', parent: 'RightHand', position: [x(0.018), y(-0.018), 0.065] },
+    { name: 'RightMiddleProximal', parent: 'RightHand', position: [x(0.018), y(-0.018), 0.015] },
+    { name: 'LeftUpperLeg', parent: 'Hips', position: [x(-0.105), y(-0.12), 0] },
+    { name: 'LeftLowerLeg', parent: 'LeftUpperLeg', position: [0, y(-0.38), 0] },
+    { name: 'LeftFoot', parent: 'LeftLowerLeg', position: [0, y(-0.34), 0.03] },
+    { name: 'LeftToes', parent: 'LeftFoot', position: [0, 0, 0.13] },
+    { name: 'RightUpperLeg', parent: 'Hips', position: [x(0.105), y(-0.12), 0] },
+    { name: 'RightLowerLeg', parent: 'RightUpperLeg', position: [0, y(-0.38), 0] },
+    { name: 'RightFoot', parent: 'RightLowerLeg', position: [0, y(-0.34), 0.03] },
+    { name: 'RightToes', parent: 'RightFoot', position: [0, 0, 0.13] },
+  ];
+}
+
+function offlineBoneWorldPositions(bones: readonly OfflineHumanoidBone[]): Array<[number, number, number]> {
+  const indices = new Map(bones.map((bone, index) => [bone.name, index]));
+  const world: Array<[number, number, number] | undefined> = new Array(bones.length);
+  const resolve = (index: number): [number, number, number] => {
+    const existing = world[index];
+    if (existing) return existing;
+    const bone = bones[index]!;
+    const parentIndex = bone.parent === null ? undefined : indices.get(bone.parent);
+    if (bone.parent !== null && parentIndex === undefined) throw new Error('OFFLINE_HUMANOID_BONE_PARENT_MISSING');
+    const parent = parentIndex === undefined ? [0, 0, 0] as [number, number, number] : resolve(parentIndex);
+    const value: [number, number, number] = [
+      parent[0] + bone.position[0],
+      parent[1] + bone.position[1],
+      parent[2] + bone.position[2],
+    ];
+    world[index] = value;
+    return value;
+  };
+  for (let index = 0; index < bones.length; index += 1) resolve(index);
+  return world as Array<[number, number, number]>;
+}
+
+function distanceSquaredToOfflineBoneSegment(
+  point: OfflineMeshVertex,
+  start: readonly number[],
+  end: readonly number[],
+): number {
+  const vx = end[0]! - start[0]!, vy = end[1]! - start[1]!, vz = end[2]! - start[2]!;
+  const lengthSquared = vx * vx + vy * vy + vz * vz;
+  const px = point.x - start[0]!, py = point.y - start[1]!, pz = point.z - start[2]!;
+  const projection = lengthSquared > 1e-10
+    ? Math.max(0, Math.min(1, (px * vx + py * vy + pz * vz) / lengthSquared))
+    : 0;
+  const dx = point.x - (start[0]! + vx * projection);
+  const dy = point.y - (start[1]! + vy * projection);
+  const dz = point.z - (start[2]! + vz * projection);
+  return dx * dx + dy * dy + dz * dz;
+}
+
+function applyOfflineHumanoidSkinWeights(
+  vertices: OfflineMeshVertex[],
+  bones: readonly OfflineHumanoidBone[],
+): { normalizedVertices: number; maxInfluences: number } {
+  if (bones.length !== 29 || bones.map((bone) => bone.name).some((name, index) => name !== OFFLINE_HUMANOID_BONE_NAMES[index])) {
+    throw new Error('OFFLINE_HUMANOID_BONE_MAP_INVALID');
+  }
+  const world = offlineBoneWorldPositions(bones);
+  const indices = new Map(bones.map((bone, index) => [bone.name, index]));
+  const segments = bones.flatMap((bone, index) => {
+    if (!bone.parent) return [];
+    const parentIndex = indices.get(bone.parent);
+    if (parentIndex === undefined) throw new Error('OFFLINE_HUMANOID_BONE_PARENT_MISSING');
+    return [{ boneIndex: index, start: world[parentIndex]!, end: world[index]! }];
+  });
+  let normalizedVertices = 0;
+  let maxInfluences = 0;
+  for (const vertex of vertices) {
+    const nearest = segments
+      .map((segment) => ({ boneIndex: segment.boneIndex, distance: distanceSquaredToOfflineBoneSegment(vertex, segment.start, segment.end) }))
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 4);
+    if (nearest.length !== 4) throw new Error('OFFLINE_HUMANOID_SKIN_SEGMENTS_INSUFFICIENT');
+    const raw = nearest.map((entry) => 1 / Math.max(0.0004, entry.distance));
+    const total = raw.reduce((sum, weight) => sum + weight, 0);
+    if (!Number.isFinite(total) || total <= 0) throw new Error('OFFLINE_HUMANOID_SKIN_WEIGHT_TOTAL_INVALID');
+    vertex.jointIndices = [nearest[0]!.boneIndex, nearest[1]!.boneIndex, nearest[2]!.boneIndex, nearest[3]!.boneIndex];
+    vertex.jointWeights = [
+      raw[0]! / total,
+      raw[1]! / total,
+      raw[2]! / total,
+      raw[3]! / total,
+    ];
+    const sum = vertex.jointWeights.reduce((value, weight) => value + weight, 0);
+    if (Math.abs(sum - 1) > 0.001 || vertex.jointIndices.some((index) => index < 0 || index >= bones.length)) {
+      throw new Error('OFFLINE_HUMANOID_SKIN_WEIGHTS_INVALID');
+    }
+    normalizedVertices += 1;
+    maxInfluences = Math.max(maxInfluences, vertex.jointWeights.filter((weight) => weight > 1e-5).length);
+  }
+  return { normalizedVertices, maxInfluences };
+}
+
 interface OfflineHumanoidProfile {
   bodyBuild: 'armored' | 'slim' | 'chibi' | 'tall_mystic' | 'athletic';
   hairStyle: 'short' | 'ponytail' | 'long_flowing' | 'twin_tails' | 'spiky';
@@ -432,6 +562,8 @@ function appendOfflineLoftedLimb(
         x: Number((ring.cx + Math.cos(angle) * ring.rx).toFixed(5)),
         y: Number(ring.cy.toFixed(5)),
         z: Number((ring.cz + Math.sin(angle) * ring.rz).toFixed(5)),
+        jointIndices: [0, 0, 0, 0],
+        jointWeights: [1, 0, 0, 0],
       });
     }
   }
@@ -449,14 +581,14 @@ function appendOfflineLoftedLimb(
   if (capEnds) {
     const first = rings[0]!;
     const bottom = vertices.length;
-    vertices.push({ x: first.cx, y: first.cy, z: first.cz });
+    vertices.push({ x: first.cx, y: first.cy, z: first.cz, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] });
     for (let side = 0; side < safeSides; side += 1) {
       const next = (side + 1) % safeSides;
       triangles.push({ a: starts[0]! + next, b: starts[0]! + side, c: bottom, color });
     }
     const last = rings[rings.length - 1]!;
     const top = vertices.length;
-    vertices.push({ x: last.cx, y: last.cy, z: last.cz });
+    vertices.push({ x: last.cx, y: last.cy, z: last.cz, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] });
     const topRing = starts[starts.length - 1]!;
     for (let side = 0; side < safeSides; side += 1) {
       const next = (side + 1) % safeSides;
@@ -614,10 +746,10 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
   if (profile.cloak) {
     const base = vertices.length;
     vertices.push(
-      { x: -0.19 * widthScale, y: 1.36 * heightScale, z: -0.11 },
-      { x: 0.19 * widthScale, y: 1.36 * heightScale, z: -0.11 },
-      { x: 0.28 * widthScale, y: 0.52 * heightScale, z: -0.24 },
-      { x: -0.28 * widthScale, y: 0.52 * heightScale, z: -0.24 },
+      { x: -0.19 * widthScale, y: 1.36 * heightScale, z: -0.11, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+      { x: 0.19 * widthScale, y: 1.36 * heightScale, z: -0.11, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+      { x: 0.28 * widthScale, y: 0.52 * heightScale, z: -0.24, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+      { x: -0.28 * widthScale, y: 0.52 * heightScale, z: -0.24, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
     );
     triangles.push(
       { a: base, b: base + 1, c: base + 2, color: cloak },
@@ -665,9 +797,11 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
     || vertices.some((vertex) => ![vertex.x, vertex.y, vertex.z].every(Number.isFinite))) {
     throw new Error('OFFLINE_HUMANOID_GEOMETRY_BUDGET_OR_TOPOLOGY_INVALID');
   }
-  const hashInput = vertices.map((vertex) => vertex.x.toFixed(4) + ',' + vertex.y.toFixed(4) + ',' + vertex.z.toFixed(4)).join(';')
+  const bones = buildOfflineHumanoidBones(widthScale, heightScale);
+  const skinReport = applyOfflineHumanoidSkinWeights(vertices, bones);
+  const hashInput = vertices.map((vertex) => vertex.x.toFixed(4) + ',' + vertex.y.toFixed(4) + ',' + vertex.z.toFixed(4) + ':' + vertex.jointIndices.join(',') + ':' + vertex.jointWeights.map((weight) => weight.toFixed(4)).join(',')).join(';')
     + '|' + triangles.map((triangle) => triangle.a + ',' + triangle.b + ',' + triangle.c + ',' + triangle.color).join(';');
-  return { vertices, triangles, hash: hash32(hashInput).toString(16).padStart(8, '0') };
+  return { vertices, triangles, bones, hash: hash32(hashInput).toString(16).padStart(8, '0') };
 }
 
 function projectOfflineFigureMarkup(
