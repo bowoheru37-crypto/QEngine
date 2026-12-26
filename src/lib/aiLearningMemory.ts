@@ -6,7 +6,16 @@
  * positive preference feedback.
  */
 
-export type AiLearningNoteKind = 'preference' | 'workflow' | 'art-technique';
+export type AiLearningNoteKind =
+  | 'preference'
+  | 'workflow'
+  | 'art-technique'
+  | 'fact'
+  | 'decision'
+  | 'pattern'
+  | 'pitfall'
+  | 'reference'
+  | 'skill-note';
 
 export interface AiLearningNote {
   id: string;
@@ -36,12 +45,14 @@ export interface AddAiLearningNoteResult {
 }
 
 const STORAGE_PREFIX = 'qengine-ai-learning-v1:';
-export const AI_LEARNING_MEMORY_MAX_NOTES = 40;
-export const AI_LEARNING_NOTE_MAX_CHARS = 280;
-export const AI_LEARNING_CONTEXT_MAX_CHARS = 1600;
+export const AI_LEARNING_MEMORY_MAX_NOTES = 64;
+export const AI_LEARNING_NOTE_MAX_CHARS = 480;
+export const AI_LEARNING_CONTEXT_MAX_CHARS = 2000;
 const MAX_TAGS = 8;
-const MAX_STORED_CHARS = 24_000;
-const NOTE_KINDS = new Set<AiLearningNoteKind>(['preference', 'workflow', 'art-technique']);
+const MAX_STORED_CHARS = 48_000;
+const NOTE_KINDS = new Set<AiLearningNoteKind>([
+  'preference', 'workflow', 'art-technique', 'fact', 'decision', 'pattern', 'pitfall', 'reference', 'skill-note',
+]);
 
 function browserStorage(): AiMemoryStorage | undefined {
   try {
