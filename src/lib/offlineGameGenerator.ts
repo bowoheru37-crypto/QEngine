@@ -1,5 +1,6 @@
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
 import { buildConstructiveDrawingPlan, type ConstructiveDrawingPlan } from './constructiveDrawing';
+import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import { createProceduralRefinementSchedule, refineProceduralSignal, refineProceduralSvg, refineProceduralParallaxLayers } from './proceduralRefinement';
 
 export type OfflineGameArchetype = 'arena' | 'runner' | 'puzzle' | 'tower-defense';
@@ -376,17 +377,6 @@ function buildOfflineSceneSvg(plan: OfflineGamePlan): string {
 </svg>`;
 }
 
-const CHARACTER_DIRECTIONS = [
-  { name: 'front', yaw: 0 },
-  { name: 'front-right', yaw: 45 },
-  { name: 'right', yaw: 90 },
-  { name: 'rear-right', yaw: 135 },
-  { name: 'back', yaw: 180 },
-  { name: 'rear-left', yaw: 225 },
-  { name: 'left', yaw: 270 },
-  { name: 'front-left', yaw: 315 },
-] as const;
-
 interface OfflineFigureStudy {
   id: string;
   yaw: number;
@@ -394,15 +384,7 @@ interface OfflineFigureStudy {
   elevation: number;
 }
 
-const OFFLINE_CAMERA_STUDIES: readonly OfflineFigureStudy[] = [
-  { id: 'front-ortho', yaw: 0, projection: 'orthographic', elevation: 0 },
-  { id: 'side-ortho', yaw: 90, projection: 'orthographic', elevation: 0 },
-  { id: 'rear-ortho', yaw: 180, projection: 'orthographic', elevation: 0 },
-  { id: 'eye-level', yaw: 35, projection: 'perspective', elevation: 0 },
-  { id: 'high-angle', yaw: 35, projection: 'perspective', elevation: 35 },
-  { id: 'low-angle', yaw: 35, projection: 'perspective', elevation: -25 },
-  { id: 'isometric', yaw: 45, projection: 'orthographic', elevation: 35.264 },
-];
+const OFFLINE_CAMERA_STUDIES: readonly OfflineFigureStudy[] = OFFLINE_CAMERA_STUDY_VIEWS;
 
 type OfflineMeshVertex = { x: number; y: number; z: number; jointIndices: [number, number, number, number]; jointWeights: [number, number, number, number] };
 type OfflineMeshTriangle = { a: number; b: number; c: number; color: string };
@@ -942,9 +924,9 @@ function buildOfflineCharacterAtlas(plan: OfflineGamePlan, mesh: OfflineHumanoid
   return buildOfflineFigureSheet(
     plan,
     mesh,
-    CHARACTER_DIRECTIONS.map((direction) => ({
-      id: direction.name,
-      yaw: direction.yaw,
+    EIGHT_DIRECTION_VIEWS.map((direction) => ({
+      id: direction.direction,
+      yaw: direction.azimuthDeg,
       projection: 'orthographic',
       elevation: 0,
     })),
