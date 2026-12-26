@@ -372,16 +372,18 @@ test('local character diffusion uses constructive anatomy and conditional photor
     'Photorealistic full-body fantasy ranger with a leather cloak',
     'character'
   );
-  assert.match(realistic, /Vilppu gesture and line of action/);
-  assert.match(realistic, /Loomis sphere, brow line, facial centerline and jaw wedge/);
-  assert.match(realistic, /Bridgman interlocking masses/);
-  assert.match(realistic, /Reilly rhythmic flow and Asaro form planes/);
-  assert.match(realistic, /Hampton anatomical landmarks/);
+  assert.match(realistic, /Constructive drawing plan: category=humanoid/);
+  assert.match(realistic, /Vilppu C\\/S\\/I Gesture Flow/);
+  assert.match(realistic, /Loomis scaffold/);
+  assert.match(realistic, /Bridgman/);
+  assert.match(realistic, /Reilly/);
+  assert.match(realistic, /Asaro/);
   assert.match(realistic, /Photorealism review:/);
-  assert.match(realistic, /not a guarantee of photorealistic output/);
+  assert.match(realistic, /planner guidance only, not a guarantee of photorealistic output/);
 
   const stylized = buildLocalDiffusionPrompt('Chibi pixel-art knight character', 'character');
   assert.match(stylized, /Preserve explicit body proportions and stylization/);
+  assert.match(stylized, /Constructive drawing plan: category=humanoid/);
   assert.doesNotMatch(stylized, /Photorealism review:/);
 
   const excluded = buildLocalDiffusionPrompt('A fantasy knight, not photorealistic', 'character');
