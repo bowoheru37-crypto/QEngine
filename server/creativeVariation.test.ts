@@ -184,6 +184,26 @@ test('character sprites still receive construction guidance without changing the
   assert.match(plan.direction, /Loomis cranial sphere/);
 });
 
+test('negative character and asset-role clauses do not trigger humanoid construction', () => {
+  const coinsOnly = buildCreativeVariationPlan({
+    prompt: 'Create a sprite sheet with no characters, only coins, potion items and treasure keys',
+    seed: 94,
+    variationIndex: 0,
+  });
+  assert.equal(coinsOnly.assetRole, 'spritesheet');
+  assert.equal(coinsOnly.characterAsset, false);
+  assert.equal(coinsOnly.characterConstruction, null);
+
+  const propsOnly = buildCreativeVariationPlan({
+    prompt: 'Create a forest game scene without characters, heroes or enemies; focus on props and trees',
+    seed: 95,
+    variationIndex: 0,
+  });
+  assert.equal(propsOnly.assetRole, 'scene');
+  assert.equal(propsOnly.characterAsset, false);
+  assert.equal(propsOnly.characterConstruction, null);
+});
+
 
 test('distinct concrete prompt details become explicit semantic conditioning signals', () => {
   const moonlit = buildCreativeVariationPlan({
