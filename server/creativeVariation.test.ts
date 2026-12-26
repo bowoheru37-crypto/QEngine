@@ -290,3 +290,42 @@ test('explicit rendering styles select coherent palette, line and surface techni
   const lowPoly = make('low-poly');
   assert.equal(lowPoly.surface, 'faceted-shading');
 });
+
+
+test('character construction exposes deterministic Loomis, contrapposto, Notan and focal metrics', () => {
+  const input = {
+    prompt: 'A photorealistic heroic knight running at night, portrait framing',
+    seed: 5150,
+    variationIndex: 2,
+  };
+  const first = buildCreativeVariationPlan(input).characterConstruction;
+  const replay = buildCreativeVariationPlan(input).characterConstruction;
+  assert.ok(first);
+  assert.deepEqual(first, replay);
+  assert.equal(first.headUnits, 8);
+  assert.equal(first.jawWedgeRatio, 0.88);
+  assert.equal(first.lineOfAction, 'S');
+  assert.ok(Math.abs(first.ribcageTiltDeg) <= 12);
+  assert.equal(first.pelvisCounterTiltDeg, -Math.round(first.ribcageTiltDeg * 0.78));
+  assert.equal(first.notanTargetLightRatio, 0.36);
+  assert.equal(first.goldenRatioFocalX, 0.382);
+  assert.equal(first.goldenRatioFocalY, 0.382);
+  assert.equal(first.recommendedConstructionMode, 'asaro');
+
+  const chibi = buildCreativeVariationPlan({
+    prompt: 'A cute chibi character portrait',
+    seed: 5151,
+    variationIndex: 0,
+  }).characterConstruction;
+  assert.ok(chibi);
+  assert.equal(chibi.headUnits, 4.2);
+  assert.equal(chibi.jawWedgeRatio, 0.78);
+
+  const assassin = buildCreativeVariationPlan({
+    prompt: 'A fierce assassin character',
+    seed: 5152,
+    variationIndex: 0,
+  }).characterConstruction;
+  assert.ok(assassin);
+  assert.equal(assassin.jawWedgeRatio, 0.62);
+});
