@@ -1811,3 +1811,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - The full MungilEngine source provides a 29-bone skeleton, normalized four-influence skinning, 61 named animation clips, eight-direction render helpers and GLB export. It is owner-provided source without a root LICENSE in the inspected tree and uses Three.js plus geometry/export/validation helpers.
 - Corrected the earlier comparison: the MIT Mungil-engine-prompt tests verify bone metadata and static GLB round-trip but do not explicitly assert zero animation tracks or validate skin-weighted GLB animation export. Its runtime group animation helpers are Three.js-bound.
 - No rig code or Three.js dependency was added in this audit. A lazy-loaded optional high-quality 3D tier with a bounded mobile static fallback is the next justified architecture decision; current QEngine GLB remains a static proxy.
+
+## 2026-12-26 — Final connected-audit candidate verification
+
+- Exact head `81681e42ac96ea28e5ac63513523195d42f61b7c` passed seven CI checks; GitHub Pages deployment was skipped by policy. Production site, MCP bridge/security, secret scan, Prompt Studio, headless API and Chromium desktop/mobile E2E all passed.
+- E2E includes root React mobile/game/offline browser checks and headless Godot export validation. Three Lighthouse runs: Performance 98/97/97; Accessibility, Best Practices and SEO each 100/100/100; LCP 2196.6/2308.1/2206.2 ms; CLS 0.00773455 each; TBT 0/1/2 ms.
+- Automated test groups remain 358/358 passing: planning adapter 229, typed runtime 47, world documents 14, offline video 2, asset manifest/project identity 66.
+- The updated source audit now distinguishes QEngine's static GLB proxy from the owner-provided MungilEngine 29-bone/four-influence/61-clip Three.js humanoid candidate. It also records QEngine's existing offline seeded WAV generator and local/offline video paths.
+- Live model inference, browser CORS/private networking, rendered visual fidelity, reference-consistent eight-view turnarounds, rigged 3D integration and physical low-entry Android profiling remain open.
+- PR #113 remains Draft and mergeable; production `main` is unchanged.
