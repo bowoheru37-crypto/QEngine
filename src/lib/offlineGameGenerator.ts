@@ -1131,7 +1131,6 @@ function buildOfflineHumanoidAnimationLibrary(mesh: OfflineHumanoidMesh): Offlin
   const idleHead = [[0, 0, 0], [0, 2, 0], [0, 0, 0], [0, -2, 0], [0, 0, 0]] as OfflineEulerDegrees[];
   const idleArmL = [[0, 0, 0], [1, 0, 2], [0, 0, 0], [-1, 0, -2], [0, 0, 0]] as OfflineEulerDegrees[];
   const idleArmR = [[0, 0, 0], [-1, 0, -2], [0, 0, 0], [1, 0, 2], [0, 0, 0]] as OfflineEulerDegrees[];
-  const zero = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]] as OfflineEulerDegrees[];
   const baseHips: OfflineVector3 = [hips[0], hips[1], hips[2]];
   const hipsAt = (x: number, y: number, z: number): OfflineVector3[] => [
     baseHips,
@@ -1198,7 +1197,7 @@ function buildOfflineHumanoidAnimationLibrary(mesh: OfflineHumanoidMesh): Offlin
       name: 'Jump', loop: false, category: 'locomotion',
       tracks: [
         translation('Hips', [baseHips, [hips[0], hips[1] + 0.08, hips[2]], [hips[0], hips[1] + 0.2, hips[2]], [hips[0], hips[1] + 0.12, hips[2]], baseHips]),
-        rotation('LeftUpperLeg', zero.map((_frame, index) => [[0, 0, 0], [12, 0, 0], [28, 0, 0], [16, 0, 0], [0, 0, 0]][index]!)),
+        rotation('LeftUpperLeg', [[0, 0, 0], [12, 0, 0], [28, 0, 0], [16, 0, 0], [0, 0, 0]]),
         rotation('RightUpperLeg', [[0, 0, 0], [12, 0, 0], [28, 0, 0], [16, 0, 0], [0, 0, 0]]),
         rotation('LeftUpperArm', [[0, 0, 0], [-35, 0, -12], [-55, 0, -18], [-35, 0, -12], [0, 0, 0]]),
         rotation('RightUpperArm', [[0, 0, 0], [-35, 0, 12], [-55, 0, 18], [-35, 0, 12], [0, 0, 0]]),
