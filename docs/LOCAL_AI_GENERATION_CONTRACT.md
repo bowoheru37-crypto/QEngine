@@ -47,6 +47,11 @@ The generator must infer asset role before choosing a representation: scene/back
 - Construction guidance can reference gesture/line-of-action, Loomis head construction, Reilly rhythms, Bridgman masses, Asaro planes, Hampton anatomy, Bargue comparative drawing, Notan/value grouping, silhouette and negative-space checks.
 - A named drawing method is a constraint/checklist, not a substitute for visual reference, correct anatomy, geometry, lighting or a capable renderer.
 - Sprite atlases require consistent identity, proportions, pivots, baselines, equal cell sizes, no clipping/overlap and direction/frame metadata.
+- Keep turnaround direction and animation action/frame as separate axes. The canonical 8-view turnaround is a shared-elevation orthographic yaw set; do not silently mix it with perspective camera studies or multiple unrelated actions.
+- For animated bodies, plan one action sheet at a time and assemble a mixed engine atlas only after each action passes QA. Practical starting grids: 4 frames → 2×2, 6 → 2×3, 8 → 2×4, 9 → 3×3, 12 → 3×4, 16 → 4×4. These are layout defaults, not a guarantee that a diffusion model obeys the grid.
+- Keep body-only attack/shoot/cast sheets separate from wide slash arcs, muzzle flashes, projectiles, impacts, detached dust and trails unless the target runtime explicitly supports wider cells and per-action origins. Use separate FX/projectile/impact assets and layer them in the scene.
+- Grounded character frames use a stable feet/bottom anchor and consistent body scale; floating effects/projectiles use a center anchor. Keep the subject inside a central safe area, avoid cell-edge crossings, and reject atlas frames that drift in size or pivot.
+- Do not force pixel art or a generic character template onto props, icons, creatures, HUD, tiles or non-character sprites. Resolve subject role before applying humanoid Loomis/anatomy guidance.
 - Animated 3D acceptance requires verified skeleton, skin weights and animation tracks. A static GLB proxy must report zero animation tracks.
 
 ## 5. Realism and capability honesty
