@@ -50,12 +50,12 @@ export function buildLocalDiffusionPrompt(
 ): string {
   const brief = prompt.trim();
   if (!brief) throw new Error('LOCAL_DIFFUSION_PROMPT_REQUIRED');
-  const requestsPhotorealism = /\\b(?:photorealistic|photoreal|hyperrealistic|hyperreal)\\b/i.test(brief)
-    && !/\\b(?:not|no|without|avoid|exclude|tanpa|bukan|jangan)\\s+(?:[\\p{L}\\p{N}_-]+\\s+){0,2}(?:photorealistic|photoreal|hyperrealistic|hyperreal)\\b/iu.test(brief);
+  const requestsPhotorealism = /\b(?:photorealistic|photoreal|hyperrealistic|hyperreal)\b/i.test(brief)
+    && !/\b(?:not|no|without|avoid|exclude|tanpa|bukan|jangan)\s+(?:[\p{L}\p{N}_-]+\s+){0,2}(?:photorealistic|photoreal|hyperrealistic|hyperreal)\b/iu.test(brief);
   const photorealismDirective = role === 'character' && requestsPhotorealism
-    ? '\\nPhotorealism review: use reference-led human/creature anatomy, correct skeletal proportions and joint articulation, physically plausible skin/clothing/metal material response, distinct roughness and specular behavior, coherent key/fill/rim lighting, contact shadows, ambient occlusion and restrained depth of field. These are conditioning constraints, not a guarantee of photorealistic output.'
+    ? '\nPhotorealism review: use reference-led human/creature anatomy, correct skeletal proportions and joint articulation, physically plausible skin/clothing/metal material response, distinct roughness and specular behavior, coherent key/fill/rim lighting, contact shadows, ambient occlusion and restrained depth of field. These are conditioning constraints, not a guarantee of photorealistic output.'
     : '';
-  return `${brief}\\n\\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.${photorealismDirective}`;
+  return `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.${photorealismDirective}`;
 }
 
 export interface LocalDiffusionRefinement {
