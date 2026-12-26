@@ -385,3 +385,14 @@ Photorealism-specific material and lighting guidance is appended only for a posi
 The canonical `server/creativeVariation.ts` character profile now includes bounded, deterministic jaw-wedge ratio, ribcage tilt, pelvis counter-tilt, Notan light-mass target, Golden-Ratio focal anchors and a recommended construction method (Loomis, Bridgman, Reilly, Asaro, Vilppu or Hogarth). The selected values are added to the actual conditioning direction and remain derived from prompt intent and seed. Chibi, rounded and sharp/assassin-like shape languages receive different jaw scaffolds; dynamic poses receive pose-aware torso/pelvis counter-tilt.
 
 These values are art-direction and construction constraints, not solved 3D geometry or a proof of anatomical accuracy. The rendering/model path must still be checked for landmarks, topology, joint deformation, silhouette and visual fidelity.
+
+
+## 12. Offline semantic scene conditioning
+
+The canonical offline scene owner is `src/lib/offlineGameGenerator.ts`. The existing SVG scene builder now consumes a bounded semantic-feature list extracted from the normalized prompt. Supported English and Indonesian cue groups include atmosphere (moonlight, fog, rain, snow, sunrise, storm), landmarks (temple, ruins, castle, watchtower, mushroom, crystal, ship, bridge), creatures/objects (dragon, robot), and material cues (wood, metal, stone, glass).
+
+- Positive supported cues are emitted as deterministic SVG scene overlays in the existing backdrop/parallax layer and recorded in the scene root's `data-qengine-semantic-features` attribute.
+- Negative clauses such as `without fog`, `no crystal`, `avoid temple`, `tanpa kabut`, and `jangan...` suppress the corresponding feature. A negative feature is not silently reintroduced by the procedural scene planner.
+- The existing explicit seed still governs deterministic replay. Meaningful prompt cues change actual SVG scene markup, not only the asset ID or fingerprint.
+- The feature vocabulary is finite and transparent. Unknown or nuanced concepts may not be understood; the SVG overlays are lightweight stylized composition cues, not a scene-understanding model, photorealistic renderer, or native 3D geometry generator.
+- Focused regression tests live in the existing `src/lib/offlineGameGenerator.test.ts`; no parallel generator, memory store, asset parser, source file, model weight, provider or npm runtime dependency is introduced by this slice.
