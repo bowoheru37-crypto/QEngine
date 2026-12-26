@@ -14,7 +14,7 @@ The root application exposes Generator, Prompt Studio, Web IDE, Mungil Language 
 
 ## Capabilities
 
-- Generate and refine browser-playable 2D/3D game prototypes through a server-side multi-provider AI router (OpenAI Responses API and Gemini), with configurable primary provider and automatic fallback.
+- Generate and refine browser-playable 2D/3D game prototypes through a server-side provider router with explicit cost gates. Paid inference is disabled by default; shared Gemini Free Tier requires explicit eligibility attestation and shared-quota opt-in. When no provider is permitted, the app uses its provider-free local procedural generator.
 - Provide progress events and an in-browser game workspace with keyboard/touch input and score messaging restricted to the active game iframe.
 - Browse the indexed Godot source ecosystem and package a Godot 4 Web project, including an allow-listed set of complete source files, a manifest, shaders, scripts and export preset.
 - Use local game drafts and optional Firebase authentication/cloud saves.
@@ -57,7 +57,7 @@ PORT defaults to 3000 locally and is read from the host environment when provide
 
 ## ChatGPT ↔ QEngine integration
 
-QEngine can call OpenAI directly through the Responses API using `OPENAI_API_KEY`. The secured `/api/agent/*` endpoints provide a generic REST bridge for external clients.
+QEngine contains a server-side provider integration path, but paid inference is disabled by default. A configured `OPENAI_API_KEY` does not authorize a paid request; the zero-provider-fee baseline uses local/offline generation unless an explicitly permitted provider configuration is active. The secured `/api/agent/*` endpoints provide a generic REST bridge for external clients.
 
 A direct ChatGPT connection is **not configured**. A standalone Streamable HTTP MCP bridge is implemented under `services/qengine-mcp/` and covered by protocol/security CI, but it is unhosted and not connected to a ChatGPT app. The secured REST API and OpenAPI schema are available for an owner-managed integration; future server/provider-specific configuration may be handled separately through Google AI Studio. No hosting or production-secret setup is included in this repository phase.
 
