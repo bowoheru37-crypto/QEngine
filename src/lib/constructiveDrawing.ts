@@ -343,8 +343,6 @@ export function computeLoomisAtelierMetrics(
     lineOfActionKind = 'C';
   } else if (dynamicPose) {
     lineOfActionKind = (normSeed & 1) === 0 ? 'S' : 'C';
-  } else if (category === 'humanoid' || category === 'animal' || category === 'creature') {
-    lineOfActionKind = (normSeed % 3) === 0 ? 'C' : 'S';
   }
 
   let notanTargetLightRatio = 0.48;
