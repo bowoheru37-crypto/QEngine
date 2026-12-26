@@ -246,7 +246,8 @@ function inferCreativeGenre(prompt: string): string {
 function inferAssetRole(prompt: string): string {
   const rules: ReadonlyArray<readonly [RegExp, string]> = [
     [/\b(hud|heads.?up display|ui overlay)\b/i, 'hud'],
-    [/\b(spritesheet|sprite sheet|atlas)\b/i, 'spritesheet'],
+    [/\b(spritesheet|sprite sheet|sprite atlas|atlas)\b/i, 'spritesheet'],
+    [/\b(sprite|sprites|game icon|collectible icon)\b/i, 'sprite'],
     [/\b(character|karakter|humanoid|hero|protagonist|npc|enemy|monster|creature)\b/i, 'character'],
     [/\b(parallax|background layer)\b/i, 'parallax'],
     [/\b(tile.?set|tileset|seamless tile)\b/i, 'tile'],
@@ -294,7 +295,8 @@ function assetRoleDirective(role: string): string {
     prop: 'ASSET ROLE: prop; isolate one reusable object with scale cues, clean silhouette, origin/pivot and material separation.',
     hud: 'ASSET ROLE: HUD; prioritize legibility at phone scale, safe areas, contrast, touch targets and non-overlapping hierarchy.',
     parallax: 'ASSET ROLE: parallax; separate depth layers with stable ordering, matching horizon and loop-safe edges.',
-    spritesheet: 'ASSET ROLE: spritesheet; use equal-size non-overlapping cells, consistent pivots, transparent padding and frame metadata.',
+    sprite: 'ASSET ROLE: sprite; isolate one independently reusable sprite with a clear silhouette, transparent padding, stable origin/pivot and target-scale readability. Do not impose humanoid anatomy unless the subject is a character.',
+    spritesheet: 'ASSET ROLE: spritesheet; use equal-size non-overlapping cells, consistent pivots, transparent padding and frame metadata. Keep per-frame identity and atlas metadata explicit.',
     tile: 'ASSET ROLE: tile; enforce seamless opposite edges, stable texel density and no visible seams.',
     texture: 'ASSET ROLE: texture; separate albedo, roughness, metallic, normal and ambient-occlusion intent; preserve material scale.',
     vfx: 'ASSET ROLE: VFX; use clear temporal staging, consistent frame bounds, readable alpha and no clipped particles.',
@@ -308,8 +310,12 @@ function assetRoleDirective(role: string): string {
   return directives[role] ?? directives.general!;
 }
 
-function isCharacterAsset(prompt: string): boolean {
-  return /\b(character|karakter|humanoid|hero|protagonist|npc|enemy|monster|creature|sprite|spritesheet|turnaround|walk.?cycle|game asset|asset karakter)\b/i.test(prompt);
+function isCharacterAsset(prompt: string, assetRole: string): boolean {
+  // A sprite is a representation format, not proof that its subject is humanoid.
+  // Only explicit character/creature intent or a resolved character role enables
+  // Loomis/anatomy guidance; coins, icons, props and tiles must not inherit it.
+  if (assetRole === 'character') return true;
+  return /\b(character|karakter|humanoid|hero|protagonist|npc|enemy|monster|creature|warrior|knight|paladin|samurai|archer|mage|wizard|soldier|villager|zombie|skeleton|android|robot|assassin|ranger|guardian|walk.?cycle|turnaround|tokoh|pahlawan|ksatria|pendekar)\b/i.test(prompt);
 }
 
 /**
@@ -345,7 +351,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const detailDensity = pick(DETAIL, base >>> 17, variation, 1);
   const constraints = extractConstraints(prompt);
   const semanticSignals = extractSemanticSignals(prompt);
-  const characterAsset = isCharacterAsset(prompt);
+  const characterAsset = isCharacterAsset(prompt, assetRole);
   const chibi = /\b(chibi|cute|mini|super.?deformed|mungil)\b/i.test(prompt);
   const heroic = /\b(heroic|warrior|knight|paladin|samurai|titan|champion|ksatria|pendekar)\b/i.test(prompt);
   const slender = /\b(slender|elf|graceful|slim|dancer|archer|mage|wizard|ramping)\b/i.test(prompt);
