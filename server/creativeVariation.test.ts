@@ -149,6 +149,41 @@ test('genre and asset role are inferred from prompt when explicit metadata is ab
   assert.match(plan.direction, /ASSET ROLE: HUD/);
 });
 
+test('non-character sprites and spritesheets do not receive humanoid Loomis construction', () => {
+  const coinSheet = buildCreativeVariationPlan({
+    prompt: 'Create a sprite sheet of glowing coins, potion bottles and collectible keys',
+    seed: 91,
+    variationIndex: 0,
+  });
+  assert.equal(coinSheet.assetRole, 'spritesheet');
+  assert.equal(coinSheet.characterAsset, false);
+  assert.equal(coinSheet.characterConstruction, null);
+  assert.match(coinSheet.direction, /ASSET ROLE: spritesheet/);
+  assert.doesNotMatch(coinSheet.direction, /CHARACTER CONSTRUCTION:/);
+
+  const propSprite = buildCreativeVariationPlan({
+    prompt: 'Create a 2D sprite of an ancient treasure chest',
+    seed: 92,
+    variationIndex: 0,
+  });
+  assert.equal(propSprite.assetRole, 'sprite');
+  assert.equal(propSprite.characterAsset, false);
+  assert.equal(propSprite.characterConstruction, null);
+  assert.match(propSprite.direction, /ASSET ROLE: sprite/);
+});
+
+test('character sprites still receive construction guidance without changing their sprite role', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Create a 2D sprite of a fantasy knight with ornate armor',
+    seed: 93,
+    variationIndex: 0,
+  });
+  assert.equal(plan.assetRole, 'sprite');
+  assert.equal(plan.characterAsset, true);
+  assert.ok(plan.characterConstruction);
+  assert.match(plan.direction, /Loomis cranial sphere/);
+});
+
 
 test('distinct concrete prompt details become explicit semantic conditioning signals', () => {
   const moonlit = buildCreativeVariationPlan({
