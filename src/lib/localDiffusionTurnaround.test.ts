@@ -129,3 +129,35 @@ test('turnaround falls back to text-only views when the model lacks reference-im
   assert.equal(result.frames.length, 8);
   assert.ok(prompts.every((prompt) => !prompt.includes('"ref_images"')));
 });
+
+test('turnaround locks asymmetric identity, held-item grip, style, and strict profile views', async () => {
+  const prompts: string[] = [];
+  await generateLocalDiffusionTurnaround({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'stylized 2D game art, bronze guardian, red scarf on her left shoulder, staff held in her right hand, cel shading',
+    seed: 91,
+    fetchImpl: async (input, init) => {
+      if (String(input).endsWith('/sdcpp/v1/capabilities')) {
+        return new Response(JSON.stringify(textOnlyCapabilities), { status: 200 });
+      }
+      const body = JSON.parse(String(init?.body)) as { prompt: string };
+      prompts.push(body.prompt);
+      return new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 });
+    },
+  });
+
+  assert.equal(prompts.length, 8);
+  for (const prompt of prompts) {
+    assert.match(prompt, /same subject identity/);
+    assert.match(prompt, /asymmetric identity markers/i);
+    assert.match(prompt, /same anatomical hand/i);
+    assert.match(prompt, /visible grip|grip contact/i);
+    assert.match(prompt, /stylized 2D game art/i);
+    assert.match(prompt, /cel shading/i);
+    assert.match(prompt, /do not mirror|never mirror/i);
+  }
+  assert.match(prompts[2]!, /strict profile/i);
+  assert.match(prompts[6]!, /strict profile/i);
+  assert.match(prompts[4]!, /rear view/i);
+});
+
