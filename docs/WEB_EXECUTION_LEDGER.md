@@ -1768,3 +1768,14 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **E2E/Lighthouse:** browser desktop/mobile, IndexedDB, legacy PWA and headless Godot passed. Performance 97/98/96; Accessibility/Best Practices/SEO 100/100/100; LCP 2414.5/2223.8/2383.3 ms; CLS 0.00773455; TBT 13/3/6 ms.
 - **Scope boundary:** no claim of photorealism, full Loomis solver, rigged/animated humanoid, diffusion consistency or physical device acceptance. The model is a static low-poly anatomical mesh. Re-run all workflows on the documentation-inclusive branch head before final acceptance.
 
+## 2026-12-26 — 29-bone skinning and 19 animation clips acceptance slice
+
+- **Verified code head:** `aa84cc270094f2b0fc292968e9bf8acfbd526df4`.
+- **Canonical source/test:** existing `src/lib/offlineGameGenerator.ts` and `src/lib/offlineGameGenerator.test.ts`. No new source file, npm dependency or Three.js runtime.
+- **GLB structure:** one 29-joint skin; 29 inverse bind matrices; JOINTS_0 unsigned-short VEC4; WEIGHTS_0 float VEC4; four nearest-segment influences per vertex, normalized to 1. Tests parse actual binary chunks and validate indices, weights and inverse-bind accessor.
+- **Animations:** 19 named clips with five ordered key times, LINEAR samplers, normalized quaternion outputs, selected hip translation channels and loop/category extras.
+- **Exact code-head CI:** 6/6 passed — Validate `51955516235`, Web E2E `51955516239`, Agent API `51955516252`, MCP Bridge `51955516232`, Secret Scanning `51955516247`, Build/Deploy `51955516269`.
+- **Test groups:** planning adapter 233/233; typed runtime 47/47; world documents 14/14; offline video 2/2; asset manifest/project identity 66/66.
+- **E2E/Lighthouse:** desktop/mobile root-app, IndexedDB, legacy PWA and headless Godot checks passed. Performance 97/98/97; Accessibility/Best Practices/SEO 100/100/100; LCP 2218.2/2305.1/2215.9 ms; CLS 0.00773455; TBT 3/1/0 ms.
+- **Scope boundary:** the GLB is now skinned and animated, but the 19 clips are procedural baselines. Visual deformation quality, Godot animation playback/round-trip, motion polish, retargeting and physical low-end Android profiling remain unverified. Re-run all workflows on the documentation-inclusive branch head before final acceptance.
+
