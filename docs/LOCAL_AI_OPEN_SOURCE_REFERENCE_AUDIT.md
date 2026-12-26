@@ -146,3 +146,12 @@ The anatomical adaptation replaces the prior box-only static proxy and the hand-
 
 This remains a static, unskinned low-poly model, not a photorealistic diffusion render or an animated skeletal rig. The existing offline generator remains the canonical owner; no new source file or npm dependency was added.
 
+### Superseding update — MungilEngine rig and animation adaptation (2026-12-26)
+
+The earlier audit entries above recorded the MungilEngine 29-bone/four-influence/animation source as a candidate only. That status is now superseded for the offline humanoid GLB path:
+
+- QEngine has reimplemented the 29-bone hierarchy, nearest-bone-segment four-influence weighting, normalized JOINTS_0/WEIGHTS_0, inverse bind matrices and 19 named baseline animation clips in the existing `src/lib/offlineGameGenerator.ts`.
+- The adaptation uses the same-owner `bowoheru37-crypto/MungilEngine/src/engine/humanoidGenerator.ts` as a design/source reference under the user's explicit reuse instruction. No root LICENSE was found, so it is not represented as a third-party open-source library. No Three.js runtime, GLTFExporter, MarchingCubes or third-party implementation code was copied.
+- The 19 QEngine clips are Start, Idle, Walk, Run, StrafeLeft, StrafeRight, Jump, Fall, Land, Attack, AttackCombo, HitReact, Dodge, Block, Interact, EmoteWave, Turn, Stop and Death.
+- The GLB is now skinned and animated, not static/unskinned. It remains a stylized low-poly procedural baseline; the motion clips are not motion-captured, and Godot visual round-trip, deformation review, retargeting and physical mobile profiling remain open.
+
