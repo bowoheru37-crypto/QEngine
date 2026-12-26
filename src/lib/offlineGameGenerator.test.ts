@@ -319,3 +319,40 @@ test('negated prompt colors do not become positive offline palette constraints',
   });
   assert.equal(plan.palette[1], '#3b82f6');
 });
+
+
+function getGeneratedSceneSvg(prompt: string, seed = 404): string {
+  const game = generateOfflineGame({ prompt, seed });
+  const scene = game.bundledAssets?.find((asset) => asset.id.startsWith('offline-scene-'));
+  assert.ok(scene);
+  assert.equal(scene.format, 'svg');
+  return decodeURIComponent(scene.dataUrl.slice(scene.dataUrl.indexOf(',') + 1));
+}
+
+test('offline scene generation turns semantic landmark, atmosphere and material cues into visible composition', () => {
+  const temple = getGeneratedSceneSvg('Forest scene with a moonlit stone temple and fog');
+  const watchtower = getGeneratedSceneSvg('Forest scene with a sunrise wooden watchtower and rain');
+
+  assert.match(temple, /data-qengine-feature="temple"/);
+  assert.match(temple, /data-qengine-feature="moonlit"/);
+  assert.match(temple, /data-qengine-feature="fog"/);
+  assert.match(temple, /data-qengine-feature="stone"/);
+
+  assert.match(watchtower, /data-qengine-feature="watchtower"/);
+  assert.match(watchtower, /data-qengine-feature="sunrise"/);
+  assert.match(watchtower, /data-qengine-feature="rain"/);
+  assert.match(watchtower, /data-qengine-feature="wood"/);
+  assert.notEqual(temple, watchtower);
+});
+
+test('offline scene semantic conditioning respects negative prompt clauses', () => {
+  const svg = getGeneratedSceneSvg(
+    'Forest environment without fog, no crystal, avoid temple; include a wooden watchtower',
+  );
+
+  assert.doesNotMatch(svg, /data-qengine-feature="fog"/);
+  assert.doesNotMatch(svg, /data-qengine-feature="crystal"/);
+  assert.doesNotMatch(svg, /data-qengine-feature="temple"/);
+  assert.match(svg, /data-qengine-feature="watchtower"/);
+  assert.match(svg, /data-qengine-feature="wood"/);
+});
