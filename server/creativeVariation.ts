@@ -126,6 +126,7 @@ export interface CreativeVariationPlan {
   silhouette: string;
   detailDensity: string;
   constraints: string[];
+  semanticSignals: string[];
   characterAsset: boolean;
   characterConstruction: CharacterConstructionProfile | null;
   direction: string;
@@ -262,6 +263,30 @@ function inferAssetRole(prompt: string): string {
   return rules.find(([pattern]) => pattern.test(prompt))?.[1] ?? 'general';
 }
 
+
+/**
+ * Extracts concrete, bounded semantic signals from a brief. These are added
+ * to the art-direction prompt so different subjects, environments and actions
+ * change the actual conditioning text, not just a fingerprint/variation ID.
+ * This is deliberately rule-based and transparent; it is not an LLM parser.
+ */
+function extractSemanticSignals(prompt: string): string[] {
+  const groups: ReadonlyArray<readonly [string, RegExp[]]> = [
+    ['environment', [/\\b(forest|woodland|jungle|hutan|rimba)\\b/i, /\\b(city|urban|metropolis|kota|perkotaan)\\b/i, /\\b(ruins|temple|castle|dungeon|reruntuhan|kuil|kastil|gua)\\b/i, /\\b(ocean|underwater|sea|laut|samudra|bawah laut)\\b/i, /\\b(desert|dune|gurun|padang pasir)\\b/i, /\\b(space|cosmic|galaxy|planet|angkasa|galaksi)\\b/i, /\\b(mountain|cliff|mountainous|gunung|tebing)\\b/i]],
+    ['atmosphere', [/\\b(moonlit|moonlight|moonlit|rembulan|cahaya bulan)\\b/i, /\\b(glowing|bioluminescent|luminous|bercahaya|berpendar)\\b/i, /\\b(fog|mist|kabut|berkabut)\\b/i, /\\b(rain|storm|hujan|badai)\\b/i, /\\b(snow|snowfall|salju|bersalju)\\b/i, /\\b(sunrise|dawn|sunset|dusk|fajar|senja)\\b/i, /\\b(night|nighttime|malam)\\b/i, /\\b(daylight|daytime|siang)\\b/i]],
+    ['action', [/\\b(run|running|sprint|berlari)\\b/i, /\\b(jump|jumping|leap|melompat)\\b/i, /\\b(attack|fighting|combat|menyerang|bertarung)\\b/i, /\\b(cast|casting|spell|magic|merapal|sihir)\\b/i, /\\b(sneak|stealth|menyelinap)\\b/i, /\\b(idle|standing|berdiri|diam)\\b/i, /\\b(dance|dancing|menari)\\b/i]],
+    ['material', [/\\b(crystal|crystalline|kristal)\\b/i, /\\b(wood|wooden|kayu)\\b/i, /\\b(metal|metallic|steel|iron|logam|besi)\\b/i, /\\b(stone|rock|marble|batu|marmer)\\b/i, /\\b(glass|glasslike|kaca)\\b/i, /\\b(leather|kulit)\\b/i, /\\b(cloth|fabric|silk|kain|sutra)\\b/i]],
+    ['visual treatment', [/\\b(pixel.?art|pixel art)\\b/i, /\\b(photorealistic|photoreal|realistic|realisme)\\b/i, /\\b(hand.?painted|painted|lukisan|dilukis tangan)\\b/i, /\\b(low.?poly|low poly)\\b/i, /\\b(watercolor|cat air)\\b/i, /\\b(cel.?shaded|cel shading|anime)\\b/i]],
+  ];
+  const signals: string[] = [];
+  for (const [category, patterns] of groups) {
+    const matches = patterns.map((pattern) => positiveMatch(prompt, pattern)?.[0]).filter(Boolean);
+    const unique = [...new Set(matches.map((value) => value!.toLocaleLowerCase('en-US')))];
+    if (unique.length) signals.push(`${category}: ${unique.join(', ')}`);
+  }
+  return signals;
+}
+
 function assetRoleDirective(role: string): string {
   const directives: Record<string, string> = {
     character: 'ASSET ROLE: character; prioritize readable anatomy, silhouette, identity, pivot, consistent costume and animation-ready separation.',
@@ -319,6 +344,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const silhouette = pick(SILHOUETTES, base >>> 13, variation, 1);
   const detailDensity = pick(DETAIL, base >>> 17, variation, 1);
   const constraints = extractConstraints(prompt);
+  const semanticSignals = extractSemanticSignals(prompt);
   const characterAsset = isCharacterAsset(prompt);
   const chibi = /\b(chibi|cute|mini|super.?deformed|mungil)\b/i.test(prompt);
   const heroic = /\b(heroic|warrior|knight|paladin|samurai|titan|champion|ksatria|pendekar)\b/i.test(prompt);
@@ -384,6 +410,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     `Art direction: ${artDirector}; lighting: ${lighting}; silhouette: ${silhouette}; detail density: ${detailDensity}.`,
     "Preserve the user's subject, action, named entities, explicit colors, framing and exclusions. Never randomize hard constraints.",
     ...constraints,
+    ...(semanticSignals.length ? [`SEMANTIC FEATURES: ${semanticSignals.join('; ')}. Use these concrete details to shape the asset rather than treating them as metadata only.`] : []),
     ...(characterConstruction ? [
       `STRUCTURED 8-DIRECTION YAW (orthographic, shared elevation): ${characterConstruction.directionViews.map((view) => `${view.id}=${view.yawDeg}deg`).join(', ')}.`,
       `SEPARATE CAMERA STUDIES: ${characterConstruction.cameraStudies.map((study) => `${study.id} [${study.projection}, yaw ${study.yawDeg}deg, elevation ${study.elevationDeg}deg]`).join('; ')}.`,
@@ -411,6 +438,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     silhouette,
     detailDensity,
     constraints,
+    semanticSignals,
     characterAsset,
     characterConstruction,
     direction,
