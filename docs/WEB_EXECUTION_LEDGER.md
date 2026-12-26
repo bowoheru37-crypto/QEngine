@@ -1787,3 +1787,14 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **Asset contract:** repaired the stale base asset count after the offline generator's existing tile and VFX outputs; tests now check both roles/formats.
 - **Exact code head:** `5d2b123005882897bc3a4617f31c2e34520c0e4d`; all six workflows passed — Validate `51976689249`, Web E2E `51976689191`, Agent API `51976689225`, MCP Bridge `51976689260`, Secret Scanning `51976689187`, Build/Deploy `51976689216`.
 - **Acceptance boundary:** browser desktop/mobile, IndexedDB, legacy PWA, headless Godot, root build/typecheck, deterministic planning tests, offline video and asset-contract tests passed. Build/deploy workflow's Pages deployment step was skipped by policy. This does not establish physical Android inference or photorealistic visual quality.
+## 2026-12-27 — Seed-conditioned local diffusion art direction
+
+- **Branch:** integration/reconciled-genq-assets-mainline (PR #113 Draft).
+- **Exact source changes:** local diffusion prompt construction uses role + normalized variation key + set seed to select reproducible composition, lighting and finish guidance; explicit brief dimensions are not randomized. Texture/tile roles preserve non-directional light unless the user explicitly asks for directional light, in which case seam QA remains required.
+- **Seed ownership:** Asset Studio allocates a fresh seed once, then reuses it for prompt direction, local model sampling and asset provenance. Explicit user seeds remain reproducible.
+- **Eight-direction contract:** the turnaround passes the original brief as the shared variation key to all views; per-view camera yaw and inference seed remain separate. This prevents creative styling from drifting merely because the camera moved.
+- **Tests added:** same-seed replay, seed-driven variation, explicit constraint precedence, shared turnaround art direction, distinct front/rear camera prompts, invalid seed rejection and tile lighting precedence.
+- **Reference research:** added license/fit dispositions for DeBroglie, bevy_procedural_tilemaps, Tono, Kira, meshoptimizer, Ajian-Motion, Rigger and Asset-Assistant in the existing open-source audit. No external source implementation or package was bulk-imported.
+- **No new QEngine source files or npm dependencies.** No model weights, secrets or paid inference route added. Main remains unchanged.
+- **Exact-head CI:** pending for the final docs-inclusive SHA; do not promote PR #113 until all required checks and runtime/visual/mobile gates are evidenced.
+- **Still open:** live stable-diffusion.cpp model smoke/CORS; inspect actual generated variants and the full eight-view identity/anatomy/grip/wardrobe; verify true model conditioning capabilities; physical low-end Android performance and memory profiling.
