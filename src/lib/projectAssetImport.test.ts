@@ -124,14 +124,29 @@ describe('project library file intake', () => {
       [[0, 0], [2, 0], [4, 0], [6, 0], [0, 2], [2, 2], [4, 2], [6, 2]]);
     assert.deepEqual(result.frames[0]?.alphaBounds, { x: 1, y: 1, width: 1, height: 1 });
     assert.equal(result.frames[0]?.visiblePixelRatio, 0.25);
-    assert.equal(result.frames[0]?.pixels[(1 * 2 + 1) * 4], 1);
+    assert.equal(result.frames[0]?.width, 1);
+    assert.equal(result.frames[0]?.height, 1);
+    assert.deepEqual(result.frames[0]?.trimRect, { x: 1, y: 1, width: 1, height: 1 });
+    assert.deepEqual(result.frames[0]?.pivot, { x: 0, y: 1 });
+    assert.equal(result.frames[0]?.pixels[0], 1);
     assert.deepEqual(rgba, original);
+  });
+
+  it('supports explicit untrimmed frames and rejects output-budget overruns', () => {
+    const rgba = new Uint8ClampedArray(4 * 2 * 4);
+    rgba[3] = 255;
+    const full = sliceSpriteSheetRgba(rgba, 4, 2, 2, 1, { trimTransparent: false });
+    assert.equal(full.frames[0]?.width, 2);
+    assert.equal(full.frames[0]?.height, 2);
+    assert.equal(full.frames[0]?.empty, false);
+    assert.deepEqual(full.frames[0]?.pivot, { x: 1, y: 2 });
+    assert.throws(() => sliceSpriteSheetRgba(rgba, 4, 2, 2, 1, { maxOutputBytes: 1 }), /SPRITE_SHEET_OUTPUT_BUDGET_EXCEEDED/);
   });
 
   it('rejects invalid sprite-sheet grids, labels, dimensions and oversized sheets', () => {
     const rgba = new Uint8ClampedArray(8 * 4 * 4);
     assert.throws(() => sliceSpriteSheetRgba(rgba, 8, 4, 3, 2), /SPRITE_SHEET_GRID_INVALID/);
-    assert.throws(() => sliceSpriteSheetRgba(rgba, 8, 4, 4, 2, ['only-one']), /SPRITE_SHEET_LABELS_INVALID/);
+    assert.throws(() => sliceSpriteSheetRgba(rgba, 8, 4, 4, 2, { frameLabels: ['only-one'] }), /SPRITE_SHEET_LABELS_INVALID/);
     assert.throws(() => sliceSpriteSheetRgba(new Uint8Array(0), 4096, 4096, 4, 2), /SPRITE_SHEET_PIXEL_LIMIT/);
     assert.throws(() => sliceSpriteSheetRgba(new Uint8Array(3), 1, 1, 1, 1), /SPRITE_SHEET_RGBA_INVALID/);
   });
