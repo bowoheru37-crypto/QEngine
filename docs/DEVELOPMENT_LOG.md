@@ -1751,3 +1751,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added focused regression tests for distinct semantic briefs and negative-clause handling in the existing canonical test file. No new source or dependency was added; no files were deleted or renamed.
 - Scope boundary: this is a deterministic rule-based semantic layer, not a language model or proof that every arbitrary prompt is understood. Offline procedural rendering still has a finite archetype/theme vocabulary; local diffusion quality and visual consistency require a live compatible runtime/model and image review.
 - Validation pending on the new exact branch head; do not promote or mark production-ready until the triggered exact-head workflows and remaining runtime/device gates pass.
+
+
+## 2026-12-26 — User Library source archive audit and selective assimilation
+
+- Inspected `grok-workspace.zip`, `mungil-genq-merged.zip`, `QEngine-Repository.zip`, and `QEngine-Prompt-Studio.zip` from the ChatGPT Library.
+- Reused the strongest applicable ideas without importing parallel systems: bounded semantic conditioning from GenQ prompt analysis, positive explicit palette conditioning for offline SVG generation, and sprite identity/asymmetry/frame QA guidance from the MIT-pinned agent-sprite-forge-derived Grok skills.
+- Confirmed that the Mungil humanoid generator is a large Three.js-dependent rigging/animation subsystem, while QEngine currently emits a static GLB proxy. It is not claimed as integrated or animation-ready; no Three.js dependency was added.
+- Confirmed the Mungil merged archive has no clear root license/provenance manifest. Direct vendoring is therefore deferred pending source ownership/third-party notice verification. The QEngine repository archive contains a large Godot source tree and was not copied wholesale.
+- Kept the existing QEngine React/Vite/Express/Firebase stack, Prompt Studio, Local AI Memory, procedural asset pipeline and canonical asset contracts. No new file or dependency was added and no source file was deleted or renamed.
