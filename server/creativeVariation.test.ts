@@ -310,6 +310,13 @@ test('character construction exposes deterministic Loomis, contrapposto, Notan a
   assert.equal(first.notanTargetLightRatio, 0.36);
   assert.equal(first.goldenRatioFocalX, 0.382);
   assert.equal(first.goldenRatioFocalY, 0.382);
+  const leftFacing = buildCreativeVariationPlan({
+    prompt: 'A left-facing heroic knight portrait',
+    seed: 5153,
+    variationIndex: 0,
+  }).characterConstruction;
+  assert.ok(leftFacing);
+  assert.equal(leftFacing.goldenRatioFocalX, 0.618);
   assert.equal(first.recommendedConstructionMode, 'asaro');
 
   const chibi = buildCreativeVariationPlan({
