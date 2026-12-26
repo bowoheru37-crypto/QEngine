@@ -99,7 +99,7 @@ function applyExplicitPromptColors(
     let match: RegExpExecArray | null;
     while ((match = re.exec(prompt)) !== null) {
       const prefix = prompt.slice(Math.max(0, match.index - 48), match.index);
-      if (/\b(no|not|without|exclude|avoid|tanpa|bukan|jangan|hindari)\\s+(?:[\\p{L}\\p{N}_-]+\\s+){0,3}$/iu.test(prefix)) continue;
+      if (/\b(no|not|without|exclude|avoid|tanpa|bukan|jangan|hindari)\s+(?:[\p{L}\p{N}_-]+\s+){0,3}$/iu.test(prefix)) continue;
       matches.push({ index: match.index, color, token: match[0].toLocaleLowerCase('id') });
     }
   }
