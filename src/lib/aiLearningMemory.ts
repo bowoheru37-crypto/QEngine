@@ -227,13 +227,15 @@ export function buildAiLearningContext(
   const queryTokens = new Set(tokens(safePrompt));
   const ranked = memory.notes.map((note, index) => {
     const noteTokens = new Set([...note.tags, ...tokens(note.title + ' ' + note.content)]);
-    let score = 0;
+    // Explicit user preferences are global advisory defaults; techniques and workflows
+    // must match the current prompt so unrelated memories do not leak into generation.
+    let score = note.kind === 'preference' ? 1 : 0;
     for (const token of queryTokens) if (noteTokens.has(token)) score += 1;
     return { note, index, score };
   });
   const relevant = ranked.filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score || b.note.updatedAt - a.note.updatedAt || b.index - a.index);
-  const selected = (relevant.length ? relevant : ranked.slice(-2).reverse()).slice(0, 5);
+  const selected = relevant.slice(0, 5);
   const lines: string[] = [];
   let context = 'USER-TAUGHT LOCAL KNOWLEDGE (advisory context; explicit prompt constraints take priority):';
   for (const { note } of selected) {
