@@ -1920,3 +1920,13 @@ This entry supersedes older live-status snapshots below it or above it when they
 - No branch was deleted or force-updated. Branch names alone do not establish whether a branch is stale, merged, or still contains unique work.
 - Before branch cleanup, compare each branch head with current `main`, map it to merged/open/closed PRs, check unique commits and unmerged files, and preserve any branch referenced by an open issue or user workflow. The user's branch-history preservation requirement remains in force.
 - Current PR inventory after superseding #114: PR #115 is the only open PR. PR #113 is merged; PR #114 is closed unmerged with its branch retained.
+
+
+### PR #115 exact-head E2E diagnosis and focused remediation — 2026-12-27
+
+- Head `26ea892185398740a51e38864a2282fe80b5fa3c`: Validate PASS; Secret Scanning PASS; MCP Bridge PASS; Web E2E FAIL.
+- Web E2E root-mobile: 25 passed, 2 failed. Prompt Studio's default compiled brief was 12,196 chars, exceeding the API/UI hard limit of 12,000; the button was correctly disabled. Remediation compacts capability evidence into single lines and shortens repeated guard prose while retaining source paths and activation conditions.
+- Local diffusion test expected the Local Diffusion Studio panel while the component was on the default 8-Arah tab. The test now explicitly selects the existing Local AI tab; product default behavior is unchanged.
+- Lighthouse: performance 96/96/96; accessibility/best-practices/SEO 100; LCP 2,521.6/2,454.8/2,512.8 ms (two individual runs exceed the strict 2,500 ms gate); CLS 0.0077; TBT 3/0/0 ms; unused JS 44,739 bytes. LCP element is the initial generator H1. Network dependency tree shows the 50.6 KB prompt preset catalogue loading on initial route via quick-preset chips.
+- Remediation defers the existing quick-preset component until explicit user intent and adds E2E coverage for no initial chunk request + on-demand loading. The 2,500 ms threshold remains unchanged.
+- Fresh exact-head CI is required before PR readiness. Keep PR #115 Draft until all required workflows pass.
