@@ -4,7 +4,7 @@ import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirec
 import { hasPositivePromptMatch } from './promptSemantics';
 import { bytesToBase64 } from './gameAssets';
 import { synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
-import { hashString32, refineProceduralSvg, refineProceduralParallaxLayers } from './proceduralRefinement';
+import { createProceduralRefinementSchedule, hashString32, refineProceduralSvg, refineProceduralParallaxLayers } from './proceduralRefinement';
 
 export type OfflineGameArchetype = 'arena' | 'runner' | 'puzzle' | 'tower-defense';
 
