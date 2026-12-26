@@ -1973,3 +1973,13 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Posted concise continuity pointers to legacy Mungil issues #20–#28 and #30, and Asset Pipeline issue #36; the canonical handoff/ledger remain the sole status sources rather than duplicating tables in every issue.
 - Ran a complete recursive Git tree exact-blob comparison: 7,254 blobs, 114 duplicate groups; 111 are vendored Godot upstream templates/assets/fixtures, and the only three non-vendor groups are the intentionally shared PWA icons between the legacy app and root PWA. No unexplained exact duplicates were found outside the vendor tree; no files were deleted from those groups.
 - Semantic duplicate-symbol review and near-identical asset review remain separate tasks; this hash comparison does not claim to complete them.
+
+
+## 2026-12-27 — Repair PR #115 E2E and initial-route performance regressions
+
+- **Exact-head baseline:** PR #115 head `26ea892185398740a51e38864a2282fe80b5fa3c`. Validate, Secret Scanning and MCP Bridge passed; Web E2E failed.
+- **Root-mobile failure 1:** Prompt Studio generated a 12,196-character brief against the server's 12,000-character contract. The UI correctly disabled submission; the default selected capability descriptions were over-formatted. Compact each capability into one evidence-bearing line and shorten repeated guard text without dropping capability labels, source paths, status or activation gates.
+- **Root-mobile failure 2:** the local diffusion E2E expected the Local Diffusion Studio panel while Asset Studio correctly opened on its default 8-direction turntable tab. Update the test to explicitly select the Local AI tab; do not change the product's default tab.
+- **Lighthouse baseline:** Performance 96/96/96, Accessibility/Best Practices/SEO 100, LCP 2,521.6/2,454.8/2,512.8 ms, CLS 0.0077, TBT 3/0/0 ms, unused JS 44,739 bytes. The strict 2,500 ms per-run LCP gate failed. Lighthouse's LCP element is the initial generator H1; the dependency tree shows the 50.6 KB prompt preset catalogue loading on the initial route through the quick-preset component.
+- **Performance correction:** preserve quick preset functionality but load the preset component only after the user explicitly opens the quick-preset control. Add browser coverage proving the preset chunk is absent on initial guest load and fetched on demand.
+- **Verification status:** changes are staged on the existing PR branch; rerun exact-head Validate, full desktop/mobile E2E and three-run Lighthouse. No threshold was relaxed. The baseline failure is not represented as fixed until fresh checks pass.
