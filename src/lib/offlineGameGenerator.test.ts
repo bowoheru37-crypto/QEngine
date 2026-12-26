@@ -11,13 +11,17 @@ test('offline game generation works without provider configuration', () => {
   assert.equal(game.godotProject, '');
   assert.ok(game.htmlGame.includes('Offline procedural prototype'));
   assert.ok(game.htmlGame.includes('tower-defense'));
-  assert.equal(game.bundledAssets?.length, 4);
+  assert.equal(game.bundledAssets?.length, 5);
   assert.equal(game.bundledAssets?.[0]?.role, 'sprite');
   assert.equal(game.bundledAssets?.[0]?.format, 'svg');
   assert.equal(game.bundledAssets?.[1]?.role, 'audio');
   assert.equal(game.bundledAssets?.[1]?.format, 'wav');
   assert.equal(game.bundledAssets?.[2]?.role, 'audio');
   assert.equal(game.bundledAssets?.[2]?.format, 'wav');
+  assert.equal(game.bundledAssets?.[3]?.role, 'sprite');
+  assert.equal(game.bundledAssets?.[3]?.format, 'svg');
+  assert.equal(game.bundledAssets?.[4]?.role, 'spritesheet');
+  assert.equal(game.bundledAssets?.[4]?.format, 'svg');
   const wav = atob(game.bundledAssets?.[1]?.dataUrl.split(',', 2)[1] ?? '');
   assert.equal(wav.slice(0, 4), 'RIFF');
   assert.equal(wav.slice(8, 12), 'WAVE');
