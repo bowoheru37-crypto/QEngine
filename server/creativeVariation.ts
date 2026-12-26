@@ -216,7 +216,7 @@ function positiveMatch(prompt: string, pattern: RegExp): RegExpExecArray | null 
   let match: RegExpExecArray | null;
   while ((match = re.exec(prompt)) !== null) {
     const prefix = prompt.slice(Math.max(0, match.index - 36), match.index);
-    if (!/\b(no|not|without|exclude|tanpa|bukan|jangan)\s+(?:\w+\s+){0,3}$/i.test(prefix)) return match;
+    if (!/\b(no|not|without|exclude|avoid|tanpa|bukan|jangan|hindari)\s+(?:\w+\s+){0,3}$/i.test(prefix)) return match;
     if (re.lastIndex === match.index) re.lastIndex += 1;
   }
   return null;
