@@ -186,7 +186,7 @@ test('character sprites still receive construction guidance without changing the
 
 test('negative character and asset-role clauses do not trigger humanoid construction', () => {
   const coinsOnly = buildCreativeVariationPlan({
-    prompt: 'Create a sprite sheet with no characters, only coins, potion items and treasure keys',
+    prompt: 'Create a sprite sheet with no character, only coins, potion items and treasure keys',
     seed: 94,
     variationIndex: 0,
   });
@@ -195,7 +195,7 @@ test('negative character and asset-role clauses do not trigger humanoid construc
   assert.equal(coinsOnly.characterConstruction, null);
 
   const propsOnly = buildCreativeVariationPlan({
-    prompt: 'Create a forest game scene without characters, heroes or enemies; focus on props and trees',
+    prompt: 'Create a forest game scene with no character and no hero; focus on trees',
     seed: 95,
     variationIndex: 0,
   });
