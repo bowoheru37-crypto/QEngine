@@ -70,11 +70,41 @@ const MEMORY_STOP_WORDS = new Set([
   'dan', 'yang', 'untuk', 'dengan', 'dari', 'atau', 'buat', 'buatkan', 'gambar',
 ]);
 
-function tokens(value: string): string[] {
+function tokens(value: string, limit = 48): string[] {
   return [...new Set(
-    (value.toLocaleLowerCase('id').match(/[\p{L}\p{N}]{2,}/gu) ?? [])
+    (value.toLocaleLowerCase('id').match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])
       .filter((token) => !MEMORY_STOP_WORDS.has(token))
-  )].slice(0, MAX_TAGS);
+  )].slice(0, limit);
+}
+
+function frequencyVector(values: readonly string[]): Map<string, number> {
+  const vector = new Map<string, number>();
+  for (let index = 0; index < values.length; index += 1) {
+    const token = values[index]!;
+    vector.set(token, (vector.get(token) ?? 0) + 1);
+    if (index + 1 < values.length) {
+      const bigram = token + '_' + values[index + 1]!;
+      vector.set(bigram, (vector.get(bigram) ?? 0) + 0.6);
+    }
+    if (token.length >= 4) {
+      const prefix = 'p:' + token.slice(0, 4);
+      vector.set(prefix, (vector.get(prefix) ?? 0) + 0.2);
+    }
+  }
+  return vector;
+}
+
+function cosineSimilarity(a: Map<string, number>, b: Map<string, number>): number {
+  let dot = 0;
+  let magnitudeA = 0;
+  let magnitudeB = 0;
+  for (const [key, value] of a) {
+    magnitudeA += value * value;
+    dot += value * (b.get(key) ?? 0);
+  }
+  for (const value of b.values()) magnitudeB += value * value;
+  if (!magnitudeA || !magnitudeB) return 0;
+  return dot / (Math.sqrt(magnitudeA) * Math.sqrt(magnitudeB));
 }
 
 function normalizeScope(scope: string): string {
@@ -217,32 +247,64 @@ export function removeAiLearningNote(
  * Returns a small, prompt-relevant context made only from user-taught notes.
  * Generation exposure is not treated as a positive rating or learned preference.
  */
+export interface AiLearningRetrievalMatch {
+  note: AiLearningNote;
+  score: number;
+  reason: 'global-preference' | 'prompt-match';
+}
+
+/**
+ * Hybrid lexical retrieval adapted from the supplied GenQ semanticSearch:
+ * weighted token/bigram/prefix cosine similarity, with a bounded global
+ * preference channel. This is deterministic local retrieval, not embeddings.
+ */
+export function rankAiLearningNotes(
+  memory: AiLearningMemory,
+  prompt: string
+): AiLearningRetrievalMatch[] {
+  const queryTokens = tokens(cleanText(prompt, 12_000));
+  if (!queryTokens.length) {
+    return memory.notes
+      .filter((note) => note.kind === 'preference')
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 2)
+      .map((note) => ({ note, score: 0.25, reason: 'global-preference' }));
+  }
+  const queryVector = frequencyVector(queryTokens);
+  const preferences: AiLearningRetrievalMatch[] = [];
+  const relevant: AiLearningRetrievalMatch[] = [];
+  for (const note of memory.notes) {
+    const noteTokens = [...new Set([...note.tags, ...tokens(note.title + ' ' + note.content)])];
+    const score = cosineSimilarity(queryVector, frequencyVector(noteTokens));
+    if (note.kind === 'preference') {
+      preferences.push({ note, score: Math.max(score, 0.25), reason: 'global-preference' });
+    } else if (score >= 0.12) {
+      relevant.push({ note, score, reason: 'prompt-match' });
+    }
+  }
+  preferences.sort((a, b) => b.score - a.score || b.note.updatedAt - a.note.updatedAt);
+  relevant.sort((a, b) => b.score - a.score || b.note.updatedAt - a.note.updatedAt);
+  return [...preferences.slice(0, 2), ...relevant.slice(0, 3)];
+}
+
+/**
+ * Returns a small, prompt-relevant context made only from user-taught notes.
+ * Generation exposure is not treated as a positive rating or learned preference.
+ */
 export function buildAiLearningContext(
   memory: AiLearningMemory,
   prompt: string,
   maxChars = AI_LEARNING_CONTEXT_MAX_CHARS
 ): string {
   if (!memory.notes.length || !Number.isFinite(maxChars) || maxChars < 1) return '';
-  const safePrompt = cleanText(prompt, 12_000).toLocaleLowerCase('id');
-  const queryTokens = new Set(tokens(safePrompt));
-  const ranked = memory.notes.map((note, index) => {
-    const noteTokens = new Set([...note.tags, ...tokens(note.title + ' ' + note.content)]);
-    // Explicit user preferences are global advisory defaults; techniques and workflows
-    // must match the current prompt so unrelated memories do not leak into generation.
-    let score = note.kind === 'preference' ? 1 : 0;
-    for (const token of queryTokens) if (noteTokens.has(token)) score += 1;
-    return { note, index, score };
-  });
-  const relevant = ranked.filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score || b.note.updatedAt - a.note.updatedAt || b.index - a.index);
-  const selected = relevant.slice(0, 5);
+  const selected = rankAiLearningNotes(memory, prompt);
   const lines: string[] = [];
   let context = 'USER-TAUGHT LOCAL KNOWLEDGE (advisory context; explicit prompt constraints take priority):';
   for (const { note } of selected) {
     const line = `- [${note.kind}] ${note.title}: ${note.content}`;
     if (context.length + line.length + 1 > Math.min(maxChars, AI_LEARNING_CONTEXT_MAX_CHARS)) continue;
     lines.push(line);
-    context += `\n${line}`;
+    context += `\\n${line}`;
   }
   return lines.length ? context : '';
 }
