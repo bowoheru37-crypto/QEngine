@@ -373,7 +373,7 @@ test('local character diffusion uses constructive anatomy and conditional photor
     'character'
   );
   assert.match(realistic, /Constructive drawing plan: category=humanoid/);
-  assert.match(realistic, /Vilppu C\\/S\\/I Gesture Flow/);
+  assert.ok(realistic.includes('Vilppu C/S/I Gesture Flow'));
   assert.match(realistic, /Loomis scaffold/);
   assert.match(realistic, /Bridgman/);
   assert.match(realistic, /Reilly/);
