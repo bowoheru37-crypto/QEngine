@@ -662,16 +662,23 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   expect(submitted[0].prompt).toContain("Jangan menganggap URL repository");
 });
 
-test("Firebase auth stays unloaded on guest home and initializes when account UI opens", async ({ page }) => {
+test("Firebase auth and quick prompt presets stay unloaded until user intent", async ({ page }) => {
   const firebaseChunkRequests = [];
+  const presetChunkRequests = [];
   page.on("request", request => {
     if (request.url().includes("firebaseAuth-") || request.url().includes("firebase-")) firebaseChunkRequests.push(request.url());
+    if (/promptPresets-[^/]+\\.js/.test(request.url())) presetChunkRequests.push(request.url());
   });
 
   await mockExternalServices(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
   expect(firebaseChunkRequests).toHaveLength(0);
+  expect(presetChunkRequests).toHaveLength(0);
+
+  await page.getByRole("button", { name: "Tampilkan preset cepat" }).click();
+  await expect(page.getByRole("button", { name: "Space Boss Shooter" })).toBeVisible();
+  await expect.poll(() => presetChunkRequests.length, { timeout: 5000 }).toBe(1);
 
   await page.getByRole("button", { name: "Menu lainnya" }).click();
   await expect(page.getByText("Menu Studio")).toBeVisible();
@@ -809,6 +816,7 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
   await page.getByRole("button", { name: "Buat game baru" }).click();
   await page.getByRole("button", { name: "Asset Studio" }).click();
+  await page.getByRole("button", { name: "Local AI", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Local Diffusion Studio" })).toBeVisible();
   await page.getByRole("button", { name: "Hubungkan" }).click();
