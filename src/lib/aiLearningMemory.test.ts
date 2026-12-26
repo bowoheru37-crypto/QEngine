@@ -75,3 +75,26 @@ test('invalid notes are rejected and users can remove taught knowledge', () => {
   assert.equal(valid.added, true);
   assert.equal(removeAiLearningNote(valid.memory, valid.note!.id, 4).notes.length, 0);
 });
+
+
+test('memory retrieval keeps explicit preferences global and excludes unrelated techniques', () => {
+  let memory = createEmptyAiLearningMemory(1);
+  memory = addAiLearningNote(memory, {
+    kind: 'preference',
+    content: 'Always preserve the requested silhouette and never override explicit constraints.',
+  }, 2).memory;
+  memory = addAiLearningNote(memory, {
+    kind: 'art-technique',
+    content: 'Use Loomis cranial sphere construction and facial centerlines for portraits.',
+  }, 3).memory;
+  const unrelated = buildAiLearningContext(memory, 'Create a coastal puzzle map with readable tile paths.');
+  assert.match(unrelated, /Always preserve the requested silhouette/);
+  assert.doesNotMatch(unrelated, /Loomis cranial sphere/);
+
+  const noGlobalPreference = createEmptyAiLearningMemory(4);
+  const techniqueOnly = addAiLearningNote(noGlobalPreference, {
+    kind: 'art-technique',
+    content: 'Use Loomis cranial sphere construction and facial centerlines for portraits.',
+  }, 5).memory;
+  assert.equal(buildAiLearningContext(techniqueOnly, 'Create a coastal puzzle map.'), '');
+});
