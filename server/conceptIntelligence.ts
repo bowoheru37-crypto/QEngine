@@ -125,7 +125,7 @@ function matchSignals(prompt: string, entries: LexiconEntry[]): ConceptSignal[] 
   return entries.flatMap((entry) => {
     const matchedTerms = entry.terms.filter((term) => {
       const escaped = Array.from(term, (character) => '.+?^$|()[]{}\\*'.includes(character) ? '\\' + character : character).join('');
-      const pattern = new RegExp('(^|[^\\p{L}\\p{N}])' + escaped + '([^\\p{L}\\p{N}]|$)', 'iu');
+      const pattern = new RegExp('(?<![\\p{L}\\p{N}])' + escaped + '(?![\\p{L}\\p{N}])', 'iu');
       return hasPositivePromptMatch(prompt, pattern);
     });
     return matchedTerms.length > 0 ? [{ id: entry.id, label: entry.label, matchedTerms }] : [];
