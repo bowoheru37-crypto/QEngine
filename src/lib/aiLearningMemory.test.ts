@@ -40,10 +40,10 @@ test('duplicate taught notes are not inserted twice and note count stays bounded
   assert.equal(duplicate.added, false);
   assert.equal(duplicate.memory.notes.length, 1);
 
-  for (let i = 0; i < 45; i += 1) {
+  for (let i = 0; i < 70; i += 1) {
     memory = addAiLearningNote(memory, { kind: 'art-technique', content: `Technique note ${i} for asset generation.` }, 10 + i).memory;
   }
-  assert.equal(memory.notes.length, 40);
+  assert.equal(memory.notes.length, 64);
   assert.equal(memory.notes.some((note) => note.content.includes('Technique note 0')), false);
 });
 
@@ -55,6 +55,30 @@ test('prompt context ranks matching notes and enforces a hard context budget', (
   assert.match(relevant, /Loomis head construction/);
   assert.doesNotMatch(relevant, /compressed ambient audio/);
   assert.ok(buildAiLearningContext(memory, 'unrelated prompt', 160).length <= 160);
+});
+
+test('one bounded local memory stores facts, decisions, patterns, pitfalls, references and skill notes', () => {
+  const storage = new MemoryStorage();
+  let memory = createEmptyAiLearningMemory(1);
+  const entries = [
+    { kind: 'fact' as const, content: 'GLB assets use a glTF binary container header and validated accessors.' },
+    { kind: 'decision' as const, content: 'Use a 4x2 row-major eight-direction layout for a single character pose.' },
+    { kind: 'pattern' as const, content: 'Build character heads from a Loomis cranial sphere, brow line and jaw wedge.' },
+    { kind: 'pitfall' as const, content: 'Never mirror left-right identity markers to fake turnaround camera views.' },
+    { kind: 'reference' as const, content: 'Mungil media processors provide sprite-sheet slicing and offline WAV synthesis patterns.' },
+    { kind: 'skill-note' as const, content: 'Check Notan silhouette readability before adding material and surface detail.' },
+  ];
+  for (let index = 0; index < entries.length; index += 1) {
+    const result = addAiLearningNote(memory, entries[index]!, index + 2);
+    assert.equal(result.added, true);
+    memory = result.memory;
+  }
+  assert.ok(saveAiLearningMemory('skill-user', memory, storage));
+  const restored = loadAiLearningMemory('skill-user', storage);
+  assert.deepEqual(restored.notes.map((note) => note.kind), entries.map((entry) => entry.kind));
+  assert.ok(rankAiLearningNotes(restored, 'turnaround left-right identity markers').some((match) => match.note.kind === 'pitfall'));
+  assert.ok(buildAiLearningContext(restored, 'Loomis cranial sphere and jaw wedge', 2000).includes('[skill-note]'));
+  assert.ok(buildAiLearningContext(restored, '8 direction character pose row-major', 2000).includes('[decision]'));
 });
 
 test('invalid or corrupted storage is ignored without throwing', () => {
