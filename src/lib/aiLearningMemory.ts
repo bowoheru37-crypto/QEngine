@@ -304,7 +304,7 @@ export function buildAiLearningContext(
     const line = `- [${note.kind}] ${note.title}: ${note.content}`;
     if (context.length + line.length + 1 > Math.min(maxChars, AI_LEARNING_CONTEXT_MAX_CHARS)) continue;
     lines.push(line);
-    context += `\\n${line}`;
+    context += `\n${line}`;
   }
   return lines.length ? context : '';
 }
