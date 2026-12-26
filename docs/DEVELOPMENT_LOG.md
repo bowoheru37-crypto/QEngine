@@ -1780,3 +1780,11 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - T3d-Engine and graphics-design-editor contain platform-specific procedural/drawing algorithms but no root LICENSE was found in their inspected trees; no direct vendoring. The Android drawing implementation includes recursive flood-fill and needs resource hardening before reuse.
 - asset-craft-studio overlaps persistence/asset-library responsibilities; Gengine has no relevant generator source. The Grok Workspace inventory is 312 entries plus a nested 70-entry GenQ app archive; separate app shell, auth, database and build artifacts were excluded.
 - Detailed decisions were added to `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`. No source file, package, dependency, provider, model weight or parallel subsystem was added in this audit.
+
+## 2026-12-26 — Structured constructive-drawing metrics
+
+- Extended the existing `server/creativeVariation.ts` character profile with deterministic jaw-wedge ratio, ribcage/pelvis counter-tilt, Notan light-mass target, Golden-Ratio focal anchors and a recommended construction method selected from Loomis, Bridgman, Reilly, Asaro, Vilppu and Hogarth.
+- Added the metrics to the actual art-direction conditioning string. Shape language differentiates chibi/rounded and sharp/assassin-like construction; dynamic poses receive bounded torso/pelvis counter-tilt.
+- Added regression coverage in `server/creativeVariation.test.ts` for deterministic replay, photoreal/night portrait guidance, and chibi/assassin proportion scaffolds.
+- This remains a prompt/construction planner, not a geometric solver, photorealistic renderer or rigged character implementation. No new file, dependency or generator was added.
+- Exact-head CI is required after this code/test/documentation update; visual and live-model acceptance remain separate.
