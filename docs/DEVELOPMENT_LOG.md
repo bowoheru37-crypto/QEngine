@@ -1785,6 +1785,6 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 
 - Extended the existing `server/creativeVariation.ts` character profile with deterministic jaw-wedge ratio, ribcage/pelvis counter-tilt, Notan light-mass target, Golden-Ratio focal anchors and a recommended construction method selected from Loomis, Bridgman, Reilly, Asaro, Vilppu and Hogarth.
 - Added the metrics to the actual art-direction conditioning string. Shape language differentiates chibi/rounded and sharp/assassin-like construction; dynamic poses receive bounded torso/pelvis counter-tilt.
-- Added regression coverage in `server/creativeVariation.test.ts` for deterministic replay, photoreal/night portrait guidance, and chibi/assassin proportion scaffolds.
+- Added regression coverage in `server/creativeVariation.test.ts` for deterministic replay, photoreal/night portrait guidance, chibi/assassin proportion scaffolds, and left-facing Golden-Ratio focal placement.
 - This remains a prompt/construction planner, not a geometric solver, photorealistic renderer or rigged character implementation. No new file, dependency or generator was added.
 - Exact-head CI is required after this code/test/documentation update; visual and live-model acceptance remain separate.
