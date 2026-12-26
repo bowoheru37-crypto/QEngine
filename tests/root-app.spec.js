@@ -630,9 +630,22 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   await page.getByRole("button", { name: "Prompt Studio" }).click();
   await expect(page.getByText("Modul Kapabilitas Repository QEngine")).toBeVisible();
 
+  const offlineModule = page.locator("label").filter({ hasText: "Offline procedural game & asset generation" });
+  const memoryModule = page.locator("label").filter({ hasText: "User-scoped Local AI Learning Memory" });
+  const diffusionModule = page.locator("label").filter({ hasText: "Local diffusion image & media generation" });
+  await expect(offlineModule.locator('input[type="checkbox"]')).toBeChecked();
+  await expect(memoryModule.locator('input[type="checkbox"]')).toBeChecked();
+  await diffusionModule.locator('input[type="checkbox"]').check();
+
   const planningModule = page.locator("label").filter({ hasText: "Mungil concept planning adapter" });
   await planningModule.locator('input[type="checkbox"]').check();
   const preview = page.locator("pre").first();
+  await expect(preview).toContainText("src/lib/offlineGameGenerator.ts");
+  await expect(preview).toContainText("src/lib/aiLearningMemory.ts");
+  await expect(preview).toContainText("src/lib/localDiffusionTurnaround.ts");
+  await expect(preview).toContainText("not LLM/diffusion inference");
+  await expect(preview).toContainText("retrieval memory, not model fine-tuning");
+  await expect(preview).toContainText("eight generated frames are currently stored individually");
   await expect(preview).toContainText("server/mungilPlanningAdapter.ts");
   await expect(preview).toContainText("QENGINE_MUNGIL_PLANNING_ENABLED=true");
   await expect(preview).toContainText("Disabled by default");
@@ -641,6 +654,9 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
   expect(submitted).toHaveLength(1);
   expect(submitted[0].prompt).toContain("Selected repository capability modules");
+  expect(submitted[0].prompt).toContain("src/lib/offlineGameGenerator.ts");
+  expect(submitted[0].prompt).toContain("src/lib/aiLearningMemory.ts");
+  expect(submitted[0].prompt).toContain("src/lib/localDiffusionTurnaround.ts");
   expect(submitted[0].prompt).toContain("server/mungilPlanningAdapter.ts");
   expect(submitted[0].prompt).toContain("QENGINE_MUNGIL_PLANNING_ENABLED=true");
   expect(submitted[0].prompt).toContain("Jangan menganggap URL repository");
