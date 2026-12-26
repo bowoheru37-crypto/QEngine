@@ -155,3 +155,21 @@ The earlier audit entries above recorded the MungilEngine 29-bone/four-influence
 - The 19 QEngine clips are Start, Idle, Walk, Run, StrafeLeft, StrafeRight, Jump, Fall, Land, Attack, AttackCombo, HitReact, Dodge, Block, Interact, EmoteWave, Turn, Stop and Death.
 - The GLB is now skinned and animated, not static/unskinned. It remains a stylized low-poly procedural baseline; the motion clips are not motion-captured, and Godot visual round-trip, deformation review, retargeting and physical mobile profiling remain open.
 
+
+### ChatGPT Library archive reconciliation — 2026-12-26
+
+The user's Library archives were inspected before any copy/import. Archive content was compared by file path and SHA-256; names alone were not treated as proof of uniqueness.
+
+| Library archive | Audit result | Integration decision |
+|---|---|---|
+| `QEngine-Repository.zip` and `QEngine-Repository(1).zip` | Byte-identical archives (SHA-256 `92ad7456766a629d71d1df06a8e9eb1cb74b9ad2c13dd96ca1c33cc7b4df36b9`); both contain the same 7,073-entry QEngine snapshot. | Exact duplicate pair. Do not import either archive over the live repository or create another copy. |
+| `Compressedfile(1).zip` | Its 7,036 files match all 7,036 files under `QEngine/engine/godot/` in the QEngine snapshot byte-for-byte. | The complete Godot source tree is already present. No re-copy, new submodule or duplicate engine folder. |
+| `Compressedfile.zip` | 1,868 entries; 472 paths overlap the full Godot snapshot with identical bytes, while 1,396 paths do not match that snapshot's path set. | Treat as a different/partial source snapshot. Do not merge files into the canonical Godot tree without version/provenance comparison and an explicit engine upgrade plan. |
+| `QEngine-Prompt-Studio.zip` | Six-file static HTML/CSS/JS PWA prototype. | The current React Prompt Studio is the canonical app. Keep this archive as historical reference; do not add a second prompt app or service worker. |
+| `grok-workspace.zip` | Contains reusable skill/reference material and a nested `GenQ-main.zip`; the sprite/map/video helper skills carry MIT notices, while their remote generation routes depend on external tools. | Retain only compatible model-neutral prompt, animation-sheet and QA rules in QEngine's existing contracts. No second app shell, Python toolchain or provider router. |
+| `mungil-genq-merged.zip` | 357-entry TypeScript/React source archive with a dependency manifest but no root LICENSE file. It includes Three.js-bound humanoid, media, provider, memory, procedural, audio and video subsystems. | User-authorized same-owner source may be adapted selectively, but the archive is not treated as an externally licensed library. Do not bulk-vendor its duplicate prompt directors, memory, asset manager, provider registry, renderer or inference stack. Existing QEngine canonical owners remain authoritative. |
+| `mungil-engine.zip` | 41-entry plugin/skill instruction bundle, with no root LICENSE and no standalone generator implementation. | Reuse its verification, security, performance and release-governance guidance as process reference only; do not add a duplicate engine/runtime. |
+
+The nested `GenQ-main.zip` inside `grok-workspace.zip` is a separate 70-entry archive without a root LICENSE; it is not assumed to be byte-identical to `mungil-genq-merged.zip`. Its overlapping `App.tsx`, `main.tsx` and stylesheet files differ, so no whole-app replacement is justified.
+
+**Outcome:** no library archive was copied wholesale, no new QEngine file or package dependency was introduced by this audit, and no existing source history was rewritten. Existing selective adaptations remain in the canonical QEngine files documented above. Any later port must identify exact source files, license/provenance, runtime dependencies, mobile memory budget, overlap with canonical owners and focused acceptance tests before implementation.
