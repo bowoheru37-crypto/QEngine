@@ -245,21 +245,34 @@ const CATEGORY_GUIDES: Record<DrawingCategory, Omit<ConstructiveDrawingPlan, 'sc
   },
 };
 
+const NEGATED_DRAWING_CUE_PREFIX = /\b(?:not|no|without|avoid|exclude|excluding|never|don't|do not|tidak|tanpa|bukan|jangan|hindari)\s+(?:[\p{L}\p{N}_-]+\s+){0,2}$/iu;
+
+function hasPositivePromptMatch(prompt: string, pattern: RegExp): boolean {
+  const flags = pattern.flags.replace(/[gy]/g, '') + 'g';
+  const matcher = new RegExp(pattern.source, flags);
+  for (const match of prompt.matchAll(matcher)) {
+    const index = match.index ?? 0;
+    const prefix = prompt.slice(Math.max(0, index - 96), index);
+    if (!NEGATED_DRAWING_CUE_PREFIX.test(prefix)) return true;
+  }
+  return false;
+}
+
 export function inferDrawingCategory(prompt: string): DrawingCategory {
   const text = truncateCodePoints(typeof prompt === 'string' ? prompt : '', 16_384);
-  for (const rule of CATEGORY_RULES) if (rule.pattern.test(text)) return rule.category;
+  for (const rule of CATEGORY_RULES) if (hasPositivePromptMatch(text, rule.pattern)) return rule.category;
   return 'object';
 }
 
 export function inferShapeLanguage(prompt: string, category?: DrawingCategory): ShapeLanguage {
   const text = truncateCodePoints(typeof prompt === 'string' ? prompt : '', 16_384).toLowerCase();
-  if (/\b(?:fierce|evil|boss|dragon|demon|assassin|ninja|spike|blade|sword|razor|sharp|cyber|attack|serang|marah|wyvern|shark|predator|hawk|eagle)\b/.test(text)) {
+  if (hasPositivePromptMatch(text, /\b(?:fierce|evil|boss|dragon|demon|assassin|ninja|spike|blade|sword|razor|sharp|cyber|attack|serang|marah|wyvern|shark|predator|hawk|eagle)\b/i)) {
     return 'triangle';
   }
-  if (/\b(?:slime|wisp|orb|cute|chibi|friendly|flower|bunga|potion|cloud|bubble|spirit|cat|rabbit|kitten|round|pastel|clay)\b/.test(text)) {
+  if (hasPositivePromptMatch(text, /\b(?:slime|wisp|orb|cute|chibi|friendly|flower|bunga|potion|cloud|bubble|spirit|cat|rabbit|kitten|round|pastel|clay)\b/i)) {
     return 'circle';
   }
-  if (/\b(?:tank|paladin|golem|knight|ksatria|armor|zirah|castle|temple|candi|building|house|tower|fortress|benteng|mech|robot|chair|table|chest|crate|stone|heavy|colossus)\b/.test(text)) {
+  if (hasPositivePromptMatch(text, /\b(?:tank|paladin|golem|knight|ksatria|armor|zirah|castle|temple|candi|building|house|tower|fortress|benteng|mech|robot|chair|table|chest|crate|stone|heavy|colossus)\b/i)) {
     return 'square';
   }
   const cat = category ?? inferDrawingCategory(text);
@@ -280,10 +293,10 @@ export function computeLoomisAtelierMetrics(
   const normSeed = seed >>> 0;
   const jitter = (offset: number) => (((normSeed >>> offset) & 0x1f) / 31) * 2 - 1; // -1..1
 
-  const isChibi = /\b(chibi|cute|mini|super.?deformed|mungil)\b/.test(text);
-  const isHeroic = /\b(heroic|warrior|knight|paladin|samurai|titan|champion|ksatria|pendekar)\b/.test(text);
-  const isSlender = /\b(slender|elf|graceful|slim|dancer|archer|mage|wizard|ramping)\b/.test(text);
-  const isHeavy = /\b(heavy|tank|golem|brute|colossus|giant|raksasa)\b/.test(text);
+  const isChibi = hasPositivePromptMatch(text, /\b(chibi|cute|mini|super.?deformed|mungil)\b/i);
+  const isHeroic = hasPositivePromptMatch(text, /\b(heroic|warrior|knight|paladin|samurai|titan|champion|ksatria|pendekar)\b/i);
+  const isSlender = hasPositivePromptMatch(text, /\b(slender|elf|graceful|slim|dancer|archer|mage|wizard|ramping)\b/i);
+  const isHeavy = hasPositivePromptMatch(text, /\b(heavy|tank|golem|brute|colossus|giant|raksasa)\b/i);
 
   let headUnits = 7.5;
   if (category === 'humanoid') {
@@ -305,22 +318,22 @@ export function computeLoomisAtelierMetrics(
   }
 
   let cranialYawDeg = Math.round(jitter(0) * 18);
-  if (/\b(profile|side view|tampak samping)\b/.test(text)) {
+  if (hasPositivePromptMatch(text, /\b(profile|side view|tampak samping)\b/i)) {
     cranialYawDeg = (normSeed & 1) === 0 ? 35 : -35;
-  } else if (/\b(front view|frontal|straight on|tampak depan)\b/.test(text)) {
+  } else if (hasPositivePromptMatch(text, /\b(front view|frontal|straight on|tampak depan)\b/i)) {
     cranialYawDeg = 0;
-  } else if (/\b(three.?quarter|3\/4|tiga perempat)\b/.test(text)) {
+  } else if (hasPositivePromptMatch(text, /\b(three.?quarter|3\/4|tiga perempat)\b/i)) {
     cranialYawDeg = (normSeed & 1) === 0 ? 24 : -24;
   }
 
   let cranialPitchDeg = Math.round(jitter(5) * 8);
-  if (/\b(low.?angle|worm|hero shot|looking up)\b/.test(text)) {
+  if (hasPositivePromptMatch(text, /\b(low.?angle|worm|hero shot|looking up)\b/i)) {
     cranialPitchDeg = 14;
-  } else if (/\b(high.?angle|bird|top.?down|looking down)\b/.test(text)) {
+  } else if (hasPositivePromptMatch(text, /\b(high.?angle|bird|top.?down|looking down)\b/i)) {
     cranialPitchDeg = -14;
   }
 
-  const dynamicPose = /\b(run|running|jump|jumping|dash|attack|leap|dance|dancing|fight|action|berlari|melompat|menyerang|menari)\b/.test(text);
+  const dynamicPose = hasPositivePromptMatch(text, /\b(run|running|jump|jumping|dash|attack|leap|dance|dancing|fight|action|berlari|melompat|menyerang|menari)\b/i);
   const rawTilt = Math.round((dynamicPose ? 9 : 4) * (jitter(10) >= 0 ? 1 : -1) + jitter(15) * 3);
   const ribcageTiltDeg = Math.max(-12, Math.min(12, category === 'building' || category === 'furniture' ? 0 : rawTilt));
   const pelvisCounterTiltDeg = Math.max(-10, Math.min(10, -Math.round(ribcageTiltDeg * 0.78)));
@@ -348,9 +361,9 @@ export function computeLoomisAtelierMetrics(
   }
 
   let notanTargetLightRatio = 0.48;
-  if (/\b(dark|noir|chiaroscuro|shadow|moonlit|night|horror|malam|gelap|dungeon)\b/.test(text)) {
+  if (hasPositivePromptMatch(text, /\b(dark|noir|chiaroscuro|shadow|moonlit|night|horror|malam|gelap|dungeon)\b/i)) {
     notanTargetLightRatio = 0.36;
-  } else if (/\b(bright|pastel|daylight|sunny|cheerful|snow|holy|cerah|siang)\b/.test(text)) {
+  } else if (hasPositivePromptMatch(text, /\b(bright|pastel|daylight|sunny|cheerful|snow|holy|cerah|siang)\b/i)) {
     notanTargetLightRatio = 0.62;
   }
 
@@ -486,8 +499,8 @@ export function buildConstructiveDrawingPlan(prompt: string, seed = 0): Construc
     { pattern: /\b(coloring|colour|color palette|painting|shading|mewarnai|pewarnaan|lukis)\b/i, guide: 'Digital coloring pass: separate line, flats, 5-value light/shadow hierarchy, ambient occlusion, reflected bounce light, and specular highlights; assign hue-shifted material ramps; keep color textures sRGB and lighting/data maps linear.' },
     { pattern: /\b(photoreal\w*|realis\w*|pbr|cinematic|atelier|studio light|subsurface|sss)\b/i, guide: 'Photorealism & Atelier Optics pass: enforce Bargue value grouping, 5-value lighting separation, warm/cool light-fill split, contact ambient occlusion in crevices, Fresnel grazing reflections, and subtle organic subsurface scattering.' },
   ];
-  const visualFocusGuides = focusRules.filter((rule) => rule.pattern.test(prompt)).map((rule) => rule.guide);
-  const requestsPhotorealism = hasPositivePhotorealismCue(prompt);
+  const visualFocusGuides = focusRules.filter((rule) => hasPositivePromptMatch(prompt, rule.pattern)).map((rule) => rule.guide);
+  const requestsPhotorealism = hasPositivePromptMatch(prompt, /\b(?:photoreal\w*|fotoreal\w*|realistic|realism|realistis|realisme|hyperreal\w*|hiperreal\w*|pbr|cinematic portrait)\b/i);
   const photorealismProfile: PhotorealismConstructionProfile = {
     enabled: requestsPhotorealism && (category === 'humanoid' || category === 'animal' || category === 'creature'),
     target: requestsPhotorealism ? 'photoreal' : 'stylized',
