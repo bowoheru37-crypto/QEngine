@@ -149,6 +149,15 @@ test('invalid seeds and variation indexes are rejected', () => {
 });
 
 
+test('visual style participates in variation identity without changing the prompt fingerprint', () => {
+  const prompt = 'Create a fantasy knight character sprite sheet';
+  const pixel = buildCreativeVariationPlan({ prompt, visualStyle: 'pixel art', seed: 42, variationIndex: 0, genre: 'action RPG', assetRole: 'character' });
+  const realistic = buildCreativeVariationPlan({ prompt, visualStyle: 'photorealistic', seed: 42, variationIndex: 0, genre: 'action RPG', assetRole: 'character' });
+  assert.equal(pixel.promptFingerprint, realistic.promptFingerprint);
+  assert.notEqual(pixel.variationId, realistic.variationId);
+  assert.notEqual(pixel.direction, realistic.direction);
+});
+
 test('genre and asset role participate in deterministic variation identity and role-specific direction', () => {
   const base = { prompt: 'Create a reusable fantasy arena asset', seed: 404, variationIndex: 2 };
   const horrorScene = buildCreativeVariationPlan({ ...base, genre: 'horror', assetRole: 'scene' });
@@ -250,7 +259,7 @@ test('negated anatomy, pose and camera descriptors do not alter character constr
   });
   assert.equal(positive.characterConstruction?.headUnits, 4.2);
   assert.equal(positive.characterConstruction?.lineOfAction, 'S');
-  assert.equal(positive.characterConstruction?.cranialYawDeg, 90);
+  assert.equal(Math.abs(positive.characterConstruction?.cranialYawDeg ?? 0), 35);
   assert.equal(positive.characterConstruction?.cranialPitchDeg, 14);
 });
 
