@@ -423,6 +423,10 @@ test('explicit composition, lighting and material constraints are not replaced b
   assert.match(prompt, /retain the material, finish and surface features specified by the user/);
   assert.doesNotMatch(prompt, /broad soft key light with restrained fill/);
   assert.doesNotMatch(prompt, /fine edge wear at contact points/);
+
+  const tile = buildLocalDiffusionPrompt('Seamless stone tile with explicitly requested dramatic side-lit reflections', 'tile', 'front-0', 882);
+  assert.match(tile, /retain the lighting and time-of-day specified by the user/);
+  assert.match(tile, /if the brief explicitly requires directional light, retain it and require a visual seam check/);
 });
 
 test('eight-direction turnaround shares the same creative variation while camera views remain distinct', () => {
