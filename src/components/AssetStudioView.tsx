@@ -39,7 +39,7 @@ import {
   playMidiEventsWithWebAudio,
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
-import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, generateLocalDiffusionImage, LOCAL_DIFFUSION_CAMERA_VIEWS, supportsLocalDiffusionRefinement, type LocalDiffusionAssetRole, type LocalDiffusionCameraView } from '../lib/localDiffusion';
+import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, createLocalDiffusionSeed, generateLocalDiffusionImage, LOCAL_DIFFUSION_CAMERA_VIEWS, supportsLocalDiffusionRefinement, type LocalDiffusionAssetRole, type LocalDiffusionCameraView } from '../lib/localDiffusion';
 import { generateLocalDiffusionTurnaround } from '../lib/localDiffusionTurnaround';
 import { generateLocalDiffusionVideo } from '../lib/localVideoDiffusion';
 import { createProceduralRefinementSchedule, refineProceduralRgbaTile } from '../lib/proceduralRefinement';
@@ -677,6 +677,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       onNotify('err', 'Seed harus berupa bilangan bulat 0 sampai 4294967295.');
       return;
     }
+    const generationSeed = explicitSeed ?? createLocalDiffusionSeed();
 
     setDiffusionBusy(true);
     try {
@@ -692,13 +693,13 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       };
       const generated = await generateLocalDiffusionImage({
         baseUrl: diffusionUrl,
-        prompt: buildLocalDiffusionPrompt(diffusionPrompt, diffusionRole, diffusionCameraView),
+        prompt: buildLocalDiffusionPrompt(diffusionPrompt, diffusionRole, diffusionCameraView, generationSeed),
         negativePrompt: diffusionNegativePrompt,
         width: 512,
         height: 512,
         steps: diffusionSteps,
         refinement,
-        seed: explicitSeed,
+        seed: generationSeed,
       });
       const refinementSuffix = refinement ? `-r${refinement.steps}` : '';
       const needsSeamBlend = diffusionRole === 'tile' || diffusionRole === 'texture';
