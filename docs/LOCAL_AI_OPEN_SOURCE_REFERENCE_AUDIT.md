@@ -16,8 +16,22 @@ Decision rule: fit to the existing QEngine web/mobile architecture, source/model
 | 6 | [Jaysmito101/TerraForge3D](https://github.com/Jaysmito101/TerraForge3D) | ~1.3k stars; >1.2k commits; C++/OpenGL node-based terrain and texturing | MIT source; bundled third-party components have their own notices | **Research reference only.** Extract graph/biome/erosion ideas; its desktop C++/OpenGL application is not a drop-in web/mobile dependency. |
 | 7 | [KilledByAPixel/ZzFX](https://github.com/KilledByAPixel/ZzFX) | ~860 stars; ~490 commits; tiny JavaScript procedural sound effects | MIT | **High-fit audio reference.** Compare DSP envelope/noise/sweep presets with the current Web Audio synthesizer; consolidate into one audio owner instead of shipping two overlapping SFX engines. |
 | 8 | [keithclark/ZzFXM](https://github.com/keithclark/ZzFXM) | ~470 stars; ~169 commits; compact JavaScript procedural music | MIT | **Optional audio reference.** Audit music sequencing, deterministic seed behavior and output size against the current MIDI/Web Audio path before any selective port. |
-| 9 | [Hexeption/FastPack](https://github.com/Hexeption/FastPack) | ~17 stars; ~167 commits; Rust atlas packer with MaxRects, trim, pivot, extrusion, dedupe and multipack | MIT | **Algorithm reference only.** Atlas packing/metadata ideas are relevant, but its Rust/Tauri desktop app is not a runtime dependency. First specify and test one canonical browser-side atlas packer. |
+| 9 | [0x0funky/agent-sprite-forge](https://github.com/0x0funky/agent-sprite-forge) | ~7.3k stars; 304 commits; v1.0.1 released 2026-12-25; action-sheet, map, frame-processing and asset-QA workflows | MIT (repository code/docs; generated media follows each model/provider's terms) | **High-fit workflow reference.** Adapt only model-neutral production rules: one approved master per character, separate per-action sheets, stable body scale/feet anchor, body-only attack frames, FX separation, frame registration/loop timing and deterministic QC/export. Do not import its provider router, app shell or Python toolchain; its inference routes may use paid APIs or subscription CLIs and therefore do not satisfy QEngine's zero-provider-fee baseline. |
 | 10 | [axodox/axodox-machinelearning](https://github.com/axodox/axodox-machinelearning) | ~630 stars; ~98 commits; C++ ONNX Stable Diffusion, ControlNet, MiDaS, HED and OpenPose | MIT source; model weights have separate licenses; current package targets x64 Windows/DirectML | **Platform research only.** Useful for pose/depth/edge pre-processing concepts, but not a direct QEngine browser or low-end Android dependency. |
+
+## Sprite production reference and source disposition
+
+The user's `grok-workspace.zip` includes `.grok/skills/generate2dsprite/` and `.grok/skills/video2dsprite/`, with `SOURCE.md` identifying the MIT-licensed upstream `0x0funky/agent-sprite-forge` revision `53dce6055984c610d833e77887939cbd0fb1c92b`. The included skill LICENSE carries the MIT copyright and notice. The inspected upstream repository has since advanced to v1.0.1 (released 2026-12-25), with about 7.3k stars and 304 commits; those are repository activity signals, not a guarantee of visual output quality.
+
+Selective QEngine disposition:
+- Retain QEngine's own Prompt Studio, local diffusion adapter, asset parser, asset manifest and offline generator as the canonical owners.
+- Reuse the production contract: one approved identity reference, separate action sheets, body-only attack/shoot/cast frames, detached FX/projectiles/impacts as separate assets, consistent body scale, stable feet/bottom anchor, per-frame bounds/registration, loop timing, and QA before final atlas assembly.
+- Treat animation direction, action, frame count and atlas layout as separate axes. Do not mix several unrelated actions into a single raw sheet to fill an arbitrary grid.
+- Do not import the newer upstream image/video provider router or require its Codex/Grok CLI routes. The upstream workflow can use paid API providers or subscription-backed local CLIs; neither is a zero-fee inference guarantee. QEngine's baseline remains local procedural generation and a user-owned local inference runtime.
+- Do not add Python, Pillow, NumPy, image-generation subscriptions, model weights, or npm dependencies to the QEngine browser bundle for this adaptation. The archive's Python processor is a reference; any adopted processing algorithm must be ported/tested against existing TypeScript asset contracts first.
+- Upstream-generated images/videos are not covered by the repository's MIT source license; their usage follows the selected model/provider's terms.
+
+The specialized `Hexeption/FastPack` MaxRects/padding/trim/extrusion approach remains a supplementary algorithm reference (MIT), but its Rust/Tauri desktop application is not a QEngine runtime dependency. Prefer one tested QEngine-side atlas implementation rather than installing another atlas engine.
 
 ## Assimilation decisions
 
@@ -48,5 +62,6 @@ Repository pages were inspected on 2026-12-26. Key technical evidence:
 - THREE.Terrain provides a Three.js procedural terrain generator: https://github.com/IceCreamYou/THREE.Terrain
 - TerraForge3D provides C++/OpenGL procedural terrain and texturing: https://github.com/Jaysmito101/TerraForge3D
 - ZzFX/ZzFXM provide compact procedural browser audio references: https://github.com/KilledByAPixel/ZzFX and https://github.com/keithclark/ZzFXM
-- FastPack provides MaxRects atlas packing, trim, pivots, extrusion and multipack: https://github.com/Hexeption/FastPack
+- Agent Sprite Forge documents a master-reference → per-action animation → frame registration/loop/QC/export workflow; its repository code is MIT, but its inference routes and generated media have separate provider/model terms: https://github.com/0x0funky/agent-sprite-forge
+- FastPack provides MaxRects atlas packing, trim, pivots, extrusion and multipack as a supplementary MIT algorithm reference: https://github.com/Hexeption/FastPack
 - axodox-machinelearning provides C++ ONNX inference and control models: https://github.com/axodox/axodox-machinelearning
