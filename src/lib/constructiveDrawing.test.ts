@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  buildConstructiveDrawingPlan,
+  computeLoomisAtelierMetrics,
+  generateConstructiveFaceLandmarks68,
+  inferDrawingCategory,
+  inferShapeLanguage,
+  sampleConstructiveFbm2D,
+  sampleConstructiveValueNoise2D,
+  sampleConstructiveVoronoi2D,
+  solveConstructiveTwoBoneIk2D,
+} from './constructiveDrawing.ts';
+
+test('constructive drawing classifies all supported subject families', () => {
+  const cases = [
+    ['armored knight hero', 'humanoid'],
+    ['red fox running', 'animal'],
+    ['ancient dragon with wings', 'creature'],
+    ['bamboo tree and orchid', 'plant'],
+    ['isometric stone temple', 'building'],
+    ['wooden chair', 'furniture'],
+    ['retro motorcycle', 'vehicle'],
+    ['crystal lantern artifact', 'object'],
+  ] as const;
+  for (const [prompt, expected] of cases) assert.equal(inferDrawingCategory(prompt), expected, prompt);
+});
+
+test('shape language is prompt-conditioned and deterministic', () => {
+  assert.equal(inferShapeLanguage('fierce dragon with blades'), 'triangle');
+  assert.equal(inferShapeLanguage('cute round rabbit'), 'circle');
+  assert.equal(inferShapeLanguage('armored knight with shield'), 'square');
+});
+
+test('Loomis metrics preserve explicit proportions and bound construction values', () => {
+  const chibi = computeLoomisAtelierMetrics('chibi cute hero', 'humanoid', 'circle', 12);
+  const heroic = computeLoomisAtelierMetrics('heroic warrior in front view', 'humanoid', 'triangle', 12);
+  const profile = computeLoomisAtelierMetrics('portrait in profile', 'humanoid', 'square', 13);
+  assert.equal(chibi.headUnits, 4.2);
+  assert.equal(heroic.headUnits, 8);
+  assert.equal(heroic.cranialYawDeg, 0);
+  assert.ok(Math.abs(profile.cranialYawDeg) === 35);
+  assert.ok(Math.abs(heroic.ribcageTiltDeg) <= 12);
+  assert.ok(Math.abs(heroic.pelvisCounterTiltDeg) <= 10);
+  assert.ok(heroic.shoulderToPelvisRatio >= 0.95 && heroic.shoulderToPelvisRatio <= 1.55);
+  assert.ok(heroic.jawWedgeRatio >= 0.58 && heroic.jawWedgeRatio <= 0.92);
+});
+
+test('constructive plans are reproducible, seed-varied and include the complete direction/camera contract', () => {
+  const prompt = 'Photorealistic heroic ranger running with leather armor and a bow';
+  const first = buildConstructiveDrawingPlan(prompt, 1234);
+  const replay = buildConstructiveDrawingPlan(prompt, 1234);
+  const variant = buildConstructiveDrawingPlan(prompt, 1235);
+  assert.deepEqual(first, replay);
+  assert.notDeepEqual(first.loomisMetrics, variant.loomisMetrics);
+  assert.equal(first.category, 'humanoid');
+  assert.equal(first.photorealismProfile.enabled, true);
+  assert.equal(first.photorealismProfile.evidenceBoundary, 'planner-constraints-only');
+  assert.deepEqual(first.photorealismProfile.directionalViews.map((view) => view.azimuthDeg),
+    [0, 45, 90, 135, 180, 225, 270, 315]);
+  assert.deepEqual(first.photorealismProfile.directionalViews.map((view) => view.direction),
+    ['front', 'front-right', 'right', 'rear-right', 'back', 'rear-left', 'left', 'front-left']);
+  assert.equal(first.photorealismProfile.cameraSystem.perspectiveFocalLengthMm, 50);
+  assert.equal(first.photorealismProfile.cameraSystem.orthographicForSpriteSheets, true);
+  assert.match(first.promptGuidance, /Loomis scaffold/);
+  assert.match(first.promptGuidance, /Notan 2-value check/);
+  assert.match(first.promptGuidance, /Scott Robertson/);
+  assert.ok(first.validationChecks.length >= 3);
+});
+
+test('stylized prompts do not force photorealistic anatomy', () => {
+  const plan = buildConstructiveDrawingPlan('chibi pixel-art knight', 5);
+  assert.equal(plan.photorealismProfile.enabled, false);
+  assert.equal(plan.photorealismProfile.target, 'stylized');
+  assert.match(plan.promptGuidance, /preserve intentional asymmetry/);
+});
+
+test('two-bone IK clamps unreachable targets and returns finite joints', () => {
+  const reachable = solveConstructiveTwoBoneIk2D(0, 0, 4, 0, 3, 3);
+  assert.equal(reachable.clamped, false);
+  assert.deepEqual(reachable.end, { x: 4, y: 0 });
+  const unreachable = solveConstructiveTwoBoneIk2D(0, 0, 10, 0, 3, 3);
+  assert.equal(unreachable.clamped, true);
+  assert.ok(Number.isFinite(unreachable.elbow.x) && Number.isFinite(unreachable.elbow.y));
+  assert.ok(Math.hypot(unreachable.end.x, unreachable.end.y) < 6);
+  assert.throws(() => solveConstructiveTwoBoneIk2D(0, 0, 1, 1, 0, 3), /BONE_LENGTHS_MUST_BE_POSITIVE/);
+});
+
+test('facial construction emits 68 finite landmarks with yaw and expression support', () => {
+  const neutral = generateConstructiveFaceLandmarks68(0, 0, 1);
+  const turned = generateConstructiveFaceLandmarks68(0, 0, 1, Math.PI / 4, 0.1, 'smile');
+  assert.equal(neutral.length, 68);
+  assert.equal(turned.length, 68);
+  assert.ok(neutral.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y)));
+  assert.notDeepEqual(neutral, turned);
+  assert.throws(() => generateConstructiveFaceLandmarks68(0, 0, 0), /RADIUS_MUST_BE_POSITIVE/);
+});
+
+test('seeded value noise, FBM and Voronoi fields are bounded and replayable', () => {
+  const value = sampleConstructiveValueNoise2D(1.25, 4.75, 99);
+  assert.equal(value, sampleConstructiveValueNoise2D(1.25, 4.75, 99));
+  assert.notEqual(value, sampleConstructiveValueNoise2D(1.25, 4.75, 100));
+  const fbm = sampleConstructiveFbm2D(2.1, 3.7, 5, 99);
+  const voronoi = sampleConstructiveVoronoi2D(2.1, 3.7, 99);
+  assert.ok(value >= 0 && value <= 1);
+  assert.ok(fbm >= 0 && fbm <= 1);
+  assert.ok(voronoi >= 0 && voronoi <= 1);
+  assert.throws(() => sampleConstructiveFbm2D(0, 0, 9, 1), /OCTAVES_OUT_OF_RANGE/);
+});
