@@ -1788,3 +1788,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Added regression coverage in `server/creativeVariation.test.ts` for deterministic replay, photoreal/night portrait guidance, chibi/assassin proportion scaffolds, and left-facing Golden-Ratio focal placement.
 - This remains a prompt/construction planner, not a geometric solver, photorealistic renderer or rigged character implementation. No new file, dependency or generator was added.
 - Exact-head CI is required after this code/test/documentation update; visual and live-model acceptance remain separate.
+
+## 2026-12-26 — Exact-head integration CI acceptance checkpoint
+
+- Exact tested code head: `8b6d2654f37ab2e014c5c62bf5da002ede8f5856` on `integration/reconciled-genq-assets-mainline`, PR #113.
+- All eight exact-head check runs reached terminal state: seven successful and the GitHub Pages deployment job skipped by workflow policy. Production build, root React/PWA, Prompt Studio static checks, MCP/security bundle, repository/secret scan, headless API container, and Chromium desktop/mobile E2E all passed.
+- Test counts from the production validation job: planning-adapter 229/229; typed runtime 47/47; world documents 14/14; offline video 2/2; asset manifest/project identity 66/66. Total 358 passed, zero failed across these reported groups.
+- Chromium desktop/mobile E2E passed, including root React mobile/game/offline E2E and headless Godot export validation. Three Lighthouse audits passed: Performance 96/97/98; Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100; LCP 2374.9/2373.7/2252.5 ms; CLS 0.00773455 each; TBT 0.5/8/8 ms.
+- This validates the tested build and automated browser/device emulation only. It does not validate a live local diffusion/video model, private-network/CORS from the user's browser, visual photorealism, reference-consistent eight-view output, rigged 3D animation, or physical low-entry Android performance.
+- PR #113 remains Draft and mergeable; `main` remains unchanged. Do not merge or close issues #107–#112 until their separate live-runtime, visual and device acceptance gates are met.
