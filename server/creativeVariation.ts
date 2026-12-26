@@ -410,7 +410,8 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const notanTargetLightRatio = positiveMatch(prompt, /\b(dark|noir|chiaroscuro|shadow|moonlit|night|horror|malam|gelap|dungeon)\b/i)
     ? 0.36
     : positiveMatch(prompt, /\b(bright|pastel|daylight|sunny|cheerful|snow|holy|cerah|siang)\b/i) ? 0.62 : 0.48;
-  const goldenRatioFocalX = constructionYaw >= 0 ? 0.382 : 0.618;
+  const facingLeft = positiveMatch(prompt, /\b(left-facing|facing left|turning left|left profile|tampak kiri|menghadap kiri)\b/i) !== null;
+  const goldenRatioFocalX = facingLeft ? 0.618 : 0.382;
   const goldenRatioFocalY = positiveMatch(prompt, /\b(face|head|portrait|bust|wajah|kepala|potret)\b/i) ? 0.382 : 0.618;
   const recommendedConstructionMode: CharacterConstructionProfile['recommendedConstructionMode'] =
     positiveMatch(prompt, /\b(asaro|photoreal\w*|hyperreal\w*|realistic|pbr)\b/i) ? 'asaro'
