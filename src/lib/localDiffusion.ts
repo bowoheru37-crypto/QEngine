@@ -73,10 +73,10 @@ const LOCAL_ROLE_INVARIANTS: Record<LocalDiffusionAssetRole, string> = {
   prop: 'Keep exactly one isolated object with the same functional silhouette, scale, material identity and pivot.',
   hud: 'Keep UI hierarchy, text regions, safe areas, touch targets and non-overlapping control positions fixed.',
   parallax: 'Preserve depth-layer order, horizon, scroll direction and loop-safe boundaries.',
-  texture: 'Keep nondirectional illumination, texel density and edge statistics consistent; preserve seamless 2x2 repetition and avoid a hero motif.',
+  texture: 'Prefer nondirectional illumination and preserve texel density and seamless 2x2 edge statistics; if the brief explicitly requires directional light, retain it and require a visual seam check.',
   sprite: 'Preserve the complete silhouette, transparent bounds, pixel scale, baseline and pivot.',
   spritesheet: 'Preserve exact frame count, equal cell grid, action timing, character identity, per-frame scale and pivot; keep direction and time as separate axes.',
-  tile: 'Preserve edge-matched seamlessness on all four sides, nondirectional lighting, uniform texel density and 2x2 repeat safety.',
+  tile: 'Preserve edge-matched seamlessness on all four sides, uniform texel density and 2x2 repeat safety; if the brief explicitly requires directional light, retain it and require a visual seam check.',
   atlas: 'Preserve cell dimensions, transparent gutters, padding, pivots and non-overlapping atlas bounds.',
   vfx: 'Preserve temporal order, trajectory, pivot and frame bounds; keep particles and trails inside their intended cells.',
 };
@@ -107,10 +107,10 @@ function buildLocalDiffusionVariationDirective(
         'composition',
         tileLike ? LOCAL_TILE_DISTRIBUTION_VARIATIONS : LOCAL_COMPOSITION_VARIATIONS
       );
-  const lighting = tileLike
-    ? 'uniform nondirectional illumination with no gradient or directional cast shadow'
-    : lightingExplicit
-      ? 'retain the lighting and time-of-day specified by the user'
+  const lighting = lightingExplicit
+    ? 'retain the lighting and time-of-day specified by the user'
+    : tileLike
+      ? 'uniform nondirectional illumination with no gradient or directional cast shadow'
       : choose('lighting', LOCAL_LIGHTING_VARIATIONS);
   const surface = surfaceExplicit
     ? 'retain the material, finish and surface features specified by the user'
