@@ -53,6 +53,32 @@ test('negative camera clauses do not override the requested positive camera', ()
   }
 });
 
+test('avoid and hindari clauses are treated as negative intent across camera, style and asset role', () => {
+  const avoidedCamera = buildCreativeVariationPlan({
+    prompt: 'A fantasy knight, avoid isometric, use front view',
+    seed: 901,
+    variationIndex: 0,
+  });
+  assert.equal(avoidedCamera.camera, 'orthographic');
+
+  const avoidedStyle = buildCreativeVariationPlan({
+    prompt: 'Avoid photorealistic rendering; use watercolor illustration',
+    seed: 902,
+    variationIndex: 0,
+  });
+  assert.equal(avoidedStyle.visualStyle, 'watercolor');
+  assert.equal(avoidedStyle.palette, 'warm-analogous');
+
+  const avoidedHumanoid = buildCreativeVariationPlan({
+    prompt: 'Hindari character; buat koin harta karun sebagai prop.',
+    seed: 903,
+    variationIndex: 0,
+  });
+  assert.equal(avoidedHumanoid.assetRole, 'prop');
+  assert.equal(avoidedHumanoid.characterAsset, false);
+  assert.equal(avoidedHumanoid.characterConstruction, null);
+});
+
 test('character assets receive Loomis construction and separated eight-direction camera guidance', () => {
   const plan = buildCreativeVariationPlan({
     prompt: 'Create a game character sprite sheet for a fantasy knight',
