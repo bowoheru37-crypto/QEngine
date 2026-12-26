@@ -181,8 +181,8 @@ export function planOfflineMusicComposition(input: OfflineMusicSynthInput): Offl
   const moodOffset = mood === 'calm' ? -12 : mood === 'intense' ? 9 : mood === 'triumphant' ? 8 : mood === 'dark' ? -4 : mood === 'bright' ? 5 : 0;
   const bpm = Math.round(clamp(baseBpm + moodOffset + random() * 18 - 9, 60, 160));
   const defaultDuration = mode === 'ambient' ? 12 : mode === 'jingle' ? 7 : mode === 'soundtrack' ? 10 : 9;
-  const requestedDuration = Number.isFinite(input.durationSec) ? input.durationSec : undefined;
-  const requestedSampleRate = Number.isFinite(input.sampleRate) ? input.sampleRate : 22_050;
+  const requestedDuration = typeof input.durationSec === 'number' && Number.isFinite(input.durationSec) ? input.durationSec : undefined;
+  const requestedSampleRate = typeof input.sampleRate === 'number' && Number.isFinite(input.sampleRate) ? input.sampleRate : 22_050;
   const durationSec = Math.round(clamp(requestedDuration ?? (defaultDuration + random() * 4 - 2), 6, 14));
   const sampleRate = Math.round(clamp(requestedSampleRate, 11_025, 44_100));
   const rootMidi = 36 + Math.floor(random() * 13);
@@ -340,8 +340,8 @@ export function synthesizeOfflineMusicWav(input: OfflineMusicSynthInput): Offlin
 }
 
 export function synthesizeBytebeatWav(input: OfflineSoundEffectInput): OfflineSoundEffectResult {
-  const sampleRate = Math.round(clamp(Number.isFinite(input.sampleRate) ? input.sampleRate : 22_050, 11_025, 44_100));
-  const durationSec = clamp(Number.isFinite(input.durationSec) ? input.durationSec : 0.42, 0.08, 2);
+  const sampleRate = Math.round(clamp(typeof input.sampleRate === 'number' && Number.isFinite(input.sampleRate) ? input.sampleRate : 22_050, 11_025, 44_100));
+  const durationSec = clamp(typeof input.durationSec === 'number' && Number.isFinite(input.durationSec) ? input.durationSec : 0.42, 0.08, 2);
   const sampleCount = Math.max(1, Math.floor(sampleRate * durationSec));
   const samples = new Float32Array(sampleCount);
   const formula = input.formula === 'coin' || input.formula === 'impact' || input.formula === 'laser' || input.formula === 'click' || input.formula === 'arcade-burst'
