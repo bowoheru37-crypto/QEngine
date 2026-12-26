@@ -299,3 +299,208 @@ export async function downloadMobileCapacitorZip(
   const slug = sanitizeExportSlug(game.title, 'qengine-game');
   await downloadExportZip(buildMobileCapacitorFiles(game, bindingOptions), `${slug}-android-capacitor.zip`);
 }
+
+export interface MungilAvExportBundleInput {
+  title: string;
+  files: Record<string, string>;
+}
+
+/**
+ * Split a self-contained generated HTML5 game into clean multi-file Web Audiovisual
+ * deliverables (index.html, styles.css, app.js, assets/visual-*.svg, manifest.webmanifest).
+ */
+export function extractGameWebBundleFiles(
+  game: GeneratedGame,
+  bindingOptions?: PlayableRuntimeBindingOptions,
+): ExportFileEntry[] {
+  const title = (game.title || 'QEngine Web AV Game').trim().slice(0, 80) || 'QEngine Web AV Game';
+  const rawHtml = preparePlayableHtml(game.htmlGame, bindingOptions);
+
+  const styleChunks: string[] = [];
+  let html = rawHtml.replace(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/gi, (_match, css: string) => {
+    const trimmed = css.trim();
+    if (trimmed) styleChunks.push(trimmed);
+    return '';
+  });
+
+  const scriptChunks: string[] = [];
+  html = html.replace(/<script([^>]*)>([\s\S]*?)<\/script>/gi, (full, attrs: string, code: string) => {
+    if (/\bsrc\s*=/i.test(attrs)) return full;
+    if (/\btype\s*=\s*["'](?:application\/json|application\/ld\+json|importmap)["']/i.test(attrs)) return full;
+    const trimmed = code.trim();
+    if (trimmed) scriptChunks.push(trimmed);
+    return '';
+  });
+
+  const svgAssets: ExportFileEntry[] = [];
+  const svgRegex = /<svg\b[^>]*>[\s\S]*?<\/svg>/gi;
+  let svgMatch: RegExpExecArray | null;
+  while ((svgMatch = svgRegex.exec(html)) !== null && svgAssets.length < 4) {
+    const markup = svgMatch[0].trim();
+    if (markup.length >= 64) {
+      const idx = svgAssets.length + 1;
+      const withXmlns = /\bxmlns\s*=/i.test(markup)
+        ? markup
+        : markup.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+      svgAssets.push({ path: `assets/visual-${idx}.svg`, content: withXmlns });
+    }
+  }
+
+  const headLinks = [
+    '<link rel="manifest" href="./manifest.webmanifest" />',
+    styleChunks.length ? '<link rel="stylesheet" href="./styles.css" />' : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  if (headLinks) {
+    if (/<\/head>/i.test(html)) {
+      html = html.replace(/<\/head>/i, `${headLinks}\n</head>`);
+    } else {
+      html = `${headLinks}\n${html}`;
+    }
+  }
+
+  if (scriptChunks.length) {
+    const scriptTag = '<script src="./app.js" defer></script>';
+    if (/<\/body>/i.test(html)) {
+      html = html.replace(/<\/body>/i, `${scriptTag}\n</body>`);
+    } else {
+      html = `${html}\n${scriptTag}`;
+    }
+  }
+
+  const stylesCss = styleChunks.length
+    ? styleChunks.join('\n\n')
+    : '/* QEngine Web AV Styles */\n:root { color-scheme: dark; }\nhtml, body { margin: 0; height: 100%; background: #070b14; }\n';
+  const appJs = scriptChunks.length
+    ? scriptChunks.join('\n\n')
+    : '// QEngine Web AV Entry Script\n';
+
+  const manifest = {
+    name: title,
+    short_name: title.slice(0, 24),
+    description: (game.summary || `QEngine Web Audiovisual Package: ${title}`).slice(0, 180),
+    start_url: './index.html',
+    scope: './',
+    display: 'standalone',
+    background_color: '#070b14',
+    theme_color: '#a4f36c',
+    categories: ['games', 'multimedia'],
+    ...(svgAssets.length
+      ? { icons: [{ src: `./${svgAssets[0].path}`, sizes: 'any', type: 'image/svg+xml' }] }
+      : {}),
+  };
+
+  const hasWebGl = /getContext\(['"](?:webgl2?|experimental-webgl)['"]\)|\bgl_Position\b|\bgl_FragColor\b/i.test(rawHtml);
+  const hasWebGl2 = /getContext\(['"]webgl2['"]\)/i.test(rawHtml);
+  const hasCanvas2d = /getContext\(['"]2d['"]\)/i.test(rawHtml);
+  const hasWebAudio = /AudioContext|webkitAudioContext|AudioWorklet/i.test(rawHtml);
+  const hasAudioWorklet = /AudioWorklet/i.test(rawHtml);
+  const hasSpatialAudio3d = /createPanner\(|panningModel\s*=\s*['"]HRTF['"]|PannerNode/i.test(rawHtml);
+  const hasConvolverReverb = /createConvolver\(|ConvolverNode/i.test(rawHtml);
+  const hasAudioStreamDestination = /createMediaStreamDestination\(/i.test(rawHtml);
+  const hasImageSnapshot = /toDataURL\(|toBlob\(|new Image\(|<img\b|<svg\b/i.test(rawHtml);
+  const hasWebpSupport = /image\/webp/i.test(rawHtml);
+  const hasVideoCapture = /captureStream\(|MediaRecorder|<video\b|\.vtt\b/i.test(rawHtml);
+  const hasWebmMuxSupport = /video\/webm/i.test(rawHtml) && (hasAudioStreamDestination || /opus/i.test(rawHtml));
+  const mediaManifest = {
+    schema: 'qengine-web-media-manifest/v2',
+    title,
+    dimension: game.dimension,
+    capabilities: {
+      webAudio: hasWebAudio,
+      audioWorklet: hasAudioWorklet,
+      spatialAudio3d: hasSpatialAudio3d,
+      convolverReverb: hasConvolverReverb,
+      audioStreamDestination: hasAudioStreamDestination,
+      webImageSvg: svgAssets.length > 0 || /<svg\b/i.test(rawHtml),
+      webImageRasterSnapshot: hasImageSnapshot,
+      webpSupport: hasWebpSupport,
+      webVideoCapture: hasVideoCapture,
+      webmMuxSupport: hasWebmMuxSupport,
+      canvas2d: hasCanvas2d,
+      webgl: hasWebGl,
+      webgl2: hasWebGl2,
+      contextLossRecovery: /webglcontextlost/i.test(rawHtml),
+    },
+    extractedAssets: svgAssets.map((asset) => asset.path),
+  };
+
+  const entries: ExportFileEntry[] = [
+    { path: 'index.html', content: html.trim() },
+    { path: 'styles.css', content: stylesCss },
+    { path: 'app.js', content: appJs },
+    { path: 'manifest.webmanifest', content: JSON.stringify(manifest, null, 2) },
+    { path: 'media-manifest.json', content: JSON.stringify(mediaManifest, null, 2) },
+    ...svgAssets,
+    {
+      path: 'README_WEB_AV.txt',
+      content: [
+        `QEngine Web Audiovisual Multi-File Bundle — ${title}`,
+        '',
+        'Struktur paket:',
+        '- index.html           (entry point HTML5)',
+        '- styles.css           (styling responsif & motion CSS)',
+        '- app.js               (logika game, Canvas/WebGL 2D/3D & Web Audio)',
+        '- manifest.webmanifest (metadata PWA)',
+        '- media-manifest.json  (deklarasi kapabilitas Audio, Image, Video & WebGL)',
+        ...(svgAssets.length ? [`- assets/visual-*.svg  (${svgAssets.length} aset vektor diekstrak)`] : []),
+        '',
+        'Jalankan lokal dengan HTTP static server:',
+        '  npx serve .   atau   python3 -m http.server 8080',
+      ].join('\n'),
+    },
+  ];
+  return entries;
+}
+
+export async function downloadWebAudiovisualZip(
+  game: GeneratedGame,
+  bindingOptions?: PlayableRuntimeBindingOptions,
+): Promise<void> {
+  const slug = sanitizeExportSlug(game.title, 'qengine-web-av');
+  await downloadExportZip(extractGameWebBundleFiles(game, bindingOptions), `${slug}-web-av.zip`);
+}
+
+export async function downloadMungilWebAvZip(
+  bundle: MungilAvExportBundleInput,
+  extraBinaries?: {
+    wasm?: Uint8Array;
+    mgb2?: Uint8Array;
+    c99Header?: string;
+    wav?: Uint8Array;
+    surroundWav?: Uint8Array;
+    png?: Uint8Array;
+    webp?: Uint8Array;
+  },
+): Promise<void> {
+  const slug = sanitizeExportSlug(bundle.title, 'mungil-web-av');
+  const zip = new JSZip();
+  for (const [path, content] of Object.entries(bundle.files)) {
+    zip.file(path, content);
+  }
+  if (extraBinaries?.wasm?.byteLength) {
+    zip.file('logic.wasm', extraBinaries.wasm);
+  }
+  if (extraBinaries?.mgb2?.byteLength) {
+    zip.file('logic.mgb2', extraBinaries.mgb2);
+  }
+  if (extraBinaries?.c99Header) {
+    zip.file('mungil_kernel.h', extraBinaries.c99Header);
+  }
+  if (extraBinaries?.wav?.byteLength) {
+    zip.file('sample.wav', extraBinaries.wav);
+  }
+  if (extraBinaries?.surroundWav?.byteLength) {
+    zip.file('surround-3d.wav', extraBinaries.surroundWav);
+  }
+  if (extraBinaries?.png?.byteLength) {
+    zip.file('visual.png', extraBinaries.png);
+  }
+  if (extraBinaries?.webp?.byteLength) {
+    zip.file('visual.webp', extraBinaries.webp);
+  }
+  const blob = await zip.generateAsync({ type: 'blob' });
+  triggerZipDownload(blob, `${slug}-mungil-web-av.zip`);
+}

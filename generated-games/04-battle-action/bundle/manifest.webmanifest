@@ -1,0 +1,21 @@
+{
+  "name": "BladePulse 3D",
+  "short_name": "BladePulse 3D",
+  "description": "Arena battle action 3D perspektif nyata dengan tiang 3D, combo 3-hit melee, dodge dash i-frames, shockwave ultimate, mini-boss berfase, dan audio 3D HRTF.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#a4f36c",
+  "categories": [
+    "games",
+    "multimedia"
+  ],
+  "icons": [
+    {
+      "src": "./assets/visual-1.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

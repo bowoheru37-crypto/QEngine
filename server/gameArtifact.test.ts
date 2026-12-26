@@ -69,3 +69,16 @@ test('rejects active network APIs that make a standalone game depend on remote s
   const networked = validGame.replace('</script>', 'fetch("https://example.com/score");</script>');
   assert.throws(() => sanitizeHtmlGame(networked), /GENERATED_HTML_EXTERNAL_DEPENDENCY/);
 });
+
+test('allows harmless JS identifiers named src/href/data inside inline scripts while blocking external script src attributes', () => {
+  const audioAndBlob = validGame.replace(
+    '</script>',
+    'const src = { buffer: null }; const data = [1,2]; const a = {}; a.href = URL.createObjectURL(new Blob());</script>',
+  );
+  assert.equal(sanitizeHtmlGame(audioAndBlob), audioAndBlob);
+  assert.throws(
+    () => sanitizeHtmlGame(validGame.replace('<script>', '<script src="https://evil.example/x.js">')),
+    /GENERATED_HTML_EXTERNAL_DEPENDENCY/,
+  );
+});
+

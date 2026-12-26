@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="id">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Solara Coast — Open World 3D</title>
+
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="box">
+      <span style="color:var(--lime)">$<b id="cash">0</b></span>
+      <span>⭐<b id="stars">0</b>/3</span>
+      <span id="mode">JALAN</span>
+      <span>Token:<b id="tok">0</b>/6</span>
+    </div>
+    <div class="box">
+      <button class="btn" id="btnSnap" type="button">WebP</button>
+      <button class="btn" id="btnRec" type="button">REC</button>
+      <button class="btn" id="btnMute" type="button">SFX</button>
+      <button class="btn" id="btnPause" type="button">II</button>
+    </div>
+  </div>
+  <div class="touch">
+    <div class="pad" id="pad"><div class="knob" id="knob"></div></div>
+    <div class="acts">
+      <button class="btn primary" id="btnCar" type="button">MOBIL (E)</button>
+      <button class="btn" id="btnHorn" type="button">KLAKSON</button>
+    </div>
+  </div>
+  <div class="overlay" id="menuOverlay">
+    <div class="modal">
+      <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="14" fill="#172033" stroke="#facc15" stroke-width="2"/><rect x="14" y="24" width="12" height="28" fill="#38bdf8"/><rect x="28" y="14" width="12" height="38" fill="#facc15"/><rect x="42" y="28" width="10" height="24" fill="#fb7185"/></svg>
+      <h1>Solara Coast 3D</h1>
+      <p>Kota sandbox open world 3D perspektif: masuk/keluar mobil sport (E), lalu lintas NPC, kumpulkan Star Token & selesaikan antar paket, patroli drone bintang (0–3), GPS minimap, serta audio kota 3D HRTF + reverb.</p>
+      <button class="btn primary" id="btnStart" type="button">Jelajahi Kota</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="endOverlay">
+    <div class="modal">
+      <h1>Misi Kota Selesai!</h1>
+      <p id="endStats"></p>
+      <button class="btn primary" id="btnReplay" type="button">Main Lagi</button>
+    </div>
+  </div>
+</div>
+
+<script src="./app.js" defer></script>
+</body>
+</html>

@@ -44,9 +44,13 @@ export function sanitizeHtmlGame(raw: string): string {
     throw new Error('GENERATED_HTML_EXTERNAL_DEPENDENCY');
   }
 
+  const markupWithoutScriptBodies = cleaned.replace(
+    /(<script\b[^>]*>)[\s\S]*?(<\/script>)/gi,
+    '$1$2'
+  );
   URL_ATTRIBUTE_PATTERN.lastIndex = 0;
   let attributeMatch: RegExpExecArray | null;
-  while ((attributeMatch = URL_ATTRIBUTE_PATTERN.exec(cleaned)) !== null) {
+  while ((attributeMatch = URL_ATTRIBUTE_PATTERN.exec(markupWithoutScriptBodies)) !== null) {
     const value = attributeMatch[2] ?? attributeMatch[3] ?? attributeMatch[4] ?? '';
     if (!isAllowedInlineReference(attributeMatch[1].toLowerCase(), value)) {
       throw new Error('GENERATED_HTML_EXTERNAL_DEPENDENCY');

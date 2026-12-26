@@ -5,7 +5,8 @@
 
 import { buildConstructiveDrawingPlan } from './constructiveDrawing';
 import { CAMERA_VIEW_PRESETS, type CameraViewPreset } from './cameraDirections';
-import { hashString32 } from './proceduralRefinement';
+import { createCreativeSeed32, hashString32 } from './proceduralRefinement';
+import { base64ToBytes, bytesToBase64, MAX_SINGLE_ASSET_BYTES } from './gameAssets';
 
 export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture' | 'sprite' | 'spritesheet' | 'tile' | 'atlas' | 'vfx';
 
@@ -126,18 +127,20 @@ export function buildLocalDiffusionPrompt(
   role: LocalDiffusionAssetRole,
   cameraView: LocalDiffusionCameraView = 'front-right-45',
   constructionSeed = 0,
-  variationKey = prompt
+  variationKey = prompt,
+  extraDirective = ''
 ): string {
   const brief = prompt.trim();
   if (!brief) throw new Error('LOCAL_DIFFUSION_PROMPT_REQUIRED');
   if (!Number.isSafeInteger(constructionSeed) || constructionSeed < 0 || constructionSeed > 0xffffffff) {
     throw new Error('LOCAL_DIFFUSION_VARIATION_SEED_INVALID');
   }
+  const cleanExtra = extraDirective.trim().replace(/\s+/g, ' ');
   const construction = buildConstructiveDrawingPlan(brief, constructionSeed);
   const variationDirective = buildLocalDiffusionVariationDirective(brief, role, constructionSeed, variationKey);
   const metrics = construction.loomisMetrics;
   const directionContract = role === 'character' || role === 'spritesheet'
-    ? `Direction order: ${construction.photorealismProfile.directionalViews.map((view) => view.direction).join(' -> ')}; camera elevations ${construction.photorealismProfile.cameraSystem.orbitElevationDeg.join('/')}deg; ${construction.photorealismProfile.cameraSystem.perspectiveFocalLengthMm}mm perspective; orthographic sprite sheets=${construction.photorealismProfile.cameraSystem.orthographicForSpriteSheets}.`
+    ? `Direction order: ${construction.photorealismProfile.directionalViews.map((view) => view.direction).join(' -> ')}; elev ${construction.photorealismProfile.cameraSystem.orbitElevationDeg.join('/')}deg; ${construction.photorealismProfile.cameraSystem.perspectiveFocalLengthMm}mm; ortho sheets=${construction.photorealismProfile.cameraSystem.orthographicForSpriteSheets}.`
     : '';
   const constructionDirective = [
     `\nConstructive drawing plan: category=${construction.category}; shape=${construction.shapeLanguage}; methods=${construction.masterMethods.slice(0, 6).join(', ')}.`,
@@ -147,7 +150,8 @@ export function buildLocalDiffusionPrompt(
     directionContract,
     ...(construction.photorealismProfile.enabled ? [`Photorealism review: ${construction.photorealismProfile.constructionPasses.slice(0, 6).join(' -> ')}; material channels ${construction.photorealismProfile.materialChannels.slice(0, 3).join(', ')}; evidence boundary=${construction.photorealismProfile.evidenceBoundary}. planner guidance only, not a guarantee of photorealistic output.`] : []),
   ].filter(Boolean).join('\n');
-  const result = `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\n${variationDirective}${constructionDirective}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
+  const extraBlock = cleanExtra ? `\n${cleanExtra}` : '';
+  const result = `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\n${variationDirective}${constructionDirective}${extraBlock}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nPreserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
   if (result.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_PROMPT_INVALID');
   return result;
 }
@@ -197,15 +201,6 @@ export function supportsLocalDiffusionReferenceImages(capabilities: Record<strin
     && (imageFeatures as Record<string, unknown>).ref_images === true);
 }
 
-function encodeReferenceImage(bytes: Uint8Array): string {
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let index = 0; index < bytes.length; index += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
-  }
-  return btoa(binary);
-}
-
 export interface LocalDiffusionImage {
   bytes: Uint8Array;
   seed: number;
@@ -216,7 +211,8 @@ export interface LocalDiffusionImage {
 
 const MAX_PROMPT_LENGTH = 4000;
 const MAX_NEGATIVE_PROMPT_LENGTH = 1200;
-const MAX_OUTPUT_BYTES = 350 * 1024;
+export const MAX_LOCAL_DIFFUSION_OUTPUT_BYTES = MAX_SINGLE_ASSET_BYTES;
+const MAX_OUTPUT_BYTES = MAX_LOCAL_DIFFUSION_OUTPUT_BYTES;
 
 function isPrivateIpv4(host: string): boolean {
   const parts = host.split('.');
@@ -264,31 +260,140 @@ export function normalizeLocalDiffusionBaseUrl(raw: string): string {
   return url.toString().replace(/\/+$/, '');
 }
 
-export function createLocalDiffusionSeed(
+export const createLocalDiffusionSeed = (
   cryptoSource: Pick<Crypto, 'getRandomValues'> | null = globalThis.crypto
-): number {
-  try {
-    if (cryptoSource && typeof cryptoSource.getRandomValues === 'function') {
-      const value = new Uint32Array(1);
-      cryptoSource.getRandomValues(value);
-      return value[0]!;
-    }
-  } catch {
-    // Creative variation only; this seed is not used for security.
-  }
-  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-}
+): number => createCreativeSeed32(cryptoSource);
 
 function decodeBase64(value: string): Uint8Array {
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value) || value.length % 4 !== 0) {
     throw new Error('LOCAL_DIFFUSION_RESPONSE_INVALID_BASE64');
   }
-  const binary = atob(value);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
+  return base64ToBytes(value);
+}
+
+/** Parse pixel dimensions from a WebP container (VP8X, VP8L, or VP8) without decoding pixels. */
+export function inspectWebpDimensions(bytes: Uint8Array): { width: number; height: number } | null {
+  if (bytes.byteLength < 26 ||
+    bytes[0] !== 0x52 || bytes[1] !== 0x49 || bytes[2] !== 0x46 || bytes[3] !== 0x46 ||
+    bytes[8] !== 0x57 || bytes[9] !== 0x45 || bytes[10] !== 0x42 || bytes[11] !== 0x50) {
+    return null;
   }
-  return bytes;
+  const chunk = String.fromCharCode(bytes[12]!, bytes[13]!, bytes[14]!, bytes[15]!);
+  if (chunk === 'VP8X' && bytes.byteLength >= 30) {
+    const width = 1 + (bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16));
+    const height = 1 + (bytes[27]! | (bytes[28]! << 8) | (bytes[29]! << 16));
+    return width > 0 && height > 0 ? { width, height } : null;
+  }
+  if (chunk === 'VP8L' && bytes.byteLength >= 25 && bytes[20] === 0x2f) {
+    const b1 = bytes[21]!, b2 = bytes[22]!, b3 = bytes[23]!, b4 = bytes[24]!;
+    const width = 1 + (b1 | ((b2 & 0x3f) << 8));
+    const height = 1 + (((b2 & 0xc0) >> 6) | (b3 << 2) | ((b4 & 0x0f) << 10));
+    return width > 0 && height > 0 ? { width, height } : null;
+  }
+  if (chunk === 'VP8 ' && bytes.byteLength >= 30 &&
+    bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) {
+    const width = (bytes[26]! | (bytes[27]! << 8)) & 0x3fff;
+    const height = (bytes[28]! | (bytes[29]! << 8)) & 0x3fff;
+    return width > 0 && height > 0 ? { width, height } : null;
+  }
+  return null;
+}
+
+export type LocalDiffusionProofStatus = 'live-verified' | 'fixture-only' | 'unreachable';
+
+export interface LocalDiffusionAcceptanceReport {
+  schemaVersion: 1;
+  checkedAt: string;
+  proofStatus: LocalDiffusionProofStatus;
+  runtimeUrl: string;
+  modelName: string | null;
+  supportedModes: string[];
+  imgGenWebp: boolean;
+  vidGenWebm: boolean;
+  hiresRefinementSupported: boolean;
+  referenceImagesSupported: boolean;
+  highNoiseVideoSupported: boolean;
+  capabilityLatencyMs: number;
+  mobileByteLimit: number;
+  error: string | null;
+  evidenceNote: string;
+}
+
+/**
+ * Probe a user-owned local stable-diffusion.cpp server and emit an honest
+ * acceptance report. Never falls back to cloud endpoints and never fabricates
+ * live verification when the runtime is unreachable.
+ */
+export async function probeLocalDiffusionRuntime(
+  baseUrl: string,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal,
+  proofMode: 'live' | 'fixture' = 'live'
+): Promise<LocalDiffusionAcceptanceReport> {
+  const startedAt = Date.now();
+  const checkedAt = new Date(startedAt).toISOString();
+  let normalizedUrl = String(baseUrl || '').trim();
+  try {
+    normalizedUrl = normalizeLocalDiffusionBaseUrl(normalizedUrl);
+    const capabilities = await checkLocalDiffusionServer(normalizedUrl, fetchImpl, signal);
+    const latency = Math.max(0, Date.now() - startedAt);
+    const modelObj = capabilities.model && typeof capabilities.model === 'object' && !Array.isArray(capabilities.model)
+      ? capabilities.model as Record<string, unknown>
+      : null;
+    const modelName = typeof modelObj?.name === 'string' && modelObj.name.trim() ? modelObj.name.trim() : null;
+    const supportedModes = Array.isArray(capabilities.supported_modes)
+      ? capabilities.supported_modes.filter((mode): mode is string => typeof mode === 'string')
+      : [];
+    const formats = capabilities.output_formats_by_mode && typeof capabilities.output_formats_by_mode === 'object' && !Array.isArray(capabilities.output_formats_by_mode)
+      ? capabilities.output_formats_by_mode as Record<string, unknown>
+      : {};
+    const imgFormats = Array.isArray(formats.img_gen) ? formats.img_gen : [];
+    const vidFormats = Array.isArray(formats.vid_gen) ? formats.vid_gen : [];
+    const features = capabilities.features_by_mode && typeof capabilities.features_by_mode === 'object' && !Array.isArray(capabilities.features_by_mode)
+      ? capabilities.features_by_mode as Record<string, unknown>
+      : {};
+    const vidFeatures = features.vid_gen && typeof features.vid_gen === 'object' && !Array.isArray(features.vid_gen)
+      ? features.vid_gen as Record<string, unknown>
+      : null;
+    return {
+      schemaVersion: 1,
+      checkedAt,
+      proofStatus: proofMode === 'fixture' ? 'fixture-only' : 'live-verified',
+      runtimeUrl: normalizedUrl,
+      modelName,
+      supportedModes,
+      imgGenWebp: supportedModes.includes('img_gen') && imgFormats.includes('webp'),
+      vidGenWebm: supportedModes.includes('vid_gen') && vidFormats.includes('webm'),
+      hiresRefinementSupported: supportsLocalDiffusionRefinement(capabilities),
+      referenceImagesSupported: supportsLocalDiffusionReferenceImages(capabilities),
+      highNoiseVideoSupported: vidFeatures?.high_noise === true,
+      capabilityLatencyMs: latency,
+      mobileByteLimit: MAX_OUTPUT_BYTES,
+      error: null,
+      evidenceNote: proofMode === 'fixture'
+        ? 'Capability check executed against a test fixture; physical sd-server inference is still required for live proof.'
+        : 'Live capability handshake succeeded on local host. Run an actual image/turnaround/video generation to verify decoded pixel quality and low-end Android performance.',
+    };
+  } catch (error) {
+    const latency = Math.max(0, Date.now() - startedAt);
+    return {
+      schemaVersion: 1,
+      checkedAt,
+      proofStatus: 'unreachable',
+      runtimeUrl: normalizedUrl,
+      modelName: null,
+      supportedModes: [],
+      imgGenWebp: false,
+      vidGenWebm: false,
+      hiresRefinementSupported: false,
+      referenceImagesSupported: false,
+      highNoiseVideoSupported: false,
+      capabilityLatencyMs: latency,
+      mobileByteLimit: MAX_OUTPUT_BYTES,
+      error: error instanceof Error ? error.message.slice(0, 240) : 'LOCAL_DIFFUSION_UNREACHABLE',
+      evidenceNote: 'No reachable local stable-diffusion.cpp runtime responded with loaded model + WebP img_gen capability.',
+    };
+  }
 }
 
 function validateImageBytes(bytes: Uint8Array): void {
@@ -390,7 +495,7 @@ export async function generateLocalDiffusionImage(
     seed,
     negative_prompt: negativePrompt,
     ...(steps === undefined ? {} : { sample_params: { sample_steps: steps } }),
-    ...(options.referenceImage ? { ref_images: [`data:image/webp;base64,${encodeReferenceImage(options.referenceImage)}`] } : {}),
+    ...(options.referenceImage ? { ref_images: [`data:image/webp;base64,${bytesToBase64(options.referenceImage)}`] } : {}),
     ...(refinement ? {
       hires: {
         enabled: true,

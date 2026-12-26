@@ -1,3 +1,57 @@
+## Current AI Studio Google Integrations Checkpoint — 2026-12-26
+
+- **Firebase (Google Sign-In & Cloud Firestore)**: Provisioned project `gen-lang-client-0367852207` with named Firestore database `ai-studio-qengine-7ecd6b12-bc66-4cfd-b8bf-57621d410634` (`firebase-applet-config.json`), deployed `firestore.rules` via `fax.DeployRules` (succeeded), and wired safe env fallbacks in `vite.config.ts` and `server/userAuth.ts` (skipped in `NODE_ENV=test` so unit/integration tests and GitHub CI stay isolated without committing `firebase-applet-config.json`).
+- **Gemini API**: Already wired server-side via `server/geminiClient.ts` (`@google/genai`, `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`).
+- **Hermetic test fix (`server/agentApi.integration.test.ts`)**: Set `QENGINE_REQUIRE_USER_AUTH: 'false'` on the zero-fee policy fixture so local Firebase configuration does not mask the `503` check.
+- **Google Drive (`drive.file`)**: Completed OAuth setup on project `gen-lang-client-0367852207` (`set_up_oauth`), added `GOOGLE_DRIVE_SCOPES` + strictly in-memory OAuth access token caching in `src/firebaseAuth.ts`, created `src/lib/googleDrive.ts` (Drive v3 multipart upload/list/download/delete limited to `qengineBackup=true` files), and added lazy-loaded `src/components/GoogleDriveModal.tsx` wired from `StudioDrawer` and `App.tsx` with official Google Sign-In button, empty/loading/error states, and mandatory in-app confirmation before overwriting or deleting Drive backups.
+- **Complete Environment Configuration Ecosystem**:
+  - Added centralized server validator, zero-dependency `.env` loader (skipped in `NODE_ENV=test`, never overrides platform secrets), and safe non-secret `/api/health` summary in `server/envConfig.ts` (`server/envConfig.test.ts`), wired into `server.ts` startup.
+  - Typed all 9 public `VITE_*` variables in `src/vite-env.d.ts`, updated zero-secret `.env.example` with safe defaults, and added `VITE_QENGINE_API_BASE_URL` + `VITE_QENGINE_REQUIRE_USER_AUTH` `ARG`/`ENV` parity to `Dockerfile`.
+  - Created gitignored local `.env` pre-filled with all non-secret Google AI Studio, Firebase (`gen-lang-client-0367852207` + restored named DB `ai-studio-qengine-7ecd6b12-bc66-4cfd-b8bf-57621d410634`), Google Drive, CORS (`ais-dev`/`ais-pre`/GitHub Pages), proxy (`TRUST_PROXY_HOPS=1`), and trusted reference host defaults — leaving only optional/secret keys blank.
+  - Added zero-dependency `scripts/check-env.mjs` (`npm run check:env`) auditing parity across `src/`, `.env.example`, `.env`, `src/vite-env.d.ts`, and `Dockerfile` plus secret-leak guardrails.
+- **Local AI & Local Diffusion Studio Settings (AI Studio Cloud Environment)**:
+  - Verified runtime honestly: no `sd`/`sd-server`/`ollama`/`llama-server` binaries, no GPU, and `127.0.0.1:8368` unreachable in this container.
+  - Added canonical `src/lib/localAiSettings.ts` (`src/lib/localAiSettings.test.ts`) with `offline-first` default mode, loopback/private-LAN URL enforcement, `CAMERA_VIEW_PRESETS`-derived validation, Low-RAM `384px` / `4`-step / refinement-`off` caps, clean default negative prompt, and corrupted-storage recovery.
+  - Added 5 public `VITE_LOCAL_*` variables (`VITE_LOCAL_AI_MODE`, `VITE_LOCAL_DIFFUSION_URL`, `VITE_LOCAL_DIFFUSION_DEFAULT_STEPS`, `VITE_LOCAL_DIFFUSION_MAX_SIZE`, `VITE_LOCAL_AI_MEMORY_ENABLED`) across `.env`, `.env.example`, `src/vite-env.d.ts`, and `Dockerfile` (now 14/14 `VITE_*` parity in `npm run check:env`).
+  - Wired automatic persistence, mode selector (`Offline-first (AI Studio)` / `Auto` / `Server sd-server lokal`), dynamic endpoint-synced `sd-server` setup command, and one-tap **Reset Default AI Studio** inside `AssetStudioView`.
+- **Verified checks**: `npm run check:env` PASS (14/14 `VITE_*` vars aligned), `npm run test:planning-adapter` PASS (exit 0, includes `server/envConfig.test.ts` and `src/lib/localAiSettings.test.ts`), `compile_applet` PASS, `lint_applet` (`tsc --noEmit`, `eslint firestore.rules`, legacy syntax checks) PASS.
+
+---
+
+## Current AI Studio Local Diffusion & 8-Direction Consistency Checkpoint — 2026-12-26
+
+> **Authority Note:** Local workspace state in `/app/applet`. This container has **no** `sd`/`sd-server` binary and **no** listener on `127.0.0.1:8368`, and no physical low-end Android device is attached. Live diffusion inference proof and physical Android acceptance therefore remain **OPEN / BLOCKED** honestly.
+
+- **Turnaround Overflow & Variation-Poisoning Repair (`src/lib/localDiffusion.ts`, `src/lib/localDiffusionTurnaround.ts`)**:
+  - Isolated turnaround identity boilerplate into a dedicated `extraDirective` parameter on `buildLocalDiffusionPrompt`, preventing `LOCAL_DIFFUSION_PROMPT_INVALID` (>4000 chars) crashes on photorealistic briefs and stopping literal words like `"lighting"`/`"materials"` in boilerplate from disabling creative variation.
+  - Restored canonical viewer-relative left/right side maps across `0°..315°` and prevented caller-supplied `referenceImage` leaks.
+- **Honest Live Diffusion Acceptance Probe & Consistency Report (`src/lib/localDiffusion.ts`, `src/lib/localDiffusionTurnaround.ts`, `src/components/AssetStudioView.tsx`)**:
+  - Added `inspectWebpDimensions`, `probeLocalDiffusionRuntime` (`'live-verified' | 'fixture-only' | 'unreachable'` with latency, model, capability flags, and byte budget), `measureTurnaroundFrameRgba`, and `validateLocalDiffusionTurnaround` (yaw order, uniform dimensions, `≤350 KB` byte limit, unique seeds/FNV-1a hashes, optional silhouette scale/baseline/centroid/palette drift).
+  - Wired sequential low-RAM `ImageBitmap` measurement (`≤128 px`, immediate `.close()` in `finally`), inline mobile-safe proof card (`min-w-0`, `break-words`), and JSON acceptance report export (`URL.revokeObjectURL`) in `AssetStudioView`.
+- **Offline 8-Direction Visual Upgrade & SVG Compaction (`src/lib/offlineGameGenerator.ts`)**:
+  - Upgraded projected 3D humanoid atlases with **Notan warm-key / cool-fill Lambertian shading** + rim highlight (`data-shading="notan-lambertian"`) and oriented **68-point facial landmark overlays** (`data-face-landmarks="68"`) on front/3-quarter/side views (omitted on true rear views).
+  - Hoisted `stroke-width`, trimmed trailing `.0` decimals, and compacted hex colors: 8-direction atlas shrunk from **551,083 B** (over `MAX_SVG_BYTES`) → **435,829 B** (-21%); camera study atlas shrunk from **486,381 B** → **385,220 B** (-21%).
+- **Helper Deduplication (`src/lib/proceduralRefinement.ts`, `src/lib/localDiffusion.ts`, `src/lib/localVideoDiffusion.ts`, `src/lib/offlineVideoAnimator.ts`, `src/lib/offlineGameGenerator.ts`)**:
+  - Consolidated `createCreativeSeed32`, `hashString32`, `isPromptClauseNegatedAt`, `bytesToBase64`/`base64ToBytes`, and `MAX_SINGLE_ASSET_BYTES`.
+- **Asset Studio Turntable, Per-View Lock/Retry, Guided Server Setup & Mobile UX (`src/components/TurnaroundViewerPanel.tsx`, `src/components/AssetStudioView.tsx`, `src/lib/localDiffusionTurnaround.ts`)**:
+  - Added interactive 8-angle drag/scrub/autoplay turntable supporting both live local diffusion frames and bundled offline 8-direction SVG atlases (zero `sd-server` needed).
+  - Exported `regenerateLocalDiffusionTurnaroundView` reusing the shared turnaround prompt/side-map builder and view-0 `ref_images` anchor; wired per-view lock/unlock, single-angle regeneration, and one-click horizontal PNG/WebP sprite sheet + `.atlas.json` export.
+  - Added compact `<360px`-safe horizontal tabs (`8-Arah`, `Local AI`, `Inspektor`, `Ekspor & Budget`), sticky bottom quick-action bar, collapsible guided `sd-server` setup command with clipboard copy, and auto-detected/toggleable Low-RAM preset (`deviceMemory <= 4` → `384px` cap, `4` steps, refinement off, auto-spin/autoplay paused).
+- **Offline Visual Depth Upgrade (`src/lib/offlineGameGenerator.ts`)**:
+  - Added radial atmospheric glow (`#atmoGlow`), midground ridge layer (`#midRidge`), and seeded foreground silhouettes to offline scene SVGs; added shoulder pauldrons/collar wrap, waist belt crest, 2-segment flared draped cloak, and crisper Notan specular roll-off within the strict `800`-triangle / `512 KB` mobile budgets (stress-tested up to `790` tris / `502 KB`).
+- **Verified Local Checks (2026-12-26, updated)**:
+  - `localDiffusion.test.ts` + `localDiffusionTurnaround.test.ts` + `offlineGameGenerator.test.ts`: **64/64 PASS**.
+  - `npm run test:planning-adapter`: **PASS** (exit 0 prior pass; targeted suites re-verified at 64/64 above).
+  - `npm run test:asset-manifest`: **69/69 PASS**.
+  - `npm run test:offline-video`: **2/2 PASS**.
+  - `constructiveDrawing.test.ts` + `offlineMusicSynth.test.ts` + `promptSemantics.test.ts`: **17/17 PASS**.
+  - `QENGINE_BUNDLE_ANALYSIS=1 npm run build && node scripts/report-web-bundle.mjs`: **PASS** (`entryBundle: index-DS9Ojjmv.js`, `entryGeneratedBytes: 100,516 B`, 35 sources, `158,636 B` sourceBytes — zero leakage into initial entry).
+- **Still Open (Not Claimed)**:
+  - Live `sd-server` inference & real generated WebP/WebM pixel quality proof (`probeLocalDiffusionRuntime` reports `'unreachable'` in this container).
+  - Physical low-end Android device acceptance (`itel A70` / low-RAM Chrome profiling, thermal, decode speed, touch/viewport reflow).
+
+---
+
 ## Current AI Studio Web Execution Checkpoint — 2026-12-16 (Latest Workspace State, Uncommitted/Unpushed)
 
 > **Authority Note:** This checkpoint reflects verified local workspace state in `/app/applet` (not yet committed/pushed to GitHub because this AI Studio workspace has no `.git` remote history; prior PR/Main SHAs below remain historical GitHub baselines until pushed and re-run through GitHub Actions).

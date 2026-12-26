@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Archive, Check, CloudUpload, Copy, Download, Film, Gamepad2, Globe, KeyRound, LogOut, Maximize2, Monitor, Moon, RefreshCw, Smartphone, Sun, Trash2, User, Volume2, X } from 'lucide-react';
+import { Archive, Check, CloudUpload, Copy, Download, Film, Gamepad2, Globe, HardDrive, KeyRound, LogOut, Maximize2, Monitor, Moon, RefreshCw, Smartphone, Sun, Trash2, User, Volume2, X } from 'lucide-react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { GeneratedGame } from '../types/game';
 
@@ -18,11 +18,12 @@ export interface StudioDrawerProps {
   loggingOut?: boolean;
   userApiKeyMeta?: StudioDrawerApiKeyMeta | null;
   onClose: () => void; onFullscreen: () => void; onDownloadGodot: () => void; onDownloadHtml: () => void;
-  onDownloadPwa?: () => void; onDownloadDesktop?: () => void; onDownloadCapacitor?: () => void;
+  onDownloadPwa?: () => void; onDownloadWebAv?: () => void; onDownloadDesktop?: () => void; onDownloadCapacitor?: () => void;
   onGenerateTts: () => void; onToggleCloudPublicOnSave: () => void; onSaveCloud: () => void; onLoadStarter: () => void;
   onPlaySaved: (game: GeneratedGame) => void; onDeleteCloud: (id: string) => void;
   onShowProof: () => void; onToggleTheme: () => void; onLogin: () => void; onLogout: () => void;
   onRotateApiKey?: () => void;
+  onOpenGoogleDrive?: () => void;
 }
 
 export function StudioDrawer(props: StudioDrawerProps) {
@@ -59,6 +60,9 @@ export function StudioDrawer(props: StudioDrawerProps) {
               {props.onDownloadPwa && (
                 <button type="button" onClick={props.onDownloadPwa} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><Globe className="w-4 h-4" /><span>Ekspor PWA Bundle (.zip)</span></button>
               )}
+              {props.onDownloadWebAv && (
+                <button type="button" onClick={props.onDownloadWebAv} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><Download className="w-4 h-4" /><span>Ekspor Web AV Multi-File (.zip)</span></button>
+              )}
               {props.onDownloadDesktop && (
                 <button type="button" onClick={props.onDownloadDesktop} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><Monitor className="w-4 h-4" /><span>Ekspor Desktop Electron/Tauri (.zip)</span></button>
               )}
@@ -91,6 +95,9 @@ export function StudioDrawer(props: StudioDrawerProps) {
         </div>
         <div className="mt-4 pt-4 shrink-0 border-t border-slate-200 dark:border-slate-800 space-y-2">
           <button type="button" onClick={props.onShowProof} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><Film className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" /><span>Bukti Uji 3D &amp; Video</span></button>
+          {props.onOpenGoogleDrive && (
+            <button type="button" onClick={props.onOpenGoogleDrive} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"><HardDrive className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" /><span>Backup Google Drive</span></button>
+          )}
           <button type="button" onClick={props.onToggleTheme} className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">{dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}<span>{dark ? 'Mode Terang' : 'Mode Gelap'}</span></button>
           {user && userApiKeyMeta && (
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-2.5 space-y-1.5">

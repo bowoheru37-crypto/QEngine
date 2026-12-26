@@ -25,15 +25,26 @@ import {
   DEFAULT_QASM_SOURCE,
   MUNGIL_V2_SHOWCASE,
   MUNGIL_V3_PHYSICS_PRESET,
+  MUNGIL_V4_AV_PRESET,
+  MUNGIL_V4_SURROUND_3D_PRESET,
+  MUNGIL_V4_UNIVERSAL_PRESET,
+  MUNGIL_V4_WEBGL_3D_PRESET,
   applyWorkspaceEditToGame,
   buildWorkspaceFiles,
   compileAndRunMungilWasm,
   disassembleMgbBytecode,
+  emitMungilPortableC99,
+  emitMungilWebAudiovisualBundle,
+  emitMungilWebPngBytes,
+  emitMungilWebSurroundWavBytes,
+  emitMungilWebWavBytes,
   formatMungilVersionBanner,
+  minifyMungilSource,
   parseGodotSceneNodes,
   runStaticDiagnostics,
   updateGodotSceneNodeProperty,
   type ConsoleLogEntry,
+  type MungilWebAudiovisualBundle,
   type UniversalGameDnaDocument,
 } from '../lib/workspaceAdapter';
 import { compileAndVerifyQasmWasm } from '../lib/qengineBinary';
@@ -88,6 +99,11 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
     disassembly?: string[];
     compactBytes?: Uint8Array;
     wasmBytes?: Uint8Array;
+    c99Text?: string;
+    avBundle?: MungilWebAudiovisualBundle;
+    wavBytes?: Uint8Array;
+    surroundWavBytes?: Uint8Array;
+    pngBytes?: Uint8Array;
   } | null>(null);
   const [mungilParams, setMungilParams] = useState<string>('1.0471975511965976, 0.25');
   const [debugPrompt, setDebugPrompt] = useState('');
@@ -191,6 +207,12 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
         .join(' ');
       const disasm = disassembleMgbBytecode(res.compiled.compactBytecode);
       const mgb2Bytes = res.compiled.compactBytecode.byteLength;
+      const c99Text = emitMungilPortableC99(mungilSource, { includeFuelCheck: true });
+      const c99Bytes = new TextEncoder().encode(c99Text).byteLength;
+      const avBundle = emitMungilWebAudiovisualBundle(mungilSource, { params });
+      const wavBytes = emitMungilWebWavBytes(mungilSource, { mod: params[1] ?? 0.75 });
+      const surroundWavBytes = emitMungilWebSurroundWavBytes(mungilSource, { mod: params[1] ?? 0.75, durationSec: 3.0 });
+      const pngBytes = emitMungilWebPngBytes(mungilSource, { mod: params[1] ?? 0.8 });
       const capText = res.compiled.capabilities.length
         ? `caps: ${res.compiled.capabilities.join(', ')}`
         : 'zero-cap pure math';
@@ -199,8 +221,8 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
         .map((t) => t.target)
         .join(' · ');
       const message = `${formatMungilVersionBanner()} · VM=${res.vmResult}${res.wasmSupported ? ` · WASM=${res.wasmResult}` : ''} (${res.compiled.compactInstructionCount} ops, fuel ${res.compiled.fuelUsed})`;
-      const sizeSummary = `MGB2 ${mgb2Bytes} B vs MGB1 ~${res.compiled.mgb1EquivalentBytes} B (-${res.compiled.sizeSavingsPct}%) · WASM32 ${res.compiled.wasmBytes} B`;
-      const portabilityLine = `Portabilitas: ${targets} · ${capText}`;
+      const sizeSummary = `MGB2 ${mgb2Bytes} B vs MGB1 ~${res.compiled.mgb1EquivalentBytes} B (-${res.compiled.sizeSavingsPct}%) · Min ${res.compiled.minifiedSourceBytes} B · WASM32 ${res.compiled.wasmBytes} B · C99 ${c99Bytes} B · JS ${avBundle.meta.jsBytes} B · 3D Audio ${avBundle.meta.spatialAudio3dBytes} B · GLSL ${avBundle.meta.shader2dBytes + avBundle.meta.shader3dBytes} B · 3D WAV ${surroundWavBytes.byteLength} B · PNG ${pngBytes.byteLength} B`;
+      const portabilityLine = `Portabilitas: ${targets} · c99-freestanding · webgl-2d/3d · web-audio-3d/hrtf/wav · web-image/svg/webp/png · web-video/webm/vtt · ${capText}`;
       setWasmOutput({
         ok: true,
         message,
@@ -213,6 +235,11 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
         disassembly: disasm.lines.slice(0, 32),
         compactBytes: res.compiled.compactBytecode,
         wasmBytes: res.compiled.wasm,
+        c99Text,
+        avBundle,
+        wavBytes,
+        surroundWavBytes,
+        pngBytes,
       });
       onAddLog({ level: 'info', source: 'wasm', message: `${message} | ${sizeSummary}` });
     } catch (err) {
@@ -483,11 +510,70 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
                     type="button"
                     onClick={() => {
                       setMungilSource(MUNGIL_V3_PHYSICS_PRESET);
+                      setMungilParams('1.0471975511965976, 0.25');
                       setWasmOutput(null);
                     }}
                     className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                   >
                     Preset v0.3 Trig &amp; Physics
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMungilSource(MUNGIL_V4_UNIVERSAL_PRESET);
+                      setMungilParams('1, 4');
+                      setWasmOutput(null);
+                    }}
+                    className="min-h-[34px] px-2.5 rounded-lg border border-emerald-500/40 text-[11px] font-semibold text-emerald-700 dark:text-[#a4f36c] hover:bg-emerald-500/10"
+                  >
+                    Preset v0.4 Universal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMungilSource(MUNGIL_V4_AV_PRESET);
+                      setMungilParams('0.75, 0.8');
+                      setWasmOutput(null);
+                    }}
+                    className="min-h-[34px] px-2.5 rounded-lg border border-sky-500/40 text-[11px] font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-500/10 whitespace-nowrap"
+                  >
+                    Preset v0.4 AV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMungilSource(MUNGIL_V4_WEBGL_3D_PRESET);
+                      setMungilParams('0.75, 0.8');
+                      setWasmOutput(null);
+                    }}
+                    className="min-h-[34px] px-2.5 rounded-lg border border-violet-500/40 text-[11px] font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-500/10 whitespace-nowrap"
+                  >
+                    Preset v0.4 GL3D
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMungilSource(MUNGIL_V4_SURROUND_3D_PRESET);
+                      setMungilParams('0.75, 0.85');
+                      setWasmOutput(null);
+                    }}
+                    className="min-h-[34px] px-2.5 rounded-lg border border-cyan-500/40 text-[11px] font-semibold text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/10 whitespace-nowrap"
+                  >
+                    Preset v0.4 3D Audio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        setMungilSource(minifyMungilSource(mungilSource));
+                        setWasmOutput(null);
+                      } catch {
+                        // Ignore minify syntax error until compile
+                      }
+                    }}
+                    className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    Minify .mgl
                   </button>
                   <label className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer">
                     <Upload className="w-3 h-3" />
@@ -586,6 +672,90 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
                         <span>Unduh .wasm</span>
                       </button>
                     )}
+                    {wasmOutput.c99Text && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadBinaryBlob(
+                            new TextEncoder().encode(wasmOutput.c99Text),
+                            'mungil_kernel.h',
+                            'text/x-c-header;charset=utf-8'
+                          )
+                        }
+                        className="min-h-[32px] px-2.5 rounded-lg border border-emerald-500/40 text-[11px] font-bold inline-flex items-center gap-1"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Unduh .h (C99)</span>
+                      </button>
+                    )}
+                    {wasmOutput.avBundle && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadBinaryBlob(
+                              new TextEncoder().encode(wasmOutput.avBundle!.files['logic.js']),
+                              'logic.js',
+                              'text/javascript;charset=utf-8'
+                            )
+                          }
+                          className="min-h-[32px] px-2.5 rounded-lg border border-sky-500/40 text-[11px] font-bold inline-flex items-center gap-1"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>Unduh .js</span>
+                        </button>
+                        {wasmOutput.wavBytes && (
+                          <button
+                            type="button"
+                            onClick={() => downloadBinaryBlob(wasmOutput.wavBytes!, 'sample.wav', 'audio/wav')}
+                            className="min-h-[32px] px-2.5 rounded-lg border border-sky-500/40 text-[11px] font-bold inline-flex items-center gap-1"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Unduh .wav</span>
+                          </button>
+                        )}
+                        {wasmOutput.surroundWavBytes && (
+                          <button
+                            type="button"
+                            onClick={() => downloadBinaryBlob(wasmOutput.surroundWavBytes!, 'surround-3d.wav', 'audio/wav')}
+                            className="min-h-[32px] px-2.5 rounded-lg border border-cyan-500/40 text-[11px] font-bold text-cyan-700 dark:text-cyan-300 inline-flex items-center gap-1"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Unduh 3D .wav</span>
+                          </button>
+                        )}
+                        {wasmOutput.pngBytes && (
+                          <button
+                            type="button"
+                            onClick={() => downloadBinaryBlob(wasmOutput.pngBytes!, 'visual.png', 'image/png')}
+                            className="min-h-[32px] px-2.5 rounded-lg border border-sky-500/40 text-[11px] font-bold inline-flex items-center gap-1"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Unduh .png</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const bundle = wasmOutput.avBundle!;
+                            void import('../lib/exportTargets').then(({ downloadMungilWebAvZip }) =>
+                              downloadMungilWebAvZip(bundle, {
+                                wasm: wasmOutput.wasmBytes,
+                                mgb2: wasmOutput.compactBytes,
+                                c99Header: wasmOutput.c99Text,
+                                wav: wasmOutput.wavBytes,
+                                surroundWav: wasmOutput.surroundWavBytes,
+                                png: wasmOutput.pngBytes,
+                              })
+                            );
+                          }}
+                          className="min-h-[32px] px-2.5 rounded-lg border border-sky-500/40 text-[11px] font-bold inline-flex items-center gap-1"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>Web AV .zip</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
                 {wasmOutput.disassembly && wasmOutput.disassembly.length > 0 && (
@@ -672,22 +842,22 @@ export const WebIdeView: React.FC<WebIdeViewProps> = ({
                     </div>
                   ))}
                 </div>
-                <form onSubmit={handleAddNodeProp} className="flex items-center gap-1.5 pt-1">
+                <form onSubmit={handleAddNodeProp} className="flex flex-wrap items-center gap-1.5 pt-1">
                   <input
                     value={newPropKey}
                     onChange={(e) => setNewPropKey(e.target.value)}
                     placeholder="properti"
-                    className="w-24 min-h-[36px] rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-2 font-mono text-xs"
+                    className="flex-1 min-w-[84px] min-h-[36px] rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-2 font-mono text-xs"
                   />
                   <input
                     value={newPropVal}
                     onChange={(e) => setNewPropVal(e.target.value)}
                     placeholder="nilai"
-                    className="flex-1 min-h-[36px] rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-2 font-mono text-xs"
+                    className="flex-1 min-w-[84px] min-h-[36px] rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-2 font-mono text-xs"
                   />
                   <button
                     type="submit"
-                    className="min-h-[36px] px-2.5 rounded-md bg-slate-200 dark:bg-slate-800 text-xs font-bold"
+                    className="min-h-[36px] px-2.5 rounded-md bg-slate-200 dark:bg-slate-800 text-xs font-bold shrink-0"
                   >
                     + Set
                   </button>

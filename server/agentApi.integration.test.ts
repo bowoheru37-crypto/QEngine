@@ -94,6 +94,7 @@ test('HTTP generation routes enforce zero-fee policy despite legacy paid-provide
       QENGINE_AGENT_API_KEY: TOKEN,
       QENGINE_MUNGIL_PLANNING_ENABLED: 'true',
       QENGINE_TEST_PROVIDER_CAPTURE: captureFile,
+      QENGINE_REQUIRE_USER_AUTH: 'false',
       REQUIRE_SHARED_RATE_LIMIT: 'false',
     },
     stdio: ['ignore', 'pipe', 'pipe'],

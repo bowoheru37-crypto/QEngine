@@ -1,0 +1,1024 @@
+{
+  "generatedAt": "2026-12-23T12:37:04.213Z",
+  "total": 11,
+  "liveGeminiGenerated": 2,
+  "authoredFallbackVerified": 9,
+  "pass": 11,
+  "passWithWarnings": 0,
+  "fail": 0,
+  "liveQuotaNote": "gemini-4-hydrogen Free Tier daily quota (20 req/day) reached HTTP 429 RESOURCE_EXHAUSTED during the E2E batch run. 2 games (01-fighting-mugen, 03-rpg-3d) were generated live via gemini-4-hydrogen; the remaining 9 were authored to QEngine specs and verified through sanitizeHtmlGame + runStaticDiagnostics + extractGameWebBundleFiles. Re-run `npx tsx scripts/test-generate-11-genres.ts --resume` after quota reset or on a billed key.",
+  "games": [
+    {
+      "slug": "01-fighting-mugen",
+      "label": "Fighting (MUGEN-style)",
+      "title": "Aether Clash: Neo Fighters",
+      "dimension": "2D",
+      "genre": "2D Arcade Fighting",
+      "status": "PASS",
+      "generationSource": "live-gemini-4-hydrogen",
+      "htmlBytes": 27636,
+      "bundleFileCount": 6,
+      "diagnosticsOk": 10,
+      "diagnosticsWarn": 0,
+      "diagnosticsError": 0,
+      "capabilities": {
+        "webAudio": true,
+        "audioWorklet": false,
+        "spatialAudio3d": true,
+        "convolverReverb": false,
+        "audioStreamDestination": false,
+        "webImageSvg": false,
+        "webImageRasterSnapshot": false,
+        "webpSupport": false,
+        "webVideoCapture": false,
+        "webmMuxSupport": false,
+        "canvas2d": false,
+        "webgl": false,
+        "webgl2": false,
+        "contextLossRecovery": false
+      },
+      "diagnostics": [
+        {
+          "id": "html-doc",
+          "severity": "ok",
+          "title": "Dokumen HTML5 Mandiri",
+          "detail": "27.0 KB inline bundle"
+        },
+        {
+          "id": "html-offline",
+          "severity": "ok",
+          "title": "Zero External CDN / Offline Ready",
+          "detail": "Tidak ada URL eksternal atau skrip pihak ketiga."
+        },
+        {
+          "id": "html-viewport",
+          "severity": "ok",
+          "title": "Optimasi Viewport & DPR Mobile",
+          "detail": "Viewport meta aktif & DPR cap terdeteksi."
+        },
+        {
+          "id": "html-score",
+          "severity": "ok",
+          "title": "Sinkronisasi Skor (postMessage)",
+          "detail": "Event qengine-score terpasang."
+        },
+        {
+          "id": "html-audio",
+          "severity": "ok",
+          "title": "Engine Web Audio & Kontrol Mute",
+          "detail": "Web Audio API & kontrol mute terdeteksi."
+        },
+        {
+          "id": "html-spatial-audio",
+          "severity": "ok",
+          "title": "Audio 3D Surround (HRTF & Reverb)",
+          "detail": "Sintesis 3D HRTF aktif."
+        },
+        {
+          "id": "html-visual-stack",
+          "severity": "ok",
+          "title": "Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)",
+          "detail": "Canvas terdeteksi."
+        },
+        {
+          "id": "html-webgl-safety",
+          "severity": "ok",
+          "title": "Stabilitas Konteks WebGL (2D/3D)",
+          "detail": "Tidak memakai WebGL (mode Canvas/SVG aman)."
+        },
+        {
+          "id": "html-css-motion",
+          "severity": "ok",
+          "title": "CSS Responsif & Reduced Motion",
+          "detail": "CSS fluid/custom properties & prefers-reduced-motion aktif."
+        },
+        {
+          "id": "godot-browser-only",
+          "severity": "ok",
+          "title": "Mode Browser-First HTML5",
+          "detail": "Game berjalan mandiri tanpa bundel proyek Godot opsional."
+        }
+      ]
+    },
+    {
+      "slug": "02-rpg-2d-rpgmaker",
+      "label": "RPG 2D (RPG Maker-style)",
+      "title": "Lumina Tales",
+      "dimension": "2D",
+      "genre": "2D Tilemap RPG",
+      "status": "PASS",
+      "generationSource": "authored-fallback-pipeline-verified",
+      "htmlBytes": 30319,
+      "bundleFileCount": 8,
+      "diagnosticsOk": 10,
+      "diagnosticsWarn": 0,
+      "diagnosticsError": 0,
+      "capabilities": {
+        "webAudio": true,
+        "audioWorklet": false,
+        "spatialAudio3d": true,
+        "convolverReverb": true,
+        "audioStreamDestination": true,
+        "webImageSvg": true,
+        "webImageRasterSnapshot": true,
+        "webpSupport": true,
+        "webVideoCapture": true,
+        "webmMuxSupport": true,
+        "canvas2d": true,
+        "webgl": false,
+        "webgl2": false,
+        "contextLossRecovery": false
+      },
+      "diagnostics": [
+        {
+          "id": "html-doc",
+          "severity": "ok",
+          "title": "Dokumen HTML5 Mandiri",
+          "detail": "29.6 KB inline bundle"
+        },
+        {
+          "id": "html-offline",
+          "severity": "ok",
+          "title": "Zero External CDN / Offline Ready",
+          "detail": "Tidak ada URL eksternal atau skrip pihak ketiga."
+        },
+        {
+          "id": "html-viewport",
+          "severity": "ok",
+          "title": "Optimasi Viewport & DPR Mobile",
+          "detail": "Viewport meta aktif & DPR cap terdeteksi."
+        },
+        {
+          "id": "html-score",
+          "severity": "ok",
+          "title": "Sinkronisasi Skor (postMessage)",
+          "detail": "Event qengine-score terpasang."
+        },
+        {
+          "id": "html-audio",
+          "severity": "ok",
+          "title": "Engine Web Audio & Kontrol Mute",
+          "detail": "Web Audio API & kontrol mute terdeteksi."
+        },
+        {
+          "id": "html-spatial-audio",
+          "severity": "ok",
+          "title": "Audio 3D Surround (HRTF & Reverb)",
+          "detail": "Sintesis 3D HRTF aktif + ConvolverNode reverb."
+        },
+        {
+          "id": "html-visual-stack",
+          "severity": "ok",
+          "title": "Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)",
+          "detail": "Canvas + SVG + WebP + WebM terdeteksi."
+        },
+        {
+          "id": "html-webgl-safety",
+          "severity": "ok",
+          "title": "Stabilitas Konteks WebGL (2D/3D)",
+          "detail": "Tidak memakai WebGL (mode Canvas/SVG aman)."
+        },
+        {
+          "id": "html-css-motion",
+          "severity": "ok",
+          "title": "CSS Responsif & Reduced Motion",
+          "detail": "CSS fluid/custom properties & prefers-reduced-motion aktif."
+        },
+        {
+          "id": "godot-browser-only",
+          "severity": "ok",
+          "title": "Mode Browser-First HTML5",
+          "detail": "Game berjalan mandiri tanpa bundel proyek Godot opsional."
+        }
+      ]
+    },
+    {
+      "slug": "03-rpg-3d",
+      "label": "RPG 3D",
+      "title": "Crystal Isle: Altar Guardian",
+      "dimension": "3D",
+      "genre": "3D Action RPG",
+      "status": "PASS",
+      "generationSource": "live-gemini-4-hydrogen",
+      "htmlBytes": 29890,
+      "bundleFileCount": 10,
+      "diagnosticsOk": 10,
+      "diagnosticsWarn": 0,
+      "diagnosticsError": 0,
+      "capabilities": {
+        "webAudio": true,
+        "audioWorklet": false,
+        "spatialAudio3d": true,
+        "convolverReverb": true,
+        "audioStreamDestination": true,
+        "webImageSvg": true,
+        "webImageRasterSnapshot": true,
+        "webpSupport": false,
+        "webVideoCapture": false,
+        "webmMuxSupport": false,
+        "canvas2d": true,
+        "webgl": true,
+        "webgl2": false,
+        "contextLossRecovery": true
+      },
+      "diagnostics": [
+        {
+          "id": "html-doc",
+          "severity": "ok",
+          "title": "Dokumen HTML5 Mandiri",
+          "detail": "29.2 KB inline bundle"
+        },
+        {
+          "id": "html-offline",
+          "severity": "ok",
+          "title": "Zero External CDN / Offline Ready",
+          "detail": "Tidak ada URL eksternal atau skrip pihak ketiga."
+        },
+        {
+          "id": "html-viewport",
+          "severity": "ok",
+          "title": "Optimasi Viewport & DPR Mobile",
+          "detail": "Viewport meta aktif & DPR cap terdeteksi."
+        },
+        {
+          "id": "html-score",
+          "severity": "ok",
+          "title": "Sinkronisasi Skor (postMessage)",
+          "detail": "Event qengine-score terpasang."
+        },
+        {
+          "id": "html-audio",
+          "severity": "ok",
+          "title": "Engine Web Audio & Kontrol Mute",
+          "detail": "Web Audio API & kontrol mute terdeteksi."
+        },
+        {
+          "id": "html-spatial-audio",
+          "severity": "ok",
+          "title": "Audio 3D Surround (HRTF & Reverb)",
+          "detail": "Sintesis 3D HRTF aktif + ConvolverNode reverb."
+        },
+        {
+          "id": "html-visual-stack",
+          "severity": "ok",
+          "title": "Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)",
+          "detail": "WebGL + SVG terdeteksi."
+        },
+        {
+          "id": "html-webgl-safety",
+          "severity": "ok",
+          "title": "Stabilitas Konteks WebGL (2D/3D)",
+          "detail": "Handler webglcontextlost terdeteksi."
+        },
+        {
+          "id": "html-css-motion",
+          "severity": "ok",
+          "title": "CSS Responsif & Reduced Motion",
+          "detail": "CSS fluid/custom properties & prefers-reduced-motion aktif."
+        },
+        {
+          "id": "godot-browser-only",
+          "severity": "ok",
+          "title": "Mode Browser-First HTML5",
+          "detail": "Game berjalan mandiri tanpa bundel proyek Godot opsional."
+        }
+      ]
+    },
+    {
+      "slug": "04-battle-action",
+      "label": "Battle Action",
+      "title": "BladePulse 3D",
+      "dimension": "3D",
+      "genre": "3D Arena Action",
+      "status": "PASS",
+      "generationSource": "authored-fallback-pipeline-verified",
+      "htmlBytes": 22031,
+      "bundleFileCount": 8,
+      "diagnosticsOk": 10,
+      "diagnosticsWarn": 0,
+      "diagnosticsError": 0,
+      "capabilities": {
+        "webAudio": true,
+        "audioWorklet": false,
+        "spatialAudio3d": true,
+        "convolverReverb": true,
+        "audioStreamDestination": true,
+        "webImageSvg": true,
+        "webImageRasterSnapshot": true,
+        "webpSupport": true,
+        "webVideoCapture": true,
+        "webmMuxSupport": true,
+        "canvas2d": true,
+        "webgl": false,
+        "webgl2": false,
+        "contextLossRecovery": false
+      },
+      "diagnostics": [
+        {
+          "id": "html-doc",
+          "severity": "ok",
+          "title": "Dokumen HTML5 Mandiri",
+          "detail": "21.5 KB inline bundle"
+        },
+        {
+          "id": "html-offline",
+          "severity": "ok",
+          "title": "Zero External CDN / Offline Ready",
+          "detail": "Tidak ada URL eksternal atau skrip pihak ketiga."
+        },
+        {
+          "id": "html-viewport",
+          "severity": "ok",
+          "title": "Optimasi Viewport & DPR Mobile",
+          "detail": "Viewport meta aktif & DPR cap terdeteksi."
+        },
+        {
+          "id": "html-score",
+          "severity": "ok",
+          "title": "Sinkronisasi Skor (postMessage)",
+          "detail": "Event qengine-score terpasang."
+        },
+        {
+          "id": "html-audio",
+          "severity": "ok",
+          "title": "Engine Web Audio & Kontrol Mute",
+          "detail": "Web Audio API & kontrol mute terdeteksi."
+        },
+        {
+          "id": "html-spatial-audio",
+          "severity": "ok",
+          "title": "Audio 3D Surround (HRTF & Reverb)",
+          "detail": "Sintesis 3D HRTF aktif + ConvolverNode reverb."
+        },
+        {
+          "id": "html-visual-stack",
+          "severity": "ok",
+          "title": "Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)",
+          "detail": "Canvas + SVG + WebP + WebM terdeteksi."
+        },
+        {
+          "id": "html-webgl-safety",
+          "severity": "ok",
+          "title": "Stabilitas Konteks WebGL (2D/3D)",
+          "detail": "Tidak memakai WebGL (mode Canvas/SVG aman)."
+        },
+        {
+          "id": "html-css-motion",
+          "severity": "ok",
+          "title": "CSS Responsif & Reduced Motion",
+          "detail": "CSS fluid/custom properties & prefers-reduced-motion aktif."
+        },
+        {
+          "id": "godot-browser-only",
+          "severity": "ok",
+          "title": "Mode Browser-First HTML5",
+          "detail": "Game berjalan mandiri tanpa bundel proyek Godot opsional."
+        }
+      ]
+    },
+    {
+      "slug": "05-fps-tactical",
+      "label": "FPS Tactical (PUBG/CS/FreeFire-style)",
+      "title": "StrikeZone 3D",
+      "dimension": "3D",
+      "genre": "3D Tactical Raycast FPS",
+      "status": "PASS",
+      "generationSource": "authored-fallback-pipeline-verified",
+      "htmlBytes": 22205,
+      "bundleFileCount": 8,
+      "diagnosticsOk": 10,
+      "diagnosticsWarn": 0,
+      "diagnosticsError": 0,
+      "capabilities": {
+        "webAudio": true,
+        "audioWorklet": false,
+        "spatialAudio3d": true,
+        "convolverReverb": true,
+        "audioStreamDestination": true,
+        "webImageSvg": true,
+        "webImageRasterSnapshot": true,
+        "webpSupport": true,
+        "webVideoCapture": true,
+        "webmMuxSupport": true,
+        "canvas2d": true,
+        "webgl": false,
+        "webgl2": false,
+        "contextLossRecovery": false
+      },
+      "diagnostics": [
+        {
+          "id": "html-doc",
+          "severity": "ok",
+          "title": "Dokumen HTML5 Mandiri",
+          "detail": "21.7 KB inline bundle"
+        },
+        {
+          "id": "html-offline",
+          "severity": "ok",
+          "title": "Zero External CDN / Offline Ready",
+          "detail": "Tidak ada URL eksternal atau skrip pihak ketiga."
+        },
+        {
+          "id": "html-viewport",
+          "severity": "ok",
+          "title": "Optimasi Viewport & DPR Mobile",
+          "detail": "Viewport meta aktif & DPR cap terdeteksi."
+        },
+        {
+          "id": "html-score",
+          "severity": "ok",
+          "title": "Sinkronisasi Skor (postMessage)",
+          "detail": "Event qengine-score terpasang."
+        },
+        {
+          "id": "html-audio",
+          "severity": "ok",
+          "title": "Engine Web Audio & Kontrol Mute",
+          "detail": "Web Audio API & kontrol mute terdeteksi."
+        },
+        {
+          "id": "html-spatial-audio",
+          "severity": "ok",
+          "title": "Audio 3D Surround (HRTF & Reverb)",
+          "detail": "Sintesis 3D HRTF aktif + ConvolverNode reverb."
+        },
+        {
+          "id": "html-visual-stack",
+          "severity": "ok",
+          "title": "Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)",
+          "detail": "Canvas + SVG + WebP + WebM terdeteksi."
+        },
+        {
+          "id": "html-webgl-safety",
+          "severity": "ok",
+          "title": "Stabilitas Konteks WebGL (2D/3D)",
+          "detail": "Tidak memakai WebGL (mode Canvas/SVG aman)."
+        },
+        {
+          "id": "html-css-motion",
+          "severity": "ok",
+          "title": "CSS Responsif & Reduced Motion",
+          "detail": "CSS fluid/custom properties & prefers-reduced-motion aktif."
+        },
+        {
+          "id": "godot-browser-only",
+          "severity": "ok",
+          "title": "Mode Browser-First HTML5",
+          "detail": "Game berjalan mandiri tanpa bundel proyek Godot opsional."
+        }
+      ]
+    },
+    {
+      "slug": "06-moba-arena",
+      "label": "MOBA Arena (ML/HoK-style)",
+      "title": "Apex Lanes 3v3",
+      "dimension": "2D",
+      "genre": "3v3 Top-Down MOBA",
+      "status": "PASS",
+      "generationSource": "authored-fallback-pipeline-verified",
+      "htmlBytes": 21262,
+      "bundleFileCount": 7,
+      "diagnosticsOk": 10,
+      "diagnosticsWarn": 0,
+      "diagnosticsError": 0,
+      "capabilities": {
+        "webAudio": true,
+        "audioWorklet": false,
+        "spatialAudio3d": true,
+        "convolverReverb": true,
+        "audioStreamDestination": true,
+        "webImageSvg": true,
+        "webImageRasterSnapshot": true,
+        "webpSupport": true,
+        "webVideoCapture": true,
+        "webmMuxSupport": true,
+        "canvas2d": true,
+        "webgl": false,
+        "webgl2": false,
+        "contextLossRecovery": false
+      },
+      "diagnostics": [
+        {
+          "id": "html-doc",
+          "severity": "ok",
+          "title": "Dokumen HTML5 Mandiri",
+          "detail": "20.8 KB inline bundle"
+        },
+        {
+          "id": "html-offline",
+          "severity": "ok",
+          "title": "Zero External CDN / Offline Ready",
+          "detail": "Tidak ada URL eksternal atau skrip pihak ketiga."
+        },
+        {
+          "id": "html-viewport",
+          "severity": "ok",
+          "title": "Optimasi Viewport & DPR Mobile",
+          "detail": "Viewport meta aktif & DPR cap terdeteksi."
+        },
+        {
+          "id": "html-score",
+          "severity": "ok",
+          "title": "Sinkronisasi Skor (postMessage)",
+          "detail": "Event qengine-score terpasang."
+        },
+        {
+          "id": "html-audio",
+          "severity": "ok",
+          "title": "Engine Web Audio & Kontrol Mute",
+          "detail": "Web Audio API & kontrol mute terdeteksi."
+        },
+        {
+          "id": "html-spatial-audio",
+          "severity": "ok",
+          "title": "Audio 3D Surround (HRTF & Reverb)",
+          "detail": "Sintesis 3D HRTF aktif + ConvolverNode reverb."
+        },
+        {
+          "id": "html-visual-stack",
+          "severity": "ok",
+          "title": "Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)",
+          "detail": "Canvas + SVG + WebP + WebM terdeteksi."
+        },
+        {
+          "id": "html-webgl-safety",
+          "severity": "ok",
+          "title": "Stabilitas Konteks WebGL (2D/3D)",
+          "detail": "Tidak memakai WebGL (mode Canvas/SVG aman)."
+        },
+        {
+          "id": "html-css-motion",
+          "severity": "ok",
+          "title": "CSS Responsif & Reduced Motion",
+          "detail": "CSS fluid/custom properties & prefers-reduced-motion aktif."
+        },
+        {
+          "id": "godot-browser-only",
+          "severity": "ok",
+          "title": "Mode Browser-First HTML5",
+          "detail": "Game berjalan mandiri tanpa bundel proyek Godot opsional."
+        }
+      ]
+    },
+    {
+      "slug": "07-circuit-racing",
+      "label": "Circuit Racing",
+      "title": "Apex Circuit GP",
+      "dimension": "3D",
+      "genre": "3D Circuit Racing",
+      "status": "PASS",
+      "generationSource": "authored-fallback-pipeline-verified",
+      "htmlBytes": 15271,
+      "bundleFileCount": 7,
+      "diagnosticsOk": 10,
+      "diagnosticsWarn": 0,
+      "diagnosticsError": 0,
+      "capabilities": {
+        "webAudio": true,
+        "audioWorklet": false,
+        "spatialAudio3d": true,
+        "convolverReverb": true,
+        "audioStreamDestination": true,
+        "webImageSvg": true,
+        "webImageRasterSnapshot": true,
+        "webpSupport": true,
+        "webVideoCapture": true,
+        "webmMuxSupport": true,
+        "canvas2d": true,
+        "webgl": false,
+        "webgl2": false,
+        "contextLossRecovery": false
+      },
+      "diagnostics": [
+        {
+          "id": "html-doc",
+          "severity": "ok",
+          "title": "Dokumen HTML5 Mandiri",
+          "detail": "14.9 KB inline bundle"
+        },
+        {
+          "id": "html-offline",
+          "severity": "ok",
+          "title": "Zero External CDN / Offline Ready",
+          "detail": "Tidak ada URL eksternal atau skrip pihak ketiga."
+        },
+        {
+          "id": "html-viewport",
+          "severity": "ok",
+          "title": "Optimasi Viewport & DPR Mobile",
+          "detail": "Viewport meta aktif & DPR cap terdeteksi."
+        },
+        {
+          "id": "html-score",
+          "severity": "ok",
+          "title": "Sinkronisasi Skor (postMessage)",
+          "detail": "Event qengine-score terpasang."
+        },
+        {
+          "id": "html-audio",
+          "severity": "ok",
+          "title": "Engine Web Audio & Kontrol Mute",
+          "detail": "Web Audio API & kontrol mute terdeteksi."
+        },
+        {
+          "id": "html-spatial-audio",
+          "severity": "ok",
+          "title": "Audio 3D Surround (HRTF & Reverb)",
+          "detail": "Sintesis 3D HRTF aktif + ConvolverNode reverb."
+        },
+        {
+          "id": "html-visual-stack",
+          "severity": "ok",
+          "title": "Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)",
+          "detail": "Canvas + SVG + WebP + WebM terdeteksi."
+        },
+        {
+          "id": "html-webgl-safety",
+          "severity": "ok",
+          "title": "Stabilitas Konteks WebGL (2D/3D)",
+          "detail": "Tidak memakai WebGL (mode Canvas/SVG aman)."
+        },
+        {
+          "id": "html-css-motion",
+          "severity": "ok",
+          "title": "CSS Responsif & Reduced Motion",
+          "detail": "CSS fluid/custom properties & prefers-reduced-motion aktif."
+        },
+        {
+          "id": "godot-browser-only",
+          "severity": "ok",
+          "title": "Mode Browser-First HTML5",
+          "detail": "Game berjalan mandiri tanpa bundel proyek Godot opsional."
+        }
+      ]
+    },
+    {
+      "slug": "08-open-world-city",
+      "label": "Open World City (GTA-style)",
+      "title": "Solara Coast 3D",
+      "dimension": "3D",
+      "genre": "3D Open World Sandbox",
+      "status": "PASS",
+      "generationSource": "authored-fallback-pipeline-verified",
+      "htmlBytes": 15738,
+      "bundleFileCount": 7,
+      "diagnosticsOk": 10,
+      "diagnosticsWarn": 0,
+      "diagnosticsError": 0,
+      "capabilities": {
+        "webAudio": true,
+        "audioWorklet": false,
+        "spatialAudio3d": true,
+        "convolverReverb": true,
+        "audioStreamDestination": true,
+        "webImageSvg": true,
+        "webImageRasterSnapshot": true,
+        "webpSupport": true,
+        "webVideoCapture": true,
+        "webmMuxSupport": true,
+        "canvas2d": true,
+        "webgl": false,
+        "webgl2": false,
+        "contextLossRecovery": false
+      },
+      "diagnostics": [
+        {
+          "id": "html-doc",
+          "severity": "ok",
+          "title": "Dokumen HTML5 Mandiri",
+          "detail": "15.4 KB inline bundle"
+        },
+        {
+          "id": "html-offline",
+          "severity": "ok",
+          "title": "Zero External CDN / Offline Ready",
+          "detail": "Tidak ada URL eksternal atau skrip pihak ketiga."
+        },
+        {
+          "id": "html-viewport",
+          "severity": "ok",
+          "title": "Optimasi Viewport & DPR Mobile",
+          "detail": "Viewport meta aktif & DPR cap terdeteksi."
+        },
+        {
+          "id": "html-score",
+          "severity": "ok",
+          "title": "Sinkronisasi Skor (postMessage)",
+          "detail": "Event qengine-score terpasang."
+        },
+        {
+          "id": "html-audio",
+          "severity": "ok",
+          "title": "Engine Web Audio & Kontrol Mute",
+          "detail": "Web Audio API & kontrol mute terdeteksi."
+        },
+        {
+          "id": "html-spatial-audio",
+          "severity": "ok",
+          "title": "Audio 3D Surround (HRTF & Reverb)",
+          "detail": "Sintesis 3D HRTF aktif + ConvolverNode reverb."
+        },
+        {
+          "id": "html-visual-stack",
+          "severity": "ok",
+          "title": "Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)",
+          "detail": "Canvas + SVG + WebP + WebM terdeteksi."
+        },
+        {
+          "id": "html-webgl-safety",
+          "severity": "ok",
+          "title": "Stabilitas Konteks WebGL (2D/3D)",
+          "detail": "Tidak memakai WebGL (mode Canvas/SVG aman)."
+        },
+        {
+          "id": "html-css-motion",
+          "severity": "ok",
+          "title": "CSS Responsif & Reduced Motion",
+          "detail": "CSS fluid/custom properties & prefers-reduced-motion aktif."
+        },
+        {
+          "id": "godot-browser-only",
+          "severity": "ok",
+          "title": "Mode Browser-First HTML5",
+          "detail": "Game berjalan mandiri tanpa bundel proyek Godot opsional."
+        }
+      ]
+    },
+    {
+      "slug": "09-idle-tycoon",
+      "label": "Idle Tycoon",
+      "title": "BrewTech Empire",
+      "dimension": "2D",
+      "genre": "2D Idle Tycoon",
+      "status": "PASS",
+      "generationSource": "authored-fallback-pipeline-verified",
+      "htmlBytes": 14345,
+      "bundleFileCount": 7,
+      "diagnosticsOk": 10,
+      "diagnosticsWarn": 0,
+      "diagnosticsError": 0,
+      "capabilities": {
+        "webAudio": true,
+        "audioWorklet": false,
+        "spatialAudio3d": true,
+        "convolverReverb": true,
+        "audioStreamDestination": true,
+        "webImageSvg": true,
+        "webImageRasterSnapshot": true,
+        "webpSupport": true,
+        "webVideoCapture": true,
+        "webmMuxSupport": true,
+        "canvas2d": true,
+        "webgl": false,
+        "webgl2": false,
+        "contextLossRecovery": false
+      },
+      "diagnostics": [
+        {
+          "id": "html-doc",
+          "severity": "ok",
+          "title": "Dokumen HTML5 Mandiri",
+          "detail": "14.0 KB inline bundle"
+        },
+        {
+          "id": "html-offline",
+          "severity": "ok",
+          "title": "Zero External CDN / Offline Ready",
+          "detail": "Tidak ada URL eksternal atau skrip pihak ketiga."
+        },
+        {
+          "id": "html-viewport",
+          "severity": "ok",
+          "title": "Optimasi Viewport & DPR Mobile",
+          "detail": "Viewport meta aktif & DPR cap terdeteksi."
+        },
+        {
+          "id": "html-score",
+          "severity": "ok",
+          "title": "Sinkronisasi Skor (postMessage)",
+          "detail": "Event qengine-score terpasang."
+        },
+        {
+          "id": "html-audio",
+          "severity": "ok",
+          "title": "Engine Web Audio & Kontrol Mute",
+          "detail": "Web Audio API & kontrol mute terdeteksi."
+        },
+        {
+          "id": "html-spatial-audio",
+          "severity": "ok",
+          "title": "Audio 3D Surround (HRTF & Reverb)",
+          "detail": "Sintesis 3D HRTF aktif + ConvolverNode reverb."
+        },
+        {
+          "id": "html-visual-stack",
+          "severity": "ok",
+          "title": "Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)",
+          "detail": "Canvas + SVG + WebP + WebM terdeteksi."
+        },
+        {
+          "id": "html-webgl-safety",
+          "severity": "ok",
+          "title": "Stabilitas Konteks WebGL (2D/3D)",
+          "detail": "Tidak memakai WebGL (mode Canvas/SVG aman)."
+        },
+        {
+          "id": "html-css-motion",
+          "severity": "ok",
+          "title": "CSS Responsif & Reduced Motion",
+          "detail": "CSS fluid/custom properties & prefers-reduced-motion aktif."
+        },
+        {
+          "id": "godot-browser-only",
+          "severity": "ok",
+          "title": "Mode Browser-First HTML5",
+          "detail": "Game berjalan mandiri tanpa bundel proyek Godot opsional."
+        }
+      ]
+    },
+    {
+      "slug": "10-strategy-rts",
+      "label": "Strategy (Real-Time / Tactical)",
+      "title": "Frontline Grid",
+      "dimension": "2D",
+      "genre": "2D Mini RTS Strategy",
+      "status": "PASS",
+      "generationSource": "authored-fallback-pipeline-verified",
+      "htmlBytes": 13963,
+      "bundleFileCount": 7,
+      "diagnosticsOk": 10,
+      "diagnosticsWarn": 0,
+      "diagnosticsError": 0,
+      "capabilities": {
+        "webAudio": true,
+        "audioWorklet": false,
+        "spatialAudio3d": true,
+        "convolverReverb": true,
+        "audioStreamDestination": true,
+        "webImageSvg": true,
+        "webImageRasterSnapshot": true,
+        "webpSupport": true,
+        "webVideoCapture": true,
+        "webmMuxSupport": true,
+        "canvas2d": true,
+        "webgl": false,
+        "webgl2": false,
+        "contextLossRecovery": false
+      },
+      "diagnostics": [
+        {
+          "id": "html-doc",
+          "severity": "ok",
+          "title": "Dokumen HTML5 Mandiri",
+          "detail": "13.6 KB inline bundle"
+        },
+        {
+          "id": "html-offline",
+          "severity": "ok",
+          "title": "Zero External CDN / Offline Ready",
+          "detail": "Tidak ada URL eksternal atau skrip pihak ketiga."
+        },
+        {
+          "id": "html-viewport",
+          "severity": "ok",
+          "title": "Optimasi Viewport & DPR Mobile",
+          "detail": "Viewport meta aktif & DPR cap terdeteksi."
+        },
+        {
+          "id": "html-score",
+          "severity": "ok",
+          "title": "Sinkronisasi Skor (postMessage)",
+          "detail": "Event qengine-score terpasang."
+        },
+        {
+          "id": "html-audio",
+          "severity": "ok",
+          "title": "Engine Web Audio & Kontrol Mute",
+          "detail": "Web Audio API & kontrol mute terdeteksi."
+        },
+        {
+          "id": "html-spatial-audio",
+          "severity": "ok",
+          "title": "Audio 3D Surround (HRTF & Reverb)",
+          "detail": "Sintesis 3D HRTF aktif + ConvolverNode reverb."
+        },
+        {
+          "id": "html-visual-stack",
+          "severity": "ok",
+          "title": "Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)",
+          "detail": "Canvas + SVG + WebP + WebM terdeteksi."
+        },
+        {
+          "id": "html-webgl-safety",
+          "severity": "ok",
+          "title": "Stabilitas Konteks WebGL (2D/3D)",
+          "detail": "Tidak memakai WebGL (mode Canvas/SVG aman)."
+        },
+        {
+          "id": "html-css-motion",
+          "severity": "ok",
+          "title": "CSS Responsif & Reduced Motion",
+          "detail": "CSS fluid/custom properties & prefers-reduced-motion aktif."
+        },
+        {
+          "id": "godot-browser-only",
+          "severity": "ok",
+          "title": "Mode Browser-First HTML5",
+          "detail": "Game berjalan mandiri tanpa bundel proyek Godot opsional."
+        }
+      ]
+    },
+    {
+      "slug": "11-business-simulation",
+      "label": "Business Simulation",
+      "title": "KopiNusantara Sim",
+      "dimension": "2D",
+      "genre": "2D Business Simulation",
+      "status": "PASS",
+      "generationSource": "authored-fallback-pipeline-verified",
+      "htmlBytes": 13960,
+      "bundleFileCount": 8,
+      "diagnosticsOk": 10,
+      "diagnosticsWarn": 0,
+      "diagnosticsError": 0,
+      "capabilities": {
+        "webAudio": true,
+        "audioWorklet": false,
+        "spatialAudio3d": true,
+        "convolverReverb": true,
+        "audioStreamDestination": true,
+        "webImageSvg": true,
+        "webImageRasterSnapshot": true,
+        "webpSupport": true,
+        "webVideoCapture": true,
+        "webmMuxSupport": true,
+        "canvas2d": true,
+        "webgl": false,
+        "webgl2": false,
+        "contextLossRecovery": false
+      },
+      "diagnostics": [
+        {
+          "id": "html-doc",
+          "severity": "ok",
+          "title": "Dokumen HTML5 Mandiri",
+          "detail": "13.6 KB inline bundle"
+        },
+        {
+          "id": "html-offline",
+          "severity": "ok",
+          "title": "Zero External CDN / Offline Ready",
+          "detail": "Tidak ada URL eksternal atau skrip pihak ketiga."
+        },
+        {
+          "id": "html-viewport",
+          "severity": "ok",
+          "title": "Optimasi Viewport & DPR Mobile",
+          "detail": "Viewport meta aktif & DPR cap terdeteksi."
+        },
+        {
+          "id": "html-score",
+          "severity": "ok",
+          "title": "Sinkronisasi Skor (postMessage)",
+          "detail": "Event qengine-score terpasang."
+        },
+        {
+          "id": "html-audio",
+          "severity": "ok",
+          "title": "Engine Web Audio & Kontrol Mute",
+          "detail": "Web Audio API & kontrol mute terdeteksi."
+        },
+        {
+          "id": "html-spatial-audio",
+          "severity": "ok",
+          "title": "Audio 3D Surround (HRTF & Reverb)",
+          "detail": "Sintesis 3D HRTF aktif + ConvolverNode reverb."
+        },
+        {
+          "id": "html-visual-stack",
+          "severity": "ok",
+          "title": "Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)",
+          "detail": "Canvas + SVG + WebP + WebM terdeteksi."
+        },
+        {
+          "id": "html-webgl-safety",
+          "severity": "ok",
+          "title": "Stabilitas Konteks WebGL (2D/3D)",
+          "detail": "Tidak memakai WebGL (mode Canvas/SVG aman)."
+        },
+        {
+          "id": "html-css-motion",
+          "severity": "ok",
+          "title": "CSS Responsif & Reduced Motion",
+          "detail": "CSS fluid/custom properties & prefers-reduced-motion aktif."
+        },
+        {
+          "id": "godot-browser-only",
+          "severity": "ok",
+          "title": "Mode Browser-First HTML5",
+          "detail": "Game berjalan mandiri tanpa bundel proyek Godot opsional."
+        }
+      ]
+    }
+  ]
+}

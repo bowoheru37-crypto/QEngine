@@ -1,4 +1,6 @@
 import { createHash, createHmac, createVerify, randomBytes, timingSafeEqual } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 
 /**
  * Verified Google/Firebase identity extracted from a cryptographically verified ID token.
@@ -59,14 +61,34 @@ function getEffectivePepper(): { pepper: string; algorithm: 'hmac-sha256' | 'sha
   return { pepper: PROCESS_EPHEMERAL_PEPPER, algorithm: 'hmac-sha256' };
 }
 
+let cachedAppletProjectId: string | null = null;
+
+function readAppletConfigProjectId(): string {
+  if (process.env.NODE_ENV === 'test') return '';
+  if (cachedAppletProjectId !== null) return cachedAppletProjectId;
+  const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+  if (!fs.existsSync(configPath)) {
+    cachedAppletProjectId = '';
+    return '';
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as { projectId?: unknown };
+    cachedAppletProjectId = typeof parsed.projectId === 'string' ? parsed.projectId.trim() : '';
+  } catch {
+    cachedAppletProjectId = '';
+  }
+  return cachedAppletProjectId;
+}
+
 /**
- * Resolves the configured Firebase project ID from server or build-time env variables.
+ * Resolves the configured Firebase project ID from server or build-time env variables,
+ * falling back to the provisioned AI Studio `firebase-applet-config.json` outside test mode.
  */
 export function getConfiguredFirebaseProjectId(): string {
   return (
     process.env.FIREBASE_PROJECT_ID?.trim() ||
     process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-    ''
+    readAppletConfigProjectId()
   );
 }
 

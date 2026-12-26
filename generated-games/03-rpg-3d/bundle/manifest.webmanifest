@@ -1,0 +1,21 @@
+{
+  "name": "Crystal Isle: Altar Guardian",
+  "short_name": "Crystal Isle: Altar Guar",
+  "description": "Explore a floating low-poly Crystal Isle in real-time 3D. Battle Crystal Golems and Rune Drones with melee sword slashes and homing energy balls, collect XP and Gold orbs to level ",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#a4f36c",
+  "categories": [
+    "games",
+    "multimedia"
+  ],
+  "icons": [
+    {
+      "src": "./assets/visual-1.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

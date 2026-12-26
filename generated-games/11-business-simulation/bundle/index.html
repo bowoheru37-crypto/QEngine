@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="id">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>KopiNusantara Sim — Bisnis</title>
+
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+      <span>Hari:<b id="day">1</b></span>
+      <span style="color:var(--lime)">Kas:$<b id="cash">800</b></span>
+      <span>Stok:<b id="stock">40</b></span>
+      <span style="color:var(--cyan)">Rep:<b id="rep">55</b>%</span>
+      <span>Staf:<b id="staff">2</b></span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px">
+      <button class="btn" id="spd0" type="button">II</button>
+      <button class="btn active" id="spd1" type="button">1x</button>
+      <button class="btn" id="spd2" type="button">2x</button>
+      <button class="btn" id="btnSnap" type="button">WebP</button>
+      <button class="btn" id="btnRec" type="button">REC</button>
+      <button class="btn" id="btnMute" type="button">SFX</button>
+    </div>
+  </div>
+  <canvas id="game"></canvas>
+  <div class="log" id="eventLog">Pasar stabil. Target IPO: Kas $5.000!</div>
+  <div class="row">
+    <div class="panel">
+      <h3>Operasional & Harga</h3>
+      <div>Harga Cup: $<b id="price">8</b> · Margin: $<b id="margin">5</b></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <button class="btn" id="pDown" type="button">- Harga</button>
+        <button class="btn" id="pUp" type="button">+ Harga</button>
+        <button class="btn primary" id="bRestock" type="button">Beli 30 Stok ($90)</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>SDM, Marketing & Riset</h3>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <button class="btn" id="bHire" type="button">Rekrut Staf ($200)</button>
+        <button class="btn" id="bMkt" type="button">Iklan 5 Hari ($140)</button>
+        <button class="btn" id="bRnd" type="button">R&D Kualitas ($260)</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Tren Kas (Inline SVG Chart)</h3>
+      <svg id="chart" viewBox="0 0 240 70" style="width:100%;height:70px;background:#0b1019;border-radius:8px" aria-label="Grafik kas">
+        <polyline id="chartLine" fill="none" stroke="#a4f36c" stroke-width="2.5" points="0,50 240,50"/>
+      </svg>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="menuOverlay">
+  <div class="modal">
+    <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="14" fill="#1e1714" stroke="#fb923c" stroke-width="2"/><path d="M16 46L26 32L36 38L48 18" fill="none" stroke="#a4f36c" stroke-width="4" stroke-linecap="round"/></svg>
+    <h1>KopiNusantara Sim</h1>
+    <p>Simulasi bisnis ritel & kopi teknologi: atur harga vs permintaan, stok bahan baku, staf, kampanye marketing, riset kualitas, grafik tren SVG, event pasar dinamis, target IPO $5.000, dan audio 3D HRTF.</p>
+    <button class="btn primary" id="btnStart" type="button">Mulai Simulasi</button>
+  </div>
+</div>
+<div class="overlay hidden" id="endOverlay">
+  <div class="modal">
+    <h1 id="endTitle">SUKSES IPO!</h1>
+    <p id="endStats"></p>
+    <button class="btn primary" id="btnReplay" type="button">Main Lagi</button>
+  </div>
+</div>
+
+<script src="./app.js" defer></script>
+</body>
+</html>

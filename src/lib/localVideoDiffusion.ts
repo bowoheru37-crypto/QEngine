@@ -3,6 +3,7 @@ import {
   normalizeLocalDiffusionBaseUrl,
 } from './localDiffusion';
 import {
+  base64ToBytes,
   inspectVideoContainer,
   isGameAssetBytesMatchingFormat,
   MAX_SINGLE_ASSET_BYTES,
@@ -72,10 +73,7 @@ function decodeBase64(value: string): Uint8Array {
     || value.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
     throw new Error('LOCAL_VIDEO_BASE64_INVALID_OR_TOO_LARGE');
   }
-  const binary = atob(value);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  return bytes;
+  return base64ToBytes(value);
 }
 
 function waitForPoll(ms: number, signal?: AbortSignal): Promise<void> {

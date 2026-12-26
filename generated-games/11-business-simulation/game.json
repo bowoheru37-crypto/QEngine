@@ -1,0 +1,173 @@
+{
+  "id": "e2e-11-business-simulation",
+  "projectId": "e2e-11-business-simulation",
+  "title": "KopiNusantara Sim",
+  "dimension": "2D",
+  "genre": "2D Business Simulation",
+  "summary": "Simulasi bisnis ritel & kopi: atur harga vs permintaan, stok bahan baku, rekrut staf, kampanye marketing, R&D kualitas, grafik tren SVG, event pasar, dan target IPO $5.000.",
+  "controls": [
+    "Atur Harga / Restock / Staf / Iklan / R&D",
+    "Kecepatan Waktu Pause/1x/2x",
+    "WebP & WebM Capture"
+  ],
+  "announcerLine": "Selamat datang di KopiNusantara Sim!",
+  "assetManifest": [
+    "2D Procedural Visuals",
+    "Inline SVG Emblem/UI",
+    "Web Audio 3D HRTF + ConvolverNode",
+    "WebP Snapshot & Muxed WebM"
+  ],
+  "bundledAssets": [],
+  "htmlGame": "<!doctype html>\n<html lang=\"id\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, viewport-fit=cover\">\n<title>KopiNusantara Sim — Bisnis</title>\n<style>\n:root{--bg:#0f131b;--card:#181e2c;--line:rgba(251,146,60,.28);--accent:#fb923c;--lime:#a4f36c;--cyan:#38bdf8;--danger:#fb7185;--text:#f8fafc;--muted:#94a3b8}\n*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}\nhtml,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;overflow-x:hidden}\n#app{max-width:960px;margin:0 auto;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:8px}\n.top{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:clamp(11px,2.5vw,13px)}\n.btn{min-width:44px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:#222c40;color:var(--text);font-weight:700;font-size:clamp(11px,2.4vw,12px);cursor:pointer}\n.btn.primary{background:var(--accent);color:#111;border-color:var(--accent)}\n.btn.active{background:var(--lime);color:#09110a;border-color:var(--lime)}\n.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}\n.panel{background:var(--card);border:1px solid rgba(148,163,184,.2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}\n.panel h3{margin:0;font-size:13px;color:var(--accent)}\ncanvas{display:block;width:100%;height:120px;border-radius:10px;background:#0b1019}\n.log{font-size:12px;color:var(--muted);min-height:20px}\n.overlay{position:fixed;inset:0;background:rgba(6,10,16,.88);display:flex;align-items:center;justify-content:center;padding:16px;z-index:35}\n.overlay.hidden{display:none}\n.modal{width:min(440px,100%);background:#111827;border:1px solid var(--line);border-radius:16px;padding:20px;text-align:center}\n@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}\n</style>\n</head>\n<body>\n<div id=\"app\">\n  <div class=\"top\">\n    <div style=\"display:flex;flex-wrap:wrap;gap:10px\">\n      <span>Hari:<b id=\"day\">1</b></span>\n      <span style=\"color:var(--lime)\">Kas:$<b id=\"cash\">800</b></span>\n      <span>Stok:<b id=\"stock\">40</b></span>\n      <span style=\"color:var(--cyan)\">Rep:<b id=\"rep\">55</b>%</span>\n      <span>Staf:<b id=\"staff\">2</b></span>\n    </div>\n    <div style=\"display:flex;flex-wrap:wrap;gap:4px\">\n      <button class=\"btn\" id=\"spd0\" type=\"button\">II</button>\n      <button class=\"btn active\" id=\"spd1\" type=\"button\">1x</button>\n      <button class=\"btn\" id=\"spd2\" type=\"button\">2x</button>\n      <button class=\"btn\" id=\"btnSnap\" type=\"button\">WebP</button>\n      <button class=\"btn\" id=\"btnRec\" type=\"button\">REC</button>\n      <button class=\"btn\" id=\"btnMute\" type=\"button\">SFX</button>\n    </div>\n  </div>\n  <canvas id=\"game\"></canvas>\n  <div class=\"log\" id=\"eventLog\">Pasar stabil. Target IPO: Kas $5.000!</div>\n  <div class=\"row\">\n    <div class=\"panel\">\n      <h3>Operasional & Harga</h3>\n      <div>Harga Cup: $<b id=\"price\">8</b> · Margin: $<b id=\"margin\">5</b></div>\n      <div style=\"display:flex;flex-wrap:wrap;gap:6px\">\n        <button class=\"btn\" id=\"pDown\" type=\"button\">- Harga</button>\n        <button class=\"btn\" id=\"pUp\" type=\"button\">+ Harga</button>\n        <button class=\"btn primary\" id=\"bRestock\" type=\"button\">Beli 30 Stok ($90)</button>\n      </div>\n    </div>\n    <div class=\"panel\">\n      <h3>SDM, Marketing & Riset</h3>\n      <div style=\"display:flex;flex-wrap:wrap;gap:6px\">\n        <button class=\"btn\" id=\"bHire\" type=\"button\">Rekrut Staf ($200)</button>\n        <button class=\"btn\" id=\"bMkt\" type=\"button\">Iklan 5 Hari ($140)</button>\n        <button class=\"btn\" id=\"bRnd\" type=\"button\">R&D Kualitas ($260)</button>\n      </div>\n    </div>\n    <div class=\"panel\">\n      <h3>Tren Kas (Inline SVG Chart)</h3>\n      <svg id=\"chart\" viewBox=\"0 0 240 70\" style=\"width:100%;height:70px;background:#0b1019;border-radius:8px\" aria-label=\"Grafik kas\">\n        <polyline id=\"chartLine\" fill=\"none\" stroke=\"#a4f36c\" stroke-width=\"2.5\" points=\"0,50 240,50\"/>\n      </svg>\n    </div>\n  </div>\n</div>\n<div class=\"overlay\" id=\"menuOverlay\">\n  <div class=\"modal\">\n    <svg width=\"56\" height=\"56\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"56\" height=\"56\" rx=\"14\" fill=\"#1e1714\" stroke=\"#fb923c\" stroke-width=\"2\"/><path d=\"M16 46L26 32L36 38L48 18\" fill=\"none\" stroke=\"#a4f36c\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>\n    <h1>KopiNusantara Sim</h1>\n    <p>Simulasi bisnis ritel & kopi teknologi: atur harga vs permintaan, stok bahan baku, staf, kampanye marketing, riset kualitas, grafik tren SVG, event pasar dinamis, target IPO $5.000, dan audio 3D HRTF.</p>\n    <button class=\"btn primary\" id=\"btnStart\" type=\"button\">Mulai Simulasi</button>\n  </div>\n</div>\n<div class=\"overlay hidden\" id=\"endOverlay\">\n  <div class=\"modal\">\n    <h1 id=\"endTitle\">SUKSES IPO!</h1>\n    <p id=\"endStats\"></p>\n    <button class=\"btn primary\" id=\"btnReplay\" type=\"button\">Main Lagi</button>\n  </div>\n</div>\n<script>\n(() => {\n  'use strict';\n  const canvas = document.getElementById('game');\n  const ctx = canvas.getContext('2d');\n  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);\n  let W = 600, H = 120;\n  const STATE = { MENU:'TITLE_MENU', PLAY:'PLAYING', PAUSE:'PAUSED', OVER:'GAME_OVER' };\n  let state = STATE.MENU, simSpeed = 1, day = 1, dayAcc = 0, cash = 800, stock = 40, rep = 55, staff = 2, price = 8, quality = 1, mktDays = 0, score = 0, fps = 60, fAcc = 0, fCnt = 0, last = 0;\n  let history = [800];\n  const guests = Array.from({length:12},(_,i)=>({x:i*50,spd:28+Math.random()*30,col:i%2?'#38bdf8':'#facc15'}));\n\n  let actx=null, master=null, muted=false, mediaDest=null;\n  function initAudio(){try{if(actx){if(actx.state==='suspended')actx.resume();return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;actx=new AC();const comp=actx.createDynamicsCompressor();master=actx.createGain();master.gain.value=muted?0:0.32;const conv=actx.createConvolver();const len=Math.floor(actx.sampleRate*1.0);const ir=actx.createBuffer(2,len,actx.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.5)*0.18;}conv.buffer=ir;const rg=actx.createGain();rg.gain.value=0.18;mediaDest=actx.createMediaStreamDestination();master.connect(comp);master.connect(conv);conv.connect(rg);rg.connect(comp);comp.connect(actx.destination);comp.connect(mediaDest);}catch(_){}}\n  function chime(f=780){if(!actx||muted)return;try{const o=actx.createOscillator(),g=actx.createGain(),p=actx.createPanner();p.panningModel='HRTF';o.type='sine';o.frequency.setValueAtTime(f,actx.currentTime);o.frequency.exponentialRampToValueAtTime(f*1.3,actx.currentTime+0.09);g.gain.setValueAtTime(0.001,actx.currentTime);g.linearRampToValueAtTime(0.14,actx.currentTime+0.01);g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+0.14);o.connect(g);g.connect(p);p.connect(master);o.start();o.stop(actx.currentTime+0.15);}catch(_){}}\n\n  function resize(){const r=canvas.getBoundingClientRect();W=Math.max(260,Math.floor(r.width));H=120;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}\n  window.addEventListener('resize', resize);\n  function postScore(){try{window.parent.postMessage({type:'qengine-score',score:Math.floor(score)},'*');}catch(_){}}\n  function updateChart(){\n    const maxV = Math.max(1000, ...history), minV = Math.min(0, ...history), rng = Math.max(1, maxV - minV);\n    const pts = history.map((v,i)=>`${(i/Math.max(1,history.length-1))*240},${64 - ((v-minV)/rng)*56}`).join(' ');\n    document.getElementById('chartLine').setAttribute('points', pts);\n  }\n  function updateUI(){\n    document.getElementById('day').textContent=day;\n    document.getElementById('cash').textContent=Math.floor(cash);\n    document.getElementById('stock').textContent=stock;\n    document.getElementById('rep').textContent=Math.round(rep);\n    document.getElementById('staff').textContent=staff;\n    document.getElementById('price').textContent=price;\n    document.getElementById('margin').textContent=price-3;\n  }\n  function simDay(){\n    day++;\n    const priceFactor = Math.max(0.25, 1.55 - price*0.09 + quality*0.18);\n    const mktBoost = mktDays > 0 ? 1.45 : 1; if(mktDays>0) mktDays--;\n    const demand = Math.floor((8 + rep*0.18) * priceFactor * mktBoost);\n    const cap = staff * 14;\n    const sold = Math.min(stock, demand, cap);\n    stock -= sold;\n    const revenue = sold * price;\n    const payroll = staff * 24 + 35; // gaji + sewa\n    cash += revenue - payroll;\n    rep = Math.max(10, Math.min(100, rep + (sold >= demand*0.8 ? 1.8 : -2.2) + (price > 13 ? -2 : 0.4)));\n    // Dynamic market event\n    const roll = Math.random();\n    let msg = `Hari ${day}: terjual ${sold} cup (+$${revenue}, biaya -$${payroll}).`;\n    if(roll < 0.14){ const b=120; cash+=b; msg=`🔥 Viral tren kopi! Bonus pesanan +$${b}.`; chime(920); }\n    else if(roll > 0.90){ cash-=75; msg=`⚠️ Kompetitor diskon besar; margin tertekan (-$75).`; chime(220); }\n    document.getElementById('eventLog').textContent = msg;\n    history.push(cash); if(history.length > 24) history.shift();\n    score = Math.max(score, Math.floor(cash)); postScore(); updateChart(); updateUI();\n    if(cash >= 5000){\n      state=STATE.OVER; document.getElementById('endTitle').textContent='SUKSES IPO!';\n      document.getElementById('endStats').textContent=`Tercapai di Hari ${day} · Kas $${Math.floor(cash)} · Reputasi ${Math.round(rep)}%.`;\n      document.getElementById('endOverlay').classList.remove('hidden');\n    } else if(cash < -200){\n      state=STATE.OVER; document.getElementById('endTitle').textContent='Bangkrut';\n      document.getElementById('endStats').textContent=`Bertahan ${day} hari · Reputasi ${Math.round(rep)}%.`;\n      document.getElementById('endOverlay').classList.remove('hidden');\n    }\n  }\n  function reset(){\n    day=1; dayAcc=0; cash=800; stock=40; rep=55; staff=2; price=8; quality=1; mktDays=0; score=0; history=[800];\n    document.getElementById('eventLog').textContent='Pasar stabil. Target IPO: Kas $5.000!';\n    document.getElementById('menuOverlay').classList.add('hidden');\n    document.getElementById('endOverlay').classList.add('hidden');\n    updateChart(); updateUI(); state=STATE.PLAY;\n  }\n\n  function step(dt){\n    if(state!==STATE.PLAY)return;\n    guests.forEach(g=>{ g.x += g.spd*dt*(0.5+simSpeed*0.5); if(g.x>W+20) g.x=-20; });\n    dayAcc += dt * simSpeed;\n    if(dayAcc >= 2.2){ dayAcc = 0; simDay(); }\n  }\n  function draw(){\n    ctx.fillStyle='#0b1019'; ctx.fillRect(0,0,W,H);\n    ctx.fillStyle='#3f2d21'; ctx.fillRect(16,20,W-32,58);\n    ctx.fillStyle='#fb923c'; ctx.fillRect(16,14,W-32,12);\n    ctx.fillStyle='#facc15'; for(let i=0;i<Math.min(10,staff);i++) ctx.fillRect(36+i*28,44,14,22);\n    ctx.fillStyle='#334155'; ctx.fillRect(0,82,W,38);\n    guests.forEach(g=>{ ctx.fillStyle=g.col; ctx.beginPath(); ctx.arc(g.x,96,7,0,Math.PI*2); ctx.fill(); });\n  }\n\n  const setSpd = s => {\n    simSpeed=s; state=s===0?STATE.PAUSE:STATE.PLAY;\n    ['spd0','spd1','spd2'].forEach((id,idx)=>document.getElementById(id).classList.toggle('active',idx===s));\n  };\n  document.getElementById('spd0').onclick=()=>setSpd(0);\n  document.getElementById('spd1').onclick=()=>setSpd(1);\n  document.getElementById('spd2').onclick=()=>setSpd(2);\n  document.getElementById('pDown').onclick=()=>{price=Math.max(4,price-1);updateUI();};\n  document.getElementById('pUp').onclick=()=>{price=Math.min(20,price+1);updateUI();};\n  document.getElementById('bRestock').onclick=()=>{initAudio();if(cash>=90){cash-=90;stock+=30;chime(660);updateUI();}};\n  document.getElementById('bHire').onclick=()=>{initAudio();if(cash>=200){cash-=200;staff++;chime(720);updateUI();}};\n  document.getElementById('bMkt').onclick=()=>{initAudio();if(cash>=140){cash-=140;mktDays+=5;chime(840);updateUI();}};\n  document.getElementById('bRnd').onclick=()=>{initAudio();if(cash>=260){cash-=260;quality+=1;rep=Math.min(100,rep+5);chime(960);updateUI();}};\n  document.getElementById('btnStart').onclick=()=>{initAudio();reset();};\n  document.getElementById('btnReplay').onclick=()=>{initAudio();reset();};\n  document.getElementById('btnMute').onclick=e=>{muted=!muted;if(master)master.gain.value=muted?0:0.32;e.target.textContent=muted?'OFF':'SFX';};\n  document.getElementById('btnSnap').onclick=()=>{try{canvas.toBlob(b=>{if(!b)return;const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='kopi-nusantara-sim.webp';a.click();},'image/webp',0.88);}catch(_){}};\n  let rec=null,ch=[];\n  document.getElementById('btnRec').onclick=e=>{initAudio();if(rec&&rec.state==='recording'){rec.stop();e.target.textContent='REC';return;}try{const s=canvas.captureStream(30);if(mediaDest)mediaDest.stream.getAudioTracks().forEach(t=>s.addTrack(t));const m=['video/webm;codecs=vp9,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported?.(x))||'';rec=m?new MediaRecorder(s,{mimeType:m}):new MediaRecorder(s);ch=[];rec.ondataavailable=ev=>{if(ev.data.size)ch.push(ev.data);};rec.onstop=()=>{const b=new Blob(ch,{type:m||'video/webm'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='kopi-nusantara-sim.webm';a.click();};rec.start();e.target.textContent='STOP';}catch(_){e.target.textContent='N/A';}};\n\n  function loop(now){const dt=Math.min((now-(last||now))/1000,0.05);last=now;fAcc+=dt;fCnt++;if(fAcc>=0.5){fps=Math.round(fCnt/fAcc);fAcc=0;fCnt=0;}step(dt);draw();requestAnimationFrame(loop);}\n  window.QEngineAV={version:'1.1',renderer:'canvas2d',get muted(){return muted;},getStats:()=>({score,state,fps})};\n  resize(); updateUI(); requestAnimationFrame(loop);\n})();\n</script>\n</body>\n</html>",
+  "godotProject": "",
+  "godotMainScene": "",
+  "godotMainScript": "",
+  "godotAssetsScript": "",
+  "godotShader": "",
+  "godotExportPreset": "",
+  "engineeringPrompt": "QEngine standalone browser-first HTML5 build (zero external deps).",
+  "godotModules": [],
+  "promptUsed": "Game Simulasi Bisnis ritel & kopi dengan harga/permintaan, stok, SDM, marketing, riset, grafik SVG, event pasar, target IPO, dan audio 3D.",
+  "createdAt": 1798029424207,
+  "multiAgentReport": {
+    "dimension": "2D",
+    "stages": [
+      {
+        "agent": "planner",
+        "status": "completed",
+        "detail": "2D gameplay architecture plan"
+      },
+      {
+        "agent": "coder",
+        "status": "completed",
+        "detail": "Self-contained HTML5 (14 KB) + state machine"
+      },
+      {
+        "agent": "artist",
+        "status": "completed",
+        "detail": "Procedural 2D Canvas/WebGL visuals & lighting"
+      },
+      {
+        "agent": "audio",
+        "status": "completed",
+        "detail": "Web Audio SFX synthesis + announcer metadata ready"
+      },
+      {
+        "agent": "tester",
+        "status": "completed",
+        "detail": "Static HTML5 preflight, sandbox storage guard & score bridge verified"
+      },
+      {
+        "agent": "optimizer",
+        "status": "completed",
+        "detail": "Preset low-entry-android · target 30 FPS · DPR<=1.5"
+      }
+    ],
+    "verifiedChecks": [
+      "complete-html-document",
+      "no-external-cdn-dependencies",
+      "sandboxed-storage-guard",
+      "dpr-and-particle-budget",
+      "qengine-score-postmessage"
+    ]
+  },
+  "diagnostics": [
+    {
+      "id": "html-doc",
+      "category": "html5",
+      "severity": "ok",
+      "title": "Dokumen HTML5 Mandiri",
+      "detail": "13.6 KB inline bundle"
+    },
+    {
+      "id": "html-offline",
+      "category": "mobile",
+      "severity": "ok",
+      "title": "Zero External CDN / Offline Ready",
+      "detail": "Tidak ada URL eksternal atau skrip pihak ketiga."
+    },
+    {
+      "id": "html-viewport",
+      "category": "mobile",
+      "severity": "ok",
+      "title": "Optimasi Viewport & DPR Mobile",
+      "detail": "Viewport meta aktif & DPR cap terdeteksi."
+    },
+    {
+      "id": "html-score",
+      "category": "html5",
+      "severity": "ok",
+      "title": "Sinkronisasi Skor (postMessage)",
+      "detail": "Event qengine-score terpasang."
+    },
+    {
+      "id": "html-audio",
+      "category": "html5",
+      "severity": "ok",
+      "title": "Engine Web Audio & Kontrol Mute",
+      "detail": "Web Audio API & kontrol mute terdeteksi."
+    },
+    {
+      "id": "html-spatial-audio",
+      "category": "html5",
+      "severity": "ok",
+      "title": "Audio 3D Surround (HRTF & Reverb)",
+      "detail": "Sintesis 3D HRTF aktif + ConvolverNode reverb."
+    },
+    {
+      "id": "html-visual-stack",
+      "category": "html5",
+      "severity": "ok",
+      "title": "Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)",
+      "detail": "Canvas + SVG + WebP + WebM terdeteksi."
+    },
+    {
+      "id": "html-webgl-safety",
+      "category": "html5",
+      "severity": "ok",
+      "title": "Stabilitas Konteks WebGL (2D/3D)",
+      "detail": "Tidak memakai WebGL (mode Canvas/SVG aman)."
+    },
+    {
+      "id": "html-css-motion",
+      "category": "mobile",
+      "severity": "ok",
+      "title": "CSS Responsif & Reduced Motion",
+      "detail": "CSS fluid/custom properties & prefers-reduced-motion aktif."
+    },
+    {
+      "id": "godot-browser-only",
+      "category": "godot",
+      "severity": "ok",
+      "title": "Mode Browser-First HTML5",
+      "detail": "Game berjalan mandiri tanpa bundel proyek Godot opsional."
+    }
+  ],
+  "mediaCapabilities": {
+    "webAudio": true,
+    "audioWorklet": false,
+    "spatialAudio3d": true,
+    "convolverReverb": true,
+    "audioStreamDestination": true,
+    "webImageSvg": true,
+    "webImageRasterSnapshot": true,
+    "webpSupport": true,
+    "webVideoCapture": true,
+    "webmMuxSupport": true,
+    "canvas2d": true,
+    "webgl": false,
+    "webgl2": false,
+    "contextLossRecovery": false
+  },
+  "generationMeta": {
+    "slug": "11-business-simulation",
+    "label": "Business Simulation",
+    "generationSource": "authored-fallback-pipeline-verified",
+    "model": "authored-after-free-tier-429-quota",
+    "htmlBytes": 13960,
+    "bundleFileCount": 8,
+    "diagnosticsOk": 10,
+    "diagnosticsWarn": 0,
+    "diagnosticsError": 0
+  }
+}

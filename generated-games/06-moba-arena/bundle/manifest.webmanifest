@@ -1,0 +1,21 @@
+{
+  "name": "Apex Lanes 3v3",
+  "short_name": "Apex Lanes 3v3",
+  "description": "MOBA 3v3 cepat: minion wave, tower pertahanan, Core Crystal, pilih 1 dari 3 hero orisinal, skill 1/2/ULT, shop upgrade, minimap real-time, dan audio 3D HRTF.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#a4f36c",
+  "categories": [
+    "games",
+    "multimedia"
+  ],
+  "icons": [
+    {
+      "src": "./assets/visual-1.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

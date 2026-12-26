@@ -1,0 +1,21 @@
+{
+  "name": "KopiNusantara Sim",
+  "short_name": "KopiNusantara Sim",
+  "description": "Simulasi bisnis ritel & kopi: atur harga vs permintaan, stok bahan baku, rekrut staf, kampanye marketing, R&D kualitas, grafik tren SVG, event pasar, dan target IPO $5.000.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#a4f36c",
+  "categories": [
+    "games",
+    "multimedia"
+  ],
+  "icons": [
+    {
+      "src": "./assets/visual-1.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

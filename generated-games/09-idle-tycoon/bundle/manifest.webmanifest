@@ -1,0 +1,21 @@
+{
+  "name": "BrewTech Empire",
+  "short_name": "BrewTech Empire",
+  "description": "Idle tycoon 6 unit bisnis bertingkat dengan automation manajer, beli x1/x10, Prestige Crystal multiplier permanen, drone bonus emas, save offline, dan audio 3D HRTF.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#a4f36c",
+  "categories": [
+    "games",
+    "multimedia"
+  ],
+  "icons": [
+    {
+      "src": "./assets/visual-1.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

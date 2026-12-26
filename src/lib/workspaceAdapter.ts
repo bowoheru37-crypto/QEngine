@@ -4,14 +4,33 @@ import {
   MUNGIL_LANGUAGE_VERSION,
   MUNGIL_V2_SHOWCASE,
   MUNGIL_V3_PHYSICS_PRESET,
+  MUNGIL_V4_AV_PRESET,
+  MUNGIL_V4_SURROUND_3D_PRESET,
+  MUNGIL_V4_UNIVERSAL_PRESET,
+  MUNGIL_V4_WEBGL_3D_PRESET,
   analyzeMungilPortability,
   compileMungil,
   compileMungilOptimized,
   disassembleMgbBytecode,
+  emitMungilPortableC99,
+  emitMungilWebAudioWorklet,
+  emitMungilWebAudiovisualBundle,
+  emitMungilWebGl2dShader,
+  emitMungilWebGl3dShader,
+  emitMungilWebJsModule,
+  emitMungilWebPngBytes,
+  emitMungilWebSurroundWavBytes,
+  emitMungilWebSvgLayer,
+  emitMungilWebVideoVtt,
+  emitMungilWebWavBytes,
   inspectMungilBytecode,
+  minifyMungilSource,
   type MungilBytecodeInspection,
   type MungilCompileOptions,
   type MungilCompileResult,
+  type MungilWebAudiovisualBundle,
+  type MungilWebAvOptions,
+  type MungilWebGlShaderOutput,
 } from './mungilToolchain';
 import { dataUrlToBytes } from './gameAssets';
 import type { GeneratedGame } from '../types/game';
@@ -26,9 +45,28 @@ import type { QEngineWorldDocumentV1 } from './worldDocuments';
 export {
   MUNGIL_V2_SHOWCASE,
   MUNGIL_V3_PHYSICS_PRESET,
+  MUNGIL_V4_AV_PRESET,
+  MUNGIL_V4_SURROUND_3D_PRESET,
+  MUNGIL_V4_UNIVERSAL_PRESET,
+  MUNGIL_V4_WEBGL_3D_PRESET,
   analyzeMungilPortability,
   compileMungilOptimized,
   disassembleMgbBytecode,
+  emitMungilPortableC99,
+  emitMungilWebAudioWorklet,
+  emitMungilWebAudiovisualBundle,
+  emitMungilWebGl2dShader,
+  emitMungilWebGl3dShader,
+  emitMungilWebJsModule,
+  emitMungilWebPngBytes,
+  emitMungilWebSurroundWavBytes,
+  emitMungilWebSvgLayer,
+  emitMungilWebVideoVtt,
+  emitMungilWebWavBytes,
+  minifyMungilSource,
+  type MungilWebAudiovisualBundle,
+  type MungilWebAvOptions,
+  type MungilWebGlShaderOutput,
 };
 
 export type WorkspaceFileLanguage = 'html' | 'ini' | 'gdscript' | 'shader' | 'mungil' | 'qasm' | 'json';
@@ -531,6 +569,84 @@ export function runStaticDiagnostics(game: GeneratedGame): DiagnosticCheckItem[]
     detail: hasScoreMsg ? 'Event qengine-score terpasang.' : 'Tambahkan postMessage qengine-score agar leaderboard aktif.',
   });
 
+  const hasWebAudio = /AudioContext|webkitAudioContext|AudioWorklet/i.test(html);
+  const hasMuteControl = /mute|suara|audio-btn|toggleAudio/i.test(html);
+  checks.push({
+    id: 'html-audio',
+    category: 'html5',
+    severity: hasWebAudio && hasMuteControl ? 'ok' : 'warn',
+    title: 'Engine Web Audio & Kontrol Mute',
+    detail: hasWebAudio
+      ? hasMuteControl
+        ? 'Web Audio API & kontrol mute terdeteksi.'
+        : 'Web Audio API aktif; tambahkan tombol mute yang mudah dijangkau.'
+      : 'Belum ada sintesis Web Audio API di dalam HTML5.',
+  });
+
+  const hasSpatial3d = /createPanner\(|panningModel\s*=\s*['"]HRTF['"]|PannerNode/i.test(html);
+  const hasConvolver = /createConvolver\(|ConvolverNode/i.test(html);
+  checks.push({
+    id: 'html-spatial-audio',
+    category: 'html5',
+    severity: hasWebAudio ? 'ok' : 'warn',
+    title: 'Audio 3D Surround (HRTF & Reverb)',
+    detail: hasSpatial3d
+      ? `Sintesis 3D HRTF aktif${hasConvolver ? ' + ConvolverNode reverb' : ''}.`
+      : hasWebAudio
+      ? 'Web Audio API standar aktif (opsional: tambahkan PannerNode HRTF untuk surround 3D).'
+      : 'Tambahkan Web Audio API / PannerNode HRTF untuk suara latar 3D.',
+  });
+
+  const hasCanvas = /<canvas\b|getContext\(['"](?:2d|webgl|webgl2|experimental-webgl)['"]\)/i.test(html);
+  const hasWebGl = /getContext\(['"](?:webgl2?|experimental-webgl)['"]\)|\bgl_Position\b|\bgl_FragColor\b/i.test(html);
+  const hasContextLoss = /webglcontextlost/i.test(html);
+  const hasSvg = /<svg\b/i.test(html);
+  const hasWebp = /image\/webp/i.test(html);
+  const hasWebm = /video\/webm/i.test(html);
+  const hasVideoCapture = /captureStream\(|MediaRecorder|<video\b/i.test(html);
+  const hasImageApi = /toDataURL\(|toBlob\(|<img\b|new Image\(/i.test(html);
+  const visualTags = [
+    hasWebGl ? 'WebGL' : '',
+    hasCanvas && !hasWebGl ? 'Canvas' : '',
+    hasSvg ? 'SVG' : '',
+    hasWebp ? 'WebP' : hasImageApi ? 'Image/PNG' : '',
+    hasWebm ? 'WebM' : hasVideoCapture ? 'Video/MediaRecorder' : '',
+  ].filter(Boolean);
+  checks.push({
+    id: 'html-visual-stack',
+    category: 'html5',
+    severity: hasCanvas || hasSvg || hasWebGl ? 'ok' : 'warn',
+    title: 'Lapisan Visual & Media Web (Canvas/WebGL/SVG/WebP/WebM)',
+    detail: visualTags.length
+      ? `${visualTags.join(' + ')} terdeteksi.`
+      : 'Tambahkan Canvas 2D/WebGL atau inline SVG untuk rendering visual.',
+  });
+  checks.push({
+    id: 'html-webgl-safety',
+    category: 'html5',
+    severity: !hasWebGl || hasContextLoss ? 'ok' : 'warn',
+    title: 'Stabilitas Konteks WebGL (2D/3D)',
+    detail: !hasWebGl
+      ? 'Tidak memakai WebGL (mode Canvas/SVG aman).'
+      : hasContextLoss
+      ? 'Handler webglcontextlost terdeteksi.'
+      : 'Tambahkan listener webglcontextlost dan fallback Canvas 2D untuk ketahanan GPU mobile.',
+  });
+
+  const hasFluidCss = /clamp\(|@media|--[a-z0-9-]+\s*:/i.test(html);
+  const hasReducedMotion = /prefers-reduced-motion/i.test(html);
+  checks.push({
+    id: 'html-css-motion',
+    category: 'mobile',
+    severity: hasFluidCss && hasReducedMotion ? 'ok' : 'warn',
+    title: 'CSS Responsif & Reduced Motion',
+    detail: hasFluidCss
+      ? hasReducedMotion
+        ? 'CSS fluid/custom properties & prefers-reduced-motion aktif.'
+        : 'CSS responsif terdeteksi; pertimbangkan @media (prefers-reduced-motion: reduce).'
+      : 'Gunakan CSS custom properties dan clamp() untuk tata letak lintas viewport.',
+  });
+
   const hasGodot = Boolean(game.godotProject?.trim());
   if (hasGodot) {
     const isGlCompat = /renderer\/rendering_method\s*=\s*"gl_compatibility"/.test(game.godotProject);
@@ -629,7 +745,7 @@ export async function compileAndRunMungilWasm(
 }
 
 export function formatMungilVersionBanner(): string {
-  return `Mungil v${MUNGIL_LANGUAGE_VERSION} · MGB${MUNGIL_COMPACT_BYTECODE_VERSION} Compact + MGB${MUNGIL_BYTECODE_VERSION} / WASM32`;
+  return `Mungil v${MUNGIL_LANGUAGE_VERSION} · MGB${MUNGIL_COMPACT_BYTECODE_VERSION} + MGB${MUNGIL_BYTECODE_VERSION} / WASM32 / C99`;
 }
 
 export function generateAssetSvgThumbnail(label: string, accentHex = '#a4f36c', kind = 'mesh'): string {

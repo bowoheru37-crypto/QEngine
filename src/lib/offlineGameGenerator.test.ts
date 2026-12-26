@@ -517,3 +517,41 @@ test('offline scene semantic conditioning respects negative prompt clauses', () 
   assert.match(svg, /data-qengine-feature="watchtower"/);
   assert.match(svg, /data-qengine-feature="wood"/);
 });
+
+test('offline 8-direction character atlas renders Notan-shaded 3D planes and oriented facial landmarks', () => {
+  const game = generateOfflineGame({
+    prompt: 'A heroic knight character with blue armor and gold trim in a forest arena',
+    seed: 313,
+  });
+  const sheet = game.bundledAssets?.find((asset) => asset.id.startsWith('offline-8dir-'));
+  assert.ok(sheet);
+  const svg = decodeURIComponent(sheet.dataUrl.slice(sheet.dataUrl.indexOf(',') + 1));
+  assert.match(svg, /data-shading="notan-lambertian"/);
+  const fills = new Set([...svg.matchAll(/fill="(#[0-9a-f]{6})"/gi)].map((m) => m[1]!.toLowerCase()));
+  assert.ok(fills.size >= 12, `expected rich shaded fills across 3D planes, got ${fills.size}`);
+
+  const frontCell = svg.match(/data-view="front"[\s\S]*?<\/g>/)?.[0] ?? '';
+  const rearCell = svg.match(/data-view="back"[\s\S]*?<\/g>/)?.[0] ?? '';
+  assert.match(frontCell, /data-face-landmarks="68"/);
+  assert.doesNotMatch(rearCell, /data-face-landmarks="68"/);
+});
+
+test('enriched offline scenes add atmospheric depth and heavy armored/cloaked characters stay inside mobile budgets', () => {
+  const game = generateOfflineGame({
+    prompt: 'Create a mystic mage character with spiky hair, royal crown, cloak, and staff in a ruined temple',
+    seed: 42,
+  });
+  const sceneSvg = getGeneratedSceneSvg('Ruined temple in a moonlit forest');
+  assert.match(sceneSvg, /id="atmoGlow"/);
+  assert.match(sceneSvg, /id="midRidge"/);
+
+  const sheet = game.bundledAssets?.find((asset) => asset.id.startsWith('offline-8dir-'));
+  assert.ok(sheet);
+  const svg = decodeURIComponent(sheet.dataUrl.slice(sheet.dataUrl.indexOf(',') + 1));
+  const trisMatch = svg.match(/data-projection-triangles="(\d+)"/);
+  const tris = Number(trisMatch?.[1] ?? 0);
+  assert.ok(tris > 500 && tris <= 800, `expected 500 < tris <= 800, got ${tris}`);
+  assert.ok(new TextEncoder().encode(svg).byteLength <= 512 * 1024);
+});
+
+

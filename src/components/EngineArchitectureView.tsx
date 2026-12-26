@@ -272,7 +272,7 @@ export const EngineArchitectureView: React.FC<EngineArchitectureViewProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari sistem (mis. Origin Rebasing, Nanite, PBR+, HRTF, Anti Cheat)..."
                 aria-label="Cari sistem arsitektur"
-                className="flex-1 min-w-[200px] min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs focus:outline-none focus:border-[#a4f36c]"
+                className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs focus:outline-none focus:border-[#a4f36c]"
               />
               <button
                 type="button"

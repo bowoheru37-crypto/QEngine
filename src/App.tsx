@@ -57,6 +57,7 @@ const DEFAULT_ENGINE_SETTINGS_LOCAL: UserEngineSettings = {
 const StudioDrawer = React.lazy(() => import('./components/StudioDrawer').then((module) => ({ default: module.StudioDrawer })));
 const ProofGallery = React.lazy(() => import('./components/ProofGallery').then((module) => ({ default: module.ProofGallery })));
 const AuthPromptModal = React.lazy(() => import('./components/AuthPromptModal').then((module) => ({ default: module.AuthPromptModal })));
+const GoogleDriveModal = React.lazy(() => import('./components/GoogleDriveModal').then((module) => ({ default: module.GoogleDriveModal })));
 const PromptPresetSuggestions = React.lazy(() => import('./components/PromptPresetSuggestions').then((module) => ({ default: module.PromptPresetSuggestions })));
 
 const PromptStudioView = React.lazy(() => import('./components/PromptStudioView').then((module) => ({ default: module.PromptStudioView })));
@@ -78,6 +79,7 @@ export function App() {
   const [godotLoading, setGodotLoading] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [proofOpen, setProofOpen] = useState(false);
+  const [driveModalOpen, setDriveModalOpen] = useState(false);
 
   // Screen 1: Single Prompt + Multi-Format Attached Game Assets
   const [prompt, setPrompt] = useState('');
@@ -1480,7 +1482,7 @@ export function App() {
     <div className="h-[100dvh] w-full flex flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#090d18] dark:text-[#edf3ff]">
       {/* ULTRA-MINIMAL TOP BAR */}
       <header className="h-12 shrink-0 border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#090d18]">
-        <div className="max-w-4xl mx-auto h-full px-2 sm:px-4 flex items-center justify-between gap-2">
+        <div className="max-w-4xl mx-auto h-full px-1.5 sm:px-4 flex items-center justify-between gap-1 sm:gap-2 min-w-0">
           {view === 'workspace' ? (
             <>
               <button
@@ -1491,23 +1493,23 @@ export function App() {
                   setView('home');
                 }}
                 aria-label="Buat game baru"
-                className="min-h-[44px] min-w-[44px] px-2 rounded-lg inline-flex items-center gap-1 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                className="min-h-[44px] min-w-[40px] max-[359px]:min-w-[36px] sm:min-w-[44px] px-1.5 sm:px-2 rounded-lg inline-flex items-center justify-center gap-1 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
               >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Baru</span>
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span className="max-[319px]:hidden">Baru</span>
               </button>
 
-              <h1 className="text-sm font-bold truncate text-center flex-1 px-1">
+              <h1 className="text-xs sm:text-sm font-bold truncate text-center flex-1 min-w-0 px-0.5 sm:px-1">
                 {activeGame.title}
               </h1>
 
-              <div className="flex items-center shrink-0">
-                <span data-testid="game-score" aria-live="polite" aria-label={`Skor permainan ${gameScore}`} className="px-2 text-xs font-bold tabular-nums text-emerald-700 dark:text-[#a4f36c]">{gameScore}</span>
+              <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                <span data-testid="game-score" aria-live="polite" aria-label={`Skor permainan ${gameScore}`} className="px-1 sm:px-2 text-xs font-bold tabular-nums text-emerald-700 dark:text-[#a4f36c]">{gameScore}</span>
                 <button
                   type="button"
                   onClick={() => setIframeKey((k) => k + 1)}
                   aria-label="Ulangi game"
-                  className="min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="min-h-[44px] min-w-[40px] max-[359px]:min-w-[36px] sm:min-w-[44px] grid place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
                 >
                   <RefreshCw className="w-4 h-4" />
                 </button>
@@ -1515,7 +1517,7 @@ export function App() {
                   type="button"
                   onClick={() => setMenuOpen(true)}
                   aria-label="Menu lainnya"
-                  className="min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="min-h-[44px] min-w-[40px] max-[359px]:min-w-[36px] sm:min-w-[44px] grid place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
                 >
                   <MoreVertical className="w-4 h-4" />
                 </button>
@@ -1523,11 +1525,11 @@ export function App() {
             </>
           ) : (
             <>
-              <div className="flex items-center gap-2 px-2">
-                <span className="w-6 h-6 rounded-md bg-[#a4f36c] text-[#09121e] grid place-items-center font-extrabold text-xs">
+              <div className="flex items-center gap-2 px-1.5 sm:px-2 min-w-0">
+                <span className="w-6 h-6 rounded-md bg-[#a4f36c] text-[#09121e] grid place-items-center font-extrabold text-xs shrink-0">
                   Q
                 </span>
-                <span className="font-extrabold text-sm tracking-tight">QEngine</span>
+                <span className="font-extrabold text-sm tracking-tight truncate">QEngine</span>
               </div>
 
               {view === 'home' && (
@@ -1535,7 +1537,7 @@ export function App() {
                   type="button"
                   onClick={() => setMenuOpen(true)}
                   aria-label="Menu lainnya"
-                  className="min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="min-h-[44px] min-w-[40px] max-[359px]:min-w-[36px] sm:min-w-[44px] grid place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
                 >
                   <Menu className="w-5 h-5" />
                 </button>
@@ -1620,10 +1622,10 @@ export function App() {
                 className="w-full resize-none bg-transparent text-base leading-relaxed focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[#a4f36c] text-slate-700 dark:text-slate-200 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <label className="min-h-[44px] max-w-full px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:border-[#a4f36c] text-slate-700 dark:text-slate-200 min-w-0 max-[359px]:flex-1">
                   <Paperclip className="w-3.5 h-3.5 shrink-0" />
-                  <span>{attachedAssets.length > 0 ? `Aset (${attachedAssets.length}/8)` : 'Lampirkan Aset'}</span>
+                  <span className="truncate">{attachedAssets.length > 0 ? `Aset (${attachedAssets.length}/8)` : 'Lampirkan Aset'}</span>
                   <input
                     type="file"
                     multiple
@@ -1639,16 +1641,16 @@ export function App() {
                 <button
                   type="submit"
                   disabled={prompt.trim().length < 3}
-                  className="min-h-[44px] px-5 rounded-xl bg-[#a4f36c] text-[#09121e] font-bold text-sm inline-flex items-center gap-2 hover:opacity-90 disabled:opacity-40 transition-opacity shrink-0"
+                  className="min-h-[44px] max-w-full px-4 sm:px-5 rounded-xl bg-[#a4f36c] text-[#09121e] font-bold text-sm inline-flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-40 transition-opacity shrink-0 max-[359px]:flex-1"
                 >
                   <span>Buat Game</span>
-                  <ArrowUp className="w-4 h-4" />
+                  <ArrowUp className="w-4 h-4 shrink-0" />
                 </button>
               </div>
 
               {attachedAssets.length > 0 && (
                 <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                     <span>Sprite, Atlas, 3D, Audio &amp; MIDI siap disematkan</span>
                     <button
                       type="button"
@@ -1932,20 +1934,20 @@ export function App() {
           {/* Single Slim Bottom Follow-up Prompt */}
           <form
             onSubmit={handleRefine}
-            className="shrink-0 px-3 py-2 pb-safe border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#090d18]"
+            className="shrink-0 px-2 sm:px-3 py-2 pb-safe border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#090d18]"
           >
-            <div className="max-w-3xl mx-auto flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e1625] px-2 py-1">
+            <div className="max-w-3xl mx-auto flex items-center gap-1.5 sm:gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e1625] px-2 py-1 min-w-0">
               <input
                 value={refineText}
                 onChange={(e) => setRefineText(e.target.value)}
                 placeholder="Ubah gameplay atau tambah fitur..."
-                className="flex-1 min-h-[42px] bg-transparent px-2 text-base sm:text-sm focus:outline-none"
+                className="flex-1 min-w-0 min-h-[42px] bg-transparent px-1.5 sm:px-2 text-base sm:text-sm focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={refining || refineText.trim().length < 2}
                 aria-label="Terapkan perubahan"
-                className="min-h-[40px] min-w-[40px] rounded-lg bg-[#a4f36c] text-[#09121e] grid place-items-center disabled:opacity-40 shrink-0"
+                className="min-h-[40px] min-w-[40px] max-[359px]:min-w-[38px] rounded-lg bg-[#a4f36c] text-[#09121e] grid place-items-center disabled:opacity-40 shrink-0"
               >
                 {refining ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
               </button>
@@ -1993,6 +1995,19 @@ export function App() {
                 )
                 .then(() => notify('ok', 'Paket PWA (.zip) berhasil diunduh.'))
                 .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Gagal mengekspor paket PWA.'));
+              setMenuOpen(false);
+            }}
+            onDownloadWebAv={() => {
+              void import('./lib/exportTargets')
+                .then(({ downloadWebAudiovisualZip }) =>
+                  downloadWebAudiovisualZip(activeGame, {
+                    projectId: activeGame.projectId,
+                    worldDocuments: activeWorldDocuments,
+                    dna: customDna,
+                  })
+                )
+                .then(() => notify('ok', 'Paket Web AV Multi-File (.zip) berhasil diunduh.'))
+                .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Gagal mengekspor paket Web AV.'));
               setMenuOpen(false);
             }}
             onDownloadDesktop={() => {
@@ -2044,6 +2059,7 @@ export function App() {
             }}
             onDeleteCloud={(id) => { void handleDeleteCloud(id); }}
             onShowProof={() => { setMenuOpen(false); setProofOpen(true); }}
+            onOpenGoogleDrive={() => { setMenuOpen(false); setDriveModalOpen(true); }}
             onToggleTheme={() => setDark((d) => !d)}
             onRotateApiKey={() => { void handleRotateUserApiKey(); }}
             onLogin={() => {
@@ -2084,6 +2100,28 @@ export function App() {
       {proofOpen && (
         <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-[#090d18] text-sm text-white">Memuat bukti uji...</div>}>
           <ProofGallery onClose={() => setProofOpen(false)} />
+        </React.Suspense>
+      )}
+      {driveModalOpen && (
+        <React.Suspense fallback={<div role="status" className="fixed inset-0 z-[60] grid place-items-center bg-black/50 text-sm text-white">Memuat Google Drive...</div>}>
+          <GoogleDriveModal
+            open={driveModalOpen}
+            activeGame={activeGame}
+            activeWorldDocuments={activeWorldDocuments}
+            activeDna={customDna ?? null}
+            onClose={() => setDriveModalOpen(false)}
+            onNotify={notify}
+            onRestoreProject={(snapshot) => {
+              setActiveGame({
+                ...snapshot.game,
+                projectId: ensureAssetProjectId(snapshot.game.projectId, snapshot.game.id),
+              });
+              setActiveWorldDocuments(snapshot.worldDocuments ?? []);
+              setCustomDna(snapshot.dna ?? undefined);
+              setIframeKey((k) => k + 1);
+              setView('workspace');
+            }}
+          />
         </React.Suspense>
       )}
     </div>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>BladePulse 3D — Battle Action</title>
+
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="pill">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 21,12 12,22 3,12" fill="#f43f5e" stroke="#fecdd3" stroke-width="1.4"/></svg>
+      <span>W:<b id="wave">1</b></span>
+      <span>HP <span class="bar"><i id="hpBar"></i></span></span>
+      <span>ST <span class="bar st"><i id="stBar"></i></span></span>
+      <span style="color:var(--lime)">Combo:<b id="combo">0</b>x</span>
+      <span>Skor:<b id="score">0</b></span>
+    </div>
+    <div class="pill">
+      <button class="btn" id="btnSnap" type="button">WebP</button>
+      <button class="btn" id="btnRec" type="button">REC</button>
+      <button class="btn" id="btnMute" type="button">SFX</button>
+      <button class="btn" id="btnPause" type="button">II</button>
+    </div>
+  </div>
+  <div class="touch">
+    <div class="pad" id="pad"><div class="knob" id="knob"></div></div>
+    <div class="acts">
+      <button class="btn" id="btnDash" type="button">DASH</button>
+      <button class="btn ult" id="btnUlt" type="button">ULT</button>
+      <button class="btn primary" id="btnAtk" type="button">SLASH</button>
+    </div>
+  </div>
+  <div class="overlay" id="menuOverlay">
+    <div class="card">
+      <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="14" fill="#131c36" stroke="#38bdf8" stroke-width="2"/><path d="M16 48L44 16M38 14L49 15L48 26" stroke="#f43f5e" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+      <h1>BladePulse 3D</h1>
+      <p>Arena battle action 3D perspektif nyata dengan tiang 3D, combo 3-hit melee, dodge dash i-frames, shockwave ultimate, mini-boss berfase, dan audio latar 3D surround HRTF + reverb.</p>
+      <button class="btn primary" id="btnStart" type="button">Masuk Arena</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="endOverlay">
+    <div class="card">
+      <h1 id="endTitle">Arena Tumbang</h1>
+      <p id="endStats"></p>
+      <button class="btn primary" id="btnReplay" type="button">Main Lagi</button>
+    </div>
+  </div>
+</div>
+
+<script src="./app.js" defer></script>
+</body>
+</html>

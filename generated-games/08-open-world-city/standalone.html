@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Solara Coast — Open World 3D</title>
+<style>
+:root{--bg:#0b1322;--panel:rgba(10,17,30,.86);--line:rgba(250,204,21,.34);--gold:#facc15;--accent:#38bdf8;--lime:#a4f36c;--danger:#fb7185;--text:#f8fafc;--muted:#94a3b8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;user-select:none}
+#app{position:relative;width:100%;height:100%}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;pointer-events:none;z-index:10}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:clamp(11px,2.5vw,13px);pointer-events:auto}
+.btn{min-width:44px;min-height:44px;padding:6px 10px;border-radius:12px;border:1px solid var(--line);background:rgba(15,23,42,.92);color:var(--text);font-weight:700;font-size:clamp(11px,2.4vw,13px);cursor:pointer}
+.btn.primary{background:var(--gold);color:#111;border-color:var(--gold)}
+.touch{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none;z-index:12}
+.pad{width:96px;height:96px;border-radius:50%;border:2px solid var(--line);background:rgba(15,23,42,.5);position:relative;pointer-events:auto;touch-action:none}
+.knob{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:rgba(250,204,21,.6)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;pointer-events:auto}
+.overlay{position:absolute;inset:0;background:rgba(6,10,18,.86);display:flex;align-items:center;justify-content:center;padding:16px;z-index:35;pointer-events:auto}
+.overlay.hidden{display:none}
+.modal{width:min(440px,100%);background:#0f172a;border:1px solid var(--line);border-radius:16px;padding:20px;text-align:center}
+.modal h1{margin:8px 0 6px;font-size:clamp(22px,6vw,30px)}
+.modal p{margin:0 0 14px;color:var(--muted);font-size:clamp(12px,3vw,14px);line-height:1.45}
+@media (max-width:359px){.pad{width:80px;height:80px}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="box">
+      <span style="color:var(--lime)">$<b id="cash">0</b></span>
+      <span>⭐<b id="stars">0</b>/3</span>
+      <span id="mode">JALAN</span>
+      <span>Token:<b id="tok">0</b>/6</span>
+    </div>
+    <div class="box">
+      <button class="btn" id="btnSnap" type="button">WebP</button>
+      <button class="btn" id="btnRec" type="button">REC</button>
+      <button class="btn" id="btnMute" type="button">SFX</button>
+      <button class="btn" id="btnPause" type="button">II</button>
+    </div>
+  </div>
+  <div class="touch">
+    <div class="pad" id="pad"><div class="knob" id="knob"></div></div>
+    <div class="acts">
+      <button class="btn primary" id="btnCar" type="button">MOBIL (E)</button>
+      <button class="btn" id="btnHorn" type="button">KLAKSON</button>
+    </div>
+  </div>
+  <div class="overlay" id="menuOverlay">
+    <div class="modal">
+      <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="14" fill="#172033" stroke="#facc15" stroke-width="2"/><rect x="14" y="24" width="12" height="28" fill="#38bdf8"/><rect x="28" y="14" width="12" height="38" fill="#facc15"/><rect x="42" y="28" width="10" height="24" fill="#fb7185"/></svg>
+      <h1>Solara Coast 3D</h1>
+      <p>Kota sandbox open world 3D perspektif: masuk/keluar mobil sport (E), lalu lintas NPC, kumpulkan Star Token & selesaikan antar paket, patroli drone bintang (0–3), GPS minimap, serta audio kota 3D HRTF + reverb.</p>
+      <button class="btn primary" id="btnStart" type="button">Jelajahi Kota</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="endOverlay">
+    <div class="modal">
+      <h1>Misi Kota Selesai!</h1>
+      <p id="endStats"></p>
+      <button class="btn primary" id="btnReplay" type="button">Main Lagi</button>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  let W = 640, H = 480;
+  const STATE = { MENU:'TITLE_MENU', PLAY:'PLAYING', PAUSE:'PAUSED', OVER:'GAME_OVER' };
+  let state = STATE.MENU, score = 0, cash = 0, stars = 0, tokensGot = 0, inCar = false, fps = 60, fAcc = 0, fCnt = 0, last = 0;
+
+  const player = { x:0, z:0, a:0 };
+  const car = { x:3.2, z:2.2, a:0, spd:0 };
+  const buildings = [];
+  for(let gx=-2; gx<=2; gx++){
+    for(let gz=-2; gz<=2; gz++){
+      if(gx===0 && gz===0) continue;
+      buildings.push({ x:gx*16, z:gz*16, w:8, h:6 + Math.abs(gx*3+gz*5)%10, col: (gx+gz)%2?'#1e3a5f':'#334155' });
+    }
+  }
+  const traffic = [
+    { x:-8, z:-20, vz:6, col:'#fb7185' },
+    { x:8, z:20, vz:-6, col:'#38bdf8' },
+    { x:24, z:-10, vz:5, col:'#a4f36c' }
+  ];
+  let tokens = [
+    {x:0,z:12,t:false},{x:16,z:8,t:false},{x:-16,z:-8,t:false},
+    {x:8,z:-24,t:false},{x:-8,z:24,t:false},{x:24,z:24,t:false}
+  ];
+  const drone = { x:-18, z:18, ang:0 };
+  const keys = {}; let joyX = 0, joyY = 0;
+
+  let actx=null, master=null, muted=false, mediaDest=null, ambPan=null;
+  function initAudio(){try{if(actx){if(actx.state==='suspended')actx.resume();return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;actx=new AC();const comp=actx.createDynamicsCompressor();master=actx.createGain();master.gain.value=muted?0:0.4;const conv=actx.createConvolver();const len=Math.floor(actx.sampleRate*1.2);const ir=actx.createBuffer(2,len,actx.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.5)*0.24;}conv.buffer=ir;const rg=actx.createGain();rg.gain.value=0.22;mediaDest=actx.createMediaStreamDestination();master.connect(comp);master.connect(conv);conv.connect(rg);rg.connect(comp);comp.connect(actx.destination);comp.connect(mediaDest);const o=actx.createOscillator();o.type='sine';o.frequency.value=65;const og=actx.createGain();og.gain.value=0.05;ambPan=actx.createPanner();ambPan.panningModel='HRTF';o.connect(og);og.connect(ambPan);ambPan.connect(master);o.start();}catch(_){}}
+  function sfx(f,dur=0.16,type='triangle',px=0,vol=0.2){if(!actx||muted)return;try{const o=actx.createOscillator(),g=actx.createGain(),p=actx.createPanner();p.panningModel='HRTF';if(p.positionX){p.positionX.value=px;p.positionZ.value=-1;}o.type=type;o.frequency.setValueAtTime(f,actx.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(50,f*0.6),actx.currentTime+dur);g.gain.setValueAtTime(0.001,actx.currentTime);g.linearRampToValueAtTime(vol,actx.currentTime+0.01);g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+dur);o.connect(g);g.connect(p);p.connect(master);o.start();o.stop(actx.currentTime+dur+0.02);}catch(_){}}
+
+  function resize(){const r=canvas.parentElement.getBoundingClientRect();W=Math.max(280,Math.floor(r.width));H=Math.max(240,Math.floor(r.height));canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+  window.addEventListener('resize', resize);
+  function postScore(){try{window.parent.postMessage({type:'qengine-score',score:Math.floor(score)},'*');}catch(_){}}
+  function toggleCar(){
+    if(state!==STATE.PLAY)return;
+    if(inCar){ inCar=false; player.x=car.x+1.6; player.z=car.z; sfx(280,0.12,'triangle'); }
+    else if(Math.hypot(player.x-car.x, player.z-car.z)<4.5){ inCar=true; sfx(420,0.18,'sawtooth'); }
+    document.getElementById('mode').textContent = inCar ? 'MOBIL' : 'JALAN';
+  }
+  function reset(){
+    player.x=0; player.z=0; player.a=0; car.x=3.2; car.z=2.2; car.a=0; car.spd=0; inCar=false;
+    cash=0; stars=0; tokensGot=0; score=0;
+    tokens = [{x:0,z:12,t:false},{x:16,z:8,t:false},{x:-16,z:-8,t:false},{x:8,z:-24,t:false},{x:-8,z:24,t:false},{x:24,z:24,t:false}];
+    document.getElementById('mode').textContent='JALAN';
+    document.getElementById('menuOverlay').classList.add('hidden');
+    document.getElementById('endOverlay').classList.add('hidden');
+    state=STATE.PLAY;
+  }
+
+  function step(dt){
+    if(state!==STATE.PLAY)return;
+    let ix=joyX, iy=-joyY;
+    if(keys.KeyA||keys.ArrowLeft)ix-=1; if(keys.KeyD||keys.ArrowRight)ix+=1;
+    if(keys.KeyW||keys.ArrowUp)iy+=1; if(keys.KeyS||keys.ArrowDown)iy-=1;
+    const active = inCar ? car : player;
+    const spd = inCar ? 15 : 6.2;
+    if(Math.hypot(ix,iy)>0.05){
+      const m=Math.hypot(ix,iy);
+      active.x += (ix/Math.max(1,m))*spd*dt; active.z += (iy/Math.max(1,m))*spd*dt;
+      active.a = Math.atan2(ix, iy);
+    }
+    active.x=Math.max(-36,Math.min(36,active.x)); active.z=Math.max(-36,Math.min(36,active.z));
+    if(inCar){ player.x=car.x; player.z=car.z; }
+
+    traffic.forEach(c=>{ c.z += c.vz*dt; if(c.z>36)c.z=-36; if(c.z<-36)c.z=36; });
+    drone.ang += dt*0.65; drone.x = Math.sin(drone.ang)*22; drone.z = Math.cos(drone.ang)*22;
+    if(ambPan && ambPan.positionX){ ambPan.positionX.value=(drone.x-active.x)*0.15; ambPan.positionZ.value=(drone.z-active.z)*0.15; }
+
+    tokens.forEach(tk=>{
+      if(!tk.t && Math.hypot(tk.x-active.x, tk.z-active.z)<2.6){
+        tk.t=true; tokensGot++; cash+=250; score+=250; stars=Math.min(3, Math.floor(tokensGot/2));
+        sfx(760,0.22,'sine',0,0.2); postScore();
+      }
+    });
+    document.getElementById('cash').textContent=cash;
+    document.getElementById('stars').textContent=stars;
+    document.getElementById('tok').textContent=tokensGot;
+    if(tokensGot===tokens.length){
+      state=STATE.OVER; score+=400; postScore();
+      document.getElementById('endStats').textContent=`Cash $${cash} · Skor ${score} · Bintang ${stars}/3`;
+      document.getElementById('endOverlay').classList.remove('hidden');
+    }
+  }
+
+  function proj(wx,wy,wz,cam){
+    const dx=wx-cam.x, dy=wy-cam.y, dz=wz-cam.z;
+    const tilt=0.56, ry=dy*Math.cos(tilt)-dz*Math.sin(tilt), rz=dy*Math.sin(tilt)+dz*Math.cos(tilt);
+    if(rz<=0.8)return null;
+    const f=Math.min(W,H)*0.9;
+    return { x:W/2+(dx/rz)*f, y:H*0.52-(ry/rz)*f, s:f/rz, z:rz };
+  }
+  function drawB(x,y,z,sx,sy,top,side,cam){
+    const p=proj(x,y,z,cam); if(!p)return;
+    const w=sx*p.s, h=sy*p.s;
+    ctx.fillStyle=side; ctx.fillRect(p.x-w/2, p.y-h, w, h);
+    ctx.fillStyle=top; ctx.fillRect(p.x-w/2, p.y-h-w*0.24, w, w*0.24);
+  }
+  function render(){
+    const focus = inCar ? car : player;
+    const cam = { x:focus.x, y:16, z:focus.z-20 };
+    const sky=ctx.createLinearGradient(0,0,0,H); sky.addColorStop(0,'#0f172a'); sky.addColorStop(0.45,'#1d4ed8'); sky.addColorStop(1,'#0f172a');
+    ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+    // Road grid
+    ctx.strokeStyle='#334155'; ctx.lineWidth=14;
+    for(let g=-32; g<=32; g+=16){
+      const a=proj(g+8,0,-36,cam), b=proj(g+8,0,36,cam); if(a&&b){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+      const c=proj(-36,0,g+8,cam), d=proj(36,0,g+8,cam); if(c&&d){ctx.beginPath();ctx.moveTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.stroke();}
+    }
+    const items=[];
+    buildings.forEach(b=>items.push({z:b.z,fn:()=>drawB(b.x,0,b.z,b.w,b.h,'#475569',b.col,cam)}));
+    traffic.forEach(t=>items.push({z:t.z,fn:()=>drawB(t.x,0,t.z,1.8,1.1,t.col,'#1e293b',cam)}));
+    tokens.forEach(tk=>{if(!tk.t)items.push({z:tk.z,fn:()=>{const p=proj(tk.x,1.5,tk.z,cam);if(!p)return;ctx.fillStyle='#facc15';ctx.beginPath();ctx.arc(p.x,p.y,Math.max(4,p.s*0.6),0,Math.PI*2);ctx.fill();}});});
+    items.push({z:car.z,fn:()=>drawB(car.x,0,car.z,2.0,1.2,'#facc15','#b45309',cam)});
+    if(!inCar) items.push({z:player.z,fn:()=>drawB(player.x,0,player.z,0.9,1.8,'#a4f36c','#15803d',cam)});
+    items.push({z:drone.z,fn:()=>drawB(drone.x,6,drone.z,1.2,0.5,'#fb7185','#be123c',cam)});
+    items.sort((a,b)=>b.z-a.z).forEach(i=>i.fn());
+    // GPS Minimap
+    const ms=74, mx=W-ms-10, my=58;
+    ctx.fillStyle='rgba(7,12,20,0.78)'; ctx.fillRect(mx,my,ms,ms); ctx.strokeStyle='rgba(250,204,21,0.5)'; ctx.strokeRect(mx,my,ms,ms);
+    tokens.forEach(tk=>{if(tk.t)return;ctx.fillStyle='#facc15';ctx.fillRect(mx+(tk.x+36)/72*ms-2,my+(tk.z+36)/72*ms-2,4,4);});
+    ctx.fillStyle='#a4f36c'; ctx.fillRect(mx+(focus.x+36)/72*ms-3,my+(focus.z+36)/72*ms-3,6,6);
+  }
+
+  window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE'){initAudio();toggleCar();}});
+  window.addEventListener('keyup',e=>{keys[e.code]=false;});
+  const pad=document.getElementById('pad'), knob=document.getElementById('knob'); let pid=null;
+  const mv=e=>{const r=pad.getBoundingClientRect();const dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;const mr=r.width*0.36,dist=Math.hypot(dx,dy),s=dist>mr?mr/dist:1;joyX=(dx*s)/mr;joyY=(dy*s)/mr;knob.style.transform=`translate(${dx*s}px,${dy*s}px)`;};
+  pad.addEventListener('pointerdown',e=>{pid=e.pointerId;pad.setPointerCapture(e.pointerId);initAudio();mv(e);});
+  pad.addEventListener('pointermove',e=>{if(e.pointerId===pid)mv(e);});
+  const endP=e=>{if(e.pointerId===pid){pid=null;joyX=0;joyY=0;knob.style.transform='';}};
+  pad.addEventListener('pointerup',endP); pad.addEventListener('pointercancel',endP);
+
+  document.getElementById('btnCar').onclick=()=>{initAudio();toggleCar();};
+  document.getElementById('btnHorn').onclick=()=>{initAudio();sfx(390,0.28,'sawtooth',0,0.16);};
+  document.getElementById('btnStart').onclick=()=>{initAudio();reset();};
+  document.getElementById('btnReplay').onclick=()=>{initAudio();reset();};
+  document.getElementById('btnMute').onclick=e=>{muted=!muted;if(master)master.gain.value=muted?0:0.4;e.target.textContent=muted?'OFF':'SFX';};
+  document.getElementById('btnPause').onclick=e=>{if(state===STATE.PLAY){state=STATE.PAUSE;e.target.textContent='▶';}else if(state===STATE.PAUSE){state=STATE.PLAY;e.target.textContent='II';}};
+  document.getElementById('btnSnap').onclick=()=>{try{canvas.toBlob(b=>{if(!b)return;const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='solara-coast-3d.webp';a.click();},'image/webp',0.88);}catch(_){}};
+  let rec=null,ch=[];
+  document.getElementById('btnRec').onclick=e=>{initAudio();if(rec&&rec.state==='recording'){rec.stop();e.target.textContent='REC';return;}try{const s=canvas.captureStream(30);if(mediaDest)mediaDest.stream.getAudioTracks().forEach(t=>s.addTrack(t));const m=['video/webm;codecs=vp9,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported?.(x))||'';rec=m?new MediaRecorder(s,{mimeType:m}):new MediaRecorder(s);ch=[];rec.ondataavailable=ev=>{if(ev.data.size)ch.push(ev.data);};rec.onstop=()=>{const b=new Blob(ch,{type:m||'video/webm'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='solara-coast-3d.webm';a.click();};rec.start();e.target.textContent='STOP';}catch(_){e.target.textContent='N/A';}};
+
+  function loop(now){const dt=Math.min((now-(last||now))/1000,0.05);last=now;fAcc+=dt;fCnt++;if(fAcc>=0.5){fps=Math.round(fCnt/fAcc);fAcc=0;fCnt=0;}step(dt);render();requestAnimationFrame(loop);}
+  window.QEngineAV={version:'1.1',renderer:'canvas2d',get muted(){return muted;},getStats:()=>({score,state,fps})};
+  resize(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

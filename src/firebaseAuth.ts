@@ -6,6 +6,8 @@ import {
   getRedirectResult,
   GoogleAuthProvider,
   indexedDBLocalPersistence,
+  onAuthStateChanged,
+  reauthenticateWithPopup,
   setPersistence,
   signInWithPopup,
   signInWithRedirect,
@@ -68,8 +70,71 @@ const persistenceReadyPromise = (async () => {
   }
 })();
 
+export const GOOGLE_DRIVE_SCOPES = [
+  'https://www.googleapis.com/auth/drive.file',
+] as const;
+
 export const googleProvider = new GoogleAuthProvider();
+for (const scope of GOOGLE_DRIVE_SCOPES) {
+  googleProvider.addScope(scope);
+}
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+// Google Drive access token is strictly cached in memory (never localStorage/sessionStorage).
+let cachedDriveAccessToken: string | null = null;
+
+onAuthStateChanged(auth, (currentUser) => {
+  if (!currentUser) {
+    cachedDriveAccessToken = null;
+  }
+});
+
+export function getDriveAccessToken(): string | null {
+  return cachedDriveAccessToken;
+}
+
+export function clearDriveAccessToken(): void {
+  cachedDriveAccessToken = null;
+}
+
+function captureDriveAccessTokenFromResult(result: unknown): string | null {
+  try {
+    const credential = GoogleAuthProvider.credentialFromResult(
+      result as Parameters<typeof GoogleAuthProvider.credentialFromResult>[0]
+    );
+    if (credential?.accessToken) {
+      cachedDriveAccessToken = credential.accessToken;
+      return cachedDriveAccessToken;
+    }
+  } catch {
+    // Ignore non-OAuth results cleanly.
+  }
+  return null;
+}
+
+export async function requestDriveAccessToken(): Promise<string> {
+  await persistenceReadyPromise;
+  const result = auth.currentUser
+    ? await reauthenticateWithPopup(auth.currentUser, googleProvider)
+    : await signInWithPopup(auth, googleProvider);
+  const accessToken = captureDriveAccessTokenFromResult(result);
+  if (!accessToken) {
+    throw new Error('Token akses Google Drive tidak tersedia. Silakan coba masuk kembali.');
+  }
+  if (result.user) {
+    writePersistedAuthSession({
+      uid: result.user.uid,
+      email: result.user.email,
+      displayName: result.user.displayName,
+      photoURL: result.user.photoURL,
+      emailVerified: result.user.emailVerified,
+      providerId: result.user.providerData?.[0]?.providerId || 'google.com',
+      source: 'firebase',
+    });
+    void result.user.getIdToken().then((token) => syncServerAuthSession(token)).catch(() => {});
+  }
+  return accessToken;
+}
 
 export function isEmbeddedIframe(): boolean {
   if (typeof window === 'undefined') return false;
@@ -103,6 +168,7 @@ export async function signInWithGoogle() {
   try {
     clearGoogleRedirectFlag();
     const credential = await signInWithPopup(auth, googleProvider);
+    captureDriveAccessTokenFromResult(credential);
     if (credential.user) {
       writePersistedAuthSession({
         uid: credential.user.uid,
@@ -154,6 +220,9 @@ export async function consumeGoogleRedirectResult() {
   await persistenceReadyPromise;
   try {
     const result = await getRedirectResult(auth);
+    if (result) {
+      captureDriveAccessTokenFromResult(result);
+    }
     const activeUser = result?.user ?? auth.currentUser;
     if (activeUser) {
       writePersistedAuthSession({
@@ -174,6 +243,7 @@ export async function consumeGoogleRedirectResult() {
 }
 
 export async function logOut(): Promise<{ warningError?: unknown }> {
+  clearDriveAccessToken();
   clearGoogleRedirectFlag();
   clearPersistedAuthSession();
   try {

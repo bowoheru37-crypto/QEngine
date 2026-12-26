@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Apex Lanes — 3v3 MOBA</title>
+
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="box">
+      <span style="color:var(--blue)">KDA <b id="kda">0/0/0</b></span>
+      <span>LV:<b id="lv">1</b></span>
+      <span style="color:var(--gold)">G:<b id="gold">120</b></span>
+      <span>Core:<b id="blueCore">100</b>% vs <b id="redCore">100</b>%</span>
+    </div>
+    <div class="box">
+      <button class="btn gold" id="btnShop" type="button">+ATK (100G)</button>
+      <button class="btn" id="btnSnap" type="button">WebP</button>
+      <button class="btn" id="btnRec" type="button">REC</button>
+      <button class="btn" id="btnMute" type="button">SFX</button>
+      <button class="btn" id="btnPause" type="button">II</button>
+    </div>
+  </div>
+  <div class="touch">
+    <div class="pad" id="pad"><div class="knob" id="knob"></div></div>
+    <div class="acts">
+      <button class="btn" id="btnRecall" type="button">HEAL</button>
+      <button class="btn" id="btnS1" type="button">S1</button>
+      <button class="btn" id="btnS2" type="button">S2</button>
+      <button class="btn" id="btnS3" type="button">ULT</button>
+      <button class="btn primary" id="btnAtk" type="button">ATK</button>
+    </div>
+  </div>
+  <div class="overlay" id="menuOverlay">
+    <div class="modal">
+      <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="14" fill="#0d1e32" stroke="#38bdf8" stroke-width="2"/><path d="M12 52L52 12" stroke="#a4f36c" stroke-width="4" opacity=".5"/><circle cx="18" cy="46" r="7" fill="#38bdf8"/><circle cx="46" cy="18" r="7" fill="#f43f5e"/></svg>
+      <h1>Apex Lanes 3v3</h1>
+      <p>MOBA 3v3 cepat: minion wave, tower pertahanan, Core Crystal, 3 hero orisinal, skill 1/2/ULT, shop upgrade, minimap real-time, dan audio 3D HRTF.</p>
+      <div class="heroes" id="heroPick">
+        <button class="btn sel" data-hero="0" type="button">Vanguard</button>
+        <button class="btn" data-hero="1" type="button">Arcane</button>
+        <button class="btn" data-hero="2" type="button">Archer</button>
+      </div>
+      <button class="btn primary" id="btnStart" type="button">Mulai Match</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="endOverlay">
+    <div class="modal">
+      <h1 id="endTitle">VICTORY!</h1>
+      <p id="endStats"></p>
+      <button class="btn primary" id="btnReplay" type="button">Main Lagi</button>
+    </div>
+  </div>
+</div>
+
+<script src="./app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "schema": "qengine-web-media-manifest/v2",
+  "title": "Crystal Isle: Altar Guardian",
+  "dimension": "3D",
+  "capabilities": {
+    "webAudio": true,
+    "audioWorklet": false,
+    "spatialAudio3d": true,
+    "convolverReverb": true,
+    "audioStreamDestination": true,
+    "webImageSvg": true,
+    "webImageRasterSnapshot": true,
+    "webpSupport": false,
+    "webVideoCapture": false,
+    "webmMuxSupport": false,
+    "canvas2d": true,
+    "webgl": true,
+    "webgl2": false,
+    "contextLossRecovery": true
+  },
+  "extractedAssets": [
+    "assets/visual-1.svg",
+    "assets/visual-2.svg",
+    "assets/visual-3.svg",
+    "assets/visual-4.svg"
+  ]
+}

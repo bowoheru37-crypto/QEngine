@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compileMungilTypedSource, runMungilTypedSource } from "../src/lib/mungilTypedCompiler";
+import {
+  compileMungilTypedProgramToNative,
+  compileMungilTypedSource,
+  runMungilTypedSource,
+} from "../src/lib/mungilTypedCompiler";
 
 test("composes source parsing, typed validation and constant optimization", () => {
   const compiled = compileMungilTypedSource("{ let score: f64 = 40; score + (1 + 1) }");
@@ -33,4 +37,33 @@ test("applies parser and execution budgets without unbounded work", () => {
   const limited = runMungilTypedSource("{ let value: f64 = 1; value + value + value }", {}, { maxSteps: 2 });
   assert.equal(limited.ok, false);
   assert.equal(limited.diagnostics[0]?.code, "RUNTIME_EXECUTION");
+});
+
+test("bridges typed multi-function programs to MGB2, WASM32, and C99 with exact parity", async () => {
+  const f64Bridge = compileMungilTypedProgramToNative(`{
+    fn square(n: f64) -> f64 { n * n }
+    fn dist_sq(dx: f64, dy: f64) -> f64 { square(dx) + square(dy) }
+    {
+      let scale: f64 = 2;
+      dist_sq(3, 4) * scale
+    }
+  }`);
+  assert.equal(f64Bridge.ok, true);
+  assert.equal(f64Bridge.typedValue, 50);
+  assert.equal(f64Bridge.parityVerified, true);
+  assert.ok(f64Bridge.nativeCompile && f64Bridge.nativeCompile.compactBytecode.byteLength > 10);
+  assert.ok(f64Bridge.c99Header && f64Bridge.c99Header.includes("#include <stdint.h>"));
+
+  const wasmMod = await WebAssembly.compile(new Uint8Array(f64Bridge.nativeCompile!.wasm).buffer as ArrayBuffer);
+  const wasmInst = await WebAssembly.instantiate(wasmMod);
+  assert.equal((wasmInst.exports.run as () => number)(), 50);
+
+  const boolBridge = compileMungilTypedProgramToNative(`{
+    fn in_range(v: f64, max_v: f64) -> bool { v < max_v && true }
+    in_range(25, 30)
+  }`);
+  assert.equal(boolBridge.ok, true);
+  assert.equal(boolBridge.typedValue, true);
+  assert.equal(boolBridge.nativeCompile?.result, 1);
+  assert.equal(boolBridge.parityVerified, true);
 });

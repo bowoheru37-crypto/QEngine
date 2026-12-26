@@ -21,7 +21,7 @@ const sample3DGame: GeneratedGame = {
   controls: ['Arrow keys', 'Touch drag'],
   announcerLine: 'Launch engaged!',
   assetManifest: ['Orbital Ship Mesh', 'GL Compatibility Rim Shader'],
-  htmlGame: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>const dpr=Math.min(devicePixelRatio,1.5);window.parent.postMessage({type:"qengine-score",score:10},"*");</script></body></html>',
+  htmlGame: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{--a:#a4f36c}@media (prefers-reduced-motion: reduce){*{animation:none}}</style></head><body><canvas id="c"></canvas><button id="mute-btn">Mute</button><script>const dpr=Math.min(devicePixelRatio,1.5);const AC=window.AudioContext;window.parent.postMessage({type:"qengine-score",score:10},"*");</script></body></html>',
   godotProject: 'config_version=5\n[rendering]\nrenderer/rendering_method="gl_compatibility"\nanti_aliasing/quality/msaa_3d=0\n',
   godotMainScene: '[gd_scene format=3]\n[node name="Main" type="Node3D"]\n[node name="Camera3D" type="Camera3D" parent="."]\nfov = 70\n[node name="WorldEnvironment" type="WorldEnvironment" parent="."]\n[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]\n',
   godotMainScript: 'extends Node3D\n',
@@ -77,7 +77,37 @@ test('workspaceAdapter compiles Mungil MGB1 + MGB2 Compact + WebAssembly MVP wit
   assert.ok(files.some((f) => f.path === 'index.html'));
   assert.ok(files.some((f) => f.path === 'game.dna.json'));
   const diagnostics = runStaticDiagnostics(sample3DGame);
-  assert.ok(diagnostics.every((d) => d.severity === 'ok'));
+  assert.ok(diagnostics.every((d) => d.severity === 'ok'), JSON.stringify(diagnostics));
+
+  const bareDiagnostics = runStaticDiagnostics({
+    ...sample3DGame,
+    htmlGame: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>const x=1;</script></body></html>',
+  });
+  const byId = new Map(bareDiagnostics.map((d) => [d.id, d.severity]));
+  assert.equal(byId.get('html-audio'), 'warn');
+  assert.equal(byId.get('html-visual-stack'), 'warn');
+  assert.equal(byId.get('html-css-motion'), 'warn');
+  assert.equal(byId.get('html-webgl-safety'), 'ok');
+
+  const webglUnsafe = runStaticDiagnostics({
+    ...sample3DGame,
+    htmlGame: '<!doctype html><html><body><canvas id="c"></canvas><script>c.getContext("webgl2");</script></body></html>',
+  });
+  const webglUnsafeById = new Map(webglUnsafe.map((d) => [d.id, d.severity]));
+  assert.equal(webglUnsafeById.get('html-webgl-safety'), 'warn');
+
+  assert.equal(byId.get('html-spatial-audio'), 'warn');
+  const spatialDiagnostics = runStaticDiagnostics({
+    ...sample3DGame,
+    htmlGame:
+      '<!doctype html><html><body><canvas id="c"></canvas><script>const ac = new AudioContext(); const p = ac.createPanner(); p.panningModel = "HRTF"; ac.createConvolver(); c.toBlob(()=>{}, "image/webp"); new MediaRecorder(c.captureStream(30), { mimeType: "video/webm;codecs=vp9,opus" });</script></body></html>',
+  });
+  const spatialCheck = spatialDiagnostics.find((d) => d.id === 'html-spatial-audio');
+  const visualCheck = spatialDiagnostics.find((d) => d.id === 'html-visual-stack');
+  assert.equal(spatialCheck?.severity, 'ok');
+  assert.match(spatialCheck?.detail || '', /HRTF.*ConvolverNode/);
+  assert.match(visualCheck?.detail || '', /WebP/);
+  assert.match(visualCheck?.detail || '', /WebM/);
 });
 
 test('prepared Mungil WASM runner reuses one compiled program across changing tick parameters', async () => {

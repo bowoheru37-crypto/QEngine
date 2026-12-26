@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>StrikeZone 3D — Tactical FPS</title>
+
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <svg class="cross" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2V8M12 16V22M2 12H8M16 12H22" stroke="#facc15" stroke-width="2"/><circle cx="12" cy="12" r="1.5" fill="#ef4444"/></svg>
+  <div class="hud">
+    <div class="box">
+      <span>HP:<b id="hp">100</b></span>
+      <span>AR:<b id="armor">60</b></span>
+      <span>Elim:<b id="kills">0</b></span>
+      <span>Sisa:<b id="alive">7</b></span>
+      <span id="ammoTxt">RIFLE 30/30</span>
+    </div>
+    <div class="box">
+      <button class="btn" id="btnSnap" type="button">WebP</button>
+      <button class="btn" id="btnRec" type="button">REC</button>
+      <button class="btn" id="btnMute" type="button">SFX</button>
+      <button class="btn" id="btnPause" type="button">II</button>
+    </div>
+  </div>
+  <div class="touch">
+    <div class="pad" id="pad"><div class="knob" id="knob"></div></div>
+    <div class="acts">
+      <button class="btn" id="w1" type="button">1</button>
+      <button class="btn" id="w2" type="button">2</button>
+      <button class="btn active" id="w3" type="button">3</button>
+      <button class="btn" id="btnR" type="button">R</button>
+      <button class="btn primary" id="btnFire" type="button">FIRE</button>
+    </div>
+  </div>
+  <div class="overlay" id="menuOverlay">
+    <div class="modal">
+      <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="14" fill="#1b1912" stroke="#facc15" stroke-width="2"/><circle cx="32" cy="32" r="15" fill="none" stroke="#facc15" stroke-width="2.5"/><path d="M32 10V22M32 42V54M10 32H22M42 32H54" stroke="#ef4444" stroke-width="2.5"/></svg>
+      <h1>StrikeZone 3D</h1>
+      <p>FPS tactical 3D raycast compound dengan shrinking safe zone, 3 senjata (Pistol/SMG/Rifle), radar minimap, bot AI patroli, medkit, dan audio tembakan 3D HRTF surround + reverb.</p>
+      <button class="btn primary" id="btnStart" type="button">Terjun ke Zona</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="endOverlay">
+    <div class="modal">
+      <h1 id="endTitle">Eliminated</h1>
+      <p id="endStats"></p>
+      <button class="btn primary" id="btnReplay" type="button">Main Lagi</button>
+    </div>
+  </div>
+</div>
+
+<script src="./app.js" defer></script>
+</body>
+</html>

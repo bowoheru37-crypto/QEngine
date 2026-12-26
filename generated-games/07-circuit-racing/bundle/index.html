@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Apex Circuit GP — 3D Racing</title>
+
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="box">
+      <span>POS <b id="pos">1</b>/6</span>
+      <span>LAP <b id="lap">1</b>/3</span>
+      <span style="color:var(--lime)"><b id="spd">0</b> km/h</span>
+      <span style="color:var(--cyan)">N2O:<b id="nitro">100</b>%</span>
+      <span id="time">0.0s</span>
+    </div>
+    <div class="box">
+      <button class="btn" id="btnSnap" type="button">WebP</button>
+      <button class="btn" id="btnRec" type="button">REC</button>
+      <button class="btn" id="btnMute" type="button">SFX</button>
+      <button class="btn" id="btnPause" type="button">II</button>
+    </div>
+  </div>
+  <div class="touch">
+    <div class="grp">
+      <button class="btn" id="btnLeft" type="button" aria-label="Left">◀</button>
+      <button class="btn" id="btnRight" type="button" aria-label="Right">▶</button>
+    </div>
+    <div class="grp">
+      <button class="btn" id="btnBrake" type="button">REM</button>
+      <button class="btn nitro" id="btnNitro" type="button">N2O</button>
+      <button class="btn primary" id="btnGas" type="button">GAS</button>
+    </div>
+  </div>
+  <div class="overlay" id="menuOverlay">
+    <div class="modal">
+      <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="14" fill="#1e1714" stroke="#fb923c" stroke-width="2"/><path d="M14 48L28 16H36L50 48" stroke="#f8fafc" stroke-width="4" fill="none"/><path d="M32 22V48" stroke="#fb923c" stroke-width="3" stroke-dasharray="6 5"/></svg>
+      <h1>Apex Circuit GP</h1>
+      <p>Balapan sirkuit 3D perspektif sejati 3 lap dengan kurva, kerb merah-putih, 5 mobil AI kompetitor, boost nitro, speedometer digital, minimap lintasan, dan audio mesin RPM 3D HRTF.</p>
+      <button class="btn primary" id="btnStart" type="button">Start Race</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="endOverlay">
+    <div class="modal">
+      <h1 id="endTitle">FINISH!</h1>
+      <p id="endStats"></p>
+      <button class="btn primary" id="btnReplay" type="button">Balap Lagi</button>
+    </div>
+  </div>
+</div>
+
+<script src="./app.js" defer></script>
+</body>
+</html>

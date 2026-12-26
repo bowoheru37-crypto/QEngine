@@ -1,0 +1,18 @@
+:root{--bg:#0b0e18;--panel:rgba(12,16,28,.86);--line:rgba(251,146,60,.36);--accent:#fb923c;--lime:#a4f36c;--cyan:#38bdf8;--text:#f8fafc;--muted:#94a3b8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;user-select:none}
+#app{position:relative;width:100%;height:100%}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;pointer-events:none;z-index:10}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:clamp(11px,2.5vw,13px);pointer-events:auto}
+.btn{min-width:44px;min-height:44px;padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(15,23,42,.92);color:var(--text);font-weight:700;font-size:clamp(11px,2.6vw,13px);cursor:pointer}
+.btn.primary{background:var(--accent);color:#111;border-color:var(--accent)}
+.btn.nitro{background:#0284c7;border-color:#38bdf8;color:#fff}
+.touch{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;pointer-events:none;z-index:12}
+.grp{display:flex;gap:6px;pointer-events:auto}
+.overlay{position:absolute;inset:0;background:rgba(6,8,14,.86);display:flex;align-items:center;justify-content:center;padding:16px;z-index:35;pointer-events:auto}
+.overlay.hidden{display:none}
+.modal{width:min(440px,100%);background:#101524;border:1px solid var(--line);border-radius:16px;padding:20px;text-align:center}
+.modal h1{margin:8px 0 6px;font-size:clamp(22px,6vw,30px)}
+.modal p{margin:0 0 14px;color:var(--muted);font-size:clamp(12px,3vw,14px);line-height:1.45}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}

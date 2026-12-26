@@ -77,37 +77,23 @@ import {
   validateGeneratedGamePayload,
   validateRefinedGamePayload,
 } from './server/aiSchemaValidator.ts';
+import { getEnvironmentSummary, loadAndValidateServerEnv } from './server/envConfig.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const configuredPort = Number(process.env.PORT ?? 3000);
-if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 65535) {
-  throw new Error('PORT must be an integer between 1 and 65535.');
+const serverEnv = loadAndValidateServerEnv();
+for (const warning of serverEnv.warnings) {
+  console.warn(`[QEngine Env] ${warning}`);
 }
-const PORT = configuredPort;
-const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? '0');
-if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 10) {
-  throw new Error('TRUST_PROXY_HOPS must be an integer between 0 and 10.');
-}
+const PORT = serverEnv.port;
+const trustProxyHops = serverEnv.trustProxyHops;
 if (trustProxyHops > 0) app.set('trust proxy', trustProxyHops);
 
-const rawRedisRestUrl = process.env.UPSTASH_REDIS_REST_URL;
-const redisRestUrl = rawRedisRestUrl?.endsWith('/') ? rawRedisRestUrl.slice(0, -1) : rawRedisRestUrl;
-const redisRestToken = process.env.UPSTASH_REDIS_REST_TOKEN;
-if (Boolean(redisRestUrl) !== Boolean(redisRestToken)) {
-  throw new Error('UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN must be configured together.');
-}
-if (process.env.NODE_ENV === 'production' && process.env.REQUIRE_SHARED_RATE_LIMIT === 'true' && !redisRestUrl) {
-  throw new Error('Shared rate limiting is required but Upstash Redis is not configured.');
-}
-const referenceUrlAllowedHosts = new Set(
-  (process.env.REFERENCE_URL_ALLOWED_HOSTS || '')
-    .split(',')
-    .map((host) => { const normalized = host.trim().toLowerCase(); return normalized.endsWith('.') ? normalized.slice(0, -1) : normalized; })
-    .filter(Boolean)
-);
+const redisRestUrl = serverEnv.redisRestUrl;
+const redisRestToken = serverEnv.redisRestToken;
+const referenceUrlAllowedHosts = new Set(serverEnv.referenceUrlAllowedHosts);
 
 app.disable('x-powered-by');
 
@@ -816,37 +802,39 @@ async function runGameGenerationPipeline(
 
   const dimensionRules =
     !input.includeGodot
-      ? `BROWSER-FIRST RENDERING RULES:\n- DETECTED DIMENSION: ${dimension}.\n- Deliver only a complete playable HTML5 browser game; do not generate Godot scenes, scripts, shaders, project files, or engine module references.\n- For 2D, use Canvas 2D with crisp layered visuals, parallax, responsive scaling, pooled particles and readable HUD.\n- For 3D, use real WebGL or mathematically correct perspective 3D Canvas projection with depth sorting, near-plane clipping, backface culling and lighting; do not fake 3D with flat UI boxes.\n- Support keyboard/mouse and mobile touch, pointer cancellation, reduced motion, accessible menus, resize/orientation changes, and graceful WebGL fallback.`
+      ? `BROWSER-FIRST RENDERING & WEB AUDIOVISUAL RULES:\n- DETECTED DIMENSION: ${dimension}.\n- Deliver only a complete playable HTML5 browser game; do not generate Godot scenes, scripts, shaders, project files, or engine module references.\n- For 2D, support layered Canvas 2D and/or raw WebGL 2D GLSL shaders (zero-dependency fullscreen quad or batch) with parallax depth, lighting gradients, crisp silhouettes, inline SVG emblems/icons, pooled particles, and readable HUD.\n- For 3D, use genuine zero-dependency WebGL1/WebGL2 (GLSL ES 1.00 vertex/fragment shaders, perspective projection, depth buffer, lighting, Fresnel rim, exponential fog, and webglcontextlost recovery) OR mathematically correct perspective 3D Canvas projection with depth sorting, near-plane clipping, backface culling, and automatic Canvas 2D fallback; never fake 3D with flat UI boxes.\n- 3D SURROUND AUDIO & AMBIENT SYNTHESIS: Synthesize immersive ambient beds & SFX directly in browser using Web Audio API (PannerNode with panningModel='HRTF', AudioListener tracking camera/pointer, orbiting ambient harmonic drone + filtered pink-noise wind layers, procedural ConvolverNode reverb IR, DynamicsCompressorNode, and optional MediaStreamAudioDestinationNode for muxing audio into WebM captures) with safe try/catch unlock and >= 44px Mute toggle.\n- WEB IMAGE (SVG/WebP/PNG) & VIDEO (WebM/MP4/WebVTT) READINESS: Generate crisp inline SVG graphics and procedural Canvas/offscreen textures exportable via WebP (canvas.toBlob('image/webp', 0.88) with PNG fallback). Keep animation driven by requestAnimationFrame + clamped dt so canvas.captureStream(30) + MediaRecorder (video/webm;codecs=vp9,opus -> vp8,opus -> webm -> mp4) muxes video and 3D surround audio cleanly without flicker or tainting.\n- Craft cohesive CSS art direction (:root custom properties, clamp() fluid typography, safe-area-inset padding, crisp single-elevation HUD panels, @media (prefers-reduced-motion: reduce)).\n- Support keyboard/mouse and mobile touch, pointer cancellation, accessible menus with focus-visible rings, resize/orientation changes, and graceful WebGL/Audio fallback.`
       : dimension === '3D'
       ? `3D RENDERING & GODOT 4 ARCHITECTURE (CRITICAL FOR 3D QUALITY):
 - DETECTED DIMENSION: 3D! Both htmlGame AND Godot 4 files MUST be genuine real-time 3D!
-- In htmlGame: Implement a fast, zero-dependency 3D software-accelerated engine on Canvas (true 3D world space Vec3, Transform3D/Basis camera rotation + banking, perspective projection with near-plane Z-clipping, backface culling, painter's depth sorting, directional light dot-product face shading + specular rim highlights, exponential horizon distance fog, sky/starfield dome, 3D wireframe/solid ground grid, multi-faceted 3D ships/cars/pillars/targets/bosses, 3D pooled particle bursts, camera FOV kick & hit-stop shake). NEVER fake 3D with flat 2D boxes — every entity must rotate/translate in true 3D (x, y, z) relative to a dynamic 3D camera!
+- In htmlGame: Implement a fast, zero-dependency real-time WebGL1/WebGL2 (GLSL ES 1.00 with webglcontextlost recovery + Canvas 2D fallback) OR true 3D software-accelerated Canvas engine (Vec3 world space, Transform3D/Basis camera rotation + banking, perspective projection with near-plane Z-clipping, backface culling, painter's depth sorting, directional light dot-product face shading + specular rim highlights, exponential horizon distance fog, sky/starfield dome, 3D ground grid, multi-faceted 3D ships/cars/pillars/targets/bosses, 3D pooled particle bursts, camera FOV kick & hit-stop shake). NEVER fake 3D with flat 2D boxes — every entity must rotate/translate in true 3D (x, y, z) relative to a dynamic 3D camera!
 - In godotMainScene: Valid [gd_scene load_steps=6 format=3] with Node3D root, WorldEnvironment (ProceduralSkyMaterial + exponential fog), DirectionalLight3D, Camera3D (FOV 70), CharacterBody3D/Node3D player & enemies, and CanvasLayer mobile touch HUD.
 - In godotMainScript: Complete GDScript 4.x extending Node3D using Transform3D, Basis.looking_at(), Quaternion.slerp(), AABB collision checks, RandomNumberGenerator seeded PCG, Engine.max_fps = 60, pooled 3D node arrays, and InputEventScreenTouch/Drag virtual joystick + action buttons.
 - In godotAssetsScript: GDScript 4.x factory (extends Node) building procedural ArrayMesh / BoxMesh / PrismMesh / CylinderMesh, StandardMaterial3D PBR materials (albedo, metallic, roughness, emission), ShaderMaterial loading res://shaders/mobile_fx.gdshader, and AudioStreamRandomizer SFX pitch variance.
 - In godotShader: Valid Godot 4 spatial shader (shader_type spatial; render_mode diffuse_lambert, specular_schlick_ggx;) with fresnel rim glow, pulse emission uniform, and distance fog blend tuned for gl_compatibility.`
       : `2D RENDERING & GODOT 4 ARCHITECTURE:
 - DETECTED DIMENSION: 2D!
-- In htmlGame: Rich multi-layered procedural Canvas 2D visuals, parallax layers, crisp silhouettes, hit-flash, screen shake, floating score popups, and pooled particles.
+- In htmlGame: Rich multi-layered procedural Canvas 2D / optional WebGL 2D GLSL shader visuals, parallax layers, crisp silhouettes, inline SVG vector emblems, hit-flash, screen shake, floating score popups, and pooled particles.
 - In godotMainScene: Valid [gd_scene load_steps=2 format=3] with Node2D root, Camera2D, and CanvasLayer touch HUD referencing scripts/main.gd.
 - In godotMainScript: Complete GDScript 4.x using Engine.max_fps = 60, Vector2/AABB/AStarGrid2D, RandomNumberGenerator, object pooling, and Input/touch handling.
 - In godotAssetsScript: GDScript 4.x procedural palette, CanvasItem polygon drawing helpers, and AudioStreamRandomizer SFX helpers.
 - In godotShader: Valid Godot 4 canvas_item shader (shader_type canvas_item;) providing crisp neon rim / hit-flash uniform effect for gl_compatibility.`;
 
-  const systemInstruction = `${input.includeGodot ? 'You are QEngine Principal Game Architect & Godot 4 Systems Engineer. Build a cohesive playable HTML5 game and a complete optional Godot 4 Web project grounded in verified local engine source.' : 'You are QEngine Principal Browser Game Architect. Build a cohesive, production-minded HTML5 game for modern desktop and mobile browsers. Do not create Godot project artifacts in browser-only mode.'}
+  const systemInstruction = `${input.includeGodot ? 'You are QEngine Principal Game Architect & Godot 4 Systems Engineer. Build a cohesive playable HTML5 game and a complete optional Godot 4 Web project grounded in verified local engine source.' : 'You are QEngine Principal Browser Game & Web Media Architect (HTML/CSS/JS, Web Audio, Web Image/SVG, Web Video & WebGL 2D/3D). Build a cohesive, production-minded browser game with zero external dependencies. Do not create Godot project artifacts in browser-only mode.'}
 
 ${dimensionRules}
 
-STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, from 320 CSS px upward):
-- Output a complete standalone <!doctype html><html>...</html> document with inline <style> and <script>.
-- ZERO external URLs, zero CDN imports, zero window.alert/confirm/prompt.
+STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, from 280 CSS px upward):
+- Output a complete standalone <!doctype html><html>...</html> document with clean semantic HTML5, structured inline <style> (using :root tokens, clamp(), @media (prefers-reduced-motion: reduce), env(safe-area-inset-*)), crisp inline <svg> emblems/UI icons (no <script> inside SVG), and modular inline <script>.
+- ZERO external URLs (only standard SVG xmlns="http://www.w3.org/2000/svg" is allowed), zero CDN imports, zero @import, zero fetch/XHR/WebSocket, zero window.alert/confirm/prompt.
 - SANDBOX STORAGE SAFETY: The game runs inside a sandboxed iframe. NEVER access localStorage or sessionStorage directly without try/catch (store bestScore in an in-memory JS variable or wrap storage reads/writes in try/catch).
 - RELIABLE START & CONTROLS: The Start button (and Play Again / Pause / Mute) must sit inside a crisp overlay (z-index >= 30, pointer-events: auto), bind a clean click handler wrapping initAudio() in try/catch, immediately hide the overlay, and enter PLAYING state. Ensure initial spawns, checkpoints, and hazards have safe clearance with ZERO instant-death or instant-win bugs.
-- Clean GameState machine: TITLE_MENU -> PLAYING -> PAUSED -> GAME_OVER.
+- Clean GameState machine: TITLE_MENU -> PLAYING -> PAUSED -> GAME_OVER, plus lightweight read-only metadata hook window.QEngineAV = { version: '1.1', renderer: 'canvas2d|webgl2d|webgl3d', muted: false, getStats: () => ({ score, state, fps }) }.
+- WEBGL SAFETY: If using WebGL1/WebGL2, validate shader/program compile logs, bind webglcontextlost/webglcontextrestored listeners, limit GLSL ES 1.00 loops to constant bounds, and fall back gracefully to Canvas 2D when WebGL is unavailable.
 - Cap devicePixelRatio at 1.5 (const dpr = Math.min(window.devicePixelRatio || 1, 1.5)) and scale rendering to the actual viewport and device performance.
 - Fixed/clamped delta-time loop (dt = Math.min((now - last) / 1000, 0.05)) and pre-allocated/bounded particle arrays (max 60 particles, zero per-frame DOM churn).
-- Synthesize multi-layered Web Audio API sound effects (unlocked safely inside try/catch on first tap/click/key) with a visible Mute toggle (>= 44px touch target).
-- Ergonomic Portrait Mobile Controls + Desktop Controls: Support BOTH Desktop (WASD / Arrow keys / Space / Mouse) AND Mobile Touchscreens (responsive drag-to-steer / virtual thumb pad + large >=52px action buttons with touch-action: none and pointerdown/pointerup/pointercancel handlers, zero horizontal overflow down to 320px).
+- WEB AUDIO 3D SURROUND ENGINE: Synthesize rich Web Audio API soundscapes directly in browser (master DynamicsCompressorNode/GainNode, ADSR gain envelopes, BiquadFilterNode sweeps, 3D HRTF PannerNode + AudioListener spatial positioning for ambient beds/SFX, procedural ConvolverNode reverb IR, optional inline Blob AudioWorkletProcessor & MediaStreamAudioDestinationNode for WebM muxing, distinct action/hit/combo/game-over SFX) unlocked safely inside try/catch on first user gesture, with a visible Mute toggle (>= 44px touch target).
+- WEB IMAGE (WebP/PNG/SVG) & VIDEO (WebM/MP4) COMPATIBILITY: Keep canvas rendering clean (preserveDrawingBuffer optional or render-on-demand snapshot) so WebP snapshots (canvas.toBlob('image/webp', q) with PNG fallback) and optional muxed WebM/MP4 MediaRecorder capture (canvas.captureStream(30) + MediaStreamAudioDestinationNode audio track, codecs=vp9,opus) work without security tainting or external resources.
+- Ergonomic Portrait Mobile Controls + Desktop Controls: Support BOTH Desktop (WASD / Arrow keys / Space / Mouse) AND Mobile Touchscreens (responsive drag-to-steer / virtual thumb pad + clamp()-sized action buttons >=44px with touch-action: none and pointerdown/pointerup/pointercancel handlers; use flex-wrap on HUD/touch bars below 360px so there is zero horizontal overflow down to 280px).
 - Always post score updates to the parent studio via:
   try { window.parent.postMessage({ type: 'qengine-score', score: Math.floor(score) }, '*'); } catch (e) {}
 - Game Over screen must display final score/stats and offer an instant "Play Again" button.`;
@@ -1289,6 +1277,7 @@ app.get('/api/health', (_req, res) => {
     firebaseAuthConfigured: Boolean(getConfiguredFirebaseProjectId()),
     authRequired: isUserAuthRequired(),
     generationProviders: getGenerationProviderStatus(),
+    envConfig: getEnvironmentSummary(serverEnv),
   });
 });
 
@@ -2035,8 +2024,8 @@ app.post(
       includeGodot ? `\nCURRENT scripts/main.gd:\n${(currentGame.godotMainScript || '').slice(0, 40000)}` : '',
     ].filter(Boolean).join('\n');
     const systemInstruction = includeGodot
-      ? `You are QEngine Game Patch Engineer. Preserve working HTML5 controls, DPR <= ${QUALITY_PRESETS[qualityPreset].maxDpr} scaling, target ${targetFps ?? QUALITY_PRESETS[qualityPreset].targetFps} FPS, Web Audio SFX, responsive mobile touch and desktop input, and score events while updating the HTML5 and Godot Web project.`
-      : `You are QEngine Browser Game Patch Engineer. Return only a complete, self-contained HTML5 game. Preserve working gameplay, responsive keyboard/touch controls, DPR <= ${QUALITY_PRESETS[qualityPreset].maxDpr}, target ${targetFps ?? QUALITY_PRESETS[qualityPreset].targetFps} FPS, accessibility, performance, safe storage and QEngine score events.`;
+      ? `You are QEngine Game Patch & Web Media Engineer. Preserve working HTML5 controls, fluid CSS (:root, clamp, prefers-reduced-motion), inline SVG/WebP/PNG/Canvas/WebGL 2D/3D visuals (with context-loss recovery & Canvas 2D fallback), DPR <= ${QUALITY_PRESETS[qualityPreset].maxDpr} scaling, target ${targetFps ?? QUALITY_PRESETS[qualityPreset].targetFps} FPS, browser-native 3D HRTF surround Web Audio (PannerNode/ConvolverNode/AudioWorklet) SFX & ambient synthesis, muxed WebM capture readiness (MediaStreamAudioDestinationNode), responsive mobile touch (<360px safe) and desktop input, and score events while updating the HTML5 and Godot Web project.`
+      : `You are QEngine Browser Game & Web Media Patch Engineer. Return only a complete, self-contained HTML5 document with zero external URLs (only SVG xmlns="http://www.w3.org/2000/svg"). Preserve and elevate semantic HTML5, responsive CSS (clamp, prefers-reduced-motion, <360px safe controls), inline SVG/WebP/PNG/Canvas/WebGL 2D & 3D shaders (with webglcontextlost recovery & Canvas 2D fallback), browser-native 3D HRTF surround Web Audio (PannerNode, AudioListener, procedural ConvolverNode reverb, AudioWorklet) with safe unlock & mute toggle, muxed WebM captureStream/MediaRecorder readiness (vp9,opus + audio stream), DPR <= ${QUALITY_PRESETS[qualityPreset].maxDpr}, target ${targetFps ?? QUALITY_PRESETS[qualityPreset].targetFps} FPS, accessibility, safe storage, and QEngine score events.`;
     const responseSchema = includeGodot ? GAME_REFINE_SCHEMA : BROWSER_GAME_REFINE_SCHEMA;
     const refineSignal = AbortSignal.any([requestAbort.signal, AbortSignal.timeout(75_000)]);
     let rawText: string;

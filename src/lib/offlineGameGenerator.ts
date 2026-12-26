@@ -1,10 +1,20 @@
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
-import { buildConstructiveDrawingPlan, type ConstructiveDrawingPlan } from './constructiveDrawing';
+import {
+  buildConstructiveDrawingPlan,
+  generateConstructiveFaceLandmarks68,
+  type ConstructiveDrawingPlan,
+} from './constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
-import { hasPositivePromptMatch } from './promptSemantics';
+import { hasPositivePromptMatch, isPromptClauseNegatedAt } from './promptSemantics';
 import { bytesToBase64 } from './gameAssets';
 import { synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
-import { createProceduralRefinementSchedule, hashString32, refineProceduralSvg, refineProceduralParallaxLayers } from './proceduralRefinement';
+import {
+  createCreativeSeed32,
+  createProceduralRefinementSchedule,
+  hashString32,
+  refineProceduralParallaxLayers,
+  refineProceduralSvg,
+} from './proceduralRefinement';
 
 export type OfflineGameArchetype = 'arena' | 'runner' | 'puzzle' | 'tower-defense';
 
@@ -87,27 +97,7 @@ function hash32(value: string): number {
   return hashString32(value);
 }
 
-/**
- * Create a per-generation seed. Crypto is used when available; the fallback
- * deliberately runs when the API is absent as well as when it throws.
- * This seed is for creative variation only, never for security decisions.
- */
-export function createOfflineSeed(
-  cryptoSource: Pick<Crypto, 'getRandomValues'> | null = globalThis.crypto,
-  fallbackNow = Date.now(),
-  fallbackRandom = Math.random()
-): number {
-  try {
-    if (cryptoSource && typeof cryptoSource.getRandomValues === 'function') {
-      const values = new Uint32Array(1);
-      cryptoSource.getRandomValues(values);
-      return values[0]!;
-    }
-  } catch {
-    // Continue to the non-cryptographic fallback for visual variation only.
-  }
-  return (fallbackNow ^ Math.floor(fallbackRandom * 0xffffffff)) >>> 0;
-}
+export const createOfflineSeed = createCreativeSeed32;
 
 function freshSeed(): number {
   return createOfflineSeed();
@@ -142,8 +132,7 @@ function applyExplicitPromptColors(
     const re = new RegExp(pattern.source, 'gi');
     let match: RegExpExecArray | null;
     while ((match = re.exec(prompt)) !== null) {
-      const prefix = prompt.slice(Math.max(0, match.index - 48), match.index);
-      if (/\b(no|not|without|exclude|avoid|tanpa|bukan|jangan|hindari)\s+(?:[\p{L}\p{N}_-]+\s+){0,3}$/iu.test(prefix)) continue;
+      if (isPromptClauseNegatedAt(prompt, match.index, 48)) continue;
       matches.push({ index: match.index, color, token: match[0].toLocaleLowerCase('id') });
     }
   }
@@ -342,24 +331,44 @@ function buildOfflineSceneSvg(plan: OfflineGamePlan): string {
   };
   const semanticMarkup = plan.semanticFeatures.map((feature) => semanticOverlay[feature]).join('');
 
+  const glowSeed = hash32(`${plan.fingerprint}:${plan.seed}:glow`);
+  const glowX = 160 + (glowSeed % 640);
+  const glowY = 95 + ((glowSeed >>> 10) % 165);
+  const glowR = 170 + ((glowSeed >>> 18) % 120);
+  const midgroundRidge = Array.from({ length: 8 }, (_, idx) => {
+    const val = hash32(`${plan.fingerprint}:${plan.seed}:ridge:${idx}`);
+    const rx = Math.round((idx / 7) * 960);
+    const ry = horizon - 18 - (val % 68);
+    return `${idx === 0 ? 'M0 ' + (horizon + 24) + ' L' : 'L'}${rx} ${ry}`;
+  }).join(' ') + ' L960 540 H0Z';
+  const fgProps = Array.from({ length: 4 + (plan.worldDetail % 3) }, (_, idx) => {
+    const val = hash32(`${plan.fingerprint}:${plan.seed}:fg:${idx}`);
+    const px = 40 + (val % 880);
+    const pw = 18 + ((val >>> 10) % 36);
+    const ph = 24 + ((val >>> 16) % 58);
+    const py = 465 + ((val >>> 22) % 55);
+    return `<path d="M${px} ${py + ph} L${px + Math.round(pw * 0.25)} ${py} L${px + Math.round(pw * 0.72)} ${py + Math.round(ph * 0.18)} L${px + pw} ${py + ph}Z" fill="#020617" opacity=".48"/>`;
+  }).join('');
+  const atmosphericHaze = `<ellipse cx="${glowX}" cy="${glowY}" rx="${glowR}" ry="${Math.round(glowR * 0.72)}" fill="url(#atmoGlow)"/>`;
+
   const layerContent: Record<string, string> = {
-    sky: stars,
+    sky: stars + atmosphericHaze,
     backdrop: motif + semanticMarkup,
-    playfield: terrain,
-    foreground: `<path d="M0 390 Q240 330 480 388 T960 370 V540 H0Z" fill="url(#ground)"/><path d="M0 460 Q220 405 450 452 T960 440" fill="none" stroke="${gold}" stroke-width="2" opacity=".22"/>`,
+    playfield: `<path d="${midgroundRidge}" fill="url(#midRidge)" opacity=".62"/>` + terrain,
+    foreground: `<path d="M0 390 Q240 330 480 388 T960 370 V540 H0Z" fill="url(#ground)"/><path d="M0 460 Q220 405 450 452 T960 440" fill="none" stroke="${gold}" stroke-width="2" opacity=".24"/>${fgProps}`,
   };
   const layerSeed = hash32(`${plan.fingerprint}:${plan.seed}:parallax`);
   const parallaxLayers = refineProceduralParallaxLayers([
     { id: 'sky', depth: 0.08, offsetX: 0, offsetY: 0, scale: 1, opacity: 1 },
     { id: 'backdrop', depth: 0.28, offsetX: ((layerSeed & 7) - 3) * 0.15, offsetY: 0, scale: 1, opacity: 0.96 },
     { id: 'playfield', depth: 0.62, offsetX: (((layerSeed >>> 4) & 7) - 3) * 0.2, offsetY: 0, scale: 1, opacity: 1 },
-    { id: 'foreground', depth: 0.9, offsetX: (((layerSeed >>> 8) & 7) - 3) * 0.25, offsetY: 0, scale: 1, opacity: 0.9 },
+    { id: 'foreground', depth: 0.9, offsetX: (((layerSeed >>> 8) & 7) - 3) * 0.25, offsetY: 0, scale: 1, opacity: 0.92 },
   ], createProceduralRefinementSchedule({ domain: 'parallax', quality: 'balanced', seed: plan.seed }));
   const parallaxMarkup = parallaxLayers.map((layer) =>
     `<g data-parallax-layer="${layer.id}" data-depth="${layer.depth.toFixed(2)}" transform="translate(${layer.offsetX ?? 0} ${layer.offsetY ?? 0}) scale(${layer.scale ?? 1})" opacity="${layer.opacity ?? 1}">${layerContent[layer.id]}</g>`
   ).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" data-theme="${plan.theme}" data-qengine-semantic-features="${plan.semanticFeatures.join(' ')}" data-parallax-contract="qengine.parallax/v1" width="960" height="540" viewBox="0 0 960 540">
-<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${background}"/><stop offset="1" stop-color="#020617"/></linearGradient><linearGradient id="ground" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${accent}" stop-opacity=".28"/><stop offset="1" stop-color="${background}" stop-opacity=".04"/></linearGradient></defs>
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${background}"/><stop offset="1" stop-color="#020617"/></linearGradient><radialGradient id="atmoGlow" cx="50%" cy="50%" r="50%"><stop stop-color="${gold}" stop-opacity=".28"/><stop offset=".55" stop-color="${accent}" stop-opacity=".1"/><stop offset="1" stop-color="${background}" stop-opacity="0"/></radialGradient><linearGradient id="midRidge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${accent}" stop-opacity=".26"/><stop offset="1" stop-color="#020617" stop-opacity=".75"/></linearGradient><linearGradient id="ground" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${accent}" stop-opacity=".32"/><stop offset="1" stop-color="${background}" stop-opacity=".06"/></linearGradient></defs>
 <rect width="960" height="540" fill="url(#sky)"/>${parallaxMarkup}
 </svg>`;
 }
@@ -723,17 +732,59 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
     ], 5, skin, true);
   }
 
+  // Layered shoulder pauldrons & belt crest for stronger armor/silhouette read (bounded low-poly budget)
+  if (profile.bodyBuild === 'armored' || profile.headgear === 'knight_visor') {
+    for (const side of [-1, 1] as const) {
+      const px = side * 0.228 * widthScale * shoulderScale;
+      appendOfflineLoftedLimb(vertices, triangles, [
+        { cx: px, cy: 1.29 * heightScale, cz: 0.006, rx: 0.088 * widthScale, rz: 0.086 },
+        { cx: px * 1.05, cy: 1.385 * heightScale, cz: 0.002, rx: 0.094 * widthScale, rz: 0.088 },
+      ], 4, metal, false);
+    }
+  } else if (profile.cloak) {
+    // Draped collar/scarf wrap framing the neck & shoulders on cloaked silhouettes
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: 0, cy: 1.375 * heightScale, cz: -0.005, rx: 0.165 * widthScale * shoulderScale, rz: 0.105 },
+      { cx: 0, cy: 1.43 * heightScale, cz: 0.002, rx: 0.132 * widthScale * shoulderScale, rz: 0.092 },
+    ], 4, cloak, false);
+  }
+  // Waist belt buckle emblem for unmistakable front/rear orientation
+  const beltBase = vertices.length;
+  vertices.push(
+    { x: -0.048 * widthScale, y: 0.93 * heightScale, z: 0.118, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+    { x: 0.048 * widthScale, y: 0.93 * heightScale, z: 0.118, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+    { x: 0.042 * widthScale, y: 0.875 * heightScale, z: 0.116, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+    { x: -0.042 * widthScale, y: 0.875 * heightScale, z: 0.116, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+  );
+  triangles.push(
+    { a: beltBase, b: beltBase + 1, c: beltBase + 2, color: metal },
+    { a: beltBase, b: beltBase + 2, c: beltBase + 3, color: metal },
+  );
+
   if (profile.cloak) {
+    // 2-segment flared cape with subtle center pleat so cloth drapes naturally in 3/4 & side views
     const base = vertices.length;
+    const pleatZ = -0.21;
     vertices.push(
-      { x: -0.19 * widthScale, y: 1.36 * heightScale, z: -0.11, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
-      { x: 0.19 * widthScale, y: 1.36 * heightScale, z: -0.11, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
-      { x: 0.28 * widthScale, y: 0.52 * heightScale, z: -0.24, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
-      { x: -0.28 * widthScale, y: 0.52 * heightScale, z: -0.24, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+      { x: -0.195 * widthScale, y: 1.37 * heightScale, z: -0.105, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+      { x: 0, y: 1.38 * heightScale, z: -0.125, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+      { x: 0.195 * widthScale, y: 1.37 * heightScale, z: -0.105, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+      { x: -0.255 * widthScale, y: 0.94 * heightScale, z: -0.17, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+      { x: 0, y: 0.92 * heightScale, z: pleatZ, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+      { x: 0.255 * widthScale, y: 0.94 * heightScale, z: -0.17, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+      { x: -0.315 * widthScale, y: 0.46 * heightScale, z: -0.24, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+      { x: 0, y: 0.42 * heightScale, z: -0.295, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
+      { x: 0.315 * widthScale, y: 0.46 * heightScale, z: -0.24, jointIndices: [0, 0, 0, 0], jointWeights: [1, 0, 0, 0] },
     );
     triangles.push(
-      { a: base, b: base + 1, c: base + 2, color: cloak },
-      { a: base, b: base + 2, c: base + 3, color: cloak },
+      { a: base, b: base + 1, c: base + 4, color: cloak },
+      { a: base, b: base + 4, c: base + 3, color: cloak },
+      { a: base + 1, b: base + 2, c: base + 5, color: cloak },
+      { a: base + 1, b: base + 5, c: base + 4, color: cloak },
+      { a: base + 3, b: base + 4, c: base + 7, color: cloak },
+      { a: base + 3, b: base + 7, c: base + 6, color: cloak },
+      { a: base + 4, b: base + 5, c: base + 8, color: cloak },
+      { a: base + 4, b: base + 8, c: base + 7, color: cloak },
     );
   }
 
@@ -784,6 +835,20 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
   return { vertices, triangles, bones, hash: hash32(hashInput).toString(16).padStart(8, '0') };
 }
 
+function shadeOfflineHexColor(hex: string, lightFactor: number, warmShift = 0): string {
+  const clean = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : '808080';
+  const r0 = Number.parseInt(clean.slice(0, 2), 16);
+  const g0 = Number.parseInt(clean.slice(2, 4), 16);
+  const b0 = Number.parseInt(clean.slice(4, 6), 16);
+  const clampByte = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
+  // Notan warm-key / cool-fill split + crisp specular roll-off so planar form turns read cleanly at mobile icon size.
+  const specLift = lightFactor > 1.04 ? (lightFactor - 1.04) * 58 : 0;
+  const r = clampByte(r0 * lightFactor + (lightFactor > 0.72 ? 16 : -11) + warmShift * 13 + specLift);
+  const g = clampByte(g0 * lightFactor + (lightFactor > 0.72 ? 7 : -5) + specLift * 0.92);
+  const b = clampByte(b0 * lightFactor + (lightFactor < 0.58 ? 20 : -6) - warmShift * 8 + specLift * 0.78);
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
 function projectOfflineFigureMarkup(
   mesh: OfflineHumanoidMesh,
   study: OfflineFigureStudy,
@@ -791,13 +856,23 @@ function projectOfflineFigureMarkup(
   cellTop: number,
   cellWidth: number,
   cellHeight: number,
-  label: string
+  label: string,
+  plan?: OfflineGamePlan
 ): string {
   const yaw = study.yaw * Math.PI / 180;
   const elevation = study.elevation * Math.PI / 180;
   const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
   const cosElevation = Math.cos(elevation), sinElevation = Math.sin(elevation);
   const cameraDistance = 4.5;
+  const metrics = plan?.constructionPlan?.loomisMetrics;
+  const keyAzimuth = plan ? (((plan.seed % 90) - 45) * Math.PI) / 180 : 0.55;
+  const lxRaw = Math.sin(keyAzimuth) * 0.72 + 0.35;
+  const lyRaw = 0.68;
+  const lzRaw = Math.cos(keyAzimuth) * 0.72;
+  const lLen = Math.hypot(lxRaw, lyRaw, lzRaw) || 1;
+  const lx = lxRaw / lLen, ly = lyRaw / lLen, lz = lzRaw / lLen;
+  const notanRatio = metrics?.notanTargetLightRatio ?? 0.58;
+
   const transformed = mesh.vertices.map((vertex) => {
     const xYaw = vertex.x * cosYaw + vertex.z * sinYaw;
     const zYaw = -vertex.x * sinYaw + vertex.z * cosYaw;
@@ -806,7 +881,7 @@ function projectOfflineFigureMarkup(
     const perspective = study.projection === 'perspective'
       ? cameraDistance / Math.max(1, cameraDistance - depth)
       : 1;
-    return { x: xYaw * perspective, y: yCamera * perspective, depth };
+    return { x: xYaw * perspective, y: yCamera * perspective, rx: xYaw, ry: yCamera, depth };
   });
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const point of transformed) {
@@ -819,30 +894,103 @@ function projectOfflineFigureMarkup(
   const offsetX = centerX - (minX + maxX) * 0.5 * scale;
   const baseline = cellTop + cellHeight * 0.88;
   const offsetY = baseline + minY * scale;
+
   const projectedTriangles = mesh.triangles
     .map((triangle) => {
       const a = transformed[triangle.a]!, b = transformed[triangle.b]!, c = transformed[triangle.c]!;
+      const ux = b.rx - a.rx, uy = b.ry - a.ry, uz = b.depth - a.depth;
+      const vx = c.rx - a.rx, vy = c.ry - a.ry, vz = c.depth - a.depth;
+      const nx = uy * vz - uz * vy;
+      const ny = uz * vx - ux * vz;
+      const nz = ux * vy - uy * vx;
+      const nLen = Math.hypot(nx, ny, nz) || 1;
+      const nnx = nx / nLen, nny = ny / nLen, nnz = nz / nLen;
+      const ndotl = nnx * lx + nny * ly + Math.abs(nnz) * lz;
+      const rim = Math.pow(Math.max(0, 1 - Math.abs(nnz)), 2.2) * 0.24;
+      const ambient = 0.26 + (notanRatio - 0.5) * 0.25;
+      const lightFactor = Math.max(0.32, Math.min(1.28, ambient + Math.max(0, ndotl) * 0.78 + rim));
+      const warmShift = ndotl > 0.25 ? 0.6 : -0.35;
       const points = [
         { x: offsetX + a.x * scale, y: offsetY - a.y * scale },
         { x: offsetX + b.x * scale, y: offsetY - b.y * scale },
         { x: offsetX + c.x * scale, y: offsetY - c.y * scale },
       ];
-      return { points, depth: (a.depth + b.depth + c.depth) / 3, color: triangle.color };
+      return {
+        points,
+        depth: (a.depth + b.depth + c.depth) / 3,
+        color: shadeOfflineHexColor(triangle.color, lightFactor, warmShift),
+      };
     })
     .sort((a, b) => a.depth - b.depth);
-  const projectedPaths = projectedTriangles.map((triangle) =>
-    '<path d="M' + triangle.points.map((point) => point.x.toFixed(1) + ' ' + point.y.toFixed(1)).join('L') + 'Z" fill="' + triangle.color + '"/>'
-  ).join('');
+
+  // Keep every triangle as a compact <path> element while hoisting stroke-width
+  // onto the parent group and dropping trailing ".0" coordinates to stay well
+  // under MAX_SVG_BYTES and reduce low-end Android DOM/SVG parse memory.
+  const fmt = (value: number): string => {
+    const rounded = value.toFixed(1);
+    return rounded.endsWith('.0') ? rounded.slice(0, -2) : rounded;
+  };
+  const compactHex = (hex: string): string => {
+    if (hex.length === 7 && hex[1] === hex[2] && hex[3] === hex[4] && hex[5] === hex[6]) {
+      return `#${hex[1]}${hex[3]}${hex[5]}`;
+    }
+    return hex;
+  };
+  const projectedPaths = projectedTriangles.map((triangle) => {
+    const color = compactHex(triangle.color);
+    return '<path d="M' + triangle.points.map((point) => fmt(point.x) + ' ' + fmt(point.y)).join('L') + 'Z" fill="' + color + '" stroke="' + color + '"/>';
+  }).join('');
+
+  // Project Loomis 68-point facial scaffold on front / 3/4 / strict side views so
+  // head orientation reads unmistakably; omit on true rear views (135°..225°).
+  const normalizedYaw = ((study.yaw % 360) + 360) % 360;
+  let faceOverlay = '';
+  if (normalizedYaw <= 95 || normalizedYaw >= 265) {
+    const headBone = mesh.bones.find((bone) => bone.name === 'Head');
+    const headWorldY = headBone
+      ? mesh.bones.reduce((sum, bone) => bone.name === 'Root' || bone.name === 'Hips' || bone.name === 'Spine' || bone.name === 'Chest' || bone.name === 'UpperChest' || bone.name === 'Neck' || bone.name === 'Head' ? sum + bone.position[1] : sum, 0)
+      : 1.61;
+    const faceZ = 0.132;
+    const fxYaw = faceZ * sinYaw;
+    const fzYaw = faceZ * cosYaw;
+    const fyCam = headWorldY * cosElevation + fzYaw * sinElevation;
+    const fDepth = -headWorldY * sinElevation + fzYaw * cosElevation;
+    const fPersp = study.projection === 'perspective'
+      ? cameraDistance / Math.max(1, cameraDistance - fDepth)
+      : 1;
+    const headRadius = 0.082 * scale * fPersp;
+    const headX = offsetX + fxYaw * fPersp * scale;
+    const headY = offsetY - fyCam * fPersp * scale;
+    const yawRad = normalizedYaw > 180 ? (normalizedYaw - 360) * Math.PI / 180 : normalizedYaw * Math.PI / 180;
+    const expression = plan?.archetype === 'arena' ? 'determined' : plan?.archetype === 'puzzle' ? 'neutral' : 'serious';
+    const landmarks = generateConstructiveFaceLandmarks68(
+      headX,
+      headY,
+      headRadius,
+      Math.max(-1.2, Math.min(1.2, yawRad * 0.72)),
+      study.elevation * 0.008,
+      expression
+    );
+    const eyeDots = [landmarks[36], landmarks[39], landmarks[42], landmarks[45]]
+      .filter(Boolean)
+      .map((pt) => `<circle cx="${fmt(pt!.x)}" cy="${fmt(pt!.y)}" r="${fmt(Math.max(0.8, headRadius * 0.1))}" fill="#0f172a" opacity=".82"/>`)
+      .join('');
+    const browPath = landmarks.slice(17, 22).map((pt, i) => `${i === 0 ? 'M' : 'L'}${fmt(pt.x)} ${fmt(pt.y)}`).join('') +
+      landmarks.slice(22, 27).map((pt, i) => `${i === 0 ? 'M' : 'L'}${fmt(pt.x)} ${fmt(pt.y)}`).join('');
+    const noseBridge = landmarks.slice(27, 31).map((pt, i) => `${i === 0 ? 'M' : 'L'}${fmt(pt.x)} ${fmt(pt.y)}`).join('');
+    faceOverlay = `<g data-face-landmarks="68" opacity=".78"><path d="${browPath}${noseBridge}" fill="none" stroke="#1e293b" stroke-width="${fmt(Math.max(0.6, headRadius * 0.07))}" stroke-linecap="round"/>${eyeDots}</g>`;
+  }
+
   const labelSize = Math.max(7, cellWidth * 0.055);
   const viewLabel = '<text x="' + centerX + '" y="' + (cellTop + 13) + '" fill="#e2e8f0" font-size="' + labelSize + '" text-anchor="middle" font-family="system-ui,sans-serif">' + label + '</text>';
   const horizonY = cellTop + cellHeight * (study.elevation > 0 ? 0.24 : (study.elevation < 0 ? 0.68 : 0.47));
   const cameraHorizon = study.projection === 'perspective'
     ? '<path d="M' + (centerX - cellWidth * 0.37) + ' ' + horizonY + ' H' + (centerX + cellWidth * 0.37) + '" stroke="#cbd5e1" stroke-width=".8" stroke-dasharray="3 3" opacity=".25"/>'
     : '';
-  const shadow = '<ellipse cx="' + centerX + '" cy="' + (baseline + 4) + '" rx="' + (cellWidth * 0.16) + '" ry="' + (cellHeight * 0.018) + '" fill="#020617" opacity=".38"/>';
+  const shadow = '<ellipse cx="' + centerX + '" cy="' + (baseline + 4) + '" rx="' + (cellWidth * 0.16) + '" ry="' + (cellHeight * 0.018) + '" fill="#020617" opacity=".42"/>';
   return viewLabel + cameraHorizon + '<g data-view="' + study.id + '" data-yaw="' + study.yaw + '" data-projection="' + study.projection + '" data-elevation="' + study.elevation
-    + '" data-geometry-source="shared-3d-humanoid" data-mesh-hash="' + mesh.hash + '" data-projection-triangles="' + projectedTriangles.length + '">'
-    + shadow + projectedPaths + '</g>';
+    + '" data-geometry-source="shared-3d-humanoid" data-shading="notan-lambertian" data-mesh-hash="' + mesh.hash + '" data-projection-triangles="' + projectedTriangles.length + '" stroke-width=".35">'
+    + shadow + projectedPaths + faceOverlay + '</g>';
 }
 function buildOfflineFigureSheet(
   plan: OfflineGamePlan,
@@ -866,7 +1014,7 @@ function buildOfflineFigureSheet(
     const center = x + cellWidth / 2;
     const label = study.id + ' · ' + study.yaw + '°';
     return '<g data-cell="' + index + '" data-id="' + study.id + '">' +
-      projectOfflineFigureMarkup(mesh, study, center, y, cellWidth, cellHeight, label) +
+      projectOfflineFigureMarkup(mesh, study, center, y, cellWidth, cellHeight, label, plan) +
       '</g>';
   }).join('');
   const separators = studies.map((_study, index) => {

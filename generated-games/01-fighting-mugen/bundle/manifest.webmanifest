@@ -1,0 +1,14 @@
+{
+  "name": "Aether Clash: Neo Fighters",
+  "short_name": "Aether Clash: Neo Fighte",
+  "description": "Choose from 4 original fighters (Kaito Flame, Sera Frost, Bima Thunder, Nyx Shadow), battle across 2 stages in Best-of-3 rounds with Light/Heavy attacks, Block, Dash, Jump, Special",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#a4f36c",
+  "categories": [
+    "games",
+    "multimedia"
+  ]
+}

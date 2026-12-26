@@ -1,0 +1,21 @@
+{
+  "name": "Lumina Tales",
+  "short_name": "Lumina Tales",
+  "description": "RPG 2D tilemap desa & hutan dengan NPC dialogue, shop, quest 3 Kristal Cahaya & Guardian Slime, turn-based combat, save/load, dan audio 3D HRTF.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#a4f36c",
+  "categories": [
+    "games",
+    "multimedia"
+  ],
+  "icons": [
+    {
+      "src": "./assets/visual-1.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

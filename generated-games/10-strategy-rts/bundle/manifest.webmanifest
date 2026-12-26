@@ -1,0 +1,21 @@
+{
+  "name": "Frontline Grid",
+  "short_name": "Frontline Grid",
+  "description": "Mini RTS taktis: produksi energi otomatis, latih Scout/Tank/Artillery, perintah gerak tap-ke-peta, gelombang AI musuh, hancurkan HQ musuh, dan audio 3D HRTF.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#a4f36c",
+  "categories": [
+    "games",
+    "multimedia"
+  ],
+  "icons": [
+    {
+      "src": "./assets/visual-1.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

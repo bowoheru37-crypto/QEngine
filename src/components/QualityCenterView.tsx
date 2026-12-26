@@ -15,12 +15,26 @@ import {
   DEFAULT_MUNGIL_SOURCE,
   MUNGIL_V2_SHOWCASE,
   MUNGIL_V3_PHYSICS_PRESET,
+  MUNGIL_V4_AV_PRESET,
+  MUNGIL_V4_SURROUND_3D_PRESET,
+  MUNGIL_V4_UNIVERSAL_PRESET,
+  MUNGIL_V4_WEBGL_3D_PRESET,
   buildUniversalGameDNAFromGame,
   compileAndRunMungilWasm,
+  emitMungilPortableC99,
+  emitMungilWebAudiovisualBundle,
+  emitMungilWebGl2dShader,
+  emitMungilWebGl3dShader,
+  emitMungilWebPngBytes,
+  emitMungilWebSurroundWavBytes,
+  emitMungilWebVideoVtt,
+  emitMungilWebWavBytes,
   formatMungilVersionBanner,
+  minifyMungilSource,
   runStaticDiagnostics,
   type UniversalGameDnaDocument,
 } from '../lib/workspaceAdapter';
+import { compileMungilTypedProgramToNative } from '../lib/mungilTypedCompiler';
 import type { GeneratedGame } from '../types/game';
 
 interface QualityCenterViewProps {
@@ -205,6 +219,160 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
       });
     }
 
+    // 1c. Mungil v0.4 Universal Control Flow, Minifier & Freestanding C99 + Typed Bridge
+    const t0c = performance.now();
+    try {
+      const v4 = await compileAndRunMungilWasm(MUNGIL_V4_UNIVERSAL_PRESET, {
+        compact: true,
+        optimize: true,
+        format: 'mgb2',
+        params: [1, 4],
+      });
+      const c99 = emitMungilPortableC99(MUNGIL_V4_UNIVERSAL_PRESET, { includeFuelCheck: true });
+      const minified = minifyMungilSource(MUNGIL_V4_UNIVERSAL_PRESET);
+      const typedBridge = compileMungilTypedProgramToNative(`{
+        fn sq(n: f64) -> f64 { n * n }
+        sq(5) + 17
+      }`);
+      const c99Freestanding = c99.includes('#include <stdint.h>') && !c99.includes('<math.h>') && !c99.includes('<stdio.h>');
+      const v4Ok =
+        Number.isFinite(v4.vmResult) &&
+        v4.compiled.universalTargets.length >= 5 &&
+        c99Freestanding &&
+        minified.length < MUNGIL_V4_UNIVERSAL_PRESET.length &&
+        (!v4.wasmSupported || (v4.wasmResult !== null && Math.abs(v4.vmResult - v4.wasmResult) < 1e-12)) &&
+        typedBridge.ok &&
+        typedBridge.parityVerified;
+      out.push({
+        id: 'mungil-v4-universal',
+        name: 'Mungil v0.4 Universal, C99 Lintas-OS & Typed-to-MGB2 Parity',
+        status: v4Ok ? 'pass' : 'fail',
+        detail: `VM=${v4.vmResult.toFixed(4)}${v4.wasmSupported && v4.wasmResult !== null ? ` / WASM=${v4.wasmResult.toFixed(4)}` : ''} · MGB2 ${v4.compiled.compactBytecode.byteLength} B · Min ${minified.length} B · C99 ${new TextEncoder().encode(c99).byteLength} B · Typed->WASM ${typedBridge.parityVerified ? 'OK' : 'Mismatch'}`,
+        durationMs: Math.round(performance.now() - t0c),
+      });
+    } catch (err) {
+      out.push({
+        id: 'mungil-v4-universal',
+        name: 'Mungil v0.4 Universal, C99 Lintas-OS & Typed-to-MGB2 Parity',
+        status: 'fail',
+        detail: err instanceof Error ? err.message : 'Gagal menjalankan verifikasi Mungil v0.4',
+        durationMs: Math.round(performance.now() - t0c),
+      });
+    }
+
+    // 1d. Mungil v0.4 Web Audiovisual Bundle (HTML, CSS, JS ESM, AudioWorklet, SVG, Manifest)
+    const t0d = performance.now();
+    try {
+      const avRes = await compileAndRunMungilWasm(MUNGIL_V4_AV_PRESET, {
+        compact: true,
+        optimize: true,
+        format: 'mgb2',
+        params: [0.75, 0.8],
+      });
+      const bundle = emitMungilWebAudiovisualBundle(MUNGIL_V4_AV_PRESET, { params: [0.75, 0.8] });
+      const svgWithoutNs = bundle.files['visual.svg'].replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '');
+      const svgSafe =
+        bundle.files['visual.svg'].startsWith('<svg') &&
+        !/<script/i.test(bundle.files['visual.svg']) &&
+        !/https?:\/\//i.test(svgWithoutNs);
+      const workletOk =
+        bundle.files['audio-worklet.js'].includes('AudioWorkletProcessor') &&
+        bundle.files['audio-worklet.js'].includes('registerProcessor(');
+      const jsOk =
+        bundle.files['logic.js'].includes('export function run(') &&
+        bundle.files['logic.js'].includes('createMungilWebModule');
+      const cssOk = bundle.files['styles.css'].includes('prefers-reduced-motion');
+      const manifestOk = Boolean(JSON.parse(bundle.files['manifest.webmanifest']).start_url);
+      const mediaManifestOk = Boolean(JSON.parse(bundle.files['media-manifest.json']).schema);
+      const spatialOk =
+        bundle.files['audio-spatial-3d.js'].includes('PannerNode') ||
+        (bundle.files['audio-spatial-3d.js'].includes('HRTF') &&
+          bundle.files['audio-spatial-3d.js'].includes('ConvolverNode') &&
+          bundle.files['audio-spatial-3d.js'].includes('createMediaStreamDestination'));
+      const webpWebmOk =
+        bundle.files['media-webp-webm.js'].includes('image/webp') &&
+        bundle.files['media-webp-webm.js'].includes('video/webm');
+      const fileCountOk = Object.keys(bundle.files).length === 15;
+      const parityOk =
+        Number.isFinite(avRes.vmResult) &&
+        (!avRes.wasmSupported || (avRes.wasmResult !== null && Math.abs(avRes.vmResult - avRes.wasmResult) < 1e-12));
+      out.push({
+        id: 'mungil-web-av',
+        name: 'Mungil Web AudioVisual 15-File Bundle',
+        status: svgSafe && workletOk && spatialOk && webpWebmOk && jsOk && cssOk && manifestOk && mediaManifestOk && fileCountOk && parityOk ? 'pass' : 'fail',
+        detail: `${Object.keys(bundle.files).length} file · Total ${bundle.meta.totalBytes} B · Audio3D ${bundle.meta.spatialAudio3dBytes} B · WebP/WebM ${bundle.meta.mediaHelperBytes} B · VM=${avRes.vmResult.toFixed(4)}`,
+        durationMs: Math.round(performance.now() - t0d),
+      });
+    } catch (err) {
+      out.push({
+        id: 'mungil-web-av',
+        name: 'Mungil Web AudioVisual 15-File Bundle',
+        status: 'fail',
+        detail: err instanceof Error ? err.message : 'Gagal memverifikasi bundle Web AudioVisual Mungil',
+        durationMs: Math.round(performance.now() - t0d),
+      });
+    }
+
+    // 1e. Mungil Web Media, 3D Surround Audio & WebGL 2D/3D (GLSL ES 1.00, Stereo WAV, PNG, WebVTT)
+    const t0e = performance.now();
+    try {
+      const glRes = await compileAndRunMungilWasm(MUNGIL_V4_WEBGL_3D_PRESET, {
+        compact: true,
+        optimize: true,
+        format: 'mgb2',
+        params: [0.75, 0.8],
+      });
+      const surroundRes = await compileAndRunMungilWasm(MUNGIL_V4_SURROUND_3D_PRESET, {
+        compact: true,
+        optimize: true,
+        format: 'mgb2',
+        params: [0.75, 0.85],
+      });
+      const gl2d = emitMungilWebGl2dShader(MUNGIL_V4_WEBGL_3D_PRESET);
+      const gl3d = emitMungilWebGl3dShader(MUNGIL_V4_WEBGL_3D_PRESET);
+      const wav = emitMungilWebWavBytes(MUNGIL_V4_WEBGL_3D_PRESET, { mod: 0.8, durationSec: 0.5 });
+      const surroundWav = emitMungilWebSurroundWavBytes(MUNGIL_V4_SURROUND_3D_PRESET, { mod: 0.85, durationSec: 0.5 });
+      const png = emitMungilWebPngBytes(MUNGIL_V4_WEBGL_3D_PRESET, { mod: 0.8, width: 128, height: 72 });
+      const vtt = emitMungilWebVideoVtt(MUNGIL_V4_WEBGL_3D_PRESET, { durationSec: 6, fps: 30 });
+      const wavOk =
+        wav.byteLength > 44 &&
+        String.fromCharCode(wav[0], wav[1], wav[2], wav[3]) === 'RIFF' &&
+        String.fromCharCode(wav[8], wav[9], wav[10], wav[11]) === 'WAVE';
+      const surroundView = new DataView(surroundWav.buffer, surroundWav.byteOffset, surroundWav.byteLength);
+      const surroundOk =
+        surroundWav.byteLength > 44 &&
+        String.fromCharCode(surroundWav[0], surroundWav[1], surroundWav[2], surroundWav[3]) === 'RIFF' &&
+        surroundView.getUint16(22, true) === 2;
+      const pngOk = png.byteLength > 33 && png[0] === 0x89 && png[1] === 0x50 && png[2] === 0x4e && png[3] === 0x47;
+      const glslOk =
+        gl2d.fragment.includes('void main()') &&
+        gl2d.fragment.includes('_mgl_sample') &&
+        gl3d.fragment.includes('void main()') &&
+        gl3d.fragment.includes('_mgl_sample');
+      const vttOk = vtt.startsWith('WEBVTT');
+      const enc = new TextEncoder();
+      const parityOk =
+        Number.isFinite(glRes.vmResult) &&
+        (!glRes.wasmSupported || (glRes.wasmResult !== null && Math.abs(glRes.vmResult - glRes.wasmResult) < 1e-12)) &&
+        Number.isFinite(surroundRes.vmResult) &&
+        (!surroundRes.wasmSupported || (surroundRes.wasmResult !== null && Math.abs(surroundRes.vmResult - surroundRes.wasmResult) < 1e-12));
+      out.push({
+        id: 'mungil-web-media-webgl',
+        name: 'Mungil 3D Surround + WebGL 2D/3D + WAV + PNG + WebVTT',
+        status: wavOk && surroundOk && pngOk && glslOk && vttOk && parityOk ? 'pass' : 'fail',
+        detail: `GLSL2D ${enc.encode(gl2d.fragment).byteLength} B · GLSL3D ${enc.encode(gl3d.fragment).byteLength} B · 3D WAV ${surroundWav.byteLength} B (2ch) · PNG ${png.byteLength} B · VM=${surroundRes.vmResult.toFixed(4)}`,
+        durationMs: Math.round(performance.now() - t0e),
+      });
+    } catch (err) {
+      out.push({
+        id: 'mungil-web-media-webgl',
+        name: 'Mungil 3D Surround + WebGL 2D/3D + WAV + PNG + WebVTT',
+        status: 'fail',
+        detail: err instanceof Error ? err.message : 'Gagal memverifikasi pipeline Web Media & WebGL',
+        durationMs: Math.round(performance.now() - t0e),
+      });
+    }
+
     // 2. Universal Game DNA v1 server validation
     const t1 = performance.now();
     try {
@@ -327,7 +495,7 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({ activeGame
   const dependencies = [
     { name: 'Preact Compat UI', role: 'Minimal initial entry bundle (< 250 KB) untuk Android entry-level' },
     { name: 'QEngine 11-Layer Core + QASM1/QEBN', role: '51 sistem (Layer 0-10), Origin Rebase 1km, Job Graph, Memory Evict & WASM MVP' },
-    { name: 'Mungil v0.3 + MGB2 Compact + MGB1 + WASM32', role: '23 intrinsics (trig/geometri/kalkulus), AST folding, disassembler & zero-import WASM' },
+    { name: 'Mungil v0.4 + WebGL 2D/3D + Web Media', role: 'MGB2/WASM32/C99 + GLSL 2D/3D, AudioWorklet, WAV, PNG, SVG & MediaRecorder/WebVTT' },
     { name: 'Universal Game DNA v1', role: 'Kontrak skema komposisional genre-independen' },
     { name: 'Google Gemini (@google/genai)', role: 'gemini-4-hydrogen, gemini-embedding-2, gemini-3.8-flash-lite-tts' },
     { name: 'Firebase Auth & Firestore', role: 'Google OAuth + Cloud Arcade / Leaderboard / UserEngineSettings sync' },

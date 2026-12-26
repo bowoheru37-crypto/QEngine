@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Lumina Tales — RPG 2D</title>
+
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="card">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L19 9L12 22L5 9Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.5"/></svg>
+      <span>LV <b id="lv">1</b></span>
+      <span>HP <span class="bar"><i id="hpBar"></i></span> <b id="hpTxt">100</b></span>
+      <span>MP <span class="bar mp"><i id="mpBar"></i></span> <b id="mpTxt">40</b></span>
+      <span style="color:var(--gold)">G:<b id="gold">30</b></span>
+      <span>💎<b id="crys">0</b>/3</span>
+    </div>
+    <div class="card">
+      <button class="btn" id="btnInv" type="button" aria-label="Inventory">Tas(<b id="pot">2</b>)</button>
+      <button class="btn" id="btnSnap" type="button" aria-label="Snapshot WebP">WebP</button>
+      <button class="btn" id="btnRec" type="button" aria-label="Rekam WebM">REC</button>
+      <button class="btn" id="btnMute" type="button" aria-label="Mute Audio">SFX</button>
+      <button class="btn" id="btnPause" type="button" aria-label="Pause">II</button>
+    </div>
+  </div>
+
+  <div class="dialog" id="dialogBox">
+    <h3 id="dlgTitle">Elder</h3>
+    <p id="dlgText"></p>
+    <div class="row" id="dlgActions"></div>
+  </div>
+
+  <div class="touch" id="touchBar">
+    <div class="dpad">
+      <span></span><button class="btn" data-dir="0,-1" type="button" aria-label="Up">▲</button><span></span>
+      <button class="btn" data-dir="-1,0" type="button" aria-label="Left">◀</button>
+      <button class="btn" data-dir="0,1" type="button" aria-label="Down">▼</button>
+      <button class="btn" data-dir="1,0" type="button" aria-label="Right">▶</button>
+    </div>
+    <div class="acts" id="actBar">
+      <button class="btn primary" id="btnAct" type="button">Aksi</button>
+      <button class="btn" id="btnSave" type="button">Simpan</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="menuOverlay">
+    <div class="modal">
+      <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="4" y="4" width="56" height="56" rx="14" fill="#132234" stroke="#a4f36c" stroke-width="2"/>
+        <path d="M32 10L48 28L32 54L16 28Z" fill="#38bdf8"/>
+        <path d="M32 10L48 28L32 32Z" fill="#bae6fd" opacity=".7"/>
+      </svg>
+      <h1>Lumina Tales</h1>
+      <p>RPG 2D tilemap klasik dengan desa, hutan, toko potion, pertarungan turn-based, quest 3 Kristal Cahaya & Guardian Slime, serta audio latar 3D surround HRTF.</p>
+      <div class="row">
+        <button class="btn primary" id="btnStart" type="button">Mulai Petualangan</button>
+        <button class="btn" id="btnLoad" type="button">Muat Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="endOverlay">
+    <div class="modal">
+      <h1 id="endTitle">Quest Selesai!</h1>
+      <p id="endStats"></p>
+      <div class="row"><button class="btn primary" id="btnReplay" type="button">Main Lagi</button></div>
+    </div>
+  </div>
+</div>
+
+
+<script src="./app.js" defer></script>
+</body>
+</html>

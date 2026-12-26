@@ -1,0 +1,25 @@
+{
+  "schema": "qengine-web-media-manifest/v2",
+  "title": "BladePulse 3D",
+  "dimension": "3D",
+  "capabilities": {
+    "webAudio": true,
+    "audioWorklet": false,
+    "spatialAudio3d": true,
+    "convolverReverb": true,
+    "audioStreamDestination": true,
+    "webImageSvg": true,
+    "webImageRasterSnapshot": true,
+    "webpSupport": true,
+    "webVideoCapture": true,
+    "webmMuxSupport": true,
+    "canvas2d": true,
+    "webgl": false,
+    "webgl2": false,
+    "contextLossRecovery": false
+  },
+  "extractedAssets": [
+    "assets/visual-1.svg",
+    "assets/visual-2.svg"
+  ]
+}

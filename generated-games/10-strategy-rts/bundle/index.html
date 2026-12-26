@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="id">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Frontline Grid — Mini RTS</title>
+
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="box">
+      <span style="color:var(--gold)">⚡<b id="res">140</b></span>
+      <span style="color:var(--cyan)">Unit:<b id="ucnt">2</b></span>
+      <span>HQ:<b id="phq">400</b> vs <b id="ehq">400</b></span>
+      <span>Skor:<b id="score">0</b></span>
+    </div>
+    <div class="box">
+      <button class="btn" id="btnSnap" type="button">WebP</button>
+      <button class="btn" id="btnRec" type="button">REC</button>
+      <button class="btn" id="btnMute" type="button">SFX</button>
+      <button class="btn" id="btnPause" type="button">II</button>
+    </div>
+  </div>
+  <div class="bar">
+    <button class="btn" id="bScout" type="button">Scout (40)</button>
+    <button class="btn" id="bTank" type="button">Tank (85)</button>
+    <button class="btn" id="bArt" type="button">Artillery (110)</button>
+    <button class="btn primary" id="bAttack" type="button">SERBU!</button>
+  </div>
+  <div class="overlay" id="menuOverlay">
+    <div class="modal">
+      <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="14" fill="#13221d" stroke="#a4f36c" stroke-width="2"/><polygon points="32,12 52,32 32,52 12,32" fill="none" stroke="#a4f36c" stroke-width="3"/><circle cx="32" cy="32" r="8" fill="#38bdf8"/></svg>
+      <h1>Frontline Grid</h1>
+      <p>Mini RTS taktis: produksi energi otomatis, latih 3 tipe unit (Scout, Tank, Artillery) dengan keunggulan rock-paper-scissors, klik peta untuk perintah gerak, hancurkan HQ musuh, dan audio 3D HRTF.</p>
+      <button class="btn primary" id="btnStart" type="button">Mulai Operasi</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="endOverlay">
+    <div class="modal">
+      <h1 id="endTitle">VICTORY!</h1>
+      <p id="endStats"></p>
+      <button class="btn primary" id="btnReplay" type="button">Main Lagi</button>
+    </div>
+  </div>
+</div>
+
+<script src="./app.js" defer></script>
+</body>
+</html>

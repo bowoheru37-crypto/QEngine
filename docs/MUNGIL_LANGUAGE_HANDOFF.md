@@ -9,83 +9,69 @@
 - Tracking issue: [#30 — Mungil Language/WASM toolchain](../issues/30)
 - Selective integration branch: integration/mungil-workbench-mainline
 - Code head with completed exact-head CI: b814a26f199694d22136c5d2ec15f42d4189d019
-- Last verified code-head CI date: 2026-12-15
+- Last local workspace enhancement date: 2026-12-23 (v0.4.0 Web Audiovisual Backend, Prompt Studio & Multi-File Web AV Export)
 
 ## 1. Canonical ownership
 
 | Capability | Canonical source |
 |---|---|
-| Production Mungil compiler, MGB1/MGB2 encoders/decoders, VM and WASM32 emitter | src/lib/mungilToolchain.ts |
-| Experimental typed expression IR, structural normalization and semantic checking | src/lib/mungilTypedIR.ts |
-| Typed source parser and typed program parser | src/lib/mungilTypedParser.ts |
-| Typed function declarations, signatures, validation, optimization and execution | src/lib/mungilTypedFunctions.ts |
-| Typed compiler entry points | src/lib/mungilTypedCompiler.ts |
-| Typed interpreter/runtime | src/lib/mungilTypedRuntime.ts |
+| Production Mungil v0.4 compiler, optimizer, minifier, MGB1/MGB2 VMs, WASM32 emitter, freestanding C99 emitter | `src/lib/mungilToolchain.ts` |
+| Experimental typed expression IR, structural normalization and semantic checking | `src/lib/mungilTypedIR.ts` |
+| Typed source parser and typed program parser | `src/lib/mungilTypedParser.ts` |
+| Typed function declarations, signatures, validation, optimization and execution | `src/lib/mungilTypedFunctions.ts` |
+| Typed compiler entry points & Typed-to-MGB2/WASM32/C99 native lowering bridge | `src/lib/mungilTypedCompiler.ts` |
+| Typed interpreter/runtime | `src/lib/mungilTypedRuntime.ts` |
 | Typed function contract and limits | [Mungil Typed Functions](MUNGIL_TYPED_FUNCTIONS.md) |
-| Production toolchain, bytecode and WASM contract | [Mungil Language/WASM Toolchain](MUNGIL_LANGUAGE_WASM_TOOLCHAIN.md) |
-| Browser workbench integration under review | src/components/MungilWorkbenchView.tsx in PR #79 |
+| Production toolchain, bytecode, WASM32 and C99 contract | [Mungil Language/WASM Toolchain](MUNGIL_LANGUAGE_WASM_TOOLCHAIN.md) |
+| Lazy-loaded browser workbench & Web IDE integration | `src/components/MungilWorkbenchView.tsx`, `src/components/WebIdeView.tsx`, `src/components/QualityCenterView.tsx` |
 
 Do not add another compiler, VM, typed IR, asset store, schema owner, or parallel workbench implementation where these canonical modules already provide the capability.
 
-## 2. Current implementation state
+## 2. Current implementation state (Local Workspace v0.4.0)
 
-### Production Mungil toolchain
+### Production Mungil v0.4.0 toolchain (`src/lib/mungilToolchain.ts`)
 
-- Mainline toolchain version is v0.3.0.
-- Legacy MGB1 v1 remains supported for backward compatibility.
-- MGB2 v2 compact bytecode and WASM32 MVP emission are implemented in the canonical toolchain.
-- The compiler exposes bounded parsing/execution, optimization and portability diagnostics.
-- The current Web IDE already integrates Mungil compile/export and MGB2/WASM paths.
+- Toolchain version is **`0.4.0`**. Legacy `MGB1` v1 remains 100% backward-compatible.
+- Language syntax synthesizes zero-GC C/Zig determinism, Rust `let`/`let mut`/expression-oriented `if` & `match` blocks, Elixir/F# `|>` pipes, Forth/WASM/BEAM fuel-metered bytecode compactness, and explicit WASI `cap <port>;` capability boundaries.
+- Added top-level `const NAME = constexpr;`, multi-pattern `match` expressions, inclusive range loops (`..=`), loop `break`/`continue`, `assert(cond)` (compile-time proof or runtime `TRAP` / WASM `unreachable`), and 5 new intrinsics (`sq`, `sign`, `fract`, `step`, `fma` — 28 intrinsics total) with user-defined function shadowing precedence.
+- Added source minifier (`minifyMungilSource`), small leaf inlining, unused pure `let` stripping, unreachable dead-function tree shaking, and 2-byte `CONST_Q4` dyadic fraction opcode in `MGB2`.
+- Added freestanding zero-OS-header ISO C99 header emitter (`emitMungilPortableC99` using `<stdint.h>` only; compiles cleanly under `gcc -std=c99 -Wall -Wextra -Werror` and matches MGB2/WASM32 results across 12 decimal digits).
+- Preserved `targetMatrix` (3 targets) alongside expanded 5-target `universalTargets` (`wasm32-mvp`, `mgb2-vm`, `c99-freestanding`, `qengine-fixed-step`, `wasi-capability-sandbox`).
 
-### Experimental typed frontend
+### Typed Frontend + Verified Native Lowering (`src/lib/mungilTypedCompiler.ts`)
 
-- Typed f64/bool IR, source parsing, typed named functions and deterministic interpreter are present in main.
-- Function calls are interpreter-only in the current typed frontend; do not claim typed-function lowering to MGB2 or WASM32.
-- Typed execution remains isolated from the production numeric MGB1/MGB2/WASM32 ABI.
-- See [Mungil Typed Functions](MUNGIL_TYPED_FUNCTIONS.md) for accepted syntax, limits, API and backend boundary.
+- `lowerTypedProgramToMungilSource()` and `compileMungilTypedProgramToNative()` now lower verified `f64`/`bool` `TypedProgram` trees (with shadowed `let` alpha-renaming) into canonical Mungil v0.4 source, native `MGB2` bytecode, zero-import `WASM32`, and freestanding `C99`, asserting bit-exact parity (`parityVerified`) against the typed interpreter (`runMungilTypedProgramSource`).
+- Exposed directly in `MungilWorkbenchView.tsx` (with `.min.mgl`, `.h`, `.js`, `audio-worklet.js`, `.svg`, Web AV `.zip`, and lowered `.mbc`/`.wasm` downloads, 6-metric Size Footprint Strip, `Disassembly`/`Freestanding C99`/`Universal Targets`/`JS Module`/`AudioWorklet`/`SVG`/`Web AV Preview` tabs), `WebIdeView.tsx` (`Preset v0.4 Universal`, `Preset v0.4 AV`, `Minify .mgl`, `Unduh .h (C99)`, `Unduh .js`, `Web AV .zip`), and `QualityCenterView.tsx` (`mungil-v4-universal` and `mungil-web-av` automated self-tests).
 
-### Browser Workbench — PR #79
+### Web Audiovisual Pipeline (`2026-12-23`)
 
-- Adds MungilWorkbenchView.tsx as a lazy-loaded main navigation view.
-- Reuses compileMungil, runMungilBytecode and inspectMungilBytecode from the current mainline toolchain.
-- Does not copy the older compiler/runtime implementation from PR #38.
-- Browser regression coverage includes MGB1 arithmetic, MGB2 loops/mutable locals, source import/export, bytecode import/export and validation-only WASM import.
-- Imported WASM is compiled for validation only; the workbench does not instantiate or execute arbitrary imported WASM.
-- PR #79 is a bounded integration slice. It does not complete every issue #30 acceptance criterion.
+- `src/lib/mungilToolchain.ts` (re-exported via `src/lib/workspaceAdapter.ts`): added `MUNGIL_V4_AV_PRESET`, `emitMungilWebJsModule`, `emitMungilWebAudioWorklet`, `emitMungilWebSvgLayer`, and `emitMungilWebAudiovisualBundle`, and fixed WASM32 nested-intrinsic temp-local clobbering across 10 multi-arg intrinsics (`step`, `lerp`, `rebase`, `step_hash`, `atan2`, `hypot`, `dot2`, `dist2`, `smoothstep`, `deriv_step`).
+- `src/components/PromptStudioView.tsx`, `server.ts`, `src/lib/exportTargets.ts`, `src/components/StudioDrawer.tsx`: added Web Audiovisual architecture configuration (`VISUAL_ENGINES`, `AUDIO_ENGINES`, `WEB_BUNDLE_MODES`, `includeMungilKernel`), upgraded `htmlGame`/refine rules for semantic HTML5/CSS/Canvas/SVG/Web Audio while keeping zero external URLs, added `extractGameWebBundleFiles` / `downloadWebAudiovisualZip` / `downloadMungilWebAvZip`, and wired `Ekspor Web AV Multi-File (.zip)` into `StudioDrawer`.
 
 ## 3. Exact-head verification ledger
 
-Code head: b814a26f199694d22136c5d2ec15f42d4189d019
+Historical pushed CI code head: `b814a26f199694d22136c5d2ec15f42d4189d019` (PASS on Secret scanning, Build & deploy, Validate, Web E2E).
+**Latest local verification (2026-12-17, uncommitted workspace):**
+- `node --import tsx --test server/mungilToolchain.test.ts server/mungilTypedCompiler.test.ts`: **24/24 pass** (0 fail).
+- `npm run test:planning-adapter`: **197/197 pass** (`149` core + `48` `test:mungil-typed`), `test:world-documents`: **14/14 pass**, `test:asset-manifest`: **65/65 pass** (**276/276 total**).
+- `gcc -std=c99 -Wall -Wextra -Werror` on `emitMungilPortableC99` outputs for `MUNGIL_V4_UNIVERSAL_PRESET` (`57.867187500000`) & `MUNGIL_V3_PHYSICS_PRESET` (`38.938827514648`): **0 warnings**, bit-exact match with MGB2 & WASM32.
+- `QENGINE_BUNDLE_ANALYSIS=1 npm run build && node scripts/report-web-bundle.mjs`: `entryBundle` = **`98,748 B`** raw (`31.92 kB` gzip) with zero leakage of Mungil compiler modules into initial load; lazy `mungilToolchain` `70.54 kB`, `mungilTypedCompiler` `29.11 kB`, `MungilWorkbenchView` `28.94 kB`.
+- `playwright-cli` live browser inspection on `MungilWorkbenchView` (`v0.1 Arithmetic` = `38`, `v0.4 Universal` = `57.8671875`, `Freestanding C99` & `Universal Targets` tabs, `Minify .mgl`, and `Typed Functions` -> `Native MGB2 + WASM32 Lowering` = `true`) passed cleanly at both `1440x900` and `<360px` (`280x568`) with 0 horizontal overflow.
+**Latest local verification (2026-12-23, uncommitted workspace):**
+- `npx tsx --test server/mungilToolchain.test.ts server/mungilTypedCompiler.test.ts server/workspaceAdapter.test.ts src/lib/exportTargets.test.ts && npm run test:planning-adapter && npm run test:world-documents && npm run test:asset-manifest`: **exit 0** (all suites pass, including JS ES Module `MGB2==WASM32==JS` parity across `v4-av`, `v4-av-wrap`, `v3-physics`, `v4-universal`, and `js-reserved-ident`; AudioWorklet `vm.Script` syntax check; SVG safety; 7-file Web AV bundle; `extractGameWebBundleFiles`; and `workspaceAdapter` Web AV diagnostics).
+- `QENGINE_BUNDLE_ANALYSIS=1 npm run build && node scripts/report-web-bundle.mjs`: `entryBundle` (`index-BJrKa4V3.js`) = **`99,173 B`** raw (**`31,811 B`** gzip) with zero leakage of `mungilToolchain` (`98,572 B`), `mungilTypedCompiler` (`29,113 B`), `workspaceAdapter` (`19,570 B`), or `exportTargets` (`8,637 B`).
 
-| Workflow | Run ID | Result |
-|---|---:|---|
-| Secret scanning | 49575884806 | PASS |
-| Build and deploy QEngine Web | 49575884834 | PASS |
-| Validate QEngine Web | 49575884667 | PASS |
-| QEngine Web E2E | 49575884653 | PASS |
+**Latest local verification (2026-12-23, Web Audio/Image/Video & WebGL 2D/3D pass):**
+- Added `MUNGIL_V4_WEBGL_3D_PRESET`, `emitMungilWebWavBytes` (RIFF/WAVE), `emitMungilWebPngBytes` (RGBA PNG with CRC-32/Adler-32), `emitMungilWebGl2dShader` & `emitMungilWebGl3dShader` (GLSL ES 1.00), `emitMungilWebVideoVtt`, `webgl-runtime.js`, `video-recorder.js`, and `media-manifest.json` (13-file bundle); upgraded `PromptStudioView.tsx`, `server.ts`, `exportTargets.ts` (`sample.wav`, `visual.png`, `media-manifest.json`), `workspaceAdapter.ts` (`html-webgl-safety`), `MungilWorkbenchView.tsx`, `WebIdeView.tsx`, and `QualityCenterView.tsx` (`mungil-web-media-webgl`).
+- `npx tsx --test server/mungilToolchain.test.ts server/mungilTypedCompiler.test.ts server/workspaceAdapter.test.ts src/lib/exportTargets.test.ts && npm run test:planning-adapter && npm run test:world-documents && npm run test:asset-manifest`: **exit 0** (`39/39` targeted unit tests + planning/world + `65/65` asset manifest).
+- `QENGINE_BUNDLE_ANALYSIS=1 npm run build && node scripts/report-web-bundle.mjs`: `entryBundle` (`index-C1ZZExvy.js`) = **`99,173 B`** raw (**0 B added** to initial entry), zero leakage of `mungilToolchain` (`130,227 B`), `mungilTypedCompiler` (`29,113 B`), `workspaceAdapter` (`20,161 B`), or `exportTargets` (`9,558 B`).
 
-The E2E run passed project-scoped IndexedDB asset-store tests, legacy PWA browser tests, root React desktop/mobile/game/offline E2E (including the new Workbench test), Godot 4 headless validation, three Lighthouse audits and enforced Lighthouse/Web Vitals thresholds. Lighthouse artifact: qengine-lighthouse-report (16896284782).
+**Latest local verification (2026-12-23, 3D Surround Audio, WebP & WebM — 15-file Mungil bundle):**
+- Added `MUNGIL_V4_SURROUND_3D_PRESET`, `emitMungilWebSurroundWavBytes` (2-channel stereo binaural ITD/ILD WAV), `audio-spatial-3d.js` (4 orbiting HRTF `PannerNode` layers, procedural stereo `ConvolverNode` reverb, `DynamicsCompressorNode`, `AnalyserNode`, `MediaStreamAudioDestinationNode`), `media-webp-webm.js` (native `image/webp` w/ PNG fallback & muxed `video/webm;codecs=vp9,opus`), enhanced `video-recorder.js`, and `media-manifest.json` schema `qengine.mungil.web-media/v2` (**15 files** total); updated `PromptStudioView.tsx`, `server.ts`, `exportTargets.ts`, `workspaceAdapter.ts` (`html-spatial-audio`, WebP/WebM labels), `MungilWorkbenchView.tsx`, `WebIdeView.tsx`, and `QualityCenterView.tsx`.
+- `npx tsx --test server/mungilToolchain.test.ts server/mungilTypedCompiler.test.ts server/workspaceAdapter.test.ts src/lib/exportTargets.test.ts && npm run test:planning-adapter && npm run test:world-documents && npm run test:asset-manifest`: **exit 0** (`40/40` targeted unit tests including stereo binaural L/R variance & `MGB2==WASM32==JS` parity + planning/world + `65/65` asset manifest).
+- `QENGINE_BUNDLE_ANALYSIS=1 npm run build && node scripts/report-web-bundle.mjs`: `entryBundle` (`index-BRoKiS8Q.js`) = **`99,173 B`** raw (**0 B added** to initial entry, `leaked: []`), zero leakage of `mungilToolchain-DHGaU4jp.js` (`154,683 B`), `mungilTypedCompiler-BR3I8BbU.js` (`29,113 B`), or `workspaceAdapter-DGvuOdGz.js` (`20,696 B`).
 
-These results apply to the listed code head only. A later documentation commit must receive its own exact-head workflow evidence before PR #79 is promoted.
+## 4. Next gated actions
 
-## 4. PR #38 reconciliation disposition
-
-PR #38 is highly divergent from current main and must not be merged wholesale. The branch contains overlapping and older lineages.
-
-- Selected and ported: the unique browser workbench view and focused browser test, through main-based PR #79.
-- Already present in main: typed IR/parser/compiler/runtime/function implementation and test suites; canonical asset types, asset store and world-document contracts. Re-copying these would create duplicate or conflicting ownership.
-- Not ported pending separate audit: AssetWorkspace.tsx, assetPipeline.ts, assetBundle.ts, and related older asset-workspace code. Main already owns project asset import/export, asset manifests, project asset bundles, asset storage and world-document validation. Compare behavior, quota/error handling, import safety, migration and UI reachability before deciding whether any truly unique capability remains.
-- Documentation: the old branch handoff and typed-language notes contain stale branch pointers and milestone statements. This handoff replaces the stale continuation instructions; the canonical typed-functions and toolchain documents remain the technical contracts.
-- Keep PR #38 Draft/open as historical source until every remaining unique change is classified as ported, already present, superseded with evidence, or intentionally deferred. Do not delete its branch or rewrite history.
-
-## 5. Next gated actions
-
-1. Complete review and merge PR #79 only while its latest head remains clean and all exact-head workflows pass.
-2. Verify post-merge main workflows and update issue #30, this handoff, the execution ledger and development log with the merge SHA and run IDs.
-3. Continue a separate file/behavior-level audit of the remaining PR #38 asset workspace and documentation changes.
-4. Port only capabilities that are demonstrably absent from main and do not duplicate assetManifest, projectAssetImport, projectAssetBundle, assetStore, worldDocuments, AssetStudioView or ProjectAssetLibrary.
-5. Keep issue #30 open until typed backend lowering, modules/imports, source maps/debugging, explicit capability/host ABI, complete workbench acceptance and remaining release gates are genuinely satisfied.
-
-## 6. Session closeout requirements
-
-For every meaningful slice, record changed paths, design decisions, exact commit SHA, focused test commands/results, exact-head workflow run IDs, security/resource-boundary review, compatibility impact, blockers and the next unfinished action. Distinguish implemented, test-passed, CI-verified, merged, deployed and production-accepted states. Never infer completion from a green workflow alone.
+1. Commit and push local workspace updates to GitHub and obtain fresh exact-head GitHub Actions runs (`Validate`, `E2E`, `Secret Scanning`, `Build & Deploy`).
+2. Keep tracking issue [#30](../issues/30) scoped cleanly: typed-to-MGB2/WASM32/C99 lowering is now complete and verified; remaining longer-term items in #30 are multi-file `import`/module resolution, source-map debugging, and full external host capability ABI adapters.

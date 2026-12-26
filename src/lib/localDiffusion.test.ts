@@ -8,7 +8,9 @@ import {
   checkLocalDiffusionServer,
   createLocalDiffusionSeed,
   generateLocalDiffusionImage,
+  inspectWebpDimensions,
   normalizeLocalDiffusionBaseUrl,
+  probeLocalDiffusionRuntime,
   supportsLocalDiffusionRefinement,
   supportsLocalDiffusionReferenceImages,
 } from './localDiffusion.ts';
@@ -445,3 +447,78 @@ test('local diffusion rejects invalid art-direction seeds', () => {
   assert.throws(() => buildLocalDiffusionPrompt('A ranger', 'character', 'front-0', -1), /VARIATION_SEED_INVALID/);
 });
 
+test('extraDirective keeps variation checks scoped to the clean user brief', () => {
+  const brief = 'A silver ranger with a cloak';
+  const base = buildLocalDiffusionPrompt(brief, 'character', 'front-0', 55, brief);
+  const withExtra = buildLocalDiffusionPrompt(
+    brief,
+    'character',
+    'front-0',
+    55,
+    brief,
+    'Preserve lighting, materials, composition and palette across views.'
+  );
+  const variationLine = (text: string) => text.split('\n').find((line) => line.startsWith('Creative exploration ('));
+  assert.equal(variationLine(base), variationLine(withExtra));
+  assert.match(withExtra, /Preserve lighting, materials, composition and palette across views\./);
+});
+
+test('inspectWebpDimensions parses VP8X, VP8L and VP8 headers safely', () => {
+  // VP8X 512x512 (stored as width-1=511=0x01ff, height-1=511=0x01ff)
+  const vp8x = new Uint8Array(30);
+  vp8x.set([0x52, 0x49, 0x46, 0x46, 22, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x58]);
+  vp8x[24] = 0xff; vp8x[25] = 0x01; vp8x[26] = 0;
+  vp8x[27] = 0xff; vp8x[28] = 0x01; vp8x[29] = 0;
+  assert.deepEqual(inspectWebpDimensions(vp8x), { width: 512, height: 512 });
+
+  // VP8 lossy 256x512
+  const vp8 = new Uint8Array(30);
+  vp8.set([0x52, 0x49, 0x46, 0x46, 22, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20]);
+  vp8[23] = 0x9d; vp8[24] = 0x01; vp8[25] = 0x2a;
+  vp8[26] = 0x00; vp8[27] = 0x01; // 256
+  vp8[28] = 0x00; vp8[29] = 0x02; // 512
+  assert.deepEqual(inspectWebpDimensions(vp8), { width: 256, height: 512 });
+
+  assert.equal(inspectWebpDimensions(webp), null);
+});
+
+test('probeLocalDiffusionRuntime emits honest live, fixture and unreachable acceptance reports', async () => {
+  const capPayload = {
+    model: { name: 'sd-local-q4' },
+    supported_modes: ['img_gen', 'vid_gen'],
+    output_formats_by_mode: { img_gen: ['webp'], vid_gen: ['webm'] },
+    features_by_mode: { img_gen: { hires: true, ref_images: true }, vid_gen: { high_noise: true } },
+    upscalers: [{ name: 'Latent' }],
+  };
+  const live = await probeLocalDiffusionRuntime(
+    'http://127.0.0.1:8368',
+    async () => new Response(JSON.stringify(capPayload), { status: 200 }),
+    undefined,
+    'live'
+  );
+  assert.equal(live.proofStatus, 'live-verified');
+  assert.equal(live.modelName, 'sd-local-q4');
+  assert.equal(live.imgGenWebp, true);
+  assert.equal(live.vidGenWebm, true);
+  assert.equal(live.hiresRefinementSupported, true);
+  assert.equal(live.referenceImagesSupported, true);
+  assert.equal(live.highNoiseVideoSupported, true);
+  assert.equal(live.error, null);
+
+  const fixture = await probeLocalDiffusionRuntime(
+    'http://127.0.0.1:8368',
+    async () => new Response(JSON.stringify(capPayload), { status: 200 }),
+    undefined,
+    'fixture'
+  );
+  assert.equal(fixture.proofStatus, 'fixture-only');
+
+  const down = await probeLocalDiffusionRuntime(
+    'http://127.0.0.1:8368',
+    async () => { throw new Error('ECONNREFUSED'); }
+  );
+  assert.equal(down.proofStatus, 'unreachable');
+  assert.equal(down.modelName, null);
+  assert.equal(down.imgGenWebp, false);
+  assert.match(down.error ?? '', /ECONNREFUSED/);
+});

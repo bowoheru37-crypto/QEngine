@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="chart" viewBox="0 0 240 70" style="width:100%;height:70px;background:#0b1019;border-radius:8px" aria-label="Grafik kas">
+        <polyline id="chartLine" fill="none" stroke="#a4f36c" stroke-width="2.5" points="0,50 240,50"/>
+      </svg>

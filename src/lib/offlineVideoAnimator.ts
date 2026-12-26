@@ -12,6 +12,9 @@
  * QEngine adaptation: local media contracts and bounded browser-safe helpers.
  * This is deterministic offline animation, not AI/diffusion video generation.
  */
+import { hashString32 } from './proceduralRefinement';
+import { bytesToBase64 } from './gameAssets';
+
 export type MungilVideoAspectRatio = '16:9' | '9:16';
 export type MungilVideoResolution = '360p' | '720p' | '1080p' | '4k';
 export type MungilVideoContentKind = 'prompt' | 'blog_post' | 'script' | 'product_desc' | 'game_trailer';
@@ -19,25 +22,8 @@ export type MungilVideoContentKind = 'prompt' | 'blog_post' | 'script' | 'produc
 function clampByte(value: number): number {
   return value < 0 ? 0 : value > 255 ? 255 : value | 0;
 }
-function fnv1a32Text(text: string, seed = 2166136261): number {
-  let h = seed >>> 0;
-  for (let i = 0; i < text.length; i += 1) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h >>> 0;
-}
-function uint8ToBase64(bytes: Uint8Array): string {
-  if (typeof Buffer !== 'undefined') {
-    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
-  }
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
+const fnv1a32Text = hashString32;
+const uint8ToBase64 = bytesToBase64;
 
 export const OFFLINE_VIDEO_MODEL_ID = 'offline-animator' as const;
 export const OFFLINE_VIDEO_FPS = 24;

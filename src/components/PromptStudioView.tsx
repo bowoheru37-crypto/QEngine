@@ -57,6 +57,45 @@ const QUALITY_OPTIONS = [
   'Localization',
 ];
 
+const VISUAL_ENGINES = [
+  'Canvas + SVG + CSS Hybrid',
+  'WebGL 2D Shader (GLSL ES)',
+  'WebGL 3D Real-Time (GLSL/Raymarch/Mesh)',
+  'Canvas 2D Layered + Partikel',
+  'WebGL / 3D Perspektif Real-Time',
+  'SVG Vektor + CSS Motion',
+];
+
+const AUDIO_ENGINES = [
+  'Web Audio 3D Surround (HRTF + Ambient Bed + Convolver)',
+  'Web Audio API Multi-Voice Synth',
+  'Web Audio + AudioWorklet + WAV Export',
+  'Web Audio + AudioWorklet DSP',
+  'Foley Prosedural + BGM Adaptif',
+  'Minimal / Opsional',
+];
+
+const SPATIAL_AUDIO_MODES = [
+  '360° Orbit HRTF',
+  'Front Stage Wide',
+  'Overhead Dome Ambient',
+  'Stereo Standard',
+];
+
+const VIDEO_IMAGE_MODES = [
+  'SVG + WebP + PNG + Muxed WebM (Audio 3D)',
+  'SVG + Procedural PNG + MediaRecorder WebM',
+  'SVG Vektor + Canvas PNG Snapshot',
+  'MediaRecorder WebM/MP4 + WebVTT Timeline',
+  'Minimal / Tanpa Ekspor Media',
+];
+
+const WEB_BUNDLE_MODES = [
+  'Multi-File Web AV (HTML/CSS/JS/GLSL/3D Audio/WebP/WebM)',
+  'Single-File HTML5 Mandiri',
+  'Multi-File Web AV (HTML/CSS/JS/GLSL/SVG/WAV/PNG/VTT)',
+];
+
 const DEFAULT_FORM = {
   project: 'QEngine Browser Game',
   goal: 'Game berbasis browser yang cepat, responsif, dan dapat dimainkan dengan kontrol sentuh maupun keyboard/mouse.',
@@ -75,6 +114,12 @@ const DEFAULT_FORM = {
   devices: ['Desktop browser (Windows/macOS/Linux)', 'Android smartphone', 'Progressive Web App'],
   quality: ['Performance & battery', 'Security & privacy', 'Accessibility', 'Testing & CI/CD'],
   capabilities: PROMPT_CAPABILITIES.filter((capability) => capability.defaultSelected).map((capability) => capability.id),
+  visualEngine: VISUAL_ENGINES[0],
+  audioEngine: AUDIO_ENGINES[0],
+  spatialAudioMode: SPATIAL_AUDIO_MODES[0],
+  videoImageMode: VIDEO_IMAGE_MODES[0],
+  webBundleMode: WEB_BUNDLE_MODES[0],
+  includeMungilKernel: true,
 };
 
 export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
@@ -95,6 +140,9 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
         restored.capabilities = Array.isArray(restored.capabilities)
           ? restored.capabilities.filter((id: string) => PROMPT_CAPABILITIES.some((capability) => capability.id === id))
           : DEFAULT_FORM.capabilities;
+        if (!SPATIAL_AUDIO_MODES.includes(restored.spatialAudioMode)) {
+          restored.spatialAudioMode = DEFAULT_FORM.spatialAudioMode;
+        }
         if (restored.appType === 'Game 2D / 3D') restored.appType = DEFAULT_FORM.appType;
         if (restored.goal === 'Game 2D/3D berbasis browser yang cepat, responsif, dan dapat dimainkan dengan kontrol sentuh maupun keyboard/mouse.') {
           restored.goal = DEFAULT_FORM.goal;
@@ -434,6 +482,18 @@ ${bullets(features)}
 ${attachedAssetsBrief}
 - Gunakan \`window.QEngineAssets\` (\`drawSprite\`, \`getImage\`, \`playAudio\`, \`playMidi\`) dalam HTML5 Canvas/WebGL dan path \`res://assets/...\` pada proyek Godot 4 jika aset di atas terlampir.
 
+## 3.2 Web Audiovisual, 3D Surround Audio, WebP/WebM & WebGL 2D/3D Architecture
+- Mesin Visual / WebGL: ${form.visualEngine}
+- Mesin Audio: ${form.audioEngine}
+- Mode Spasial 3D: ${form.spatialAudioMode}
+- Pipeline Image & Video: ${form.videoImageMode}
+- Mode Paket Web: ${form.webBundleMode}
+- WebGL 2D & 3D: gunakan shader GLSL ES 1.00 zero-dependency (quad 2D audio-reactive / raymarch atau mesh 3D dengan orbit kamera, pencahayaan, fog), validasi kompilasi shader, tangani \`webglcontextlost\`/\`webglcontextrestored\`, batasi DPR \`<= 1.5\`, serta sediakan fallback Canvas 2D otomatis.
+- Web Audio 3D Surround: inisialisasi \`AudioContext\` di dalam \`try/catch\` pada gestur pengguna pertama, sintesis gelombang suara latar 3D surround langsung dari browser (\`PannerNode\` \`panningModel = 'HRTF'\`, \`AudioListener\`, lapisan drone/shimmer/pink-noise mengorbit, \`ConvolverNode\` impulse response prosedural, \`DynamicsCompressorNode\`, \`MediaStreamAudioDestinationNode\` untuk mux audio ke WebM, ekspor WAV stereo binaural bebas clipping), dan tombol Mute \`>= 44px\`.
+- Web Image & Video (\`WebP\` / \`PNG\` / \`SVG\` / \`WebM\`): sediakan visual vektor inline \`SVG\`, ekspor/snapshot \`WebP\` (\`canvas.toBlob('image/webp', q)\` dengan fallback \`PNG\`), serta perekaman \`canvas.captureStream(30)\` + \`MediaRecorder\` (\`video/webm;codecs=vp9,opus\` / \`vp8,opus\` / \`mp4\`) yang menggabungkan trek audio 3D surround dan cue sheet \`WebVTT\`.
+- CSS & Motion: gunakan \`:root\` custom properties, tipografi fluid \`clamp()\`, safe-area inset, kontrol \`>= 44px\` bebas overflow di bawah 360px, serta \`@media (prefers-reduced-motion: reduce)\`.
+- Kernel Mungil v0.4 AV, 3D Audio & WebGL: ${form.includeMungilKernel ? 'Aktif — rancang fungsi DSP/visual deterministik yang kompatibel dengan emitter 15-file Mungil (`logic.js`, `audio-worklet.js`, `audio-spatial-3d.js`, `media-webp-webm.js`, `shader-2d.glsl`, `shader-3d.glsl`, `webgl-runtime.js`, `video-recorder.js`, `video-timeline.vtt`, `visual.svg`, `sample.wav`, `surround-3d.wav`, `visual.png`, `media-manifest.json`, fallback `WASM32`).' : 'Opsional / tidak diwajibkan.'}
+
 ## 4. Quality Attributes
 ${bullets(form.quality)}
 - Performance: tetapkan target frame time, ukuran bundle/aset, penggunaan memori, dan strategi fallback berdasarkan perangkat target.
@@ -482,6 +542,7 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
       { id: 'project', ok: form.project.trim().length >= 2, label: 'Nama proyek terisi' },
       { id: 'goal', ok: form.goal.trim().length >= 12, label: 'Tujuan gameplay jelas (>= 12 karakter)' },
       { id: 'features', ok: featureCount >= 2, label: `Fitur inti (${featureCount} baris, min 2)` },
+      { id: 'audiovisual', ok: Boolean(form.visualEngine && form.audioEngine && form.spatialAudioMode && form.videoImageMode), label: `Media: ${form.visualEngine} · ${form.spatialAudioMode}` },
       { id: 'length', ok: generatedPrompt.length <= 12000, label: `Panjang brief ${generatedPrompt.length}/12000 karakter` },
       { id: 'security', ok: !hasSecretPattern, label: hasSecretPattern ? 'Terdeteksi pola token/API key pada konteks' : 'Bebas kredensial sensitif' },
     ];
@@ -491,7 +552,7 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
       ready: blockers.length === 0,
       hasSecretPattern,
     };
-  }, [form.project, form.goal, form.features, form.repoContext, form.constraints, generatedPrompt.length]);
+  }, [form.project, form.goal, form.features, form.visualEngine, form.audioEngine, form.spatialAudioMode, form.videoImageMode, form.repoContext, form.constraints, generatedPrompt.length]);
 
   const copyPrompt = async () => {
     try {
@@ -517,15 +578,15 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <section className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-6 space-y-5">
+      <section className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 sm:p-6 space-y-5 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-lg font-bold">Engineering Prompt Builder</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Susun brief teknis terstruktur atau kirim langsung ke One-Prompt Game Generator.
             </p>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 max-w-full">
             <button
               type="button"
               onClick={handleUndo}
@@ -746,6 +807,96 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
           </div>
         </div>
 
+        <section
+          aria-labelledby="qengine-web-av-heading"
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-4 space-y-3"
+        >
+          <div>
+            <h3 id="qengine-web-av-heading" className="text-xs font-bold">Arsitektur Web Audiovisual &amp; WebGL 2D/3D</h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Atur pipeline HTML/CSS/JS, Web Audio 3D Surround (HRTF/Convolver/WAV), Web Image (SVG/WebP/PNG), Web Video (Muxed WebM/WebVTT), dan WebGL 2D/3D GLSL.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="qengine-visual-engine" className="block text-[11px] font-semibold mb-1">Mesin Visual / WebGL</label>
+              <select
+                id="qengine-visual-engine"
+                value={form.visualEngine}
+                onChange={(e) => setForm({ ...form, visualEngine: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
+              >
+                {VISUAL_ENGINES.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="qengine-audio-engine" className="block text-[11px] font-semibold mb-1">Mesin Audio</label>
+              <select
+                id="qengine-audio-engine"
+                value={form.audioEngine}
+                onChange={(e) => setForm({ ...form, audioEngine: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
+              >
+                {AUDIO_ENGINES.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="qengine-spatial-audio-mode" className="block text-[11px] font-semibold mb-1">Spasial 3D Surround</label>
+              <select
+                id="qengine-spatial-audio-mode"
+                value={form.spatialAudioMode}
+                onChange={(e) => setForm({ ...form, spatialAudioMode: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
+              >
+                {SPATIAL_AUDIO_MODES.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="qengine-video-image-mode" className="block text-[11px] font-semibold mb-1">Web Image &amp; Video (WebP/WebM)</label>
+              <select
+                id="qengine-video-image-mode"
+                value={form.videoImageMode}
+                onChange={(e) => setForm({ ...form, videoImageMode: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
+              >
+                {VIDEO_IMAGE_MODES.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="qengine-bundle-mode" className="block text-[11px] font-semibold mb-1">Mode Output Web</label>
+              <select
+                id="qengine-bundle-mode"
+                value={form.webBundleMode}
+                onChange={(e) => setForm({ ...form, webBundleMode: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#a4f36c]"
+              >
+                {WEB_BUNDLE_MODES.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <label className="flex items-start gap-2 text-xs cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean(form.includeMungilKernel)}
+              onChange={(e) => setForm({ ...form, includeMungilKernel: e.target.checked })}
+              className="mt-0.5 accent-[#a4f36c]"
+            />
+            <span className="text-[11px] text-slate-600 dark:text-slate-300">
+              Sertakan kernel deterministik Mungil v0.4 AV, 3D Surround &amp; WebGL (ES Module JS, GLSL 2D/3D, AudioWorklet, HRTF 3D, WebP/WebM, WAV stereo, PNG, SVG, WebVTT, WASM32).
+            </span>
+          </label>
+        </section>
+
         <div>
           <label htmlFor="qengine-repository-context" className="block text-xs font-semibold mb-1.5">Konteks Repository (Opsional)</label>
           <textarea
@@ -897,11 +1048,11 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
 
         <div>
           <label className="block text-xs font-semibold mb-1.5">Fokus Kualitas</label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 min-[340px]:grid-cols-2 sm:grid-cols-3 gap-2">
             {QUALITY_OPTIONS.map((q) => (
               <label
                 key={q}
-                className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-xs cursor-pointer"
+                className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] px-3 py-2 text-xs cursor-pointer min-w-0"
               >
                 <input
                   type="checkbox"
@@ -916,8 +1067,8 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
         </div>
       </section>
 
-      <aside className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-6 space-y-4 lg:sticky lg:top-4">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+      <aside className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 sm:p-6 space-y-4 lg:sticky lg:top-4 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
           <h3 className="font-bold text-base">Prompt Preview</h3>
           <span className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
             {wordCount} words · {generatedPrompt.length} chars
@@ -928,28 +1079,28 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
           {generatedPrompt}
         </pre>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 min-[320px]:grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={copyPrompt}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="min-w-0 inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
           >
-            <Copy className="w-3.5 h-3.5" />
-            Copy Prompt
+            <Copy className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Copy Prompt</span>
           </button>
           <button
             type="button"
             onClick={downloadPrompt}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="min-w-0 inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
           >
-            <Download className="w-3.5 h-3.5" />
-            Download .txt
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Download .txt</span>
           </button>
         </div>
 
         {/* Module C: Gemini AI Development Assistant (Prompt-to-Scene & Asset Metadata) */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-3.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold inline-flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-[#a4f36c]" />
               <span>Asisten AI Gemini</span>
@@ -958,7 +1109,7 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
               type="button"
               disabled={assistLoading}
               onClick={() => void handleAiAssist()}
-              className="min-h-[34px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] text-[11px] font-bold inline-flex items-center gap-1.5 hover:border-[#a4f36c] disabled:opacity-50"
+              className="min-h-[34px] max-w-full px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] text-[11px] font-bold inline-flex items-center gap-1.5 hover:border-[#a4f36c] disabled:opacity-50"
             >
               {assistLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
               <span>{assistLoading ? 'Menganalisis...' : 'Rancang Scene & Aset'}</span>

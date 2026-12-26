@@ -59,17 +59,28 @@ export const STARTER_GAME: GeneratedGame = {
   * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #070b14; color: #edf3ff; font-family: system-ui, -apple-system, sans-serif; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-  .hud { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; font-variant-numeric: tabular-nums; }
-  .hud-group { display: flex; gap: 14px; font-size: 13px; font-weight: 700; background: rgba(12,18,32,0.78); border: 1px solid rgba(255,255,255,0.12); padding: 8px 12px; border-radius: 10px; }
-  .hud-actions { display: flex; gap: 8px; pointer-events: auto; }
-  .btn-sm { background: rgba(18,28,48,0.88); color: #edf3ff; border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 7px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .hud { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .hud-group { display: flex; flex-wrap: wrap; gap: 14px; max-width: 100%; font-size: 13px; font-weight: 700; background: rgba(12,18,32,0.78); border: 1px solid rgba(255,255,255,0.12); padding: 8px 12px; border-radius: 10px; }
+  .hud-actions { display: flex; flex-wrap: wrap; gap: 8px; pointer-events: auto; margin-left: auto; max-width: 100%; }
+  .btn-sm { background: rgba(18,28,48,0.88); color: #edf3ff; border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 7px 11px; min-height: 40px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
   .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(7,11,20,0.78); padding: 20px; }
   .card { max-width: 380px; width: 100%; background: #0f172a; border: 1px solid rgba(164,243,108,0.35); border-radius: 16px; padding: 24px; text-align: center; }
   .card h1 { margin: 0 0 8px; font-size: 24px; color: #a4f36c; }
   .card p { margin: 0 0 18px; font-size: 13px; line-height: 1.5; color: #cbd5e1; }
-  .play-btn { width: 100%; padding: 12px 18px; border: 0; border-radius: 10px; background: #a4f36c; color: #07101d; font-size: 15px; font-weight: 800; cursor: pointer; }
-  .touch-bar { position: fixed; bottom: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; pointer-events: none; }
-  .touch-btn { pointer-events: auto; width: 72px; height: 52px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18); background: rgba(15,23,42,0.68); color: #edf3ff; font-size: 18px; font-weight: 800; cursor: pointer; }
+  .play-btn { width: 100%; padding: 12px 18px; border: 0; border-radius: 10px; background: #a4f36c; color: #07101d; font-size: 15px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+  .touch-bar { position: fixed; bottom: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; gap: 10px; pointer-events: none; }
+  .touch-btn { pointer-events: auto; width: clamp(54px, 20vw, 72px); height: clamp(44px, 14vw, 52px); max-width: calc(50% - 6px); border-radius: 12px; border: 1px solid rgba(255,255,255,0.18); background: rgba(15,23,42,0.68); color: #edf3ff; font-size: 18px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+  @media (max-width: 359px) {
+    .hud { top: 8px; left: 8px; right: 8px; gap: 6px; }
+    .hud-group { gap: 8px; font-size: 11px; padding: 6px 9px; }
+    .hud-actions { gap: 6px; }
+    .btn-sm { padding: 6px 9px; font-size: 11px; min-height: 36px; }
+    .overlay { padding: 12px; }
+    .card { padding: 16px; border-radius: 14px; }
+    .card h1 { font-size: 20px; }
+    .card p { font-size: 12px; margin-bottom: 12px; }
+    .touch-bar { bottom: 10px; left: 10px; right: 10px; }
+  }
 </style>
 </head>
 <body>

@@ -39,10 +39,48 @@ import {
   playMidiEventsWithWebAudio,
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
-import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, createLocalDiffusionSeed, generateLocalDiffusionImage, LOCAL_DIFFUSION_CAMERA_VIEWS, supportsLocalDiffusionRefinement, type LocalDiffusionAssetRole, type LocalDiffusionCameraView } from '../lib/localDiffusion';
-import { generateLocalDiffusionTurnaround } from '../lib/localDiffusionTurnaround';
+import {
+  buildLocalDiffusionPrompt,
+  checkLocalDiffusionServer,
+  createLocalDiffusionSeed,
+  generateLocalDiffusionImage,
+  LOCAL_DIFFUSION_CAMERA_VIEWS,
+  probeLocalDiffusionRuntime,
+  supportsLocalDiffusionRefinement,
+  type LocalDiffusionAcceptanceReport,
+  type LocalDiffusionAssetRole,
+  type LocalDiffusionCameraView,
+} from '../lib/localDiffusion';
+import {
+  generateLocalDiffusionTurnaround,
+  measureTurnaroundFrameRgba,
+  regenerateLocalDiffusionTurnaroundView,
+  validateLocalDiffusionTurnaround,
+  type LocalDiffusionTurnaroundConsistencyReport,
+  type LocalDiffusionTurnaroundFrame,
+  type TurnaroundPixelMetrics,
+} from '../lib/localDiffusionTurnaround';
 import { generateLocalDiffusionVideo } from '../lib/localVideoDiffusion';
 import { createProceduralRefinementSchedule, refineProceduralRgbaTile } from '../lib/proceduralRefinement';
+import { TurnaroundViewerPanel } from './TurnaroundViewerPanel';
+import {
+  DEFAULT_LOCAL_DIFFUSION_URL,
+  loadLocalAiSettings,
+  resetLocalAiSettings,
+  sanitizeLocalDiffusionUrl,
+  saveLocalAiSettings,
+  type LocalAiRuntimeMode,
+  type LocalDiffusionRefinementMode,
+  type LocalDiffusionSteps,
+} from '../lib/localAiSettings';
+
+type AssetStudioTab = 'turntable' | 'local-ai' | 'inspector' | 'export';
+
+function detectLowRamDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return typeof mem === 'number' && mem > 0 && mem <= 4;
+}
 
 interface AssetStudioViewProps {
   activeGame: GeneratedGame;
@@ -99,6 +137,37 @@ async function refineLocalTileWebpEdges(bytes: Uint8Array, seed: number): Promis
   } finally {
     bitmap?.close();
   }
+}
+
+/** Measure decoded RGBA silhouette/baseline/palette metrics sequentially to bound mobile RAM. */
+async function measureTurnaroundFrames(
+  frames: readonly LocalDiffusionTurnaroundFrame[]
+): Promise<TurnaroundPixelMetrics[] | undefined> {
+  if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return undefined;
+  const metrics: TurnaroundPixelMetrics[] = [];
+  for (const frame of frames) {
+    let bitmap: ImageBitmap | undefined;
+    try {
+      const blob = new Blob([frame.image.bytes.slice().buffer as ArrayBuffer], { type: 'image/webp' });
+      bitmap = await createImageBitmap(blob);
+      const scale = Math.min(1, 128 / Math.max(bitmap.width, bitmap.height, 1));
+      const w = Math.max(8, Math.round(bitmap.width * scale));
+      const h = Math.max(8, Math.round(bitmap.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return undefined;
+      ctx.drawImage(bitmap, 0, 0, w, h);
+      const imageData = ctx.getImageData(0, 0, w, h);
+      metrics.push(measureTurnaroundFrameRgba(frame.view, imageData.data, w, h));
+    } catch {
+      return undefined;
+    } finally {
+      bitmap?.close();
+    }
+  }
+  return metrics;
 }
 
 function buildMinimalSampleGlbBuffer(): ArrayBuffer {
@@ -240,8 +309,15 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const spriteCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const midiStopRef = useRef<{ stop: () => void } | null>(null);
 
+  const initialLocalAi = useMemo(
+    () => loadLocalAiSettings({ lowRam: detectLowRamDevice() }),
+    []
+  );
+  const [lowRamMode, setLowRamMode] = useState<boolean>(initialLocalAi.lowRamMode);
+  const [localAiMode, setLocalAiMode] = useState<LocalAiRuntimeMode>(initialLocalAi.mode);
+  const [activeTab, setActiveTab] = useState<AssetStudioTab>('turntable');
   const [wireframe, setWireframe] = useState(true);
-  const [autoSpin, setAutoSpin] = useState(true);
+  const [autoSpin, setAutoSpin] = useState(() => !initialLocalAi.lowRamMode);
   const [yaw, setYaw] = useState(0.6);
   const [pitch, setPitch] = useState(0.42);
   const [zoom, setZoom] = useState(1.1);
@@ -251,7 +327,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [localImported, setLocalImported] = useState<BundledGameAsset[]>([]);
   const [selectedImportedId, setSelectedImportedId] = useState<string | null>(null);
 
-  const [spritePlaying, setSpritePlaying] = useState(true);
+  const [spritePlaying, setSpritePlaying] = useState(() => !initialLocalAi.lowRamMode);
   const [spriteFps, setSpriteFps] = useState(8);
   const [gifPlaying, setGifPlaying] = useState(true);
   const [svgScale, setSvgScale] = useState<1 | 1.5 | 2>(1);
@@ -259,13 +335,13 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [midiPlaying, setMidiPlaying] = useState(false);
   const [mediaPreviewError, setMediaPreviewError] = useState('');
 
-  const [diffusionUrl, setDiffusionUrl] = useState('http://127.0.0.1:8368');
+  const [diffusionUrl, setDiffusionUrl] = useState(initialLocalAi.diffusionBaseUrl);
   const [diffusionPrompt, setDiffusionPrompt] = useState('');
-  const [diffusionNegativePrompt, setDiffusionNegativePrompt] = useState('');
-  const [diffusionRole, setDiffusionRole] = useState<LocalDiffusionAssetRole>('scene');
-  const [diffusionCameraView, setDiffusionCameraView] = useState<LocalDiffusionCameraView>('front-right-45');
-  const [diffusionSteps, setDiffusionSteps] = useState(8);
-  const [diffusionRefinement, setDiffusionRefinement] = useState<'off' | 'balanced' | 'detail'>('balanced');
+  const [diffusionNegativePrompt, setDiffusionNegativePrompt] = useState(initialLocalAi.negativePromptPreset);
+  const [diffusionRole, setDiffusionRole] = useState<LocalDiffusionAssetRole>(initialLocalAi.defaultRole);
+  const [diffusionCameraView, setDiffusionCameraView] = useState<LocalDiffusionCameraView>(initialLocalAi.defaultCameraView);
+  const [diffusionSteps, setDiffusionSteps] = useState<number>(initialLocalAi.defaultSteps);
+  const [diffusionRefinement, setDiffusionRefinement] = useState<LocalDiffusionRefinementMode>(initialLocalAi.defaultRefinement);
   const [diffusionRefinementAvailable, setDiffusionRefinementAvailable] = useState(false);
   const [diffusionSeed, setDiffusionSeed] = useState('');
   const [diffusionLastSeed, setDiffusionLastSeed] = useState<number | null>(null);
@@ -273,9 +349,68 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [diffusionBusy, setDiffusionBusy] = useState(false);
   const [diffusionTurnaroundProgress, setDiffusionTurnaroundProgress] = useState(0);
   const [diffusionTurnaroundActive, setDiffusionTurnaroundActive] = useState(false);
+  const [diffusionProofReport, setDiffusionProofReport] = useState<LocalDiffusionAcceptanceReport | null>(null);
+  const [turnaroundConsistency, setTurnaroundConsistency] = useState<LocalDiffusionTurnaroundConsistencyReport | null>(null);
+  const [turnaroundFrames, setTurnaroundFrames] = useState<LocalDiffusionTurnaroundFrame[]>([]);
+  const [turnaroundSetSeed, setTurnaroundSetSeed] = useState<number | null>(null);
+  const [lockedTurnaroundViews, setLockedTurnaroundViews] = useState<Set<LocalDiffusionCameraView>>(() => new Set());
+  const [regeneratingView, setRegeneratingView] = useState<LocalDiffusionCameraView | null>(null);
   const [localVideoGenerationActive, setLocalVideoGenerationActive] = useState(false);
   const [localVideoProgress, setLocalVideoProgress] = useState('');
   const diffusionAbortRef = useRef<AbortController | null>(null);
+
+  const handleToggleLowRam = () => {
+    setLowRamMode((prev) => {
+      const next = !prev;
+      if (next) {
+        setAutoSpin(false);
+        setSpritePlaying(false);
+        setDiffusionSteps(4);
+        setDiffusionRefinement('off');
+      }
+      onNotify('ok', next ? 'Mode Low-RAM aktif (resolusi 384px, animasi otomatis dijeda).' : 'Mode Low-RAM dimatikan (resolusi standar 512px).');
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    saveLocalAiSettings({
+      ...initialLocalAi,
+      mode: localAiMode,
+      diffusionBaseUrl: diffusionUrl,
+      lowRamMode,
+      defaultSteps: ([4, 8, 12, 20].includes(diffusionSteps) ? diffusionSteps : 4) as LocalDiffusionSteps,
+      defaultRefinement: diffusionRefinement,
+      defaultRole: diffusionRole,
+      defaultCameraView: diffusionCameraView,
+      maxImageSize: lowRamMode ? 384 : initialLocalAi.maxImageSize,
+      negativePromptPreset: diffusionNegativePrompt,
+    });
+  }, [
+    initialLocalAi,
+    localAiMode,
+    diffusionUrl,
+    lowRamMode,
+    diffusionSteps,
+    diffusionRefinement,
+    diffusionRole,
+    diffusionCameraView,
+    diffusionNegativePrompt,
+  ]);
+
+  const handleResetLocalAiDefaults = () => {
+    const defaults = resetLocalAiSettings({ lowRam: detectLowRamDevice() });
+    setLocalAiMode(defaults.mode);
+    setDiffusionUrl(defaults.diffusionBaseUrl);
+    setLowRamMode(defaults.lowRamMode);
+    setDiffusionSteps(defaults.defaultSteps);
+    setDiffusionRefinement(defaults.defaultRefinement);
+    setDiffusionRole(defaults.defaultRole);
+    setDiffusionCameraView(defaults.defaultCameraView);
+    setDiffusionNegativePrompt(defaults.negativePromptPreset);
+    setDiffusionStatus('idle');
+    onNotify('ok', 'Pengaturan Local AI dikembalikan ke default Google AI Studio (offline-first).');
+  };
 
   useEffect(() => () => {
     diffusionAbortRef.current?.abort();
@@ -301,6 +436,18 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     }
     return importedAssets[0];
   }, [importedAssets, selectedImportedId]);
+
+  const offlineAtlasAsset = useMemo(
+    () =>
+      importedAssets.find(
+        (asset) =>
+          (asset.format === 'svg' || asset.format === 'png' || asset.format === 'webp') &&
+          /8-direction|turnaround/i.test(asset.name)
+      ) ?? null,
+    [importedAssets]
+  );
+
+  const diffusionSize = lowRamMode ? 384 : 512;
 
   useEffect(() => {
     return () => {
@@ -648,23 +795,45 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
 
   const handleCheckLocalDiffusion = async () => {
     setDiffusionStatus('checking');
-    try {
-      const capabilities = await checkLocalDiffusionServer(diffusionUrl);
-      const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
-      setDiffusionRefinementAvailable(refinementAvailable);
-      if (!refinementAvailable) setDiffusionRefinement('off');
+    const report = await probeLocalDiffusionRuntime(diffusionUrl);
+    setDiffusionProofReport(report);
+    if (report.proofStatus === 'live-verified') {
+      setDiffusionRefinementAvailable(report.hiresRefinementSupported);
+      if (!report.hiresRefinementSupported) setDiffusionRefinement('off');
       setDiffusionStatus('connected');
-      const modes = Array.isArray(capabilities.supported_modes)
-        ? capabilities.supported_modes.join(', ')
-        : 'runtime aktif';
-      const model = capabilities.model && typeof capabilities.model === 'object'
-        ? (capabilities.model as Record<string, unknown>).name
-        : undefined;
-      onNotify('ok', `Runtime diffusion lokal siap: ${typeof model === 'string' ? model : 'model lokal'} (${modes}). ${refinementAvailable ? 'Second-pass refinement tersedia.' : 'Model ini tidak mengiklankan second-pass refinement; gunakan base denoising.'}`);
-    } catch (error) {
+      const modes = report.supportedModes.length ? report.supportedModes.join(', ') : 'runtime aktif';
+      onNotify('ok', `Runtime diffusion lokal terverifikasi (${report.capabilityLatencyMs} ms): ${report.modelName || 'model lokal'} (${modes}). ${report.hiresRefinementSupported ? 'Second-pass refinement tersedia.' : 'Model ini tidak mengiklankan second-pass refinement; gunakan base denoising.'}`);
+    } else {
+      setDiffusionRefinementAvailable(false);
+      setDiffusionRefinement('off');
       setDiffusionStatus('error');
-      onNotify('err', error instanceof Error ? error.message : 'Tidak dapat menghubungi runtime diffusion lokal.');
+      onNotify('err', report.error || 'Tidak dapat menghubungi runtime diffusion lokal.');
     }
+  };
+
+  const handleExportDiffusionReport = () => {
+    const payload = {
+      generatedAt: new Date().toISOString(),
+      runtimeReport: diffusionProofReport,
+      turnaroundConsistency,
+      deviceHint: {
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
+        deviceMemoryGb: typeof navigator !== 'undefined' && 'deviceMemory' in navigator
+          ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? null
+          : null,
+        viewport: typeof window !== 'undefined' ? `${window.innerWidth}x${window.innerHeight}` : 'unknown',
+        dpr: typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1,
+      },
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `qengine-local-diffusion-report-${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleGenerateLocalDiffusion = async () => {
@@ -695,8 +864,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         baseUrl: diffusionUrl,
         prompt: buildLocalDiffusionPrompt(diffusionPrompt, diffusionRole, diffusionCameraView, generationSeed),
         negativePrompt: diffusionNegativePrompt,
-        width: 512,
-        height: 512,
+        width: diffusionSize,
+        height: diffusionSize,
         steps: diffusionSteps,
         refinement,
         seed: generationSeed,
@@ -711,7 +880,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         tileEdgeResult.bytes,
         importedAssets.length
       );
-      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · 512×512 · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} second-pass steps` : ''}${needsSeamBlend ? (tileEdgeResult.applied ? ' · RGBA edge-matching pass applied' : ' · edge-matching pass unavailable; tiling QA required') : ''} · seed ${generated.seed}`;
+      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · ${diffusionSize}×${diffusionSize} · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} second-pass steps` : ''}${needsSeamBlend ? (tileEdgeResult.applied ? ' · RGBA edge-matching pass applied' : ' · edge-matching pass unavailable; tiling QA required') : ''} · seed ${generated.seed}`;
       appendParsedAsset(asset);
       setDiffusionLastSeed(generated.seed);
       setDiffusionStatus('connected');
@@ -808,11 +977,14 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       return;
     }
 
+    const controller = new AbortController();
+    diffusionAbortRef.current = controller;
     setDiffusionBusy(true);
     setDiffusionTurnaroundProgress(0);
     setDiffusionTurnaroundActive(true);
+    setTurnaroundConsistency(null);
     try {
-      const capabilities = await checkLocalDiffusionServer(diffusionUrl);
+      const capabilities = await checkLocalDiffusionServer(diffusionUrl, fetch, controller.signal);
       const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
       setDiffusionRefinementAvailable(refinementAvailable);
       const refinementProfile = refinementAvailable ? diffusionRefinement : 'off';
@@ -826,14 +998,22 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
         negativePrompt: diffusionNegativePrompt,
-        width: 512,
-        height: 512,
+        width: diffusionSize,
+        height: diffusionSize,
         steps: diffusionSteps,
         refinement,
         seed: explicitSeed,
-        signal: (() => { const controller = new AbortController(); diffusionAbortRef.current = controller; return controller.signal; })(),
+        signal: controller.signal,
         onProgress: (completed) => setDiffusionTurnaroundProgress(completed),
       });
+      const pixelMetrics = await measureTurnaroundFrames(turnaround.frames);
+      const measuredConsistency = pixelMetrics
+        ? validateLocalDiffusionTurnaround(turnaround.frames, pixelMetrics)
+        : turnaround.consistency;
+      setTurnaroundFrames(turnaround.frames);
+      setTurnaroundSetSeed(turnaround.seed);
+      setLockedTurnaroundViews(new Set());
+      setTurnaroundConsistency(measuredConsistency);
       for (let index = 0; index < turnaround.frames.length; index += 1) {
         const frame = turnaround.frames[index]!;
         const asset = parseBundledGameAssetBytes(
@@ -842,12 +1022,13 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           index
         );
         asset.role = 'sprite';
-        asset.summary = `Local diffusion turnaround · ${frame.view} · 512×512 · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} refinement steps` : ''} · ${turnaround.referenceConditioningApplied ? 'reference-conditioned identity anchor (best effort)' : 'text-only identity conditioning; review consistency'} · seed ${frame.seed} · set ${turnaround.seed}`;
+        asset.summary = `Local diffusion turnaround · ${frame.view} · ${diffusionSize}×${diffusionSize} · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} refinement steps` : ''} · ${turnaround.referenceConditioningApplied ? 'reference-conditioned identity anchor (best effort)' : 'text-only identity conditioning; review consistency'} · seed ${frame.seed} · set ${turnaround.seed}`;
         appendParsedAsset(asset);
       }
       setDiffusionLastSeed(turnaround.seed);
       setDiffusionStatus('connected');
-      onNotify('ok', `Turnaround delapan arah selesai. Seed set: ${turnaround.seed}. ${turnaround.referenceConditioningApplied ? 'Reference-image conditioning aktif sebagai anchor identitas; tetap lakukan pemeriksaan visual.' : 'Model tidak mendukung reference images; setiap view memakai text conditioning dan memerlukan pemeriksaan identitas.'}`);
+      setActiveTab('turntable');
+      onNotify('ok', `Turnaround 8 arah selesai (${measuredConsistency.passed ? 'konsistensi teknis lolos' : `${measuredConsistency.issues.length} peringatan konsistensi`}). Seed set: ${turnaround.seed}. ${turnaround.referenceConditioningApplied ? 'Reference-image conditioning aktif; tetap tinjau visual.' : 'Text-only conditioning; periksa identitas antar arah.'}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Generasi turnaround lokal gagal.';
       setDiffusionStatus('error');
@@ -856,6 +1037,72 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       diffusionAbortRef.current = null;
       setDiffusionTurnaroundActive(false);
       setDiffusionBusy(false);
+    }
+  };
+
+  const handleToggleLockTurnaroundView = (view: LocalDiffusionCameraView) => {
+    setLockedTurnaroundViews((prev) => {
+      const next = new Set(prev);
+      if (next.has(view)) next.delete(view);
+      else next.add(view);
+      return next;
+    });
+  };
+
+  const handleRegenerateSingleTurnaroundView = async (view: LocalDiffusionCameraView) => {
+    if (!diffusionPrompt.trim() || turnaroundFrames.length === 0 || turnaroundSetSeed === null) {
+      onNotify('err', 'Isi prompt karakter dan hasilkan turnaround 8 arah terlebih dahulu.');
+      return;
+    }
+    if (lockedTurnaroundViews.has(view)) {
+      onNotify('err', 'Buka kunci arah ini sebelum mengulangnya.');
+      return;
+    }
+    setRegeneratingView(view);
+    setDiffusionBusy(true);
+    try {
+      const anchor = turnaroundFrames[0]?.image.bytes;
+      const updatedFrame = await regenerateLocalDiffusionTurnaroundView({
+        baseUrl: diffusionUrl,
+        prompt: diffusionPrompt,
+        negativePrompt: diffusionNegativePrompt,
+        role: 'character',
+        width: diffusionSize,
+        height: diffusionSize,
+        steps: diffusionSteps,
+        seed: turnaroundSetSeed,
+        view,
+        anchorReferenceImage: anchor,
+      });
+      const nextFrames = turnaroundFrames.map((item) => (item.view === view ? updatedFrame : item));
+      const pixelMetrics = await measureTurnaroundFrames(nextFrames);
+      const nextConsistency = pixelMetrics
+        ? validateLocalDiffusionTurnaround(nextFrames, pixelMetrics)
+        : validateLocalDiffusionTurnaround(nextFrames);
+      setTurnaroundFrames(nextFrames);
+      setTurnaroundConsistency(nextConsistency);
+      setDiffusionLastSeed(updatedFrame.seed);
+      onNotify('ok', `Arah ${view} diperbarui (seed ${updatedFrame.seed}). ${nextConsistency.passed ? 'Konsistensi LOLOS.' : `${nextConsistency.issues.length} peringatan.`}`);
+    } catch (error) {
+      onNotify('err', error instanceof Error ? error.message : `Gagal mengulang arah ${view}.`);
+    } finally {
+      setRegeneratingView(null);
+      setDiffusionBusy(false);
+    }
+  };
+
+  const handleCopyServerCommand = async () => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://bowoheru37-crypto.github.io';
+    const cmd = `sd-server --listen-ip 127.0.0.1 --listen-port 8368 --cors-origins "${origin}" -m /path/to/model.safetensors`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(cmd);
+        onNotify('ok', 'Perintah sd-server disalin ke clipboard.');
+      } else {
+        onNotify('ok', `Salin manual: ${cmd}`);
+      }
+    } catch {
+      onNotify('err', 'Clipboard tidak diizinkan. Salin perintah langsung dari kotak panduan.');
     }
   };
 
@@ -930,77 +1177,107 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://bowoheru37-crypto.github.io';
+  const safeSetupUrl = new URL(sanitizeLocalDiffusionUrl(diffusionUrl, DEFAULT_LOCAL_DIFFUSION_URL));
+  const setupPort = safeSetupUrl.port || (safeSetupUrl.protocol === 'https:' ? '443' : '80');
+  const serverSetupCmd = `sd-server --listen-ip ${safeSetupUrl.hostname} --listen-port ${setupPort} --cors-origins "${currentOrigin}" -m /path/to/model.safetensors`;
+
   return (
-    <div className="space-y-4 pb-8">
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-3 pb-20">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 min-w-0">
         <div className="min-w-0">
-          <h2 className="text-base font-bold">Asset Inspector (Multi-Format — kemampuan preview bervariasi)</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Impor dan inspeksi Sprite, GIF Animasi, Spritesheet, Atlas, model 3D (GLB/glTF/FBX), audio, video (WebM/MP4), dan MIDI.
+          <h2 className="text-sm sm:text-base font-bold">Asset Studio</h2>
+          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            Turntable 8 arah, Local Diffusion opsional, inspektor multi-format, dan ekspor mobile.
           </p>
         </div>
+        <button
+          type="button"
+          onClick={handleToggleLowRam}
+          className={`shrink-0 min-h-[36px] px-2.5 rounded-lg border text-[11px] font-bold ${
+            lowRamMode
+              ? 'border-amber-400 bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200'
+              : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          Low-RAM: {lowRamMode ? 'ON' : 'OFF'}
+        </button>
+      </div>
+
+      {/* Compact mobile <360px horizontal tab bar */}
+      <nav
+        aria-label="Tab Asset Studio"
+        className="flex items-center gap-1.5 overflow-x-auto pb-1 snap-x min-w-0"
+      >
+        {(
+          [
+            { id: 'turntable', label: '8-Arah' },
+            { id: 'local-ai', label: 'Local AI' },
+            { id: 'inspector', label: `Inspektor (${importedAssets.length})` },
+            { id: 'export', label: 'Ekspor & Budget' },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            aria-pressed={activeTab === tab.id}
+            className={`snap-start shrink-0 min-h-[40px] px-3 rounded-xl border text-xs font-bold transition-colors ${
+              activeTab === tab.id
+                ? 'border-[#a4f36c] bg-[#a4f36c] text-[#09121e]'
+                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] text-slate-700 dark:text-slate-300'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === 'turntable' && (
+        <TurnaroundViewerPanel
+          frames={turnaroundFrames}
+          setSeed={turnaroundSetSeed}
+          consistency={turnaroundConsistency}
+          lockedViews={lockedTurnaroundViews}
+          regeneratingView={regeneratingView}
+          canRegenerateLive={Boolean(diffusionPrompt.trim() && turnaroundFrames.length > 0 && turnaroundSetSeed !== null)}
+          lowRamMode={lowRamMode}
+          offlineAtlasAsset={offlineAtlasAsset}
+          onToggleLockView={handleToggleLockTurnaroundView}
+          onRegenerateView={(view) => void handleRegenerateSingleTurnaroundView(view)}
+          onOpenLocalAi={() => setActiveTab('local-ai')}
+          onNotify={onNotify}
+        />
+      )}
+
+      {/* Quick sample triggers shown inside Inspector tab */}
+      {activeTab === 'inspector' && (
         <div className="flex flex-wrap items-center gap-2">
-          <label className="min-h-[42px] px-3.5 rounded-xl bg-[#a4f36c] text-[#09121e] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
-            <Upload className="w-4 h-4" />
-            <span>Impor Aset</span>
-            <input
-              type="file"
-              multiple
-              aria-label="Impor file aset ke Asset Studio"
-              accept={ACCEPTED_ASSET_ACCEPT_ATTR}
-              onChange={(e) => void handleMultiAssetUpload(e)}
-              className="hidden"
-            />
-          </label>
-          {importedAssets.length > 0 && onUseAssetsInGenerator && (
-            <button
-              type="button"
-              onClick={onUseAssetsInGenerator}
-              className="min-h-[42px] px-3.5 rounded-xl border border-[#a4f36c] text-emerald-700 dark:text-[#a4f36c] text-xs font-bold inline-flex items-center gap-1.5"
-            >
-              <Play className="w-3.5 h-3.5" />
-              <span>Pakai di Generator ({importedAssets.length})</span>
-            </button>
-          )}
-          {!hasGame && (
-            <button
-              type="button"
-              onClick={() => void onLoadStarter()}
-              className="min-h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold inline-flex items-center gap-1.5"
-            >
-              <Play className="w-4 h-4" />
-              <span>Muat Starter 3D</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handleLoadSampleGlb}
+            className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] text-xs font-semibold hover:border-[#a4f36c]"
+          >
+            Uji GLB Biner
+          </button>
+          <button
+            type="button"
+            onClick={handleLoadSampleSpriteAtlas}
+            className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] text-xs font-semibold hover:border-[#a4f36c]"
+          >
+            Uji Sprite + Atlas
+          </button>
+          <button
+            type="button"
+            onClick={handleLoadSampleMidi}
+            className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] text-xs font-semibold hover:border-[#a4f36c]"
+          >
+            Uji MIDI Chiptune
+          </button>
         </div>
-      </div>
+      )}
 
-      {/* Quick sample triggers for zero-friction inspection */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={handleLoadSampleGlb}
-          className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] text-xs font-semibold hover:border-[#a4f36c]"
-        >
-          Uji GLB Biner
-        </button>
-        <button
-          type="button"
-          onClick={handleLoadSampleSpriteAtlas}
-          className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] text-xs font-semibold hover:border-[#a4f36c]"
-        >
-          Uji Sprite + Atlas
-        </button>
-        <button
-          type="button"
-          onClick={handleLoadSampleMidi}
-          className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] text-xs font-semibold hover:border-[#a4f36c]"
-        >
-          Uji MIDI Chiptune
-        </button>
-      </div>
-
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 space-y-3">
+      <section className={`${activeTab === 'local-ai' ? 'block' : 'hidden'} rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5 sm:p-4 space-y-3 min-w-0`}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-sm font-bold inline-flex items-center gap-2"><Sparkles className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" /> Local Diffusion Studio</h3>
@@ -1010,10 +1287,18 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
             {diffusionStatus === 'checking' ? 'Memeriksa…' : diffusionStatus === 'connected' ? 'Terhubung' : diffusionStatus === 'error' ? 'Tidak terhubung' : 'Offline'}
           </span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,220px)_auto] gap-2">
           <label className="min-w-0 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Alamat runtime lokal
-            <input value={diffusionUrl} onChange={(event) => { setDiffusionUrl(event.target.value); setDiffusionStatus('idle'); }} spellCheck={false} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal" placeholder="http://127.0.0.1:8368" />
+            <input value={diffusionUrl} onChange={(event) => { setDiffusionUrl(event.target.value); setDiffusionStatus('idle'); }} spellCheck={false} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal" placeholder={DEFAULT_LOCAL_DIFFUSION_URL} />
+          </label>
+          <label className="min-w-0 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Mode Local AI
+            <select value={localAiMode} onChange={(event) => setLocalAiMode(event.target.value as LocalAiRuntimeMode)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
+              <option value="offline-first">Offline-first (AI Studio)</option>
+              <option value="auto">Auto (cek server lokal)</option>
+              <option value="local-diffusion-server">Server sd-server lokal</option>
+            </select>
           </label>
           <button type="button" onClick={() => void handleCheckLocalDiffusion()} disabled={diffusionStatus === 'checking' || diffusionBusy} className="self-end min-h-[40px] px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-1.5">
             <Server className="w-3.5 h-3.5" /> Hubungkan
@@ -1097,12 +1382,71 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         </div>
         {localVideoGenerationActive && <p className="text-[10px] text-indigo-600 dark:text-indigo-300" aria-live="polite">{localVideoProgress || 'Video sedang diproses…'}</p>}
         {diffusionLastSeed !== null && <p className="text-[10px] text-slate-500">Seed hasil terakhir: <span className="font-mono">{diffusionLastSeed}</span>. Gunakan seed ini untuk mengulang hasil yang sama.</p>}
-        <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Image output dibatasi 512×512 WebP; video dibatasi 256×256 WebM dan 350 KB mengikuti anggaran aset mobile QEngine. Video native membutuhkan mode vid_gen dan model yang mendukungnya. Runtime dapat mengubah jumlah frame/FPS sesuai keluarga model; periksa hasil dan kualitas gerak sebelum produksi. Second-pass hires gambar tersedia bila model mengiklankan fitur hires dan Latent upscaler. Runtime harus aktif dengan model lokal yang sudah dimuat. Untuk akses dari GitHub Pages, izinkan origin QEngine melalui opsi <code>--cors-origins</code> pada server lokal.</p>
+        {(diffusionProofReport || turnaroundConsistency) && (
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] p-3 space-y-2 text-[11px] min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-slate-800 dark:text-slate-100">Laporan Bukti Runtime &amp; Konsistensi</span>
+              <button type="button" onClick={handleExportDiffusionReport} className="min-h-[36px] px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-[11px] font-semibold inline-flex items-center gap-1 shrink-0">
+                <Download className="w-3.5 h-3.5" /> Unduh JSON
+              </button>
+            </div>
+            {diffusionProofReport && (
+              <div className="space-y-1 text-slate-600 dark:text-slate-300 break-words">
+                <div>
+                  Status: <strong className={diffusionProofReport.proofStatus === 'live-verified' ? 'text-emerald-600 dark:text-[#a4f36c]' : 'text-rose-600 dark:text-rose-300'}>{diffusionProofReport.proofStatus}</strong>
+                  {' · '}{diffusionProofReport.capabilityLatencyMs} ms
+                  {diffusionProofReport.modelName ? ` · ${diffusionProofReport.modelName}` : ''}
+                </div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                  img_gen/webp: {diffusionProofReport.imgGenWebp ? 'ya' : 'tidak'} · vid_gen/webm: {diffusionProofReport.vidGenWebm ? 'ya' : 'tidak'} · hires: {diffusionProofReport.hiresRefinementSupported ? 'ya' : 'tidak'} · ref_images: {diffusionProofReport.referenceImagesSupported ? 'ya' : 'tidak'}
+                </div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400">{diffusionProofReport.evidenceNote}</div>
+              </div>
+            )}
+            {turnaroundConsistency && (
+              <div className="border-t border-slate-200 dark:border-slate-800 pt-2 space-y-1 text-slate-600 dark:text-slate-300 break-words">
+                <div>
+                  Turnaround 8-Arah: <strong className={turnaroundConsistency.passed ? 'text-emerald-600 dark:text-[#a4f36c]' : 'text-amber-600 dark:text-amber-300'}>{turnaroundConsistency.passed ? 'LOLOS' : 'PERLU TINJAU'}</strong>
+                  {' · '}{turnaroundConsistency.frameCount}/8 frame · {turnaroundConsistency.uniqueImageHashCount} hash unik · {turnaroundConsistency.dimensionsLabel || 'dimensi bervariasi'} · {(turnaroundConsistency.totalByteLength / 1024).toFixed(1)} KB total
+                </div>
+                {turnaroundConsistency.pixelMetricsStatus === 'measured' && (
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    Drift skala: {Math.round((turnaroundConsistency.scaleDriftRatio ?? 0) * 100)}% · baseline: {Math.round((turnaroundConsistency.baselineDriftRatio ?? 0) * 100)}% · centroid: {Math.round((turnaroundConsistency.centroidDriftRatio ?? 0) * 100)}% · ΔRGB: {turnaroundConsistency.maxColorDelta}
+                  </div>
+                )}
+                {turnaroundConsistency.issues.length > 0 && (
+                  <div className="text-[10px] text-amber-700 dark:text-amber-300">{turnaroundConsistency.issues.join(' ')}</div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        <details className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] p-3 text-[11px] space-y-2 min-w-0">
+          <summary className="cursor-pointer font-bold text-slate-800 dark:text-slate-100">
+            Panduan Setup sd-server Lokal (Gratis / Offline Fallback)
+          </summary>
+          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+            Jalankan runtime <code>sd-server</code> di komputer/host lokal saat ingin inferensi difusi langsung. Jika server offline di ponsel, gunakan turntable <strong>8-Arah</strong> (atlas 3D Notan-Lambertian offline) atau generator game offline tanpa API berbayar.
+          </p>
+          <pre className="overflow-x-auto rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-950 text-[#a4f36c] p-2 text-[10px] font-mono">{serverSetupCmd}</pre>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => void handleCopyServerCommand()} className="min-h-[36px] px-3 rounded-lg bg-[#a4f36c] text-[#09121e] text-[11px] font-bold">
+              Salin Perintah
+            </button>
+            <button type="button" onClick={() => setActiveTab('turntable')} className="min-h-[36px] px-3 rounded-lg border border-slate-300 dark:border-slate-600 text-[11px] font-semibold">
+              Pakai Atlas Offline 8-Arah
+            </button>
+            <button type="button" onClick={handleResetLocalAiDefaults} className="min-h-[36px] px-3 rounded-lg border border-slate-300 dark:border-slate-600 text-[11px] font-semibold">
+              Reset Default AI Studio
+            </button>
+          </div>
+        </details>
+        <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Image output dibatasi {diffusionSize}×{diffusionSize} WebP{lowRamMode ? ' (cap Low-RAM aktif)' : ''}; video dibatasi 256×256 WebM dan 350 KB mengikuti anggaran aset mobile QEngine. Video native membutuhkan mode vid_gen dan model yang mendukungnya. Second-pass hires tersedia bila model mengiklankan fitur hires dan Latent upscaler.</p>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className={`${activeTab === 'inspector' || activeTab === 'export' ? 'grid' : 'hidden'} grid-cols-1 lg:grid-cols-12 gap-4 items-start`}>
         {/* Asset Browser + Thumbnails */}
-        <section className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 space-y-4">
+        <section className={`${activeTab === 'inspector' ? 'block' : 'hidden'} lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5 sm:p-4 space-y-4 min-w-0`}>
           {importedAssets.length > 0 && (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
@@ -1198,8 +1542,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         </section>
 
         {/* Multi-Format Asset Inspector + 3D Viewport & Material/Shader Inspector */}
-        <section className="lg:col-span-7 space-y-4">
-          {selectedImported && (
+        <section className={`${activeTab === 'export' ? 'lg:col-span-12' : 'lg:col-span-7'} space-y-4 min-w-0`}>
+          {activeTab === 'inspector' && selectedImported && (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
                 <div className="min-w-0">
@@ -1484,7 +1828,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
             </div>
           )}
 
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 space-y-3">
+          <div className={`${activeTab === 'inspector' ? 'block' : 'hidden'} rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5 sm:p-4 space-y-3 min-w-0`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0 space-y-0.5">
                 <span className="text-xs font-bold inline-flex items-center gap-1.5">
@@ -1592,7 +1936,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           </div>
 
           {/* Shader & Material Palette + Export */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className={`${activeTab === 'export' ? 'grid' : 'hidden'} grid-cols-1 md:grid-cols-2 gap-4`}>
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 space-y-2.5">
               <div className="text-xs font-bold inline-flex items-center gap-1.5">
                 <Palette className="w-4 h-4 text-sky-400" />
@@ -1663,7 +2007,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           </div>
 
           {/* Layer 1.2 PBR+ Channels & Layer 1.5 Mobile Asset Validation */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 space-y-3">
+          <div className={`${activeTab === 'export' ? 'block' : 'hidden'} rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5 sm:p-4 space-y-3 min-w-0`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold">Pipeline Material PBR+ &amp; Validasi Aset Mobile (Layer 1.2 &amp; 1.5)</span>
               <span className={`text-[11px] font-bold ${assetBudgetReport.accepted ? 'text-emerald-600 dark:text-[#a4f36c]' : 'text-rose-500'}`}>
@@ -1683,8 +2027,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
               ))}
             </div>
 
-            <div className="grid grid-cols-3 gap-2 text-xs">
-              <label className="space-y-1">
+            <div className="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2 text-xs">
+              <label className="space-y-1 min-w-0">
                 <span className="block text-[11px] text-slate-500">Poligon (Tris)</span>
                 <input
                   type="number"
@@ -1726,6 +2070,50 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
             )}
           </div>
         </section>
+      </div>
+
+      {/* Sticky compact mobile action bar (under-360px safe) */}
+      <div className="sticky bottom-2 z-20 rounded-2xl border border-slate-300/80 dark:border-slate-700/80 bg-white/95 dark:bg-[#0e1625]/95 backdrop-blur px-2.5 py-2 shadow-lg flex items-center justify-between gap-2 min-w-0">
+        <label className="min-h-[40px] flex-1 min-w-0 px-2.5 rounded-xl bg-[#a4f36c] text-[#09121e] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+          <Upload className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Impor</span>
+          <input
+            type="file"
+            multiple
+            aria-label="Impor file aset ke Asset Studio"
+            accept={ACCEPTED_ASSET_ACCEPT_ATTR}
+            onChange={(e) => void handleMultiAssetUpload(e)}
+            className="hidden"
+          />
+        </label>
+        {importedAssets.length > 0 && onUseAssetsInGenerator ? (
+          <button
+            type="button"
+            onClick={onUseAssetsInGenerator}
+            className="min-h-[40px] flex-1 min-w-0 px-2.5 rounded-xl border border-[#a4f36c] text-emerald-700 dark:text-[#a4f36c] text-xs font-bold inline-flex items-center justify-center gap-1"
+          >
+            <Play className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Pakai ({importedAssets.length})</span>
+          </button>
+        ) : !hasGame ? (
+          <button
+            type="button"
+            onClick={() => void onLoadStarter()}
+            className="min-h-[40px] flex-1 min-w-0 px-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-bold inline-flex items-center justify-center gap-1"
+          >
+            <Play className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Starter 3D</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setActiveTab('turntable')}
+            className="min-h-[40px] flex-1 min-w-0 px-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-bold inline-flex items-center justify-center gap-1"
+          >
+            <RotateCw className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">8-Arah</span>
+          </button>
+        )}
       </div>
     </div>
   );

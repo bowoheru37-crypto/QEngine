@@ -26,6 +26,27 @@ export function createSeededRandom(seed: number): () => number {
   };
 }
 
+/**
+ * Create a 32-bit unsigned seed for creative variation only (never for security).
+ * Uses Web Crypto when available and falls back safely when absent or throwing.
+ */
+export function createCreativeSeed32(
+  cryptoSource: Pick<Crypto, 'getRandomValues'> | null = globalThis.crypto,
+  fallbackNow = Date.now(),
+  fallbackRandom = Math.random()
+): number {
+  try {
+    if (cryptoSource && typeof cryptoSource.getRandomValues === 'function') {
+      const value = new Uint32Array(1);
+      cryptoSource.getRandomValues(value);
+      return value[0]!;
+    }
+  } catch {
+    // Creative variation only; this seed is not used for security decisions.
+  }
+  return (fallbackNow ^ Math.floor(fallbackRandom * 0xffffffff)) >>> 0;
+}
+
 export type ProceduralAssetDomain =
   | 'image' | 'scene' | 'sprite' | 'tile' | 'spritesheet' | 'atlas'
   | 'mesh' | 'vertex' | 'shader' | 'vfx' | 'parallax' | 'texture'

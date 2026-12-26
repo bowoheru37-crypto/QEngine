@@ -207,13 +207,13 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                   <button
                     type="button"
                     onClick={() => onPlayGame(cloudDocToGeneratedGame(g))}
-                    className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#a4f36c] text-[#09121e] px-3 py-2 text-xs font-bold hover:opacity-90"
+                    className="flex-1 min-w-[110px] min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#a4f36c] text-[#09121e] px-3 py-2 text-xs font-bold hover:opacity-90"
                   >
-                    <Play className="w-3.5 h-3.5" />
+                    <Play className="w-3.5 h-3.5 shrink-0" />
                     Mainkan
                   </button>
                   <button
@@ -289,13 +289,13 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                   </div>
                 )}
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onPlayGame(cloudDocToGeneratedGame(g))}
-                    className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#a4f36c] text-[#09121e] px-3 py-2 text-xs font-bold hover:opacity-90"
+                    className="flex-1 min-w-[130px] min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#a4f36c] text-[#09121e] px-3 py-2 text-xs font-bold hover:opacity-90"
                   >
-                    <Play className="w-3.5 h-3.5" />
+                    <Play className="w-3.5 h-3.5 shrink-0" />
                     Mainkan Sekarang
                   </button>
                   <button

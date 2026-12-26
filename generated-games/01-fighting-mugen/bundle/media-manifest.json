@@ -1,0 +1,22 @@
+{
+  "schema": "qengine-web-media-manifest/v2",
+  "title": "Aether Clash: Neo Fighters",
+  "dimension": "2D",
+  "capabilities": {
+    "webAudio": true,
+    "audioWorklet": false,
+    "spatialAudio3d": true,
+    "convolverReverb": false,
+    "audioStreamDestination": false,
+    "webImageSvg": false,
+    "webImageRasterSnapshot": false,
+    "webpSupport": false,
+    "webVideoCapture": false,
+    "webmMuxSupport": false,
+    "canvas2d": false,
+    "webgl": false,
+    "webgl2": false,
+    "contextLossRecovery": false
+  },
+  "extractedAssets": []
+}

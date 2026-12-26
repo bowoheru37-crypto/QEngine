@@ -1,0 +1,21 @@
+{
+  "name": "Solara Coast 3D",
+  "short_name": "Solara Coast 3D",
+  "description": "Kota sandbox open world 3D dengan masuk/keluar mobil sport, lalu lintas NPC, Star Token, patroli drone bintang (0–3), GPS minimap, dan audio kota 3D HRTF.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#a4f36c",
+  "categories": [
+    "games",
+    "multimedia"
+  ],
+  "icons": [
+    {
+      "src": "./assets/visual-1.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

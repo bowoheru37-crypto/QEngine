@@ -68,7 +68,8 @@ html.qengine-cb-tritanopia {
 
 
 /* Low-entry Android: avoid unnecessary compositing and constrain media. */
-html, body, #root { max-width: 100%; }
+html, body, #root { max-width: 100%; min-width: 0; }
 body { text-rendering: optimizeSpeed; }
 img, video, canvas, iframe { max-width: 100%; }
 @media (max-width: 360px) { html { font-size: 15px; } }
+@media (max-width: 359px) { html { font-size: 14px; } }
