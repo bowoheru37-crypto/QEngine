@@ -1722,3 +1722,14 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **Turnaround state corrected:** Asset Studio already wires the local sequential eight-view turnaround with progress, cancellation, deterministic per-view seeds and best-effort first-image reference conditioning. It currently stores eight individual sprite images rather than a single combined diffusion atlas; visual identity consistency and composite export remain open.
 - **File/branch hygiene:** no new source files, modules, packages, providers or model weights; no deletion, rename, force-push, branch cleanup or merge. `main` remains unchanged. Existing canonical code, test and log files are retained.
 - **Outstanding acceptance:** re-run CI after these documentation commits; verify live local image/video inference plus CORS/network access; inspect 8-view output, anatomy, materials, silhouettes and projection visually; complete rigged/animated GLB work; profile real memory, latency, thermal and responsive behavior on the physical itel A70. Do not mark PR #113 production-ready or merge until these gates are evidenced.
+
+
+## 2026-12-26 — Local/offline generation capability contracts and E2E
+
+- **Registry:** the existing Prompt Studio capability registry now explicitly declares offline procedural generation, scoped user-taught Local AI Memory, and conditional local diffusion/media generation. No new router, capability UI or duplicate generator was created.
+- **Prompt contract:** default brief selection includes offline procedural fallback and explicit user memory; local diffusion remains opt-in. Compiled prompt states that procedural generation is not LLM/diffusion or photoreal output; memory is retrieval, not fine-tuning; local diffusion requires a compatible local runtime/downloaded model/network permissions and reference conditioning is best-effort.
+- **E2E:** existing root app browser test asserts capability defaults and that the generated engineering brief includes the canonical evidence paths and runtime limitations.
+- **Code-head evidence:** on `8dc4a9ea093663e80d81f3ac35c1b7d3c7b74962`, all 6/6 CI workflows passed, including Chromium desktop/mobile E2E, legacy PWA, project-scoped asset-store, headless Godot and 3-run Lighthouse threshold checks.
+- **Latest documentation/source audit:** the OSS shortlist and archive review were updated in `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`; its follow-up exact-head CI must be read from the current PR head, not inferred from the earlier code-head pass.
+- **No merge or cleanup:** no new file/dependency/model/provider; no deletion/rename/force-push; production `main` remains unchanged.
+- **Still open:** live local image/video model and browser CORS, visual eight-view identity and output quality, composite sprite-atlas packaging (current UI retains eight individual views), rigged/animated GLB and physical itel A70 profiling.
