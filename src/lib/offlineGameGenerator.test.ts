@@ -178,7 +178,7 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
     asset?: { version?: string };
     meshes?: Array<{ primitives?: Array<{ attributes?: Record<string, number> }> }>;
     materials?: unknown[];
-    animations?: unknown[];
+    animations?: Array<{ name?: string; samplers?: Array<{ input: number; output: number; interpolation?: string }>; channels?: Array<{ sampler: number; target: { node: number; path: string } }>; extras?: { loop?: boolean; category?: string } }>;
     nodes?: Array<{ name?: string; children?: number[]; skin?: number; mesh?: number; extras?: { triangleCount?: number; rigStatus?: string } }>;
     skins?: Array<{ joints?: number[]; skeleton?: number; inverseBindMatrices?: number }>;
     accessors?: Array<{ bufferView?: number; componentType?: number; count?: number; type?: string }>;
@@ -195,7 +195,7 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.ok(primitive?.attributes?.JOINTS_0 !== undefined, 'skinned GLB must include four joint indices');
   assert.ok(primitive?.attributes?.WEIGHTS_0 !== undefined, 'skinned GLB must include four normalized weights');
   assert.equal(gltf.materials?.length, 1);
-  assert.equal(gltf.animations?.length ?? 0, 0);
+  assert.equal(gltf.animations?.length ?? 0, 19, 'offline humanoid GLB must include the canonical 19 animation clips');
   assert.equal(gltf.skins?.length, 1);
   const skin = gltf.skins?.[0];
   assert.equal(skin?.joints?.length, 29, 'humanoid must expose the canonical 29-bone rig');
@@ -240,6 +240,44 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
     }
     assert.ok(Math.abs(totalWeight - 1) <= 0.001, 'four skin weights must normalize to one');
   }
+  const expectedAnimationNames = [
+    'Start', 'Idle', 'Walk', 'Run', 'StrafeLeft', 'StrafeRight', 'Jump', 'Fall', 'Land',
+    'Attack', 'AttackCombo', 'HitReact', 'Dodge', 'Block', 'Interact', 'EmoteWave', 'Turn', 'Stop', 'Death',
+  ];
+  assert.deepEqual(gltf.animations?.map((animation) => animation.name), expectedAnimationNames);
+  for (const animation of gltf.animations ?? []) {
+    assert.ok((animation.samplers?.length ?? 0) > 0, animation.name + ' must contain animation samplers');
+    assert.equal(animation.channels?.length, animation.samplers?.length);
+    for (const channel of animation.channels ?? []) {
+      assert.ok(channel.target.node > 0 && channel.target.node < 30, 'animation target must be a humanoid bone node');
+      assert.ok(channel.target.path === 'rotation' || channel.target.path === 'translation');
+      const sampler = animation.samplers?.[channel.sampler];
+      assert.ok(sampler);
+      const timeData = readAccessor(sampler.input);
+      assert.equal(timeData.accessor.type, 'SCALAR');
+      assert.equal(timeData.accessor.count, 5);
+      const times = new Float32Array(glb.buffer, glb.byteOffset + timeData.byteOffset, 5);
+      assert.equal(times[0], 0);
+      for (let key = 1; key < times.length; key += 1) assert.ok(times[key]! > times[key - 1]!, 'animation key times must increase');
+      const outputData = readAccessor(sampler.output);
+      assert.equal(outputData.accessor.count, 5);
+      assert.equal(outputData.accessor.type, channel.target.path === 'rotation' ? 'VEC4' : 'VEC3');
+      if (channel.target.path === 'rotation') {
+        const quaternions = new Float32Array(glb.buffer, glb.byteOffset + outputData.byteOffset, 20);
+        for (let key = 0; key < 5; key += 1) {
+          const offset = key * 4;
+          const norm = Math.hypot(quaternions[offset]!, quaternions[offset + 1]!, quaternions[offset + 2]!, quaternions[offset + 3]!);
+          assert.ok(Math.abs(norm - 1) < 0.002, 'animation rotation quaternion must be normalized');
+        }
+      }
+    }
+  }
+  const idleClip = gltf.animations?.find((animation) => animation.name === 'Idle');
+  const walkClip = gltf.animations?.find((animation) => animation.name === 'Walk');
+  const deathClip = gltf.animations?.find((animation) => animation.name === 'Death');
+  assert.equal(idleClip?.extras?.loop, true);
+  assert.equal(walkClip?.extras?.loop, true);
+  assert.equal(deathClip?.extras?.loop, false);
 });
 
 test('procedural scene SVG is embedded into the local playable canvas', () => {
