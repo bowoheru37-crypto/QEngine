@@ -332,9 +332,15 @@ export function computeLoomisAtelierMetrics(
     Math.max(0.95, Math.min(1.55, shoulderBase + (isHeavy ? 0.1 : isSlender ? -0.08 : 0))).toFixed(2)
   );
 
+  const runningPose = hasPositivePromptMatch(text, /\b(run|running|dash|attack|fight|berlari|menyerang)\b/i);
+  const curvedPose = hasPositivePromptMatch(text, /\b(jump|jumping|leap|dance|dancing|melompat|menari)\b/i);
   let lineOfActionKind: 'C' | 'S' | 'I' = 'I';
   if (category === 'building' || category === 'furniture') {
     lineOfActionKind = 'I';
+  } else if (runningPose) {
+    lineOfActionKind = 'S';
+  } else if (curvedPose) {
+    lineOfActionKind = 'C';
   } else if (dynamicPose) {
     lineOfActionKind = (normSeed & 1) === 0 ? 'S' : 'C';
   } else if (category === 'humanoid' || category === 'animal' || category === 'creature') {
@@ -348,23 +354,25 @@ export function computeLoomisAtelierMetrics(
     notanTargetLightRatio = 0.62;
   }
 
-  const goldenRatioFocalX = cranialYawDeg >= 0 ? 0.382 : 0.618;
-  const goldenRatioFocalY = /\b(face|head|portrait|bust|wajah|kepala|potret)\b/.test(text) ? 0.382 : 0.618;
+  const facingLeft = hasPositivePromptMatch(text, /\b(left-facing|facing left|turning left|left profile|tampak kiri|menghadap kiri)\b/i);
+  const facingRight = hasPositivePromptMatch(text, /\b(right-facing|facing right|turning right|right profile|tampak kanan|menghadap kanan)\b/i);
+  const goldenRatioFocalX = facingLeft ? 0.618 : facingRight ? 0.382 : cranialYawDeg >= 0 ? 0.382 : 0.618;
+  const goldenRatioFocalY = hasPositivePromptMatch(text, /\b(face|head|portrait|bust|wajah|kepala|potret)\b/i) ? 0.382 : 0.618;
 
   let recommendedConstructionMode: RecommendedConstructionMode;
-  if (/\bloomis\b/.test(text)) recommendedConstructionMode = 'loomis';
-  else if (/\bvilppu\b/.test(text)) recommendedConstructionMode = 'vilppu';
-  else if (/\bhogarth\b/.test(text)) recommendedConstructionMode = 'hogarth';
-  else if (/\breilly\b/.test(text)) recommendedConstructionMode = 'reilly';
-  else if (/\basaro\b/.test(text)) recommendedConstructionMode = 'asaro';
-  else if (/\bbridgman\b/.test(text)) recommendedConstructionMode = 'bridgman';
-  else if (/\b(robertson|ching|vitruvian|architectur\w*)\b/.test(text)) recommendedConstructionMode = 'architectural';
+  if (hasPositivePromptMatch(text, /\bloomis\b/i)) recommendedConstructionMode = 'loomis';
+  else if (hasPositivePromptMatch(text, /\bvilppu\b/i)) recommendedConstructionMode = 'vilppu';
+  else if (hasPositivePromptMatch(text, /\bhogarth\b/i)) recommendedConstructionMode = 'hogarth';
+  else if (hasPositivePromptMatch(text, /\breilly\b/i)) recommendedConstructionMode = 'reilly';
+  else if (hasPositivePromptMatch(text, /\basaro\b/i)) recommendedConstructionMode = 'asaro';
+  else if (hasPositivePromptMatch(text, /\bbridgman\b/i)) recommendedConstructionMode = 'bridgman';
+  else if (hasPositivePromptMatch(text, /\b(robertson|ching|vitruvian|architectur\w*)\b/i)) recommendedConstructionMode = 'architectural';
   else if (category === 'building' || category === 'furniture' || category === 'vehicle') recommendedConstructionMode = 'architectural';
+  else if (hasPositivePromptMatch(text, /\b(realis\w*|photoreal\w*|pbr|atelier)\b/i)) recommendedConstructionMode = 'asaro';
   else if (category === 'humanoid') {
-    if (/\b(anime|manga|chibi|toon|cel.?shad|komik)\b/.test(text)) recommendedConstructionMode = 'reilly';
-    else if (/\b(face|head|portrait|wajah|kepala)\b/.test(text)) recommendedConstructionMode = 'loomis';
-    else if (/\b(realis\w*|photoreal\w*|pbr|atelier|dark|clay)\b/.test(text)) recommendedConstructionMode = 'asaro';
-    else if (/\b(dynamic anatomy|foreshorten|muscle|heroic|berotot)\b/.test(text)) recommendedConstructionMode = 'hogarth';
+    if (hasPositivePromptMatch(text, /\b(anime|manga|chibi|toon|cel.?shad|komik)\b/i)) recommendedConstructionMode = 'reilly';
+    else if (hasPositivePromptMatch(text, /\b(face|head|portrait|wajah|kepala)\b/i)) recommendedConstructionMode = 'loomis';
+    else if (hasPositivePromptMatch(text, /\b(dynamic anatomy|foreshorten|muscle|heroic|berotot)\b/i)) recommendedConstructionMode = 'hogarth';
     else if (dynamicPose) recommendedConstructionMode = 'vilppu';
     else recommendedConstructionMode = 'loomis';
   } else if (category === 'animal' || category === 'plant') {
