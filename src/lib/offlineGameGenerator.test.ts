@@ -104,6 +104,23 @@ test('same prompt can generate distinct but replayable visual variants', () => {
   assert.deepEqual(a, replay);
 });
 
+test('omitted seeds create fresh variations while explicit seeds remain reproducible', () => {
+  const prompt = 'A moonlit crystal forest action game';
+  const first = buildOfflineGamePlan({ prompt });
+  const second = buildOfflineGamePlan({ prompt });
+  assert.notEqual(first.seed, second.seed);
+  assert.deepEqual(
+    buildOfflineGamePlan({ prompt, seed: first.seed }),
+    first,
+  );
+  const firstGame = generateOfflineGame({ prompt, seed: first.seed });
+  const secondGame = generateOfflineGame({ prompt, seed: second.seed });
+  const firstScene = firstGame.bundledAssets?.find((asset) => asset.id.startsWith('offline-scene-'));
+  const secondScene = secondGame.bundledAssets?.find((asset) => asset.id.startsWith('offline-scene-'));
+  assert.ok(firstScene && secondScene);
+  assert.notEqual(firstScene.dataUrl, secondScene.dataUrl);
+});
+
 test('user-taught palette preference influences offline output without overriding explicit prompt colors', () => {
   const prompt = 'Create a fantasy action arena game';
   const defaultPlan = buildOfflineGamePlan({ prompt, seed: 202 });
