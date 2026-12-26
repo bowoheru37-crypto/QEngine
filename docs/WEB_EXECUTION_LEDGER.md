@@ -1670,3 +1670,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **File hygiene:** no new file, dependency, model weight or provider; no deletion/rename.
 - **CI:** queued on the code/test head at the time of inspection; final-head validation remains mandatory after documentation commits.
 - **Open gates:** live local inference and CORS, visual photoreal/anatomy review, eight-view reference consistency, and physical low-entry Android acceptance.
+
+## 2026-12-26 — Structured constructive-drawing metrics
+
+- **Branch:** `integration/reconciled-genq-assets-mainline`
+- **Code:** `server/creativeVariation.ts` now emits deterministic jaw-wedge, ribcage/pelvis counter-tilt, Notan, Golden-Ratio focal and recommended-method metrics as part of the character conditioning direction.
+- **Tests:** `server/creativeVariation.test.ts` covers replay determinism and chibi/assassin/photoreal portrait variants.
+- **Scope boundary:** prompt/construction planning only; not a geometry solver, live photorealistic renderer, skin-weighted rig or animation exporter.
+- **File hygiene:** existing canonical modules only; no new files, dependencies or parallel engines.
+- **Validation:** exact-head CI must pass after this commit; live local inference and visual/device gates remain open.
