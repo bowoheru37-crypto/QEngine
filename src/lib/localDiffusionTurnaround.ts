@@ -61,8 +61,20 @@ export async function generateLocalDiffusionTurnaround(
     if (options.signal?.aborted) throw new DOMException('Generation aborted', 'AbortError');
     const view = views[index]!.value;
     const viewSeed = deriveViewSeed(seed, index);
+    const viewIdentityRules = [
+      'Identity ledger: preserve every asymmetric identity marker on the same anatomical body side across all views; never mirror or flip the image to fake a camera turn.',
+      'Translate anatomical left/right details into the correct viewer-relative placement for this camera view; preserve distinctive scars, hair parting, clothing fasteners, armor, accessories and silhouette asymmetry.',
+      'Keep each held prop in the same anatomical hand in every view, with visible hand-to-object grip contact and physically plausible object orientation; never float, swap or duplicate held items.',
+      'Repeat and preserve the original art-style words, rendering method, palette and material language from the user brief in every view; do not drift or redesign.',
+      ...(view === 'right-90' || view === 'left-270'
+        ? ['Strict profile view: nose, chest, pelvis and toes point toward the frame edge; show a true 90-degree side silhouette, not a three-quarter front view.']
+        : []),
+      ...(view === 'back-180'
+        ? ['True rear view: show the back of the head, shoulders, torso, clothing and footwear; do not reuse or mirror the front-facing composition.']
+        : []),
+    ].join(' ');
     const viewPrompt = buildLocalDiffusionPrompt(
-      `Character turnaround study. Preserve the same subject identity, facial features, costume, proportions, silhouette, materials, palette, lighting, camera elevation, orthographic scale and ground pivot across all eight views. This is view ${index + 1} of 8. Do not redesign the character. ${referenceConditioningApplied && index > 0 ? 'Use the supplied first-view reference image as the immutable identity anchor; change only the orthographic yaw and do not reinterpret the face, costume or proportions.' : ''} ${prompt}`,
+      `Character turnaround study. Preserve the same subject identity, facial features, costume, proportions, silhouette, materials, palette, lighting, camera elevation, orthographic scale and ground pivot across all eight views. This is view ${index + 1} of 8. Do not redesign the character. ${viewIdentityRules} ${referenceConditioningApplied && index > 0 ? 'Use the supplied first-view reference image as the immutable identity anchor; change only the orthographic yaw and do not reinterpret the face, costume or proportions.' : ''} ${prompt}`,
       options.role ?? 'character',
       view
     );
