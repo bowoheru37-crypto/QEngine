@@ -124,17 +124,13 @@ const PLATFORM_TERMS: Array<{ term: string; platform: string }> = [
 function matchSignals(prompt: string, entries: LexiconEntry[]): ConceptSignal[] {
   return entries.flatMap((entry) => {
     const matchedTerms = entry.terms.filter((term) => {
-      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\const matchedTerms = entry.terms.filter((term) => {
-      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'iu').test(prompt);
-    });');
+      const escaped = Array.from(term, (character) => '.+?^$|()[]{}\\*'.includes(character) ? '\\' + character : character).join('');
       const pattern = new RegExp('(^|[^\\p{L}\\p{N}])' + escaped + '([^\\p{L}\\p{N}]|$)', 'iu');
       return hasPositivePromptMatch(prompt, pattern);
     });
     return matchedTerms.length > 0 ? [{ id: entry.id, label: entry.label, matchedTerms }] : [];
   });
 }
-
 function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
 }
