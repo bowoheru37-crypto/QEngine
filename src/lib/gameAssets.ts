@@ -12,6 +12,7 @@ import type {
 
 import { sanitizeSvgBytes } from './svgSanitizer';
 import { getAssetMimeType } from '../types/assets';
+import { EIGHT_DIRECTION_VIEWS } from './cameraDirections';
 
 export const ACCEPTED_ASSET_EXTENSIONS = [
   '.png',
@@ -376,6 +377,119 @@ export function parseSpriteAtlasFrames(text: string): GameAssetAtlasFrame[] {
   }
 
   return frames;
+}
+
+export interface SpriteSheetRgbaFrame extends GameAssetAtlasFrame {
+  index: number;
+  row: number;
+  column: number;
+  pixels: Uint8ClampedArray;
+  alphaBounds: { x: number; y: number; width: number; height: number } | null;
+  visiblePixelRatio: number;
+}
+
+export interface SpriteSheetRgbaSliceResult {
+  width: number;
+  height: number;
+  columns: number;
+  rows: number;
+  frameWidth: number;
+  frameHeight: number;
+  frameCount: number;
+  layout: 'row-major';
+  frames: SpriteSheetRgbaFrame[];
+}
+
+const MAX_SPRITE_SHEET_PIXELS = 4_194_304;
+
+/**
+ * Slices an already-decoded RGBA sprite sheet without cropping, background
+ * removal, mirroring or mutation. Equal cells preserve a stable animation pivot.
+ */
+export function sliceSpriteSheetRgba(
+  rgba: Uint8Array | Uint8ClampedArray,
+  width: number,
+  height: number,
+  columns: number,
+  rows: number,
+  frameLabels?: readonly string[],
+): SpriteSheetRgbaSliceResult {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 4096 || height > 4096) {
+    throw new Error('SPRITE_SHEET_DIMENSIONS_INVALID');
+  }
+  if (width * height > MAX_SPRITE_SHEET_PIXELS) throw new Error('SPRITE_SHEET_PIXEL_LIMIT');
+  if (rgba.length !== width * height * 4) throw new Error('SPRITE_SHEET_RGBA_INVALID');
+  if (!Number.isInteger(columns) || !Number.isInteger(rows) || columns < 1 || rows < 1 || columns > 8 || rows > 8 || columns * rows > 64) {
+    throw new Error('SPRITE_SHEET_GRID_INVALID');
+  }
+  if (width % columns !== 0 || height % rows !== 0) throw new Error('SPRITE_SHEET_GRID_INVALID');
+  const frameCount = columns * rows;
+  if (frameLabels && (frameLabels.length !== frameCount || frameLabels.some((label) => typeof label !== 'string' || !label.trim() || label.length > 48))) {
+    throw new Error('SPRITE_SHEET_LABELS_INVALID');
+  }
+
+  const frameWidth = width / columns;
+  const frameHeight = height / rows;
+  const frames: SpriteSheetRgbaFrame[] = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const index = row * columns + column;
+      const pixels = new Uint8ClampedArray(frameWidth * frameHeight * 4);
+      let minX = frameWidth;
+      let minY = frameHeight;
+      let maxX = -1;
+      let maxY = -1;
+      let visiblePixels = 0;
+
+      for (let y = 0; y < frameHeight; y += 1) {
+        const sourceRow = ((row * frameHeight + y) * width + column * frameWidth) * 4;
+        const targetRow = y * frameWidth * 4;
+        for (let x = 0; x < frameWidth; x += 1) {
+          const sourceIndex = sourceRow + x * 4;
+          const targetIndex = targetRow + x * 4;
+          const alpha = rgba[sourceIndex + 3] ?? 0;
+          pixels[targetIndex] = rgba[sourceIndex] ?? 0;
+          pixels[targetIndex + 1] = rgba[sourceIndex + 1] ?? 0;
+          pixels[targetIndex + 2] = rgba[sourceIndex + 2] ?? 0;
+          pixels[targetIndex + 3] = alpha;
+          if (alpha > 0) {
+            visiblePixels += 1;
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+          }
+        }
+      }
+
+      frames.push({
+        index,
+        row,
+        column,
+        name: (frameLabels?.[index] ?? 'frame_' + String(index).padStart(2, '0')).trim().slice(0, 48),
+        x: column * frameWidth,
+        y: row * frameHeight,
+        w: frameWidth,
+        h: frameHeight,
+        pixels,
+        alphaBounds: visiblePixels > 0
+          ? { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 }
+          : null,
+        visiblePixelRatio: visiblePixels / (frameWidth * frameHeight),
+      });
+    }
+  }
+
+  return { width, height, columns, rows, frameWidth, frameHeight, frameCount, layout: 'row-major', frames };
+}
+
+/** Canonical 4×2, row-major game-character turnaround extraction. */
+export function sliceEightDirectionSpriteSheetRgba(
+  rgba: Uint8Array | Uint8ClampedArray,
+  width: number,
+  height: number,
+): SpriteSheetRgbaSliceResult {
+  return sliceSpriteSheetRgba(rgba, width, height, 4, 2, EIGHT_DIRECTION_VIEWS.map((view) => view.direction));
 }
 
 export function parse3DModelSummary(bytes: Uint8Array, format: 'glb' | 'gltf' | 'fbx'): GameAssetModelSummary {
