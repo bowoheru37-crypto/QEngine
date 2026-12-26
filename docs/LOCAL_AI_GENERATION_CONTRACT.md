@@ -413,3 +413,16 @@ The turnaround prompt now also carries an explicit identity ledger on every view
 
 **Verification boundary:** automated tests prove the generated prompt contains the identity lock, side-map, grip, style and strict-profile directives. They do not prove that a diffusion model obeys them. Visual comparison of the eight actual model outputs, asymmetric marker review, grip/contact review and physical mobile-device inference remain separate acceptance gates.
 
+## 14. Shared anatomical 3D mesh and camera-projection contract
+
+The canonical offline owner remains `src/lib/offlineGameGenerator.ts`. When the prompt requires a character, the generator builds one bounded anatomical mesh and reuses it for all related outputs; it does not independently redraw each direction.
+
+- **Geometry:** prompt-derived body build, hair, headgear, cloak and weapon profile; 7.5-head proportion; lofted tapered torso, head/jaw, arms, forearms, legs and boots. Mesh topology and coordinates are validated, with a hard maximum of 800 triangles.
+- **Eight directions:** the same mesh is projected at yaw 0°, 45°, 90°, 135°, 180°, 225°, 270° and 315° using orthographic projection.
+- **Camera matrix:** the same mesh is separately projected for front/side/rear orthographic, eye-level perspective, high-angle perspective, low-angle perspective and isometric orthographic studies. Camera yaw and elevation alter projected 3D vertices, not only 2D width/height multipliers.
+- **GLB:** the existing GLB writer emits POSITION, flat NORMAL and COLOR_0 vertex attributes with one mobile PBR material. Face count and vertex/index bounds are checked. This output is explicitly static and unskinned; it contains no skeleton skinning or animation.
+- **Mobile budget:** no Three.js runtime or npm dependency is added. The SVG atlas uses compact per-face paths and retains the full mesh face set while staying within the existing 512 KiB SVG sanitizer limit. The mesh is built once and reused by both camera atlases and the GLB.
+- **License:** adapted geometry portions originate from the user's MIT-licensed `Mungil-engine-prompt-` repository, `src/engine/humanoid3d.ts`. The copyright and full MIT permission notice are recorded in root `THIRD_PARTY_NOTICES.md`. The separate `MungilEngine` repository has no audited LICENSE file; its source was not copied in this slice.
+
+**Verification boundary:** unit tests verify shared mesh identity across views, full face retention, the 800-triangle cap, GLB normals/colors and sanitized SVG output. This is a deterministic low-poly anatomical base and real camera projection—not photorealistic diffusion, a complete rigged/animated GLB, or visual proof that Loomis/Vilppu/etc. have been fully implemented as a professional anatomy solver. Those remain distinct work items.
+
