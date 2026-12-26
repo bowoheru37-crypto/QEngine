@@ -13,6 +13,8 @@ import {
   Pause,
   Play,
   RotateCw,
+  Server,
+  Sparkles,
   Square,
   Upload,
   Volume2,
@@ -30,12 +32,17 @@ import {
 } from '../lib/engineArchitecture';
 import {
   ACCEPTED_ASSET_ACCEPT_ATTR,
+  MAX_SINGLE_ASSET_BYTES,
   buildSampleMidiBuffer,
   dataUrlToBytes,
   parseBundledGameAssetBytes,
   playMidiEventsWithWebAudio,
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
+import { buildLocalDiffusionPrompt, checkLocalDiffusionServer, createLocalDiffusionSeed, generateLocalDiffusionImage, LOCAL_DIFFUSION_CAMERA_VIEWS, supportsLocalDiffusionRefinement, type LocalDiffusionAssetRole, type LocalDiffusionCameraView } from '../lib/localDiffusion';
+import { generateLocalDiffusionTurnaround } from '../lib/localDiffusionTurnaround';
+import { generateLocalDiffusionVideo } from '../lib/localVideoDiffusion';
+import { createProceduralRefinementSchedule, refineProceduralRgbaTile } from '../lib/proceduralRefinement';
 
 interface AssetStudioViewProps {
   activeGame: GeneratedGame;
@@ -47,6 +54,51 @@ interface AssetStudioViewProps {
   onRemoveAsset?: (id: string) => void;
   onUpdateAsset?: (id: string, patch: Partial<BundledGameAsset>) => void;
   onUseAssetsInGenerator?: () => void;
+}
+
+
+interface LocalTileEdgeResult {
+  bytes: Uint8Array;
+  applied: boolean;
+}
+
+/** Browser-side pixel edge blend for a diffusion-generated tile/texture WebP. */
+async function refineLocalTileWebpEdges(bytes: Uint8Array, seed: number): Promise<LocalTileEdgeResult> {
+  if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') {
+    return { bytes, applied: false };
+  }
+  let bitmap: ImageBitmap | undefined;
+  try {
+    const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'image/webp' });
+    bitmap = await createImageBitmap(blob);
+    if (bitmap.width < 4 || bitmap.height < 4 || bitmap.width > 2048 || bitmap.height > 2048) {
+      return { bytes, applied: false };
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return { bytes, applied: false };
+    context.drawImage(bitmap, 0, 0);
+    const imageData = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    const refined = refineProceduralRgbaTile(
+      imageData.data,
+      bitmap.width,
+      bitmap.height,
+      createProceduralRefinementSchedule({ domain: 'tile', quality: 'balanced', seed })
+    );
+    imageData.data.set(refined);
+    context.putImageData(imageData, 0, 0);
+    const encoded = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
+    if (!encoded || encoded.type !== 'image/webp' || encoded.size === 0 || encoded.size > MAX_SINGLE_ASSET_BYTES) {
+      return { bytes, applied: false };
+    }
+    return { bytes: new Uint8Array(await encoded.arrayBuffer()), applied: true };
+  } catch {
+    return { bytes, applied: false };
+  } finally {
+    bitmap?.close();
+  }
 }
 
 function buildMinimalSampleGlbBuffer(): ArrayBuffer {
@@ -206,6 +258,28 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [showCheckerboard, setShowCheckerboard] = useState(true);
   const [midiPlaying, setMidiPlaying] = useState(false);
   const [mediaPreviewError, setMediaPreviewError] = useState('');
+
+  const [diffusionUrl, setDiffusionUrl] = useState('http://127.0.0.1:8368');
+  const [diffusionPrompt, setDiffusionPrompt] = useState('');
+  const [diffusionNegativePrompt, setDiffusionNegativePrompt] = useState('');
+  const [diffusionRole, setDiffusionRole] = useState<LocalDiffusionAssetRole>('scene');
+  const [diffusionCameraView, setDiffusionCameraView] = useState<LocalDiffusionCameraView>('front-right-45');
+  const [diffusionSteps, setDiffusionSteps] = useState(8);
+  const [diffusionRefinement, setDiffusionRefinement] = useState<'off' | 'balanced' | 'detail'>('balanced');
+  const [diffusionRefinementAvailable, setDiffusionRefinementAvailable] = useState(false);
+  const [diffusionSeed, setDiffusionSeed] = useState('');
+  const [diffusionLastSeed, setDiffusionLastSeed] = useState<number | null>(null);
+  const [diffusionStatus, setDiffusionStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
+  const [diffusionBusy, setDiffusionBusy] = useState(false);
+  const [diffusionTurnaroundProgress, setDiffusionTurnaroundProgress] = useState(0);
+  const [diffusionTurnaroundActive, setDiffusionTurnaroundActive] = useState(false);
+  const [localVideoGenerationActive, setLocalVideoGenerationActive] = useState(false);
+  const [localVideoProgress, setLocalVideoProgress] = useState('');
+  const diffusionAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    diffusionAbortRef.current?.abort();
+  }, []);
 
   const [valTriangles, setValTriangles] = useState(4200);
   const [valTexturePx, setValTexturePx] = useState(1024);
@@ -572,6 +646,219 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     }
   };
 
+  const handleCheckLocalDiffusion = async () => {
+    setDiffusionStatus('checking');
+    try {
+      const capabilities = await checkLocalDiffusionServer(diffusionUrl);
+      const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
+      setDiffusionRefinementAvailable(refinementAvailable);
+      if (!refinementAvailable) setDiffusionRefinement('off');
+      setDiffusionStatus('connected');
+      const modes = Array.isArray(capabilities.supported_modes)
+        ? capabilities.supported_modes.join(', ')
+        : 'runtime aktif';
+      const model = capabilities.model && typeof capabilities.model === 'object'
+        ? (capabilities.model as Record<string, unknown>).name
+        : undefined;
+      onNotify('ok', `Runtime diffusion lokal siap: ${typeof model === 'string' ? model : 'model lokal'} (${modes}). ${refinementAvailable ? 'Second-pass refinement tersedia.' : 'Model ini tidak mengiklankan second-pass refinement; gunakan base denoising.'}`);
+    } catch (error) {
+      setDiffusionStatus('error');
+      onNotify('err', error instanceof Error ? error.message : 'Tidak dapat menghubungi runtime diffusion lokal.');
+    }
+  };
+
+  const handleGenerateLocalDiffusion = async () => {
+    if (!diffusionPrompt.trim()) {
+      onNotify('err', 'Masukkan prompt aset terlebih dahulu.');
+      return;
+    }
+    const explicitSeed = diffusionSeed.trim() ? Number(diffusionSeed) : undefined;
+    if (explicitSeed !== undefined && (!Number.isSafeInteger(explicitSeed) || explicitSeed < 0 || explicitSeed > 0xffffffff)) {
+      onNotify('err', 'Seed harus berupa bilangan bulat 0 sampai 4294967295.');
+      return;
+    }
+    const generationSeed = explicitSeed ?? createLocalDiffusionSeed();
+
+    setDiffusionBusy(true);
+    try {
+      const capabilities = await checkLocalDiffusionServer(diffusionUrl);
+      const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
+      setDiffusionRefinementAvailable(refinementAvailable);
+      const refinementProfile = refinementAvailable ? diffusionRefinement : 'off';
+      if (!refinementAvailable) setDiffusionRefinement('off');
+      const refinement = refinementProfile === 'off' ? undefined : {
+        steps: refinementProfile === 'detail' ? 8 : 6,
+        denoisingStrength: refinementProfile === 'detail' ? 0.2 : 0.28,
+        upscaler: 'Latent' as const,
+      };
+      const generated = await generateLocalDiffusionImage({
+        baseUrl: diffusionUrl,
+        prompt: buildLocalDiffusionPrompt(diffusionPrompt, diffusionRole, diffusionCameraView, generationSeed),
+        negativePrompt: diffusionNegativePrompt,
+        width: 512,
+        height: 512,
+        steps: diffusionSteps,
+        refinement,
+        seed: generationSeed,
+      });
+      const refinementSuffix = refinement ? `-r${refinement.steps}` : '';
+      const needsSeamBlend = diffusionRole === 'tile' || diffusionRole === 'texture';
+      const tileEdgeResult = needsSeamBlend
+        ? await refineLocalTileWebpEdges(generated.bytes, generated.seed)
+        : { bytes: generated.bytes, applied: false };
+      const asset = parseBundledGameAssetBytes(
+        `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}-s${diffusionSteps}${refinementSuffix}${tileEdgeResult.applied ? '-seam' : ''}.webp`,
+        tileEdgeResult.bytes,
+        importedAssets.length
+      );
+      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · 512×512 · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} second-pass steps` : ''}${needsSeamBlend ? (tileEdgeResult.applied ? ' · RGBA edge-matching pass applied' : ' · edge-matching pass unavailable; tiling QA required') : ''} · seed ${generated.seed}`;
+      appendParsedAsset(asset);
+      setDiffusionLastSeed(generated.seed);
+      setDiffusionStatus('connected');
+      onNotify('ok', needsSeamBlend
+        ? `Aset ${diffusionRole} dibuat secara lokal. ${tileEdgeResult.applied ? 'Penyamaan tepi piksel diterapkan.' : 'Penyamaan tepi belum diterapkan; uji tiling sebelum produksi.'} Seed: ${generated.seed}.`
+        : `Aset ${diffusionRole} berhasil dibuat secara lokal. Seed: ${generated.seed}.`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Generasi diffusion lokal gagal.';
+      setDiffusionStatus('error');
+      onNotify('err', message);
+    } finally {
+      setDiffusionBusy(false);
+    }
+  };
+
+  const handleGenerateLocalVideo = async () => {
+    if (!diffusionPrompt.trim()) {
+      onNotify('err', 'Masukkan prompt video terlebih dahulu.');
+      return;
+    }
+    if (importedAssets.length >= 8) {
+      onNotify('err', 'Tidak ada slot aset kosong. Ekspor atau hapus aset sementara terlebih dahulu.');
+      return;
+    }
+    const explicitSeed = diffusionSeed.trim() ? Number(diffusionSeed) : undefined;
+    if (explicitSeed !== undefined && (!Number.isSafeInteger(explicitSeed) || explicitSeed < 0 || explicitSeed > 0xffffffff)) {
+      onNotify('err', 'Seed harus berupa bilangan bulat 0 sampai 4294967295.');
+      return;
+    }
+
+    const controller = new AbortController();
+    diffusionAbortRef.current = controller;
+    setDiffusionBusy(true);
+    setLocalVideoGenerationActive(true);
+    setLocalVideoProgress('Menghubungkan ke runtime video lokal…');
+    try {
+      const generated = await generateLocalDiffusionVideo({
+        baseUrl: diffusionUrl,
+        prompt: diffusionPrompt,
+        negativePrompt: diffusionNegativePrompt,
+        width: 256,
+        height: 256,
+        videoFrames: 9,
+        fps: 8,
+        steps: diffusionSteps,
+        preferNativeHighNoise: true,
+        seed: explicitSeed,
+        signal: controller.signal,
+        onProgress: (status, detail) => {
+          setLocalVideoProgress(detail ? `${status}: ${detail}` : status);
+        },
+      });
+      const asset = parseBundledGameAssetBytes(
+        `qengine-local-video-${generated.seed}.webm`,
+        generated.bytes,
+        importedAssets.length
+      );
+      if (asset.role !== 'video' || !asset.videoInfo?.hasVideoTrack) {
+        throw new Error('LOCAL_VIDEO_ASSET_VALIDATION_FAILED');
+      }
+      asset.summary = `Local video diffusion · ${generated.width}×${generated.height} · ${generated.frameCount} frame · ${generated.fps} FPS · ${generated.durationSec}s${generated.highNoiseRefinementApplied ? ' · high-noise refinement' : ''} · seed ${generated.seed}`;
+      appendParsedAsset(asset);
+      setDiffusionLastSeed(generated.seed);
+      setDiffusionStatus('connected');
+      onNotify('ok', `Video WebM lokal berhasil dibuat: ${generated.frameCount} frame, ${generated.durationSec}s. Seed: ${generated.seed}.`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Generasi video lokal gagal.';
+      setDiffusionStatus('error');
+      onNotify('err', message);
+    } finally {
+      diffusionAbortRef.current = null;
+      setLocalVideoGenerationActive(false);
+      setLocalVideoProgress('');
+      setDiffusionBusy(false);
+    }
+  };
+
+  const handleGenerateLocalTurnaround = async () => {
+    if (diffusionRole !== 'character') {
+      onNotify('err', 'Pilih peran Character / Concept untuk membuat turnaround delapan arah.');
+      return;
+    }
+    if (!diffusionPrompt.trim()) {
+      onNotify('err', 'Masukkan prompt karakter terlebih dahulu.');
+      return;
+    }
+    if (importedAssets.length + 8 > 8) {
+      onNotify('err', 'Turnaround membutuhkan delapan slot aset kosong. Ekspor atau hapus aset sementara terlebih dahulu agar lampiran pengguna tetap diprioritaskan.');
+      return;
+    }
+    const explicitSeed = diffusionSeed.trim() ? Number(diffusionSeed) : undefined;
+    if (explicitSeed !== undefined && (!Number.isSafeInteger(explicitSeed) || explicitSeed < 0 || explicitSeed > 0xffffffff)) {
+      onNotify('err', 'Seed harus berupa bilangan bulat 0 sampai 4294967295.');
+      return;
+    }
+
+    setDiffusionBusy(true);
+    setDiffusionTurnaroundProgress(0);
+    setDiffusionTurnaroundActive(true);
+    try {
+      const capabilities = await checkLocalDiffusionServer(diffusionUrl);
+      const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
+      setDiffusionRefinementAvailable(refinementAvailable);
+      const refinementProfile = refinementAvailable ? diffusionRefinement : 'off';
+      if (!refinementAvailable) setDiffusionRefinement('off');
+      const refinement = refinementProfile === 'off' ? undefined : {
+        steps: refinementProfile === 'detail' ? 8 : 6,
+        denoisingStrength: refinementProfile === 'detail' ? 0.2 : 0.28,
+        upscaler: 'Latent' as const,
+      };
+      const turnaround = await generateLocalDiffusionTurnaround({
+        baseUrl: diffusionUrl,
+        prompt: diffusionPrompt,
+        negativePrompt: diffusionNegativePrompt,
+        width: 512,
+        height: 512,
+        steps: diffusionSteps,
+        refinement,
+        seed: explicitSeed,
+        signal: (() => { const controller = new AbortController(); diffusionAbortRef.current = controller; return controller.signal; })(),
+        onProgress: (completed) => setDiffusionTurnaroundProgress(completed),
+      });
+      for (let index = 0; index < turnaround.frames.length; index += 1) {
+        const frame = turnaround.frames[index]!;
+        const asset = parseBundledGameAssetBytes(
+          `qengine-character-turnaround-${frame.view}-${frame.seed}-s${diffusionSteps}.webp`,
+          frame.image.bytes,
+          index
+        );
+        asset.role = 'sprite';
+        asset.summary = `Local diffusion turnaround · ${frame.view} · 512×512 · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} refinement steps` : ''} · ${turnaround.referenceConditioningApplied ? 'reference-conditioned identity anchor (best effort)' : 'text-only identity conditioning; review consistency'} · seed ${frame.seed} · set ${turnaround.seed}`;
+        appendParsedAsset(asset);
+      }
+      setDiffusionLastSeed(turnaround.seed);
+      setDiffusionStatus('connected');
+      onNotify('ok', `Turnaround delapan arah selesai. Seed set: ${turnaround.seed}. ${turnaround.referenceConditioningApplied ? 'Reference-image conditioning aktif sebagai anchor identitas; tetap lakukan pemeriksaan visual.' : 'Model tidak mendukung reference images; setiap view memakai text conditioning dan memerlukan pemeriksaan identitas.'}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Generasi turnaround lokal gagal.';
+      setDiffusionStatus('error');
+      onNotify('err', message);
+    } finally {
+      diffusionAbortRef.current = null;
+      setDiffusionTurnaroundActive(false);
+      setDiffusionBusy(false);
+    }
+  };
+
   const handleLoadSampleGlb = () => {
     const sample = buildMinimalSampleGlbBuffer();
     setGlbInfo(parseGlbOrGltfInfo(sample, 'sample-orbital-ship.glb'));
@@ -712,6 +999,106 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           Uji MIDI Chiptune
         </button>
       </div>
+
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-4 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold inline-flex items-center gap-2"><Sparkles className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" /> Local Diffusion Studio</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Generate gambar dan video di runtime lokal milikmu sendiri. Tidak memakai API key provider cloud, kredit, atau layanan inference berbayar. Model video tetap membutuhkan GPU/RAM host yang kompatibel.</p>
+          </div>
+          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${diffusionStatus === 'connected' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : diffusionStatus === 'error' ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+            {diffusionStatus === 'checking' ? 'Memeriksa…' : diffusionStatus === 'connected' ? 'Terhubung' : diffusionStatus === 'error' ? 'Tidak terhubung' : 'Offline'}
+          </span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-2">
+          <label className="min-w-0 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Alamat runtime lokal
+            <input value={diffusionUrl} onChange={(event) => { setDiffusionUrl(event.target.value); setDiffusionStatus('idle'); }} spellCheck={false} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal" placeholder="http://127.0.0.1:8368" />
+          </label>
+          <button type="button" onClick={() => void handleCheckLocalDiffusion()} disabled={diffusionStatus === 'checking' || diffusionBusy} className="self-end min-h-[40px] px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-1.5">
+            <Server className="w-3.5 h-3.5" /> Hubungkan
+          </button>
+        </div>
+        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+          Prompt visual aset
+          <textarea value={diffusionPrompt} onChange={(event) => setDiffusionPrompt(event.target.value)} rows={3} maxLength={4000} className="mt-1 w-full resize-y rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] p-3 text-xs font-normal" placeholder="Contoh: full-body heroic fantasy ranger, realistic anatomy, neutral studio lighting, front view, game character concept art…" />
+        </label>
+        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+          Negative prompt
+          <textarea value={diffusionNegativePrompt} onChange={(event) => setDiffusionNegativePrompt(event.target.value)} rows={2} maxLength={1200} className="mt-1 w-full resize-y rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] p-3 text-xs font-normal" placeholder="blurry, malformed anatomy, extra limbs, text, watermark…" />
+        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-2 items-end">
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Peran aset
+            <select value={diffusionRole} onChange={(event) => setDiffusionRole(event.target.value as typeof diffusionRole)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
+              <option value="scene">Scene / Background</option>
+              <option value="character">Character / Concept</option>
+              <option value="prop">Prop / Item</option>
+              <option value="hud">HUD / UI Art</option>
+              <option value="parallax">Parallax Layer</option>
+              <option value="texture">Seamless Texture / Material</option>
+              <option value="sprite">2D Sprite</option>
+              <option value="spritesheet">Animation Spritesheet</option>
+              <option value="tile">Seamless Tile</option>
+              <option value="atlas">Texture / Sprite Atlas</option>
+              <option value="vfx">VFX Spritesheet</option>
+            </select>
+          </label>
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Arah / kamera
+            <select value={diffusionCameraView} onChange={(event) => setDiffusionCameraView(event.target.value as LocalDiffusionCameraView)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
+              {LOCAL_DIFFUSION_CAMERA_VIEWS.map((view) => <option key={view.value} value={view.value}>{view.label}</option>)}
+            </select>
+          </label>
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Base denoising steps
+            <select value={diffusionSteps} onChange={(event) => setDiffusionSteps(Number(event.target.value))} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
+              <option value={4}>4 steps · cepat</option>
+              <option value={8}>8 steps · seimbang</option>
+              <option value={12}>12 steps · detail</option>
+              <option value={20}>20 steps · halus</option>
+            </select>
+          </label>
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Second-pass refinement
+            <select value={diffusionRefinement} onChange={(event) => setDiffusionRefinement(event.target.value as typeof diffusionRefinement)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal">
+              <option value="off">Off · single pass</option>
+              <option value="balanced" disabled={!diffusionRefinementAvailable}>Balanced · 6 refinement steps</option>
+              <option value="detail" disabled={!diffusionRefinementAvailable}>Detail · 8 refinement steps</option>
+            </select>
+          </label>
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            Seed (kosong = acak)
+            <input type="number" min="0" max="4294967295" step="1" value={diffusionSeed} onChange={(event) => setDiffusionSeed(event.target.value)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal" placeholder="Random" />
+          </label>
+          <button type="button" onClick={() => void handleGenerateLocalDiffusion()} disabled={diffusionBusy || !diffusionPrompt.trim()} className="min-h-[40px] px-4 rounded-lg bg-[#a4f36c] text-[#09121e] text-xs font-bold disabled:opacity-50 inline-flex items-center justify-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" /> {diffusionBusy ? 'Generating…' : 'Generate lokal'}
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[10px] text-slate-500">Video diffusion lokal memakai job asynchronous native; 9 frame diminta, runtime dapat menyelaraskan jumlah frame sesuai model.</p>
+          <button type="button" onClick={() => void handleGenerateLocalVideo()} disabled={diffusionBusy || !diffusionPrompt.trim() || importedAssets.length >= 8} className="min-h-[40px] px-4 rounded-lg border border-indigo-300 text-indigo-700 dark:text-indigo-300 text-xs font-bold disabled:opacity-40 inline-flex items-center gap-1.5">
+            <Film className="w-3.5 h-3.5" /> {localVideoGenerationActive ? 'Generating video…' : 'Generate video lokal'}
+          </button>
+          <p className="text-[10px] text-slate-500">Turnaround karakter menjalankan delapan request berurutan agar penggunaan memori tetap terkendali.</p>
+          <button type="button" onClick={() => void handleGenerateLocalTurnaround()} disabled={diffusionBusy || !diffusionPrompt.trim() || diffusionRole !== 'character' || importedAssets.length + 8 > 8} className="min-h-[40px] px-4 rounded-lg border border-[#a4f36c] text-emerald-700 dark:text-[#a4f36c] text-xs font-bold disabled:opacity-40">
+            {diffusionTurnaroundActive ? `Turnaround ${diffusionTurnaroundProgress}/8…` : 'Generate 8 arah karakter'}
+          </button>
+          {diffusionTurnaroundActive && (
+            <button type="button" onClick={() => diffusionAbortRef.current?.abort()} className="min-h-[40px] px-3 rounded-lg border border-rose-300 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+              Batalkan turnaround
+            </button>
+          )}
+          {localVideoGenerationActive && (
+            <button type="button" onClick={() => diffusionAbortRef.current?.abort()} className="min-h-[40px] px-3 rounded-lg border border-rose-300 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+              Batalkan video
+            </button>
+          )}
+        </div>
+        {localVideoGenerationActive && <p className="text-[10px] text-indigo-600 dark:text-indigo-300" aria-live="polite">{localVideoProgress || 'Video sedang diproses…'}</p>}
+        {diffusionLastSeed !== null && <p className="text-[10px] text-slate-500">Seed hasil terakhir: <span className="font-mono">{diffusionLastSeed}</span>. Gunakan seed ini untuk mengulang hasil yang sama.</p>}
+        <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Image output dibatasi 512×512 WebP; video dibatasi 256×256 WebM dan 350 KB mengikuti anggaran aset mobile QEngine. Video native membutuhkan mode vid_gen dan model yang mendukungnya. Runtime dapat mengubah jumlah frame/FPS sesuai keluarga model; periksa hasil dan kualitas gerak sebelum produksi. Second-pass hires gambar tersedia bila model mengiklankan fitur hires dan Latent upscaler. Runtime harus aktif dengan model lokal yang sudah dimuat. Untuk akses dari GitHub Pages, izinkan origin QEngine melalui opsi <code>--cors-origins</code> pada server lokal.</p>
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Asset Browser + Thumbnails */}

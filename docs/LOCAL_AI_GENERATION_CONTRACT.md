@@ -1,0 +1,466 @@
+# QEngine Local AI and Generation Contract
+
+This document defines the ownership boundaries and measurable quality gates for Prompt Studio, local knowledge memory, creative variation, online providers, offline generation, and generated assets. It supplements the ecosystem architecture and provider contract; it does not create a second runtime or asset pipeline.
+
+## 1. Canonical responsibility map
+
+| Layer | Canonical owner | Responsibility | Must not do |
+|---|---|---|---|
+| User brief | `src/components/PromptStudioView.tsx` | Collect subject, gameplay, art direction, asset role, constraints, references and explicitly taught local knowledge. | Pretend it has scanned repository files when the user has not supplied repository context. |
+| Creative direction | `server/creativeVariation.ts` | Interpret the brief into a reproducible variation plan, preserving hard constraints while varying composition, palette, lighting, surface, silhouette and camera. | Render images or claim to be an image model. |
+| Local memory | `src/lib/aiLearningMemory.ts` | Store bounded, user-taught preferences, workflows and art techniques in user-scoped browser storage; retrieve relevant notes as advisory context. | Store credentials/raw generated source, infer preference from mere exposure, or silently train model weights. |
+| Online model routing | `server/aiProvider.ts`, `server/geminiClient.ts`, `server.ts` | Select only configured and permitted providers, validate model output against canonical schemas, apply quotas/timeouts and report provider failures. | Require a paid provider for baseline offline use or expose API credentials to the browser. |
+| Offline game generation | `src/lib/offlineGameGenerator.ts` | Produce bounded, provider-free playable prototypes and procedural SVG/WAV/atlas/GLB-proxy assets from prompt features and a seed. | Claim frontier-model reasoning, diffusion photorealism, or production-rigged 3D output. |
+| Asset contract and import | Existing `BundledGameAsset` and asset pipeline modules | Validate format, role, dimensions, byte limits, metadata, references and safe previews. | Introduce a parallel asset manifest or bypass sanitization. |
+
+## 2. Seed and variation semantics
+
+- A supplied seed plus normalized prompt and the same generator version must reproduce the same output.
+- An omitted seed must create a fresh per-generation seed. Web Crypto is preferred when available; fallback entropy is for creative variation only and is never security material.
+- A different meaningful prompt feature or seed must affect at least one relevant output dimension. Prompt fingerprints are identity metadata, not proof that rendered pixels differ.
+- Explicit subject, named entities, required colors, requested camera, exclusions, gameplay rules and user constraints are hard constraints. Variation must not randomize them.
+- A variation index is an explicit way to explore alternatives while preserving the same prompt identity.
+- Tests must compare actual output bytes/serialized assets where applicable, not only IDs or fingerprints.
+
+## 3. Prompt and generator task boundaries
+
+1. Prompt Studio owns structured collection and validation of the user's intent.
+2. Creative variation owns art-direction exploration and prompt augmentation.
+3. Online providers own language/model inference when an eligible provider is configured.
+4. Offline generation owns deterministic procedural fallback and must work without network credentials.
+5. Local memory contributes only relevant user-taught advisory notes; direct prompt constraints always win.
+6. Asset validation, sanitization, import, persistence and export remain in their existing canonical modules.
+
+### Local memory retrieval policy
+
+- Explicitly taught `preference` notes may be supplied as global advisory defaults because the user chose them to guide future work.
+- `workflow` and `art-technique` notes are injected only when their tags or content overlap the active prompt; unrelated recent notes are not silently appended.
+- Direct prompt constraints always override memory. Memory retrieval is bounded, user-scoped and explainable; no generation outcome is treated as training feedback, and no model weights are modified.
+
+The generator must infer asset role before choosing a representation: scene/background, character, prop, HUD/UI, tile/map, parallax layer, sprite/spritesheet, audio/music/SFX, video/animation, 3D model, or source-code artifact. Each role needs a format-specific validator and an explicit unsupported-capability result rather than a misleading success.
+
+## 4. Character, camera and art-construction contract
+
+- Canonical turnaround order: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°.
+- The eight yaw views share an orthographic camera, elevation, scale, lighting, pivot and baseline. Camera elevation changes belong in separate studies.
+- Separate camera studies include orthographic front/side/rear, perspective eye-level/high-angle/low-angle, and orthographic isometric projection.
+- Construction guidance can reference gesture/line-of-action, Loomis head construction, Reilly rhythms, Bridgman masses, Asaro planes, Hampton anatomy, Bargue comparative drawing, Notan/value grouping, silhouette and negative-space checks.
+- A named drawing method is a constraint/checklist, not a substitute for visual reference, correct anatomy, geometry, lighting or a capable renderer.
+- Sprite atlases require consistent identity, proportions, pivots, baselines, equal cell sizes, no clipping/overlap and direction/frame metadata.
+- Keep turnaround direction and animation action/frame as separate axes. The canonical 8-view turnaround is a shared-elevation orthographic yaw set; do not silently mix it with perspective camera studies or multiple unrelated actions.
+- For animated bodies, plan one action sheet at a time and assemble a mixed engine atlas only after each action passes QA. Practical starting grids: 4 frames → 2×2, 6 → 2×3, 8 → 2×4, 9 → 3×3, 12 → 3×4, 16 → 4×4. These are layout defaults, not a guarantee that a diffusion model obeys the grid.
+- Keep body-only attack/shoot/cast sheets separate from wide slash arcs, muzzle flashes, projectiles, impacts, detached dust and trails unless the target runtime explicitly supports wider cells and per-action origins. Use separate FX/projectile/impact assets and layer them in the scene.
+- Grounded character frames use a stable feet/bottom anchor and consistent body scale; floating effects/projectiles use a center anchor. Keep the subject inside a central safe area, avoid cell-edge crossings, and reject atlas frames that drift in size or pivot.
+- Do not force pixel art or a generic character template onto props, icons, creatures, HUD, tiles or non-character sprites. Resolve subject role before applying humanoid Loomis/anatomy guidance.
+- Animated 3D acceptance requires verified skeleton, skin weights and animation tracks. A static GLB proxy must report zero animation tracks.
+
+## 5. Realism and capability honesty
+
+Procedural SVG/Canvas generation can provide deterministic, lightweight, art-directed assets. It cannot by itself match a high-end diffusion model or a photorealistic artist. Premium realism requires a compatible image/video model, suitable model weights, an inference runtime, reference/control conditioning, and enough compute/memory. Model code, model weights and runtime licenses must be reviewed separately.
+
+Local model adapters should remain optional and lazy-loaded. Do not bundle large weights into the web application, block the initial mobile bundle, or assume a low-end Android device can run large diffusion/LLM models. The baseline local path must remain small, bounded and usable offline.
+
+## 6. Self-learning and self-repair safety
+
+- Learning is explicit and inspectable: users teach notes or provide deliberate quality feedback.
+- Negative feedback may be stored as a user-approved preference; generation count or successful rendering alone is not positive feedback.
+- No autonomous source-code mutation, package installation, secret changes, repository writes or production deployment.
+- A repair proposal must be a bounded patch with tests, security checks and human review before merge.
+- Memory must be user-scoped, size-bounded, removable by the user, corruption-tolerant and free of credentials.
+
+## 7. Required acceptance gates
+
+- Same prompt + same seed + same generator version: deterministic replay.
+- Same prompt + different seed: meaningful, measurable variation in applicable assets.
+- Different meaningful prompts: different semantic plans and relevant asset output, not merely different IDs.
+- Hard constraints and negative clauses remain preserved.
+- SVG is sanitized; WAV headers/duration/size are valid; GLB container/accessors are valid; sprite metadata matches actual atlas dimensions.
+- Online model output passes canonical schema validation; provider absence, timeout, quota and malformed responses fall back or fail explicitly.
+- Offline generation does not make network requests and does not require provider secrets.
+- Resource limits are tested on mobile-sized viewports and bounded CPU/memory/output sizes.
+- Exact final PR head must pass typecheck, lint, focused unit tests, full validation, security scanning, build, MCP/Agent API and desktop/mobile E2E before promotion.
+
+## 8. Known current gaps to close
+
+- Expand semantic prompt parsing and role-specific procedural art beyond the current limited archetypes/themes.
+- Improve character anatomy and camera geometry beyond the current stylized vector proxy.
+- Add genuine animation-ready 3D rig/skin/animation only when validated end-to-end.
+- Add image/video local inference adapters only after runtime, model-weight license, device budget and graceful fallback are proven.
+- Improve explicit feedback capture and safe knowledge retrieval without automatic preference inference.
+- Run physical low-end Android acceptance; CI viewport emulation is not a substitute.
+
+
+
+## 9. Open-source reference shortlist (adoption is selective, not wholesale)
+
+The following mature projects are reference implementations to learn from. They are not a mandate to install every engine or create parallel subsystems. Before copying code, pin a commit, inspect the exact license and notices, map the code to a canonical QEngine owner, measure bundle/runtime cost, and add regression tests.
+
+| Repository | Relevant capability | License noted in source | QEngine disposition |
+|---|---|---|---|
+| [Auburn/FastNoiseLite](https://github.com/Auburn/FastNoiseLite) | Portable 2D/3D noise, terrain, procedural texture fields | MIT | Adapt algorithm concepts into existing procedural world/texture paths only when needed; avoid a second noise API. |
+| [mxgmn/WaveFunctionCollapse](https://github.com/mxgmn/WaveFunctionCollapse) | Constraint-based tile/map synthesis from examples | MIT | Candidate for a bounded offline map/room generator behind existing world-document contracts. |
+| [mrdoob/three.js](https://github.com/mrdoob/three.js) | WebGL/WebGPU 3D scene, camera, materials and geometry | MIT | Reference/optional renderer; do not add beside an existing renderer without measured feature gap and bundle review. |
+| [phaserjs/phaser](https://github.com/phaserjs/phaser) | Mature 2D HTML5 game framework, Canvas/WebGL, desktop/mobile | MIT | Alternative runtime, not an automatic dependency; QEngine's current playable HTML contract remains canonical. |
+| [pixijs/pixijs](https://github.com/pixijs/pixijs) | High-performance 2D rendering, asset loading, text, filters; optional 3D extension | MIT | Candidate renderer for a separately justified 2D rendering gap; lazy-load and benchmark before adoption. |
+| [godotengine/godot](https://github.com/godotengine/godot) | Full 2D/3D engine and cross-platform export | MIT | Preserve existing optional Godot integration; do not copy its whole runtime into the web bundle. |
+| [Comfy-Org/ComfyUI](https://github.com/Comfy-Org/ComfyUI) | Node-based local image/video/3D/audio model workflows | GPL-3.0 | Keep as an optional external/local inference service or workflow adapter; do not embed GPL code into QEngine without a deliberate license decision. |
+| [leejet/stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | C/C++ local diffusion image and video inference; CPU/GPU backends | MIT | Strong candidate for an optional native/remote-local inference adapter; model weights remain separately licensed and compute-heavy. |
+| [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | Quantized local LLM inference across diverse hardware | MIT | Candidate for optional local planning/assistant runtime; not suitable to bundle into the low-entry mobile web app as a mandatory dependency. |
+| [mackron/miniaudio](https://github.com/mackron/miniaudio) | Compact C audio playback/capture and platform backends | Public Domain or MIT-0 | Reference for future native/WASM audio runtime; current browser audio path should stay Web Audio based unless a proven gap exists. |
+
+Additional focused references: [Tone.js](https://github.com/Tonejs/Tone.js) (MIT, browser synthesis/scheduling) and [FluidSynth](https://github.com/FluidSynth/fluidsynth) (LGPL, SoundFont/MIDI synthesis). Their license and packaging constraints must be reviewed before adoption.
+
+### Research conclusions
+
+- For actual high-fidelity image/video generation, prioritize an optional diffusion inference adapter and compatible model weights; prompt templates and procedural SVG cannot substitute for inference.
+- For local text planning, a small quantized LLM via llama.cpp is an optional device/runtime capability, not a promise of performance on every Android device.
+- For browser audio, Tone.js is a reference for synthesis/scheduling; the current dependency-free seeded WAV path remains the baseline until a justified need warrants another package.
+- FastNoiseLite and Wave Function Collapse provide reusable algorithm patterns for terrain, texture and map variation without replacing the existing QEngine schemas.
+- Phaser, PixiJS, three.js and Godot are overlapping runtime/rendering choices. Do not stack them by default; choose one canonical owner per responsibility.
+- Repository code license does not grant rights to model weights, datasets, sample packs, fonts, textures or generated training assets. Review each separately.
+
+
+## 10. Zero-provider-cost local diffusion deployment and runtime contract
+
+### Runtime choice
+
+QEngine's canonical optional diffusion runtime is [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), an MIT-licensed C/C++ implementation with a local OpenAI-compatible image-generation endpoint and a mode-aware capabilities endpoint. It runs on user-controlled hardware; QEngine must not route image requests to a hosted inference API.
+
+- Runtime repository and build instructions: https://github.com/leejet/stable-diffusion.cpp
+- Current server API contract: https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/api.md
+- Runtime license: MIT (verify the exact pinned revision and included third-party notices before packaging).
+
+### Recommended model policy
+
+- Primary quality/efficiency candidate: [Tongyi-MAI/Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo), a 6B model whose model card declares Apache-2.0 and eight NFEs. Upstream describes strong photorealistic generation and consumer-GPU operation; treat those as upstream claims, not a guarantee on every device.
+- Compatible quantized weights: [leejet/Z-Image-Turbo-GGUF](https://huggingface.co/leejet/Z-Image-Turbo-GGUF), whose repository states that the quantized weights follow the original Apache-2.0 license and are converted for stable-diffusion.cpp. The Z-Image pipeline also needs its matching VAE and Qwen text-encoder/LLM component; the diffusion GGUF size alone is not total memory usage.
+- Secondary quality candidate: [FLUX.1-schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell), whose model card declares Apache-2.0 and 12B parameters. Its model repository is access-gated and requires the user to accept its terms; it is not a paid inference service. Quantized GGUF diffusion weights remain multi-gigabyte before text encoders, VAE and working buffers.
+- Keep a smaller compatible model as an optional device profile for machines that cannot load these models. Model choice must be explicit and license-checked; never silently switch to a remote provider or claim that a smaller model has the same quality.
+- Do not download, commit, mirror or bundle multi-gigabyte weights into the QEngine Git repository or browser bundle. User-selected model files stay in the local runtime's model directory.
+
+### Zero-cost service guarantees
+
+1. No API key, hosted provider account, subscription, credits, request billing or external inference endpoint is required.
+2. Prompts, negative prompts, seeds and generated pixels stay on the user's configured local runtime.
+3. Runtime and model downloads may require ordinary network bandwidth once; after download, inference is offline-capable.
+4. The user still supplies compute hardware, storage, electricity and any local network equipment. "No provider fee" is not the same as "no compute cost".
+5. The app must show a clear offline/procedural fallback when no compatible local runtime/model is available. It must never fall back to paid or hosted inference.
+
+### Browser and network security
+
+- The browser adapter accepts loopback and private-LAN addresses only, rejects public hosts, and sends no credentials.
+- Prefer same-device loopback first. A secure-hosted QEngine page can be prevented by browser mixed-content/private-network rules from calling an HTTP service on another LAN device. For LAN access, require a trusted HTTPS local endpoint and explicit browser permission; do not disable browser security or expose the diffusion server to the public internet.
+- Configure runtime CORS to the exact QEngine origin, not wildcard origins with credentials. Bind the runtime to loopback by default. If LAN access is explicitly enabled, firewall it to the trusted local subnet and never port-forward it.
+- A successful HTTP response alone does not mean the runtime is ready. The QEngine handshake requires a non-empty loaded model name, `img_gen` support, and WebP output support.
+
+### Sampling and asset quality
+
+- Do not hard-code a universal step count. If the user does not override sampling, allow the selected model/runtime defaults to apply. FLUX.1-schnell and SD 1.x/SDXL-family models have different sampling behavior.
+- Always generate with an explicit seed and record it with the asset metadata. Same prompt + same seed + same model/runtime configuration should be replayable; a fresh seed should be used for a new variation.
+- A single generated view does not prove an eight-direction character set. A complete turnaround requires eight separately conditioned yaw views (0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°), consistent reference identity, camera elevation, focal/projection, scale, lighting and pivot. Without image-reference conditioning supported by the chosen model/runtime, label the output as a draft and require visual review.
+- For photorealistic output, use reference images, depth/pose/edge control or equivalent conditioning when supported by the chosen model. Loomis/Reilly/Bridgman/Asaro/Hampton/Bargue/Vilppu are construction and critique methods; text prompts alone do not guarantee correct anatomy or realism.
+- Keep the lightweight procedural generator as the guaranteed offline path for low-memory devices. Diffusion is an optional local capability selected according to measured RAM/VRAM and backend support.
+
+### Current adapter contract
+
+The existing `src/lib/localDiffusion.ts` is the only browser-side adapter. It calls the local runtime's capabilities endpoint and image-generation endpoint, validates the loaded model and required output format, constrains output dimensions/bytes, uses the runtime's model-specific sampling defaults unless explicitly overridden, and returns the existing QEngine asset shape. Tests cover blocked public endpoints, malformed/incompatible capabilities, deterministic seed handling, output parsing and bounded image payloads.
+
+
+### Adapter quality note
+
+Asset Studio now injects the selected asset role and camera view into the actual diffusion prompt. Available camera instructions include all eight yaw directions and five additional perspective/orthographic studies. Each selection currently produces one image per request; this is not an automatic eight-image batch and does not guarantee identity consistency between separately generated character views. A model/runtime with reference-image or pose/depth conditioning plus visual acceptance is required before labeling a turnaround as production-ready.
+
+
+### Zero-fee setup path (same-device first)
+
+1. Download a prebuilt `sd-server` release or build [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) locally. No hosted inference account or paid API is needed.
+2. Download the [Z-Image-Turbo GGUF weights](https://huggingface.co/leejet/Z-Image-Turbo-GGUF), the matching VAE and the compatible Qwen text-encoder/LLM weights into the local model directory. Check the license of every component and quantization repository; keep all model files outside QEngine.
+3. Start the local server with the QEngine Pages origin explicitly allowed:
+   ```sh
+   ./sd-server --model-dir models --cors-origins https://bowoheru37-crypto.github.io
+   ```
+   The default local server UI is available at `http://127.0.0.1:8368/`. In the runtime UI, choose the Z-Image-Turbo recipe, assign its diffusion model, Qwen LLM/text encoder and VAE components, then load the model. The API must report a loaded model before QEngine marks the connection ready.
+4. Open QEngine Asset Studio, set the runtime address to `http://127.0.0.1:8368`, connect, choose the asset role and camera view, enter a prompt, and generate. The output is imported through the existing asset parser.
+5. Do not configure an API key on this local server for the current QEngine adapter: the adapter intentionally sends no credential. Restrict CORS to the exact QEngine origin and keep the server on loopback for same-device use.
+
+For a separate PC/GPU host on the LAN, exposing `--listen-ip 0.0.0.0` is an explicit network-security decision: firewall the port to the trusted subnet, never port-forward it, and use a trusted HTTPS local reverse proxy when the browser blocks HTTP mixed content/private-network requests. CORS is not authentication and does not prevent arbitrary requests from reaching the server. The adapter has no credential support by design; do not place an unauthenticated server on an untrusted network.
+
+The QEngine GitHub Pages origin is HTTPS. Same-device loopback is the preferred first setup. A remote HTTP LAN endpoint may be blocked by browser mixed-content/private-network protections even when CORS is configured. Do not disable browser security to make it work.
+
+
+## 11. Multi-step local denoising refinement and texture role — 2026-12-26
+
+Asset Studio exposes explicit 4/8/12/20 sampling-step profiles and forwards the selected value to the stable-diffusion.cpp `sample_params.sample_steps` control. This delegates the actual denoising schedule to the selected model/runtime; QEngine does not pretend to implement a second diffusion sampler in JavaScript. The 8-step default is a practical starting profile for the Z-Image-Turbo candidate, not a universal optimum. Model defaults and quality/performance must be checked for each loaded model.
+
+The canonical local diffusion role registry now includes `texture`, with tileable/PBR-oriented prompt constraints for material generation. The existing output contract remains one validated WebP image, 512×512 by default, at most 350 KB, imported through the canonical game-asset parser. Texture seamlessness and actual material channel correctness require visual/in-engine validation; prompt text alone is not proof. The adapter still performs one model inference request per generated asset; its multi-step denoising occurs inside the local native runtime, not as repeated HTTP image-to-image passes.
+
+
+### Prompt-conditioned procedural scene variation — 2026-12-26
+
+The offline scene star/ambient field is now derived from both the normalized prompt fingerprint and the explicit variation seed. This closes a specific collision path where two different briefs with the same seed and same inferred environment could reuse the exact same background field. Same normalized prompt + same seed remains byte-reproducible; changing the prompt changes the generated scene field. This is deterministic procedural conditioning, not learned semantic image understanding or a replacement for diffusion.
+
+
+## 12. Expanded local diffusion image roles — 2026-12-26
+
+The existing local diffusion adapter now distinguishes these image-producing asset roles: scene, character, prop, HUD, parallax, seamless texture/material, single 2D sprite, animation spritesheet, seamless tile, texture/sprite atlas, and VFX spritesheet. Each role injects different composition, grid, edge-repeat, pivot, frame-progression or readability instructions into the actual inference prompt. The role remains metadata and prompt conditioning on the existing one-image WebP path; it does not add separate renderers or asset stores.
+
+The following outputs remain outside this image-only adapter and must be routed to their existing canonical generation/asset contracts: executable shader source, vertex/mesh geometry, rigged/skinned 3D models, audio/music, and video timelines. A diffusion image depicting a mesh, shader or VFX is not equivalent to a native mesh/shader/VFX implementation. Spritesheet/atlas grid alignment, per-frame identity, tile edge equality and VFX frame progression are prompt objectives only until a dedicated image-layout validator and visual regression prove them. Do not label such output production-ready based on prompt text alone.
+
+
+## 13. Capability-gated two-pass denoising — 2026-12-26
+
+The local diffusion adapter now distinguishes base sampling steps from a native second-pass refinement stage. When the loaded model's `features_by_mode.img_gen.hires` capability is true and the runtime advertises the built-in `Latent` upscaler, QEngine can submit the native `hires` block through `sd_cpp_extra_args`: enabled, target dimensions held at the requested asset size, a bounded second-pass step count, and a bounded denoising strength. The native runtime executes the second pass; QEngine does not simulate denoising in browser JavaScript.
+
+The UI exposes Off, Balanced (6 second-pass steps) and Detail (8 second-pass steps). The adapter rejects invalid step/strength values, and the UI refuses to request refinement when the capability handshake does not advertise it. Base-only generation remains available for compatible image models without the hires feature. This is model-dependent; no universal quality gain or runtime support is assumed. Keep the 512×512 WebP and 350 KB mobile asset ceiling. The current second pass holds the requested dimensions constant; it is refinement, not a claim of super-resolution. Model output and CORS still require a live runtime test.
+
+
+## 14. Open-source reference audit
+
+The ten-repository fit, source/model license boundaries, maturity signals, selective-adoption decisions and current QEngine validation gates are maintained in [`LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`](./LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md). Do not bulk-copy repositories or introduce parallel engines; follow its file-level provenance and canonical-owner rules.
+
+## 15. Sequential eight-direction local diffusion turnaround
+
+The Asset Studio now exposes a character-only eight-view turnaround action backed by `src/lib/localDiffusionTurnaround.ts`. It issues one local image-generation request at a time for the canonical yaw sequence (0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°), derives a distinct deterministic per-view seed from one set seed, reports progress, supports cancellation between views, and imports the completed frames through the existing bundled-asset parser. The action requires eight free asset slots and does not evict user attachments.
+
+This is a text-conditioned turnaround study, not a reference-locked character identity guarantee. A runtime with image-reference/IP-adapter/ControlNet-style conditioning would be required to enforce the same face, costume and proportions across all views. The user must visually review the set before production use. Requests run sequentially to bound peak memory; eight images are not generated concurrently. Same set seed and generator version reproduce the per-view seed schedule; pixel-level replay still depends on the loaded model/runtime and deterministic backend settings.
+
+The eight orthographic yaw views are distinct from perspective camera studies. Use the existing separate eye-level, high-angle, low-angle, top-down and isometric camera options for camera studies; do not mix camera elevation or projection changes into the orthographic turnaround.
+
+
+## 16. Shared multi-pass procedural refinement — 2026-12-26
+
+`src/lib/proceduralRefinement.ts` defines the single bounded refinement schedule used by offline generator domains (image, scene, sprite, tile, spritesheet, atlas, mesh, vertex, shader, VFX, parallax, texture, audio, video, source-code and game). It provides fast/balanced/detail schedules, a deterministic generic pass runner, abort support, a five-stage maximum, and a lightweight edge-aware numeric-signal refinement function.
+
+The offline procedural audio generator now runs its synthesized sample buffer through the shared balanced multi-pass refinement before normalization and WAV serialization. This reduces procedural roughness while retaining transients and the original sample count. The change adds no runtime package and remains bounded to the existing two-second, 16 kHz audio asset.
+
+Important boundary: a shared schedule is not proof that every modality has a complete renderer or native denoiser. The audio path is wired to numeric signal refinement; the local image diffusion path uses the actual model/runtime denoising and capability-gated hires pass. Mesh, vertex, shader, video, sprite layout and other domain-specific generators still require their own invariant-preserving refinement adapters and validators before claiming full multi-pass integration. Do not apply image denoising to source code, geometry or structured asset metadata.
+
+Tests cover all declared domains, schedule bounds, deterministic signal refinement, dimension preservation, invalid strength/stage limits and cancellation. Exact-head CI and runtime/visual QA remain mandatory.
+
+
+## 17. Domain-native multi-pass refinement implementation checkpoint
+
+The shared schedule is now connected to real offline output adapters instead of being only a domain registry:
+
+- **Scene SVG:** bounded multi-pass normalization, root/viewBox structural checks, rejection of script/foreignObject/event-handler/external HTTP content, non-finite token checks and a refinement marker. The original seeded composition and prompt constraints remain unchanged.
+- **Character/spritesheet SVG:** the same SVG-specific refinement/validation is applied before data-URL serialization; the existing cell/frame manifest remains canonical.
+- **Static GLB mesh:** bounded indexed-triangle refinement validates finite coordinates and index ranges, welds duplicate vertices, removes degenerate faces and preserves authored silhouette geometry rather than applying indiscriminate Laplacian smoothing.
+- **Offline audio:** the existing edge-aware signal refinement remains connected before WAV encoding.
+- **Local diffusion image:** image denoising remains owned by stable-diffusion.cpp sampling and its capability-gated native second pass. The generic numeric signal filter is never applied to raster images.
+
+This does **not** yet mean native refinement adapters exist for every listed domain. Shader compilation/reflection, vertex/mesh editing beyond the static proxy, VFX graph/particle simulation, parallax layer decomposition, exact tile-edge matching, PBR texture channels, video frame interpolation and source-code AST refactoring still require their own typed generators and validators. Those capabilities must fail explicitly or route to a compatible model/runtime rather than reporting a procedural-refinement success.
+
+Acceptance remains: deterministic replay for equal prompt/seed/version; meaningful variation for changed seed/brief; semantic constraint preservation; valid SVG/WAV/GLB; exact local inference smoke test; visual review; and physical low-end Android profiling.
+
+
+## 18. Bounded frontier-model critic and repair pass
+
+The online game pipeline now supports an optional one-pass model critique/refinement after the first structured generation and before final domain checks. Enable it with `QENGINE_AI_REFINE_PASSES=1`; the default is `0`. Values other than `0` or `1` are rejected. The same existing provider policy, response schema, abort signal and retry lifecycle are reused; this does not add a second provider router.
+
+The review prompt preserves the user's brief, explicit exclusions, creative-variation plan, dimension and quality target. It asks the model to repair concrete gameplay, state, control, mobile, accessibility, performance and structural defects without introducing external dependencies, network references, secrets or unsupported engine APIs. The candidate must pass the canonical game payload validator and HTML preflight before replacing the first valid result. On provider failure, timeout, oversized candidate or malformed output, the first valid candidate is retained. This pass increases provider quota use and latency; keep it off for quota-sensitive defaults and enable deliberately for high-quality requests.
+
+The model review is not execution or visual proof. Godot compiler/headless tests, browser E2E, live model inference, visual review and physical Android checks remain separate gates.
+
+## 19. Expanded native refinement coverage
+
+- **Shader:** bounded Godot shader-source preflight checks supported `shader_type`, expected 2D/3D type, duplicate declarations, finite values, balanced delimiters, strings and comments. The authoritative compiler remains Godot.
+- **Parallax:** bounded layer metadata validates unique IDs, depth/transform/opacity ranges and deterministic back-to-front ordering. Offline scene SVG now contains four explicit groups: sky, backdrop, playfield and foreground, with seeded bounded offsets.
+- **Scene/spritesheet SVG, static GLB mesh and audio signal:** use their previously documented native adapters.
+- **Diffusion image:** model-native sampling and capability-gated second-pass refinement remain in the local stable-diffusion.cpp adapter.
+
+Still not complete: video frame diffusion/interpolation, shader compilation/reflection on a real Godot toolchain for all target renderers, source-code AST repair, true PBR texture channel synthesis, exact seamless raster-tile edge blending, a fully rigged/animated GLB pipeline and identity-locked reference-conditioned 8-view diffusion.
+
+## 20. Local async video diffusion and mobile asset acceptance
+
+QEngine now has one optional local video inference path in `src/lib/localVideoDiffusion.ts`, reusing the same local/private-host URL policy as image diffusion. It negotiates `vid_gen` mode and WebM availability through the model capability response, submits the native async video job, polls the server-owned job ID, requests cancellation on abort/timeout, validates the completed WebM video track and actual frame/FPS metadata, then imports through the existing `parseBundledGameAssetBytes` path in Asset Studio.
+
+The initial browser profile is intentionally bounded: 256×256, 9 requested frames, 8 FPS input hint, selected sampling steps, one job at a time and the existing 350 KB asset limit. The video model may align frame counts or override FPS according to its model family; QEngine records the actual completed metadata. An output that exceeds the asset budget, is not valid WebM, lacks a video track, or has invalid timing is rejected. No remote inference fallback, model weights, or new runtime package is introduced.
+
+The native endpoint is optional and model/runtime-specific. A loaded image model does not imply video capability; the runtime must explicitly advertise `vid_gen` and `webm`. The user-owned host still needs adequate CPU/GPU memory and the correct video model components. This feature is not tested on a physical host or device until a real model/CORS smoke test is performed.
+
+Official API reference used for the adapter contract: https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/api.md
+
+The video adapter also supports an explicitly requested native high-noise stage when `features_by_mode.vid_gen.high_noise` is advertised. Asset Studio requests this optional stage; unsupported models omit its parameters and continue using their own recipe defaults. The completed result metadata reports whether QEngine applied the additional high-noise stage. This is model-native multi-stage denoising, not a second JavaScript diffusion implementation.
+
+## 21. Reference-conditioned eight-direction character turnaround
+
+The local image adapter accepts a validated WebP reference image through the native `ref_images` request field only when the loaded model advertises `features_by_mode.img_gen.ref_images`. The eight-view turnaround queries capabilities once, generates the first orthographic view, then reuses that output as the reference anchor for the remaining seven yaw views. Requests remain sequential and use derived per-view seeds, fixed camera yaw, the same pose/palette/costume brief, and the existing cancellation and output-byte limits. If reference-image conditioning is not advertised, the adapter falls back to separate text-conditioned views and reports that state in asset summaries and the UI notification.
+
+Reference conditioning can improve character-identity continuity but does not guarantee identical anatomy, facial geometry, costume details, lighting or true 3D camera consistency. The generated outputs still require contact-sheet review and acceptance in the target 2D/3D renderer. A raster image turnaround is not a rigged 3D model or an animation-ready skeleton.
+
+The tests cover capability detection, transmission of the WebP reference, reuse for views 2–8, deterministic view seeds, the text-only fallback path and cancellation. Live inference with a compatible model and visual QA remain required.
+
+
+## 12. Source archive assimilation and P0 acceptance — 2026-12-26
+
+### Archive disposition
+
+The supplied `mungil-genq-merged.zip` and `grok-workspace.zip` were re-opened and reviewed for the requested memory, semantic retrieval, creative variation, drawing construction, generator QA and local image generation work. The existing QEngine owners remain canonical:
+
+- `src/lib/aiLearningMemory.ts` owns bounded, user-scoped taught knowledge. GenQ's `semanticSearch.ts` weighted token/bigram/prefix cosine approach is adapted inside this owner; no second memory store or standalone semantic-search module is added.
+- `server/creativeVariation.ts` owns prompt-to-art-direction planning. It now includes gameplay genre and target asset role in the variation identity and role-specific instructions; existing callers remain source-compatible because these fields are optional and inferable from prompt text.
+- `src/lib/localDiffusion.ts` and `src/lib/localDiffusionTurnaround.ts` remain the sole local stable-diffusion.cpp image and eight-view adapter owners.
+- Existing QEngine constructive drawing, humanoid anatomy, asset parsing, procedural refinement, validation and export modules remain authoritative. Archive modules are not copied where they would create a second owner or duplicate responsibility.
+
+### Memory retrieval contract
+
+- Explicitly taught preferences are global advisory defaults, capped at two retrieved notes.
+- Workflow and art-technique notes are selected by weighted lexical cosine similarity using tokens, adjacent bigrams and short prefixes, capped at three matched notes.
+- Unrelated workflows and drawing techniques are not injected as a recency fallback.
+- The retrieval is deterministic, bounded and local; it is not an embedding model, online RAG service or model-weight training.
+- Note tags remain capped; stored note count, content size, storage scope and context size remain bounded.
+
+### Creative variation contract
+
+- Prompt fingerprint identifies the normalized prompt; variation identity also includes genre, asset role, seed and variation index.
+- Fixed prompt + fixed genre/role + fixed seed + fixed variation index must replay the same plan.
+- A changed genre or asset role must change variation identity and apply its corresponding design constraints.
+- Explicit camera, palette, subject, colors, framing and exclusions remain hard constraints; only unconstrained art-direction dimensions may vary.
+- Genre/role inference is a bounded lexical heuristic. It is not a trained classifier and should be overridden by explicit metadata when the caller has it.
+
+### Local diffusion live acceptance
+
+Automated adapter tests validate endpoint allow-listing, capability negotiation, request payload construction, output signature/size checks, reference-image feature gating, deterministic view seeds, sequential execution and cancellation. These tests use controlled fixtures; they do not prove that a real model is loaded or that a physical device can complete inference.
+
+Live acceptance requires a user-owned stable-diffusion.cpp-compatible host with a loaded image model and the matching encoder/VAE assets, reachable from the browser over a permitted private/loopback endpoint. Record:
+- runtime version, model identifier, weight/encoder/VAE provenance and license;
+- endpoint capability response and successful real inference;
+- output dimensions, format, file size, latency, peak RAM/VRAM and any fallback;
+- human visual review of prompt adherence, anatomy, text artifacts, materials, camera angle and cross-view identity;
+- eight-view reference conditioning result, plus explicit disclosure if only text conditioning is supported.
+
+No hosted inference endpoint, API key or paid provider is part of this baseline. Local compute, storage, electricity and model download bandwidth are still required. The browser-connected local runtime is not available to this repository integration session, so live inference and visual acceptance remain OPEN until the user-owned host can be reached.
+
+### Exact-head verification checkpoint
+
+The six CI workflows must pass on the final integration head after all edits. Do not mark P0 complete from an earlier head, fixture-only tests, or successful static build alone. Do not merge or promote to `main` while CI, live inference, visual review or physical low-memory Android acceptance remains open.
+
+
+## 7. Canonical consolidation and deduplication policy
+
+- Similar filenames, matching names, or superficial code similarity are not sufficient grounds to delete a file.
+- When two or more files implement the same responsibility and their behavior can be reconciled safely, merge the behavior, tests, types, documentation and call sites into one canonical owner file/module. Prefer extending the existing owner over creating another parallel implementation.
+- Before consolidation, compare exported APIs, side effects, persistence formats, security boundaries, runtime environments, error semantics, import graphs, tests and external consumers. Preserve distinct behavior behind explicit strategies or adapters when it is genuinely different.
+- Move or combine tests with the canonical implementation; retain regression coverage for every behavior being absorbed. Update all imports, package scripts, documentation indexes, workflows and provenance records in the same integration unit.
+- Only remove a redundant file after proving that its behavior has been absorbed, no live references or external contracts depend on it, tests cover the replacement, and its source/history remains recoverable in Git. Do not rewrite or delete historical commits or source branches as part of cleanup.
+- Keep one canonical implementation for each concern (prompt interpretation, creative variation, local memory, provider routing, generation, asset validation/import/export). Format-specific adapters are allowed when they call the canonical contract rather than duplicating it.
+- Record every consolidation as: source paths, canonical destination, behavior retained, behavior intentionally excluded, changed call sites, tests run, exact commit and CI evidence.
+
+
+## 11. Assimilation audit — user Library source archives (2026-12-26)
+
+The following Library archives were inspected before reuse. This is a selective source audit, not a bulk import.
+
+| Source archive / path | Reusable behavior | QEngine decision |
+|---|---|---|
+| `mungil-genq-merged.zip` — `src/studio/engines/localAiMemory.ts` | Prompt keyword/domain/mood analysis, human hints, feedback and output-fingerprint concepts, deterministic spec repair. | Existing `src/lib/aiLearningMemory.ts` already provides user-scoped storage, bounded lexical retrieval and explicit teaching with stronger data minimization. Do not add a second memory store or migrate its legacy unscoped storage key. Semantic extraction patterns were reviewed; new bounded prompt-signal extraction was implemented in the existing `server/creativeVariation.ts`. Feedback-driven learning remains an explicit future extension requiring opt-in UI and tests. |
+| `mungil-genq-merged.zip` — `src/engine/promptDirector.ts`, `generationContext.ts` | Structured prompt package, strict schema, bounded inputs and fallback planning. | Overlaps existing Prompt Studio, concept-intelligence, provider schema validation and game planning adapters. Do not add another director/schema/runtime. Reuse only requirements already represented by the canonical planner and validators. |
+| `mungil-genq-merged.zip` — `src/studio/engines/loomisDrawingEngine.ts` | Loomis portrait/figure guides, facial landmarks, Asaro planes, perspective grids, IK, Notan shading, noise, WFC, procedural scatter and atlas metadata. | Reviewed as algorithm reference. Current QEngine has construction guidance and procedural SVG/atlas paths, but does not yet implement the full set of these drawing/geometry algorithms. No wholesale file copy: the source is coupled to Mungil studio types and no archive-level license/provenance file was present. Port individual pure algorithms only after API, test, and provenance review. |
+| `mungil-genq-merged.zip` — `src/engine/humanoidGenerator.ts` | Three.js humanoid skeleton, skin weights, animation clips, eight-direction camera coverage, retargeting and GLB export. | Not copied: 2,900+ lines are tightly coupled to Three.js and Mungil types; current QEngine does not declare Three.js as a dependency. The existing offline GLB is a static proxy, not a rigged/animated character. Full rigged output remains an explicit gap, not an implied capability. |
+| `mungil-genq-merged.zip` — `src/studio/engines/localGenerators.ts` | Role-specific web/SVG/3D/video/audio/game specs, seeded variants and project packaging. | Overlaps QEngine's canonical `offlineGameGenerator.ts`, procedural refinement, audio and asset bundle contracts. No parallel generator module or wholesale copy. Explicit color conditioning was added to the existing offline generator so positive prompt colors affect generated palette values, while negated colors do not. |
+| `grok-workspace.zip` — `.grok/skills/game-asset-core`, `game-character-consistency`, `game-animation-frames`, `generate2dsprite`, `generate2dmap`, `video2dsprite` | Engine-ready sprite defaults, asymmetry/identity tracking, frame-loop checks, equal-cell sheets, map-layer contracts, deterministic frame extraction and chroma cleanup. | Adopted as QA/acceptance guidance in the existing contract and generator tests. The sprite/map/video scripts are Python + Pillow/NumPy/FFmpeg and depend on Grok image/video generation; they are not drop-in browser modules and would add runtime/toolchain cost. The supplied `SOURCE.md` pins agent-sprite-forge commit `53dce6055984c610d833e77887939cbd0fb1c92b` and states MIT; preserve notices if any script is later vendored. |
+| `grok-workspace.zip` — `src/lib/genq/engine.ts`, auth, TanStack/Vercel build output | GenQ app/backend, auth and deploy implementation. | Separate application stack and service assumptions. Do not copy app shell, Vercel build artifacts, auth system or dependencies into QEngine's React/Vite/Express/Firebase architecture. |
+| `QEngine-Prompt-Studio.zip` | Standalone six-file HTML/CSS/JS PWA. | Overlaps the existing React Prompt Studio and app shell. Keep as a historical/reference artifact; do not create a second Prompt Studio. |
+| `QEngine-Repository.zip` | Repository snapshot including a large vendored Godot source tree and notices. | Not copied wholesale. QEngine's optional Godot integration is already distinct; importing another engine snapshot would multiply build size, licensing and maintenance without proving a web-generator gap. |
+
+### New selective changes from this audit
+
+- `server/creativeVariation.ts`: extracts concrete environment, atmosphere, action, material and visual-treatment cues from supported English/Indonesian prompt vocabulary and inserts them into the actual conditioning direction. Negative clauses are guarded.
+- `src/lib/offlineGameGenerator.ts`: positive explicit prompt colors now override procedural accent colors in request order; negated colors are excluded. This changes actual procedural SVG scene colors, not merely metadata.
+- Existing focused tests cover deterministic replay, semantic cue differences, negative clauses, and explicit offline color conditioning.
+- No new source file, npm dependency, model weight, service provider or parallel generator was introduced. No file was deleted or renamed.
+
+### Remaining limitations
+
+Rule-based semantics remain finite and can miss nuanced or ambiguous natural language. The supplied humanoid generator is not yet integrated, and the current static GLB proxy is not a skinned, rigged, animation-ready model. Grok image/video scripts cannot generate assets by themselves without their external generation tools; their post-processing can only process source images/video already available. The Mungil merged archive did not contain a clear root license/provenance manifest, so direct code vendoring is blocked until its ownership and third-party notices are confirmed.
+
+### Local diffusion character construction conditioning
+
+The canonical `src/lib/localDiffusion.ts` character role now carries a construction-first prompt scaffold: Vilppu gesture, Loomis cranial sphere and jaw wedge, adjustable head-unit proportions, separate ribcage/pelvis masses, Bridgman structural blocks, Reilly rhythm, Asaro planes, Hampton landmarks, weight-bearing, silhouette and negative-space review. Explicit stylized/chibi proportions remain authoritative.
+
+Photorealism-specific material and lighting guidance is appended only for a positively requested photorealism target; negated requests do not enable it. These instructions are model conditioning, not a quality guarantee. Eight-direction turnaround remains a separate sequential workflow with fixed orthographic yaw, stable camera scale and optional reference-image conditioning only when the loaded local model advertises that capability. Visual identity, anatomy and material consistency still require rendered-output review.
+
+### Structured constructive-drawing metrics
+
+The canonical `server/creativeVariation.ts` character profile now includes bounded, deterministic jaw-wedge ratio, ribcage tilt, pelvis counter-tilt, Notan light-mass target, Golden-Ratio focal anchors and a recommended construction method (Loomis, Bridgman, Reilly, Asaro, Vilppu or Hogarth). The selected values are added to the actual conditioning direction and remain derived from prompt intent and seed. Chibi, rounded and sharp/assassin-like shape languages receive different jaw scaffolds; dynamic poses receive pose-aware torso/pelvis counter-tilt.
+
+These values are art-direction and construction constraints, not solved 3D geometry or a proof of anatomical accuracy. The rendering/model path must still be checked for landmarks, topology, joint deformation, silhouette and visual fidelity.
+
+
+## 12. Offline semantic scene conditioning
+
+The canonical offline scene owner is `src/lib/offlineGameGenerator.ts`. The existing SVG scene builder now consumes a bounded semantic-feature list extracted from the normalized prompt. Supported English and Indonesian cue groups include atmosphere (moonlight, fog, rain, snow, sunrise, storm), landmarks (temple, ruins, castle, watchtower, mushroom, crystal, ship, bridge), creatures/objects (dragon, robot), and material cues (wood, metal, stone, glass).
+
+- Positive supported cues are emitted as deterministic SVG scene overlays in the existing backdrop/parallax layer and recorded in the scene root's `data-qengine-semantic-features` attribute.
+- Negative clauses such as `without fog`, `no crystal`, `avoid temple`, `tanpa kabut`, and `jangan...` suppress the corresponding feature. A negative feature is not silently reintroduced by the procedural scene planner.
+- The existing explicit seed still governs deterministic replay. Meaningful prompt cues change actual SVG scene markup, not only the asset ID or fingerprint.
+- The feature vocabulary is finite and transparent. Unknown or nuanced concepts may not be understood; the SVG overlays are lightweight stylized composition cues, not a scene-understanding model, photorealistic renderer, or native 3D geometry generator.
+- Focused regression tests live in the existing `src/lib/offlineGameGenerator.test.ts`; no parallel generator, memory store, asset parser, source file, model weight, provider or npm runtime dependency is introduced by this slice.
+
+## 13. Eight-view character identity and side-map conditioning
+
+The canonical local diffusion turnaround owner remains `src/lib/localDiffusionTurnaround.ts`. It executes the eight fixed yaw views sequentially, derives a deterministic per-view seed, and uses the first generated view as the optional identity reference only when the local model advertises `ref_images`.
+
+The turnaround prompt now also carries an explicit identity ledger on every view:
+- Preserve all asymmetric anatomical identity markers; never mirror/flip an image to fake a camera turn.
+- Translate anatomical left/right to viewer-relative placement for the selected yaw.
+- Keep held props in the same anatomical hand and require visible hand/object grip contact.
+- Repeat the user's original art-style words, rendering method, palette and material language in every view.
+- Require strict side profiles at 90° and 270°, and a true rear-facing view at 180°.
+- Supply a per-direction side map: front 0° (anatomical left appears viewer-right); right 90° (anatomical right faces camera); back 180° (anatomical left appears viewer-left); left 270° (anatomical left faces camera); diagonal views identify the near anatomical side.
+
+**Source disposition:** adapted the character-consistency and animation production rules present in the user-provided `grok-workspace.zip` as prompt-contract guidance. The archive's `generate2dsprite` skill identifies the MIT `0x0funky/agent-sprite-forge` source revision `53dce6055984c610d833e77887939cbd0fb1c92b`; no upstream provider router, Python toolchain, paid inference route, app shell or duplicate asset pipeline was copied. The latest MungilEngine source audit also found `humanCharacterSystem.ts` as a facade over existing Loomis/anatomy/rig owners and `multiViewConsistency.ts` as a separate pixel-level QA reference; neither Three.js humanoid subsystem nor a second QA module is added by this prompt-conditioning slice.
+
+**Verification boundary:** automated tests prove the generated prompt contains the identity lock, side-map, grip, style and strict-profile directives. They do not prove that a diffusion model obeys them. Visual comparison of the eight actual model outputs, asymmetric marker review, grip/contact review and physical mobile-device inference remain separate acceptance gates.
+
+## 14. Shared anatomical 3D mesh and camera-projection contract (initial static baseline; superseded by section 15)
+
+The canonical offline owner remains `src/lib/offlineGameGenerator.ts`. When the prompt requires a character, the generator builds one bounded anatomical mesh and reuses it for all related outputs; it does not independently redraw each direction.
+
+- **Geometry:** prompt-derived body build, hair, headgear, cloak and weapon profile; 7.5-head proportion; lofted tapered torso, head/jaw, arms, forearms, legs and boots. Mesh topology and coordinates are validated, with a hard maximum of 800 triangles.
+- **Eight directions:** the same mesh is projected at yaw 0°, 45°, 90°, 135°, 180°, 225°, 270° and 315° using orthographic projection.
+- **Camera matrix:** the same mesh is separately projected for front/side/rear orthographic, eye-level perspective, high-angle perspective, low-angle perspective and isometric orthographic studies. Camera yaw and elevation alter projected 3D vertices, not only 2D width/height multipliers.
+- **GLB:** the existing GLB writer emits POSITION, flat NORMAL and COLOR_0 vertex attributes with one mobile PBR material. Face count and vertex/index bounds are checked. This output is explicitly static and unskinned; it contains no skeleton skinning or animation.
+- **Mobile budget:** no Three.js runtime or npm dependency is added. The SVG atlas uses compact per-face paths and retains the full mesh face set while staying within the existing 512 KiB SVG sanitizer limit. The mesh is built once and reused by both camera atlases and the GLB.
+- **License:** adapted geometry portions originate from the user's MIT-licensed `Mungil-engine-prompt-` repository, `src/engine/humanoid3d.ts`. The copyright and full MIT permission notice are recorded in root `THIRD_PARTY_NOTICES.md`. The separate `MungilEngine` repository has no audited LICENSE file; its source was not copied in this slice.
+
+**Verification boundary:** unit tests verify shared mesh identity across views, full face retention, the 800-triangle cap, GLB normals/colors and sanitized SVG output. This is a deterministic low-poly anatomical base and real camera projection—not photorealistic diffusion, a complete rigged/animated GLB, or visual proof that Loomis/Vilppu/etc. have been fully implemented as a professional anatomy solver. Those remain distinct work items.
+
+## 15. Rigged 29-bone humanoid and procedural animation GLB
+
+This section supersedes the interim static/unskinned GLB limitation recorded in section 14 for the canonical offline humanoid path.
+
+- **Skeleton:** 29 ordered humanoid bones with parent-child nodes and a root skeleton. The GLB contains one skin and 29 inverse bind matrices.
+- **Skinning:** each triangle vertex receives four nearest bone-segment influences. JOINTS_0 uses unsigned-short VEC4; WEIGHTS_0 uses float VEC4. Weights are checked for finite nonnegative values and a normalized sum of 1 (±0.001); all indices must resolve inside the 29-joint skin.
+- **Animation:** 19 named GLB clips: Start, Idle, Walk, Run, StrafeLeft, StrafeRight, Jump, Fall, Land, Attack, AttackCombo, HitReact, Dodge, Block, Interact, EmoteWave, Turn, Stop and Death. Each clip uses five ordered key times, LINEAR samplers and normalized quaternion rotations; translation channels are used for root/hip motion where required. Loop/category metadata is carried in clip extras.
+- **Runtime:** generated entirely by the existing pure TypeScript GLB writer. No Three.js runtime, GLTFExporter, new source file or npm dependency is introduced. The 8-direction atlas and seven camera studies continue to use the same rest-pose mesh.
+- **Source provenance:** the 29-bone layout, nearest-segment weighting and clip vocabulary were adapted from the user's same-owner `MungilEngine/src/engine/humanoidGenerator.ts` under the explicit reuse instruction. That repository has no root LICENSE file in the audited tree; it is not claimed as an externally licensed library. No Three.js or third-party implementation source was copied. The separate MIT geometry adaptation from `Mungil-engine-prompt-` remains attributed in `THIRD_PARTY_NOTICES.md`.
+
+**Verification boundary:** tests parse the GLB JSON and binary chunks, verify all 29 joints, inverse bind matrices, per-vertex four-weight normalization, animation names, bone targets, key-time ordering and normalized quaternions. This verifies structural glTF data and procedural baseline tracks, not final deformation quality in every engine. Godot visual round-trip, joint deformation/artifact review, motion polish, retargeting and physical low-entry Android profiling remain acceptance gates.
+
+
+## 16. Prompt-conditioned construction metrics, fresh variation and zero-fee routing — 2026-12-26
+
+The existing offline and local-diffusion paths now consume the canonical constructive-drawing planner rather than maintaining a second anatomy prompt system.
+
+- **Prompt ownership:** `src/lib/constructiveDrawing.ts` owns bounded Loomis metrics, head-unit profiles, jaw-wedge ratio, shoulder/pelvis proportion, ribcage/pelvis counter-tilt, construction method selection and conditional photorealism review guidance.
+- **Offline mesh conditioning:** `src/lib/offlineGameGenerator.ts` attaches one construction plan to character generation and uses its head/jaw/shoulder metrics in the shared humanoid mesh and bone layout. The same mesh feeds the eight orthographic yaw views, seven separate camera studies and the 29-bone/four-influence/19-clip GLB path documented in section 15.
+- **Local diffusion conditioning:** `src/lib/localDiffusion.ts` uses the same planner in the role-aware image prompt. The eight-view turnaround keeps a shared construction identity seed while deriving a distinct deterministic inference seed for each view. Reference conditioning is used only when the local runtime advertises support.
+- **Variation contract:** omitted seeds create a fresh per-generation seed; an explicit seed remains replayable. Tests compare actual scene asset data, not only variation IDs. Prompt features, negative constraints and style remain authoritative; the seed changes exploration, not the user's requested subject.
+- **Audio type safety:** optional sample-rate and duration inputs in `src/lib/offlineMusicSynth.ts` are narrowed before numeric use, preserving safe defaults for missing/non-finite values.
+- **Zero-provider-fee policy:** paid OpenAI and paid Gemini inference remain hard-disabled in `server/aiProvider.ts`. Gemini may be used only when a server key, explicit Free Tier attestation and shared-key opt-in are all present. This is an operator-controlled shared quota, not per-user BYOK. Without an allowed provider, use the offline procedural generator or a user-owned local inference runtime. A cloud Free Tier is subject to current provider eligibility and quotas; QEngine does not promise unlimited hosted inference.
+- **Mobile boundary:** no new source file, package dependency, bundled model weight or Three.js runtime was added in this slice. Procedural output remains bounded and provider-free. Local diffusion is optional and requires a compatible local model/runtime and sufficient device or host memory/compute.
+
+**Verification boundary:** explicit-seed replay, fresh default seeds, prompt-conditioned Loomis metrics, the eight-direction camera contract, offline audio generation, SVG/GLB structural checks and the existing generator suite are covered by the planning-adapter workflow. Prompt construction and procedural low-poly geometry do not prove photorealistic model fidelity. Actual local diffusion output review, model-specific reference/pose conditioning, GLB deformation/playback review and physical low-end Android inference remain separate acceptance gates.
+## 19. Seed-conditioned local diffusion creative exploration — 2026-12-27
+
+The existing local diffusion prompt adapter now uses the same generation seed for both art-direction exploration and the diffusion sampler.
+
+- **Single generation seed:** Asset Studio chooses a fresh local seed when the seed field is empty, or uses the validated explicit seed. It passes that exact value into buildLocalDiffusionPrompt and the local image sampler; the returned seed remains attached to the imported asset name and summary.
+- **Controlled exploration:** the canonical src/lib/localDiffusion.ts adapter hashes the normalized variation key, asset role, seed and variation axis to select deterministic composition, lighting and surface-detail guidance. A changed seed or prompt changes the exploration plan; the same seed, prompt and role replay the same prompt.
+- **Constraint precedence:** when the prompt already specifies composition, lighting/time-of-day or material/finish, the corresponding exploration axis is locked to the brief. The variation layer never changes the selected camera preset. Role invariants preserve the character silhouette/identity, prop pivot, HUD safe areas, parallax depth order, tile seams, sprite bounds, atlas cell geometry and VFX frame boundaries.
+- **Turnaround identity:** src/lib/localDiffusionTurnaround.ts passes the original brief as a shared variation key for all eight orthographic views. Thus composition/lighting/surface guidance remains constant across the set while the per-view inference seeds and camera yaw remain distinct. Reference conditioning remains capability-gated and best-effort.
+- **Seamless roles:** tile and texture variants use uniform non-directional illumination and distributed micro-pattern guidance rather than directional lighting or a focal motif.
+- **Validation:** focused tests prove same-seed prompt replay, changed-seed variation, preservation of explicitly stated composition/light/material constraints, common art direction across turnaround views, distinct camera prompts and rejection of invalid seeds.
+
+This is controlled prompt variation layered on top of sampler noise, not a learned prompt encoder or a guarantee that every diffusion model will visibly obey the directives. Live model output, the eight actual view images, identity continuity and visual production quality still require runtime and human review.

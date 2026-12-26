@@ -8,17 +8,22 @@ QEngine owns the generation contract and validation. Providers return structured
 
 | `AI_PROVIDER` | Browser game generation/refinement | Fallback |
 |---|---|---|
-| `auto` (default) | OpenAI first when configured; otherwise Gemini | Gemini is tried after OpenAI generation/refinement failure when its key is configured |
-| `openai` | OpenAI Responses API | No silent provider switch |
-| `gemini` | Gemini | No silent provider switch |
+| `auto` (default) | Confirmed Gemini Free Tier only when both Free Tier attestation and shared-key opt-in are present; paid providers are hard-disabled | If no provider is allowed, the browser app uses its local procedural generator |
+| `gemini` | Gemini only when its Free Tier/shared-key gates pass | No silent provider switch |
+| `openai` | disabled by the zero-provider-fee policy | No silent provider switch |
 
-Server secrets:
-- `OPENAI_API_KEY`: OpenAI API Platform key; separate from a ChatGPT subscription.
+Server secrets and cost controls:
+- `OPENAI_API_KEY`: OpenAI API Platform key; separate from a ChatGPT subscription. A configured key alone never authorizes a request.
+- `AI_ALLOW_PAID_PROVIDER`: defaults to `false`; retired; paid OpenAI and paid Gemini inference are hard-disabled in code.
 - `OPENAI_MODEL`: optional model override; default `gpt-6.2-sol`.
 - `OPENAI_MAX_OUTPUT_TOKENS`: bounded to 1,024–64,000; invalid values use the safe default.
-- `GEMINI_API_KEY`: optional provider credential.
+- `GEMINI_API_KEY`: shared process-wide key. Never expose it to the browser. It is blocked unless the two Free Tier gates pass.
+- `GEMINI_API_FREE_TIER_CONFIRMED`: operator attestation that the specific Google AI Studio project is eligible for Gemini Free Tier and has no Cloud Billing account linked. The key itself cannot prove this.
+- `AI_ALLOW_SHARED_GEMINI_FREE_TIER`: defaults to `false`. A deliberate opt-in to let multiple users consume one process-wide Free Tier quota. This conflicts with the desired per-user BYOK direction and must stay off unless its quota trade-off is explicitly accepted.
 
-OpenAI requests use the Responses API with strict JSON Schema output. The existing QEngine output schema is translated server-side; the browser never receives either provider key. Both generation and refinement use the same provider policy. Request cancellation is propagated to OpenAI fetches and Gemini SDK calls where supported.
+**Cost-safety limitation:** these environment gates prevent accidental provider selection, but the Gemini Free Tier flag is an operator attestation—not an API-verifiable billing guarantee. Keep billing unlinked and check AI Studio's project tier/usage. When no allowed provider is configured, the browser uses the local procedural generator. That local path costs no AI-provider inference fees, but its quality/capabilities are materially narrower than a hosted frontier model.
+
+The OpenAI Responses adapter is retained but inactive: the hard zero-fee policy rejects it before any network request, even if an old OpenAI key remains configured. The browser never receives provider keys. Gemini requests use the existing server-side client only after both Free Tier gates pass; request cancellation is propagated through the existing pipeline.
 
 ## 2. Capability boundaries
 
@@ -45,11 +50,11 @@ The generate endpoint returns the complete HTML source. It does not itself publi
 
 ## 4. QEngine → OpenAI
 
-QEngine calls `POST https://api.openai.com/v1/responses` from the Express server. The provider adapter uses strict structured output, bounded output tokens, request abort propagation, and server-side credentials. The existing Gemini route remains available as the automatic fallback when OpenAI is configured; when OpenAI is absent, `auto` uses Gemini.
+The OpenAI Responses adapter remains in the codebase for compatibility but is unreachable under the zero-provider-fee policy; calls are rejected before network access. The Gemini route is eligible for `auto` only when the Free Tier attestation and shared-key opt-in pass. The Gemini route is eligible for `auto` only when the Free Tier attestation and shared-key opt-in pass. Paid fallback to OpenAI is hard-disabled; with the default configuration, no provider is called unless a permitted Free Tier route has been deliberately enabled.
 
 ### Gemini SDK lifecycle and schema boundary
 
-`server/geminiClient.ts` lazily creates and reuses separate generation and TTS SDK clients. The cache is scoped to the currently active `GEMINI_API_KEY`; a credential rotation replaces both clients on the next getter call. Module import remains safe when Gemini is absent, which is required for OpenAI-only deployments.
+`server/geminiClient.ts` lazily creates and reuses separate generation and TTS SDK clients. The cache is scoped to the currently active `GEMINI_API_KEY`; a credential rotation replaces both clients on the next getter call. Client getters enforce the same provider cost gates, so a key in server secrets is not sufficient to activate inference. Module import remains safe when Gemini is absent.
 
 Retry, cancellation, and streaming remain owned by the existing request pipeline in `server.ts` and `server/requestLifecycle.ts`: generation and refinement already use bounded transient retries and abort signals, generation already consumes Gemini's streaming API and emits SSE progress, and TTS already uses its dedicated v1beta client with retry/cancellation. The Gemini client module intentionally does not add a second retry/streaming implementation or duplicate the application pipeline.
 
@@ -189,3 +194,18 @@ Before key connection, disclose that Gemini unpaid-service terms may permit Goog
 - The game repository currently updates a single `games/{gameId}` document; immutable revision history is not yet implemented. A future revision feature must define version conflict/idempotency semantics and use the canonical game repository rather than silently overwriting history.
 - No Worker deployment, public Agent API URL, production secrets, OAuth connection, or ChatGPT tool connection is claimed. The current user's Free plan cannot create a private custom MCP connection; a public plugin listing remains a separate review/approval route.
 - The source audit did not change the generation pipeline, provider fallback behavior, Firebase rules, game repository, prompt presets, Mungil/WASM, binary toolchain, or any accepted roadmap stage.
+
+## Optional frontier critic/repair pass
+
+The canonical `runGameGenerationPipeline` supports one additional, bounded model review pass after the initial structured response. Set `QENGINE_AI_REFINE_PASSES=1` to enable; leave it at `0` (default) to avoid extra inference latency and provider quota consumption. Only `0` and `1` are valid. The pass uses the already-authorized Gemini/OpenAI route and current structured response schema—there is no parallel router. It reviews the existing game candidate against the original prompt and creative-variation constraints, then returns a complete schema-conforming candidate. QEngine accepts it only after payload validation and HTML preflight; otherwise it retains the first valid result. Request abort and the existing retry policy are propagated.
+
+This is an optional LLM critic/repair pass, not an autonomous agent that executes code. It does not prove compilation, gameplay correctness, visual quality, security or device performance. Exact-head CI, Godot/compiler checks, browser E2E, live provider verification and physical-device acceptance remain independent gates. The additional pass may consume additional requests/tokens; it must not be silently enabled for users whose provider/quota policy does not allow it.
+
+
+## 8. Zero-provider-fee enforcement
+
+QEngine's current policy is stricter than a default-off paid opt-in: `isPaidAiProviderAllowed()` is hard-coded to return false. Setting a legacy `AI_ALLOW_PAID_PROVIDER=true` value cannot enable OpenAI or paid Gemini inference. The obsolete variable is removed from `.env.example`; OpenAI remains an inactive adapter for compatibility/testing and is not a selectable generation path.
+
+Online Gemini requests are permitted only when the operator has confirmed that the exact Google AI Studio project is on Free Tier with billing unlinked and has deliberately enabled the shared Free Tier key. This is an operator attestation, not a billing API guarantee. If the project has billing attached, do not enable the Free Tier attestation. Per-user Gemini BYOK is still not implemented. When no permitted Free Tier route is configured, use the offline procedural/local-model path; do not silently fall back to paid inference.
+
+The zero-fee policy covers AI-provider inference fees. It cannot eliminate internet access, electricity, local compute, storage, model download bandwidth, or third-party hosting costs.

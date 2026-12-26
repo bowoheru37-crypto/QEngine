@@ -1,0 +1,519 @@
+import assert from 'node:assert/strict';
+import { Script } from 'node:vm';
+import test from 'node:test';
+import { buildOfflineGamePlan, createOfflineSeed, generateOfflineGame } from './offlineGameGenerator.ts';
+import { sanitizeSvgBytes } from './svgSanitizer.ts';
+
+test('offline game generation works without provider configuration', () => {
+  const game = generateOfflineGame({ prompt: 'Create a cyberpunk tower defense game', seed: 123 });
+  assert.equal(game.genre, 'Tower Defense');
+  assert.equal(game.dimension, '2D');
+  assert.equal(game.godotProject, '');
+  assert.ok(game.htmlGame.includes('Offline procedural prototype'));
+  assert.ok(game.htmlGame.includes('tower-defense'));
+  assert.equal(game.bundledAssets?.length, 5);
+  assert.equal(game.bundledAssets?.[0]?.role, 'sprite');
+  assert.equal(game.bundledAssets?.[0]?.format, 'svg');
+  assert.equal(game.bundledAssets?.[1]?.role, 'audio');
+  assert.equal(game.bundledAssets?.[1]?.format, 'wav');
+  assert.equal(game.bundledAssets?.[2]?.role, 'audio');
+  assert.equal(game.bundledAssets?.[2]?.format, 'wav');
+  assert.equal(game.bundledAssets?.[3]?.role, 'sprite');
+  assert.equal(game.bundledAssets?.[3]?.format, 'svg');
+  assert.equal(game.bundledAssets?.[4]?.role, 'spritesheet');
+  assert.equal(game.bundledAssets?.[4]?.format, 'svg');
+  const wav = atob(game.bundledAssets?.[1]?.dataUrl.split(',', 2)[1] ?? '');
+  assert.equal(wav.slice(0, 4), 'RIFF');
+  assert.equal(wav.slice(8, 12), 'WAVE');
+});
+
+test('offline audio synthesis is deterministic per seed and varies by seed and archetype', () => {
+  const render = (prompt: string, seed: number) => {
+    const game = generateOfflineGame({ prompt, seed });
+    const audio = game.bundledAssets?.find((asset) => asset.role === 'audio');
+    assert.ok(audio);
+    assert.equal(audio.format, 'wav');
+    assert.ok((audio.durationSec ?? 0) >= 6 && (audio.durationSec ?? 99) <= 14);
+    const bytes = Uint8Array.from(
+      atob(audio.dataUrl.split(',', 2)[1] ?? ''),
+      (char) => char.charCodeAt(0)
+    );
+    assert.ok(bytes.byteLength > 44 && bytes.byteLength < 2 * 1024 * 1024);
+    const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    assert.equal(header.getUint32(24, true), 22_050);
+    assert.equal(header.getUint32(40, true), bytes.byteLength - 44);
+    assert.equal(new TextDecoder().decode(bytes.slice(0, 4)), 'RIFF');
+    assert.equal(new TextDecoder().decode(bytes.slice(8, 12)), 'WAVE');
+    return bytes;
+  };
+
+  const prompt = 'A cyberpunk survival arena with synth music';
+  const first = render(prompt, 321);
+  const replay = render(prompt, 321);
+  const differentSeed = render(prompt, 322);
+  const differentArchetype = render('An endless runner with synth music', 321);
+  assert.deepEqual(first, replay);
+  assert.notDeepEqual(first, differentSeed);
+  assert.notDeepEqual(first, differentArchetype);
+});
+
+test('offline game generation emits a separate short sound-effect asset', () => {
+  const game = generateOfflineGame({ prompt: 'Create an endless runner with coin pickups', seed: 77 });
+  const audioAssets = game.bundledAssets?.filter((asset) => asset.role === 'audio') ?? [];
+  assert.equal(audioAssets.length, 2);
+  assert.ok((audioAssets[0]?.durationSec ?? 0) >= 6);
+  assert.ok((audioAssets[1]?.durationSec ?? 2) <= 1);
+  assert.match(audioAssets[1]?.summary ?? '', /Seeded local coin sound effect/);
+});
+
+test('different prompt content produces different archetypes and fingerprints', () => {
+  const tower = buildOfflineGamePlan({ prompt: 'tower defense against robots', seed: 10 });
+  const puzzle = buildOfflineGamePlan({ prompt: 'match 3 puzzle with gems', seed: 10 });
+  assert.equal(tower.archetype, 'tower-defense');
+  assert.equal(puzzle.archetype, 'puzzle');
+  assert.notEqual(tower.fingerprint, puzzle.fingerprint);
+  assert.notEqual(tower.title, puzzle.title);
+});
+
+test('offline humanoid plans apply prompt-conditioned Loomis metrics and eight-direction construction guidance', () => {
+  const chibi = buildOfflineGamePlan({ prompt: 'Create a chibi knight character', seed: 81 });
+  const heroic = buildOfflineGamePlan({ prompt: 'Create a photorealistic heroic warrior character', seed: 81 });
+  assert.ok(chibi.constructionPlan);
+  assert.ok(heroic.constructionPlan);
+  assert.equal(chibi.constructionPlan.loomisMetrics.headUnits, 4.2);
+  assert.equal(heroic.constructionPlan.loomisMetrics.headUnits, 8);
+  assert.equal(heroic.constructionPlan.photorealismProfile.enabled, true);
+  assert.deepEqual(heroic.constructionPlan.photorealismProfile.directionalViews.map((view) => view.azimuthDeg),
+    [0, 45, 90, 135, 180, 225, 270, 315]);
+
+  const game = generateOfflineGame({ prompt: 'Create a photorealistic heroic warrior character', seed: 81 });
+  assert.match(game.engineeringPrompt, /Loomis scaffold/);
+  assert.match(game.engineeringPrompt, /planner-constraints-only/);
+  const model = game.bundledAssets?.find((asset) => asset.format === 'glb');
+  assert.ok(model);
+  assert.match(model.summary, /8-head Loomis-proportioned/);
+});
+
+test('same prompt can generate distinct but replayable visual variants', () => {
+  const prompt = 'A space survival arena with glowing comets';
+  const a = buildOfflineGamePlan({ prompt, seed: 21 });
+  const b = buildOfflineGamePlan({ prompt, seed: 22 });
+  const replay = buildOfflineGamePlan({ prompt, seed: 21 });
+  assert.notEqual(a.seed, b.seed);
+  assert.notDeepEqual(a.palette, b.palette);
+  assert.deepEqual(a, replay);
+});
+
+test('omitted seeds create fresh variations while explicit seeds remain reproducible', () => {
+  const prompt = 'A moonlit crystal forest action game';
+  const first = buildOfflineGamePlan({ prompt });
+  const second = buildOfflineGamePlan({ prompt });
+  assert.notEqual(first.seed, second.seed);
+  assert.deepEqual(
+    buildOfflineGamePlan({ prompt, seed: first.seed }),
+    first,
+  );
+  const firstGame = generateOfflineGame({ prompt, seed: first.seed });
+  const secondGame = generateOfflineGame({ prompt, seed: second.seed });
+  const firstScene = firstGame.bundledAssets?.find((asset) => asset.id.startsWith('offline-scene-'));
+  const secondScene = secondGame.bundledAssets?.find((asset) => asset.id.startsWith('offline-scene-'));
+  assert.ok(firstScene && secondScene);
+  assert.notEqual(firstScene.dataUrl, secondScene.dataUrl);
+});
+
+test('user-taught palette preference influences offline output without overriding explicit prompt colors', () => {
+  const prompt = 'Create a fantasy action arena game';
+  const defaultPlan = buildOfflineGamePlan({ prompt, seed: 202 });
+  const taughtPlan = buildOfflineGamePlan({
+    prompt,
+    seed: 202,
+    localMemoryContext: 'USER-TAUGHT LOCAL KNOWLEDGE: prefer cool, cool palette, and restrained visual treatment.',
+  });
+  assert.notDeepEqual(taughtPlan.palette, defaultPlan.palette);
+  const explicitPrompt = buildOfflineGamePlan({
+    prompt: 'Create a fantasy blue and gold arena game',
+    seed: 202,
+    localMemoryContext: 'Prefer warm, warm palette and earthy colors.',
+  });
+  const noMemoryExplicit = buildOfflineGamePlan({
+    prompt: 'Create a fantasy blue and gold arena game',
+    seed: 202,
+  });
+  assert.deepEqual(explicitPrompt.palette, noMemoryExplicit.palette);
+});
+
+test('supported local archetypes expose appropriate controls and mechanics', () => {
+  const runner = generateOfflineGame({ prompt: 'endless runner, jump over laser obstacles', seed: 2 });
+  const puzzle = generateOfflineGame({ prompt: 'tile puzzle match adjacent gems', seed: 2 });
+  const arena = generateOfflineGame({ prompt: 'survival shooter arena', seed: 2 });
+  assert.match(runner.controls.join(' '), /jump/i);
+  assert.match(puzzle.controls.join(' '), /matching tiles/i);
+  assert.match(arena.controls.join(' '), /WASD/);
+  assert.match(runner.htmlGame, /player\.vy/);
+  assert.match(puzzle.htmlGame, /clearGroup/);
+});
+
+test('generated HTML escapes prompt-derived text and has parseable inline script', () => {
+  const game = generateOfflineGame({
+    prompt: '</script><img src=x onerror=alert(1)> puzzle game',
+    seed: 44,
+  });
+  assert.ok(!game.htmlGame.includes('</script><img'));
+  const scripts = [...game.htmlGame.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
+  assert.equal(scripts.length, 1);
+  assert.doesNotThrow(() => new Script(scripts[0]![1]!));
+});
+
+test('character prompts include an 8-direction orthographic SVG atlas with frame metadata', () => {
+  const game = generateOfflineGame({
+    prompt: 'Create a fantasy knight hero character sprite sheet',
+    seed: 81,
+  });
+  const atlas = game.bundledAssets?.find((asset) => asset.role === 'spritesheet');
+  assert.ok(atlas);
+  assert.equal(atlas.cols, 8);
+  assert.equal(atlas.rows, 1);
+  assert.deepEqual(atlas.atlasFrames?.map((frame) => frame.name), [
+    'front', 'front-right', 'right', 'rear-right', 'back', 'rear-left', 'left', 'front-left',
+  ]);
+  assert.deepEqual(atlas.atlasFrames?.map((frame) => frame.x), [0, 128, 256, 384, 512, 640, 768, 896]);
+  const svg = decodeURIComponent(atlas.dataUrl.split(',', 2)[1] ?? '');
+  assert.match(svg, /<svg[^>]+width="1024"[^>]+height="256"/);
+  assert.doesNotMatch(svg, /<script|foreignObject|https:/i);
+  assert.match(atlas.summary, /Loomis-informed/i);
+  assert.match(svg, /data-methods="Vilppu Loomis Reilly Bridgman Asaro Hampton Bargue Notan"/);
+  assert.match(svg, /data-view="front-right" data-yaw="45" data-projection="orthographic"/);
+  assert.match(svg, /data-view="rear-left" data-yaw="225" data-projection="orthographic"/);
+  assert.match(svg, /<ellipse[^>]+rx=/);
+  assert.match(svg, /data-geometry-source="shared-3d-humanoid"/);
+  assert.match(svg, /data-mesh-hash="[a-f0-9]+"/);
+  assert.ok((svg.match(/<path\b/g) ?? []).length > 500, 'eight views must project the shared 3D triangle mesh');
+  const viewTriangleCounts = [...svg.matchAll(/data-projection-triangles="(\d+)"/g)].map((match) => Number(match[1]));
+  assert.equal(viewTriangleCounts.length, 8);
+  assert.ok(viewTriangleCounts.every((count) => count >= 500), 'do not discard most anatomical mesh faces in the view atlas');
+  const viewMeshHashes = [...svg.matchAll(/data-mesh-hash="([a-f0-9]+)"/g)].map((match) => match[1]);
+  assert.equal(new Set(viewMeshHashes).size, 1, 'all yaw views must derive from the same source mesh');
+  const cameraAtlas = game.bundledAssets?.find((asset) => asset.name.includes('Camera Study'));
+  assert.ok(cameraAtlas);
+  assert.equal(cameraAtlas.cols, 4);
+  assert.equal(cameraAtlas.rows, 2);
+  assert.deepEqual(cameraAtlas.atlasFrames?.map((frame) => frame.name), [
+    'front-ortho', 'side-ortho', 'rear-ortho', 'eye-level', 'high-angle', 'low-angle', 'isometric',
+  ]);
+  assert.deepEqual(cameraAtlas.atlasFrames?.map((frame) => [frame.x, frame.y]), [
+    [0, 0], [256, 0], [512, 0], [768, 0], [0, 256], [256, 256], [512, 256],
+  ]);
+  const cameraSvg = decodeURIComponent(cameraAtlas.dataUrl.split(',', 2)[1] ?? '');
+  assert.match(cameraSvg, /width="1024" height="512"/);
+  assert.match(cameraSvg, /data-view="high-angle" data-yaw="35" data-projection="perspective" data-elevation="35"/);
+  assert.match(cameraSvg, /data-geometry-source="shared-3d-humanoid"/);
+  assert.ok((cameraSvg.match(/<path\b/g) ?? []).length > 500, 'camera studies must project actual mesh triangles');
+  const cameraTriangleCounts = [...cameraSvg.matchAll(/data-projection-triangles="(\d+)"/g)].map((match) => Number(match[1]));
+  assert.equal(cameraTriangleCounts.length, 7);
+  assert.ok(cameraTriangleCounts.every((count) => count >= 500), 'perspective studies must preserve the same anatomical mesh detail');
+  assert.match(cameraSvg, /data-view="low-angle" data-yaw="35" data-projection="perspective" data-elevation="-25"/);
+  assert.match(cameraSvg, /data-view="isometric" data-yaw="45" data-projection="orthographic" data-elevation="35\.264"/);
+  assert.doesNotMatch(cameraSvg, /<script|foreignObject|https:/i);
+  for (const svgText of [svg, cameraSvg]) {
+    const sanitized = new TextDecoder().decode(sanitizeSvgBytes(new TextEncoder().encode(svgText)));
+    assert.match(sanitized, /<svg(?:\s|>)/i);
+    assert.doesNotMatch(sanitized, /<script|foreignObject|javascript:/i);
+  }
+  const model = game.bundledAssets?.find((asset) => asset.format === 'glb');
+  assert.ok(model);
+  assert.equal(model.modelInfo?.animationCount, 19);
+  const glb = Uint8Array.from(atob(model.dataUrl.split(',', 2)[1] ?? ''), (char) => char.charCodeAt(0));
+  const view = new DataView(glb.buffer);
+  assert.equal(view.getUint32(0, true), 0x46546c67);
+  assert.equal(view.getUint32(4, true), 2);
+  assert.equal(view.getUint32(8, true), glb.byteLength);
+  const jsonLength = view.getUint32(12, true);
+  const gltf = JSON.parse(new TextDecoder().decode(glb.slice(20, 20 + jsonLength))) as {
+    asset?: { version?: string };
+    meshes?: Array<{ primitives?: Array<{ attributes?: Record<string, number> }> }>;
+    materials?: unknown[];
+    animations?: Array<{ name?: string; samplers?: Array<{ input: number; output: number; interpolation?: string }>; channels?: Array<{ sampler: number; target: { node: number; path: string } }>; extras?: { loop?: boolean; category?: string } }>;
+    nodes?: Array<{ name?: string; children?: number[]; skin?: number; mesh?: number; extras?: { triangleCount?: number; rigStatus?: string } }>;
+    skins?: Array<{ joints?: number[]; skeleton?: number; inverseBindMatrices?: number }>;
+    accessors?: Array<{ bufferView?: number; componentType?: number; count?: number; type?: string }>;
+    bufferViews?: Array<{ byteOffset?: number; byteLength?: number }>;
+  };
+  assert.equal(gltf.asset?.version, '2.0');
+  assert.equal(gltf.meshes?.length, 1);
+  const triangleCount = gltf.nodes?.[0]?.extras?.triangleCount ?? 0;
+  assert.ok(triangleCount >= 500 && triangleCount <= 800, 'mobile anatomical mesh must retain detail within the 800-triangle budget');
+  const primitive = gltf.meshes?.[0]?.primitives?.[0];
+  assert.ok(primitive?.attributes?.POSITION !== undefined);
+  assert.ok(primitive?.attributes?.NORMAL !== undefined, 'anatomical GLB must include vertex normals');
+  assert.ok(primitive?.attributes?.COLOR_0 !== undefined, 'anatomical GLB must include per-vertex material colors');
+  assert.ok(primitive?.attributes?.JOINTS_0 !== undefined, 'skinned GLB must include four joint indices');
+  assert.ok(primitive?.attributes?.WEIGHTS_0 !== undefined, 'skinned GLB must include four normalized weights');
+  assert.equal(gltf.materials?.length, 1);
+  assert.equal(gltf.animations?.length ?? 0, 19, 'offline humanoid GLB must include the canonical 19 animation clips');
+  assert.equal(gltf.skins?.length, 1);
+  const skin = gltf.skins?.[0];
+  assert.equal(skin?.joints?.length, 29, 'humanoid must expose the canonical 29-bone rig');
+  assert.equal(skin?.skeleton, 1);
+  assert.equal(gltf.nodes?.[0]?.skin, 0);
+  assert.equal(gltf.nodes?.length, 30);
+  assert.equal(gltf.nodes?.[0]?.extras?.rigStatus, 'skinned-29-bone-animated');
+  const inverseBindAccessor = gltf.accessors?.[skin?.inverseBindMatrices ?? -1];
+  assert.equal(inverseBindAccessor?.type, 'MAT4');
+  assert.equal(inverseBindAccessor?.componentType, 5126);
+  assert.equal(inverseBindAccessor?.count, 29);
+
+  const binaryChunkHeader = 20 + jsonLength;
+  const binaryLength = view.getUint32(binaryChunkHeader, true);
+  const binaryStart = binaryChunkHeader + 8;
+  assert.ok(binaryLength > 0 && binaryStart + binaryLength <= glb.byteLength);
+  const readAccessor = (accessorIndex: number) => {
+    const accessor = gltf.accessors?.[accessorIndex];
+    assert.ok(accessor?.bufferView !== undefined && accessor.count !== undefined);
+    const bufferView = gltf.bufferViews?.[accessor.bufferView];
+    assert.ok(bufferView);
+    return { accessor, byteOffset: binaryStart + (bufferView.byteOffset ?? 0) };
+  };
+  const jointAccessorIndex = primitive.attributes.JOINTS_0!;
+  const weightAccessorIndex = primitive.attributes.WEIGHTS_0!;
+  const jointData = readAccessor(jointAccessorIndex);
+  const weightData = readAccessor(weightAccessorIndex);
+  assert.equal(jointData.accessor.componentType, 5123);
+  assert.equal(jointData.accessor.type, 'VEC4');
+  assert.equal(weightData.accessor.componentType, 5126);
+  assert.equal(weightData.accessor.type, 'VEC4');
+  const jointValues = new Uint16Array(glb.buffer, glb.byteOffset + jointData.byteOffset, jointData.accessor.count! * 4);
+  const weightValues = new Float32Array(glb.buffer, glb.byteOffset + weightData.byteOffset, weightData.accessor.count! * 4);
+  for (let vertex = 0; vertex < jointData.accessor.count!; vertex += 1) {
+    let totalWeight = 0;
+    for (let influence = 0; influence < 4; influence += 1) {
+      const offset = vertex * 4 + influence;
+      assert.ok(jointValues[offset]! < 29, 'joint index must resolve inside the 29-bone skin');
+      const weight = weightValues[offset]!;
+      assert.ok(Number.isFinite(weight) && weight >= 0);
+      totalWeight += weight;
+    }
+    assert.ok(Math.abs(totalWeight - 1) <= 0.001, 'four skin weights must normalize to one');
+  }
+  const expectedAnimationNames = [
+    'Start', 'Idle', 'Walk', 'Run', 'StrafeLeft', 'StrafeRight', 'Jump', 'Fall', 'Land',
+    'Attack', 'AttackCombo', 'HitReact', 'Dodge', 'Block', 'Interact', 'EmoteWave', 'Turn', 'Stop', 'Death',
+  ];
+  assert.deepEqual(gltf.animations?.map((animation) => animation.name), expectedAnimationNames);
+  for (const animation of gltf.animations ?? []) {
+    assert.ok((animation.samplers?.length ?? 0) > 0, animation.name + ' must contain animation samplers');
+    assert.equal(animation.channels?.length, animation.samplers?.length);
+    for (const channel of animation.channels ?? []) {
+      assert.ok(channel.target.node > 0 && channel.target.node < 30, 'animation target must be a humanoid bone node');
+      assert.ok(channel.target.path === 'rotation' || channel.target.path === 'translation');
+      const sampler = animation.samplers?.[channel.sampler];
+      assert.ok(sampler);
+      const timeData = readAccessor(sampler.input);
+      assert.equal(timeData.accessor.type, 'SCALAR');
+      assert.equal(timeData.accessor.count, 5);
+      const times = new Float32Array(glb.buffer, glb.byteOffset + timeData.byteOffset, 5);
+      assert.equal(times[0], 0);
+      for (let key = 1; key < times.length; key += 1) assert.ok(times[key]! > times[key - 1]!, 'animation key times must increase');
+      const outputData = readAccessor(sampler.output);
+      assert.equal(outputData.accessor.count, 5);
+      assert.equal(outputData.accessor.type, channel.target.path === 'rotation' ? 'VEC4' : 'VEC3');
+      if (channel.target.path === 'rotation') {
+        const quaternions = new Float32Array(glb.buffer, glb.byteOffset + outputData.byteOffset, 20);
+        for (let key = 0; key < 5; key += 1) {
+          const offset = key * 4;
+          const norm = Math.hypot(quaternions[offset]!, quaternions[offset + 1]!, quaternions[offset + 2]!, quaternions[offset + 3]!);
+          assert.ok(Math.abs(norm - 1) < 0.002, 'animation rotation quaternion must be normalized');
+        }
+      }
+    }
+  }
+  const idleClip = gltf.animations?.find((animation) => animation.name === 'Idle');
+  const walkClip = gltf.animations?.find((animation) => animation.name === 'Walk');
+  const deathClip = gltf.animations?.find((animation) => animation.name === 'Death');
+  assert.equal(idleClip?.extras?.loop, true);
+  assert.equal(walkClip?.extras?.loop, true);
+  assert.equal(deathClip?.extras?.loop, false);
+});
+
+test('procedural scene SVG is embedded into the local playable canvas', () => {
+  const game = generateOfflineGame({ prompt: 'A cosmic endless runner', seed: 71 });
+  const scene = game.bundledAssets?.[0];
+  assert.ok(scene);
+  assert.match(scene.summary, /procedural cosmic scene/i);
+  assert.ok(game.htmlGame.includes('sceneImage.src=C.sceneDataUrl'));
+  assert.ok(game.htmlGame.includes('ctx.drawImage(sceneImage,0,0,W,H)'));
+});
+
+test('invalid prompt and seed values are rejected', () => {
+  assert.throws(() => buildOfflineGamePlan({ prompt: '  ', seed: 1 }), /OFFLINE_GAME_PROMPT/);
+  assert.throws(() => buildOfflineGamePlan({ prompt: 'puzzle', seed: -1 }), /OFFLINE_GAME_SEED/);
+});
+
+
+test('offline seed generation uses the non-zero fallback when Web Crypto is unavailable', () => {
+  const expected = (12345 ^ Math.floor(0.5 * 0xffffffff)) >>> 0;
+  assert.equal(createOfflineSeed(null, 12345, 0.5), expected);
+  assert.notEqual(createOfflineSeed(null, 12345, 0.5), 0);
+});
+
+test('offline seed generation uses the cryptographic source when available', () => {
+  const seed = createOfflineSeed({
+    getRandomValues<T extends ArrayBufferView | null>(array: T): T {
+      const view = array as unknown as Uint32Array;
+      view[0] = 0x12345678;
+      return array;
+    },
+  });
+  assert.equal(seed, 0x12345678);
+});
+
+
+test('different semantic prompts produce different procedural scene pixels with the same seed', () => {
+  const firstPrompt = 'A moonlit forest survival arena with a ranger hero';
+  const secondPrompt = 'A glowing forest survival arena with ancient ruins and crystal mushrooms';
+  const first = generateOfflineGame({ prompt: firstPrompt, seed: 707 });
+  const replay = generateOfflineGame({ prompt: firstPrompt, seed: 707 });
+  const differentBrief = generateOfflineGame({ prompt: secondPrompt, seed: 707 });
+  const sceneOf = (game: ReturnType<typeof generateOfflineGame>) => game.bundledAssets?.[0]?.dataUrl;
+  assert.equal(sceneOf(first), sceneOf(replay));
+  assert.notEqual(sceneOf(first), sceneOf(differentBrief));
+});
+
+test('offline scene assets are reproducible per seed and visibly vary across seeds', () => {
+  const prompt = 'A moonlit fantasy forest survival arena with a hero character';
+  const first = generateOfflineGame({ prompt, seed: 501 });
+  const replay = generateOfflineGame({ prompt, seed: 501 });
+  const alternate = generateOfflineGame({ prompt, seed: 502 });
+  const sceneOf = (game: ReturnType<typeof generateOfflineGame>) =>
+    game.bundledAssets?.[0]?.dataUrl;
+  assert.ok(sceneOf(first));
+  assert.equal(sceneOf(first), sceneOf(replay));
+  assert.notEqual(sceneOf(first), sceneOf(alternate));
+  const atlasOf = (game: ReturnType<typeof generateOfflineGame>) =>
+    game.bundledAssets?.find((asset) => asset.role === 'spritesheet')?.dataUrl;
+  assert.equal(atlasOf(first), atlasOf(replay));
+  assert.notEqual(atlasOf(first), atlasOf(alternate));
+});
+
+
+test('semantic environment prompts produce distinct theme-specific scene motifs with the same seed', () => {
+  const prompts = [
+    ['A haunted horror ghost village', 'Nocturne'],
+    ['A magical fantasy dragon kingdom', 'Mythic'],
+    ['A dense forest and jungle adventure', 'Wildwood'],
+    ['A steampunk clockwork airship adventure', 'Clockwork'],
+  ] as const;
+  const scenes = prompts.map(([prompt, expectedTheme]) => {
+    const game = generateOfflineGame({ prompt, seed: 707 });
+    const scene = game.bundledAssets?.[0];
+    assert.ok(scene);
+    const svg = decodeURIComponent(scene.dataUrl.split(',', 2)[1] ?? '');
+    assert.match(svg, new RegExp(`data-theme="${expectedTheme}"`));
+    return svg;
+  });
+  assert.equal(new Set(scenes).size, prompts.length);
+});
+
+
+test('offline scene exposes refined parallax groups with stable depth ordering', () => {
+  const first = generateOfflineGame({ prompt: 'A cosmic runner through ancient star gates', seed: 909 });
+  const replay = generateOfflineGame({ prompt: 'A cosmic runner through ancient star gates', seed: 909 });
+  const svg = decodeURIComponent(first.bundledAssets?.[0]?.dataUrl.split(',', 2)[1] ?? '');
+  const replaySvg = decodeURIComponent(replay.bundledAssets?.[0]?.dataUrl.split(',', 2)[1] ?? '');
+  assert.match(svg, /data-parallax-contract="qengine\.parallax\/v1"/);
+  assert.deepEqual([...svg.matchAll(/data-parallax-layer="([^"]+)" data-depth="([0-9.]+)"/g)].map((m) => [m[1], Number(m[2])]), [
+    ['sky', 0.08], ['backdrop', 0.28], ['playfield', 0.62], ['foreground', 0.9],
+  ]);
+  assert.equal(svg, replaySvg);
+});
+
+
+test('offline generation emits a seamless repeat tile and a validated four-frame VFX sheet', () => {
+  const game = generateOfflineGame({ prompt: 'A neon puzzle game in an ancient crystal temple', seed: 1204 });
+  const tile = game.bundledAssets?.find((asset) => asset.name.includes('Seamless Tile'));
+  const vfx = game.bundledAssets?.find((asset) => asset.name.includes('VFX Burst Sheet'));
+  assert.ok(tile);
+  assert.equal(tile.format, 'svg');
+  const tileSvg = decodeURIComponent(tile.dataUrl.split(',', 2)[1] ?? '');
+  assert.match(tileSvg, /data-tile-contract="qengine\.tile\/v1"/);
+  assert.match(tileSvg, /patternUnits="userSpaceOnUse" width="64" height="64"/);
+  const sanitizedTile = new TextDecoder().decode(sanitizeSvgBytes(new TextEncoder().encode(tileSvg)));
+  assert.match(sanitizedTile, /<pattern/);
+
+  assert.ok(vfx);
+  assert.equal(vfx.role, 'spritesheet');
+  assert.equal(vfx.cols, 4);
+  assert.equal(vfx.rows, 1);
+  assert.equal(vfx.atlasFrames?.length, 4);
+  const vfxSvg = decodeURIComponent(vfx.dataUrl.split(',', 2)[1] ?? '');
+  assert.equal((vfxSvg.match(/data-vfx-frame="/g) ?? []).length, 4);
+  const sanitizedVfx = new TextDecoder().decode(sanitizeSvgBytes(new TextEncoder().encode(vfxSvg)));
+  assert.match(sanitizedVfx, /^<svg(?:\s|>)/);
+  assert.equal((sanitizedVfx.match(/<path\b/g) ?? []).length, 72);
+});
+
+
+test('explicit prompt colors condition actual offline scene palette and outrank taught memory', () => {
+  const blueGold = buildOfflineGamePlan({
+    prompt: 'Create a fantasy blue and gold arena game',
+    seed: 202,
+    localMemoryContext: 'Prefer warm red and orange palettes.',
+  });
+  const blueOnly = buildOfflineGamePlan({
+    prompt: 'Create a fantasy blue arena game',
+    seed: 202,
+  });
+  const greenGold = buildOfflineGamePlan({
+    prompt: 'Create a fantasy green and gold arena game',
+    seed: 202,
+  });
+  assert.equal(blueGold.palette[1], '#3b82f6');
+  assert.equal(blueGold.palette[2], '#eab308');
+  assert.equal(blueOnly.palette[1], '#3b82f6');
+  assert.equal(greenGold.palette[1], '#22c55e');
+  assert.notDeepEqual(blueGold.palette, greenGold.palette);
+});
+
+test('negated prompt colors do not become positive offline palette constraints', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'A forest arena without red, use blue metal',
+    seed: 17,
+  });
+  assert.equal(plan.palette[1], '#3b82f6');
+});
+
+
+function getGeneratedSceneSvg(prompt: string, seed = 404): string {
+  const game = generateOfflineGame({ prompt, seed });
+  const scene = game.bundledAssets?.find((asset) => asset.id.startsWith('offline-scene-'));
+  assert.ok(scene);
+  assert.equal(scene.format, 'svg');
+  return decodeURIComponent(scene.dataUrl.slice(scene.dataUrl.indexOf(',') + 1));
+}
+
+test('offline scene generation turns semantic landmark, atmosphere and material cues into visible composition', () => {
+  const temple = getGeneratedSceneSvg('Forest scene with a moonlit stone temple and fog');
+  const watchtower = getGeneratedSceneSvg('Forest scene with a sunrise wooden watchtower and rain');
+
+  assert.match(temple, /data-qengine-feature="temple"/);
+  assert.match(temple, /data-qengine-feature="moonlit"/);
+  assert.match(temple, /data-qengine-feature="fog"/);
+  assert.match(temple, /data-qengine-feature="stone"/);
+
+  assert.match(watchtower, /data-qengine-feature="watchtower"/);
+  assert.match(watchtower, /data-qengine-feature="sunrise"/);
+  assert.match(watchtower, /data-qengine-feature="rain"/);
+  assert.match(watchtower, /data-qengine-feature="wood"/);
+  assert.notEqual(temple, watchtower);
+});
+
+test('offline scene semantic conditioning respects negative prompt clauses', () => {
+  const svg = getGeneratedSceneSvg(
+    'Forest environment without fog, no crystal, avoid temple; include a wooden watchtower',
+  );
+
+  assert.doesNotMatch(svg, /data-qengine-feature="fog"/);
+  assert.doesNotMatch(svg, /data-qengine-feature="crystal"/);
+  assert.doesNotMatch(svg, /data-qengine-feature="temple"/);
+  assert.match(svg, /data-qengine-feature="watchtower"/);
+  assert.match(svg, /data-qengine-feature="wood"/);
+});

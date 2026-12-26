@@ -7,6 +7,7 @@ import {
   PROJECT_ASSET_LIBRARY_ACCEPT,
   PROJECT_ASSET_LIBRARY_FORMATS,
 } from './projectAssetImport.ts';
+import { sliceEightDirectionSpriteSheetRgba, sliceSpriteSheetRgba } from './gameAssets.ts';
 
 const PNG_1X1_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
@@ -99,9 +100,60 @@ function gifFixture(width = 1, height = 1): Uint8Array {
 }
 
 describe('project library file intake', () => {
+  it('slices RGBA sprite sheets in canonical eight-direction row-major order', () => {
+    const width = 8;
+    const height = 4;
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    for (let row = 0; row < 2; row += 1) {
+      for (let column = 0; column < 4; column += 1) {
+        const frameIndex = row * 4 + column;
+        const x = column * 2 + 1;
+        const y = row * 2 + 1;
+        const offset = (y * width + x) * 4;
+        rgba[offset] = frameIndex + 1;
+        rgba[offset + 3] = 255;
+      }
+    }
+    const original = rgba.slice();
+    const result = sliceEightDirectionSpriteSheetRgba(rgba, width, height);
+    assert.equal(result.frameCount, 8);
+    assert.equal(result.layout, 'row-major');
+    assert.deepEqual(result.frames.map((frame) => frame.name),
+      ['front', 'front-right', 'right', 'rear-right', 'back', 'rear-left', 'left', 'front-left']);
+    assert.deepEqual(result.frames.map((frame) => [frame.x, frame.y]),
+      [[0, 0], [2, 0], [4, 0], [6, 0], [0, 2], [2, 2], [4, 2], [6, 2]]);
+    assert.deepEqual(result.frames[0]?.alphaBounds, { x: 1, y: 1, width: 1, height: 1 });
+    assert.equal(result.frames[0]?.visiblePixelRatio, 0.25);
+    assert.equal(result.frames[0]?.width, 1);
+    assert.equal(result.frames[0]?.height, 1);
+    assert.deepEqual(result.frames[0]?.trimRect, { x: 1, y: 1, width: 1, height: 1 });
+    assert.deepEqual(result.frames[0]?.pivot, { x: 0, y: 1 });
+    assert.equal(result.frames[0]?.pixels[0], 1);
+    assert.deepEqual(rgba, original);
+  });
+
+  it('supports explicit untrimmed frames and rejects output-budget overruns', () => {
+    const rgba = new Uint8ClampedArray(4 * 2 * 4);
+    rgba[3] = 255;
+    const full = sliceSpriteSheetRgba(rgba, 4, 2, 2, 1, { trimTransparent: false });
+    assert.equal(full.frames[0]?.width, 2);
+    assert.equal(full.frames[0]?.height, 2);
+    assert.equal(full.frames[0]?.empty, false);
+    assert.deepEqual(full.frames[0]?.pivot, { x: 1, y: 2 });
+    assert.throws(() => sliceSpriteSheetRgba(rgba, 4, 2, 2, 1, { maxOutputBytes: 1 }), /SPRITE_SHEET_OUTPUT_BUDGET_EXCEEDED/);
+  });
+
+  it('rejects invalid sprite-sheet grids, labels, dimensions and oversized sheets', () => {
+    const rgba = new Uint8ClampedArray(8 * 4 * 4);
+    assert.throws(() => sliceSpriteSheetRgba(rgba, 8, 4, 3, 2), /SPRITE_SHEET_GRID_INVALID/);
+    assert.throws(() => sliceSpriteSheetRgba(rgba, 8, 4, 4, 2, { frameLabels: ['only-one'] }), /SPRITE_SHEET_LABELS_INVALID/);
+    assert.throws(() => sliceSpriteSheetRgba(new Uint8Array(0), 4096, 4096, 4, 2), /SPRITE_SHEET_PIXEL_LIMIT/);
+    assert.throws(() => sliceSpriteSheetRgba(new Uint8Array(3), 1, 1, 1, 1), /SPRITE_SHEET_RGBA_INVALID/);
+  });
+
   it('exposes one canonical allowlist for the file picker and byte inspector', () => {
-    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'webp', 'gif', 'mp3', 'ogg', 'wav']);
-    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.webp,.gif,.mp3,.ogg,.wav');
+    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav']);
+    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.webp,.gif,.svg,.mp3,.ogg,.wav');
   });
 
   it('accepts a structurally complete PNG and returns bounded dimensions', () => {
@@ -152,9 +204,23 @@ describe('project library file intake', () => {
     assert.throws(() => inspectProjectAssetFile('short.wav', new TextEncoder().encode('RIFF0000WAVE')), /ASSET_MEDIA_STRUCTURE_INVALID/);
   });
 
-  it('rejects mismatched signatures and unsupported active/complex formats', () => {
+  it('sanitizes SVG before returning bytes for persistent storage', () => {
+    const source = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" onload="alert(1)"><script>evil()</script><rect width="16" height="16" fill="#38bdf8"/></svg>');
+    const result = inspectProjectAssetFile('vector.svg', source);
+    assert.equal(result.format, 'svg');
+    assert.equal(result.kind, 'image');
+    assert.equal(result.mimeType, 'image/svg+xml');
+    assert.ok(result.normalizedBytes);
+    const sanitized = new TextDecoder().decode(result.normalizedBytes);
+    assert.match(sanitized, /^<svg/i);
+    assert.match(sanitized, /<rect/i);
+    assert.doesNotMatch(sanitized, /<script|onload|evil\(\)/i);
+    assert.notDeepEqual(result.normalizedBytes, source);
+  });
+
+  it('rejects invalid SVG and keeps mismatched signatures unsupported', () => {
+    assert.throws(() => inspectProjectAssetFile('vector.svg', new TextEncoder().encode(`<svg>${' '.repeat(512 * 1024)}</svg>`)), /ASSET_SVG_SIZE_INVALID/);
     assert.throws(() => inspectProjectAssetFile('sprite.png', oggOpusFixture()), /ASSET_SIGNATURE_MISMATCH/);
-    assert.throws(() => inspectProjectAssetFile('vector.svg', new TextEncoder().encode('<svg></svg>')), /ASSET_FORMAT_UNSUPPORTED/);
     assert.throws(() => inspectProjectAssetFile('model.glb', new Uint8Array([0x67, 0x6c, 0x54, 0x46])), /ASSET_FORMAT_UNSUPPORTED/);
     assert.throws(() => inspectProjectAssetFile('archive.zip', new Uint8Array([0x50, 0x4b, 0x03, 0x04])), /ASSET_FORMAT_UNSUPPORTED/);
   });

@@ -36,9 +36,12 @@ The root application is served locally at http://localhost:3000. The server hono
 
 ### Environment configuration
 
-- GEMINI_API_KEY: server-only Gemini credential for generation fallback, research grounding, Godot embeddings and TTS. Never prefix it with VITE_, commit it, or expose it to browser code.
-- OPENAI_API_KEY: optional server-only OpenAI API credential for structured game generation. This is an API Platform key, separate from a ChatGPT subscription.
-- AI_PROVIDER: `auto` (default; OpenAI first, Gemini fallback), `openai`, or `gemini`.
+- GEMINI_API_KEY: server-only shared Gemini credential. Never prefix it with VITE_, commit it, or expose it to browser code. It is blocked by default; Gemini Free Tier requires both `GEMINI_API_FREE_TIER_CONFIRMED=true` and the explicit shared-quota opt-in `AI_ALLOW_SHARED_GEMINI_FREE_TIER=true`. Per-user Gemini BYOK is not implemented yet.
+- OPENAI_API_KEY: optional server-only OpenAI API Platform credential; an API Platform key is separate from a ChatGPT subscription. It is never called unless `AI_ALLOW_PAID_PROVIDER=true`.
+- AI_PROVIDER: `auto` (default), `gemini`, or `openai`. Auto prefers Gemini only when its Free Tier and shared-key opt-ins are set. Otherwise it makes no provider call unless paid use is explicitly enabled.
+- AI_ALLOW_PAID_PROVIDER: defaults to `false`; set `true` only when paid inference is intentionally accepted. It enables OpenAI and paid Gemini usage.
+- GEMINI_API_FREE_TIER_CONFIRMED: operator attestation only; set `true` only after checking the selected Google AI Studio project is eligible for Free Tier and has no linked billing account.
+- AI_ALLOW_SHARED_GEMINI_FREE_TIER: defaults to `false`. Enables the existing process-wide Gemini key to consume shared Free Tier quota. Keep disabled until a user-BYOK architecture is implemented and the shared quota trade-off is explicitly accepted.
 - OPENAI_MODEL: optional OpenAI model override; defaults to `gpt-6.2-sol`.
 - OPENAI_MAX_OUTPUT_TOKENS: optional output-token ceiling; defaults to `24000`.
 - QENGINE_AGENT_API_KEY: optional bearer secret (minimum 32 characters) for the secured `/api/agent/*` REST bridge and MCP upstream authentication. Never expose it in frontend variables or commit it.

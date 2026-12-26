@@ -1,4 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import { isGeminiAllowed } from './aiProvider.ts';
 
 /**
  * Keep one SDK client per active credential and API surface.
@@ -15,6 +16,7 @@ let cachedTtsClient: GoogleGenAI | undefined;
 function getGeminiApiKey(): string {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error('GEMINI_API_KEY_MISSING');
+  if (!isGeminiAllowed()) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
   return apiKey;
 }
 

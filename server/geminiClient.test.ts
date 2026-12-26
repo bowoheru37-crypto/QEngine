@@ -11,10 +11,16 @@ import {
 } from './geminiClient.ts';
 
 const originalApiKey = process.env.GEMINI_API_KEY;
+const originalFreeTier = process.env.GEMINI_API_FREE_TIER_CONFIRMED;
+const originalSharedFreeTier = process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER;
 
 afterEach(() => {
   if (originalApiKey === undefined) delete process.env.GEMINI_API_KEY;
   else process.env.GEMINI_API_KEY = originalApiKey;
+  if (originalFreeTier === undefined) delete process.env.GEMINI_API_FREE_TIER_CONFIRMED;
+  else process.env.GEMINI_API_FREE_TIER_CONFIRMED = originalFreeTier;
+  if (originalSharedFreeTier === undefined) delete process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER;
+  else process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER = originalSharedFreeTier;
 });
 
 test('Gemini module import and schema exports do not require a configured API key', () => {
@@ -33,6 +39,8 @@ test('Gemini clients fail lazily with a stable configuration error', () => {
 
 test('Gemini SDK clients are reused for a stable key and separated by API surface', () => {
   process.env.GEMINI_API_KEY = 'qengine-test-gemini-key-0123456789abcdef';
+  process.env.GEMINI_API_FREE_TIER_CONFIRMED = 'true';
+  process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER = 'true';
   const first = getAiClient();
   const second = getAiClient();
   const tts = getTtsClient();
@@ -44,9 +52,13 @@ test('Gemini SDK clients are reused for a stable key and separated by API surfac
 
 test('Gemini API key rotation replaces cached SDK clients', () => {
   process.env.GEMINI_API_KEY = 'qengine-test-gemini-key-0123456789abcdef';
+  process.env.GEMINI_API_FREE_TIER_CONFIRMED = 'true';
+  process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER = 'true';
   const previous = getAiClient();
 
   process.env.GEMINI_API_KEY = 'qengine-rotated-gemini-key-0123456789abcdef';
+  process.env.GEMINI_API_FREE_TIER_CONFIRMED = 'true';
+  process.env.AI_ALLOW_SHARED_GEMINI_FREE_TIER = 'true';
   const rotated = getAiClient();
 
   assert.notStrictEqual(previous, rotated, 'a rotated credential must not reuse a client bound to the old key');

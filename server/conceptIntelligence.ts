@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { hasPositivePromptMatch, positivePromptMatch } from '../src/lib/promptSemantics';
 
 /**
  * Adapted from the user-authored MungilEngine conceptIntelligence module.
@@ -123,13 +124,13 @@ const PLATFORM_TERMS: Array<{ term: string; platform: string }> = [
 function matchSignals(prompt: string, entries: LexiconEntry[]): ConceptSignal[] {
   return entries.flatMap((entry) => {
     const matchedTerms = entry.terms.filter((term) => {
-      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'iu').test(prompt);
+      const escaped = Array.from(term, (character) => '.+?^$|()[]{}\\*'.includes(character) ? '\\' + character : character).join('');
+      const pattern = new RegExp('(?<![\\p{L}\\p{N}])' + escaped + '(?![\\p{L}\\p{N}])', 'iu');
+      return hasPositivePromptMatch(prompt, pattern);
     });
     return matchedTerms.length > 0 ? [{ id: entry.id, label: entry.label, matchedTerms }] : [];
   });
 }
-
 function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
 }
@@ -201,23 +202,23 @@ export function analyzeConceptPrompt(rawPrompt: string): ConceptAnalysis {
       gameScore > 0 ? 'game' :
         characterScore > 0 ? 'character' : 'unknown';
 
-  const platforms = unique(PLATFORM_TERMS.filter(({ term }) => new RegExp(`\\b${term}\\b`, 'i').test(boundedPrompt)).map(({ platform }) => platform));
+  const platforms = unique(PLATFORM_TERMS.filter(({ term }) => hasPositivePromptMatch(boundedPrompt, new RegExp('\\b' + term + '\\b', 'iu'))).map(({ platform }) => platform));
   const dimensions: ConceptDimension[] = [];
-  if (/\b2d\b/i.test(boundedPrompt)) dimensions.push('2D');
-  if (/\b2[.,]5d\b/i.test(boundedPrompt)) dimensions.push('2.5D');
-  if (/\b3d\b/i.test(boundedPrompt)) dimensions.push('3D');
+  if (hasPositivePromptMatch(boundedPrompt, /\b2d\b/i)) dimensions.push('2D');
+  if (hasPositivePromptMatch(boundedPrompt, /\b2[.,]5d\b/i)) dimensions.push('2.5D');
+  if (hasPositivePromptMatch(boundedPrompt, /\b3d\b/i)) dimensions.push('3D');
 
-  const fpsMatch = boundedPrompt.match(/\b(24|30|60|90|120|144|165|240)\s*fps\b/i);
-  const offlineRequired = /\boffline\b|tanpa internet|tanpa koneksi/i.test(boundedPrompt)
+  const fpsMatch = positivePromptMatch(boundedPrompt, /\b(24|30|60|90|120|144|165|240)\s*fps\b/i);
+  const offlineRequired = hasPositivePromptMatch(boundedPrompt, /\boffline\b|tanpa internet|tanpa koneksi/i)
     ? true
-    : /\bonline only\b|wajib online|always online/i.test(boundedPrompt) ? false : null;
+    : hasPositivePromptMatch(boundedPrompt, /\bonline only\b|wajib online|always online/i) ? false : null;
 
   const ambiguities: string[] = [];
   const conflicts: string[] = [];
   const missingInformation: string[] = [];
   if (intent === 'unknown') ambiguities.push('Prompt belum cukup jelas untuk mengidentifikasi apakah yang diminta game atau karakter.');
   if (dimensions.length > 1) conflicts.push(`Beberapa dimensi disebut bersamaan: ${dimensions.join(', ')}. Tentukan apakah ini target multi-output atau konflik.`);
-  if (/\b(offline|tanpa internet)\b/i.test(boundedPrompt) && /\b(online only|wajib online|always online)\b/i.test(boundedPrompt)) {
+  if (hasPositivePromptMatch(boundedPrompt, /\b(offline|tanpa internet)\b/i) && hasPositivePromptMatch(boundedPrompt, /\b(online only|wajib online|always online)\b/i)) {
     conflicts.push('Persyaratan offline dan online-only saling bertentangan.');
   }
   if (intent === 'game' || intent === 'hybrid') {

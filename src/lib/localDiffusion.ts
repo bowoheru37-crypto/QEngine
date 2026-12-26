@@ -1,0 +1,432 @@
+/**
+ * Zero-provider-fee image generation through a user-owned local stable-diffusion.cpp server.
+ * This module never falls back to a public inference endpoint and never sends API keys.
+ */
+
+import { buildConstructiveDrawingPlan } from './constructiveDrawing';
+import { CAMERA_VIEW_PRESETS, type CameraViewPreset } from './cameraDirections';
+import { hashString32 } from './proceduralRefinement';
+
+export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture' | 'sprite' | 'spritesheet' | 'tile' | 'atlas' | 'vfx';
+
+export const LOCAL_DIFFUSION_CAMERA_VIEWS = CAMERA_VIEW_PRESETS;
+
+export type LocalDiffusionCameraView = CameraViewPreset;
+
+function getCameraDirective(view: LocalDiffusionCameraView): string {
+  return LOCAL_DIFFUSION_CAMERA_VIEWS.find((camera) => camera.value === view)?.directive
+    ?? LOCAL_DIFFUSION_CAMERA_VIEWS[1].directive;
+}
+
+const LOCAL_DIFFUSION_ROLE_DIRECTIVES: Record<LocalDiffusionAssetRole, string> = {
+  scene: 'Create a game environment background with deliberate playable-space composition, clear foreground/midground/background depth, coherent horizon and camera, no HUD overlay.',
+  character: 'Create one full-body game character, centered with the complete silhouette visible, coherent anatomy and consistent costume details, neutral readable pose, no extra characters and no cropped limbs. Preserve explicit body proportions and stylization; do not force realistic anatomy onto chibi or deliberately stylized subjects. For multi-view work, preserve one identity ledger: face, hair part, scars, costume fasteners, equipment, palette, scale and ground pivot must remain stable; preserve anatomical left/right asymmetry and never mirror a view to fake a camera turn. Held props stay in the same anatomical hand with visible grip contact. Avoid extra limbs/digits, fused hands, broken attachments and inconsistent costume details.',
+  prop: 'Create one distinct game prop, fully visible and isolated, centered in the selected camera view, readable silhouette, believable material and scale, no duplicate objects.',
+  hud: 'Create a polished game HUD interface asset with clean alignment, readable hierarchy, crisp edges, consistent spacing and restrained visual effects. Keep icons legible at 32 pixels, use consistent stroke/fill weight, preserve nine-slice-safe borders where applicable, and leave localizable text areas blank unless exact copy is requested.',
+  parallax: 'Create one game parallax background layer with an explicit depth role, wide composition, consistent horizon and lighting, and clear silhouette separation. Keep objects within their assigned layer; align horizontal edges only when a looping layer is requested. No foreground characters or HUD elements.',
+  texture: 'Create a seamless, tileable PBR-ready game texture or material surface with uniform stochastic detail and no distinctive repeating hero motif. Use edge-matched details, even texel density, controlled roughness cues and even nondirectional lighting; no perspective, lighting gradients, text, border or isolated object. The texture must survive a real 2x2 repeat without visible seams or tone bands.',
+  sprite: 'Create one game-ready 2D sprite with a clean readable silhouette, consistent pivot, stable pixel scale and baseline, complete uncropped subject, crisp edges and no unintended shadow outside the sprite bounds. Use transparency by default; use exactly solid #FF00FF only when a downstream chroma-key extraction is explicitly requested.',
+  spritesheet: 'Create a tightly aligned game spritesheet on a strict equal-cell grid with exactly the requested frame count and no extra or missing frames. Every cell must have identical dimensions; keep the complete subject inside its own cell with stable bounding box, scale, pivot, baseline, lighting and identity. Preserve chronological action order and a plausible last-to-first loop closure when looping is requested. For one-pose eight-direction turnarounds, use a 4-column by 2-row grid in this exact order: front, front-right, right, rear-right, back, rear-left, left, front-left. If both directions and animation are requested, keep direction and time as separate axes; never substitute camera studies for animation frames. Keep wide projectiles and detached effects in separate sheets. Use transparency by default; use exactly solid #FF00FF only when chroma-key extraction is explicitly requested. No labels, borders, cell dividers, gaps or overlap.',
+  tile: 'Create a seamless top-down or requested-projection game tile with uniform stochastic detail and no unique landmark that becomes conspicuous when repeated. All four edges must match; use even lighting and texel density, with no directional shadow, perspective distortion, border, text or isolated object. The tile must survive a real 2x2 repeat without visible seams or tone bands.',
+  atlas: 'Create a game-ready texture or sprite atlas with a strict evenly spaced grid, exact requested cell count, consistent cell dimensions, clean transparent gutters, stable pivots and no overlap, labels or cropped content. Preserve requested UV/frame grouping as a clear regular layout and keep detached wide effects separate.',
+  vfx: 'Create a game VFX sprite-sheet study with a clear chronological frame-by-frame progression, consistent canvas and pivot, transparent background, particles and trails contained inside their intended cells, no labels and no overlap. Preserve the requested effect trajectory and loop closure where applicable; keep the effect readable at small mobile-game display sizes.',
+};
+
+
+const LOCAL_COMPOSITION_VARIATIONS = [
+  'use a restrained asymmetrical balance with one clear focal anchor and deliberate negative space',
+  'arrange secondary forms in a diagonal rhythm while keeping the primary silhouette unmistakable',
+  'use layered depth bands and controlled overlap to guide the eye toward the gameplay focal area',
+  'cluster secondary forms with an open silhouette zone and a readable path through the composition',
+  'use a radial secondary rhythm around the main subject without changing its scale or pose',
+  'use staggered visual rhythm and restrained foreground framing without obscuring the subject',
+] as const;
+
+const LOCAL_LIGHTING_VARIATIONS = [
+  'broad soft key light with restrained fill and natural highlight roll-off',
+  'directional side key with readable form shadows and controlled reflected bounce',
+  'subtle rim separation with balanced ambient fill; keep highlights away from important facial features',
+  'diffuse overcast illumination with gentle value transitions and low glare',
+  'warm key and cool fill separation with saturation reserved for focal accents',
+  'soft top key with restrained contact shadows and material-appropriate specular response',
+] as const;
+
+const LOCAL_SURFACE_VARIATIONS = [
+  'cluster micro-detail near functional and focal transitions while keeping broad surfaces calm',
+  'use subtle material breakup and varied roughness only where physically plausible',
+  'place fine edge wear at contact points and structural intersections, not uniformly across the asset',
+  'use controlled organic irregularity that follows the underlying form and growth direction',
+  'reinforce seams, panel breaks and material boundaries without adding new accessories',
+  'use a restrained patina and scale variation; avoid repeated procedural stamps and high-frequency noise',
+] as const;
+
+const LOCAL_TILE_DISTRIBUTION_VARIATIONS = [
+  'distribute small motifs uniformly with no central hero object or directional flow',
+  'use balanced fine-grain clusters with consistent density at all four edges',
+  'vary micro-pattern scale gradually while keeping the texture statistically uniform',
+  'use sparse and dense micro-clusters in a balanced field with no isolated focal motif',
+] as const;
+
+const LOCAL_ROLE_INVARIANTS: Record<LocalDiffusionAssetRole, string> = {
+  scene: 'Keep playable paths, landmark readability, horizon and foreground/midground/background order coherent; do not add HUD.',
+  character: 'Lock identity, anatomy, pose, silhouette, costume structure, held props, handedness and asymmetric identity markers across views; add no limbs or accessories.',
+  prop: 'Keep exactly one isolated object with the same functional silhouette, scale, material identity and pivot.',
+  hud: 'Keep UI hierarchy, text regions, safe areas, touch targets and non-overlapping control positions fixed.',
+  parallax: 'Preserve depth-layer order, horizon, scroll direction and loop-safe boundaries.',
+  texture: 'Prefer nondirectional illumination and preserve texel density and seamless 2x2 edge statistics; if the brief explicitly requires directional light, retain it and require a visual seam check.',
+  sprite: 'Preserve the complete silhouette, transparent bounds, pixel scale, baseline and pivot.',
+  spritesheet: 'Preserve exact frame count, equal cell grid, action timing, character identity, per-frame scale and pivot; keep direction and time as separate axes.',
+  tile: 'Preserve edge-matched seamlessness on all four sides, uniform texel density and 2x2 repeat safety; if the brief explicitly requires directional light, retain it and require a visual seam check.',
+  atlas: 'Preserve cell dimensions, transparent gutters, padding, pivots and non-overlapping atlas bounds.',
+  vfx: 'Preserve temporal order, trajectory, pivot and frame bounds; keep particles and trails inside their intended cells.',
+};
+
+/**
+ * Seeded art-direction exploration supplements sampler noise with controlled prompt
+ * variation. It never changes a camera preset and skips dimensions explicitly specified
+ * by the brief. variationKey stays constant across a multi-view turnaround.
+ */
+function buildLocalDiffusionVariationDirective(
+  prompt: string,
+  role: LocalDiffusionAssetRole,
+  seed: number,
+  variationKey: string
+): string {
+  const key = variationKey.normalize('NFC').trim().toLocaleLowerCase('en-US') + '|' + role + '|' + (seed >>> 0);
+  const choose = <T,>(axis: string, values: readonly T[]): T =>
+    values[hashString32(key + '|' + axis) % values.length]!;
+
+  const compositionExplicit = /\b(?:composition|framing|frame layout|centered|centred|symmetr(?:y|ical)|asymmetr(?:y|ical)|rule of thirds|negative space|diagonal layout|left aligned|right aligned|foreground framing|top.?down layout)\b/i.test(prompt);
+  const lightingExplicit = /\b(?:lighting|light source|key light|fill light|rim light|backlight|backlit|side.?lit|shadow|moonlit|daylight|night(?:time)?|sunrise|sunset|dawn|dusk|overcast|softbox|neon lighting)\b/i.test(prompt);
+  const surfaceExplicit = /\b(?:material|roughness|metallic|matte|glossy|weathered|worn|polished|brushed|fabric|cloth|leather|wood|wooden|stone|marble|glass|bronze|steel|copper|fur|feather|scale|skin|patina|seam|embroidery|PBR)\b/i.test(prompt);
+
+  const tileLike = role === 'texture' || role === 'tile';
+  const composition = compositionExplicit
+    ? 'retain the composition and framing specified by the user'
+    : choose(
+        'composition',
+        tileLike ? LOCAL_TILE_DISTRIBUTION_VARIATIONS : LOCAL_COMPOSITION_VARIATIONS
+      );
+  const lighting = lightingExplicit
+    ? 'retain the lighting and time-of-day specified by the user'
+    : tileLike
+      ? 'uniform nondirectional illumination with no gradient or directional cast shadow'
+      : choose('lighting', LOCAL_LIGHTING_VARIATIONS);
+  const surface = surfaceExplicit
+    ? 'retain the material, finish and surface features specified by the user'
+    : choose('surface', LOCAL_SURFACE_VARIATIONS);
+
+  return 'Creative exploration (deterministic set seed ' + (seed >>> 0) + '): composition ' + composition +
+    '; lighting ' + lighting + '; surface ' + surface + '. ' + LOCAL_ROLE_INVARIANTS[role];
+}
+
+/** Add role-specific art direction without changing the user's original brief. */
+export function buildLocalDiffusionPrompt(
+  prompt: string,
+  role: LocalDiffusionAssetRole,
+  cameraView: LocalDiffusionCameraView = 'front-right-45',
+  constructionSeed = 0,
+  variationKey = prompt
+): string {
+  const brief = prompt.trim();
+  if (!brief) throw new Error('LOCAL_DIFFUSION_PROMPT_REQUIRED');
+  if (!Number.isSafeInteger(constructionSeed) || constructionSeed < 0 || constructionSeed > 0xffffffff) {
+    throw new Error('LOCAL_DIFFUSION_VARIATION_SEED_INVALID');
+  }
+  const construction = buildConstructiveDrawingPlan(brief, constructionSeed);
+  const variationDirective = buildLocalDiffusionVariationDirective(brief, role, constructionSeed, variationKey);
+  const metrics = construction.loomisMetrics;
+  const directionContract = role === 'character' || role === 'spritesheet'
+    ? `Direction order: ${construction.photorealismProfile.directionalViews.map((view) => view.direction).join(' -> ')}; camera elevations ${construction.photorealismProfile.cameraSystem.orbitElevationDeg.join('/')}deg; ${construction.photorealismProfile.cameraSystem.perspectiveFocalLengthMm}mm perspective; orthographic sprite sheets=${construction.photorealismProfile.cameraSystem.orthographicForSpriteSheets}.`
+    : '';
+  const constructionDirective = [
+    `\nConstructive drawing plan: category=${construction.category}; shape=${construction.shapeLanguage}; methods=${construction.masterMethods.slice(0, 6).join(', ')}.`,
+    `Loomis scaffold: ${metrics.headUnits} head-units; jaw wedge ${metrics.jawWedgeRatio}; shoulder/pelvis ${metrics.shoulderToPelvisRatio}; cranial yaw/pitch ${metrics.cranialYawDeg}/${metrics.cranialPitchDeg}; ribcage/pelvis tilt ${metrics.ribcageTiltDeg}/${metrics.pelvisCounterTiltDeg}; ${metrics.lineOfActionKind} line of action.`,
+    `Form: ${construction.silhouetteProfile}; ${construction.proportionGuide}; ${construction.perspectiveGuide}; ${construction.anatomyOrStructureGuide}.`,
+    construction.validationChecks.slice(0, 2).join('; '),
+    directionContract,
+    ...(construction.photorealismProfile.enabled ? [`Photorealism review: ${construction.photorealismProfile.constructionPasses.slice(0, 6).join(' -> ')}; material channels ${construction.photorealismProfile.materialChannels.slice(0, 3).join(', ')}; evidence boundary=${construction.photorealismProfile.evidenceBoundary}. planner guidance only, not a guarantee of photorealistic output.`] : []),
+  ].filter(Boolean).join('\n');
+  const result = `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\n${variationDirective}${constructionDirective}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
+  if (result.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_PROMPT_INVALID');
+  return result;
+}
+
+export interface LocalDiffusionRefinement {
+  steps: number;
+  denoisingStrength: number;
+  upscaler?: 'Latent';
+}
+
+export interface LocalDiffusionOptions {
+  baseUrl: string;
+  prompt: string;
+  negativePrompt?: string;
+  width?: number;
+  height?: number;
+  steps?: number;
+  refinement?: LocalDiffusionRefinement;
+  /** Optional WebP reference; caller must verify the model's ref_images capability first. */
+  referenceImage?: Uint8Array;
+  seed?: number;
+  signal?: AbortSignal;
+  fetchImpl?: typeof fetch;
+}
+
+/** Model capability is advertised per generation mode by stable-diffusion.cpp. */
+export function supportsLocalDiffusionRefinement(capabilities: Record<string, unknown>): boolean {
+  const modes = capabilities.features_by_mode;
+  if (!modes || typeof modes !== 'object' || Array.isArray(modes)) return false;
+  const imageFeatures = (modes as Record<string, unknown>).img_gen;
+  if (!imageFeatures || typeof imageFeatures !== 'object' || Array.isArray(imageFeatures)) return false;
+  const hires = (imageFeatures as Record<string, unknown>).hires === true;
+  const upscalers = capabilities.upscalers;
+  const hasLatent = Array.isArray(upscalers) && upscalers.some((item) =>
+    Boolean(item && typeof item === 'object' && (item as Record<string, unknown>).name === 'Latent')
+  );
+  return hires && hasLatent;
+}
+
+/** Model must advertise ref_images in features_by_mode.img_gen. */
+export function supportsLocalDiffusionReferenceImages(capabilities: Record<string, unknown>): boolean {
+  const modes = capabilities.features_by_mode;
+  if (!modes || typeof modes !== 'object' || Array.isArray(modes)) return false;
+  const imageFeatures = (modes as Record<string, unknown>).img_gen;
+  return Boolean(imageFeatures && typeof imageFeatures === 'object'
+    && !Array.isArray(imageFeatures)
+    && (imageFeatures as Record<string, unknown>).ref_images === true);
+}
+
+function encodeReferenceImage(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+  return btoa(binary);
+}
+
+export interface LocalDiffusionImage {
+  bytes: Uint8Array;
+  seed: number;
+  width: number;
+  height: number;
+  mimeType: 'image/webp';
+}
+
+const MAX_PROMPT_LENGTH = 4000;
+const MAX_NEGATIVE_PROMPT_LENGTH = 1200;
+const MAX_OUTPUT_BYTES = 350 * 1024;
+
+function isPrivateIpv4(host: string): boolean {
+  const parts = host.split('.');
+  if (parts.length !== 4 || parts.some((part) => !/^\d{1,3}$/.test(part))) return false;
+  const octets = parts.map(Number);
+  if (octets.some((part) => part < 0 || part > 255)) return false;
+  return octets[0] === 10 ||
+    (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+    (octets[0] === 192 && octets[1] === 168) ||
+    (octets[0] === 127) ||
+    (octets[0] === 169 && octets[1] === 254);
+}
+
+function isLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return host === 'localhost' ||
+    host === '::1' ||
+    /^(?:fc|fd)[0-9a-f]{2}:/i.test(host) ||
+    host.startsWith('fe80:') ||
+    host.endsWith('.local') ||
+    isPrivateIpv4(host);
+}
+
+/** Restrict the adapter to loopback/private LAN hosts; public inference URLs are rejected. */
+export function normalizeLocalDiffusionBaseUrl(raw: string): string {
+  if (typeof raw !== 'string' || raw.trim().length === 0 || raw.length > 512) {
+    throw new Error('LOCAL_DIFFUSION_URL_INVALID');
+  }
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    throw new Error('LOCAL_DIFFUSION_URL_INVALID');
+  }
+  if (
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !isLocalHost(url.hostname)
+  ) {
+    throw new Error('LOCAL_DIFFUSION_LOCAL_HOST_REQUIRED');
+  }
+  return url.toString().replace(/\/+$/, '');
+}
+
+export function createLocalDiffusionSeed(
+  cryptoSource: Pick<Crypto, 'getRandomValues'> | null = globalThis.crypto
+): number {
+  try {
+    if (cryptoSource && typeof cryptoSource.getRandomValues === 'function') {
+      const value = new Uint32Array(1);
+      cryptoSource.getRandomValues(value);
+      return value[0]!;
+    }
+  } catch {
+    // Creative variation only; this seed is not used for security.
+  }
+  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+}
+
+function decodeBase64(value: string): Uint8Array {
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value) || value.length % 4 !== 0) {
+    throw new Error('LOCAL_DIFFUSION_RESPONSE_INVALID_BASE64');
+  }
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function validateImageBytes(bytes: Uint8Array): void {
+  const isWebp = bytes.byteLength >= 16 &&
+    bytes[0] === 0x52 && bytes[1] === 0x49 &&
+    bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 &&
+    bytes[10] === 0x42 && bytes[11] === 0x50;
+  if (!isWebp) throw new Error('LOCAL_DIFFUSION_RESPONSE_NOT_WEBP');
+  if (bytes.byteLength > MAX_OUTPUT_BYTES) {
+    throw new Error('LOCAL_DIFFUSION_OUTPUT_EXCEEDS_MOBILE_ASSET_LIMIT');
+  }
+}
+
+async function readError(response: Response): Promise<string> {
+  const detail = (await response.text().catch(() => '')).replace(/[\r\n\t]+/g, ' ').slice(0, 240);
+  return detail ? `LOCAL_DIFFUSION_HTTP_${response.status}: ${detail}` : `LOCAL_DIFFUSION_HTTP_${response.status}`;
+}
+
+export async function checkLocalDiffusionServer(
+  baseUrl: string,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal
+): Promise<Record<string, unknown>> {
+  const base = normalizeLocalDiffusionBaseUrl(baseUrl);
+  const response = await fetchImpl(`${base}/sdcpp/v1/capabilities`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  const payload = await response.json() as unknown;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new Error('LOCAL_DIFFUSION_CAPABILITIES_INVALID');
+  }
+
+  const capabilities = payload as Record<string, unknown>;
+  const model = capabilities.model;
+  const modelName = model && typeof model === 'object' && !Array.isArray(model)
+    ? (model as Record<string, unknown>).name
+    : undefined;
+  if (typeof modelName !== 'string' || modelName.trim().length === 0) {
+    throw new Error('LOCAL_DIFFUSION_MODEL_NOT_LOADED');
+  }
+
+  const supportedModes = capabilities.supported_modes;
+  if (!Array.isArray(supportedModes) || !supportedModes.includes('img_gen')) {
+    throw new Error('LOCAL_DIFFUSION_IMAGE_GENERATION_UNSUPPORTED');
+  }
+
+  const formatsByMode = capabilities.output_formats_by_mode;
+  const imageFormats = formatsByMode && typeof formatsByMode === 'object' && !Array.isArray(formatsByMode)
+    ? (formatsByMode as Record<string, unknown>).img_gen
+    : undefined;
+  if (!Array.isArray(imageFormats) || !imageFormats.includes('webp')) {
+    throw new Error('LOCAL_DIFFUSION_WEBP_UNSUPPORTED');
+  }
+
+  return capabilities;
+}
+
+export async function generateLocalDiffusionImage(
+  options: LocalDiffusionOptions
+): Promise<LocalDiffusionImage> {
+  const base = normalizeLocalDiffusionBaseUrl(options.baseUrl);
+  const prompt = options.prompt.trim();
+  const negativePrompt = (options.negativePrompt || '').trim();
+  const width = options.width ?? 512;
+  const height = options.height ?? 512;
+  const steps = options.steps;
+  const seed = options.seed ?? createLocalDiffusionSeed();
+
+  if (!prompt || prompt.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_PROMPT_INVALID');
+  if (negativePrompt.length > MAX_NEGATIVE_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_NEGATIVE_PROMPT_INVALID');
+  if (!Number.isInteger(width) || !Number.isInteger(height) ||
+      width < 256 || height < 256 || width > 768 || height > 768 ||
+      width % 64 !== 0 || height % 64 !== 0) {
+    throw new Error('LOCAL_DIFFUSION_DIMENSIONS_INVALID');
+  }
+  if (steps !== undefined && (!Number.isInteger(steps) || steps < 1 || steps > 30)) {
+    throw new Error('LOCAL_DIFFUSION_STEPS_INVALID');
+  }
+  const refinement = options.refinement;
+  if (options.referenceImage) validateImageBytes(options.referenceImage);
+  if (refinement && (
+    !Number.isInteger(refinement.steps) || refinement.steps < 1 || refinement.steps > 20 ||
+    !Number.isFinite(refinement.denoisingStrength) ||
+    refinement.denoisingStrength < 0.05 || refinement.denoisingStrength > 0.5 ||
+    (refinement.upscaler !== undefined && refinement.upscaler !== 'Latent')
+  )) {
+    throw new Error('LOCAL_DIFFUSION_REFINEMENT_INVALID');
+  }
+  if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
+    throw new Error('LOCAL_DIFFUSION_SEED_INVALID');
+  }
+
+  // Native stable-diffusion.cpp controls are carried by its documented extension tag.
+  const nativeArgs = {
+    seed,
+    negative_prompt: negativePrompt,
+    ...(steps === undefined ? {} : { sample_params: { sample_steps: steps } }),
+    ...(options.referenceImage ? { ref_images: [`data:image/webp;base64,${encodeReferenceImage(options.referenceImage)}`] } : {}),
+    ...(refinement ? {
+      hires: {
+        enabled: true,
+        upscaler: refinement.upscaler ?? 'Latent',
+        scale: 1,
+        target_width: width,
+        target_height: height,
+        steps: refinement.steps,
+        denoising_strength: refinement.denoisingStrength,
+        upscale_tile_size: 128,
+      },
+    } : {}),
+  };
+  const promptWithControls = `${prompt} <sd_cpp_extra_args>${JSON.stringify(nativeArgs)}</sd_cpp_extra_args>`;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const response = await fetchImpl(`${base}/v1/images/generations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      prompt: promptWithControls,
+      n: 1,
+      size: `${width}x${height}`,
+      output_format: 'webp',
+      output_compression: 65,
+    }),
+    signal: options.signal,
+  });
+  if (!response.ok) throw new Error(await readError(response));
+
+  const payload = await response.json() as {
+    data?: Array<{ b64_json?: unknown }>;
+  };
+  const encoded = payload.data?.[0]?.b64_json;
+  if (typeof encoded !== 'string') throw new Error('LOCAL_DIFFUSION_RESPONSE_MISSING_IMAGE');
+  const bytes = decodeBase64(encoded);
+  validateImageBytes(bytes);
+
+  return { bytes, seed, width, height, mimeType: 'image/webp' };
+}

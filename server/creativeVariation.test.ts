@@ -1,0 +1,373 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildCreativeVariationPlan } from './creativeVariation.ts';
+
+test('creative variation is reproducible for the same seed and variation index', () => {
+  const input = {
+    prompt: 'A red fantasy warrior character, full-body, no text',
+    visualStyle: 'photorealistic',
+    seed: 731,
+    variationIndex: 4,
+  };
+  assert.deepEqual(buildCreativeVariationPlan(input), buildCreativeVariationPlan(input));
+});
+
+test('a new variation index changes art direction without changing prompt identity', () => {
+  const base = { prompt: 'A red fantasy warrior character, full-body, no text', seed: 731 };
+  const first = buildCreativeVariationPlan({ ...base, variationIndex: 0 });
+  const second = buildCreativeVariationPlan({ ...base, variationIndex: 1 });
+  assert.equal(first.promptFingerprint, second.promptFingerprint);
+  assert.notEqual(first.variationId, second.variationId);
+  assert.notEqual(first.direction, second.direction);
+  assert.equal(first.constraints.some((item) => item.includes('red')), true);
+  assert.equal(first.constraints.some((item) => item.includes('no text')), true);
+});
+
+test('explicit camera and visual style remain hard constraints', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Isometric blue robot character, no logo',
+    visualStyle: 'cel-shaded',
+    seed: 12,
+    variationIndex: 9,
+  });
+  assert.equal(plan.camera, 'isometric');
+  assert.equal(plan.visualStyle, 'cel-shaded');
+  assert.ok(plan.constraints.some((item) => item.includes('blue')));
+  assert.ok(plan.constraints.some((item) => item.includes('no logo')));
+});
+
+test('negative camera clauses do not override the requested positive camera', () => {
+  const cases = [
+    { prompt: 'A fantasy knight, not isometric, use front view', expected: 'orthographic' },
+    { prompt: 'A portrait character, not portrait, full-body view', expected: 'full-body' },
+    { prompt: 'A character without macro framing, use a wide shot', expected: 'wide-cinematic' },
+  ] as const;
+
+  for (const [index, item] of cases.entries()) {
+    const plan = buildCreativeVariationPlan({
+      prompt: item.prompt,
+      seed: 900 + index,
+      variationIndex: index,
+    });
+    assert.equal(plan.camera, item.expected, item.prompt);
+  }
+});
+
+test('avoid and hindari clauses are treated as negative intent across camera, style and asset role', () => {
+  const avoidedCamera = buildCreativeVariationPlan({
+    prompt: 'A fantasy knight, avoid isometric, use front view',
+    seed: 901,
+    variationIndex: 0,
+  });
+  assert.equal(avoidedCamera.camera, 'orthographic');
+
+  const avoidedStyle = buildCreativeVariationPlan({
+    prompt: 'Avoid photorealistic rendering; use watercolor illustration',
+    seed: 902,
+    variationIndex: 0,
+  });
+  assert.equal(avoidedStyle.visualStyle, 'watercolor');
+  assert.equal(avoidedStyle.palette, 'warm-analogous');
+
+  const avoidedHumanoid = buildCreativeVariationPlan({
+    prompt: 'Hindari character; buat koin harta karun sebagai prop.',
+    seed: 903,
+    variationIndex: 0,
+  });
+  assert.equal(avoidedHumanoid.assetRole, 'prop');
+  assert.equal(avoidedHumanoid.characterAsset, false);
+  assert.equal(avoidedHumanoid.characterConstruction, null);
+});
+
+test('character assets receive Loomis construction and separated eight-direction camera guidance', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Create a game character sprite sheet for a fantasy knight',
+    seed: 22,
+    variationIndex: 2,
+  });
+  assert.equal(plan.characterAsset, true);
+  assert.match(plan.direction, /Loomis cranial sphere/);
+  assert.match(plan.direction, /front-right 3\/4/);
+  assert.match(plan.direction, /eye-level, high-angle, low-angle and isometric/);
+  assert.match(plan.direction, /equal-size cells/);
+});
+
+test('negative color clauses are not promoted to positive constraints', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'A robot without red paint, use blue metal',
+    seed: 1,
+    variationIndex: 0,
+  });
+  assert.ok(plan.constraints.some((item) => item.includes('blue')));
+  assert.ok(!plan.constraints.some((item) => item.includes('red')));
+});
+
+test('all requested colors and additional negative constraints are preserved', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'A red and blue armor with gold trim, without watermark, no border',
+    seed: 17,
+    variationIndex: 3,
+  });
+  assert.ok(plan.constraints.some((item) => item.includes('red')));
+  assert.ok(plan.constraints.some((item) => item.includes('blue')));
+  assert.ok(plan.constraints.some((item) => item.includes('gold')));
+  assert.ok(plan.constraints.some((item) => item.includes('without watermark')));
+  assert.ok(plan.constraints.some((item) => item.includes('no border')));
+});
+
+test('character construction exposes eight orthographic yaw views and separate camera studies', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Create a heroic fantasy knight character, full-body, dynamic running pose',
+    seed: 19,
+    variationIndex: 2,
+  });
+  const construction = plan.characterConstruction;
+  assert.ok(construction);
+  assert.equal(construction.headUnits, 8);
+  assert.deepEqual(construction.directionViews.map((view) => view.yawDeg), [0, 45, 90, 135, 180, 225, 270, 315]);
+  assert.ok(construction.directionViews.every((view) => view.camera === 'orthographic'));
+  assert.ok(construction.cameraStudies.some((study) => study.id === 'high-angle' && study.projection === 'perspective'));
+  assert.ok(construction.cameraStudies.some((study) => study.id === 'isometric' && study.projection === 'orthographic'));
+  assert.ok(construction.methodStack.some((method) => method.startsWith('Loomis:')));
+  assert.ok(construction.methodStack.some((method) => method.startsWith('Asaro:')));
+  assert.match(plan.direction, /front=0deg.*front-right=45deg.*right=90deg.*rear-right=135deg.*back=180deg.*rear-left=225deg.*left=270deg.*front-left=315deg/);
+  assert.match(plan.direction, /high-angle \[perspective, yaw 35deg, elevation 35deg\]/);
+});
+
+test('non-character prompts do not receive a humanoid construction rig', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Create an isometric medieval village environment scene',
+    seed: 3,
+    variationIndex: 1,
+  });
+  assert.equal(plan.characterConstruction, null);
+});
+
+test('invalid seeds and variation indexes are rejected', () => {
+  assert.throws(() => buildCreativeVariationPlan({ prompt: 'robot', seed: -1, variationIndex: 0 }), /CREATIVE_SEED/);
+  assert.throws(() => buildCreativeVariationPlan({ prompt: 'robot', seed: 1, variationIndex: -1 }), /CREATIVE_VARIATION_INDEX/);
+});
+
+
+test('visual style participates in variation identity without changing the prompt fingerprint', () => {
+  const prompt = 'Create a fantasy knight character sprite sheet';
+  const pixel = buildCreativeVariationPlan({ prompt, visualStyle: 'pixel art', seed: 42, variationIndex: 0, genre: 'action RPG', assetRole: 'character' });
+  const realistic = buildCreativeVariationPlan({ prompt, visualStyle: 'photorealistic', seed: 42, variationIndex: 0, genre: 'action RPG', assetRole: 'character' });
+  assert.equal(pixel.promptFingerprint, realistic.promptFingerprint);
+  assert.notEqual(pixel.variationId, realistic.variationId);
+  assert.notEqual(pixel.direction, realistic.direction);
+});
+
+test('genre and asset role participate in deterministic variation identity and role-specific direction', () => {
+  const base = { prompt: 'Create a reusable fantasy arena asset', seed: 404, variationIndex: 2 };
+  const horrorScene = buildCreativeVariationPlan({ ...base, genre: 'horror', assetRole: 'scene' });
+  const racingHud = buildCreativeVariationPlan({ ...base, genre: 'racing', assetRole: 'hud' });
+  const replay = buildCreativeVariationPlan({ ...base, genre: 'horror', assetRole: 'scene' });
+
+  assert.deepEqual(horrorScene, replay);
+  assert.notEqual(horrorScene.variationId, racingHud.variationId);
+  assert.equal(horrorScene.genre, 'horror');
+  assert.equal(horrorScene.assetRole, 'scene');
+  assert.match(horrorScene.direction, /playable-space composition/);
+  assert.match(racingHud.direction, /safe areas, contrast, touch targets/);
+  assert.match(racingHud.direction, /GAMEPLAY GENRE: racing/);
+});
+
+test('genre and asset role are inferred from prompt when explicit metadata is absent', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Design a horror game HUD overlay with readable mobile controls',
+    seed: 89,
+    variationIndex: 1,
+  });
+  assert.equal(plan.genre, 'horror');
+  assert.equal(plan.assetRole, 'hud');
+  assert.match(plan.direction, /ASSET ROLE: HUD/);
+});
+
+test('non-character sprites and spritesheets do not receive humanoid Loomis construction', () => {
+  const coinSheet = buildCreativeVariationPlan({
+    prompt: 'Create a sprite sheet of glowing coins, potion bottles and collectible keys',
+    seed: 91,
+    variationIndex: 0,
+  });
+  assert.equal(coinSheet.assetRole, 'spritesheet');
+  assert.equal(coinSheet.characterAsset, false);
+  assert.equal(coinSheet.characterConstruction, null);
+  assert.match(coinSheet.direction, /ASSET ROLE: spritesheet/);
+  assert.doesNotMatch(coinSheet.direction, /CHARACTER CONSTRUCTION:/);
+
+  const propSprite = buildCreativeVariationPlan({
+    prompt: 'Create a 2D sprite of an ancient treasure chest',
+    seed: 92,
+    variationIndex: 0,
+  });
+  assert.equal(propSprite.assetRole, 'sprite');
+  assert.equal(propSprite.characterAsset, false);
+  assert.equal(propSprite.characterConstruction, null);
+  assert.match(propSprite.direction, /ASSET ROLE: sprite/);
+});
+
+test('character sprites still receive construction guidance without changing their sprite role', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Create a 2D sprite of a fantasy knight with ornate armor',
+    seed: 93,
+    variationIndex: 0,
+  });
+  assert.equal(plan.assetRole, 'sprite');
+  assert.equal(plan.characterAsset, true);
+  assert.ok(plan.characterConstruction);
+  assert.match(plan.direction, /Loomis cranial sphere/);
+});
+
+test('negative character and asset-role clauses do not trigger humanoid construction', () => {
+  const coinsOnly = buildCreativeVariationPlan({
+    prompt: 'Create a sprite sheet with no character, only coins, potion items and treasure keys',
+    seed: 94,
+    variationIndex: 0,
+  });
+  assert.equal(coinsOnly.assetRole, 'spritesheet');
+  assert.equal(coinsOnly.characterAsset, false);
+  assert.equal(coinsOnly.characterConstruction, null);
+
+  const propsOnly = buildCreativeVariationPlan({
+    prompt: 'Create a forest game scene with no character and no hero; focus on trees',
+    seed: 95,
+    variationIndex: 0,
+  });
+  assert.equal(propsOnly.assetRole, 'scene');
+  assert.equal(propsOnly.characterAsset, false);
+  assert.equal(propsOnly.characterConstruction, null);
+});
+
+test('negated anatomy, pose and camera descriptors do not alter character construction metrics', () => {
+  const neutral = buildCreativeVariationPlan({
+    prompt: 'A heroic knight, not chibi, not heavy, no tank build, not running, no profile view, not high-angle; use front view and eye-level camera',
+    seed: 96,
+    variationIndex: 0,
+  });
+  assert.equal(neutral.characterAsset, true);
+  assert.equal(neutral.characterConstruction?.headUnits, 8);
+  assert.equal(neutral.characterConstruction?.lineOfAction, 'I');
+  assert.equal(neutral.characterConstruction?.shoulderToPelvisRatio, 1.35);
+  assert.equal(neutral.characterConstruction?.cranialYawDeg, 0);
+  assert.equal(neutral.characterConstruction?.cranialPitchDeg, 0);
+
+  const positive = buildCreativeVariationPlan({
+    prompt: 'A chibi tank knight running in profile from a low angle',
+    seed: 97,
+    variationIndex: 0,
+  });
+  assert.equal(positive.characterConstruction?.headUnits, 4.2);
+  assert.equal(positive.characterConstruction?.lineOfAction, 'S');
+  assert.equal(Math.abs(positive.characterConstruction?.cranialYawDeg ?? 0), 35);
+  assert.equal(positive.characterConstruction?.cranialPitchDeg, 14);
+});
+
+
+test('distinct concrete prompt details become explicit semantic conditioning signals', () => {
+  const moonlit = buildCreativeVariationPlan({
+    prompt: 'A moonlit forest with a wooden ranger running through fog',
+    seed: 707,
+    variationIndex: 0,
+  });
+  const crystal = buildCreativeVariationPlan({
+    prompt: 'A glowing forest with ancient crystal ruins and mushrooms',
+    seed: 707,
+    variationIndex: 0,
+  });
+  assert.ok(moonlit.semanticSignals.some((signal) => signal.includes('moonlit')));
+  assert.ok(moonlit.semanticSignals.some((signal) => signal.includes('wood')));
+  assert.ok(moonlit.semanticSignals.some((signal) => signal.includes('running')));
+  assert.ok(crystal.semanticSignals.some((signal) => signal.includes('glowing')));
+  assert.ok(crystal.semanticSignals.some((signal) => signal.includes('crystal')));
+  assert.notDeepEqual(moonlit.semanticSignals, crystal.semanticSignals);
+  assert.match(crystal.direction, /SEMANTIC FEATURES:/);
+});
+
+test('semantic extraction respects negative clauses', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'A forest scene without fog, no crystal material, with wooden props',
+    seed: 708,
+    variationIndex: 0,
+  });
+  assert.ok(!plan.semanticSignals.some((signal) => signal.includes('fog')));
+  assert.ok(!plan.semanticSignals.some((signal) => signal.includes('crystal')));
+  assert.ok(plan.semanticSignals.some((signal) => signal.includes('wood')));
+});
+
+
+test('explicit rendering styles select coherent palette, line and surface techniques', () => {
+  const make = (visualStyle: string) => buildCreativeVariationPlan({
+    prompt: 'Create a reusable game character asset',
+    visualStyle,
+    seed: 811,
+    variationIndex: 7,
+  });
+
+  const photoreal = make('photorealistic');
+  assert.equal(photoreal.palette, 'naturalistic');
+  assert.equal(photoreal.lineLanguage, 'technical-precision');
+  assert.equal(photoreal.surface, 'micro-detail');
+
+  const pixel = make('pixel art');
+  assert.equal(pixel.palette, 'limited-accent');
+  assert.equal(pixel.lineLanguage, 'clean-contour');
+  assert.equal(pixel.surface, 'flat-cutout');
+
+  const watercolor = make('watercolor');
+  assert.equal(watercolor.lineLanguage, 'painterly-lost-edge');
+  assert.equal(watercolor.surface, 'layered-wash');
+
+  const cel = make('cel-shaded anime');
+  assert.equal(cel.lineLanguage, 'variable-ink');
+  assert.equal(cel.surface, 'cel-ramp');
+
+  const lowPoly = make('low-poly');
+  assert.equal(lowPoly.surface, 'faceted-shading');
+});
+
+
+test('character construction exposes deterministic Loomis, contrapposto, Notan and focal metrics', () => {
+  const input = {
+    prompt: 'A photorealistic heroic knight running at night, portrait framing',
+    seed: 5150,
+    variationIndex: 2,
+  };
+  const first = buildCreativeVariationPlan(input).characterConstruction;
+  const replay = buildCreativeVariationPlan(input).characterConstruction;
+  assert.ok(first);
+  assert.deepEqual(first, replay);
+  assert.equal(first.headUnits, 8);
+  assert.equal(first.jawWedgeRatio, 0.88);
+  assert.equal(first.lineOfAction, 'S');
+  assert.ok(Math.abs(first.ribcageTiltDeg) <= 12);
+  assert.equal(first.pelvisCounterTiltDeg, -Math.round(first.ribcageTiltDeg * 0.78));
+  assert.equal(first.notanTargetLightRatio, 0.36);
+  assert.equal(first.goldenRatioFocalX, 0.382);
+  assert.equal(first.goldenRatioFocalY, 0.382);
+  const leftFacing = buildCreativeVariationPlan({
+    prompt: 'A left-facing heroic knight portrait',
+    seed: 5153,
+    variationIndex: 0,
+  }).characterConstruction;
+  assert.ok(leftFacing);
+  assert.equal(leftFacing.goldenRatioFocalX, 0.618);
+  assert.equal(first.recommendedConstructionMode, 'asaro');
+
+  const chibi = buildCreativeVariationPlan({
+    prompt: 'A cute chibi character portrait',
+    seed: 5151,
+    variationIndex: 0,
+  }).characterConstruction;
+  assert.ok(chibi);
+  assert.equal(chibi.headUnits, 4.2);
+  assert.equal(chibi.jawWedgeRatio, 0.78);
+
+  const assassin = buildCreativeVariationPlan({
+    prompt: 'A fierce assassin character',
+    seed: 5152,
+    variationIndex: 0,
+  }).characterConstruction;
+  assert.ok(assassin);
+  assert.equal(assassin.jawWedgeRatio, 0.62);
+});

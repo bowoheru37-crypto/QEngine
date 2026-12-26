@@ -51,6 +51,18 @@ test('normalizes whitespace and bounds prompt size deterministically', () => {
   assert.equal(oversized.sourceTruncated, true);
 });
 
+test('negative prompt clauses do not create genre, style, platform, dimension or FPS requirements', () => {
+  const result = analyzeConceptPrompt('Create a game, not horror, not anime, not Android, not 3D, without offline support, always online, not 60 fps; use adventure for web.');
+  assert.equal(result.signals.genre.some((signal) => signal.id === 'horror'), false);
+  assert.equal(result.signals.genre.some((signal) => signal.id === 'adventure'), true);
+  assert.equal(result.signals.visualStyle.some((signal) => signal.id === 'anime'), false);
+  assert.equal(result.constraints.platforms.includes('android'), false);
+  assert.deepEqual(result.constraints.platforms, ['web']);
+  assert.deepEqual(result.constraints.dimensions, []);
+  assert.equal(result.constraints.offlineRequired, false);
+  assert.equal(result.constraints.targetFps, null);
+});
+
 test('empty and unclassified prompts remain explicit instead of receiving fabricated intent', () => {
   const result = analyzeConceptPrompt('');
   assert.equal(result.intent, 'unknown');
