@@ -341,7 +341,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const seed = input.seed >>> 0;
   const variation = input.variationIndex;
   const visualStyle = (input.visualStyle?.trim() || '').slice(0, 100) ||
-    positivePromptMatch(prompt, /\\b(pixel.?art|anime|photorealistic|photoreal|realistic|watercolor|low.?poly|isometric|cyberpunk|cartoon|hand.?drawn)\\b/i)?.[0] ||
+    positivePromptMatch(prompt, /\b(pixel.?art|anime|photorealistic|photoreal|realistic|watercolor|low.?poly|isometric|cyberpunk|cartoon|hand.?drawn)\b/i)?.[0] ||
     'provider-neutral art direction';
   const base = seedHash(`${normalized}|style:${visualStyle.toLowerCase()}|genre:${genre}|role:${assetRole}|seed:${seed}`);
   const requestedCamera = explicitCamera(prompt);
@@ -359,7 +359,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const semanticSignals = extractSemanticSignals(prompt);
   const characterAsset = isCharacterAsset(prompt, assetRole);
   const drawingPlan = characterAsset
-    ? buildConstructiveDrawingPlan(`${prompt}\\n${visualStyle}`, (seed + Math.imul(variation + 1, 0x9e3779b1)) >>> 0)
+    ? buildConstructiveDrawingPlan(`${prompt}\n${visualStyle}`, (seed + Math.imul(variation + 1, 0x9e3779b1)) >>> 0)
     : null;
   const metrics = drawingPlan?.loomisMetrics;
   const characterConstruction: CharacterConstructionProfile | null = drawingPlan && metrics ? {
@@ -383,7 +383,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     materialChecks: [drawingPlan.materialResponseGuide, drawingPlan.lightingOpticsGuide],
     directionViews: EIGHT_DIRECTION_VIEWS.map((view) => ({
       id: view.direction,
-      label: view.label.replace(/ · \\d+°$/, ''),
+      label: view.label.replace(/ · \d+°$/, ''),
       yawDeg: view.azimuthDeg,
       camera: 'orthographic' as const,
     })),
@@ -408,7 +408,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
         ...(drawingPlan.photorealismProfile.enabled
           ? [`PHOTOREALISM CHECKS: ${drawingPlan.photorealismProfile.constructionPasses.join(' -> ')}; material channels ${drawingPlan.photorealismProfile.materialChannels.join(', ')}; evidence boundary=${drawingPlan.photorealismProfile.evidenceBoundary}. These are production constraints, not a guarantee of model fidelity.`]
           : ['Preserve the requested stylization; do not force photorealistic anatomy or materials.']),
-      ].join('\\n')
+      ].join('\n')
     : '';
 
   const direction = [
