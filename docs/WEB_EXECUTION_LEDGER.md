@@ -1733,3 +1733,17 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **Latest documentation/source audit:** the OSS shortlist and archive review were updated in `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`; its follow-up exact-head CI must be read from the current PR head, not inferred from the earlier code-head pass.
 - **No merge or cleanup:** no new file/dependency/model/provider; no deletion/rename/force-push; production `main` remains unchanged.
 - **Still open:** live local image/video model and browser CORS, visual eight-view identity and output quality, composite sprite-atlas packaging (current UI retains eight individual views), rigged/animated GLB and physical itel A70 profiling.
+
+## 2026-12-26 — Offline semantic scene conditioning acceptance slice
+
+- **Candidate branch / PR:** `integration/reconciled-genq-assets-mainline` / Draft PR #113. `main` is unchanged.
+- **Verified implementation commit:** `6cb7bfea09917e34751bae71c7b804e6fc72669b`.
+- **Changed canonical code/test paths:** `src/lib/offlineGameGenerator.ts` and `src/lib/offlineGameGenerator.test.ts`. Existing docs updated in the follow-up commits `9f43c3c73380c05d9a257477a22fce22c2ba904f` and `33c5458aa8526759fd392c749e2fffa7cf48bf98`.
+- **Behavior:** supported positive English/Indonesian semantic cues now add deterministic landmark, atmosphere, creature/object and material overlays to the existing procedural SVG scene. Negative clauses prevent the matching overlays from being selected. Existing seed replay, scene asset role, parallax composition, refinement and canonical asset import are retained.
+- **TDD:** new tests first failed as intended on test-only commit `ff6d51373acc9a09309e0e2df89d93f96d5b0ef1` (missing cue markers); the implementation commit made both pass.
+- **Exact implementation-head CI:** 6/6 succeeded — Validate `51946689971`, Web E2E `51946689730`, Agent API `51946689811`, MCP Bridge `51946689774`, Secret Scanning `51946689724`, Build/Deploy `51946689735`. Pages deployment was skipped by workflow policy.
+- **Test groups:** planning adapter 232/232; typed runtime 47/47; world documents 14/14; offline video 2/2; asset manifest/project identity 66/66 (all reported failures 0).
+- **E2E/Lighthouse:** desktop/mobile root-app, legacy PWA, IndexedDB asset-store and headless Godot validation passed. Three Lighthouse runs: Performance 98/98/98; Accessibility/Best Practices/SEO 100/100/100; LCP 2208.5/2305.4/2306.8 ms; CLS 0.00773455 each; TBT 0 ms each; unused JS 44,016 bytes (69.32% reduction); guest-route Firebase Auth transfer 0 bytes.
+- **Limitations still open:** finite rule-based vocabulary; SVG overlays are stylized, not photorealistic rendering or true spatial 3D. Live local image/video models, real browser-to-host CORS, reference-consistent eight-view visual QA, composite diffusion atlas, rigged/animated GLB and physical low-entry Android acceptance remain unverified.
+- **Promotion rule:** documentation changed after the verified code commit. Re-run all six required workflows on the latest documentation-inclusive branch head before treating this slice as final. PR #113 remains Draft; do not merge the combined integration PR while broader acceptance gates remain open.
+
