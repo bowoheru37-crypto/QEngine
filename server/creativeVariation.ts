@@ -361,7 +361,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     cameraStudies: CHARACTER_CAMERA_STUDIES,
   } : null;
   const promptFingerprint = fingerprint(normalized);
-  const variationId = fingerprint(`${promptFingerprint}:${seed}:${variation}`);
+  const variationId = fingerprint(`${promptFingerprint}:${genre}:${assetRole}:${seed}:${variation}`);
 
   const characterDirective = characterAsset
     ? [
