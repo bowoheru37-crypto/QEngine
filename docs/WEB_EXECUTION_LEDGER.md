@@ -1779,3 +1779,11 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **E2E/Lighthouse:** desktop/mobile root-app, IndexedDB, legacy PWA and headless Godot checks passed. Performance 97/98/97; Accessibility/Best Practices/SEO 100/100/100; LCP 2218.2/2305.1/2215.9 ms; CLS 0.00773455; TBT 3/1/0 ms.
 - **Scope boundary:** the GLB is now skinned and animated, but the 19 clips are procedural baselines. Visual deformation quality, Godot animation playback/round-trip, motion polish, retargeting and physical low-end Android profiling remain unverified. Re-run all workflows on the documentation-inclusive branch head before final acceptance.
 
+
+## 2026-12-26 — Prompt-conditioned constructive generation and default-seed diversity
+
+- **Changed existing files only:** canonical drawing planner integration, local diffusion prompt/turnaround conditioning, offline humanoid mesh metrics, offline audio input validation and existing regression tests. No new file, dependency or model weight.
+- **Variation:** omitted seed now has an explicit regression proving two same-prompt generations receive different seeds and produce different scene data; explicit-seed replay remains stable.
+- **Asset contract:** repaired the stale base asset count after the offline generator's existing tile and VFX outputs; tests now check both roles/formats.
+- **Exact code head:** `5d2b123005882897bc3a4617f31c2e34520c0e4d`; all six workflows passed — Validate `51976689249`, Web E2E `51976689191`, Agent API `51976689225`, MCP Bridge `51976689260`, Secret Scanning `51976689187`, Build/Deploy `51976689216`.
+- **Acceptance boundary:** browser desktop/mobile, IndexedDB, legacy PWA, headless Godot, root build/typecheck, deterministic planning tests, offline video and asset-contract tests passed. Build/deploy workflow's Pages deployment step was skipped by policy. This does not establish physical Android inference or photorealistic visual quality.
