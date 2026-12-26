@@ -46,7 +46,7 @@ async function getFreePort(): Promise<number> {
   return port;
 }
 
-test('HTTP generation routes apply planning hints and propagate client cancellation', async (t) => {
+test('HTTP generation routes enforce zero-fee policy despite legacy paid-provider opt-in', async (t) => {
   const tempDir = mkdtempSync(path.join(tmpdir(), 'qengine-agent-api-'));
   const captureFile = path.join(tempDir, 'provider-events.jsonl');
   const preloadFile = path.join(tempDir, 'mock-provider.mjs');
@@ -150,25 +150,14 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ prompt: 'Buat game platformer 2D dengan dash dan lompat.' }),
     });
-    assert.equal(browser2D.status, 403, 'mock provider 401 should be mapped to a sanitized 403');
-    await waitFor(() => readEvents(captureFile).filter((event) => event.kind === 'request').length >= 1);
-    const firstRequest = readEvents(captureFile).find((event) => event.kind === 'request') as {
-      body: { input: string };
-    };
-    assert.match(firstRequest.body.input, /QENGINE INTERNAL CONCEPT ANALYSIS/);
-    assert.match(firstRequest.body.input, /USER PROMPT: Buat game platformer 2D/);
+    assert.equal(browser2D.status, 503, 'paid OpenAI must remain blocked even when legacy opt-in is true');
 
     const browser3D = await fetch(`${baseUrl}/api/games/generate`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ prompt: 'Buat shooter 3D dengan combat.' }),
     });
-    assert.equal(browser3D.status, 403);
-    await waitFor(() => readEvents(captureFile).filter((event) => event.kind === 'request').length >= 2);
-    const requests = readEvents(captureFile).filter((event) => event.kind === 'request') as Array<{
-      body: { input: string };
-    }>;
-    assert.doesNotMatch(requests[1]!.body.input, /QENGINE INTERNAL CONCEPT ANALYSIS/);
+    assert.equal(browser3D.status, 503);
 
     const agent2D = await fetch(`${baseUrl}/api/agent/generate`, {
       method: 'POST',
@@ -178,29 +167,11 @@ test('HTTP generation routes apply planning hints and propagate client cancellat
       },
       body: JSON.stringify({ prompt: 'Buat game platformer 2D dengan dash dan lompat.' }),
     });
-    assert.equal(agent2D.status, 403);
-    await waitFor(() => readEvents(captureFile).filter((event) => event.kind === 'request').length >= 3);
-    const agentRequest = readEvents(captureFile).filter((event) => event.kind === 'request')[2] as {
-      body: { input: string };
-    };
-    assert.match(agentRequest.body.input, /QENGINE INTERNAL CONCEPT ANALYSIS/);
+    assert.equal(agent2D.status, 503);
 
-    const beforeDisconnect = readEvents(captureFile).length;
-    const disconnected = httpRequest(`${baseUrl}/api/games/generate`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-    });
-    disconnected.on('error', () => {});
-    disconnected.end(JSON.stringify({
-      prompt: 'QENGINE_TEST_HANG Buat game platformer 2D dengan dash dan lompat.',
-    }));
-    await waitFor(() => readEvents(captureFile).length > beforeDisconnect);
-    disconnected.destroy();
-    await waitFor(
-      () => readEvents(captureFile).some((event) => event.kind === 'abort'),
-      5_000,
-      'Client disconnect did not abort the in-flight provider request'
-    );
+    await delay(100);
+    assert.equal(readEvents(captureFile).length, 0, 'no paid provider request may leave the server');
+
   } catch (error) {
     throw new Error(`${error instanceof Error ? error.message : String(error)}\nQEngine server output:\n${childOutput}`);
   }
