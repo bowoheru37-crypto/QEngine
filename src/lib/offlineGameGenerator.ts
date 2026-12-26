@@ -1,4 +1,5 @@
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
+import { buildConstructiveDrawingPlan, type ConstructiveDrawingPlan } from './constructiveDrawing';
 import { createProceduralRefinementSchedule, refineProceduralSignal, refineProceduralSvg, refineProceduralParallaxLayers } from './proceduralRefinement';
 
 export type OfflineGameArchetype = 'arena' | 'runner' | 'puzzle' | 'tower-defense';
@@ -25,6 +26,8 @@ export interface OfflineGamePlan {
   characterAsset: boolean;
   /** Bounded, negation-aware semantic cues that directly shape procedural scene output. */
   semanticFeatures: readonly OfflineSemanticFeature[];
+  /** One canonical construction plan shared by the local mesh, camera sheets and prompt evidence. */
+  constructionPlan: ConstructiveDrawingPlan | null;
 }
 
 
@@ -243,6 +246,8 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     puzzle: 'Puzzle',
     'tower-defense': 'Defense',
   };
+  const characterAsset = /\b(character|karakter|humanoid|hero|protagonist|npc|monster|creature|avatar|sprite|tokoh|pahlawan|musuh)\b/i.test(prompt);
+  const constructionPlan = characterAsset ? buildConstructiveDrawingPlan(prompt, seed) : null;
   return {
     schemaVersion: 1,
     seed,
@@ -254,8 +259,9 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     palette,
     difficulty: 1 + (mixedSeed % 4),
     worldDetail: 3 + ((mixedSeed >>> 5) % 6),
-    characterAsset: /\b(character|karakter|humanoid|hero|protagonist|npc|monster|creature|avatar|sprite|tokoh|pahlawan|musuh)\b/i.test(prompt),
+    characterAsset,
     semanticFeatures: extractOfflineSemanticFeatures(prompt),
+    constructionPlan,
   };
 }
 
@@ -417,8 +423,9 @@ const OFFLINE_HUMANOID_BONE_NAMES = [
   'RightUpperLeg', 'RightLowerLeg', 'RightFoot', 'RightToes',
 ] as const;
 
-function buildOfflineHumanoidBones(widthScale: number, heightScale: number): OfflineHumanoidBone[] {
+function buildOfflineHumanoidBones(widthScale: number, heightScale: number, shoulderScale = 1, headScale = 1): OfflineHumanoidBone[] {
   const x = (value: number) => Number((value * widthScale).toFixed(5));
+  const shoulderX = (value: number) => Number((value * widthScale * shoulderScale).toFixed(5));
   const y = (value: number) => Number((value * heightScale).toFixed(5));
   return [
     { name: 'Root', parent: null, position: [0, 0, 0] },
@@ -427,21 +434,21 @@ function buildOfflineHumanoidBones(widthScale: number, heightScale: number): Off
     { name: 'Chest', parent: 'Spine', position: [0, y(0.19), 0] },
     { name: 'UpperChest', parent: 'Chest', position: [0, y(0.18), 0] },
     { name: 'Neck', parent: 'UpperChest', position: [0, y(0.14), 0] },
-    { name: 'Head', parent: 'Neck', position: [0, y(0.14), 0] },
-    { name: 'LeftShoulder', parent: 'UpperChest', position: [x(-0.21), y(0.01), 0] },
-    { name: 'LeftUpperArm', parent: 'LeftShoulder', position: [x(-0.07), y(-0.14), 0.02] },
-    { name: 'LeftLowerArm', parent: 'LeftUpperArm', position: [x(-0.05), y(-0.17), 0.05] },
-    { name: 'LeftHand', parent: 'LeftLowerArm', position: [x(-0.02), y(-0.10), 0.06] },
-    { name: 'LeftThumbProximal', parent: 'LeftHand', position: [x(-0.035), y(-0.018), 0.035] },
-    { name: 'LeftIndexProximal', parent: 'LeftHand', position: [x(-0.018), y(-0.018), 0.065] },
-    { name: 'LeftMiddleProximal', parent: 'LeftHand', position: [x(-0.018), y(-0.018), 0.015] },
-    { name: 'RightShoulder', parent: 'UpperChest', position: [x(0.21), y(0.01), 0] },
-    { name: 'RightUpperArm', parent: 'RightShoulder', position: [x(0.07), y(-0.14), 0.02] },
-    { name: 'RightLowerArm', parent: 'RightUpperArm', position: [x(0.05), y(-0.17), 0.05] },
-    { name: 'RightHand', parent: 'RightLowerArm', position: [x(0.02), y(-0.10), 0.06] },
-    { name: 'RightThumbProximal', parent: 'RightHand', position: [x(0.035), y(-0.018), 0.035] },
-    { name: 'RightIndexProximal', parent: 'RightHand', position: [x(0.018), y(-0.018), 0.065] },
-    { name: 'RightMiddleProximal', parent: 'RightHand', position: [x(0.018), y(-0.018), 0.015] },
+    { name: 'Head', parent: 'Neck', position: [0, y(0.14 * headScale), 0] },
+    { name: 'LeftShoulder', parent: 'UpperChest', position: [shoulderX(-0.21), y(0.01), 0] },
+    { name: 'LeftUpperArm', parent: 'LeftShoulder', position: [shoulderX(-0.07), y(-0.14), 0.02] },
+    { name: 'LeftLowerArm', parent: 'LeftUpperArm', position: [shoulderX(-0.05), y(-0.17), 0.05] },
+    { name: 'LeftHand', parent: 'LeftLowerArm', position: [shoulderX(-0.02), y(-0.10), 0.06] },
+    { name: 'LeftThumbProximal', parent: 'LeftHand', position: [shoulderX(-0.035), y(-0.018), 0.035] },
+    { name: 'LeftIndexProximal', parent: 'LeftHand', position: [shoulderX(-0.018), y(-0.018), 0.065] },
+    { name: 'LeftMiddleProximal', parent: 'LeftHand', position: [shoulderX(-0.018), y(-0.018), 0.015] },
+    { name: 'RightShoulder', parent: 'UpperChest', position: [shoulderX(0.21), y(0.01), 0] },
+    { name: 'RightUpperArm', parent: 'RightShoulder', position: [shoulderX(0.07), y(-0.14), 0.02] },
+    { name: 'RightLowerArm', parent: 'RightUpperArm', position: [shoulderX(0.05), y(-0.17), 0.05] },
+    { name: 'RightHand', parent: 'RightLowerArm', position: [shoulderX(0.02), y(-0.10), 0.06] },
+    { name: 'RightThumbProximal', parent: 'RightHand', position: [shoulderX(0.035), y(-0.018), 0.035] },
+    { name: 'RightIndexProximal', parent: 'RightHand', position: [shoulderX(0.018), y(-0.018), 0.065] },
+    { name: 'RightMiddleProximal', parent: 'RightHand', position: [shoulderX(0.018), y(-0.018), 0.015] },
     { name: 'LeftUpperLeg', parent: 'Hips', position: [x(-0.105), y(-0.12), 0] },
     { name: 'LeftLowerLeg', parent: 'LeftUpperLeg', position: [0, y(-0.38), 0] },
     { name: 'LeftFoot', parent: 'LeftLowerLeg', position: [0, y(-0.34), 0.03] },
@@ -642,16 +649,20 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
   const metal = gold;
   const widthScale = profile.bodyBuild === 'armored' ? 1.16 : profile.bodyBuild === 'slim' ? 0.88 : 1;
   const heightScale = profile.bodyBuild === 'chibi' ? 0.84 : profile.bodyBuild === 'tall_mystic' ? 1.08 : 1;
-  const headScale = profile.bodyBuild === 'chibi' ? 1.2 : 1;
+  const metrics = plan.constructionPlan?.loomisMetrics;
+  const plannedHeadScale = metrics ? 1 + ((7.5 / metrics.headUnits) - 1) * 0.2 : 1;
+  const headScale = Math.max(0.9, Math.min(1.45, (profile.bodyBuild === 'chibi' ? 1.2 : 1) * plannedHeadScale));
+  const shoulderScale = metrics ? Math.max(0.88, Math.min(1.15, metrics.shoulderToPelvisRatio / 1.22)) : 1;
+  const jawScale = metrics ? Math.max(0.82, Math.min(1.12, metrics.jawWedgeRatio / 0.78)) : 1;
   const vertices: OfflineMeshVertex[] = [];
   const triangles: OfflineMeshTriangle[] = [];
 
   appendOfflineLoftedLimb(vertices, triangles, [
     { cx: 0, cy: 0.82 * heightScale, cz: 0, rx: 0.155 * widthScale, rz: 0.105 },
     { cx: 0, cy: 0.96 * heightScale, cz: 0.006, rx: 0.132 * widthScale, rz: 0.095 },
-    { cx: 0, cy: 1.15 * heightScale, cz: 0.015, rx: 0.178 * widthScale, rz: 0.118 },
-    { cx: 0, cy: 1.32 * heightScale, cz: 0.012, rx: 0.215 * widthScale, rz: 0.112 },
-    { cx: 0, cy: 1.41 * heightScale, cz: 0, rx: 0.145 * widthScale, rz: 0.088 },
+    { cx: 0, cy: 1.15 * heightScale, cz: 0.015, rx: 0.178 * widthScale * shoulderScale, rz: 0.118 },
+    { cx: 0, cy: 1.32 * heightScale, cz: 0.012, rx: 0.215 * widthScale * shoulderScale, rz: 0.112 },
+    { cx: 0, cy: 1.41 * heightScale, cz: 0, rx: 0.145 * widthScale * shoulderScale, rz: 0.088 },
   ], 8, primary, true);
   appendOfflineLoftedLimb(vertices, triangles, [
     { cx: 0, cy: 0.87 * heightScale, cz: 0.004, rx: 0.152 * widthScale, rz: 0.108 },
@@ -664,8 +675,8 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
 
   const headBase = 1.47 * heightScale;
   appendOfflineLoftedLimb(vertices, triangles, [
-    { cx: 0, cy: headBase, cz: 0.01 * headScale, rx: 0.065 * headScale, rz: 0.072 * headScale },
-    { cx: 0, cy: headBase + 0.055 * headScale, cz: 0.025 * headScale, rx: 0.095 * headScale, rz: 0.112 * headScale },
+    { cx: 0, cy: headBase, cz: 0.01 * headScale, rx: 0.065 * headScale * jawScale, rz: 0.072 * headScale },
+    { cx: 0, cy: headBase + 0.055 * headScale, cz: 0.025 * headScale, rx: 0.095 * headScale * jawScale, rz: 0.112 * headScale },
     { cx: 0, cy: headBase + 0.125 * headScale, cz: 0.022 * headScale, rx: 0.112 * headScale, rz: 0.128 * headScale },
     { cx: 0, cy: headBase + 0.195 * headScale, cz: 0.008 * headScale, rx: 0.116 * headScale, rz: 0.132 * headScale },
     { cx: 0, cy: headBase + 0.245 * headScale, cz: -0.004 * headScale, rx: 0.092 * headScale, rz: 0.105 * headScale },
@@ -727,9 +738,9 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
     ], 6, metal, true);
   }
   for (const side of [-1, 1] as const) {
-    const shoulderX = side * 0.22 * widthScale;
-    const elbowX = side * 0.29 * widthScale;
-    const wristX = side * 0.34 * widthScale;
+    const shoulderX = side * 0.22 * widthScale * shoulderScale;
+    const elbowX = side * 0.29 * widthScale * shoulderScale;
+    const wristX = side * 0.34 * widthScale * shoulderScale;
     const armZ = side === 1 ? 0.07 : 0.02;
     appendOfflineLoftedLimb(vertices, triangles, [
       { cx: shoulderX, cy: 1.34 * heightScale, cz: 0, rx: 0.066 * widthScale, rz: 0.064 },
@@ -797,7 +808,7 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
     || vertices.some((vertex) => ![vertex.x, vertex.y, vertex.z].every(Number.isFinite))) {
     throw new Error('OFFLINE_HUMANOID_GEOMETRY_BUDGET_OR_TOPOLOGY_INVALID');
   }
-  const bones = buildOfflineHumanoidBones(widthScale, heightScale);
+  const bones = buildOfflineHumanoidBones(widthScale, heightScale, shoulderScale, headScale);
   applyOfflineHumanoidSkinWeights(vertices, bones);
   const hashInput = vertices.map((vertex) => vertex.x.toFixed(4) + ',' + vertex.y.toFixed(4) + ',' + vertex.z.toFixed(4) + ':' + vertex.jointIndices.join(',') + ':' + vertex.jointWeights.map((weight) => weight.toFixed(4)).join(',')).join(';')
     + '|' + triangles.map((triangle) => triangle.a + ',' + triangle.b + ',' + triangle.c + ',' + triangle.color).join(';');
@@ -943,7 +954,7 @@ function buildOfflineCharacterAtlas(plan: OfflineGamePlan, mesh: OfflineHumanoid
     'offline-8dir-' + plan.fingerprint + '-' + plan.seed.toString(16),
     'Offline 8-Direction Character Atlas ' + plan.fingerprint,
     'assets/offline_character_8dir_' + plan.fingerprint + '.svg',
-    'Loomis-informed 7.5-head anatomical low-poly mesh projected from one shared 3D source into 8 orthographic yaw views at fixed 45-degree increments. Static geometry; not photorealistic or rigged animation.'
+    (plan.constructionPlan?.loomisMetrics.headUnits ?? 7.5) + '-head Loomis-informed anatomical low-poly mesh projected from one shared 3D source into 8 orthographic yaw views at fixed 45-degree increments. Construction metrics shape head/jaw/shoulder proportions; geometry remains a procedural low-poly approximation, not photorealistic artwork.'
   );
 }
 
@@ -1543,7 +1554,7 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
     byteLength: glb.byteLength,
     dataUrl,
     godotPath: 'assets/models/offline_character_' + plan.fingerprint + '.glb',
-    summary: '7.5-head anatomical low-poly humanoid with 29-bone skinning, four normalized influences per vertex, vertex colors, computed normals and 19 procedural animation clips.',
+    summary: (plan.constructionPlan?.loomisMetrics.headUnits ?? 7.5) + '-head Loomis-proportioned low-poly humanoid with prompt-conditioned head/jaw/shoulder scales, 29-bone skinning, four normalized influences per vertex, vertex colors, computed normals and 19 procedural animation clips.',
     modelInfo: {
       format: 'GLB',
       meshCount: 1,
@@ -1806,7 +1817,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     godotAssetsScript: '',
     godotShader: '',
     godotExportPreset: '',
-    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact.${plan.characterAsset ? ' Character sheet yaw views are camera projections of one shared 7.5-head anatomical mesh: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°. A separate camera matrix reuses the same geometry for orthographic, eye-level/high-angle/low-angle perspective and isometric views.' : ''}`,
+    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact.${plan.characterAsset ? ` Character sheet yaw views are camera projections of one shared ${(plan.constructionPlan?.loomisMetrics.headUnits ?? 7.5)}-head anatomical mesh: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°. A separate camera matrix reuses the same geometry for orthographic, eye-level/high-angle/low-angle perspective and isometric views. Constructive drawing plan: ${plan.constructionPlan?.promptGuidance ?? ''}. Photorealism evidence boundary: ${plan.constructionPlan?.photorealismProfile.evidenceBoundary ?? 'not-requested'}.` : ''}`,
     godotModules: [],
     promptUsed: prompt,
   };
