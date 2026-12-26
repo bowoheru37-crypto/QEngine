@@ -1,6 +1,7 @@
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
 import { buildConstructiveDrawingPlan, type ConstructiveDrawingPlan } from './constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
+import { hasPositivePromptMatch } from './promptSemantics';
 import { createProceduralRefinementSchedule, refineProceduralSignal, refineProceduralSvg, refineProceduralParallaxLayers } from './proceduralRefinement';
 
 export type OfflineGameArchetype = 'arena' | 'runner' | 'puzzle' | 'tower-defense';
@@ -63,22 +64,11 @@ const OFFLINE_SEMANTIC_FEATURE_RULES: readonly {
   { id: 'glass', pattern: /\b(glass|glasslike|glass-like|kaca)\b/iu },
 ];
 
-const NEGATED_FEATURE_PREFIX = /\b(no|not|without|exclude|excluding|avoid|avoiding|never|tanpa|bukan|jangan|hindari)\s+(?:[\p{L}\p{N}_-]+\s+){0,3}$/iu;
-
 /** Extract only supported positive cues; a negated feature never enters the scene plan. */
 export function extractOfflineSemanticFeatures(prompt: string): OfflineSemanticFeature[] {
   const normalized = prompt.normalize('NFC').slice(0, 12_000);
   return OFFLINE_SEMANTIC_FEATURE_RULES
-    .filter(({ pattern }) => {
-      const matcher = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : pattern.flags + 'g');
-      let match: RegExpExecArray | null;
-      while ((match = matcher.exec(normalized)) !== null) {
-        const prefix = normalized.slice(Math.max(0, match.index - 56), match.index);
-        if (!NEGATED_FEATURE_PREFIX.test(prefix)) return true;
-        if (matcher.lastIndex === match.index) matcher.lastIndex += 1;
-      }
-      return false;
-    })
+    .filter(({ pattern }) => hasPositivePromptMatch(normalized, pattern))
     .map(({ id }) => id);
 }
 
