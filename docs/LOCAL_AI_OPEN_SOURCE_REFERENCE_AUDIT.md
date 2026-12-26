@@ -46,11 +46,16 @@ The specialized `Hexeption/FastPack` MaxRects/padding/trim/extrusion approach re
 
 ## Current QEngine state and remaining gates
 
-- Local diffusion: one local stable-diffusion.cpp-compatible adapter; local/private endpoint only; 512×512 WebP, 350 KB cap; role conditioning for scene, character, prop, HUD, parallax, texture, sprite, spritesheet, tile, atlas and VFX.
+- Local diffusion: one local stable-diffusion.cpp-compatible adapter; local/private endpoint only; 512×512 WebP, 350 KB cap; role conditioning for scene, character, prop, HUD, parallax, texture, sprite, spritesheet, tile, atlas and VFX. Character conditioning includes Vilppu/Loomis/Bridgman/Reilly/Asaro/Hampton anatomy construction and positive-only photoreal material/lighting guidance.
 - Refinement: native base sampling plus optional capability-gated hires second pass when the loaded model advertises `features_by_mode.img_gen.hires` and the `Latent` upscaler. This is same-size refinement, not super-resolution.
-- Procedural variation: prompt fingerprint + explicit seed affect offline scene data; identical prompt+seed replays; changed prompts/seeds are covered by focused tests.
-- Character construction: prompts include Loomis, Vilppu, Reilly, Bridgman, Asaro, Hampton, Bargue, Notan, silhouette, anatomy and material checks; these are art-direction constraints, not a guarantee of photorealistic fidelity.
-- Remaining: exact-head CI, live local model and CORS smoke test, visual QA for every role, reference/pose/depth-conditioned multi-view identity consistency, deterministic asset manifests, audio/video/3D quality gates, and physical low-end Android profiling.
+- Procedural variation: prompt fingerprint + explicit seed affect offline scene data; identical prompt+seed replays; changed prompts/seeds are covered by focused tests. Automatic seeds are fresh; explicit seeds are reproducible.
+- Character construction: the canonical prompt plan emits head units, jaw-wedge ratio, ribcage/pelvis counter-tilt, Notan light ratio, Golden-Ratio focal anchors and a recommended Loomis/Bridgman/Reilly/Asaro/Vilppu/Hogarth construction mode. These are art-direction constraints, not a geometry solver or a guarantee of photorealistic fidelity.
+- Offline audio: the canonical game generator already creates seeded 16 kHz mono WAV loops with genre/archetype scales, bass/percussion layers and bounded audio refinement; no separate audio engine or provider is required.
+- Video: the offline video animator and local asynchronous `vid_gen` adapter are present with capability negotiation, polling/cancellation and WebM validation; no live local video model has been verified.
+- 3D: the current offline GLB is a static low-poly proxy. The owner-provided MungilEngine 29-bone/four-influence/61-clip humanoid pipeline is the leading optional hero/cinematic-tier candidate, but it is not integrated; the mobile static fallback remains canonical.
+- Automated validation: exact head `81681e42ac96ea28e5ac63513523195d42f61b7c` passed seven CI checks; the GitHub Pages deployment job was skipped by policy. Chromium desktop/mobile E2E, root React mobile/game/offline E2E, headless Godot validation and production build passed. Reported test groups: planning adapter 229/229, typed runtime 47/47, world documents 14/14, offline video 2/2, asset manifest/project identity 66/66 (358 passed, zero failed).
+- Lighthouse (three runs): Performance 98/97/97, Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100; LCP 2196.6/2308.1/2206.2 ms, CLS 0.00773 each, TBT 0/1/2 ms.
+- Remaining: live local image/video model + CORS/private-network smoke tests, visual QA across roles, reference/pose/depth-conditioned eight-view identity consistency, optional rigged 3D tier integration and GLB animation round-trip, and physical low-end Android profiling.
 
 ## Upstream evidence
 
