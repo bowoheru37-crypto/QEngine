@@ -798,7 +798,7 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
     throw new Error('OFFLINE_HUMANOID_GEOMETRY_BUDGET_OR_TOPOLOGY_INVALID');
   }
   const bones = buildOfflineHumanoidBones(widthScale, heightScale);
-  const skinReport = applyOfflineHumanoidSkinWeights(vertices, bones);
+  applyOfflineHumanoidSkinWeights(vertices, bones);
   const hashInput = vertices.map((vertex) => vertex.x.toFixed(4) + ',' + vertex.y.toFixed(4) + ',' + vertex.z.toFixed(4) + ':' + vertex.jointIndices.join(',') + ':' + vertex.jointWeights.map((weight) => weight.toFixed(4)).join(',')).join(';')
     + '|' + triangles.map((triangle) => triangle.a + ',' + triangle.b + ',' + triangle.c + ',' + triangle.color).join(';');
   return { vertices, triangles, bones, hash: hash32(hashInput).toString(16).padStart(8, '0') };
@@ -1088,12 +1088,14 @@ function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
 }
 
 function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMesh): BundledGameAsset {
-  if (mesh.triangles.length === 0 || mesh.triangles.length > 800) {
-    throw new Error('OFFLINE_HUMANOID_GLB_TRIANGLE_BUDGET_INVALID');
+  if (mesh.triangles.length === 0 || mesh.triangles.length > 800 || mesh.bones.length !== 29) {
+    throw new Error('OFFLINE_HUMANOID_GLB_GEOMETRY_OR_RIG_BUDGET_INVALID');
   }
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];
+  const joints: number[] = [];
+  const weights: number[] = [];
   const indices: number[] = [];
   for (const triangle of mesh.triangles) {
     const a = mesh.vertices[triangle.a]!, b = mesh.vertices[triangle.b]!, c = mesh.vertices[triangle.c]!;
@@ -1110,13 +1112,24 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
       positions.push(vertex.x, vertex.y, vertex.z);
       normals.push(nx, ny, nz);
       colors.push(red, green, blue);
+      joints.push(...vertex.jointIndices);
+      weights.push(...vertex.jointWeights);
       indices.push(indices.length);
     }
   }
   const vertexCount = positions.length / 3;
-  if (vertexCount > 2400 || positions.some((value) => !Number.isFinite(value))
+  const validSkin = vertexCount > 0 && vertexCount <= 2400
+    && joints.length === vertexCount * 4 && weights.length === vertexCount * 4
+    && weights.every(Number.isFinite)
+    && Array.from({ length: vertexCount }, (_unused, index) => {
+      const offset = index * 4;
+      const sum = weights[offset]! + weights[offset + 1]! + weights[offset + 2]! + weights[offset + 3]!;
+      return Math.abs(sum - 1) <= 0.001
+        && joints.slice(offset, offset + 4).every((joint) => joint >= 0 && joint < mesh.bones.length);
+    }).every(Boolean);
+  if (!validSkin || positions.some((value) => !Number.isFinite(value))
     || normals.some((value) => !Number.isFinite(value)) || colors.some((value) => !Number.isFinite(value))) {
-    throw new Error('OFFLINE_HUMANOID_GLB_VERTEX_OR_ATTRIBUTE_INVALID');
+    throw new Error('OFFLINE_HUMANOID_GLB_VERTEX_OR_SKIN_ATTRIBUTE_INVALID');
   }
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (let index = 0; index < positions.length; index += 3) {
@@ -1125,29 +1138,70 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
       max[axis] = Math.max(max[axis]!, positions[index + axis]!);
     }
   }
+  const worldBones = offlineBoneWorldPositions(mesh.bones);
+  const inverseBindMatrices: number[] = [];
+  for (const world of worldBones) {
+    inverseBindMatrices.push(
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      -world[0], -world[1], -world[2], 1,
+    );
+  }
   const positionBytes = positions.length * 4;
   const normalBytes = normals.length * 4;
   const colorBytes = colors.length * 4;
-  const indexOffset = positionBytes + normalBytes + colorBytes;
+  const jointBytes = joints.length * 2;
+  const weightBytes = weights.length * 4;
   const indexBytes = indices.length * 2;
-  const binary = new Uint8Array(Math.ceil((indexOffset + indexBytes) / 4) * 4);
+  const inverseBindBytes = inverseBindMatrices.length * 4;
+  const align4 = (value: number) => Math.ceil(value / 4) * 4;
+  const normalOffset = align4(positionBytes);
+  const colorOffset = align4(normalOffset + normalBytes);
+  const jointOffset = align4(colorOffset + colorBytes);
+  const weightOffset = align4(jointOffset + jointBytes);
+  const indexOffset = align4(weightOffset + weightBytes);
+  const inverseBindOffset = align4(indexOffset + indexBytes);
+  const binary = new Uint8Array(align4(inverseBindOffset + inverseBindBytes));
   const binaryView = new DataView(binary.buffer);
   positions.forEach((value, index) => binaryView.setFloat32(index * 4, value, true));
-  normals.forEach((value, index) => binaryView.setFloat32(positionBytes + index * 4, value, true));
-  colors.forEach((value, index) => binaryView.setFloat32(positionBytes + normalBytes + index * 4, value, true));
+  normals.forEach((value, index) => binaryView.setFloat32(normalOffset + index * 4, value, true));
+  colors.forEach((value, index) => binaryView.setFloat32(colorOffset + index * 4, value, true));
+  joints.forEach((value, index) => binaryView.setUint16(jointOffset + index * 2, value, true));
+  weights.forEach((value, index) => binaryView.setFloat32(weightOffset + index * 4, value, true));
   indices.forEach((value, index) => binaryView.setUint16(indexOffset + index * 2, value, true));
+  inverseBindMatrices.forEach((value, index) => binaryView.setFloat32(inverseBindOffset + index * 4, value, true));
+
+  const boneNodeIndices = mesh.bones.map((_bone, index) => index + 1);
+  const boneNodes = mesh.bones.map((bone, index) => {
+    const children = mesh.bones.flatMap((candidate, childIndex) => candidate.parent === bone.name ? [childIndex + 1] : []);
+    return {
+      name: bone.name,
+      translation: bone.position,
+      ...(children.length > 0 ? { children } : {}),
+      extras: { humanoidBoneIndex: index },
+    };
+  });
+  const nodeNames = ['QEngine_Offline_Anatomical_Humanoid', ...mesh.bones.map((bone) => bone.name)];
   const document = {
     asset: { version: '2.0', generator: 'QEngine Offline Anatomical Procedural Generator' },
     scene: 0,
-    scenes: [{ nodes: [0] }],
+    scenes: [{ nodes: [0, 1] }],
     nodes: [{
       name: 'QEngine_Offline_Anatomical_Humanoid',
       mesh: 0,
-      extras: { meshHash: mesh.hash, rigStatus: 'static-unskinned', triangleCount: mesh.triangles.length },
+      skin: 0,
+      extras: { meshHash: mesh.hash, rigStatus: 'skinned-29-bone', triangleCount: mesh.triangles.length, normalizedSkinVertices: vertexCount },
+    }, ...boneNodes],
+    skins: [{
+      name: 'QEngine_29_Bone_Humanoid_Rig',
+      inverseBindMatrices: 6,
+      skeleton: 1,
+      joints: boneNodeIndices,
     }],
     meshes: [{
-      name: '7.5-Head Anatomical Humanoid',
-      primitives: [{ attributes: { POSITION: 0, NORMAL: 1, COLOR_0: 2 }, indices: 3, material: 0, mode: 4 }],
+      name: '7.5-Head Skinned Anatomical Humanoid',
+      primitives: [{ attributes: { POSITION: 0, NORMAL: 1, COLOR_0: 2, JOINTS_0: 3, WEIGHTS_0: 4 }, indices: 5, material: 0, mode: 4 }],
     }],
     materials: [{
       name: 'Vertex-Colored Mobile PBR',
@@ -1157,15 +1211,21 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
     buffers: [{ byteLength: binary.byteLength }],
     bufferViews: [
       { buffer: 0, byteOffset: 0, byteLength: positionBytes, target: 34962 },
-      { buffer: 0, byteOffset: positionBytes, byteLength: normalBytes, target: 34962 },
-      { buffer: 0, byteOffset: positionBytes + normalBytes, byteLength: colorBytes, target: 34962 },
+      { buffer: 0, byteOffset: normalOffset, byteLength: normalBytes, target: 34962 },
+      { buffer: 0, byteOffset: colorOffset, byteLength: colorBytes, target: 34962 },
+      { buffer: 0, byteOffset: jointOffset, byteLength: jointBytes, target: 34962 },
+      { buffer: 0, byteOffset: weightOffset, byteLength: weightBytes, target: 34962 },
       { buffer: 0, byteOffset: indexOffset, byteLength: indexBytes, target: 34963 },
+      { buffer: 0, byteOffset: inverseBindOffset, byteLength: inverseBindBytes },
     ],
     accessors: [
       { bufferView: 0, componentType: 5126, count: vertexCount, type: 'VEC3', min, max },
       { bufferView: 1, componentType: 5126, count: vertexCount, type: 'VEC3' },
       { bufferView: 2, componentType: 5126, count: vertexCount, type: 'VEC3' },
-      { bufferView: 3, componentType: 5123, count: indices.length, type: 'SCALAR' },
+      { bufferView: 3, componentType: 5123, count: vertexCount, type: 'VEC4' },
+      { bufferView: 4, componentType: 5126, count: vertexCount, type: 'VEC4' },
+      { bufferView: 5, componentType: 5123, count: indices.length, type: 'SCALAR' },
+      { bufferView: 6, componentType: 5126, count: mesh.bones.length, type: 'MAT4' },
     ],
   };
   const json = new TextEncoder().encode(JSON.stringify(document));
@@ -1188,22 +1248,22 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
   const dataUrl = 'data:model/gltf-binary;base64,' + encodeBase64(glb);
   return {
     id: 'offline-glb-' + plan.fingerprint + '-' + plan.seed.toString(16),
-    name: 'Offline Anatomical Low-Poly Humanoid.glb',
+    name: 'Offline Anatomical 29-Bone Skinned Humanoid.glb',
     role: 'model-3d',
     format: 'glb',
     mimeType: 'model/gltf-binary',
     byteLength: glb.byteLength,
     dataUrl,
     godotPath: 'assets/models/offline_character_' + plan.fingerprint + '.glb',
-    summary: 'Static 7.5-head anatomical low-poly humanoid with sculpted torso/head, articulated limb forms, vertex colors and computed normals. No skinning or animation is included.',
+    summary: 'Static 7.5-head anatomical low-poly humanoid with a 29-bone skin, four normalized influences per vertex, vertex colors and computed normals. Animation clips are not yet included.',
     modelInfo: {
       format: 'GLB',
       meshCount: 1,
       materialCount: 1,
       animationCount: 0,
-      nodeNames: ['QEngine_Offline_Anatomical_Humanoid'],
+      nodeNames,
       materialNames: ['Vertex-Colored Mobile PBR'],
-      warnings: ['Static anatomical geometry only; no skeleton skinning or animation.'],
+      warnings: ['Skinned 29-bone humanoid; animation clips are not yet embedded.'],
     },
   };
 }
