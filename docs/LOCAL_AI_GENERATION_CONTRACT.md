@@ -31,6 +31,12 @@ This document defines the ownership boundaries and measurable quality gates for 
 5. Local memory contributes only relevant user-taught advisory notes; direct prompt constraints always win.
 6. Asset validation, sanitization, import, persistence and export remain in their existing canonical modules.
 
+### Local memory retrieval policy
+
+- Explicitly taught `preference` notes may be supplied as global advisory defaults because the user chose them to guide future work.
+- `workflow` and `art-technique` notes are injected only when their tags or content overlap the active prompt; unrelated recent notes are not silently appended.
+- Direct prompt constraints always override memory. Memory retrieval is bounded, user-scoped and explainable; no generation outcome is treated as training feedback, and no model weights are modified.
+
 The generator must infer asset role before choosing a representation: scene/background, character, prop, HUD/UI, tile/map, parallax layer, sprite/spritesheet, audio/music/SFX, video/animation, 3D model, or source-code artifact. Each role needs a format-specific validator and an explicit unsupported-capability result rather than a misleading success.
 
 ## 4. Character, camera and art-construction contract
