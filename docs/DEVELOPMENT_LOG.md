@@ -1760,3 +1760,14 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Confirmed that the Mungil humanoid generator is a large Three.js-dependent rigging/animation subsystem, while QEngine currently emits a static GLB proxy. It is not claimed as integrated or animation-ready; no Three.js dependency was added.
 - Confirmed the Mungil merged archive has no clear root license/provenance manifest. Direct vendoring is therefore deferred pending source ownership/third-party notice verification. The QEngine repository archive contains a large Godot source tree and was not copied wholesale.
 - Kept the existing QEngine React/Vite/Express/Firebase stack, Prompt Studio, Local AI Memory, procedural asset pipeline and canonical asset contracts. No new file or dependency was added and no source file was deleted or renamed.
+
+## 2026-12-26 — Local diffusion character construction conditioning
+
+- Scope: improve the canonical local stable-diffusion.cpp prompt adapter without adding another drawing engine, prompt director, runtime, dependency, or asset format.
+- Updated `src/lib/localDiffusion.ts` character-role conditioning with a construction-first workflow: Vilppu gesture, Loomis cranial sphere/brow/centerline/jaw wedge, adjustable head-unit proportions, ribcage/pelvis counter-tilt, Bridgman structural masses, Reilly rhythm, Asaro planes, Hampton landmarks, weight-bearing, silhouette and negative-space checks.
+- Added conditional photorealism-specific material/lighting guidance only when a positive photorealism request is detected; explicit negative wording such as “not photorealistic” does not enable it. The prompt explicitly states that conditioning constraints do not guarantee model fidelity.
+- Added regression coverage in `src/lib/localDiffusion.test.ts` for method inclusion, stylized/chibi handling, positive photorealism and negative photorealism clauses.
+- Commits: `3f351d994f23b0ce7763fed0ac7e80cb7f9bba4d` (conditioning); `c3a25ef7a604f9cce3fd016f33e0d1cd5844ed7c` (escape correction); `a86a9312b6b0b7b1942586556ebcf18dbc82e3c1` (regression tests).
+- Exact-head CI for `a86a9312b6b0b7b1942586556ebcf18dbc82e3c1` was queued when inspected. Do not claim test success until all final-head workflows complete.
+- No new file, npm dependency, model weight, provider, network fallback or source deletion was introduced. Mainline and source branch history remain unchanged.
+- Remaining acceptance: live local model smoke test, visual anatomy/material review, reference-conditioned eight-view consistency, and physical low-entry Android profiling. This is stronger prompt conditioning, not proof of photorealistic output or a rigged/animated character.
