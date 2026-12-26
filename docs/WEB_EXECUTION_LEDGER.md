@@ -1912,3 +1912,11 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Found 114 identical-blob groups. 111 groups are within the vendored `engine/godot/` tree (including repeated upstream build templates, editor assets and test fixtures); these are expected vendor/test reuse and are not deletion candidates.
 - The only three groups outside `engine/godot/` are the identical `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` files shared between `apps/qengine-prompt-studio/` and `public/`. These are intentionally retained while the legacy static fallback and root PWA are separate deployable apps.
 - **Result:** no unexplained exact duplicate blobs were identified outside the vendored Godot tree. No files were deleted. This hash-based pass does not detect semantically duplicated functions/classes or near-identical assets; source-level symbol ownership and dependency audit remain separate checks.
+
+
+### Branch inventory — 2026-12-27
+
+- GitHub returned 52 repository branches in the branch inventory, including `main`, the current audit branch, several historical `integration/*` branches, legacy `dev/*`/feature branches, release branches and the superseded QA branch for PR #114.
+- No branch was deleted or force-updated. Branch names alone do not establish whether a branch is stale, merged, or still contains unique work.
+- Before branch cleanup, compare each branch head with current `main`, map it to merged/open/closed PRs, check unique commits and unmerged files, and preserve any branch referenced by an open issue or user workflow. The user's branch-history preservation requirement remains in force.
+- Current PR inventory after superseding #114: PR #115 is the only open PR. PR #113 is merged; PR #114 is closed unmerged with its branch retained.
