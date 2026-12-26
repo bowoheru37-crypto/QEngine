@@ -240,7 +240,7 @@ function inferCreativeGenre(prompt: string): string {
     [/\b(adventure|exploration|petualangan)\b/i, 'adventure'],
     [/\b(action|combat|fighting|beat.?em.?up)\b/i, 'action'],
   ];
-  return rules.find(([pattern]) => pattern.test(prompt))?.[1] ?? 'general';
+  return rules.find(([pattern]) => positiveMatch(prompt, pattern) !== null)?.[1] ?? 'general';
 }
 
 function inferAssetRole(prompt: string): string {
@@ -315,7 +315,7 @@ function isCharacterAsset(prompt: string, assetRole: string): boolean {
   // Only explicit character/creature intent or a resolved character role enables
   // Loomis/anatomy guidance; coins, icons, props and tiles must not inherit it.
   if (assetRole === 'character') return true;
-  return /\b(character|karakter|humanoid|hero|protagonist|npc|enemy|monster|creature|warrior|knight|paladin|samurai|archer|mage|wizard|soldier|villager|zombie|skeleton|android|robot|assassin|ranger|guardian|walk.?cycle|turnaround|tokoh|pahlawan|ksatria|pendekar)\b/i.test(prompt);
+  return positiveMatch(prompt, /\b(character|karakter|humanoid|hero|protagonist|npc|enemy|monster|creature|warrior|knight|paladin|samurai|archer|mage|wizard|soldier|villager|zombie|skeleton|android|robot|assassin|ranger|guardian|walk.?cycle|turnaround|tokoh|pahlawan|ksatria|pendekar)\b/i) !== null;
 }
 
 /**
