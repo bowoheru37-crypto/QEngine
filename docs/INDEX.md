@@ -55,6 +55,11 @@ This index is the navigation map for repository documentation. Keep one canonica
 - [ChatGPT–QEngine integration design](superpowers/specs/2026-12-15-chatgpt-qengine-integration-design.md): design specification.
 - [ChatGPT–QEngine integration plan](superpowers/plans/2026-12-15-qengine-chatgpt-integration.md): execution plan derived from that specification.
 
+## Reuse and compatibility evidence
+
+- [Open Generative AI compatibility audit](OPEN_GENERATIVE_AI_COMPATIBILITY_AUDIT_2026-12-16.md)
+- [Open-source reuse registry](OPEN_SOURCE_REUSE_REGISTRY_2026-12-16.md)
+
 ## Documentation maintenance rules
 
 1. Search this index and the current owner document before creating a new document.

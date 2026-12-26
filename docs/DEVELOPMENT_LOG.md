@@ -1711,3 +1711,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Three-run Lighthouse metrics: Performance 97/97/98, Accessibility/Best Practices/SEO 100 in every run, LCP 2.385/2.415/2.247 seconds, CLS 0.00773 all runs, TBT 5/10/5 ms. No Firebase Auth request was recorded on the guest route.
 - All existing quality thresholds passed unchanged. This validates CI/browser/performance emulation for this head, not live local model inference, visual/photorealistic output quality, rigging/animation or physical low-end Android performance.
 - PR #102 remains Draft. Do not merge until remaining runtime/device/visual acceptance gates are reviewed and completed.
+
+
+## 2026-12-26 — Combined GenQ and Asset Workspace reconciliation (PR #113)
+
+- Created a three-parent merge candidate preserving current `main`, the existing GenQ/Local AI integration branch, and the Asset Workspace / Open Generative AI audit branch. No branch history was rewritten.
+- The combined tree keeps GenQ's canonical local-memory, creative-variation, local diffusion/video and procedural-refinement implementation, while applying the existing SVG intake changes to the canonical Project Asset Library path.
+- The shared package scripts and root browser E2E were reconciled: the GenQ test matrix remains, the offline-video focused test is registered, SVG file-picker expectations are updated, and hostile HTML remains rejected.
+- The upstream compatibility audit and reuse registry are included and indexed. No MuAPI service, new provider, external runtime, model weights, or new npm dependency was introduced.
+- Combined-tree CI is running on PR #113. Until all exact-head checks and runtime/device gates pass, this is a reconciliation candidate, not a production acceptance claim.

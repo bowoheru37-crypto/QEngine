@@ -1640,3 +1640,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - All three Lighthouse audits passed with Performance 97/97/98; Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100; LCP 2,385/2,415/2,247 ms; CLS 0.00773/0.00773/0.00773; TBT 5/10/5 ms. No Firebase Auth chunk or SDK dependency request appeared on the guest route.
 - Existing Lighthouse limits were unchanged: per-run LCP ≤2,500 ms, CLS ≤0.05, TBT ≤150 ms; median Performance ≥90 and each run ≥85; Accessibility/Best Practices/SEO ≥95; route unused JavaScript reduction ≥50%.
 - Exact-head browser CI is accepted for this integration checkpoint. Live local image/video model inference, CORS against a real host, visual output/identity/seam quality review, rigged 3D animation, and physical low-entry Android acceptance remain open. PR #102 is still Draft/unmerged; mainline and Git history have not been changed.
+
+
+## 2026-12-26 — PR #113 combined-tree reconciliation checkpoint
+
+- Candidate branch: `integration/reconciled-genq-assets-mainline`; commit `98cab6b5d6bbf03a0951abae714057e5686cd33e`; Draft PR #113 targets current `main`.
+- Three-parent ancestry preserves mainline, PR #102 GenQ/Local AI, and PR #99 Asset Workspace/compatibility-audit histories. Original branches remain untouched.
+- Five overlapping paths were reconciled: the GenQ package/test matrix was retained and the offline-video test added; root browser tests retain GenQ local diffusion/guest Auth coverage plus SVG intake assertions; canonical logs and index now include the Asset Workspace audit evidence.
+- SVG remains an extension of the existing Project Asset Library parser and ZIP validators. Sanitized bytes are the persisted representation; size/hash metadata is derived from those normalized bytes.
+- CI on the exact combined head is queued/running. No test pass is claimed until the workflows complete. Live local inference, visual quality review, private-network CORS, and physical low-end Android acceptance remain open.
