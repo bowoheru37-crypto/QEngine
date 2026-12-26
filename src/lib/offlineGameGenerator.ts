@@ -705,10 +705,7 @@ function projectOfflineFigureMarkup(
   const offsetX = centerX - (minX + maxX) * 0.5 * scale;
   const baseline = cellTop + cellHeight * 0.88;
   const offsetY = baseline + minY * scale;
-  const projectionBudget = 260;
-  const stride = Math.max(1, Math.ceil(mesh.triangles.length / projectionBudget));
   const projectedTriangles = mesh.triangles
-    .filter((_triangle, index) => index % stride === 0)
     .map((triangle) => {
       const a = transformed[triangle.a]!, b = transformed[triangle.b]!, c = transformed[triangle.c]!;
       const points = [
