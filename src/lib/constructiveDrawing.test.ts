@@ -75,6 +75,10 @@ test('negative realism clauses do not enable the photorealism construction profi
   const requested = buildConstructiveDrawingPlan('A photorealistic fantasy knight', 9);
   assert.equal(excluded.photorealismProfile.enabled, false);
   assert.equal(excluded.photorealismProfile.target, 'stylized');
+  assert.equal(excluded.visualFocusGuides.some((guide) => guide.startsWith('Photorealism & Atelier Optics pass')), false);
+  assert.equal(inferDrawingCategory('No dragon, a knight hero'), 'humanoid');
+  assert.equal(inferShapeLanguage('not fierce; friendly rabbit'), 'circle');
+  assert.equal(computeLoomisAtelierMetrics('not chibi; heroic warrior', 'humanoid', 'triangle', 12).headUnits, 8);
   assert.equal(avoided.photorealismProfile.enabled, false);
   assert.equal(requested.photorealismProfile.enabled, true);
   assert.equal(requested.photorealismProfile.target, 'photoreal');
