@@ -1929,3 +1929,8 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - **Cost boundary:** paid inference remains disabled by default. Gemini shared-key access remains gated by explicit Free Tier eligibility attestation and shared-quota opt-in. Per-user Gemini BYOK is not implemented.
 - **Next steps:** confirm final E2E; run live local inference and inspect outputs; validate eight-view visual consistency and GLB animation in a real viewer/runtime; profile low-end Android; update issue acceptance evidence and only close work that is fully verified.
 - **Change discipline:** this checkpoint reconciles status/docs only; it adds no duplicate generator, new runtime dependency or model weight, and does not rewrite repository history.
+
+
+### 2026-12-27 — Final post-merge workflow refresh
+
+The initial post-merge query showed Web E2E still running; a subsequent refresh confirmed all four push workflows for merge commit `b65faef83f6fa5c7b34943c7107c3260c14f2413` passed: Validate `51982502320`, Build/deploy workflow `51982502451`, Secret scanning `51982502283`, and Web E2E `51982502333`. The workflow-level Build/deploy success is not by itself proof that a Pages publication step executed. The three documentation-only commits are ahead of the merge commit and do not alter source code; on the latest docs head, Validate `51982814863` was still in progress and Secret scanning `51982814897` passed. Keep that distinction in future status reports.
