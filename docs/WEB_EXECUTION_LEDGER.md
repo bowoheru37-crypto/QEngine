@@ -1811,3 +1811,15 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **Documentation consistency finding:** the ledger previously said PR #113 Draft/open and pending exact-head CI after the merge had already occurred. This entry corrects the current-state authority while preserving the older entries as historical evidence. README provider wording also required alignment with the zero-fee defaults.
 - **Next execution order:** (1) confirm final post-merge E2E result; (2) inspect exact current main and open issues for acceptance drift; (3) run/record real local diffusion smoke with a licensed model and local runtime; (4) evaluate actual image sets and eight-view consistency; (5) verify GLB playback/deformation; (6) profile memory/latency/bundle on a physical low-end Android device; (7) update issue checklists and roadmap evidence; (8) only then close accepted issues or declare production readiness.
 - **Safety/cleanup:** no source modules, dependencies, model weights, duplicate generators or historical branches were deleted in this documentation reconciliation. Keep one canonical owner per generator and preserve source/license notices.
+
+
+### Post-merge CI result correction — 2026-12-27
+
+The earlier in-progress snapshot above was refreshed. All four push workflows for merge commit `b65faef83f6fa5c7b34943c7107c3260c14f2413` subsequently completed successfully:
+
+- Validate QEngine Web: run `51982502320` — success.
+- Build and deploy QEngine Web: run `51982502451` — success. This workflow conclusion alone does not prove the Pages deployment step published a new site; inspect its job/step result separately if publication is required.
+- Secret scanning: run `51982502283` — success.
+- QEngine Web E2E: run `51982502333` — success.
+
+The documentation-only reconciliation added three commits after the merge commit (README, development log and execution ledger); comparison confirms these are 3 commits ahead and 0 behind main relative to the merge commit. A fresh push validation for the latest documentation head was still in progress when queried (Validate run `51982814863`); Secret scanning run `51982814897` passed. Treat merge-commit code CI as green and latest documentation-head CI as pending until its own run completes. No source code changed in the documentation-only commits.
