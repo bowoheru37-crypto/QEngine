@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isPromptClauseNegatedAt, positivePromptMatch } from '../src/lib/promptSemantics';
+import { buildConstructiveDrawingPlan, type RecommendedConstructionMode } from '../src/lib/constructiveDrawing';
+import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS, type CameraDirectionName, type OfflineCameraStudyPreset } from '../src/lib/cameraDirections';
 
 export type CreativeCamera =
   | 'portrait'
@@ -49,15 +51,15 @@ export type CreativeComposition =
   | 'golden-ratio';
 
 export interface CharacterDirectionView {
-  id: 'front' | 'front-right' | 'right' | 'rear-right' | 'back' | 'rear-left' | 'left' | 'front-left';
+  id: CameraDirectionName;
   label: string;
-  yawDeg: 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315;
+  yawDeg: typeof EIGHT_DIRECTION_VIEWS[number]['azimuthDeg'];
   camera: 'orthographic';
 }
 
 export interface CharacterCameraStudy {
-  id: 'front-ortho' | 'side-ortho' | 'rear-ortho' | 'eye-level' | 'high-angle' | 'low-angle' | 'isometric';
-  projection: 'orthographic' | 'perspective';
+  id: OfflineCameraStudyPreset['id'];
+  projection: OfflineCameraStudyPreset['projection'];
   elevationDeg: number;
   yawDeg: number;
 }
@@ -75,33 +77,12 @@ export interface CharacterConstructionProfile {
   notanTargetLightRatio: number;
   goldenRatioFocalX: number;
   goldenRatioFocalY: number;
-  recommendedConstructionMode: 'loomis' | 'bridgman' | 'reilly' | 'asaro' | 'vilppu' | 'hogarth';
+  recommendedConstructionMode: RecommendedConstructionMode;
   silhouetteChecks: readonly string[];
   materialChecks: readonly string[];
   directionViews: readonly CharacterDirectionView[];
   cameraStudies: readonly CharacterCameraStudy[];
 }
-
-const CHARACTER_DIRECTION_VIEWS: readonly CharacterDirectionView[] = [
-  { id: 'front', label: 'Front', yawDeg: 0, camera: 'orthographic' },
-  { id: 'front-right', label: 'Front-right 3/4', yawDeg: 45, camera: 'orthographic' },
-  { id: 'right', label: 'Right profile', yawDeg: 90, camera: 'orthographic' },
-  { id: 'rear-right', label: 'Rear-right 3/4', yawDeg: 135, camera: 'orthographic' },
-  { id: 'back', label: 'Back', yawDeg: 180, camera: 'orthographic' },
-  { id: 'rear-left', label: 'Rear-left 3/4', yawDeg: 225, camera: 'orthographic' },
-  { id: 'left', label: 'Left profile', yawDeg: 270, camera: 'orthographic' },
-  { id: 'front-left', label: 'Front-left 3/4', yawDeg: 315, camera: 'orthographic' },
-];
-
-const CHARACTER_CAMERA_STUDIES: readonly CharacterCameraStudy[] = [
-  { id: 'front-ortho', projection: 'orthographic', elevationDeg: 0, yawDeg: 0 },
-  { id: 'side-ortho', projection: 'orthographic', elevationDeg: 0, yawDeg: 90 },
-  { id: 'rear-ortho', projection: 'orthographic', elevationDeg: 0, yawDeg: 180 },
-  { id: 'eye-level', projection: 'perspective', elevationDeg: 0, yawDeg: 35 },
-  { id: 'high-angle', projection: 'perspective', elevationDeg: 35, yawDeg: 35 },
-  { id: 'low-angle', projection: 'perspective', elevationDeg: -25, yawDeg: 35 },
-  { id: 'isometric', projection: 'orthographic', elevationDeg: 35.264, yawDeg: 45 },
-];
 
 export interface CreativeVariationInput {
   prompt: string;
@@ -358,13 +339,13 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const genre = (input.genre?.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 48) || inferCreativeGenre(prompt));
   const assetRole = (input.assetRole?.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 48) || inferAssetRole(prompt));
   const seed = input.seed >>> 0;
-  const base = seedHash(`${normalized}|genre:${genre}|role:${assetRole}|seed:${seed}`);
   const variation = input.variationIndex;
+  const visualStyle = (input.visualStyle?.trim() || '').slice(0, 100) ||
+    positivePromptMatch(prompt, /\\b(pixel.?art|anime|photorealistic|photoreal|realistic|watercolor|low.?poly|isometric|cyberpunk|cartoon|hand.?drawn)\\b/i)?.[0] ||
+    'provider-neutral art direction';
+  const base = seedHash(`${normalized}|style:${visualStyle.toLowerCase()}|genre:${genre}|role:${assetRole}|seed:${seed}`);
   const requestedCamera = explicitCamera(prompt);
   const camera = requestedCamera ?? pick(CAMERAS, base >>> 3, variation, 1);
-  const visualStyle = (input.visualStyle?.trim() || '').slice(0, 100) ||
-    positivePromptMatch(prompt, /\b(pixel.?art|anime|photorealistic|photoreal|realistic|watercolor|low.?poly|isometric|cyberpunk|cartoon|hand.?drawn)\b/i)?.[0] ||
-    'provider-neutral art direction';
   const style = styleOverrides(visualStyle);
   const palette = style.palette ?? pick(PALETTES, base >>> 7, variation, 1);
   const lineLanguage = style.lineLanguage ?? pick(LINES, base >>> 11, variation, 1);
@@ -377,89 +358,57 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const constraints = extractConstraints(prompt);
   const semanticSignals = extractSemanticSignals(prompt);
   const characterAsset = isCharacterAsset(prompt, assetRole);
-  const chibi = positivePromptMatch(prompt, /\b(chibi|cute|mini|super.?deformed|mungil)\b/i) !== null;
-  const heroic = positivePromptMatch(prompt, /\b(heroic|warrior|knight|paladin|samurai|titan|champion|ksatria|pendekar)\b/i) !== null;
-  const slender = positivePromptMatch(prompt, /\b(slender|elf|graceful|slim|dancer|archer|mage|wizard|ramping)\b/i) !== null;
-  const heavy = positivePromptMatch(prompt, /\b(heavy|tank|golem|brute|colossus|giant|raksasa)\b/i) !== null;
-  const dynamicPose = positivePromptMatch(prompt, /\b(run|running|jump|jumping|dash|attack|leap|dance|dancing|fight|action|berlari|melompat|menyerang|menari)\b/i) !== null;
-  const constructionHeadUnits = chibi ? 4.2 : heroic ? 8 : slender ? 7.8 : heavy ? 7 : 7.5;
-  const constructionYaw = positivePromptMatch(prompt, /\b(profile|side view|tampak samping)\b/i) ? 90
-    : positivePromptMatch(prompt, /\b(front view|frontal|straight on|tampak depan)\b/i) ? 0 : 25;
-  const constructionPitch = positivePromptMatch(prompt, /\b(low.?angle|worm|hero shot|looking up)\b/i) ? 14
-    : positivePromptMatch(prompt, /\b(high.?angle|bird|top.?down|looking down)\b/i) ? -14 : 0;
-  const constructionShape = positivePromptMatch(prompt, /\b(chibi|cute|mini|super.?deformed|mungil|round|friendly|bubble)\b/i)
-    ? 'circle'
-    : positivePromptMatch(prompt, /\b(assassin|ninja|blade|razor|fierce|predator|spike|demon)\b/i)
-      ? 'triangle'
-      : 'square';
-  const jawWedgeRatio = constructionShape === 'triangle' ? 0.62 : constructionShape === 'circle' ? 0.78 : 0.88;
-  const tiltSign = (base & 1) === 0 ? 1 : -1;
-  const ribcageTiltDeg = tiltSign * (dynamicPose ? 9 : 4);
-  const pelvisCounterTiltDeg = -Math.round(ribcageTiltDeg * 0.78);
-  const notanTargetLightRatio = positivePromptMatch(prompt, /\b(dark|noir|chiaroscuro|shadow|moonlit|night|horror|malam|gelap|dungeon)\b/i)
-    ? 0.36
-    : positivePromptMatch(prompt, /\b(bright|pastel|daylight|sunny|cheerful|snow|holy|cerah|siang)\b/i) ? 0.62 : 0.48;
-  const facingLeft = positivePromptMatch(prompt, /\b(left-facing|facing left|turning left|left profile|tampak kiri|menghadap kiri)\b/i) !== null;
-  const goldenRatioFocalX = facingLeft ? 0.618 : 0.382;
-  const goldenRatioFocalY = positivePromptMatch(prompt, /\b(face|head|portrait|bust|wajah|kepala|potret)\b/i) ? 0.382 : 0.618;
-  const recommendedConstructionMode: CharacterConstructionProfile['recommendedConstructionMode'] =
-    positivePromptMatch(prompt, /\b(asaro|photoreal\w*|hyperreal\w*|realistic|pbr)\b/i) ? 'asaro'
-      : positivePromptMatch(prompt, /\b(loomis|portrait|face|head|wajah|kepala)\b/i) ? 'loomis'
-        : positivePromptMatch(prompt, /\b(reilly|anime|manga|chibi)\b/i) ? 'reilly'
-          : positivePromptMatch(prompt, /\b(bridgman|foreshorten|hand|hands|foreshortening)\b/i) ? 'bridgman'
-            : positivePromptMatch(prompt, /\b(hogarth|muscle|muscular|dynamic anatomy)\b/i) ? 'hogarth'
-              : dynamicPose ? 'vilppu' : 'loomis';
-  const characterConstruction: CharacterConstructionProfile | null = characterAsset ? {
-    methodStack: [
-      'Vilppu: gesture, line of action and weight-bearing',
-      'Loomis: cranial sphere, centerline, brow line, jaw wedge and head-unit proportions',
-      'Reilly: rhythmic facial flow and anatomical rhythm',
-      'Bridgman: interlocking structural masses and limb block construction',
-      'Asaro: planar head and form-plane transitions',
-      'Hampton: anatomical landmarks, muscle groups and insertion logic',
-      'Bargue: comparative proportion, value grouping and edge control',
-      'Notan and five-value study: readable light/shadow grouping',
-    ],
-    headUnits: constructionHeadUnits,
-    lineOfAction: dynamicPose ? 'S' : 'I',
-    cranialYawDeg: constructionYaw,
-    cranialPitchDeg: constructionPitch,
-    jawWedgeRatio,
-    ribcageTiltDeg,
-    pelvisCounterTiltDeg,
-    shoulderToPelvisRatio: heavy ? 1.2 : slender ? 1.05 : heroic ? 1.35 : 1.15,
-    notanTargetLightRatio,
-    goldenRatioFocalX,
-    goldenRatioFocalY,
-    recommendedConstructionMode,
-    silhouetteChecks: [
-      'Read the outer silhouette at thumbnail size before adding interior detail.',
-      'Check negative spaces between arms, torso and legs.',
-      'Keep center of gravity over the support polygon for the chosen pose.',
-      'Verify overlap, foreshortening and limb attachment at every view.',
-    ],
-    materialChecks: [
-      'Separate base color, roughness, metallic response, normal detail and ambient occlusion.',
-      'Keep key/fill/rim lighting direction and exposure consistent across turnaround views.',
-      'Use physically plausible skin, cloth, leather, wood and metal response; do not apply one shader to every material.',
-    ],
-    directionViews: CHARACTER_DIRECTION_VIEWS,
-    cameraStudies: CHARACTER_CAMERA_STUDIES,
+  const drawingPlan = characterAsset
+    ? buildConstructiveDrawingPlan(`${prompt}\\n${visualStyle}`, (seed + Math.imul(variation + 1, 0x9e3779b1)) >>> 0)
+    : null;
+  const metrics = drawingPlan?.loomisMetrics;
+  const characterConstruction: CharacterConstructionProfile | null = drawingPlan && metrics ? {
+    methodStack: drawingPlan.masterMethods.map((method) => {
+      const methodName = method.match(/Loomis|Vilppu|Hogarth|Reilly|Asaro|Bridgman|Hampton|Bargue|Notan|Gurney|Robertson|Ching/i)?.[0] ?? 'Drawing';
+      return `${methodName}: ${method}`;
+    }),
+    headUnits: metrics.headUnits,
+    lineOfAction: metrics.lineOfActionKind,
+    cranialYawDeg: metrics.cranialYawDeg,
+    cranialPitchDeg: metrics.cranialPitchDeg,
+    jawWedgeRatio: metrics.jawWedgeRatio,
+    ribcageTiltDeg: metrics.ribcageTiltDeg,
+    pelvisCounterTiltDeg: metrics.pelvisCounterTiltDeg,
+    shoulderToPelvisRatio: metrics.shoulderToPelvisRatio,
+    notanTargetLightRatio: metrics.notanTargetLightRatio,
+    goldenRatioFocalX: metrics.goldenRatioFocalX,
+    goldenRatioFocalY: metrics.goldenRatioFocalY,
+    recommendedConstructionMode: metrics.recommendedConstructionMode,
+    silhouetteChecks: drawingPlan.validationChecks,
+    materialChecks: [drawingPlan.materialResponseGuide, drawingPlan.lightingOpticsGuide],
+    directionViews: EIGHT_DIRECTION_VIEWS.map((view) => ({
+      id: view.direction,
+      label: view.label.replace(/ · \\d+°$/, ''),
+      yawDeg: view.azimuthDeg,
+      camera: 'orthographic' as const,
+    })),
+    cameraStudies: OFFLINE_CAMERA_STUDY_VIEWS.map((study) => ({
+      id: study.id,
+      projection: study.projection,
+      elevationDeg: study.elevation,
+      yawDeg: study.yaw,
+    })),
   } : null;
   const promptFingerprint = fingerprint(normalized);
-  const variationId = fingerprint(`${promptFingerprint}:${genre}:${assetRole}:${seed}:${variation}`);
+  const variationId = fingerprint(`${promptFingerprint}:${visualStyle.toLowerCase()}:${genre}:${assetRole}:${seed}:${variation}`);
 
-  const characterDirective = characterAsset
+  const characterDirective = drawingPlan && characterConstruction && metrics
     ? [
-        'CHARACTER CONSTRUCTION: use gesture and line-of-action first; establish a Loomis cranial sphere, brow/centerline orientation, jaw wedge, ribcage and pelvis masses, shoulder/hip counter-tilt, limb joint landmarks, believable weight-bearing and negative-space silhouette.',
-        'ANATOMY CROSS-CHECK: reconcile Loomis head units, Asaro facial planes, Reilly rhythm flow, Bridgman structural masses, Hampton landmarks and muscle origin/insertion. Keep anatomy plausible; do not treat named methods as a substitute for observation or reference.',
-        'GAME-READY TURNAROUND: create eight distinct yaw views in this fixed order: front, front-right 3/4, right profile, rear-right 3/4, back, rear-left 3/4, left profile, front-left 3/4. Keep identity, proportions, costume, material response, scale, lighting and ground contact consistent across views.',
-        'CAMERA STUDIES ARE SEPARATE FROM YAW: provide orthographic front/side/rear references for modeling plus clearly labeled perspective studies at eye-level, high-angle, low-angle and isometric. Do not distort the canonical turnaround by changing camera elevation between its eight direction cells.',
+        `CHARACTER CONSTRUCTION: start with a Loomis cranial sphere, brow/centerline orientation and jaw wedge; then follow the shared constructive drawing plan: ${drawingPlan.promptGuidance}`,
+        `ANATOMY CROSS-CHECK: ${characterConstruction.methodStack.join('; ')}. Inspect ${drawingPlan.photorealismProfile.anatomyLandmarks.slice(0, 10).join(', ')}.`,
+        `STRUCTURED 8-DIRECTION YAW (orthographic, shared elevation): ${characterConstruction.directionViews.map((view) => `${view.id}=${view.yawDeg}deg${view.id === 'front-right' ? ' (front-right 3/4)' : ''}`).join(', ')}.`,
+        `SEPARATE CAMERA STUDIES: ${characterConstruction.cameraStudies.map((study) => `${study.id} [${study.projection}, yaw ${study.yawDeg}deg, elevation ${study.elevationDeg}deg]`).join('; ')}; eye-level, high-angle, low-angle and isometric remain separate from the yaw views.`,
         'SPRITE ATLAS: use equal-size cells, consistent pivot and baseline, no cell overlap, no cropped extremities, transparent or explicitly requested background, and metadata mapping direction to cell coordinates. Keep animation pose/action consistent across all eight directions.',
-        'CAMERA MATRIX: keep the eight yaw views orthographic and at identical elevation; create separate orthographic front/side/rear sheets and perspective eye-level/high-angle/low-angle studies. Isometric is a separate projection, not a substitute for a yaw direction.',
-        `CONSTRUCTION METRICS: ${constructionHeadUnits} head-units; jaw wedge ${jawWedgeRatio}; line-of-action ${dynamicPose ? 'S' : 'I'}; ribcage tilt ${ribcageTiltDeg}deg / pelvis counter-tilt ${pelvisCounterTiltDeg}deg; shoulder/pelvis ratio ${characterConstruction?.shoulderToPelvisRatio ?? 1.15}; Notan light mass ${Math.round(notanTargetLightRatio * 100)}%; Golden-Ratio focal anchor (${goldenRatioFocalX}, ${goldenRatioFocalY}); recommended method ${recommendedConstructionMode}. Preserve facial centerline, cranial pitch/yaw, joint landmarks and weight-bearing.`,
-        'PHOTOREALISM CHECKS: use reference-led anatomy and material response, coherent light transport, roughness/metalness separation, contact shadows, ambient occlusion, edge hierarchy and controlled depth of field. These are production constraints, not a guarantee of model fidelity.',
-      ].join('\n')
+        `CONSTRUCTION METRICS: ${metrics.headUnits} head-units; jaw wedge ${metrics.jawWedgeRatio}; line-of-action ${metrics.lineOfActionKind}; cranial yaw/pitch ${metrics.cranialYawDeg}/${metrics.cranialPitchDeg}deg; ribcage tilt ${metrics.ribcageTiltDeg}deg / pelvis counter-tilt ${metrics.pelvisCounterTiltDeg}deg; shoulder/pelvis ratio ${metrics.shoulderToPelvisRatio}; Notan light mass ${Math.round(metrics.notanTargetLightRatio * 100)}%; Golden-Ratio focal anchor (${metrics.goldenRatioFocalX}, ${metrics.goldenRatioFocalY}); recommended method ${metrics.recommendedConstructionMode}.`,
+        ...(drawingPlan.photorealismProfile.enabled
+          ? [`PHOTOREALISM CHECKS: ${drawingPlan.photorealismProfile.constructionPasses.join(' -> ')}; material channels ${drawingPlan.photorealismProfile.materialChannels.join(', ')}; evidence boundary=${drawingPlan.photorealismProfile.evidenceBoundary}. These are production constraints, not a guarantee of model fidelity.`]
+          : ['Preserve the requested stylization; do not force photorealistic anatomy or materials.']),
+      ].join('\\n')
     : '';
 
   const direction = [
@@ -472,11 +421,6 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     "Preserve the user's subject, action, named entities, explicit colors, framing and exclusions. Never randomize hard constraints.",
     ...constraints,
     ...(semanticSignals.length ? [`SEMANTIC FEATURES: ${semanticSignals.join('; ')}. Use these concrete details to shape the asset rather than treating them as metadata only.`] : []),
-    ...(characterConstruction ? [
-      `STRUCTURED 8-DIRECTION YAW (orthographic, shared elevation): ${characterConstruction.directionViews.map((view) => `${view.id}=${view.yawDeg}deg`).join(', ')}.`,
-      `SEPARATE CAMERA STUDIES: ${characterConstruction.cameraStudies.map((study) => `${study.id} [${study.projection}, yaw ${study.yawDeg}deg, elevation ${study.elevationDeg}deg]`).join('; ')}.`,
-      `CONSTRUCTION: ${characterConstruction.headUnits} head-units; ${characterConstruction.lineOfAction}-curve gesture; cranial yaw ${characterConstruction.cranialYawDeg}deg, pitch ${characterConstruction.cranialPitchDeg}deg.`,
-    ] : []),
     characterDirective,
   ].filter(Boolean).join('\n');
 
