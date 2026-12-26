@@ -1741,3 +1741,13 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - PR #102 and PR #99 were closed as superseded because PR #113 contains every changed path from both PRs (35/35 and 15/15 respectively) and its reconciliation record preserves the source branches/merge parents. Their branches and commits were not deleted or rewritten.
 - Exact-head CI for prior source head `f3fa916d1b0a697e7c01acb179340d4fd2738c7a` passed all six workflows. This new documentation commit requires its own exact-head CI before acceptance.
 - PR #113 remains Draft: live local image/video inference, output visual QA, geometric 8-view/rig acceptance, low-entry Android profiling and issue-level criteria are still outstanding.
+
+
+## 2026-12-26 — Semantic prompt conditioning refinement
+
+- Extended the canonical `server/creativeVariation.ts` planner with bounded, transparent semantic signal extraction for environment, atmosphere, action, material, and visual-treatment cues, including common Indonesian and English terms.
+- Injected extracted signals into the actual art-direction conditioning text, not only the prompt fingerprint or variation identifier. This makes supported differences such as moonlit vs glowing, wood vs crystal, and running vs idle explicit to downstream model prompts.
+- Negative clauses are checked through the existing positive-match guard so excluded cues are not promoted into positive conditioning.
+- Added focused regression tests for distinct semantic briefs and negative-clause handling in the existing canonical test file. No new source or dependency was added; no files were deleted or renamed.
+- Scope boundary: this is a deterministic rule-based semantic layer, not a language model or proof that every arbitrary prompt is understood. Offline procedural rendering still has a finite archetype/theme vocabulary; local diffusion quality and visual consistency require a live compatible runtime/model and image review.
+- Validation pending on the new exact branch head; do not promote or mark production-ready until the triggered exact-head workflows and remaining runtime/device gates pass.
