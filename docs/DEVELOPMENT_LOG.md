@@ -1964,3 +1964,12 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - **E2E root cause:** `tests/shared-rate-limit.integration.mjs` used `NODE_ENV=production` with an HTTP-only loopback Redis fixture. Production correctly rejects non-HTTPS Upstash URLs, so the test server exited before exercising the limiter. The fixture now uses `NODE_ENV=test` while still configuring the shared Redis adapter; production HTTPS/required-Redis policy remains separately covered by `server/envConfig.test.ts`.
 - **Observed baseline CI at main SHA `803a2c6764895661342de9f2561de9c45af121a8`:** Validate failed at the root PWA preflight; Secret Scanning failed on the generated Firebase config; Web E2E failed because the Redis fixture URL was HTTP in production mode; Build/Deploy workflow succeeded. These failures were on the main baseline, not caused by the documentation protocol.
 - **Acceptance:** rerun Validate, Secret Scanning, Web E2E, MCP Bridge and Build/Deploy on the exact updated PR head. Do not claim repair until all applicable checks pass.
+
+
+## 2026-12-27 — Documentation ownership and duplicate audit reconciliation
+
+- Corrected the Mungil handoff so PR #79 is recorded as merged, PR #38 as historical/closed unmerged, and the former integration branch as historical. Issue #30 is explicitly open only for its remaining module/import, source-map and external host ABI work.
+- Added the mainline/PR #113 reconciliation notes to GenQ issues #103–#106 and clarified that #108 owns source provenance while #112 owns integration QA.
+- Posted concise continuity pointers to legacy Mungil issues #20–#28 and #30, and Asset Pipeline issue #36; the canonical handoff/ledger remain the sole status sources rather than duplicating tables in every issue.
+- Ran a complete recursive Git tree exact-blob comparison: 7,254 blobs, 114 duplicate groups; 111 are vendored Godot upstream templates/assets/fixtures, and the only three non-vendor groups are the intentionally shared PWA icons between the legacy app and root PWA. No unexplained exact duplicates were found outside the vendor tree; no files were deleted from those groups.
+- Semantic duplicate-symbol review and near-identical asset review remain separate tasks; this hash comparison does not claim to complete them.
