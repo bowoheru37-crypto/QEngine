@@ -95,7 +95,7 @@ test('paid providers stay disabled even when an API key and paid opt-in variable
   assert.equal(isGeminiAllowed(), false);
 });
 
-test('Gemini is allowed only after explicit Free Tier attestation or paid opt-in', () => {
+test('Gemini is allowed only after explicit Free Tier attestation and shared-key opt-in', () => {
   process.env.GEMINI_API_KEY = 'configured-gemini-secret';
   delete process.env.AI_ALLOW_PAID_PROVIDER;
   process.env.GEMINI_API_FREE_TIER_CONFIRMED = 'true';
