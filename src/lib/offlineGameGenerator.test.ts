@@ -133,7 +133,7 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.match(svg, /<ellipse[^>]+rx=/);
   assert.match(svg, /data-geometry-source="shared-3d-humanoid"/);
   assert.match(svg, /data-mesh-hash="[a-f0-9]+"/);
-  assert.ok((svg.match(/<polygon\b/g) ?? []).length > 100, 'eight views must project the shared 3D triangle mesh');
+  assert.ok((svg.match(/<path\b/g) ?? []).length > 500, 'eight views must project the shared 3D triangle mesh');
   const viewTriangleCounts = [...svg.matchAll(/data-projection-triangles="(\d+)"/g)].map((match) => Number(match[1]));
   assert.equal(viewTriangleCounts.length, 8);
   assert.ok(viewTriangleCounts.every((count) => count >= 500), 'do not discard most anatomical mesh faces in the view atlas');
@@ -153,7 +153,7 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.match(cameraSvg, /width="1024" height="512"/);
   assert.match(cameraSvg, /data-view="high-angle" data-yaw="35" data-projection="perspective" data-elevation="35"/);
   assert.match(cameraSvg, /data-geometry-source="shared-3d-humanoid"/);
-  assert.ok((cameraSvg.match(/<polygon\b/g) ?? []).length > 100, 'camera studies must project actual mesh triangles');
+  assert.ok((cameraSvg.match(/<path\b/g) ?? []).length > 500, 'camera studies must project actual mesh triangles');
   const cameraTriangleCounts = [...cameraSvg.matchAll(/data-projection-triangles="(\d+)"/g)].map((match) => Number(match[1]));
   assert.equal(cameraTriangleCounts.length, 7);
   assert.ok(cameraTriangleCounts.every((count) => count >= 500), 'perspective studies must preserve the same anatomical mesh detail');
