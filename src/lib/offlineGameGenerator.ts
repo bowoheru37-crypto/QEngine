@@ -1,5 +1,5 @@
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
-import { createProceduralRefinementSchedule, refineProceduralSignal, refineProceduralSvg, refineProceduralMesh, refineProceduralParallaxLayers } from './proceduralRefinement';
+import { createProceduralRefinementSchedule, refineProceduralSignal, refineProceduralSvg, refineProceduralParallaxLayers } from './proceduralRefinement';
 
 export type OfflineGameArchetype = 'arena' | 'runner' | 'puzzle' | 'tower-defense';
 
@@ -671,7 +671,6 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
 }
 
 function projectOfflineFigureMarkup(
-  plan: OfflineGamePlan,
   mesh: OfflineHumanoidMesh,
   study: OfflineFigureStudy,
   centerX: number,
@@ -748,7 +747,7 @@ function buildOfflineFigureSheet(
   summary: string
 ): BundledGameAsset {
   const rows = Math.ceil(studies.length / columns);
-  const [background, accent, gold, danger] = plan.palette;
+  const [background] = plan.palette;
   const cells = studies.map((study, index) => {
     const col = index % columns;
     const row = Math.floor(index / columns);
@@ -757,7 +756,7 @@ function buildOfflineFigureSheet(
     const center = x + cellWidth / 2;
     const label = study.id + ' · ' + study.yaw + '°';
     return '<g data-cell="' + index + '" data-id="' + study.id + '">' +
-      projectOfflineFigureMarkup(plan, mesh, study, center, y, cellWidth, cellHeight, label) +
+      projectOfflineFigureMarkup(mesh, study, center, y, cellWidth, cellHeight, label) +
       '</g>';
   }).join('');
   const separators = studies.map((_study, index) => {
