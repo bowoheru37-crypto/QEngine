@@ -1747,3 +1747,13 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **Limitations still open:** finite rule-based vocabulary; SVG overlays are stylized, not photorealistic rendering or true spatial 3D. Live local image/video models, real browser-to-host CORS, reference-consistent eight-view visual QA, composite diffusion atlas, rigged/animated GLB and physical low-entry Android acceptance remain unverified.
 - **Promotion rule:** documentation changed after the verified code commit. Re-run all six required workflows on the latest documentation-inclusive branch head before treating this slice as final. PR #113 remains Draft; do not merge the combined integration PR while broader acceptance gates remain open.
 
+## 2026-12-26 — Eight-view identity-lock prompt acceptance slice
+
+- **Code head:** `850e9eb0eb4797b71ef71b762c1b537d2f41e658`.
+- **Canonical owner:** `src/lib/localDiffusionTurnaround.ts`; regression coverage in the existing `src/lib/localDiffusionTurnaround.test.ts`. No new source files or dependencies.
+- **Added behavior:** every yaw prompt now contains a persistent identity ledger, anatomical left/right side mapping for all eight views, same-hand held-item grip requirements, original style preservation, strict side profiles at 90°/270° and a true rear view at 180°. Sequential one-request-at-a-time execution, per-view deterministic seeds, capability-gated first-view reference conditioning and cancellation behavior are preserved.
+- **Exact code-head CI:** all 6/6 workflows passed — Validate `51950294583`, Web E2E `51950294591`, Agent API `51950294604`, MCP Bridge `51950294620`, Secret Scanning `51950294603`, Build/Deploy `51950294601`.
+- **E2E/Lighthouse:** desktop/mobile root app, IndexedDB asset store, legacy PWA and headless Godot checks passed. Lighthouse Performance 98/98/98; Accessibility/Best Practices/SEO 100/100/100; LCP 2305.7/2206.0/2198.5 ms; CLS 0.00773455; TBT 0/0/3 ms.
+- **Interpretation:** tests prove prompt directives and deterministic orchestration, not that a diffusion model renders identical anatomy or obeys every directional instruction. Actual image comparison, asymmetric marker/hand grip review, camera perspective studies and local-device inference remain unverified.
+- **Documentation updates:** `docs/LOCAL_AI_GENERATION_CONTRACT.md`, `docs/DEVELOPMENT_LOG.md`, and this ledger. Re-run all workflows on the documentation-inclusive head before final acceptance.
+
