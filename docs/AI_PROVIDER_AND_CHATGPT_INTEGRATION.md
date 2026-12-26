@@ -23,7 +23,7 @@ Server secrets and cost controls:
 
 **Cost-safety limitation:** these environment gates prevent accidental provider selection, but the Gemini Free Tier flag is an operator attestation—not an API-verifiable billing guarantee. Keep billing unlinked and check AI Studio's project tier/usage. When no allowed provider is configured, the browser uses the local procedural generator. That local path costs no AI-provider inference fees, but its quality/capabilities are materially narrower than a hosted frontier model.
 
-OpenAI requests use the Responses API with strict JSON Schema output. The existing QEngine output schema is translated server-side; the browser never receives either provider key. Both generation and refinement use the same provider policy. Request cancellation is propagated to OpenAI fetches and Gemini SDK calls where supported.
+The OpenAI Responses adapter is retained but inactive: the hard zero-fee policy rejects it before any network request, even if an old OpenAI key remains configured. The browser never receives provider keys. Gemini requests use the existing server-side client only after both Free Tier gates pass; request cancellation is propagated through the existing pipeline.
 
 ## 2. Capability boundaries
 
