@@ -23,6 +23,59 @@ export interface OfflineGamePlan {
   difficulty: number;
   worldDetail: number;
   characterAsset: boolean;
+  /** Bounded, negation-aware semantic cues that directly shape procedural scene output. */
+  semanticFeatures: readonly OfflineSemanticFeature[];
+}
+
+
+export type OfflineSemanticFeature =
+  | 'moonlit' | 'fog' | 'rain' | 'snow' | 'sunrise' | 'storm'
+  | 'temple' | 'ruins' | 'castle' | 'watchtower' | 'mushroom' | 'crystal'
+  | 'dragon' | 'robot' | 'wood' | 'metal' | 'stone' | 'ship' | 'bridge' | 'glass';
+
+const OFFLINE_SEMANTIC_FEATURE_RULES: readonly {
+  id: OfflineSemanticFeature;
+  pattern: RegExp;
+}[] = [
+  { id: 'moonlit', pattern: /\b(moonlit|moonlight|moon|rembulan|cahaya bulan)\b/iu },
+  { id: 'fog', pattern: /\b(fog|foggy|mist|misty|kabut|berkabut)\b/iu },
+  { id: 'rain', pattern: /\b(rain|rainy|rainfall|hujan|gerimis)\b/iu },
+  { id: 'snow', pattern: /\b(snow|snowy|snowfall|salju|bersalju)\b/iu },
+  { id: 'sunrise', pattern: /\b(sunrise|sunset|dawn|dusk|fajar|senja)\b/iu },
+  { id: 'storm', pattern: /\b(storm|stormy|lightning|thunder|badai|petir)\b/iu },
+  { id: 'temple', pattern: /\b(temple|shrine|kuil|candi|pura)\b/iu },
+  { id: 'ruins', pattern: /\b(ruins|ruined|rubble|reruntuhan)\b/iu },
+  { id: 'castle', pattern: /\b(castle|palace|fortress|kastil|istana|benteng)\b/iu },
+  { id: 'watchtower', pattern: /\b(watchtower|guard tower|lookout tower|menara pengawas|tower|menara)\b/iu },
+  { id: 'mushroom', pattern: /\b(mushroom|fungi|mushrooms|jamur)\b/iu },
+  { id: 'crystal', pattern: /\b(crystal|crystalline|gemstone|kristal|batu permata)\b/iu },
+  { id: 'dragon', pattern: /\b(dragon|naga|wyvern)\b/iu },
+  { id: 'robot', pattern: /\b(robot|android|mech|mecha)\b/iu },
+  { id: 'wood', pattern: /\b(wood|wooden|timber|kayu|bambu|bamboo)\b/iu },
+  { id: 'metal', pattern: /\b(metal|metallic|steel|iron|logam|besi)\b/iu },
+  { id: 'stone', pattern: /\b(stone|rocky|masonry|marble|batu|batuan|marmer)\b/iu },
+  { id: 'ship', pattern: /\b(ship|boat|vessel|kapal|perahu)\b/iu },
+  { id: 'bridge', pattern: /\b(bridge|jembatan)\b/iu },
+  { id: 'glass', pattern: /\b(glass|glasslike|glass-like|kaca)\b/iu },
+];
+
+const NEGATED_FEATURE_PREFIX = /\b(no|not|without|exclude|excluding|avoid|avoiding|never|tanpa|bukan|jangan|hindari)\s+(?:[\p{L}\p{N}_-]+\s+){0,3}$/iu;
+
+/** Extract only supported positive cues; a negated feature never enters the scene plan. */
+export function extractOfflineSemanticFeatures(prompt: string): OfflineSemanticFeature[] {
+  const normalized = prompt.normalize('NFC').slice(0, 12_000);
+  return OFFLINE_SEMANTIC_FEATURE_RULES
+    .filter(({ pattern }) => {
+      const matcher = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : pattern.flags + 'g');
+      let match: RegExpExecArray | null;
+      while ((match = matcher.exec(normalized)) !== null) {
+        const prefix = normalized.slice(Math.max(0, match.index - 56), match.index);
+        if (!NEGATED_FEATURE_PREFIX.test(prefix)) return true;
+        if (matcher.lastIndex === match.index) matcher.lastIndex += 1;
+      }
+      return false;
+    })
+    .map(({ id }) => id);
 }
 
 const PALETTES: ReadonlyArray<readonly [string, string, string, string]> = [
@@ -202,6 +255,7 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     difficulty: 1 + (mixedSeed % 4),
     worldDetail: 3 + ((mixedSeed >>> 5) % 6),
     characterAsset: /\b(character|karakter|humanoid|hero|protagonist|npc|monster|creature|avatar|sprite|tokoh|pahlawan|musuh)\b/i.test(prompt),
+    semanticFeatures: extractOfflineSemanticFeatures(prompt),
   };
 }
 
@@ -269,9 +323,34 @@ function buildOfflineSceneSvg(plan: OfflineGamePlan): string {
     default:
       motif = `<circle cx="780" cy="150" r="68" fill="${gold}" opacity=".12"/><path d="M0 270 Q240 210 480 270 T960 260" fill="none" stroke="${danger}" stroke-width="3" opacity=".18"/>`;
   }
+
+  const semanticOverlay: Record<OfflineSemanticFeature, string> = {
+    moonlit: '<g data-qengine-feature="moonlit"><circle cx="746" cy="112" r="62" fill="' + gold + '" opacity=".12"/><circle cx="746" cy="112" r="39" fill="' + gold + '" opacity=".48"/></g>',
+    fog: '<g data-qengine-feature="fog" fill="#e2e8f0" opacity=".14"><path d="M0 280Q160 235 320 280T640 280T960 280V355Q800 320 640 355T320 355T0 355Z"/><path d="M0 340Q180 300 360 340T720 340T960 340V405H0Z" opacity=".7"/></g>',
+    rain: '<g data-qengine-feature="rain" stroke="#bfdbfe" stroke-width="2" opacity=".48"><path d="M85 40L65 88M190 18L170 66M305 76L285 124M420 28L400 76M535 62L515 110M650 14L630 62M765 70L745 118M880 22L860 70"/></g>',
+    snow: '<g data-qengine-feature="snow" fill="#f8fafc" opacity=".72"><circle cx="112" cy="120" r="4"/><circle cx="246" cy="205" r="3"/><circle cx="380" cy="94" r="5"/><circle cx="532" cy="188" r="3"/><circle cx="684" cy="118" r="4"/><circle cx="842" cy="220" r="5"/></g>',
+    sunrise: '<g data-qengine-feature="sunrise"><circle cx="760" cy="276" r="66" fill="' + gold + '" opacity=".34"/><path d="M660 300Q760 205 860 300" fill="none" stroke="' + gold + '" stroke-width="8" opacity=".55"/></g>',
+    storm: '<g data-qengine-feature="storm" fill="' + gold + '" stroke="' + gold + '" opacity=".68"><path d="M728 30L680 155H725L694 244L790 104H740L772 30Z"/></g>',
+    temple: '<g data-qengine-feature="temple" fill="' + background + '" stroke="' + gold + '" stroke-width="6" opacity=".82"><path d="M615 350V250L680 195L745 250V350Z"/><path d="M600 250L680 175L760 250M625 350V270H650V350M670 350V270H695V350M715 350V270H740V350M590 355H770V374H590Z"/></g>',
+    ruins: '<g data-qengine-feature="ruins" fill="none" stroke="' + gold + '" stroke-width="11" opacity=".64"><path d="M580 360V235L602 215L625 235V360M680 360V275L704 254L725 275V360M760 360V190L782 165"/></g>',
+    castle: '<g data-qengine-feature="castle" fill="' + background + '" stroke="' + accent + '" stroke-width="5" opacity=".84"><path d="M590 360V235H650V360M650 360V190H760V360M760 360V235H820V360M580 235L620 190L660 235M640 190L705 135L770 190M750 235L790 190L830 235"/></g>',
+    watchtower: '<g data-qengine-feature="watchtower" fill="' + background + '" stroke="' + gold + '" stroke-width="6" opacity=".88"><path d="M710 365L730 205H790L810 365Z"/><path d="M700 205L760 150L820 205Z"/><path d="M720 240H800M728 280H792M736 320H784"/></g>',
+    mushroom: '<g data-qengine-feature="mushroom" fill="' + danger + '" stroke="' + gold + '" stroke-width="3" opacity=".88"><path d="M190 355V310Q165 270 125 300Q155 238 210 260Q265 238 295 300Q255 270 230 310V355Z"/><path d="M830 380V340Q805 308 775 330Q800 280 840 300Q880 280 905 330Q870 308 855 340V380Z"/></g>',
+    crystal: '<g data-qengine-feature="crystal" fill="' + accent + '" stroke="#e0f2fe" stroke-width="3" opacity=".76"><path d="M500 360L535 250L570 360Z"/><path d="M540 360L590 205L640 360Z"/><path d="M620 360L660 275L700 360Z"/></g>',
+    dragon: '<g data-qengine-feature="dragon" fill="none" stroke="' + danger + '" stroke-width="18" stroke-linecap="round" opacity=".7"><path d="M260 245Q330 165 410 225T555 215Q605 185 630 130M380 220L335 160L445 205M560 215L625 168L655 238"/></g>',
+    robot: '<g data-qengine-feature="robot" fill="' + accent + '" stroke="' + gold + '" stroke-width="5" opacity=".82"><rect x="780" y="220" width="76" height="90" rx="12"/><rect x="790" y="175" width="56" height="45" rx="10"/><path d="M808 175V153M828 175V153M790 310L772 365M846 310L864 365M780 245H750M856 245H886"/></g>',
+    wood: '<g data-qengine-feature="wood" fill="none" stroke="' + gold + '" stroke-width="4" opacity=".34"><path d="M80 360V250M96 360V250M112 360V250M128 360V250M144 360V250M160 360V250M176 360V250"/></g>',
+    metal: '<g data-qengine-feature="metal" fill="none" stroke="#cbd5e1" stroke-width="5" opacity=".55"><path d="M525 320H625M525 345H625M545 300V365M605 300V365"/><circle cx="545" cy="310" r="5"/><circle cx="605" cy="310" r="5"/></g>',
+    stone: '<g data-qengine-feature="stone" fill="' + background + '" stroke="' + gold + '" stroke-width="3" opacity=".54"><path d="M220 400L245 380L285 388L300 420H230Z"/><path d="M315 432L345 395L390 407L405 445H320Z"/></g>',
+    ship: '<g data-qengine-feature="ship" fill="' + background + '" stroke="' + gold + '" stroke-width="5" opacity=".8"><path d="M560 330H770L730 380H600Z"/><path d="M665 330V180L745 290H665M650 215L590 300H650"/></g>',
+    bridge: '<g data-qengine-feature="bridge" fill="none" stroke="' + gold + '" stroke-width="11" opacity=".68"><path d="M90 355Q260 210 430 355M90 355H430M150 315V355M215 270V355M305 270V355M370 315V355"/></g>',
+    glass: '<g data-qengine-feature="glass" fill="#bae6fd" stroke="#e0f2fe" stroke-width="3" opacity=".28"><path d="M420 350L455 215L490 350Z"/><path d="M455 215V350M435 300H475"/></g>',
+  };
+  const semanticMarkup = plan.semanticFeatures.map((feature) => semanticOverlay[feature]).join('');
+
   const layerContent: Record<string, string> = {
     sky: stars,
-    backdrop: motif,
+    backdrop: motif + semanticMarkup,
     playfield: terrain,
     foreground: `<path d="M0 390 Q240 330 480 388 T960 370 V540 H0Z" fill="url(#ground)"/><path d="M0 460 Q220 405 450 452 T960 440" fill="none" stroke="${gold}" stroke-width="2" opacity=".22"/>`,
   };
@@ -285,7 +364,7 @@ function buildOfflineSceneSvg(plan: OfflineGamePlan): string {
   const parallaxMarkup = parallaxLayers.map((layer) =>
     `<g data-parallax-layer="${layer.id}" data-depth="${layer.depth.toFixed(2)}" transform="translate(${layer.offsetX ?? 0} ${layer.offsetY ?? 0}) scale(${layer.scale ?? 1})" opacity="${layer.opacity ?? 1}">${layerContent[layer.id]}</g>`
   ).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" data-theme="${plan.theme}" data-parallax-contract="qengine.parallax/v1" width="960" height="540" viewBox="0 0 960 540">
+  return `<svg xmlns="http://www.w3.org/2000/svg" data-theme="${plan.theme}" data-qengine-semantic-features="${plan.semanticFeatures.join(' ')}" data-parallax-contract="qengine.parallax/v1" width="960" height="540" viewBox="0 0 960 540">
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${background}"/><stop offset="1" stop-color="#020617"/></linearGradient><linearGradient id="ground" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${accent}" stop-opacity=".28"/><stop offset="1" stop-color="${background}" stop-opacity=".04"/></linearGradient></defs>
 <rect width="960" height="540" fill="url(#sky)"/>${parallaxMarkup}
 </svg>`;
