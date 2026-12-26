@@ -99,7 +99,8 @@ export async function generateLocalDiffusionTurnaround(
     const viewPrompt = buildLocalDiffusionPrompt(
       `Character turnaround study. Preserve the same subject identity, facial features, costume, proportions, silhouette, materials, palette, lighting, camera elevation, orthographic scale and ground pivot across all eight views. This is view ${index + 1} of 8. Do not redesign the character. ${viewIdentityRules} ${referenceConditioningApplied && index > 0 ? 'Use the supplied first-view reference image as the immutable identity anchor; change only the orthographic yaw and do not reinterpret the face, costume or proportions.' : ''} ${prompt}`,
       options.role ?? 'character',
-      view
+      view,
+      seed
     );
     const image = await generateLocalDiffusionImage({
       ...options,
