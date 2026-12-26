@@ -459,11 +459,13 @@ export function sliceSpriteSheetRgba(
   const alphaThreshold = options.alphaThreshold ?? 0;
   const maxOutputBytes = options.maxOutputBytes ?? MAX_SPRITE_SHEET_OUTPUT_BYTES;
   const frameLabels = options.frameLabels;
+  if (frameLabels !== undefined && (!Array.isArray(frameLabels) || frameLabels.length !== frameCount ||
+      frameLabels.some((label) => typeof label !== 'string' || !label.trim() || label.length > 48))) {
+    throw new Error('SPRITE_SHEET_LABELS_INVALID');
+  }
   if (typeof trimTransparent !== 'boolean' ||
       !Number.isInteger(alphaThreshold) || alphaThreshold < 0 || alphaThreshold > 255 ||
-      !Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 0 || maxOutputBytes > MAX_SPRITE_SHEET_OUTPUT_BYTES ||
-      (frameLabels !== undefined && (!Array.isArray(frameLabels) || frameLabels.length !== frameCount ||
-        frameLabels.some((label) => typeof label !== 'string' || !label.trim() || label.length > 48)))) {
+      !Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 0 || maxOutputBytes > MAX_SPRITE_SHEET_OUTPUT_BYTES) {
     throw new Error('SPRITE_SHEET_OPTIONS_INVALID');
   }
 
