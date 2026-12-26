@@ -98,6 +98,10 @@ const CHARACTER_CAMERA_STUDIES: readonly CharacterCameraStudy[] = [
 export interface CreativeVariationInput {
   prompt: string;
   visualStyle?: string;
+  /** Explicit gameplay genre; included in variation identity and art direction. */
+  genre?: string;
+  /** Explicit target asset role; included in variation identity and task-specific constraints. */
+  assetRole?: string;
   /** Fresh per-request salt. Reuse it to replay the exact same plan. */
   seed: number;
   variationIndex: number;
@@ -110,6 +114,8 @@ export interface CreativeVariationPlan {
   seed: number;
   variationIndex: number;
   visualStyle: string;
+  genre: string;
+  assetRole: string;
   camera: CreativeCamera;
   palette: CreativePalette;
   lineLanguage: CreativeLineLanguage;
@@ -219,6 +225,64 @@ function extractConstraints(prompt: string): string[] {
   return result;
 }
 
+function inferCreativeGenre(prompt: string): string {
+  const rules: ReadonlyArray<readonly [RegExp, string]> = [
+    [/\\b(horror|survival horror|hantu|horor)\\b/i, 'horror'],
+    [/\\b(rpg|role.?playing|fantasy quest)\\b/i, 'rpg'],
+    [/\\b(platformer|platform game|side.?scroll)\\b/i, 'platformer'],
+    [/\\b(puzzle|match.?3|logic game)\\b/i, 'puzzle'],
+    [/\\b(strategy|tower defense|tactical)\\b/i, 'strategy'],
+    [/\\b(racing|racer|balapan)\\b/i, 'racing'],
+    [/\\b(shooter|fps|tps|bullet hell)\\b/i, 'shooter'],
+    [/\\b(simulation|simulator|farming sim)\\b/i, 'simulation'],
+    [/\\b(survival|crafting|roguelike)\\b/i, 'survival'],
+    [/\\b(adventure|exploration|petualangan)\\b/i, 'adventure'],
+    [/\\b(action|combat|fighting|beat.?em.?up)\\b/i, 'action'],
+  ];
+  return rules.find(([pattern]) => pattern.test(prompt))?.[1] ?? 'general';
+}
+
+function inferAssetRole(prompt: string): string {
+  const rules: ReadonlyArray<readonly [RegExp, string]> = [
+    [/\\b(hud|heads.?up display|ui overlay)\\b/i, 'hud'],
+    [/\\b(spritesheet|sprite sheet|atlas)\\b/i, 'spritesheet'],
+    [/\\b(character|karakter|humanoid|hero|protagonist|npc|enemy|monster|creature)\\b/i, 'character'],
+    [/\\b(parallax|background layer)\\b/i, 'parallax'],
+    [/\\b(tile.?set|tileset|seamless tile)\\b/i, 'tile'],
+    [/\\b(texture|pbr material|albedo|roughness map)\\b/i, 'texture'],
+    [/\\b(vfx|particle|visual effect)\\b/i, 'vfx'],
+    [/\\b(mesh|3d model|gltf|glb)\\b/i, 'mesh'],
+    [/\\b(shader)\\b/i, 'shader'],
+    [/\\b(audio|sound effect|music|soundtrack)\\b/i, 'audio'],
+    [/\\b(video|cinematic|cutscene)\\b/i, 'video'],
+    [/\\b(prop|item|weapon|furniture|object)\\b/i, 'prop'],
+    [/\\b(scene|environment|level|map|world)\\b/i, 'scene'],
+    [/\\b(web|website|landing page)\\b/i, 'web'],
+  ];
+  return rules.find(([pattern]) => pattern.test(prompt))?.[1] ?? 'general';
+}
+
+function assetRoleDirective(role: string): string {
+  const directives: Record<string, string> = {
+    character: 'ASSET ROLE: character; prioritize readable anatomy, silhouette, identity, pivot, consistent costume and animation-ready separation.',
+    scene: 'ASSET ROLE: scene; prioritize playable-space composition, navigation landmarks, collision-readable ground plane and layered depth.',
+    prop: 'ASSET ROLE: prop; isolate one reusable object with scale cues, clean silhouette, origin/pivot and material separation.',
+    hud: 'ASSET ROLE: HUD; prioritize legibility at phone scale, safe areas, contrast, touch targets and non-overlapping hierarchy.',
+    parallax: 'ASSET ROLE: parallax; separate depth layers with stable ordering, matching horizon and loop-safe edges.',
+    spritesheet: 'ASSET ROLE: spritesheet; use equal-size non-overlapping cells, consistent pivots, transparent padding and frame metadata.',
+    tile: 'ASSET ROLE: tile; enforce seamless opposite edges, stable texel density and no visible seams.',
+    texture: 'ASSET ROLE: texture; separate albedo, roughness, metallic, normal and ambient-occlusion intent; preserve material scale.',
+    vfx: 'ASSET ROLE: VFX; use clear temporal staging, consistent frame bounds, readable alpha and no clipped particles.',
+    mesh: 'ASSET ROLE: mesh; prioritize watertight topology where applicable, scale, normals, UVs and export validation.',
+    shader: 'ASSET ROLE: shader; preserve target shading model, bounded complexity and mobile-friendly instruction cost.',
+    audio: 'ASSET ROLE: audio; define sample rate, channel layout, loudness headroom, loop points and transient clarity.',
+    video: 'ASSET ROLE: video; define shot continuity, frame cadence, motion direction, duration and codec constraints.',
+    web: 'ASSET ROLE: web; prioritize responsive layout, accessible contrast, semantic structure and touch ergonomics.',
+    general: 'ASSET ROLE: general reusable asset; keep scope explicit and output independently reusable.',
+  };
+  return directives[role] ?? directives.general!;
+}
+
 function isCharacterAsset(prompt: string): boolean {
   return /\b(character|karakter|humanoid|hero|protagonist|npc|enemy|monster|creature|sprite|spritesheet|turnaround|walk.?cycle|game asset|asset karakter)\b/i.test(prompt);
 }
@@ -236,8 +300,10 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
 
   const prompt = input.prompt.normalize('NFC').slice(0, 16_384);
   const normalized = prompt.toLowerCase();
+  const genre = (input.genre?.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 48) || inferCreativeGenre(prompt));
+  const assetRole = (input.assetRole?.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 48) || inferAssetRole(prompt));
   const seed = input.seed >>> 0;
-  const base = seedHash(`${normalized}|seed:${seed}`);
+  const base = seedHash(`${normalized}|genre:${genre}|role:${assetRole}|seed:${seed}`);
   const variation = input.variationIndex;
   const requestedCamera = explicitCamera(prompt);
   const camera = requestedCamera ?? pick(CAMERAS, base >>> 3, variation, 1);
@@ -311,6 +377,8 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     : '';
 
   const direction = [
+    `GAMEPLAY GENRE: ${genre}. Shape visual language, readability and encounter affordances for this genre.`,
+    assetRoleDirective(assetRole),
     `CREATIVE VARIATION ${variationId}: vary the visual solution for this generation, not the requested subject.`,
     `Art style: ${visualStyle}; camera: ${camera}; palette: ${palette}; line language: ${lineLanguage}; surface: ${surface}; composition: ${composition}.`,
     `Art direction: ${artDirector}; lighting: ${lighting}; silhouette: ${silhouette}; detail density: ${detailDensity}.`,
@@ -331,6 +399,8 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     seed,
     variationIndex: variation,
     visualStyle,
+    genre,
+    assetRole,
     camera,
     palette,
     lineLanguage,
