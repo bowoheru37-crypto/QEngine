@@ -64,7 +64,8 @@ test('constructive plans are reproducible, seed-varied and include the complete 
   assert.equal(first.photorealismProfile.cameraSystem.orthographicForSpriteSheets, true);
   assert.match(first.promptGuidance, /Loomis scaffold/);
   assert.match(first.promptGuidance, /Notan 2-value check/);
-  assert.match(first.promptGuidance, /Scott Robertson/);
+  assert.ok(first.masterMethods.includes('Andrew Loomis Proportional Head & Body Scaffold'));
+  assert.ok(first.masterMethods.includes('Hogarth Dynamic Foreshortening'));
   assert.ok(first.validationChecks.length >= 3);
 });
 
