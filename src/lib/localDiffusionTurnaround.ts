@@ -99,7 +99,8 @@ export async function generateLocalDiffusionTurnaround(
       `Eight-view character turnaround; same subject identity, face, costume, proportions, silhouette, materials, palette, lighting, orthographic scale and ground pivot. View ${index + 1}/8. ${viewIdentityRules} ${referenceConditioningApplied && index > 0 ? 'Use the first-view reference as the immutable identity anchor; change only orthographic yaw.' : ''} ${prompt}`,
       options.role ?? 'character',
       view,
-      seed
+      seed,
+      prompt
     );
     const image = await generateLocalDiffusionImage({
       ...options,
