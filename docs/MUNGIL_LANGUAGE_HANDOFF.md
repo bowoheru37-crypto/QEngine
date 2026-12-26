@@ -3,13 +3,13 @@
 > Current continuation point for Mungil work in QEngine. Use the canonical toolchain, typed-functions contract, execution ledger and chronological log below. Do not revive or copy older branch implementations without a file- and behavior-level comparison.
 
 - Repository: https://github.com/bowoheru37-crypto/QEngine
-- Mainline baseline for this integration: aef4490d151dd5e9e52b3e740900df401ea71a11
-- Active selective integration PR: [#79 — Mungil Workbench](../pull/79)
-- Historical source PR: [#38 — Mungil VM and Workbench](../pull/38) (Draft; not merged)
-- Tracking issue: [#30 — Mungil Language/WASM toolchain](../issues/30)
-- Selective integration branch: integration/mungil-workbench-mainline
-- Code head with completed exact-head CI: b814a26f199694d22136c5d2ec15f42d4189d019
-- Last local workspace enhancement date: 2026-12-23 (v0.4.0 Web Audiovisual Backend, Prompt Studio & Multi-File Web AV Export)
+- Current repository authority: `main` (QEngine audit baseline `803a2c6764895661342de9f2561de9c45af121a8`; see the Web Execution Ledger for the live head and CI state).
+- Active Mungil integration PR: **none**. PR [#79 — Mungil Workbench](../pull/79) was merged on 2026-12-15 (`40ed88edeb5dbfe4e67d992856449f8e4df5a150`).
+- Historical source PR: [#38 — Mungil VM and Workbench](../pull/38) (closed unmerged; retain as historical evidence, not an active integration gate).
+- Tracking issue: [#30 — Mungil Language/WASM toolchain](../issues/30) remains OPEN for the remaining module/import, source-map debugging and external host capability ABI work.
+- Historical selective integration branch: `integration/mungil-workbench-mainline`; do not revive it without a fresh mainline comparison.
+- Historical code head with completed exact-head CI: `b814a26f199694d22136c5d2ec15f42d4189d019`. This is not a claim that the current main head has passed all workflows.
+- Last documented local workspace enhancement: 2026-12-23 (v0.4.0 Web Audiovisual Backend, Prompt Studio & Multi-File Web AV Export).
 
 ## 1. Canonical ownership
 
@@ -73,5 +73,14 @@ Historical pushed CI code head: `b814a26f199694d22136c5d2ec15f42d4189d019` (PASS
 
 ## 4. Next gated actions
 
-1. Commit and push local workspace updates to GitHub and obtain fresh exact-head GitHub Actions runs (`Validate`, `E2E`, `Secret Scanning`, `Build & Deploy`).
-2. Keep tracking issue [#30](../issues/30) scoped cleanly: typed-to-MGB2/WASM32/C99 lowering is now complete and verified; remaining longer-term items in #30 are multi-file `import`/module resolution, source-map debugging, and full external host capability ABI adapters.
+1. Treat the v0.4.0 implementation and 2026-12-23 local test/bundle results above as historical implementation evidence; re-run exact-head CI against the current mainline before release. Current mainline CI regressions and their repair attempt are recorded in [the Web Execution Ledger](WEB_EXECUTION_LEDGER.md) and PR #115.
+2. Keep tracking issue [#30](../issues/30) scoped cleanly: typed-to-MGB2/WASM32/C99 lowering is implemented and documented; remaining longer-term items are multi-file `import`/module resolution, source-map debugging, and full external host capability ABI adapters. Do not create another compiler, VM, typed IR or workbench.
+
+
+## 5. Mainline and issue reconciliation — 2026-12-27
+
+- PR #79 is merged; it is not an active selective integration PR. PR #38 is closed unmerged and remains historical only.
+- The current Mungil ownership map is the one in section 1. The production compiler/VM, typed IR/parser/compiler/runtime and browser workbench each have one canonical owner; do not create parallel implementations.
+- Issue #30 remains open for multi-file module resolution, source-map debugging and external host capability ABI adapters. Existing typed-to-MGB2/WASM32/C99 lowering is documented as implemented; it must still be revalidated against the current exact mainline CI before a release claim.
+- The local workspace verification dated 2026-12-23 is historical evidence, not a substitute for current exact-head CI or physical-device acceptance.
+- Current repository-wide blockers, PR #115 and CI conclusions are maintained only in `docs/WEB_EXECUTION_LEDGER.md`; this handoff does not duplicate the live status table.
