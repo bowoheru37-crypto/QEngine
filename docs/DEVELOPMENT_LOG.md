@@ -1771,3 +1771,12 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - Exact-head CI for `a86a9312b6b0b7b1942586556ebcf18dbc82e3c1` was queued when inspected. Do not claim test success until all final-head workflows complete.
 - No new file, npm dependency, model weight, provider, network fallback or source deletion was introduced. Mainline and source branch history remain unchanged.
 - Remaining acceptance: live local model smoke test, visual anatomy/material review, reference-conditioned eight-view consistency, and physical low-entry Android profiling. This is stronger prompt conditioning, not proof of photorealistic output or a rigged/animated character.
+
+## 2026-12-26 — Connected generator repository audit
+
+- Inspected relevant source trees in MungilEngine, Mungil-engine-prompt-, T3d-Engine, graphics-design-editor, asset-craft-studio and Gengine; cross-checked their responsibilities against QEngine's canonical prompt, memory, procedural, local diffusion and asset modules.
+- Mungil-engine-prompt- has an MIT license and useful TypeScript procedural/humanoid references, but its tested low-poly GLB is static: tests assert a bone-name hierarchy while animationCount is zero. Its larger package uses Three.js; no dependency or duplicate pipeline was added.
+- MungilEngine contains Kotlin LocalAiCore/GamePromptAnalyzer and a large Three.js humanoid pipeline, but no root LICENSE was found in the inspected tree. Its runtime is not a direct QEngine web import; selected architecture ideas remain references.
+- T3d-Engine and graphics-design-editor contain platform-specific procedural/drawing algorithms but no root LICENSE was found in their inspected trees; no direct vendoring. The Android drawing implementation includes recursive flood-fill and needs resource hardening before reuse.
+- asset-craft-studio overlaps persistence/asset-library responsibilities; Gengine has no relevant generator source. The Grok Workspace inventory is 312 entries plus a nested 70-entry GenQ app archive; separate app shell, auth, database and build artifacts were excluded.
+- Detailed decisions were added to `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`. No source file, package, dependency, provider, model weight or parallel subsystem was added in this audit.
