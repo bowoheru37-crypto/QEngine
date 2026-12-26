@@ -379,13 +379,33 @@ export function parseSpriteAtlasFrames(text: string): GameAssetAtlasFrame[] {
   return frames;
 }
 
-export interface SpriteSheetRgbaFrame extends GameAssetAtlasFrame {
+export interface SpriteSheetRgbaFrame {
   index: number;
   row: number;
   column: number;
+  name: string;
+  /** Frame origin in the original sheet. */
+  x: number;
+  y: number;
+  sourceWidth: number;
+  sourceHeight: number;
+  /** Crop rectangle relative to the original equal-size cell. */
+  trimRect: { x: number; y: number; width: number; height: number };
+  /** Default bottom-center pivot, expressed in the cropped frame coordinate space. */
+  pivot: { x: number; y: number };
+  width: number;
+  height: number;
   pixels: Uint8ClampedArray;
   alphaBounds: { x: number; y: number; width: number; height: number } | null;
   visiblePixelRatio: number;
+  empty: boolean;
+}
+
+export interface SpriteSheetRgbaSliceOptions {
+  frameLabels?: readonly string[];
+  trimTransparent?: boolean;
+  alphaThreshold?: number;
+  maxOutputBytes?: number;
 }
 
 export interface SpriteSheetRgbaSliceResult {
@@ -396,15 +416,17 @@ export interface SpriteSheetRgbaSliceResult {
   frameWidth: number;
   frameHeight: number;
   frameCount: number;
+  outputBytes: number;
   layout: 'row-major';
   frames: SpriteSheetRgbaFrame[];
 }
 
 const MAX_SPRITE_SHEET_PIXELS = 4_194_304;
+const MAX_SPRITE_SHEET_OUTPUT_BYTES = 16 * 1024 * 1024;
 
 /**
- * Slices an already-decoded RGBA sprite sheet without cropping, background
- * removal, mirroring or mutation. Equal cells preserve a stable animation pivot.
+ * Bounded row-major RGBA sprite slicing. Input bytes are never mutated;
+ * optional transparent trimming preserves source rectangles and a bottom-center pivot.
  */
 export function sliceSpriteSheetRgba(
   rgba: Uint8Array | Uint8ClampedArray,
@@ -412,75 +434,105 @@ export function sliceSpriteSheetRgba(
   height: number,
   columns: number,
   rows: number,
-  frameLabels?: readonly string[],
+  options: SpriteSheetRgbaSliceOptions = {},
 ): SpriteSheetRgbaSliceResult {
-  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 4096 || height > 4096) {
+  if (!(rgba instanceof Uint8Array || rgba instanceof Uint8ClampedArray) ||
+      !Number.isSafeInteger(width) || !Number.isSafeInteger(height) ||
+      width < 1 || height < 1 || width > 4096 || height > 4096) {
     throw new Error('SPRITE_SHEET_DIMENSIONS_INVALID');
   }
-  if (width * height > MAX_SPRITE_SHEET_PIXELS) throw new Error('SPRITE_SHEET_PIXEL_LIMIT');
-  if (rgba.length !== width * height * 4) throw new Error('SPRITE_SHEET_RGBA_INVALID');
-  if (!Number.isInteger(columns) || !Number.isInteger(rows) || columns < 1 || rows < 1 || columns > 8 || rows > 8 || columns * rows > 64) {
+  const expectedBytes = width * height * 4;
+  if (!Number.isSafeInteger(expectedBytes) || width * height > MAX_SPRITE_SHEET_PIXELS) {
+    throw new Error('SPRITE_SHEET_PIXEL_LIMIT');
+  }
+  if (rgba.byteLength !== expectedBytes) throw new Error('SPRITE_SHEET_RGBA_INVALID');
+  if (!Number.isSafeInteger(columns) || !Number.isSafeInteger(rows) ||
+      columns < 1 || rows < 1 || columns > 8 || rows > 8 || columns * rows > 64 ||
+      width % columns !== 0 || height % rows !== 0) {
     throw new Error('SPRITE_SHEET_GRID_INVALID');
   }
-  if (width % columns !== 0 || height % rows !== 0) throw new Error('SPRITE_SHEET_GRID_INVALID');
-  const frameCount = columns * rows;
-  if (frameLabels && (frameLabels.length !== frameCount || frameLabels.some((label) => typeof label !== 'string' || !label.trim() || label.length > 48))) {
-    throw new Error('SPRITE_SHEET_LABELS_INVALID');
-  }
 
+  const frameCount = columns * rows;
   const frameWidth = width / columns;
   const frameHeight = height / rows;
-  const frames: SpriteSheetRgbaFrame[] = [];
-  for (let row = 0; row < rows; row += 1) {
-    for (let column = 0; column < columns; column += 1) {
-      const index = row * columns + column;
-      const pixels = new Uint8ClampedArray(frameWidth * frameHeight * 4);
-      let minX = frameWidth;
-      let minY = frameHeight;
-      let maxX = -1;
-      let maxY = -1;
-      let visiblePixels = 0;
-
-      for (let y = 0; y < frameHeight; y += 1) {
-        const sourceRow = ((row * frameHeight + y) * width + column * frameWidth) * 4;
-        const targetRow = y * frameWidth * 4;
-        for (let x = 0; x < frameWidth; x += 1) {
-          const sourceIndex = sourceRow + x * 4;
-          const targetIndex = targetRow + x * 4;
-          const alpha = rgba[sourceIndex + 3] ?? 0;
-          pixels[targetIndex] = rgba[sourceIndex] ?? 0;
-          pixels[targetIndex + 1] = rgba[sourceIndex + 1] ?? 0;
-          pixels[targetIndex + 2] = rgba[sourceIndex + 2] ?? 0;
-          pixels[targetIndex + 3] = alpha;
-          if (alpha > 0) {
-            visiblePixels += 1;
-            minX = Math.min(minX, x);
-            minY = Math.min(minY, y);
-            maxX = Math.max(maxX, x);
-            maxY = Math.max(maxY, y);
-          }
-        }
-      }
-
-      frames.push({
-        index,
-        row,
-        column,
-        name: (frameLabels?.[index] ?? 'frame_' + String(index).padStart(2, '0')).trim().slice(0, 48),
-        x: column * frameWidth,
-        y: row * frameHeight,
-        w: frameWidth,
-        h: frameHeight,
-        pixels,
-        alphaBounds: visiblePixels > 0
-          ? { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 }
-          : null,
-        visiblePixelRatio: visiblePixels / (frameWidth * frameHeight),
-      });
-    }
+  const trimTransparent = options.trimTransparent ?? true;
+  const alphaThreshold = options.alphaThreshold ?? 0;
+  const maxOutputBytes = options.maxOutputBytes ?? MAX_SPRITE_SHEET_OUTPUT_BYTES;
+  const frameLabels = options.frameLabels;
+  if (typeof trimTransparent !== 'boolean' ||
+      !Number.isInteger(alphaThreshold) || alphaThreshold < 0 || alphaThreshold > 255 ||
+      !Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 0 || maxOutputBytes > MAX_SPRITE_SHEET_OUTPUT_BYTES ||
+      (frameLabels !== undefined && (!Array.isArray(frameLabels) || frameLabels.length !== frameCount ||
+        frameLabels.some((label) => typeof label !== 'string' || !label.trim() || label.length > 48)))) {
+    throw new Error('SPRITE_SHEET_OPTIONS_INVALID');
   }
 
-  return { width, height, columns, rows, frameWidth, frameHeight, frameCount, layout: 'row-major', frames };
+  const frames: SpriteSheetRgbaFrame[] = [];
+  let outputBytes = 0;
+  for (let index = 0; index < frameCount; index += 1) {
+    const row = Math.floor(index / columns);
+    const column = index % columns;
+    const sourceX = column * frameWidth;
+    const sourceY = row * frameHeight;
+    let minX = frameWidth;
+    let minY = frameHeight;
+    let maxX = -1;
+    let maxY = -1;
+    let visiblePixels = 0;
+
+    for (let y = 0; y < frameHeight; y += 1) {
+      for (let x = 0; x < frameWidth; x += 1) {
+        const alpha = rgba[((sourceY + y) * width + sourceX + x) * 4 + 3] ?? 0;
+        if (alpha > alphaThreshold) {
+          visiblePixels += 1;
+          minX = Math.min(minX, x);
+          minY = Math.min(minY, y);
+          maxX = Math.max(maxX, x);
+          maxY = Math.max(maxY, y);
+        }
+      }
+    }
+
+    const empty = visiblePixels === 0;
+    const alphaBounds = empty ? null : {
+      x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1,
+    };
+    const cropX = empty || !trimTransparent ? 0 : minX;
+    const cropY = empty || !trimTransparent ? 0 : minY;
+    const cropWidth = empty && trimTransparent ? 0 : trimTransparent ? maxX - minX + 1 : frameWidth;
+    const cropHeight = empty && trimTransparent ? 0 : trimTransparent ? maxY - minY + 1 : frameHeight;
+    const byteLength = cropWidth * cropHeight * 4;
+    if (!Number.isSafeInteger(byteLength) || outputBytes + byteLength > maxOutputBytes) {
+      throw new Error('SPRITE_SHEET_OUTPUT_BUDGET_EXCEEDED');
+    }
+
+    const pixels = new Uint8ClampedArray(byteLength);
+    const rowBytes = cropWidth * 4;
+    for (let y = 0; y < cropHeight; y += 1) {
+      const sourceStart = ((sourceY + cropY + y) * width + sourceX + cropX) * 4;
+      pixels.set(rgba.subarray(sourceStart, sourceStart + rowBytes), y * rowBytes);
+    }
+    outputBytes += byteLength;
+
+    const name = (frameLabels?.[index] ?? 'frame_' + String(index).padStart(2, '0'))
+      .trim().replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 48);
+    frames.push({
+      index, row, column, name,
+      x: sourceX, y: sourceY, sourceWidth: frameWidth, sourceHeight: frameHeight,
+      trimRect: { x: cropX, y: cropY, width: cropWidth, height: cropHeight },
+      pivot: empty && trimTransparent
+        ? { x: 0, y: 0 }
+        : { x: frameWidth / 2 - cropX, y: frameHeight - cropY },
+      width: cropWidth,
+      height: cropHeight,
+      pixels,
+      alphaBounds,
+      visiblePixelRatio: visiblePixels / (frameWidth * frameHeight),
+      empty,
+    });
+  }
+
+  return { width, height, columns, rows, frameWidth, frameHeight, frameCount, outputBytes, layout: 'row-major', frames };
 }
 
 /** Canonical 4×2, row-major game-character turnaround extraction. */
@@ -488,8 +540,12 @@ export function sliceEightDirectionSpriteSheetRgba(
   rgba: Uint8Array | Uint8ClampedArray,
   width: number,
   height: number,
+  options: Omit<SpriteSheetRgbaSliceOptions, 'frameLabels'> = {},
 ): SpriteSheetRgbaSliceResult {
-  return sliceSpriteSheetRgba(rgba, width, height, 4, 2, EIGHT_DIRECTION_VIEWS.map((view) => view.direction));
+  return sliceSpriteSheetRgba(rgba, width, height, 4, 2, {
+    ...options,
+    frameLabels: EIGHT_DIRECTION_VIEWS.map((view) => view.direction),
+  });
 }
 
 export function parse3DModelSummary(bytes: Uint8Array, format: 'glb' | 'gltf' | 'fbx'): GameAssetModelSummary {
