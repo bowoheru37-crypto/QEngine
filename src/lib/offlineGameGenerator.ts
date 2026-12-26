@@ -1370,6 +1370,10 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
       -world[0], -world[1], -world[2], 1,
     );
   }
+  const animationClips = buildOfflineHumanoidAnimationLibrary(mesh);
+  if (animationClips.length !== 19 || animationClips.some((clip) => clip.tracks.length === 0)) {
+    throw new Error('OFFLINE_HUMANOID_ANIMATION_LIBRARY_INVALID');
+  }
   const positionBytes = positions.length * 4;
   const normalBytes = normals.length * 4;
   const colorBytes = colors.length * 4;
@@ -1384,7 +1388,24 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
   const weightOffset = align4(jointOffset + jointBytes);
   const indexOffset = align4(weightOffset + weightBytes);
   const inverseBindOffset = align4(indexOffset + indexBytes);
-  const binary = new Uint8Array(align4(inverseBindOffset + inverseBindBytes));
+  const animationTimeOffset = align4(inverseBindOffset + inverseBindBytes);
+  const animationTimeBytes = OFFLINE_ANIMATION_TIMES.length * 4;
+  let animationCursor = align4(animationTimeOffset + animationTimeBytes);
+  const animationLayouts = animationClips.map((clip) => ({
+    clip,
+    tracks: clip.tracks.map((track) => {
+      const componentCount = track.path === 'rotation' ? 4 : 3;
+      if (track.values.length !== OFFLINE_ANIMATION_TIMES.length * componentCount
+        || track.values.some((value) => !Number.isFinite(value))) {
+        throw new Error('OFFLINE_HUMANOID_ANIMATION_TRACK_INVALID');
+      }
+      const offset = animationCursor;
+      const byteLength = track.values.length * 4;
+      animationCursor = align4(animationCursor + byteLength);
+      return { track, offset, byteLength };
+    }),
+  }));
+  const binary = new Uint8Array(align4(animationCursor));
   const binaryView = new DataView(binary.buffer);
   positions.forEach((value, index) => binaryView.setFloat32(index * 4, value, true));
   normals.forEach((value, index) => binaryView.setFloat32(normalOffset + index * 4, value, true));
@@ -1393,8 +1414,15 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
   weights.forEach((value, index) => binaryView.setFloat32(weightOffset + index * 4, value, true));
   indices.forEach((value, index) => binaryView.setUint16(indexOffset + index * 2, value, true));
   inverseBindMatrices.forEach((value, index) => binaryView.setFloat32(inverseBindOffset + index * 4, value, true));
+  OFFLINE_ANIMATION_TIMES.forEach((value, index) => binaryView.setFloat32(animationTimeOffset + index * 4, value, true));
+  for (const layout of animationLayouts) {
+    for (const trackLayout of layout.tracks) {
+      trackLayout.track.values.forEach((value, index) => binaryView.setFloat32(trackLayout.offset + index * 4, value, true));
+    }
+  }
 
   const boneNodeIndices = mesh.bones.map((_bone, index) => index + 1);
+  const boneNodeIndexByName = new Map(mesh.bones.map((bone, index) => [bone.name, index + 1]));
   const boneNodes = mesh.bones.map((bone, index) => {
     const children = mesh.bones.flatMap((candidate, childIndex) => candidate.parent === bone.name ? [childIndex + 1] : []);
     return {
@@ -1405,6 +1433,54 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
     };
   });
   const nodeNames = ['QEngine_Offline_Anatomical_Humanoid', ...mesh.bones.map((bone) => bone.name)];
+  const bufferViews: Array<Record<string, number>> = [
+    { buffer: 0, byteOffset: 0, byteLength: positionBytes, target: 34962 },
+    { buffer: 0, byteOffset: normalOffset, byteLength: normalBytes, target: 34962 },
+    { buffer: 0, byteOffset: colorOffset, byteLength: colorBytes, target: 34962 },
+    { buffer: 0, byteOffset: jointOffset, byteLength: jointBytes, target: 34962 },
+    { buffer: 0, byteOffset: weightOffset, byteLength: weightBytes, target: 34962 },
+    { buffer: 0, byteOffset: indexOffset, byteLength: indexBytes, target: 34963 },
+    { buffer: 0, byteOffset: inverseBindOffset, byteLength: inverseBindBytes },
+  ];
+  const accessors: Array<Record<string, unknown>> = [
+    { bufferView: 0, componentType: 5126, count: vertexCount, type: 'VEC3', min, max },
+    { bufferView: 1, componentType: 5126, count: vertexCount, type: 'VEC3' },
+    { bufferView: 2, componentType: 5126, count: vertexCount, type: 'VEC3' },
+    { bufferView: 3, componentType: 5123, count: vertexCount, type: 'VEC4' },
+    { bufferView: 4, componentType: 5126, count: vertexCount, type: 'VEC4' },
+    { bufferView: 5, componentType: 5123, count: indices.length, type: 'SCALAR' },
+    { bufferView: 6, componentType: 5126, count: mesh.bones.length, type: 'MAT4' },
+  ];
+  const timeViewIndex = bufferViews.length;
+  bufferViews.push({ buffer: 0, byteOffset: animationTimeOffset, byteLength: animationTimeBytes });
+  const timeAccessorIndex = accessors.length;
+  accessors.push({ bufferView: timeViewIndex, componentType: 5126, count: OFFLINE_ANIMATION_TIMES.length, type: 'SCALAR', min: [0], max: [1] });
+  const animations = animationLayouts.map((layout) => {
+    const samplers: Array<{ input: number; output: number; interpolation: 'LINEAR' }> = [];
+    const channels: Array<{ sampler: number; target: { node: number; path: 'rotation' | 'translation' } }> = [];
+    for (const trackLayout of layout.tracks) {
+      const boneNode = boneNodeIndexByName.get(trackLayout.track.bone);
+      if (boneNode === undefined) throw new Error('OFFLINE_HUMANOID_ANIMATION_BONE_MISSING');
+      const outputViewIndex = bufferViews.length;
+      bufferViews.push({ buffer: 0, byteOffset: trackLayout.offset, byteLength: trackLayout.byteLength });
+      const outputAccessorIndex = accessors.length;
+      accessors.push({
+        bufferView: outputViewIndex,
+        componentType: 5126,
+        count: OFFLINE_ANIMATION_TIMES.length,
+        type: trackLayout.track.path === 'rotation' ? 'VEC4' : 'VEC3',
+      });
+      const samplerIndex = samplers.length;
+      samplers.push({ input: timeAccessorIndex, output: outputAccessorIndex, interpolation: 'LINEAR' });
+      channels.push({ sampler: samplerIndex, target: { node: boneNode, path: trackLayout.track.path } });
+    }
+    return {
+      name: layout.clip.name,
+      samplers,
+      channels,
+      extras: { loop: layout.clip.loop, category: layout.clip.category, duration: 1 },
+    };
+  });
   const document = {
     asset: { version: '2.0', generator: 'QEngine Offline Anatomical Procedural Generator' },
     scene: 0,
@@ -1413,7 +1489,13 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
       name: 'QEngine_Offline_Anatomical_Humanoid',
       mesh: 0,
       skin: 0,
-      extras: { meshHash: mesh.hash, rigStatus: 'skinned-29-bone', triangleCount: mesh.triangles.length, normalizedSkinVertices: vertexCount },
+      extras: {
+        meshHash: mesh.hash,
+        rigStatus: 'skinned-29-bone-animated',
+        triangleCount: mesh.triangles.length,
+        normalizedSkinVertices: vertexCount,
+        animationClipCount: animationClips.length,
+      },
     }, ...boneNodes],
     skins: [{
       name: 'QEngine_29_Bone_Humanoid_Rig',
@@ -1430,25 +1512,10 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
       pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0.18, roughnessFactor: 0.68 },
       doubleSided: true,
     }],
+    animations,
     buffers: [{ byteLength: binary.byteLength }],
-    bufferViews: [
-      { buffer: 0, byteOffset: 0, byteLength: positionBytes, target: 34962 },
-      { buffer: 0, byteOffset: normalOffset, byteLength: normalBytes, target: 34962 },
-      { buffer: 0, byteOffset: colorOffset, byteLength: colorBytes, target: 34962 },
-      { buffer: 0, byteOffset: jointOffset, byteLength: jointBytes, target: 34962 },
-      { buffer: 0, byteOffset: weightOffset, byteLength: weightBytes, target: 34962 },
-      { buffer: 0, byteOffset: indexOffset, byteLength: indexBytes, target: 34963 },
-      { buffer: 0, byteOffset: inverseBindOffset, byteLength: inverseBindBytes },
-    ],
-    accessors: [
-      { bufferView: 0, componentType: 5126, count: vertexCount, type: 'VEC3', min, max },
-      { bufferView: 1, componentType: 5126, count: vertexCount, type: 'VEC3' },
-      { bufferView: 2, componentType: 5126, count: vertexCount, type: 'VEC3' },
-      { bufferView: 3, componentType: 5123, count: vertexCount, type: 'VEC4' },
-      { bufferView: 4, componentType: 5126, count: vertexCount, type: 'VEC4' },
-      { bufferView: 5, componentType: 5123, count: indices.length, type: 'SCALAR' },
-      { bufferView: 6, componentType: 5126, count: mesh.bones.length, type: 'MAT4' },
-    ],
+    bufferViews,
+    accessors,
   };
   const json = new TextEncoder().encode(JSON.stringify(document));
   const jsonLength = Math.ceil(json.byteLength / 4) * 4;
@@ -1470,22 +1537,22 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMe
   const dataUrl = 'data:model/gltf-binary;base64,' + encodeBase64(glb);
   return {
     id: 'offline-glb-' + plan.fingerprint + '-' + plan.seed.toString(16),
-    name: 'Offline Anatomical 29-Bone Skinned Humanoid.glb',
+    name: 'Offline Anatomical 29-Bone Animated Humanoid.glb',
     role: 'model-3d',
     format: 'glb',
     mimeType: 'model/gltf-binary',
     byteLength: glb.byteLength,
     dataUrl,
     godotPath: 'assets/models/offline_character_' + plan.fingerprint + '.glb',
-    summary: 'Static 7.5-head anatomical low-poly humanoid with a 29-bone skin, four normalized influences per vertex, vertex colors and computed normals. Animation clips are not yet included.',
+    summary: '7.5-head anatomical low-poly humanoid with 29-bone skinning, four normalized influences per vertex, vertex colors, computed normals and 19 procedural animation clips.',
     modelInfo: {
       format: 'GLB',
       meshCount: 1,
       materialCount: 1,
-      animationCount: 0,
+      animationCount: animationClips.length,
       nodeNames,
       materialNames: ['Vertex-Colored Mobile PBR'],
-      warnings: ['Skinned 29-bone humanoid; animation clips are not yet embedded.'],
+      warnings: ['Procedural baseline motion; in-engine retargeting and visual polish remain recommended.'],
     },
   };
 }
