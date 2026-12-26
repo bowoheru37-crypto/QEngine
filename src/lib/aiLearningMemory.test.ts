@@ -7,6 +7,7 @@ import {
   getAiLearningMemoryStorageKey,
   loadAiLearningMemory,
   removeAiLearningNote,
+  rankAiLearningNotes,
   saveAiLearningMemory,
   type AiMemoryStorage,
 } from './aiLearningMemory.ts';
@@ -97,4 +98,26 @@ test('memory retrieval keeps explicit preferences global and excludes unrelated 
     content: 'Use Loomis cranial sphere construction and facial centerlines for portraits.',
   }, 5).memory;
   assert.equal(buildAiLearningContext(techniqueOnly, 'Create a coastal puzzle map.'), '');
+});
+
+
+test('hybrid retrieval ranks prompt-matched techniques and keeps global preferences bounded', () => {
+  let memory = createEmptyAiLearningMemory(1);
+  memory = addAiLearningNote(memory, { kind: 'preference', content: 'Always preserve explicit silhouette and palette constraints.' }, 2).memory;
+  memory = addAiLearningNote(memory, { kind: 'art-technique', content: 'Use Loomis cranial sphere, brow line and jaw wedge for character portraits.' }, 3).memory;
+  memory = addAiLearningNote(memory, { kind: 'workflow', content: 'Use deterministic tile pivots and atlas frame metadata for spritesheets.' }, 4).memory;
+  memory = addAiLearningNote(memory, { kind: 'art-technique', content: 'Use physically based roughness and metallic maps for a 3D prop.' }, 5).memory;
+
+  const portrait = rankAiLearningNotes(memory, 'Create a character portrait using Loomis cranial sphere and jaw wedge.');
+  assert.equal(portrait[0]?.reason, 'global-preference');
+  assert.ok(portrait.some((item) => item.note.content.includes('Loomis cranial sphere')));
+  assert.ok(!portrait.some((item) => item.note.content.includes('tile pivots')));
+
+  const sprite = rankAiLearningNotes(memory, 'Create a spritesheet with atlas frame metadata and deterministic tile pivots.');
+  assert.ok(sprite.some((item) => item.note.content.includes('atlas frame metadata')));
+  assert.ok(!sprite.some((item) => item.note.content.includes('Loomis cranial sphere')));
+
+  const unrelated = rankAiLearningNotes(memory, 'Compose a coastal puzzle soundtrack.');
+  assert.equal(unrelated.filter((item) => item.reason === 'global-preference').length, 1);
+  assert.ok(!unrelated.some((item) => item.note.kind !== 'preference'));
 });
