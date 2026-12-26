@@ -429,7 +429,7 @@ test('eight-direction turnaround shares the same creative variation while camera
   const brief = 'A fantasy ranger with a left-cheek scar and a brass lantern in the right hand';
   const front = buildLocalDiffusionPrompt('View 1/8; front orthographic. ' + brief, 'character', 'front-0', 51, brief);
   const rear = buildLocalDiffusionPrompt('View 5/8; true rear orthographic. ' + brief, 'character', 'back-180', 51, brief);
-  const variation = (value: string) => value.match(/Creative exploration \(deterministic set seed 51\):[^\\n]+/)?.[0];
+  const variation = (value: string) => value.split('\n').find((entry) => entry.startsWith('Creative exploration (deterministic set seed 51):'));
   assert.ok(variation(front));
   assert.equal(variation(front), variation(rear));
   assert.notEqual(front, rear);
