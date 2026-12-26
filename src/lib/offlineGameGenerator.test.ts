@@ -133,7 +133,7 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.match(svg, /<ellipse[^>]+rx=/);
   assert.match(svg, /data-geometry-source="shared-3d-humanoid"/);
   assert.match(svg, /data-mesh-hash="[a-f0-9]+"/);
-  assert.ok((svg.match(/<polygon\\b/g) ?? []).length > 100, 'eight views must project the shared 3D triangle mesh');
+  assert.ok((svg.match(/<polygon\b/g) ?? []).length > 100, 'eight views must project the shared 3D triangle mesh');
   const viewMeshHashes = [...svg.matchAll(/data-mesh-hash="([a-f0-9]+)"/g)].map((match) => match[1]);
   assert.equal(new Set(viewMeshHashes).size, 1, 'all yaw views must derive from the same source mesh');
   const cameraAtlas = game.bundledAssets?.find((asset) => asset.name.includes('Camera Study'));
@@ -150,7 +150,7 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.match(cameraSvg, /width="1024" height="512"/);
   assert.match(cameraSvg, /data-view="high-angle" data-yaw="35" data-projection="perspective" data-elevation="35"/);
   assert.match(cameraSvg, /data-geometry-source="shared-3d-humanoid"/);
-  assert.ok((cameraSvg.match(/<polygon\\b/g) ?? []).length > 100, 'camera studies must project actual mesh triangles');
+  assert.ok((cameraSvg.match(/<polygon\b/g) ?? []).length > 100, 'camera studies must project actual mesh triangles');
   assert.match(cameraSvg, /data-view="low-angle" data-yaw="35" data-projection="perspective" data-elevation="-25"/);
   assert.match(cameraSvg, /data-view="isometric" data-yaw="45" data-projection="orthographic" data-elevation="35\.264"/);
   assert.doesNotMatch(cameraSvg, /<script|foreignObject|https:/i);
