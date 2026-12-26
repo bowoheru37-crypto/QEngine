@@ -426,3 +426,15 @@ The canonical offline owner remains `src/lib/offlineGameGenerator.ts`. When the 
 
 **Verification boundary:** unit tests verify shared mesh identity across views, full face retention, the 800-triangle cap, GLB normals/colors and sanitized SVG output. This is a deterministic low-poly anatomical base and real camera projection—not photorealistic diffusion, a complete rigged/animated GLB, or visual proof that Loomis/Vilppu/etc. have been fully implemented as a professional anatomy solver. Those remain distinct work items.
 
+## 15. Rigged 29-bone humanoid and procedural animation GLB
+
+This section supersedes the interim static/unskinned GLB limitation recorded in section 14 for the canonical offline humanoid path.
+
+- **Skeleton:** 29 ordered humanoid bones with parent-child nodes and a root skeleton. The GLB contains one skin and 29 inverse bind matrices.
+- **Skinning:** each triangle vertex receives four nearest bone-segment influences. JOINTS_0 uses unsigned-short VEC4; WEIGHTS_0 uses float VEC4. Weights are checked for finite nonnegative values and a normalized sum of 1 (±0.001); all indices must resolve inside the 29-joint skin.
+- **Animation:** 19 named GLB clips: Start, Idle, Walk, Run, StrafeLeft, StrafeRight, Jump, Fall, Land, Attack, AttackCombo, HitReact, Dodge, Block, Interact, EmoteWave, Turn, Stop and Death. Each clip uses five ordered key times, LINEAR samplers and normalized quaternion rotations; translation channels are used for root/hip motion where required. Loop/category metadata is carried in clip extras.
+- **Runtime:** generated entirely by the existing pure TypeScript GLB writer. No Three.js runtime, GLTFExporter, new source file or npm dependency is introduced. The 8-direction atlas and seven camera studies continue to use the same rest-pose mesh.
+- **Source provenance:** the 29-bone layout, nearest-segment weighting and clip vocabulary were adapted from the user's same-owner `MungilEngine/src/engine/humanoidGenerator.ts` under the explicit reuse instruction. That repository has no root LICENSE file in the audited tree; it is not claimed as an externally licensed library. No Three.js or third-party implementation source was copied. The separate MIT geometry adaptation from `Mungil-engine-prompt-` remains attributed in `THIRD_PARTY_NOTICES.md`.
+
+**Verification boundary:** tests parse the GLB JSON and binary chunks, verify all 29 joints, inverse bind matrices, per-vertex four-weight normalization, animation names, bone targets, key-time ordering and normalized quaternions. This verifies structural glTF data and procedural baseline tracks, not final deformation quality in every engine. Godot visual round-trip, joint deformation/artifact review, motion polish, retargeting and physical low-entry Android profiling remain acceptance gates.
+
