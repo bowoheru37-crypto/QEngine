@@ -54,9 +54,9 @@ export function buildLocalDiffusionPrompt(
   const brief = prompt.trim();
   if (!brief) throw new Error('LOCAL_DIFFUSION_PROMPT_REQUIRED');
   const construction = buildConstructiveDrawingPlan(brief, constructionSeed);
-  const constructionDirective = `\\nConstructive drawing plan: category=${construction.category}; shape=${construction.shapeLanguage}; methods=${construction.masterMethods.join(', ')}. ${construction.promptGuidance}`
+  const constructionDirective = `\nConstructive drawing plan: category=${construction.category}; shape=${construction.shapeLanguage}; methods=${construction.masterMethods.join(', ')}. ${construction.promptGuidance}`
     + (construction.photorealismProfile.enabled
-      ? `\\nPhotorealism review: execute ${construction.photorealismProfile.constructionPasses.join(' -> ')}; inspect landmarks ${construction.photorealismProfile.anatomyLandmarks.join(', ')}; preserve ${construction.photorealismProfile.materialChannels.join(', ')} channels and review the required views. This is planner guidance only, not a guarantee of photorealistic output.`
+      ? `\nPhotorealism review: execute ${construction.photorealismProfile.constructionPasses.join(' -> ')}; inspect landmarks ${construction.photorealismProfile.anatomyLandmarks.join(', ')}; preserve ${construction.photorealismProfile.materialChannels.join(', ')} channels and review the required views. This is planner guidance only, not a guarantee of photorealistic output.`
       : '');
   return `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}${constructionDirective}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
 }
