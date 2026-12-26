@@ -1660,3 +1660,13 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **Reuse decisions:** adapted semantic prompt and asset-QA concepts; retained existing user-scoped `aiLearningMemory.ts`; rejected parallel prompt director/memory/generator modules and wholesale Grok/Vercel/Godot app imports. Deferred direct Mungil code vendoring pending license/provenance review and Three.js/runtime architecture.
 - **File hygiene:** no new source files, no npm dependencies, no file deletions or renames. Existing canonical owners retained.
 - **Verification:** regression tests added. Exact-head GitHub Actions checks are required before acceptance; live diffusion/video inference, visual asset inspection, rigged 3D and physical low-end Android tests remain separate acceptance gates.
+
+## 2026-12-26 — Local diffusion character construction conditioning
+
+- **Branch:** `integration/reconciled-genq-assets-mainline`
+- **Code:** strengthened `src/lib/localDiffusion.ts` character prompt conditioning with Vilppu, Loomis, Bridgman, Reilly, Asaro and Hampton construction guidance; positive-only photorealism material/lighting guidance; preserved explicit stylized proportions and exclusions.
+- **Tests:** appended focused regression coverage to `src/lib/localDiffusion.test.ts` for construction methods, chibi/stylized handling, and positive/negative photorealism detection.
+- **Commits:** `3f351d994f23b0ce7763fed0ac7e80cb7f9bba4d`, `c3a25ef7a604f9cce3fd016f33e0d1cd5844ed7c`, `a86a9312b6b0b7b1942586556ebcf18dbc82e3c1`.
+- **File hygiene:** no new file, dependency, model weight or provider; no deletion/rename.
+- **CI:** queued on the code/test head at the time of inspection; final-head validation remains mandatory after documentation commits.
+- **Open gates:** live local inference and CORS, visual photoreal/anatomy review, eight-view reference consistency, and physical low-entry Android acceptance.
