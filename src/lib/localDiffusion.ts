@@ -3,6 +3,8 @@
  * This module never falls back to a public inference endpoint and never sends API keys.
  */
 
+import { buildConstructiveDrawingPlan } from './constructiveDrawing';
+
 export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture' | 'sprite' | 'spritesheet' | 'tile' | 'atlas' | 'vfx';
 
 export const LOCAL_DIFFUSION_CAMERA_VIEWS = [
@@ -30,7 +32,7 @@ function getCameraDirective(view: LocalDiffusionCameraView): string {
 
 const LOCAL_DIFFUSION_ROLE_DIRECTIVES: Record<LocalDiffusionAssetRole, string> = {
   scene: 'Create a game environment background with deliberate playable-space composition, clear foreground/midground/background depth, coherent horizon and camera, no HUD overlay.',
-  character: 'Create one full-body game character, centered with the complete silhouette visible, coherent anatomy and consistent costume details, neutral readable pose, no extra characters and no cropped limbs. Use construction-first drawing: establish a Vilppu gesture and line of action; build the cranium with Loomis sphere, brow line, facial centerline and jaw wedge; use adjustable head-unit proportions; block ribcage and pelvis as separate masses with pose-aware counter-tilt; connect Bridgman interlocking masses through plausible joint landmarks; use Reilly rhythmic flow and Asaro form planes; check Hampton anatomical landmarks, hands, feet, weight-bearing, silhouette and negative space. Preserve explicit body proportions and stylization; do not force realistic anatomy onto chibi or deliberately stylized subjects. For multi-view work, preserve one identity ledger: face, hair part, scars, costume fasteners, equipment, palette, scale and ground pivot must remain stable; preserve anatomical left/right asymmetry and never mirror a view to fake a camera turn. Held props stay in the same anatomical hand with visible grip contact. Avoid extra limbs/digits, fused hands, broken attachments and inconsistent costume details.',
+  character: 'Create one full-body game character, centered with the complete silhouette visible, coherent anatomy and consistent costume details, neutral readable pose, no extra characters and no cropped limbs. Preserve explicit body proportions and stylization; do not force realistic anatomy onto chibi or deliberately stylized subjects. For multi-view work, preserve one identity ledger: face, hair part, scars, costume fasteners, equipment, palette, scale and ground pivot must remain stable; preserve anatomical left/right asymmetry and never mirror a view to fake a camera turn. Held props stay in the same anatomical hand with visible grip contact. Avoid extra limbs/digits, fused hands, broken attachments and inconsistent costume details.',
   prop: 'Create one distinct game prop, fully visible and isolated, centered in the selected camera view, readable silhouette, believable material and scale, no duplicate objects.',
   hud: 'Create a polished game HUD interface asset with clean alignment, readable hierarchy, crisp edges, consistent spacing and restrained visual effects. Keep icons legible at 32 pixels, use consistent stroke/fill weight, preserve nine-slice-safe borders where applicable, and leave localizable text areas blank unless exact copy is requested.',
   parallax: 'Create one game parallax background layer with an explicit depth role, wide composition, consistent horizon and lighting, and clear silhouette separation. Keep objects within their assigned layer; align horizontal edges only when a looping layer is requested. No foreground characters or HUD elements.',
@@ -46,16 +48,17 @@ const LOCAL_DIFFUSION_ROLE_DIRECTIVES: Record<LocalDiffusionAssetRole, string> =
 export function buildLocalDiffusionPrompt(
   prompt: string,
   role: LocalDiffusionAssetRole,
-  cameraView: LocalDiffusionCameraView = 'front-right-45'
+  cameraView: LocalDiffusionCameraView = 'front-right-45',
+  constructionSeed = 0
 ): string {
   const brief = prompt.trim();
   if (!brief) throw new Error('LOCAL_DIFFUSION_PROMPT_REQUIRED');
-  const requestsPhotorealism = /\b(?:photorealistic|photoreal|hyperrealistic|hyperreal)\b/i.test(brief)
-    && !/\b(?:not|no|without|avoid|exclude|tanpa|bukan|jangan)\s+(?:[\p{L}\p{N}_-]+\s+){0,2}(?:photorealistic|photoreal|hyperrealistic|hyperreal)\b/iu.test(brief);
-  const photorealismDirective = role === 'character' && requestsPhotorealism
-    ? '\nPhotorealism review: use reference-led human/creature anatomy, correct skeletal proportions and joint articulation, physically plausible skin/clothing/metal material response, distinct roughness and specular behavior, coherent key/fill/rim lighting, contact shadows, ambient occlusion and restrained depth of field. These are conditioning constraints, not a guarantee of photorealistic output.'
-    : '';
-  return `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.${photorealismDirective}`;
+  const construction = buildConstructiveDrawingPlan(brief, constructionSeed);
+  const constructionDirective = `\\nConstructive drawing plan: category=${construction.category}; shape=${construction.shapeLanguage}; methods=${construction.masterMethods.join(', ')}. ${construction.promptGuidance}`
+    + (construction.photorealismProfile.enabled
+      ? `\\nPhotorealism review: execute ${construction.photorealismProfile.constructionPasses.join(' -> ')}; inspect landmarks ${construction.photorealismProfile.anatomyLandmarks.join(', ')}; preserve ${construction.photorealismProfile.materialChannels.join(', ')} channels and review the required views. This is planner guidance only, not a guarantee of photorealistic output.`
+      : '');
+  return `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}${constructionDirective}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
 }
 
 export interface LocalDiffusionRefinement {
