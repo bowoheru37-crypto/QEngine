@@ -202,7 +202,7 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.equal(skin?.skeleton, 1);
   assert.equal(gltf.nodes?.[0]?.skin, 0);
   assert.equal(gltf.nodes?.length, 30);
-  assert.equal(gltf.nodes?.[0]?.extras?.rigStatus, 'skinned-29-bone');
+  assert.equal(gltf.nodes?.[0]?.extras?.rigStatus, 'skinned-29-bone-animated');
   const inverseBindAccessor = gltf.accessors?.[skin?.inverseBindMatrices ?? -1];
   assert.equal(inverseBindAccessor?.type, 'MAT4');
   assert.equal(inverseBindAccessor?.componentType, 5126);
