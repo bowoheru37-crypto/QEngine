@@ -121,3 +121,30 @@ test('invalid seeds and variation indexes are rejected', () => {
   assert.throws(() => buildCreativeVariationPlan({ prompt: 'robot', seed: -1, variationIndex: 0 }), /CREATIVE_SEED/);
   assert.throws(() => buildCreativeVariationPlan({ prompt: 'robot', seed: 1, variationIndex: -1 }), /CREATIVE_VARIATION_INDEX/);
 });
+
+
+test('genre and asset role participate in deterministic variation identity and role-specific direction', () => {
+  const base = { prompt: 'Create a reusable fantasy arena asset', seed: 404, variationIndex: 2 };
+  const horrorScene = buildCreativeVariationPlan({ ...base, genre: 'horror', assetRole: 'scene' });
+  const racingHud = buildCreativeVariationPlan({ ...base, genre: 'racing', assetRole: 'hud' });
+  const replay = buildCreativeVariationPlan({ ...base, genre: 'horror', assetRole: 'scene' });
+
+  assert.deepEqual(horrorScene, replay);
+  assert.notEqual(horrorScene.variationId, racingHud.variationId);
+  assert.equal(horrorScene.genre, 'horror');
+  assert.equal(horrorScene.assetRole, 'scene');
+  assert.match(horrorScene.direction, /playable-space composition/);
+  assert.match(racingHud.direction, /safe areas, contrast, touch targets/);
+  assert.match(racingHud.direction, /GAMEPLAY GENRE: racing/);
+});
+
+test('genre and asset role are inferred from prompt when explicit metadata is absent', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Design a horror game HUD overlay with readable mobile controls',
+    seed: 89,
+    variationIndex: 1,
+  });
+  assert.equal(plan.genre, 'horror');
+  assert.equal(plan.assetRole, 'hud');
+  assert.match(plan.direction, /ASSET ROLE: HUD/);
+});
