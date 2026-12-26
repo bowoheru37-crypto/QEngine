@@ -8,16 +8,16 @@ QEngine owns the generation contract and validation. Providers return structured
 
 | `AI_PROVIDER` | Browser game generation/refinement | Fallback |
 |---|---|---|
-| `auto` (default) | Confirmed Gemini Free Tier only when both Free Tier attestation and shared-key opt-in are present; paid providers are never selected without an explicit paid opt-in | If no provider is allowed, the browser app uses its local procedural generator |
-| `gemini` | Gemini only when its Free Tier/shared-key gates or explicit paid opt-in pass | No silent provider switch |
-| `openai` | OpenAI Responses API only when explicit paid opt-in is enabled | No silent provider switch |
+| `auto` (default) | Confirmed Gemini Free Tier only when both Free Tier attestation and shared-key opt-in are present; paid providers are hard-disabled | If no provider is allowed, the browser app uses its local procedural generator |
+| `gemini` | Gemini only when its Free Tier/shared-key gates pass | No silent provider switch |
+| `openai` | disabled by the zero-provider-fee policy | No silent provider switch |
 
 Server secrets and cost controls:
 - `OPENAI_API_KEY`: OpenAI API Platform key; separate from a ChatGPT subscription. A configured key alone never authorizes a request.
 - `AI_ALLOW_PAID_PROVIDER`: defaults to `false`; retired; paid OpenAI and paid Gemini inference are hard-disabled in code.
 - `OPENAI_MODEL`: optional model override; default `gpt-6.2-sol`.
 - `OPENAI_MAX_OUTPUT_TOKENS`: bounded to 1,024–64,000; invalid values use the safe default.
-- `GEMINI_API_KEY`: shared process-wide key. Never expose it to the browser. It is blocked unless the two Free Tier gates or paid opt-in pass.
+- `GEMINI_API_KEY`: shared process-wide key. Never expose it to the browser. It is blocked unless the two Free Tier gates pass.
 - `GEMINI_API_FREE_TIER_CONFIRMED`: operator attestation that the specific Google AI Studio project is eligible for Gemini Free Tier and has no Cloud Billing account linked. The key itself cannot prove this.
 - `AI_ALLOW_SHARED_GEMINI_FREE_TIER`: defaults to `false`. A deliberate opt-in to let multiple users consume one process-wide Free Tier quota. This conflicts with the desired per-user BYOK direction and must stay off unless its quota trade-off is explicitly accepted.
 
@@ -50,7 +50,7 @@ The generate endpoint returns the complete HTML source. It does not itself publi
 
 ## 4. QEngine → OpenAI
 
-QEngine calls `POST https://api.openai.com/v1/responses` from the Express server. The provider adapter uses strict structured output, bounded output tokens, request abort propagation, and server-side credentials. The Gemini route is eligible for `auto` only when the Free Tier attestation and shared-key opt-in pass. Paid fallback to OpenAI is hard-disabled; with the default configuration, no provider is called unless a permitted Free Tier route has been deliberately enabled.
+The OpenAI Responses adapter remains in the codebase for compatibility but is unreachable under the zero-provider-fee policy; calls are rejected before network access. The Gemini route is eligible for `auto` only when the Free Tier attestation and shared-key opt-in pass. The Gemini route is eligible for `auto` only when the Free Tier attestation and shared-key opt-in pass. Paid fallback to OpenAI is hard-disabled; with the default configuration, no provider is called unless a permitted Free Tier route has been deliberately enabled.
 
 ### Gemini SDK lifecycle and schema boundary
 
