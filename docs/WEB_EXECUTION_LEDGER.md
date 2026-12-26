@@ -1679,3 +1679,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **Scope boundary:** prompt/construction planning only; not a geometry solver, live photorealistic renderer, skin-weighted rig or animation exporter.
 - **File hygiene:** existing canonical modules only; no new files, dependencies or parallel engines.
 - **Validation:** exact-head CI must pass after this commit; live local inference and visual/device gates remain open.
+
+## 2026-12-26 — Exact-head CI acceptance checkpoint
+
+- **Tested code head:** `8b6d2654f37ab2e014c5c62bf5da002ede8f5856` on `integration/reconciled-genq-assets-mainline` / PR #113.
+- **CI:** seven successful checks; GitHub Pages deployment skipped by workflow policy. Chromium desktop/mobile E2E, production build, PWA, Prompt Studio, MCP/security, secret scan and headless API all passed.
+- **Tests:** planning adapter 229/229; typed runtime 47/47; world docs 14/14; offline video 2/2; asset manifest/project identity 66/66 (358 passed, zero failed across these groups).
+- **Lighthouse:** Performance 96/97/98; Accessibility, Best Practices and SEO each 100/100/100; LCP 2374.9/2373.7/2252.5 ms; CLS 0.00773455 each; TBT 0.5/8/8 ms.
+- **Still unverified:** live local image/video model + CORS/private network, visual photorealism and 8-view identity, rigged/animated 3D, physical low-entry Android resource/performance.
+- **Promotion:** PR #113 stays Draft and mergeable; mainline unchanged pending the remaining issue-level acceptance gates.
