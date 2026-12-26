@@ -62,7 +62,7 @@ export async function generateLocalDiffusionTurnaround(
     const view = views[index]!.value;
     const viewSeed = deriveViewSeed(seed, index);
     const viewIdentityRules = [
-      'Identity ledger: preserve every asymmetric identity marker on the same anatomical body side across all views; never mirror or flip the image to fake a camera turn.',
+      'Identity ledger: preserve every asymmetric identity markers on the same anatomical body side across all views; never mirror or flip the image to fake a camera turn.',
       'Translate anatomical left/right details into the correct viewer-relative placement for this camera view; preserve distinctive scars, hair parting, clothing fasteners, armor, accessories and silhouette asymmetry.',
       'Keep each held prop in the same anatomical hand in every view, with visible hand-to-object grip contact and physically plausible object orientation; never float, swap or duplicate held items.',
       'Repeat and preserve the original art-style words, rendering method, palette and material language from the user brief in every view; do not drift or redesign.',
