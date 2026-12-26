@@ -716,9 +716,8 @@ function projectOfflineFigureMarkup(
       return { points, depth: (a.depth + b.depth + c.depth) / 3, color: triangle.color };
     })
     .sort((a, b) => a.depth - b.depth);
-  const polygons = projectedTriangles.map((triangle) =>
-    '<polygon points="' + triangle.points.map((point) => point.x.toFixed(1) + ',' + point.y.toFixed(1)).join(' ')
-    + '" fill="' + triangle.color + '" stroke="#0f172a" stroke-opacity=".2" stroke-width=".35"/>'
+  const projectedPaths = projectedTriangles.map((triangle) =>
+    '<path d="M' + triangle.points.map((point) => point.x.toFixed(1) + ' ' + point.y.toFixed(1)).join('L') + 'Z" fill="' + triangle.color + '"/>'
   ).join('');
   const labelSize = Math.max(7, cellWidth * 0.055);
   const viewLabel = '<text x="' + centerX + '" y="' + (cellTop + 13) + '" fill="#e2e8f0" font-size="' + labelSize + '" text-anchor="middle" font-family="system-ui,sans-serif">' + label + '</text>';
@@ -729,7 +728,7 @@ function projectOfflineFigureMarkup(
   const shadow = '<ellipse cx="' + centerX + '" cy="' + (baseline + 4) + '" rx="' + (cellWidth * 0.16) + '" ry="' + (cellHeight * 0.018) + '" fill="#020617" opacity=".38"/>';
   return viewLabel + cameraHorizon + '<g data-view="' + study.id + '" data-yaw="' + study.yaw + '" data-projection="' + study.projection + '" data-elevation="' + study.elevation
     + '" data-geometry-source="shared-3d-humanoid" data-mesh-hash="' + mesh.hash + '" data-projection-triangles="' + projectedTriangles.length + '">'
-    + shadow + polygons + '</g>';
+    + shadow + projectedPaths + '</g>';
 }
 function buildOfflineFigureSheet(
   plan: OfflineGamePlan,
