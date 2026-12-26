@@ -1701,3 +1701,12 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - MungilEngine's owner-provided TypeScript humanoid pipeline has a 29-bone skeleton, four-influence skinning, 61 named animation clips, eight-direction render helpers and GLB export; it is Three.js-bound and has no root LICENSE in the inspected tree.
 - This is a strong optional high-quality 3D-tier candidate, but no dependency or rig module was copied yet. Lazy loading, third-party notices, bundle/memory limits and static mobile fallback must be planned.
 - Corrected the MIT Mungil-engine-prompt- test description: it verifies bone metadata and static GLB round-trip; it does not explicitly assert zero animation tracks or validate skin-weighted GLB export.
+
+## 2026-12-26 — Final connected-audit candidate verification
+
+- **Exact head:** `81681e42ac96ea28e5ac63513523195d42f61b7c`; seven CI checks passed, Pages deployment skipped by policy; desktop/mobile Chromium E2E and headless Godot validation passed.
+- **Tests:** planning 229/229, typed runtime 47/47, world documents 14/14, offline video 2/2, asset manifest/project identity 66/66 (358 passed, zero failed).
+- **Lighthouse:** Performance 98/97/97; Accessibility/Best Practices/SEO 100/100/100 each; LCP 2196.6/2308.1/2206.2 ms; CLS 0.00773; TBT 0/1/2 ms.
+- **Generator boundaries:** existing seeded offline WAV generation and offline video animator retained; current GLB remains a static proxy; MungilEngine's 29-bone/four-influence/61-clip Three.js rig is a candidate, not yet integrated.
+- **Open gates:** live image/video model and CORS, visual 8-view identity review, rigged 3D/GLB animation integration, physical low-entry Android profiling.
+- **Promotion:** PR #113 remains Draft; mainline unchanged.
