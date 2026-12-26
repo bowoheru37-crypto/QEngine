@@ -464,3 +464,82 @@ The existing local diffusion prompt adapter now uses the same generation seed fo
 - **Validation:** focused tests prove same-seed prompt replay, changed-seed variation, preservation of explicitly stated composition/light/material constraints, common art direction across turnaround views, distinct camera prompts and rejection of invalid seeds.
 
 This is controlled prompt variation layered on top of sampler noise, not a learned prompt encoder or a guarantee that every diffusion model will visibly obey the directives. Live model output, the eight actual view images, identity continuity and visual production quality still require runtime and human review.
+
+
+## 20. Live diffusion, visual consistency and low-end Android acceptance protocol — 2026-12-27
+
+This section defines the evidence required to move the local image pipeline from adapter/test readiness to product acceptance. Unit tests that mock `fetch` are necessary but are not live inference evidence.
+
+### 20.1 Live local runtime gate (P0)
+
+**Topology and privacy**
+- Run `stable-diffusion.cpp` on a user-owned workstation or GPU host on a trusted private LAN. Keep model weights, VAE, text encoder and runtime outside the repository and browser bundle.
+- Configure the runtime to listen only on loopback or the trusted LAN interface. The QEngine adapter rejects public hosts; do not tunnel the inference endpoint through a public relay.
+- Allow only the exact QEngine origin in the runtime's CORS configuration. Do not use wildcard origins with credentials. Do not expose the inference host to the public internet.
+- Record runtime build/version, model filename + SHA-256, model license/source, VAE and text-encoder versions, quantization, GPU/VRAM, system RAM, OS, API base URL (redact local IP if the report will be public), and capability response.
+- Verify the loaded model reports `img_gen` and `webp`; verify reference-image conditioning separately. A successful HTTP response without a loaded model is a failed gate.
+
+**Execution**
+1. Open the deployed or local QEngine web app from the target browser origin and confirm the local host is reachable without mixed-content, CORS or private-network permission errors.
+2. Generate one scene, one character, one prop and one HUD asset with distinct semantic prompts. Use an explicit seed for repeatability and then a fresh seed for variation.
+3. Repeat the same prompt + same explicit seed twice. Compare output hashes and decoded pixels. Exact pixel equality is expected only when the same runtime/model/hardware/determinism conditions support it; otherwise record sampler determinism limitations and compare semantic/layout consistency.
+4. Keep prompt constant and change only seed. Verify the output changes meaningfully, not only its filename/metadata.
+5. Keep seed constant and change a meaningful prompt attribute (e.g. red cloak to blue armor, forest to desert). Verify the requested semantic change appears in the image.
+6. Import each result through the existing Asset Studio parser, reload the project and verify the asset remains intact. Record output format, dimensions, byte size, generation latency, seed and model/runtime identity.
+7. Test server unavailable, model unloaded, CORS denied, request timeout, abort, malformed response and output over the configured limit. Every failure must be visible/actionable and must never trigger a remote/paid fallback.
+
+**Pass criteria**
+- A real model is loaded and its identity is recorded; at least one image is produced by that model from QEngine, not a fixture.
+- All four roles generate valid importable assets; changed prompts and changed seeds produce relevant visible differences.
+- Same-seed replay behavior is documented for the exact runtime/model/hardware.
+- No prompt, reference image or output is sent to a public inference host; no API key is required.
+- All failure cases are handled without crashing the app or silently switching providers.
+
+### 20.2 Eight-direction character consistency gate (P0)
+
+Use a fixed reference brief with at least three identity anchors (e.g. facial feature, asymmetric costume marker and held prop/grip), a declared style, a declared lighting setup and an explicit master seed. Generate all eight views through the sequential turnaround path.
+
+**Required evidence per set**
+- Eight original output images in canonical yaw order: 0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°.
+- Master seed and eight derived inference seeds; model/runtime/version; whether `ref_images` was advertised and actually sent; image dimensions and hashes.
+- A contact sheet for visual review, plus the original files (do not judge only a resized contact sheet).
+- Reviewer score for each dimension: identity/face, costume and asymmetric markers, anatomy/proportions, held-item hand/grip, silhouette, camera yaw, scale/ground pivot, lighting/material/style continuity, clipping/occlusion. Score 0–4 with written defect notes.
+- GLB round-trip in a real viewer/engine: skeleton hierarchy, joint deformation, inverse bind matrices, skin weights, animation track playback and foot/root stability.
+
+**Pass criteria**
+- Every requested direction is visibly distinct and correctly oriented; profile and rear views are not front-view variants or mirrored images.
+- The same character, costume, asymmetry, prop and art style are retained across all eight views. No missing/duplicated limbs, swapped held-item hands, major costume drift, severe clipping or scale/pivot jumps.
+- For production approval, each scored dimension must be at least 3/4 on every view; any critical identity/anatomy/grip/orientation failure rejects the set and requires regeneration/refinement.
+- Reference conditioning is reported as unavailable when the model does not advertise it. Text-only fallback must not be described as identity-locked.
+
+**Known limitation**
+The current adapter reuses view 0 as the reference anchor for views 1–7 when supported, while deriving distinct view seeds and yaw prompts. This is best-effort image conditioning, not 3D pose control or a guarantee of identity. For reliable turnaround, prefer a model/runtime with supported pose/depth/edge conditioning or render views from one shared rigged 3D asset; do not fabricate a pass based on prompt text alone.
+
+### 20.3 Low-entry Android acceptance gate (P0)
+
+The Android device is the client/control surface, not the assumed diffusion compute host. The baseline path must remain usable when the local model host is unavailable.
+
+**Test matrix**
+- Physical device: record exact model, Android version, RAM/storage, browser version and available free storage at test start.
+- Network: same trusted Wi-Fi/LAN, host unreachable, Wi-Fi interruption during generation, reconnect and retry.
+- UI: open Asset Studio, configure endpoint, capability check, start/cancel generation, show progress/error, preview, import, save, reload and navigate away/back.
+- Repeat at least 20 generate/import/preview cycles with the host connected; also perform a 30-minute foreground/background/navigation soak test.
+- Test viewport sizes, portrait/landscape, keyboard open, browser zoom/font scaling, touch target reachability and no overlapping controls.
+- Confirm model weights are never downloaded to the phone by the web app and that no large model is part of the initial bundle.
+
+**Measurements to capture**
+- Cold and warm app startup, time to interactive, UI long tasks, capability-check latency, generation wait time (reported separately from UI responsiveness), preview decode time, import/save/reload latency.
+- Browser tab/app crashes, reloads, out-of-memory symptoms, failed requests, memory/CPU/battery observations where the platform exposes them, and asset storage growth.
+- Compare against the same build with local diffusion disabled. Record before/after values; do not claim device acceptance without a physical-device run.
+
+**Pass criteria**
+- No crash, browser-tab eviction, stuck loading state, unresponsive controls or corrupted project after the repeat/soak run.
+- UI remains navigable and cancellable while generation runs; failure/reconnect paths are understandable.
+- When the host is unavailable, the offline procedural generator remains usable and the app does not attempt heavy on-device inference or remote/paid fallback.
+- The initial web bundle contains no model weights; generation and asset imports obey the existing output-size limits and sequential memory-bounded turnaround behavior.
+
+### 20.4 Evidence record (required before closing issues)
+
+For each run attach: date/time; tested commit SHA; browser/device/OS; runtime/model/license/checksum; hardware/quantization; exact prompts and negative prompts; master and derived seeds; capability JSON with private details redacted; all eight original outputs; contact sheet; per-dimension score sheet; generation and UI metrics; import/reload result; console/network errors; CI run URLs; reviewer and final pass/fail decision.
+
+Do not mark live diffusion, photorealism, eight-view identity, GLB animation or low-end Android as accepted based on mocked unit tests, prompt inspection, procedural SVG output, or workflow status alone.
