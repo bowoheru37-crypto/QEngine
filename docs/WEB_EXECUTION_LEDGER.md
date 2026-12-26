@@ -1896,3 +1896,11 @@ This entry supersedes older live-status snapshots below it or above it when they
 - **Cleanup decision:** no source files, modules, dependencies, assets, branches or history were deleted in this audit. Similar names/bytes are not sufficient deletion evidence. Continue with reference, import, license, build and test proof before any consolidation/removal.
 - **Next actions:** (1) reconcile #114's docs onto current main without losing either side's changes; (2) rerun exact-head CI and refresh mergeability; (3) review issue bodies/checklists for stale SHA/check status; (4) run live local diffusion and attach raw outputs/runtime evidence; (5) score all eight views and verify GLB playback; (6) profile the physical low-entry Android device; (7) close only issues whose acceptance criteria are fully evidenced.
 
+
+### Current-main CI regression and repair checkpoint — 2026-12-27
+
+- Main SHA `803a2c6764895661342de9f2561de9c45af121a8` produced: Validate **FAIL** (root PWA preflight detects the reintroduced `firebase-applet-config.json`); Secret Scanning **FAIL** (Gitleaks flags the Firebase web API key in that generated config); Web E2E **FAIL** (shared-rate-limit integration starts a production-mode server with an HTTP loopback Redis fixture, rejected by the correct production HTTPS guard); Build/Deploy workflow **SUCCESS**.
+- The Firebase key is a public web-client identifier, not proof of a service-account credential leak. It still requires Google Cloud HTTP-referrer/API restrictions. Removing the file from the working tree does not remove its historical commit from Git.
+- Audit branch remediation: delete the unreferenced root applet config, ignore future generated copies, correct `.env.example` to environment-only Firebase config, and run the shared-rate-limit integration fixture in `NODE_ENV=test` while retaining production HTTPS assertions in `server/envConfig.test.ts`.
+- These are narrowly scoped corrections to a verified CI regression; no runtime dependency or duplicate Firebase configuration owner is introduced.
+- **Status:** remediation committed to the audit branch; exact-head CI is required before merge. Preserve `main` until validation passes.
