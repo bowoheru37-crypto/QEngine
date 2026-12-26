@@ -164,6 +164,34 @@ const SILHOUETTES = [
 ] as const;
 const DETAIL = ['sparse-focal', 'balanced', 'ornamental', 'micro-dense'] as const;
 
+/** Keep randomly explored rendering dimensions coherent with an explicitly requested art style. */
+function styleOverrides(style: string): {
+  palette?: CreativePalette;
+  lineLanguage?: CreativeLineLanguage;
+  surface?: CreativeSurface;
+} {
+  const value = style.toLocaleLowerCase('en-US');
+  if (/photo.?real|photoreal|realistic|realism/.test(value)) {
+    return { palette: 'naturalistic', lineLanguage: 'technical-precision', surface: 'micro-detail' };
+  }
+  if (/pixel.?art|pixel art/.test(value)) {
+    return { palette: 'limited-accent', lineLanguage: 'clean-contour', surface: 'flat-cutout' };
+  }
+  if (/watercolor|watercolour|cat air/.test(value)) {
+    return { palette: 'warm-analogous', lineLanguage: 'painterly-lost-edge', surface: 'layered-wash' };
+  }
+  if (/cel.?shad|anime|toon|cartoon/.test(value)) {
+    return { palette: 'complementary', lineLanguage: 'variable-ink', surface: 'cel-ramp' };
+  }
+  if (/low.?poly|faceted/.test(value)) {
+    return { palette: 'limited-accent', lineLanguage: 'clean-contour', surface: 'faceted-shading' };
+  }
+  if (/pencil|charcoal|ink sketch|cross.?hatch/.test(value)) {
+    return { palette: 'earth-muted', lineLanguage: 'expressive-gesture', surface: 'crosshatch' };
+  }
+  return {};
+}
+
 function fingerprint(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex').slice(0, 16);
 }
@@ -341,9 +369,10 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const visualStyle = (input.visualStyle?.trim() || '').slice(0, 100) ||
     positiveMatch(prompt, /\b(pixel.?art|anime|photorealistic|photoreal|realistic|watercolor|low.?poly|isometric|cyberpunk|cartoon|hand.?drawn)\b/i)?.[0] ||
     'provider-neutral art direction';
-  const palette = pick(PALETTES, base >>> 7, variation, 1);
-  const lineLanguage = pick(LINES, base >>> 11, variation, 1);
-  const surface = pick(SURFACES, base >>> 15, variation, 1);
+  const style = styleOverrides(visualStyle);
+  const palette = style.palette ?? pick(PALETTES, base >>> 7, variation, 1);
+  const lineLanguage = style.lineLanguage ?? pick(LINES, base >>> 11, variation, 1);
+  const surface = style.surface ?? pick(SURFACES, base >>> 15, variation, 1);
   const composition = pick(COMPOSITIONS, base >>> 19, variation, 1);
   const artDirector = pick(DIRECTORS, base >>> 5, variation, 1);
   const lighting = pick(LIGHTING, base >>> 9, variation, 1);
@@ -413,6 +442,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     assetRoleDirective(assetRole),
     `CREATIVE VARIATION ${variationId}: vary the visual solution for this generation, not the requested subject.`,
     `Art style: ${visualStyle}; camera: ${camera}; palette: ${palette}; line language: ${lineLanguage}; surface: ${surface}; composition: ${composition}.`,
+    'STYLE COHERENCE: rendering technique, edge treatment and surface response must reinforce the requested style; do not mix incompatible pixel, cel, watercolor and photoreal rendering conventions.',
     `Art direction: ${artDirector}; lighting: ${lighting}; silhouette: ${silhouette}; detail density: ${detailDensity}.`,
     "Preserve the user's subject, action, named entities, explicit colors, framing and exclusions. Never randomize hard constraints.",
     ...constraints,
