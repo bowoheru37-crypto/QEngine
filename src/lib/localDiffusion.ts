@@ -30,7 +30,7 @@ function getCameraDirective(view: LocalDiffusionCameraView): string {
 
 const LOCAL_DIFFUSION_ROLE_DIRECTIVES: Record<LocalDiffusionAssetRole, string> = {
   scene: 'Create a game environment background with deliberate playable-space composition, clear foreground/midground/background depth, coherent horizon and camera, no HUD overlay.',
-  character: 'Create one full-body game character, centered with the complete silhouette visible, coherent anatomy and consistent costume details, neutral readable pose, no extra characters and no cropped limbs.',
+  character: 'Create one full-body game character, centered with the complete silhouette visible, coherent anatomy and consistent costume details, neutral readable pose, no extra characters and no cropped limbs. Use construction-first drawing: establish a Vilppu gesture and line of action; build the cranium with Loomis sphere, brow line, facial centerline and jaw wedge; use adjustable head-unit proportions; block ribcage and pelvis as separate masses with pose-aware counter-tilt; connect Bridgman interlocking masses through plausible joint landmarks; use Reilly rhythmic flow and Asaro form planes; check Hampton anatomical landmarks, hands, feet, weight-bearing, silhouette and negative space. Preserve explicit body proportions and stylization; do not force realistic anatomy onto chibi or deliberately stylized subjects. Avoid extra limbs/digits, fused joints, broken attachments and inconsistent costume details.',
   prop: 'Create one distinct game prop, fully visible and isolated, centered in the selected camera view, readable silhouette, believable material and scale, no duplicate objects.',
   hud: 'Create a polished game HUD interface asset with clean alignment, readable hierarchy, crisp edges, consistent spacing and restrained visual effects; keep text legible and include only requested labels.',
   parallax: 'Create one seamless game parallax background depth layer, wide composition, consistent horizon and lighting, clear silhouette separation, no foreground characters or HUD elements.',
@@ -50,7 +50,12 @@ export function buildLocalDiffusionPrompt(
 ): string {
   const brief = prompt.trim();
   if (!brief) throw new Error('LOCAL_DIFFUSION_PROMPT_REQUIRED');
-  return `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
+  const requestsPhotorealism = /\\b(?:photorealistic|photoreal|hyperrealistic|hyperreal)\\b/i.test(brief)
+    && !/\\b(?:not|no|without|avoid|exclude|tanpa|bukan|jangan)\\s+(?:[\\p{L}\\p{N}_-]+\\s+){0,2}(?:photorealistic|photoreal|hyperrealistic|hyperreal)\\b/iu.test(brief);
+  const photorealismDirective = role === 'character' && requestsPhotorealism
+    ? '\\nPhotorealism review: use reference-led human/creature anatomy, correct skeletal proportions and joint articulation, physically plausible skin/clothing/metal material response, distinct roughness and specular behavior, coherent key/fill/rim lighting, contact shadows, ambient occlusion and restrained depth of field. These are conditioning constraints, not a guarantee of photorealistic output.'
+    : '';
+  return `${brief}\\n\\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.${photorealismDirective}`;
 }
 
 export interface LocalDiffusionRefinement {
