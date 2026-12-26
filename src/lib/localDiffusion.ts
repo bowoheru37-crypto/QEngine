@@ -5,6 +5,7 @@
 
 import { buildConstructiveDrawingPlan } from './constructiveDrawing';
 import { CAMERA_VIEW_PRESETS, type CameraViewPreset } from './cameraDirections';
+import { hashString32 } from './proceduralRefinement';
 
 export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture' | 'sprite' | 'spritesheet' | 'tile' | 'atlas' | 'vfx';
 
@@ -31,16 +32,109 @@ const LOCAL_DIFFUSION_ROLE_DIRECTIVES: Record<LocalDiffusionAssetRole, string> =
   vfx: 'Create a game VFX sprite-sheet study with a clear chronological frame-by-frame progression, consistent canvas and pivot, transparent background, particles and trails contained inside their intended cells, no labels and no overlap. Preserve the requested effect trajectory and loop closure where applicable; keep the effect readable at small mobile-game display sizes.',
 };
 
+
+const LOCAL_COMPOSITION_VARIATIONS = [
+  'use a restrained asymmetrical balance with one clear focal anchor and deliberate negative space',
+  'arrange secondary forms in a diagonal rhythm while keeping the primary silhouette unmistakable',
+  'use layered depth bands and controlled overlap to guide the eye toward the gameplay focal area',
+  'cluster secondary forms with an open silhouette zone and a readable path through the composition',
+  'use a radial secondary rhythm around the main subject without changing its scale or pose',
+  'use staggered visual rhythm and restrained foreground framing without obscuring the subject',
+] as const;
+
+const LOCAL_LIGHTING_VARIATIONS = [
+  'broad soft key light with restrained fill and natural highlight roll-off',
+  'directional side key with readable form shadows and controlled reflected bounce',
+  'subtle rim separation with balanced ambient fill; keep highlights away from important facial features',
+  'diffuse overcast illumination with gentle value transitions and low glare',
+  'warm key and cool fill separation with saturation reserved for focal accents',
+  'soft top key with restrained contact shadows and material-appropriate specular response',
+] as const;
+
+const LOCAL_SURFACE_VARIATIONS = [
+  'cluster micro-detail near functional and focal transitions while keeping broad surfaces calm',
+  'use subtle material breakup and varied roughness only where physically plausible',
+  'place fine edge wear at contact points and structural intersections, not uniformly across the asset',
+  'use controlled organic irregularity that follows the underlying form and growth direction',
+  'reinforce seams, panel breaks and material boundaries without adding new accessories',
+  'use a restrained patina and scale variation; avoid repeated procedural stamps and high-frequency noise',
+] as const;
+
+const LOCAL_TILE_DISTRIBUTION_VARIATIONS = [
+  'distribute small motifs uniformly with no central hero object or directional flow',
+  'use balanced fine-grain clusters with consistent density at all four edges',
+  'vary micro-pattern scale gradually while keeping the texture statistically uniform',
+  'use sparse and dense micro-clusters in a balanced field with no isolated focal motif',
+] as const;
+
+const LOCAL_ROLE_INVARIANTS: Record<LocalDiffusionAssetRole, string> = {
+  scene: 'Keep playable paths, landmark readability, horizon and foreground/midground/background order coherent; do not add HUD.',
+  character: 'Lock identity, anatomy, pose, silhouette, costume structure, held props, handedness and asymmetric identity markers across views; add no limbs or accessories.',
+  prop: 'Keep exactly one isolated object with the same functional silhouette, scale, material identity and pivot.',
+  hud: 'Keep UI hierarchy, text regions, safe areas, touch targets and non-overlapping control positions fixed.',
+  parallax: 'Preserve depth-layer order, horizon, scroll direction and loop-safe boundaries.',
+  texture: 'Keep nondirectional illumination, texel density and edge statistics consistent; preserve seamless 2x2 repetition and avoid a hero motif.',
+  sprite: 'Preserve the complete silhouette, transparent bounds, pixel scale, baseline and pivot.',
+  spritesheet: 'Preserve exact frame count, equal cell grid, action timing, character identity, per-frame scale and pivot; keep direction and time as separate axes.',
+  tile: 'Preserve edge-matched seamlessness on all four sides, nondirectional lighting, uniform texel density and 2x2 repeat safety.',
+  atlas: 'Preserve cell dimensions, transparent gutters, padding, pivots and non-overlapping atlas bounds.',
+  vfx: 'Preserve temporal order, trajectory, pivot and frame bounds; keep particles and trails inside their intended cells.',
+};
+
+/**
+ * Seeded art-direction exploration supplements sampler noise with controlled prompt
+ * variation. It never changes a camera preset and skips dimensions explicitly specified
+ * by the brief. variationKey stays constant across a multi-view turnaround.
+ */
+function buildLocalDiffusionVariationDirective(
+  prompt: string,
+  role: LocalDiffusionAssetRole,
+  seed: number,
+  variationKey: string
+): string {
+  const key = variationKey.normalize('NFC').trim().toLocaleLowerCase('en-US') + '|' + role + '|' + (seed >>> 0);
+  const choose = <T,>(axis: string, values: readonly T[]): T =>
+    values[hashString32(key + '|' + axis) % values.length]!;
+
+  const compositionExplicit = /\b(?:composition|framing|frame layout|centered|centred|symmetr(?:y|ical)|asymmetr(?:y|ical)|rule of thirds|negative space|diagonal layout|left aligned|right aligned|foreground framing|top.?down layout)\b/i.test(prompt);
+  const lightingExplicit = /\b(?:lighting|light source|key light|fill light|rim light|backlight|backlit|side.?lit|shadow|moonlit|daylight|night(?:time)?|sunrise|sunset|dawn|dusk|overcast|softbox|neon lighting)\b/i.test(prompt);
+  const surfaceExplicit = /\b(?:material|roughness|metallic|matte|glossy|weathered|worn|polished|brushed|fabric|cloth|leather|wood|wooden|stone|marble|glass|bronze|steel|copper|fur|feather|scale|skin|patina|seam|embroidery|PBR)\b/i.test(prompt);
+
+  const tileLike = role === 'texture' || role === 'tile';
+  const composition = compositionExplicit
+    ? 'retain the composition and framing specified by the user'
+    : choose(
+        'composition',
+        tileLike ? LOCAL_TILE_DISTRIBUTION_VARIATIONS : LOCAL_COMPOSITION_VARIATIONS
+      );
+  const lighting = tileLike
+    ? 'uniform nondirectional illumination with no gradient or directional cast shadow'
+    : lightingExplicit
+      ? 'retain the lighting and time-of-day specified by the user'
+      : choose('lighting', LOCAL_LIGHTING_VARIATIONS);
+  const surface = surfaceExplicit
+    ? 'retain the material, finish and surface features specified by the user'
+    : choose('surface', LOCAL_SURFACE_VARIATIONS);
+
+  return 'Creative exploration (deterministic set seed ' + (seed >>> 0) + '): composition ' + composition +
+    '; lighting ' + lighting + '; surface ' + surface + '. ' + LOCAL_ROLE_INVARIANTS[role];
+}
+
 /** Add role-specific art direction without changing the user's original brief. */
 export function buildLocalDiffusionPrompt(
   prompt: string,
   role: LocalDiffusionAssetRole,
   cameraView: LocalDiffusionCameraView = 'front-right-45',
-  constructionSeed = 0
+  constructionSeed = 0,
+  variationKey = prompt
 ): string {
   const brief = prompt.trim();
   if (!brief) throw new Error('LOCAL_DIFFUSION_PROMPT_REQUIRED');
+  if (!Number.isSafeInteger(constructionSeed) || constructionSeed < 0 || constructionSeed > 0xffffffff) {
+    throw new Error('LOCAL_DIFFUSION_VARIATION_SEED_INVALID');
+  }
   const construction = buildConstructiveDrawingPlan(brief, constructionSeed);
+  const variationDirective = buildLocalDiffusionVariationDirective(brief, role, constructionSeed, variationKey);
   const metrics = construction.loomisMetrics;
   const directionContract = role === 'character' || role === 'spritesheet'
     ? `Direction order: ${construction.photorealismProfile.directionalViews.map((view) => view.direction).join(' -> ')}; camera elevations ${construction.photorealismProfile.cameraSystem.orbitElevationDeg.join('/')}deg; ${construction.photorealismProfile.cameraSystem.perspectiveFocalLengthMm}mm perspective; orthographic sprite sheets=${construction.photorealismProfile.cameraSystem.orthographicForSpriteSheets}.`
@@ -53,7 +147,7 @@ export function buildLocalDiffusionPrompt(
     directionContract,
     ...(construction.photorealismProfile.enabled ? [`Photorealism review: ${construction.photorealismProfile.constructionPasses.slice(0, 6).join(' -> ')}; material channels ${construction.photorealismProfile.materialChannels.slice(0, 3).join(', ')}; evidence boundary=${construction.photorealismProfile.evidenceBoundary}. planner guidance only, not a guarantee of photorealistic output.`] : []),
   ].filter(Boolean).join('\n');
-  const result = `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}${constructionDirective}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
+  const result = `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\n${variationDirective}${constructionDirective}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
   if (result.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_PROMPT_INVALID');
   return result;
 }
