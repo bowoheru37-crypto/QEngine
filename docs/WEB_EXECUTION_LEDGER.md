@@ -1757,3 +1757,14 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - **Interpretation:** tests prove prompt directives and deterministic orchestration, not that a diffusion model renders identical anatomy or obeys every directional instruction. Actual image comparison, asymmetric marker/hand grip review, camera perspective studies and local-device inference remain unverified.
 - **Documentation updates:** `docs/LOCAL_AI_GENERATION_CONTRACT.md`, `docs/DEVELOPMENT_LOG.md`, and this ledger. Re-run all workflows on the documentation-inclusive head before final acceptance.
 
+## 2026-12-26 — Shared 3D humanoid geometry and camera projection acceptance slice
+
+- **Verified code head:** `780365a9f67a41f227d74f0abcca2780caf26c57`.
+- **Canonical files:** `src/lib/offlineGameGenerator.ts` and existing `src/lib/offlineGameGenerator.test.ts`. No new source files or npm dependencies. License and audit documentation are in `THIRD_PARTY_NOTICES.md` and `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`.
+- **Behavior:** a single prompt-conditioned 7.5-head anatomical mesh now drives all eight 45° orthographic views, seven separate camera studies (3 orthographic, eye-level/high/low perspective, isometric), and one static GLB. Projection uses transformed mesh vertices and depth-sorted faces. GLB exposes POSITION, NORMAL and COLOR_0; face budget is capped at 800.
+- **Mobile/security checks:** full projected mesh detail is retained; compact SVG path output passes the existing 512 KiB sanitizer. No external runtime or model is downloaded. No Three.js dependency. GLB is static and unskinned.
+- **Exact code-head CI:** 6/6 workflows passed — Validate `51952588846`, Web E2E `51952588744`, Agent API `51952588740`, MCP Bridge `51952588750`, Secret Scanning `51952588762`, Build/Deploy `51952588786`.
+- **Test groups:** 233/233 planning adapter, 47/47 typed runtime, 14/14 world documents, 2/2 offline video, 66/66 asset manifest/project identity.
+- **E2E/Lighthouse:** browser desktop/mobile, IndexedDB, legacy PWA and headless Godot passed. Performance 97/98/96; Accessibility/Best Practices/SEO 100/100/100; LCP 2414.5/2223.8/2383.3 ms; CLS 0.00773455; TBT 13/3/6 ms.
+- **Scope boundary:** no claim of photorealism, full Loomis solver, rigged/animated humanoid, diffusion consistency or physical device acceptance. The model is a static low-poly anatomical mesh. Re-run all workflows on the documentation-inclusive branch head before final acceptance.
+
