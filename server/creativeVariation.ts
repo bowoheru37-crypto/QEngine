@@ -261,7 +261,7 @@ function inferAssetRole(prompt: string): string {
     [/\b(scene|environment|level|map|world)\b/i, 'scene'],
     [/\b(web|website|landing page)\b/i, 'web'],
   ];
-  return rules.find(([pattern]) => pattern.test(prompt))?.[1] ?? 'general';
+  return rules.find(([pattern]) => positiveMatch(prompt, pattern) !== null)?.[1] ?? 'general';
 }
 
 
