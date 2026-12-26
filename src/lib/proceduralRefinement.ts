@@ -5,6 +5,27 @@
  * enhancement), not a substitute for learned diffusion inference. Image diffusion stays
  * in localDiffusion.ts; structured/audio/geometry generators can reuse the same schedule.
  */
+/** Stable FNV-1a string hash shared by offline procedural generators. */
+export function hashString32(value: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/** Seeded Mulberry32 stream for reproducible, non-security creative variation. */
+export function createSeededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
 export type ProceduralAssetDomain =
   | 'image' | 'scene' | 'sprite' | 'tile' | 'spritesheet' | 'atlas'
   | 'mesh' | 'vertex' | 'shader' | 'vfx' | 'parallax' | 'texture'
