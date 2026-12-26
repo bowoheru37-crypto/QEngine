@@ -56,18 +56,15 @@ export function buildLocalDiffusionPrompt(
   const construction = buildConstructiveDrawingPlan(brief, constructionSeed);
   const metrics = construction.loomisMetrics;
   const directionContract = role === 'character' || role === 'spritesheet'
-    ? `Direction order: ${construction.photorealismProfile.directionalViews.map((view) => view.direction).join(' -> ')}. Camera elevations: ${construction.photorealismProfile.cameraSystem.orbitElevationDeg.join('/')}deg; perspective focal length ${construction.photorealismProfile.cameraSystem.perspectiveFocalLengthMm}mm; orthographic sprite sheets=${construction.photorealismProfile.cameraSystem.orthographicForSpriteSheets}.`
+    ? `Direction order: ${construction.photorealismProfile.directionalViews.map((view) => view.direction).join(' -> ')}; camera elevations ${construction.photorealismProfile.cameraSystem.orbitElevationDeg.join('/')}deg; ${construction.photorealismProfile.cameraSystem.perspectiveFocalLengthMm}mm perspective; orthographic sprite sheets=${construction.photorealismProfile.cameraSystem.orthographicForSpriteSheets}.`
     : '';
   const constructionDirective = [
-    `\nConstructive drawing: ${construction.category}/${construction.shapeLanguage}; methods ${construction.masterMethods.slice(0, 8).join(', ')}.`,
-    `Loomis metrics: ${metrics.headUnits} head-units; jaw ${metrics.jawWedgeRatio}; shoulder/pelvis ${metrics.shoulderToPelvisRatio}; cranial yaw/pitch ${metrics.cranialYawDeg}/${metrics.cranialPitchDeg}; ribcage/pelvis tilt ${metrics.ribcageTiltDeg}/${metrics.pelvisCounterTiltDeg}; line of action ${metrics.lineOfActionKind}.`,
-    `Structure: ${construction.silhouetteProfile}; ${construction.proportionGuide}; ${construction.perspectiveGuide}; ${construction.anatomyOrStructureGuide}; ${construction.surfaceGuide}.`,
-    construction.notanGuide,
-    construction.lightingOpticsGuide,
-    construction.visualFocusGuides.slice(0, 2).join(' '),
-    construction.validationChecks.slice(0, 3).join('; '),
+    `\nConstructive drawing plan: category=${construction.category}; shape=${construction.shapeLanguage}; methods=${construction.masterMethods.slice(0, 6).join(', ')}.`,
+    `Loomis scaffold: ${metrics.headUnits} head-units; jaw wedge ${metrics.jawWedgeRatio}; shoulder/pelvis ${metrics.shoulderToPelvisRatio}; cranial yaw/pitch ${metrics.cranialYawDeg}/${metrics.cranialPitchDeg}; ribcage/pelvis tilt ${metrics.ribcageTiltDeg}/${metrics.pelvisCounterTiltDeg}; ${metrics.lineOfActionKind} line of action.`,
+    `Form: ${construction.silhouetteProfile}; ${construction.proportionGuide}; ${construction.perspectiveGuide}; ${construction.anatomyOrStructureGuide}.`,
+    construction.validationChecks.slice(0, 2).join('; '),
     directionContract,
-    ...(construction.photorealismProfile.enabled ? [`Photorealism review: ${construction.photorealismProfile.constructionPasses.slice(0, 7).join(' -> ')}; material channels ${construction.photorealismProfile.materialChannels.slice(0, 4).join(', ')}; evidence boundary=${construction.photorealismProfile.evidenceBoundary}. This is planner guidance only, not a guarantee of photorealistic output.`] : []),
+    ...(construction.photorealismProfile.enabled ? [`Photorealism review: ${construction.photorealismProfile.constructionPasses.slice(0, 6).join(' -> ')}; material channels ${construction.photorealismProfile.materialChannels.slice(0, 3).join(', ')}; evidence boundary=${construction.photorealismProfile.evidenceBoundary}. Planner guidance only, not a guarantee of photorealistic output.`] : []),
   ].filter(Boolean).join('\n');
   const result = `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}${constructionDirective}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nCreate a coherent, production-oriented game asset. Preserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
   if (result.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_PROMPT_INVALID');
