@@ -1720,3 +1720,14 @@ All five workflows passed on the exact code SHA `6efba9b1695c64601ba76a786496265
 - The shared package scripts and root browser E2E were reconciled: the GenQ test matrix remains, the offline-video focused test is registered, SVG file-picker expectations are updated, and hostile HTML remains rejected.
 - The upstream compatibility audit and reuse registry are included and indexed. No MuAPI service, new provider, external runtime, model weights, or new npm dependency was introduced.
 - Combined-tree CI is running on PR #113. Until all exact-head checks and runtime/device gates pass, this is a reconciliation candidate, not a production acceptance claim.
+
+
+### 2026-12-26 — Local AI memory context formatting repair
+
+- Scope: focused Local AI Memory correctness repair on the existing reconciled GenQ + Asset Workspace integration branch; no new memory store, provider, endpoint, dependency, or parallel generator added.
+- Finding: `buildAiLearningContext` joined retrieved notes using a literal backslash-n sequence, so multiple memory notes were not separated by actual line breaks in the model context.
+- Change: corrected the separator to a real newline in `src/lib/aiLearningMemory.ts` and added a regression test in `src/lib/aiLearningMemory.test.ts` asserting real newline separation and rejecting the literal escape sequence.
+- Commits: `18ba6b86c302160670685a27cb21f7199515e428` (implementation); `6c761daeca1677443ccceb7d4c2901bb3e036d53` (regression test).
+- Validation: GitHub Actions were triggered for the updated branch head. Secret Scanning passed on the regression-test commit; Web Validation, Web E2E, Agent API Container and MCP Bridge were still running at the time of this log entry. Do not treat this as full acceptance until every exact-head run completes successfully.
+- Capability boundary: this repair improves prompt-context formatting only; it does not claim neural embeddings, model training, autonomous learning, live diffusion quality, or photorealistic image output.
+- Next actions: verify all exact-head workflows; continue focused tests for prompt semantic conditioning, variation diversity, memory retrieval relevance, offline/local diffusion runtime behavior, asset validity and low-end Android resource budgets; retain PR #113 as Draft until all required acceptance evidence is complete.
