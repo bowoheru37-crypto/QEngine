@@ -289,3 +289,33 @@ test('offline generation emits a seamless repeat tile and a validated four-frame
   assert.match(sanitizedVfx, /^<svg(?:\s|>)/);
   assert.equal((sanitizedVfx.match(/<path\b/g) ?? []).length, 72);
 });
+
+
+test('explicit prompt colors condition actual offline scene palette and outrank taught memory', () => {
+  const blueGold = buildOfflineGamePlan({
+    prompt: 'Create a fantasy blue and gold arena game',
+    seed: 202,
+    localMemoryContext: 'Prefer warm red and orange palettes.',
+  });
+  const blueOnly = buildOfflineGamePlan({
+    prompt: 'Create a fantasy blue arena game',
+    seed: 202,
+  });
+  const greenGold = buildOfflineGamePlan({
+    prompt: 'Create a fantasy green and gold arena game',
+    seed: 202,
+  });
+  assert.equal(blueGold.palette[1], '#3b82f6');
+  assert.equal(blueGold.palette[2], '#eab308');
+  assert.equal(blueOnly.palette[1], '#3b82f6');
+  assert.equal(greenGold.palette[1], '#22c55e');
+  assert.notDeepEqual(blueGold.palette, greenGold.palette);
+});
+
+test('negated prompt colors do not become positive offline palette constraints', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'A forest arena without red, use blue metal',
+    seed: 17,
+  });
+  assert.equal(plan.palette[1], '#3b82f6');
+});
