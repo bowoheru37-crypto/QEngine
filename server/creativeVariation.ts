@@ -67,7 +67,14 @@ export interface CharacterConstructionProfile {
   lineOfAction: 'C' | 'S' | 'I';
   cranialYawDeg: number;
   cranialPitchDeg: number;
+  jawWedgeRatio: number;
+  ribcageTiltDeg: number;
+  pelvisCounterTiltDeg: number;
   shoulderToPelvisRatio: number;
+  notanTargetLightRatio: number;
+  goldenRatioFocalX: number;
+  goldenRatioFocalY: number;
+  recommendedConstructionMode: 'loomis' | 'bridgman' | 'reilly' | 'asaro' | 'vilppu' | 'hogarth';
   silhouetteChecks: readonly string[];
   materialChecks: readonly string[];
   directionViews: readonly CharacterDirectionView[];
@@ -391,6 +398,27 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     : positiveMatch(prompt, /\b(front view|frontal|straight on|tampak depan)\b/i) ? 0 : 25;
   const constructionPitch = positiveMatch(prompt, /\b(low.?angle|worm|hero shot|looking up)\b/i) ? 14
     : positiveMatch(prompt, /\b(high.?angle|bird|top.?down|looking down)\b/i) ? -14 : 0;
+  const constructionShape = positiveMatch(prompt, /\b(chibi|cute|mini|super.?deformed|mungil|round|friendly|bubble)\b/i)
+    ? 'circle'
+    : positiveMatch(prompt, /\b(assassin|ninja|blade|razor|fierce|predator|spike|demon)\b/i)
+      ? 'triangle'
+      : 'square';
+  const jawWedgeRatio = constructionShape === 'triangle' ? 0.62 : constructionShape === 'circle' ? 0.78 : 0.88;
+  const tiltSign = (base & 1) === 0 ? 1 : -1;
+  const ribcageTiltDeg = tiltSign * (dynamicPose ? 9 : 4);
+  const pelvisCounterTiltDeg = -Math.round(ribcageTiltDeg * 0.78);
+  const notanTargetLightRatio = positiveMatch(prompt, /\b(dark|noir|chiaroscuro|shadow|moonlit|night|horror|malam|gelap|dungeon)\b/i)
+    ? 0.36
+    : positiveMatch(prompt, /\b(bright|pastel|daylight|sunny|cheerful|snow|holy|cerah|siang)\b/i) ? 0.62 : 0.48;
+  const goldenRatioFocalX = constructionYaw >= 0 ? 0.382 : 0.618;
+  const goldenRatioFocalY = positiveMatch(prompt, /\b(face|head|portrait|bust|wajah|kepala|potret)\b/i) ? 0.382 : 0.618;
+  const recommendedConstructionMode: CharacterConstructionProfile['recommendedConstructionMode'] =
+    positiveMatch(prompt, /\b(asaro|photoreal\w*|hyperreal\w*|realistic|pbr)\b/i) ? 'asaro'
+      : positiveMatch(prompt, /\b(loomis|portrait|face|head|wajah|kepala)\b/i) ? 'loomis'
+        : positiveMatch(prompt, /\b(reilly|anime|manga|chibi)\b/i) ? 'reilly'
+          : positiveMatch(prompt, /\b(bridgman|foreshorten|hand|hands|foreshortening)\b/i) ? 'bridgman'
+            : positiveMatch(prompt, /\b(hogarth|muscle|muscular|dynamic anatomy)\b/i) ? 'hogarth'
+              : dynamicPose ? 'vilppu' : 'loomis';
   const characterConstruction: CharacterConstructionProfile | null = characterAsset ? {
     methodStack: [
       'Vilppu: gesture, line of action and weight-bearing',
@@ -406,7 +434,14 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     lineOfAction: dynamicPose ? 'S' : 'I',
     cranialYawDeg: constructionYaw,
     cranialPitchDeg: constructionPitch,
+    jawWedgeRatio,
+    ribcageTiltDeg,
+    pelvisCounterTiltDeg,
     shoulderToPelvisRatio: heavy ? 1.2 : slender ? 1.05 : heroic ? 1.35 : 1.15,
+    notanTargetLightRatio,
+    goldenRatioFocalX,
+    goldenRatioFocalY,
+    recommendedConstructionMode,
     silhouetteChecks: [
       'Read the outer silhouette at thumbnail size before adding interior detail.',
       'Check negative spaces between arms, torso and legs.',
@@ -432,7 +467,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
         'CAMERA STUDIES ARE SEPARATE FROM YAW: provide orthographic front/side/rear references for modeling plus clearly labeled perspective studies at eye-level, high-angle, low-angle and isometric. Do not distort the canonical turnaround by changing camera elevation between its eight direction cells.',
         'SPRITE ATLAS: use equal-size cells, consistent pivot and baseline, no cell overlap, no cropped extremities, transparent or explicitly requested background, and metadata mapping direction to cell coordinates. Keep animation pose/action consistent across all eight directions.',
         'CAMERA MATRIX: keep the eight yaw views orthographic and at identical elevation; create separate orthographic front/side/rear sheets and perspective eye-level/high-angle/low-angle studies. Isometric is a separate projection, not a substitute for a yaw direction.',
-        `CONSTRUCTION METRICS: ${constructionHeadUnits} head-units; line-of-action ${dynamicPose ? 'S' : 'I'}; shoulder/pelvis ratio ${characterConstruction?.shoulderToPelvisRatio ?? 1.15}; preserve facial centerline, cranial pitch/yaw, joint landmarks and weight-bearing.`,
+        `CONSTRUCTION METRICS: ${constructionHeadUnits} head-units; jaw wedge ${jawWedgeRatio}; line-of-action ${dynamicPose ? 'S' : 'I'}; ribcage tilt ${ribcageTiltDeg}deg / pelvis counter-tilt ${pelvisCounterTiltDeg}deg; shoulder/pelvis ratio ${characterConstruction?.shoulderToPelvisRatio ?? 1.15}; Notan light mass ${Math.round(notanTargetLightRatio * 100)}%; Golden-Ratio focal anchor (${goldenRatioFocalX}, ${goldenRatioFocalY}); recommended method ${recommendedConstructionMode}. Preserve facial centerline, cranial pitch/yaw, joint landmarks and weight-bearing.`,
         'PHOTOREALISM CHECKS: use reference-led anatomy and material response, coherent light transport, roughness/metalness separation, contact shadows, ambient occlusion, edge hierarchy and controlled depth of field. These are production constraints, not a guarantee of model fidelity.',
       ].join('\n')
     : '';
