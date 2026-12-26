@@ -4,26 +4,13 @@
  */
 
 import { buildConstructiveDrawingPlan } from './constructiveDrawing';
+import { CAMERA_VIEW_PRESETS, type CameraViewPreset } from './cameraDirections';
 
 export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture' | 'sprite' | 'spritesheet' | 'tile' | 'atlas' | 'vfx';
 
-export const LOCAL_DIFFUSION_CAMERA_VIEWS = [
-  { value: 'front-0', label: 'Front · 0°', directive: 'front view, 0 degree yaw, orthographic camera, fixed elevation and scale' },
-  { value: 'front-right-45', label: 'Front-right · 45°', directive: 'front-right three-quarter view, 45 degree yaw, orthographic camera, fixed elevation and scale' },
-  { value: 'right-90', label: 'Right · 90°', directive: 'right side view, 90 degree yaw, orthographic camera, fixed elevation and scale' },
-  { value: 'rear-right-135', label: 'Rear-right · 135°', directive: 'rear-right view, 135 degree yaw, orthographic camera, fixed elevation and scale' },
-  { value: 'back-180', label: 'Back · 180°', directive: 'back view, 180 degree yaw, orthographic camera, fixed elevation and scale' },
-  { value: 'rear-left-225', label: 'Rear-left · 225°', directive: 'rear-left view, 225 degree yaw, orthographic camera, fixed elevation and scale' },
-  { value: 'left-270', label: 'Left · 270°', directive: 'left side view, 270 degree yaw, orthographic camera, fixed elevation and scale' },
-  { value: 'front-left-315', label: 'Front-left · 315°', directive: 'front-left view, 315 degree yaw, orthographic camera, fixed elevation and scale' },
-  { value: 'eye-level-perspective', label: 'Eye-level perspective', directive: 'eye-level perspective camera, natural perspective convergence, neutral 50mm-equivalent lens' },
-  { value: 'high-angle-perspective', label: 'High-angle perspective', directive: 'high-angle perspective camera looking down approximately 30 degrees, preserve spatial proportions' },
-  { value: 'low-angle-perspective', label: 'Low-angle perspective', directive: 'low-angle perspective camera looking upward approximately 20 degrees, preserve spatial proportions' },
-  { value: 'top-down-orthographic', label: 'Top-down orthographic', directive: 'top-down 90 degree orthographic camera, parallel projection, no perspective convergence' },
-  { value: 'isometric-orthographic', label: 'Isometric orthographic', directive: 'true isometric orthographic projection, parallel axes, no perspective convergence' },
-] as const;
+export const LOCAL_DIFFUSION_CAMERA_VIEWS = CAMERA_VIEW_PRESETS;
 
-export type LocalDiffusionCameraView = typeof LOCAL_DIFFUSION_CAMERA_VIEWS[number]['value'];
+export type LocalDiffusionCameraView = CameraViewPreset;
 
 function getCameraDirective(view: LocalDiffusionCameraView): string {
   return LOCAL_DIFFUSION_CAMERA_VIEWS.find((camera) => camera.value === view)?.directive
