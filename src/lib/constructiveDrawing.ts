@@ -10,6 +10,7 @@
  */
 
 import { CAMERA_ELEVATION_PRESETS, CAMERA_PERSPECTIVE_FOCAL_LENGTH_MM, CAMERA_PROJECTION_MODES, EIGHT_DIRECTION_VIEWS } from './cameraDirections';
+import { hasPositivePromptMatch } from './promptSemantics';
 
 function truncateCodePoints(value: string, limit: number): string {
   return Array.from(value).slice(0, limit).join('');
@@ -237,19 +238,6 @@ const CATEGORY_GUIDES: Record<DrawingCategory, Omit<ConstructiveDrawingPlan, 'sc
     validationChecks: ['object reads from its outer contour', 'attached parts have clear connections', 'major axes remain consistent', 'details do not overpower the primary form'],
   },
 };
-
-const NEGATED_DRAWING_CUE_PREFIX = /\b(?:not|no|without|avoid|exclude|excluding|never|don't|do not|tidak|tanpa|bukan|jangan|hindari)\s+(?:[\p{L}\p{N}_-]+\s+){0,2}$/iu;
-
-function hasPositivePromptMatch(prompt: string, pattern: RegExp): boolean {
-  const flags = pattern.flags.replace(/[gy]/g, '') + 'g';
-  const matcher = new RegExp(pattern.source, flags);
-  for (const match of prompt.matchAll(matcher)) {
-    const index = match.index ?? 0;
-    const prefix = prompt.slice(Math.max(0, index - 96), index);
-    if (!NEGATED_DRAWING_CUE_PREFIX.test(prefix)) return true;
-  }
-  return false;
-}
 
 export function inferDrawingCategory(prompt: string): DrawingCategory {
   const text = truncateCodePoints(typeof prompt === 'string' ? prompt : '', 16_384);
