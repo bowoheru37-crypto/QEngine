@@ -380,6 +380,7 @@ test('local character diffusion uses constructive anatomy and conditional photor
   assert.match(realistic, /Asaro/);
   assert.match(realistic, /Photorealism review:/);
   assert.match(realistic, /planner guidance only, not a guarantee of photorealistic output/);
+  assert.ok(realistic.length <= 4000);
 
   const stylized = buildLocalDiffusionPrompt('Chibi pixel-art knight character', 'character');
   assert.match(stylized, /Preserve explicit body proportions and stylization/);
