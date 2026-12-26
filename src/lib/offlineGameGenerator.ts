@@ -73,6 +73,47 @@ function choose<T>(items: readonly T[], seed: number, offset = 0): T {
   return items[(seed + offset) % items.length]!;
 }
 
+
+const PROMPT_COLOR_MAP: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\\b(crimson|ruby|red|merah|scarlet)\\b/i, '#ef4444'],
+  [/\\b(blue|biru|cobalt|navy)\\b/i, '#3b82f6'],
+  [/\\b(green|hijau|emerald|sage)\\b/i, '#22c55e'],
+  [/\\b(yellow|kuning|gold|golden|emas)\\b/i, '#eab308'],
+  [/\\b(purple|ungu|violet|indigo)\\b/i, '#a855f7'],
+  [/\\b(pink|merah muda|sakura)\\b/i, '#ec4899'],
+  [/\\b(orange|jingga|oranye)\\b/i, '#f97316'],
+  [/\\b(black|hitam|noir)\\b/i, '#111827'],
+  [/\\b(white|putih|ivory)\\b/i, '#f8fafc'],
+  [/\\b(brown|cokelat|terracotta)\\b/i, '#92400e'],
+  [/\\b(silver|perak|chrome)\\b/i, '#cbd5e1'],
+  [/\\b(cyan|teal|turquoise|tosca)\\b/i, '#06b6d4'],
+];
+
+function applyExplicitPromptColors(
+  prompt: string,
+  palette: readonly [string, string, string, string]
+): readonly [string, string, string, string] {
+  const matches: Array<{ index: number; color: string; token: string }> = [];
+  for (const [pattern, color] of PROMPT_COLOR_MAP) {
+    const re = new RegExp(pattern.source, 'gi');
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(prompt)) !== null) {
+      const prefix = prompt.slice(Math.max(0, match.index - 48), match.index);
+      if (/\\b(no|not|without|exclude|avoid|tanpa|bukan|jangan|hindari)\\s+(?:[\\p{L}\\p{N}_-]+\\s+){0,3}$/iu.test(prefix)) continue;
+      matches.push({ index: match.index, color, token: match[0].toLocaleLowerCase('id') });
+    }
+  }
+  matches.sort((left, right) => left.index - right.index);
+  const unique = matches.filter((item, index) => matches.findIndex((candidate) => candidate.token === item.token) === index);
+  if (!unique.length) return palette;
+  return [
+    palette[0],
+    unique[0]!.color,
+    unique[1]?.color ?? palette[2],
+    unique[2]?.color ?? palette[3],
+  ];
+}
+
 function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genre: string } {
   const value = prompt.toLocaleLowerCase('id');
   if (/tower[ -]?defen[cs]e|tower defense|menara pertahanan|pertahanan menara|td game/.test(value)) {
@@ -137,9 +178,10 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     typeof input.localMemoryContext === 'string' ? input.localMemoryContext : ''
   );
   const promptHasPaletteConstraint = /\b(red|blue|green|yellow|purple|pink|orange|black|white|brown|gold|silver|cyan|teal|magenta|navy|beige|cream|maroon|turquoise|merah|biru|hijau|kuning|ungu|hitam|putih|cokelat|emas|perak|jingga|krem|monochrome|monokrom|pastel|neon|warm|cool)\b/i.test(prompt);
-  const palette = !promptHasPaletteConstraint && memoryPalette
+  const basePalette = !promptHasPaletteConstraint && memoryPalette
     ? PALETTES[choose(memoryPalette, mixedSeed)]!
     : choose(PALETTES, mixedSeed);
+  const palette = applyExplicitPromptColors(prompt, basePalette);
   const words = prompt.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter((word) => word.length > 3);
   const subject = words.slice(0, 3).map((word) => titleCase(word)).join(' ');
   const modeLabel: Record<OfflineGameArchetype, string> = {
