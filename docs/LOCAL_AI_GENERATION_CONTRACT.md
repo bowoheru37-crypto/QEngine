@@ -373,3 +373,9 @@ The following Library archives were inspected before reuse. This is a selective 
 ### Remaining limitations
 
 Rule-based semantics remain finite and can miss nuanced or ambiguous natural language. The supplied humanoid generator is not yet integrated, and the current static GLB proxy is not a skinned, rigged, animation-ready model. Grok image/video scripts cannot generate assets by themselves without their external generation tools; their post-processing can only process source images/video already available. The Mungil merged archive did not contain a clear root license/provenance manifest, so direct code vendoring is blocked until its ownership and third-party notices are confirmed.
+
+### Local diffusion character construction conditioning
+
+The canonical `src/lib/localDiffusion.ts` character role now carries a construction-first prompt scaffold: Vilppu gesture, Loomis cranial sphere and jaw wedge, adjustable head-unit proportions, separate ribcage/pelvis masses, Bridgman structural blocks, Reilly rhythm, Asaro planes, Hampton landmarks, weight-bearing, silhouette and negative-space review. Explicit stylized/chibi proportions remain authoritative.
+
+Photorealism-specific material and lighting guidance is appended only for a positively requested photorealism target; negated requests do not enable it. These instructions are model conditioning, not a quality guarantee. Eight-direction turnaround remains a separate sequential workflow with fixed orthographic yaw, stable camera scale and optional reference-image conditioning only when the loaded local model advertises that capability. Visual identity, anatomy and material consistency still require rendered-output review.
