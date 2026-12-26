@@ -143,7 +143,7 @@ function normalizeNote(value: unknown): AiLearningNote | null {
   ) return null;
   const tags = Array.isArray(item.tags)
     ? [...new Set(item.tags.map((tag) => cleanText(tag, 24).toLocaleLowerCase('id')).filter(Boolean))].slice(0, MAX_TAGS)
-    : tokens(title + ' ' + content);
+    : tokens(title + ' ' + content, MAX_TAGS);
   return { id, kind, title, content, tags, createdAt, updatedAt };
 }
 
@@ -220,7 +220,7 @@ export function addAiLearningNote(
     kind: input.kind,
     title,
     content,
-    tags: tokens(title + ' ' + content),
+    tags: tokens(title + ' ' + content, MAX_TAGS),
     createdAt: now,
     updatedAt: now,
   };
