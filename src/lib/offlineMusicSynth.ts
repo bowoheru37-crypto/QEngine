@@ -81,6 +81,14 @@ const STYLE_SCALES: Record<OfflineMusicStyle, readonly number[]> = {
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 
+function isOfflineMusicMode(value: unknown): value is OfflineMusicMode {
+  return value === 'bgm' || value === 'soundtrack' || value === 'jingle' || value === 'ambient';
+}
+
+function isOfflineMusicStyle(value: unknown): value is OfflineMusicStyle {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(STYLE_SCALES, value);
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -162,8 +170,8 @@ function inferTimbre(style: OfflineMusicStyle): OfflineMusicTimbre {
 
 export function planOfflineMusicComposition(input: OfflineMusicSynthInput): OfflineMusicPlan {
   const prompt = input.prompt.normalize('NFC').slice(0, 4_000);
-  const mode = input.mode ?? inferMode(prompt);
-  const styleId = input.styleId ?? inferStyle(prompt);
+  const mode = isOfflineMusicMode(input.mode) ? input.mode : inferMode(prompt);
+  const styleId = isOfflineMusicStyle(input.styleId) ? input.styleId : inferStyle(prompt);
   const mood = inferMood(prompt, input.sourceImage);
   const seed = Number.isSafeInteger(input.seed)
     ? (input.seed as number) >>> 0
@@ -173,8 +181,10 @@ export function planOfflineMusicComposition(input: OfflineMusicSynthInput): Offl
   const moodOffset = mood === 'calm' ? -12 : mood === 'intense' ? 9 : mood === 'triumphant' ? 8 : mood === 'dark' ? -4 : mood === 'bright' ? 5 : 0;
   const bpm = Math.round(clamp(baseBpm + moodOffset + random() * 18 - 9, 60, 160));
   const defaultDuration = mode === 'ambient' ? 12 : mode === 'jingle' ? 7 : mode === 'soundtrack' ? 10 : 9;
-  const durationSec = Math.round(clamp(input.durationSec ?? (defaultDuration + random() * 4 - 2), 6, 14));
-  const sampleRate = Math.round(clamp(input.sampleRate ?? 22_050, 11_025, 44_100));
+  const requestedDuration = Number.isFinite(input.durationSec) ? input.durationSec : undefined;
+  const requestedSampleRate = Number.isFinite(input.sampleRate) ? input.sampleRate : 22_050;
+  const durationSec = Math.round(clamp(requestedDuration ?? (defaultDuration + random() * 4 - 2), 6, 14));
+  const sampleRate = Math.round(clamp(requestedSampleRate, 11_025, 44_100));
   const rootMidi = 36 + Math.floor(random() * 13);
   const rootHz = 440 * Math.pow(2, (rootMidi - 69) / 12);
   const scaleSemitones = STYLE_SCALES[styleId];
@@ -330,17 +340,20 @@ export function synthesizeOfflineMusicWav(input: OfflineMusicSynthInput): Offlin
 }
 
 export function synthesizeBytebeatWav(input: OfflineSoundEffectInput): OfflineSoundEffectResult {
-  const sampleRate = Math.round(clamp(input.sampleRate ?? 22_050, 11_025, 44_100));
-  const durationSec = clamp(input.durationSec ?? 0.42, 0.08, 2);
+  const sampleRate = Math.round(clamp(Number.isFinite(input.sampleRate) ? input.sampleRate : 22_050, 11_025, 44_100));
+  const durationSec = clamp(Number.isFinite(input.durationSec) ? input.durationSec : 0.42, 0.08, 2);
   const sampleCount = Math.max(1, Math.floor(sampleRate * durationSec));
   const samples = new Float32Array(sampleCount);
-  const random = createSeededRandom(input.seed >>> 0);
+  const formula = input.formula === 'coin' || input.formula === 'impact' || input.formula === 'laser' || input.formula === 'click' || input.formula === 'arcade-burst'
+    ? input.formula : 'click';
+  const seed = Number.isSafeInteger(input.seed) ? input.seed >>> 0 : hashString32(formula);
+  const random = createSeededRandom(seed);
   for (let index = 0; index < sampleCount; index += 1) {
     const time = index / sampleRate;
     const progress = index / sampleCount;
     const noise = random() * 2 - 1;
     let value = 0;
-    switch (input.formula) {
+    switch (formula) {
       case 'coin':
         value = Math.sin(2 * Math.PI * (760 + 680 * progress) * time) * Math.exp(-time * 5.8);
         break;
@@ -364,8 +377,8 @@ export function synthesizeBytebeatWav(input: OfflineSoundEffectInput): OfflineSo
   for (let index = 0; index < samples.length; index += 1) samples[index] = clamp((samples[index] ?? 0) / peak * 0.84, -1, 1);
   const wavBytes = encodePcm16Wav(samples, sampleRate);
   return {
-    formula: input.formula,
-    seed: input.seed >>> 0,
+    formula,
+    seed,
     sampleRate,
     durationSec,
     wavBytes,
