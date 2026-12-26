@@ -396,3 +396,20 @@ The canonical offline scene owner is `src/lib/offlineGameGenerator.ts`. The exis
 - The existing explicit seed still governs deterministic replay. Meaningful prompt cues change actual SVG scene markup, not only the asset ID or fingerprint.
 - The feature vocabulary is finite and transparent. Unknown or nuanced concepts may not be understood; the SVG overlays are lightweight stylized composition cues, not a scene-understanding model, photorealistic renderer, or native 3D geometry generator.
 - Focused regression tests live in the existing `src/lib/offlineGameGenerator.test.ts`; no parallel generator, memory store, asset parser, source file, model weight, provider or npm runtime dependency is introduced by this slice.
+
+## 13. Eight-view character identity and side-map conditioning
+
+The canonical local diffusion turnaround owner remains `src/lib/localDiffusionTurnaround.ts`. It executes the eight fixed yaw views sequentially, derives a deterministic per-view seed, and uses the first generated view as the optional identity reference only when the local model advertises `ref_images`.
+
+The turnaround prompt now also carries an explicit identity ledger on every view:
+- Preserve all asymmetric anatomical identity markers; never mirror/flip an image to fake a camera turn.
+- Translate anatomical left/right to viewer-relative placement for the selected yaw.
+- Keep held props in the same anatomical hand and require visible hand/object grip contact.
+- Repeat the user's original art-style words, rendering method, palette and material language in every view.
+- Require strict side profiles at 90° and 270°, and a true rear-facing view at 180°.
+- Supply a per-direction side map: front 0° (anatomical left appears viewer-right); right 90° (anatomical right faces camera); back 180° (anatomical left appears viewer-left); left 270° (anatomical left faces camera); diagonal views identify the near anatomical side.
+
+**Source disposition:** adapted the character-consistency and animation production rules present in the user-provided `grok-workspace.zip` as prompt-contract guidance. The archive's `generate2dsprite` skill identifies the MIT `0x0funky/agent-sprite-forge` source revision `53dce6055984c610d833e77887939cbd0fb1c92b`; no upstream provider router, Python toolchain, paid inference route, app shell or duplicate asset pipeline was copied. The latest MungilEngine source audit also found `humanCharacterSystem.ts` as a facade over existing Loomis/anatomy/rig owners and `multiViewConsistency.ts` as a separate pixel-level QA reference; neither Three.js humanoid subsystem nor a second QA module is added by this prompt-conditioning slice.
+
+**Verification boundary:** automated tests prove the generated prompt contains the identity lock, side-map, grip, style and strict-profile directives. They do not prove that a diffusion model obeys them. Visual comparison of the eight actual model outputs, asymmetric marker review, grip/contact review and physical mobile-device inference remain separate acceptance gates.
+
