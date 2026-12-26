@@ -167,7 +167,7 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   }
   const model = game.bundledAssets?.find((asset) => asset.format === 'glb');
   assert.ok(model);
-  assert.equal(model.modelInfo?.animationCount, 0);
+  assert.equal(model.modelInfo?.animationCount, 19);
   const glb = Uint8Array.from(atob(model.dataUrl.split(',', 2)[1] ?? ''), (char) => char.charCodeAt(0));
   const view = new DataView(glb.buffer);
   assert.equal(view.getUint32(0, true), 0x46546c67);
