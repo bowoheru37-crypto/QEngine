@@ -379,3 +379,9 @@ Rule-based semantics remain finite and can miss nuanced or ambiguous natural lan
 The canonical `src/lib/localDiffusion.ts` character role now carries a construction-first prompt scaffold: Vilppu gesture, Loomis cranial sphere and jaw wedge, adjustable head-unit proportions, separate ribcage/pelvis masses, Bridgman structural blocks, Reilly rhythm, Asaro planes, Hampton landmarks, weight-bearing, silhouette and negative-space review. Explicit stylized/chibi proportions remain authoritative.
 
 Photorealism-specific material and lighting guidance is appended only for a positively requested photorealism target; negated requests do not enable it. These instructions are model conditioning, not a quality guarantee. Eight-direction turnaround remains a separate sequential workflow with fixed orthographic yaw, stable camera scale and optional reference-image conditioning only when the loaded local model advertises that capability. Visual identity, anatomy and material consistency still require rendered-output review.
+
+### Structured constructive-drawing metrics
+
+The canonical `server/creativeVariation.ts` character profile now includes bounded, deterministic jaw-wedge ratio, ribcage tilt, pelvis counter-tilt, Notan light-mass target, Golden-Ratio focal anchors and a recommended construction method (Loomis, Bridgman, Reilly, Asaro, Vilppu or Hogarth). The selected values are added to the actual conditioning direction and remain derived from prompt intent and seed. Chibi, rounded and sharp/assassin-like shape languages receive different jaw scaffolds; dynamic poses receive pose-aware torso/pelvis counter-tilt.
+
+These values are art-direction and construction constraints, not solved 3D geometry or a proof of anatomical accuracy. The rendering/model path must still be checked for landmarks, topology, joint deformation, silhouette and visual fidelity.
