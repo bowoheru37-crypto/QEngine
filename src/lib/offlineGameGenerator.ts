@@ -398,30 +398,281 @@ const OFFLINE_CAMERA_STUDIES: readonly OfflineFigureStudy[] = [
   { id: 'isometric', yaw: 45, projection: 'orthographic', elevation: 35.264 },
 ];
 
-interface OfflineFigureMetrics {
-  headScale: number;
-  verticalSquash: number;
-  shoulderScale: number;
-  pelvisScale: number;
-  legScale: number;
-  shadowY: number;
+type OfflineMeshVertex = { x: number; y: number; z: number };
+type OfflineMeshTriangle = { a: number; b: number; c: number; color: string };
+interface OfflineHumanoidMesh {
+  vertices: OfflineMeshVertex[];
+  triangles: OfflineMeshTriangle[];
+  hash: string;
+}
+interface OfflineHumanoidProfile {
+  bodyBuild: 'armored' | 'slim' | 'chibi' | 'tall_mystic' | 'athletic';
+  hairStyle: 'short' | 'ponytail' | 'long_flowing' | 'twin_tails' | 'spiky';
+  headgear: 'none' | 'mage_hat' | 'royal_crown' | 'knight_visor';
+  cloak: boolean;
+  weapon: 'sword' | 'staff' | 'hammer' | 'bow';
 }
 
-function getOfflineFigureMetrics(study: OfflineFigureStudy): OfflineFigureMetrics {
-  switch (study.id) {
-    case 'high-angle':
-      return { headScale: 1.16, verticalSquash: 0.88, shoulderScale: 1.12, pelvisScale: 0.84, legScale: 0.82, shadowY: 8 };
-    case 'low-angle':
-      return { headScale: 0.9, verticalSquash: 1.02, shoulderScale: 0.94, pelvisScale: 1.14, legScale: 1.12, shadowY: 3 };
-    case 'isometric':
-      return { headScale: 1.08, verticalSquash: 0.84, shoulderScale: 1.08, pelvisScale: 0.9, legScale: 0.9, shadowY: 10 };
-    default:
-      return { headScale: 1, verticalSquash: 1, shoulderScale: 1, pelvisScale: 1, legScale: 1, shadowY: 5 };
+function appendOfflineLoftedLimb(
+  vertices: OfflineMeshVertex[],
+  triangles: OfflineMeshTriangle[],
+  rings: readonly { cx: number; cy: number; cz: number; rx: number; rz: number }[],
+  sides: number,
+  color: string,
+  capEnds = true
+): void {
+  if (rings.length < 2) return;
+  const safeSides = Math.max(4, Math.min(10, Math.floor(sides)));
+  const starts: number[] = [];
+  for (const ring of rings) {
+    starts.push(vertices.length);
+    for (let side = 0; side < safeSides; side += 1) {
+      const angle = side / safeSides * Math.PI * 2;
+      vertices.push({
+        x: Number((ring.cx + Math.cos(angle) * ring.rx).toFixed(5)),
+        y: Number(ring.cy.toFixed(5)),
+        z: Number((ring.cz + Math.sin(angle) * ring.rz).toFixed(5)),
+      });
+    }
+  }
+  for (let ring = 0; ring < rings.length - 1; ring += 1) {
+    const lower = starts[ring]!;
+    const upper = starts[ring + 1]!;
+    for (let side = 0; side < safeSides; side += 1) {
+      const next = (side + 1) % safeSides;
+      triangles.push(
+        { a: lower + side, b: upper + side, c: upper + next, color },
+        { a: lower + side, b: upper + next, c: lower + next, color },
+      );
+    }
+  }
+  if (capEnds) {
+    const first = rings[0]!;
+    const bottom = vertices.length;
+    vertices.push({ x: first.cx, y: first.cy, z: first.cz });
+    for (let side = 0; side < safeSides; side += 1) {
+      const next = (side + 1) % safeSides;
+      triangles.push({ a: starts[0]! + next, b: starts[0]! + side, c: bottom, color });
+    }
+    const last = rings[rings.length - 1]!;
+    const top = vertices.length;
+    vertices.push({ x: last.cx, y: last.cy, z: last.cz });
+    const topRing = starts[starts.length - 1]!;
+    for (let side = 0; side < safeSides; side += 1) {
+      const next = (side + 1) % safeSides;
+      triangles.push({ a: topRing + side, b: topRing + next, c: top, color });
+    }
   }
 }
 
-function buildOfflineFigureMarkup(
+function inferOfflineHumanoidProfile(prompt: string, plan: OfflineGamePlan): OfflineHumanoidProfile {
+  const text = (prompt + ' ' + plan.theme + ' ' + plan.title).toLocaleLowerCase('id');
+  const bodyBuild: OfflineHumanoidProfile['bodyBuild'] =
+    /\b(chibi|mini|cute|mascot|imut)\b/.test(text) ? 'chibi' :
+    /\b(tall|mystic|wizard|mage|penyihir)\b/.test(text) ? 'tall_mystic' :
+    /\b(armou?r|knight|guardian|warrior|tank|golem|brute|kesatria)\b/.test(text) ? 'armored' :
+    /\b(assassin|rogue|ranger|slender|slim|pencuri)\b/.test(text) ? 'slim' : 'athletic';
+  const hairStyle: OfflineHumanoidProfile['hairStyle'] =
+    /\b(twin.?tail|kuncir.?dua)\b/.test(text) ? 'twin_tails' :
+    /\b(ponytail|kuncir|ikat.?rambut)\b/.test(text) ? 'ponytail' :
+    /\b(long.?hair|long.?flowing|rambut.?panjang)\b/.test(text) ? 'long_flowing' :
+    /\b(spiky|spike|rambut.?runcing)\b/.test(text) ? 'spiky' : 'short';
+  const headgear: OfflineHumanoidProfile['headgear'] =
+    /\b(mage|wizard|sorcerer|witch|penyihir)\b/.test(text) ? 'mage_hat' :
+    /\b(crown|king|queen|raja|ratu)\b/.test(text) ? 'royal_crown' :
+    /\b(knight|guardian|kesatria|helm|helmet|visor)\b/.test(text) ? 'knight_visor' : 'none';
+  const weapon: OfflineHumanoidProfile['weapon'] =
+    /\b(staff|wand|tongkat|sihir)\b/.test(text) ? 'staff' :
+    /\b(hammer|maul|palu)\b/.test(text) ? 'hammer' :
+    /\b(bow|archer|panah|busur)\b/.test(text) ? 'bow' : 'sword';
+  return {
+    bodyBuild,
+    hairStyle,
+    headgear,
+    cloak: /\b(cloak|cape|mantle|jubah|guardian|knight|mage|wizard)\b/.test(text),
+    weapon,
+  };
+}
+
+/**
+ * Lightweight 7.5-head anatomical construction adapted from the user's MIT-licensed
+ * Mungil Engine V7 humanoid mesh pipeline. Pure typed-array/geometry data only:
+ * no Three.js runtime, network, model weights or provider dependency.
+ */
+function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): OfflineHumanoidMesh {
+  const profile = inferOfflineHumanoidProfile(prompt, plan);
+  const [background, accent, gold, danger] = plan.palette;
+  const primary = accent;
+  const secondary = danger;
+  const cloak = danger;
+  const hair = background;
+  const skin = '#e7b995';
+  const metal = gold;
+  const widthScale = profile.bodyBuild === 'armored' ? 1.16 : profile.bodyBuild === 'slim' ? 0.88 : 1;
+  const heightScale = profile.bodyBuild === 'chibi' ? 0.84 : profile.bodyBuild === 'tall_mystic' ? 1.08 : 1;
+  const headScale = profile.bodyBuild === 'chibi' ? 1.2 : 1;
+  const vertices: OfflineMeshVertex[] = [];
+  const triangles: OfflineMeshTriangle[] = [];
+
+  appendOfflineLoftedLimb(vertices, triangles, [
+    { cx: 0, cy: 0.82 * heightScale, cz: 0, rx: 0.155 * widthScale, rz: 0.105 },
+    { cx: 0, cy: 0.96 * heightScale, cz: 0.006, rx: 0.132 * widthScale, rz: 0.095 },
+    { cx: 0, cy: 1.15 * heightScale, cz: 0.015, rx: 0.178 * widthScale, rz: 0.118 },
+    { cx: 0, cy: 1.32 * heightScale, cz: 0.012, rx: 0.215 * widthScale, rz: 0.112 },
+    { cx: 0, cy: 1.41 * heightScale, cz: 0, rx: 0.145 * widthScale, rz: 0.088 },
+  ], 8, primary, true);
+  appendOfflineLoftedLimb(vertices, triangles, [
+    { cx: 0, cy: 0.87 * heightScale, cz: 0.004, rx: 0.152 * widthScale, rz: 0.108 },
+    { cx: 0, cy: 0.93 * heightScale, cz: 0.006, rx: 0.148 * widthScale, rz: 0.104 },
+  ], 8, metal, true);
+  appendOfflineLoftedLimb(vertices, triangles, [
+    { cx: 0, cy: 1.4 * heightScale, cz: 0, rx: 0.056, rz: 0.056 },
+    { cx: 0, cy: 1.48 * heightScale, cz: 0.005, rx: 0.048, rz: 0.05 },
+  ], 6, skin, false);
+
+  const headBase = 1.47 * heightScale;
+  appendOfflineLoftedLimb(vertices, triangles, [
+    { cx: 0, cy: headBase, cz: 0.01 * headScale, rx: 0.065 * headScale, rz: 0.072 * headScale },
+    { cx: 0, cy: headBase + 0.055 * headScale, cz: 0.025 * headScale, rx: 0.095 * headScale, rz: 0.112 * headScale },
+    { cx: 0, cy: headBase + 0.125 * headScale, cz: 0.022 * headScale, rx: 0.112 * headScale, rz: 0.128 * headScale },
+    { cx: 0, cy: headBase + 0.195 * headScale, cz: 0.008 * headScale, rx: 0.116 * headScale, rz: 0.132 * headScale },
+    { cx: 0, cy: headBase + 0.245 * headScale, cz: -0.004 * headScale, rx: 0.092 * headScale, rz: 0.105 * headScale },
+    { cx: 0, cy: headBase + 0.275 * headScale, cz: -0.01 * headScale, rx: 0.042 * headScale, rz: 0.052 * headScale },
+  ], 8, skin, true);
+  appendOfflineLoftedLimb(vertices, triangles, [
+    { cx: 0, cy: headBase + 0.11 * headScale, cz: 0.138 * headScale, rx: 0.016 * headScale, rz: 0.022 * headScale },
+    { cx: 0, cy: headBase + 0.165 * headScale, cz: 0.132 * headScale, rx: 0.012 * headScale, rz: 0.014 * headScale },
+  ], 4, skin, true);
+  appendOfflineLoftedLimb(vertices, triangles, [
+    { cx: 0, cy: headBase + 0.165 * headScale, cz: -0.018 * headScale, rx: 0.122 * headScale, rz: 0.134 * headScale },
+    { cx: 0, cy: headBase + 0.22 * headScale, cz: -0.014 * headScale, rx: 0.126 * headScale, rz: 0.138 * headScale },
+    { cx: 0, cy: headBase + 0.272 * headScale, cz: -0.016 * headScale, rx: 0.098 * headScale, rz: 0.108 * headScale },
+    { cx: 0, cy: headBase + 0.296 * headScale, cz: -0.018 * headScale, rx: 0.044 * headScale, rz: 0.048 * headScale },
+  ], 8, hair, true);
+
+  if (profile.hairStyle === 'ponytail' || profile.hairStyle === 'long_flowing') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: 0, cy: headBase + 0.18 * headScale, cz: -0.14, rx: 0.052 * headScale, rz: 0.045 },
+      { cx: 0, cy: headBase + 0.02 * headScale, cz: -0.21, rx: 0.068 * headScale, rz: 0.052 },
+      { cx: 0, cy: headBase - 0.14 * headScale, cz: -0.24, rx: 0.028 * headScale, rz: 0.028 },
+    ], 6, hair, true);
+  } else if (profile.hairStyle === 'twin_tails') {
+    for (const side of [-1, 1] as const) appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: side * 0.12 * headScale, cy: headBase + 0.18 * headScale, cz: -0.06, rx: 0.036, rz: 0.036 },
+      { cx: side * 0.17 * headScale, cy: headBase - 0.02 * headScale, cz: -0.09, rx: 0.042, rz: 0.042 },
+      { cx: side * 0.19 * headScale, cy: headBase - 0.16 * headScale, cz: -0.11, rx: 0.018, rz: 0.018 },
+    ], 5, hair, true);
+  } else if (profile.hairStyle === 'spiky') {
+    for (const side of [-1, 0, 1] as const) appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: side * 0.075 * headScale, cy: headBase + 0.25 * headScale, cz: -0.015, rx: 0.038, rz: 0.038 },
+      { cx: side * 0.095 * headScale, cy: headBase + 0.39 * headScale, cz: -0.02, rx: 0.006, rz: 0.006 },
+    ], 5, hair, true);
+  }
+  if (profile.headgear === 'mage_hat') appendOfflineLoftedLimb(vertices, triangles, [
+    { cx: 0, cy: headBase + 0.25 * headScale, cz: 0, rx: 0.24 * headScale, rz: 0.24 * headScale },
+    { cx: 0, cy: headBase + 0.28 * headScale, cz: 0, rx: 0.13 * headScale, rz: 0.13 * headScale },
+    { cx: 0, cy: headBase + 0.56 * headScale, cz: -0.04, rx: 0.02, rz: 0.02 },
+  ], 8, accent, true);
+  else if (profile.headgear === 'royal_crown' || profile.headgear === 'knight_visor') appendOfflineLoftedLimb(vertices, triangles, [
+    { cx: 0, cy: headBase + 0.24 * headScale, cz: 0, rx: 0.132 * headScale, rz: 0.142 * headScale },
+    { cx: 0, cy: headBase + 0.34 * headScale, cz: 0, rx: 0.118 * headScale, rz: 0.128 * headScale },
+  ], 6, metal, true);
+
+  for (const side of [-1, 1] as const) {
+    const hipX = side * 0.105 * widthScale;
+    const footX = side * 0.125 * widthScale;
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: footX, cy: 0.14 * heightScale, cz: 0, rx: 0.052 * widthScale, rz: 0.056 },
+      { cx: footX * 0.96, cy: 0.36 * heightScale, cz: -0.01, rx: 0.064 * widthScale, rz: 0.068 },
+      { cx: hipX, cy: 0.48 * heightScale, cz: 0.01, rx: 0.058 * widthScale, rz: 0.062 },
+      { cx: hipX, cy: 0.72 * heightScale, cz: 0, rx: 0.078 * widthScale, rz: 0.082 },
+      { cx: hipX, cy: 0.86 * heightScale, cz: 0, rx: 0.082 * widthScale, rz: 0.085 },
+    ], 6, secondary, true);
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: footX, cy: 0, cz: 0.032, rx: 0.064 * widthScale, rz: 0.105 },
+      { cx: footX, cy: 0.055 * heightScale, cz: 0.025, rx: 0.062 * widthScale, rz: 0.095 },
+      { cx: footX, cy: 0.14 * heightScale, cz: 0.005, rx: 0.056 * widthScale, rz: 0.062 },
+    ], 6, metal, true);
+  }
+  for (const side of [-1, 1] as const) {
+    const shoulderX = side * 0.22 * widthScale;
+    const elbowX = side * 0.29 * widthScale;
+    const wristX = side * 0.34 * widthScale;
+    const armZ = side === 1 ? 0.07 : 0.02;
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: shoulderX, cy: 1.34 * heightScale, cz: 0, rx: 0.066 * widthScale, rz: 0.064 },
+      { cx: (shoulderX + elbowX) * 0.5, cy: 1.2 * heightScale, cz: armZ * 0.4, rx: 0.056 * widthScale, rz: 0.056 },
+      { cx: elbowX, cy: 1.07 * heightScale, cz: armZ * 0.75, rx: 0.048 * widthScale, rz: 0.048 },
+    ], 6, primary, true);
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: elbowX, cy: 1.07 * heightScale, cz: armZ * 0.75, rx: 0.045, rz: 0.045 },
+      { cx: wristX, cy: 0.9 * heightScale, cz: armZ * 1.4, rx: 0.036, rz: 0.038 },
+      { cx: wristX * 1.04, cy: 0.81 * heightScale, cz: armZ * 1.75, rx: 0.042, rz: 0.046 },
+    ], 5, skin, true);
+  }
+
+  if (profile.cloak) {
+    const base = vertices.length;
+    vertices.push(
+      { x: -0.19 * widthScale, y: 1.36 * heightScale, z: -0.11 },
+      { x: 0.19 * widthScale, y: 1.36 * heightScale, z: -0.11 },
+      { x: 0.28 * widthScale, y: 0.52 * heightScale, z: -0.24 },
+      { x: -0.28 * widthScale, y: 0.52 * heightScale, z: -0.24 },
+    );
+    triangles.push(
+      { a: base, b: base + 1, c: base + 2, color: cloak },
+      { a: base, b: base + 2, c: base + 3, color: cloak },
+    );
+  }
+
+  const handX = 0.36 * widthScale;
+  const handY = 0.84 * heightScale;
+  const handZ = 0.14;
+  if (profile.weapon === 'staff') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: 0.18, cz: handZ + 0.04, rx: 0.024, rz: 0.024 },
+      { cx: handX, cy: 1.42 * heightScale, cz: handZ + 0.08, rx: 0.026, rz: 0.026 },
+      { cx: handX, cy: 1.56 * heightScale, cz: handZ + 0.08, rx: 0.08, rz: 0.08 },
+      { cx: handX, cy: 1.72 * heightScale, cz: handZ + 0.08, rx: 0.01, rz: 0.01 },
+    ], 5, accent, true);
+  } else if (profile.weapon === 'hammer') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY - 0.18, cz: handZ, rx: 0.024, rz: 0.024 },
+      { cx: handX, cy: handY + 0.52, cz: handZ + 0.14, rx: 0.028, rz: 0.028 },
+    ], 4, secondary, true);
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX - 0.12, cy: handY + 0.52, cz: handZ + 0.14, rx: 0.09, rz: 0.16 },
+      { cx: handX + 0.12, cy: handY + 0.52, cz: handZ + 0.14, rx: 0.09, rz: 0.16 },
+    ], 4, metal, true);
+  } else if (profile.weapon === 'bow') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY - 0.22, cz: handZ, rx: 0.018, rz: 0.018 },
+      { cx: handX + 0.12, cy: handY + 0.12, cz: handZ + 0.06, rx: 0.05, rz: 0.025 },
+      { cx: handX, cy: handY + 0.48, cz: handZ, rx: 0.018, rz: 0.018 },
+    ], 5, accent, true);
+  } else {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY - 0.14, cz: handZ, rx: 0.024, rz: 0.024 },
+      { cx: handX, cy: handY + 0.04, cz: handZ + 0.06, rx: 0.075, rz: 0.032 },
+      { cx: handX, cy: handY + 0.42, cz: handZ + 0.2, rx: 0.044, rz: 0.016 },
+      { cx: handX, cy: handY + 0.72, cz: handZ + 0.3, rx: 0.008, rz: 0.006 },
+    ], 4, accent, true);
+  }
+
+  if (triangles.length > 800 || vertices.length > 10_000
+    || triangles.some((triangle) => triangle.a < 0 || triangle.b < 0 || triangle.c < 0
+      || triangle.a >= vertices.length || triangle.b >= vertices.length || triangle.c >= vertices.length)
+    || vertices.some((vertex) => ![vertex.x, vertex.y, vertex.z].every(Number.isFinite))) {
+    throw new Error('OFFLINE_HUMANOID_GEOMETRY_BUDGET_OR_TOPOLOGY_INVALID');
+  }
+  const hashInput = vertices.map((vertex) => vertex.x.toFixed(4) + ',' + vertex.y.toFixed(4) + ',' + vertex.z.toFixed(4)).join(';')
+    + '|' + triangles.map((triangle) => triangle.a + ',' + triangle.b + ',' + triangle.c + ',' + triangle.color).join(';');
+  return { vertices, triangles, hash: hash32(hashInput).toString(16).padStart(8, '0') };
+}
+
+function projectOfflineFigureMarkup(
   plan: OfflineGamePlan,
+  mesh: OfflineHumanoidMesh,
   study: OfflineFigureStudy,
   centerX: number,
   cellTop: number,
@@ -429,102 +680,64 @@ function buildOfflineFigureMarkup(
   cellHeight: number,
   label: string
 ): string {
-  const [background, accent, gold, danger] = plan.palette;
-  const metrics = getOfflineFigureMetrics(study);
-  const yawRadians = study.yaw * Math.PI / 180;
-  const cosine = Math.cos(yawRadians);
-  const sine = Math.sin(yawRadians);
-  const profile = Math.abs(cosine) < 0.35;
-  const backFacing = cosine < -0.35;
-  const yawWidth = profile ? 0.58 : (Math.abs(cosine) < 0.9 ? 0.84 : 1);
-  const facingSign = sine >= 0 ? 1 : -1;
-  const baseY = cellTop + cellHeight * 0.91;
-  const figureTop = cellTop + cellHeight * 0.13;
-  const figureHeight = (baseY - figureTop) * metrics.verticalSquash;
-  const headUnit = figureHeight / 7.5;
-  const headRx = headUnit * 0.48 * metrics.headScale;
-  const headRy = headUnit * 0.58 * metrics.headScale;
-  const headCy = figureTop + headRy + 3;
-  const neckY = headCy + headRy * 0.82;
-  const shoulderY = figureTop + figureHeight * 0.29;
-  const ribTop = shoulderY + headUnit * 0.3;
-  const ribBottom = ribTop + headUnit * 1.12;
-  const pelvisTop = ribBottom + headUnit * 0.1;
-  const pelvisBottom = pelvisTop + headUnit * 0.76;
-  const shoulderSpan = headUnit * 0.91 * metrics.shoulderScale * yawWidth;
-  const pelvisSpan = headUnit * 0.62 * metrics.pelvisScale * yawWidth;
-  const elbowY = shoulderY + headUnit * 1.0;
-  const wristY = elbowY + headUnit * 0.86;
-  const hipY = pelvisTop + headUnit * 0.22;
-  const kneeY = pelvisBottom + headUnit * 1.0 * metrics.legScale;
-  const ankleY = Math.min(baseY - headUnit * 0.18, kneeY + headUnit * 0.98 * metrics.legScale);
-  const leftShoulderX = centerX - shoulderSpan;
-  const rightShoulderX = centerX + shoulderSpan;
-  const leftHipX = centerX - pelvisSpan * 0.62;
-  const rightHipX = centerX + pelvisSpan * 0.62;
-  const limbStroke = Math.max(4, headUnit * 0.28);
-  const legStroke = Math.max(5, headUnit * 0.34);
-  const sideOffset = profile ? facingSign * headUnit * 0.12 : 0;
-  const headCenterX = centerX + (profile ? facingSign * headUnit * 0.1 : 0);
-  const eyeMarkup = backFacing
-    ? ''
-    : profile
-      ? '<ellipse cx="' + (headCenterX + facingSign * headRx * 0.52) + '" cy="' + (headCy - headRy * 0.03) + '" rx="' + (headRx * 0.08) + '" ry="' + (headRy * 0.1) + '" fill="#172033"/>'
-      : '<ellipse cx="' + (headCenterX - headRx * 0.36) + '" cy="' + (headCy - headRy * 0.02) + '" rx="' + (headRx * 0.08) + '" ry="' + (headRy * 0.1) + '" fill="#172033"/><ellipse cx="' + (headCenterX + headRx * 0.36) + '" cy="' + (headCy - headRy * 0.02) + '" rx="' + (headRx * 0.08) + '" ry="' + (headRy * 0.1) + '" fill="#172033"/>';
-  const faceCenterline = backFacing
-    ? ''
-    : '<path d="M' + (headCenterX + sideOffset) + ' ' + (headCy - headRy * 0.72) + ' Q' + (headCenterX + sideOffset * 1.5) + ' ' + headCy + ' ' + (headCenterX + sideOffset) + ' ' + (headCy + headRy * 0.77) + '" fill="none" stroke="#713f32" stroke-width="1.1" opacity=".58"/>';
-  const hairMarkup = backFacing
-    ? '<path d="M' + (headCenterX - headRx * 1.02) + ' ' + (headCy - headRy * 0.15) + ' Q' + headCenterX + ' ' + (headCy - headRy * 1.3) + ' ' + (headCenterX + headRx * 1.02) + ' ' + (headCy - headRy * 0.15) + ' L' + (headCenterX + headRx * .84) + ' ' + (headCy + headRy * .95) + ' Q' + headCenterX + ' ' + (headCy + headRy * 1.15) + ' ' + (headCenterX - headRx * .84) + ' ' + (headCy + headRy * .95) + 'Z" fill="' + background + '" stroke="' + gold + '" stroke-width="1.7"/>'
-    : '<path d="M' + (headCenterX - headRx) + ' ' + (headCy - headRy * .12) + ' Q' + (headCenterX - headRx * .88) + ' ' + (headCy - headRy * 1.2) + ' ' + headCenterX + ' ' + (headCy - headRy * 1.12) + ' Q' + (headCenterX + headRx * 1.04) + ' ' + (headCy - headRy * .9) + ' ' + (headCenterX + headRx) + ' ' + (headCy - headRy * .08) + ' L' + (headCenterX + headRx * .56) + ' ' + (headCy - headRy * .32) + ' Q' + headCenterX + ' ' + (headCy - headRy * .64) + ' ' + (headCenterX - headRx * .58) + ' ' + (headCy - headRy * .28) + 'Z" fill="' + background + '" stroke="' + gold + '" stroke-width="1.7"/>';
-  const capeMarkup = backFacing
-    ? '<path d="M' + (centerX - shoulderSpan * .8) + ' ' + (shoulderY + 2) + ' Q' + centerX + ' ' + (shoulderY - 3) + ' ' + (centerX + shoulderSpan * .8) + ' ' + (shoulderY + 2) + ' L' + (centerX + pelvisSpan * .9) + ' ' + (baseY - headUnit * .6) + ' Q' + centerX + ' ' + (baseY + 2) + ' ' + (centerX - pelvisSpan * .9) + ' ' + (baseY - headUnit * .6) + 'Z" fill="' + danger + '" opacity=".42" stroke="' + gold + '" stroke-opacity=".45" stroke-width="1.3"/>'
-    : '';
+  const yaw = study.yaw * Math.PI / 180;
+  const elevation = study.elevation * Math.PI / 180;
+  const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
+  const cosElevation = Math.cos(elevation), sinElevation = Math.sin(elevation);
+  const cameraDistance = 4.5;
+  const transformed = mesh.vertices.map((vertex) => {
+    const xYaw = vertex.x * cosYaw + vertex.z * sinYaw;
+    const zYaw = -vertex.x * sinYaw + vertex.z * cosYaw;
+    const yCamera = vertex.y * cosElevation + zYaw * sinElevation;
+    const depth = -vertex.y * sinElevation + zYaw * cosElevation;
+    const perspective = study.projection === 'perspective'
+      ? cameraDistance / Math.max(1, cameraDistance - depth)
+      : 1;
+    return { x: xYaw * perspective, y: yCamera * perspective, depth };
+  });
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const point of transformed) {
+    minX = Math.min(minX, point.x); maxX = Math.max(maxX, point.x);
+    minY = Math.min(minY, point.y); maxY = Math.max(maxY, point.y);
+  }
+  const rangeX = Math.max(0.01, maxX - minX);
+  const rangeY = Math.max(0.01, maxY - minY);
+  const scale = Math.min(cellWidth * 0.68 / rangeX, cellHeight * 0.72 / rangeY);
+  const offsetX = centerX - (minX + maxX) * 0.5 * scale;
+  const baseline = cellTop + cellHeight * 0.88;
+  const offsetY = baseline + minY * scale;
+  const projectionBudget = 260;
+  const stride = Math.max(1, Math.ceil(mesh.triangles.length / projectionBudget));
+  const projectedTriangles = mesh.triangles
+    .filter((_triangle, index) => index % stride === 0)
+    .map((triangle) => {
+      const a = transformed[triangle.a]!, b = transformed[triangle.b]!, c = transformed[triangle.c]!;
+      const points = [
+        { x: offsetX + a.x * scale, y: offsetY - a.y * scale },
+        { x: offsetX + b.x * scale, y: offsetY - b.y * scale },
+        { x: offsetX + c.x * scale, y: offsetY - c.y * scale },
+      ];
+      return { points, depth: (a.depth + b.depth + c.depth) / 3, color: triangle.color };
+    })
+    .sort((a, b) => a.depth - b.depth);
+  const polygons = projectedTriangles.map((triangle) =>
+    '<polygon points="' + triangle.points.map((point) => point.x.toFixed(1) + ',' + point.y.toFixed(1)).join(' ')
+    + '" fill="' + triangle.color + '" stroke="#0f172a" stroke-opacity=".2" stroke-width=".35"/>'
+  ).join('');
   const labelSize = Math.max(7, cellWidth * 0.055);
   const viewLabel = '<text x="' + centerX + '" y="' + (cellTop + 13) + '" fill="#e2e8f0" font-size="' + labelSize + '" text-anchor="middle" font-family="system-ui,sans-serif">' + label + '</text>';
-  const horizonY = figureTop + figureHeight * (study.elevation > 0 ? 0.24 : (study.elevation < 0 ? 0.68 : 0.47));
+  const horizonY = cellTop + cellHeight * (study.elevation > 0 ? 0.24 : (study.elevation < 0 ? 0.68 : 0.47));
   const cameraHorizon = study.projection === 'perspective'
-    ? '<path d="M' + (centerX - cellWidth * .37) + ' ' + horizonY + ' H' + (centerX + cellWidth * .37) + '" stroke="#cbd5e1" stroke-width=".8" stroke-dasharray="3 3" opacity=".25"/>'
+    ? '<path d="M' + (centerX - cellWidth * 0.37) + ' ' + horizonY + ' H' + (centerX + cellWidth * 0.37) + '" stroke="#cbd5e1" stroke-width=".8" stroke-dasharray="3 3" opacity=".25"/>'
     : '';
-  const armPath = 'M' + leftShoulderX + ' ' + (shoulderY + headUnit * .1) + ' Q' + (leftShoulderX - headUnit * .45) + ' ' + (elbowY - headUnit * .12) + ' ' + (centerX - shoulderSpan * .82) + ' ' + elbowY + ' L' + (centerX - shoulderSpan * .72) + ' ' + wristY + ' M' + rightShoulderX + ' ' + (shoulderY + headUnit * .1) + ' Q' + (rightShoulderX + headUnit * .45) + ' ' + (elbowY - headUnit * .12) + ' ' + (centerX + shoulderSpan * .82) + ' ' + elbowY + ' L' + (centerX + shoulderSpan * .72) + ' ' + wristY;
-  const legPath = 'M' + leftHipX + ' ' + hipY + ' L' + (leftHipX - headUnit * .08) + ' ' + kneeY + ' L' + (leftHipX - headUnit * .1) + ' ' + ankleY + ' M' + rightHipX + ' ' + hipY + ' L' + (rightHipX + headUnit * .08) + ' ' + kneeY + ' L' + (rightHipX + headUnit * .1) + ' ' + ankleY;
-  const figureTransform = study.id === 'isometric' ? ' transform="skewX(-8)"' : '';
-  return viewLabel + cameraHorizon + '<g data-view="' + study.id + '" data-yaw="' + study.yaw + '" data-projection="' + study.projection + '" data-elevation="' + study.elevation + '"' + figureTransform + '>' +
-    '<ellipse cx="' + (centerX + cellWidth * .025) + '" cy="' + (baseY + metrics.shadowY) + '" rx="' + (headUnit * (profile ? .7 : 1)) + '" ry="' + (headUnit * .12) + '" fill="#020617" opacity=".42"/>' +
-    capeMarkup +
-    '<path d="M' + leftShoulderX + ' ' + shoulderY + ' Q' + centerX + ' ' + (shoulderY - headUnit * .28) + ' ' + rightShoulderX + ' ' + shoulderY + ' L' + (centerX + pelvisSpan * .65) + ' ' + pelvisTop + ' Q' + centerX + ' ' + (pelvisTop + headUnit * .12) + ' ' + (centerX - pelvisSpan * .65) + ' ' + pelvisTop + 'Z" fill="url(#offline-torso)" stroke="' + background + '" stroke-width="1.3"/>' +
-    '<ellipse cx="' + centerX + '" cy="' + ((ribTop + ribBottom) / 2) + '" rx="' + (headUnit * .67 * metrics.shoulderScale * yawWidth) + '" ry="' + (headUnit * .67) + '" fill="url(#offline-skin)" stroke="#f8fafc" stroke-opacity=".35" stroke-width="1.1"/>' +
-    '<path d="M' + (centerX - pelvisSpan) + ' ' + (pelvisTop + headUnit * .1) + ' Q' + centerX + ' ' + (pelvisTop - headUnit * .1) + ' ' + (centerX + pelvisSpan) + ' ' + (pelvisTop + headUnit * .1) + ' L' + (centerX + pelvisSpan * .82) + ' ' + pelvisBottom + ' Q' + centerX + ' ' + (pelvisBottom + headUnit * .24) + ' ' + (centerX - pelvisSpan * .82) + ' ' + pelvisBottom + 'Z" fill="' + danger + '" stroke="' + gold + '" stroke-width="1.4"/>' +
-    '<path d="M' + (centerX - pelvisSpan * .74) + ' ' + (pelvisTop + headUnit * .18) + ' Q' + centerX + ' ' + (pelvisTop + headUnit * .42) + ' ' + (centerX + pelvisSpan * .74) + ' ' + (pelvisTop + headUnit * .18) + '" fill="none" stroke="' + gold + '" stroke-width="1.3" opacity=".8"/>' +
-    '<path d="M' + (centerX - headUnit * .16) + ' ' + (neckY - 2) + ' L' + (centerX + headUnit * .16) + ' ' + (neckY - 2) + ' L' + (centerX + headUnit * .2) + ' ' + (shoulderY + headUnit * .25) + ' L' + (centerX - headUnit * .2) + ' ' + (shoulderY + headUnit * .25) + 'Z" fill="#b7795b" stroke="' + background + '" stroke-width="1"/>' +
-    '<path d="' + armPath + '" fill="none" stroke="' + gold + '" stroke-width="' + (limbStroke + 2) + '" stroke-linecap="round"/>' +
-    '<path d="' + armPath + '" fill="none" stroke="url(#offline-skin)" stroke-width="' + limbStroke + '" stroke-linecap="round"/>' +
-    '<path d="' + legPath + '" fill="none" stroke="' + danger + '" stroke-width="' + (legStroke + 2) + '" stroke-linecap="round"/>' +
-    '<path d="' + legPath + '" fill="none" stroke="url(#offline-skin)" stroke-width="' + legStroke + '" stroke-linecap="round"/>' +
-    '<path d="M' + (leftHipX - headUnit * .12) + ' ' + ankleY + ' L' + (leftHipX - headUnit * .34) + ' ' + (baseY - 2) + ' L' + (leftHipX + headUnit * .2) + ' ' + (baseY - 2) + ' M' + (rightHipX + headUnit * .12) + ' ' + ankleY + ' L' + (rightHipX + headUnit * .34) + ' ' + (baseY - 2) + ' L' + (rightHipX - headUnit * .2) + ' ' + (baseY - 2) + '" fill="none" stroke="#cbd5e1" stroke-width="' + Math.max(3, limbStroke * .72) + '" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<path d="M' + leftShoulderX + ' ' + shoulderY + ' L' + leftHipX + ' ' + hipY + ' M' + rightShoulderX + ' ' + shoulderY + ' L' + rightHipX + ' ' + hipY + '" fill="none" stroke="' + gold + '" stroke-width="' + Math.max(1, headUnit * .08) + '" opacity=".85"/>' +
-    '<path d="M' + (centerX - headUnit * .55 * yawWidth) + ' ' + (ribTop + headUnit * .4) + ' Q' + centerX + ' ' + (ribTop + headUnit * .58) + ' ' + (centerX + headUnit * .55 * yawWidth) + ' ' + (ribTop + headUnit * .4) + ' M' + (centerX - headUnit * .48 * yawWidth) + ' ' + (ribBottom - headUnit * .25) + ' Q' + centerX + ' ' + (ribBottom - headUnit * .06) + ' ' + (centerX + headUnit * .48 * yawWidth) + ' ' + (ribBottom - headUnit * .25) + '" fill="none" stroke="#f8fafc" stroke-opacity=".42" stroke-width="1.1"/>' +
-    '<path d="M' + (centerX - headUnit * .46 * yawWidth) + ' ' + (shoulderY + headUnit * .04) + ' Q' + centerX + ' ' + (shoulderY - headUnit * .38) + ' ' + (centerX + headUnit * .46 * yawWidth) + ' ' + (shoulderY + headUnit * .04) + '" fill="none" stroke="' + gold + '" stroke-width="' + Math.max(2, headUnit * .18) + '" stroke-linecap="round"/>' +
-    '<ellipse cx="' + leftShoulderX + '" cy="' + shoulderY + '" rx="' + (headUnit * .25) + '" ry="' + (headUnit * .3) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.3"/>' +
-    '<ellipse cx="' + rightShoulderX + '" cy="' + shoulderY + '" rx="' + (headUnit * .25) + '" ry="' + (headUnit * .3) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.3"/>' +
-    '<circle cx="' + (centerX - shoulderSpan * .82) + '" cy="' + elbowY + '" r="' + (headUnit * .13) + '" fill="' + gold + '" stroke="' + background + '" stroke-width="1"/>' +
-    '<circle cx="' + (centerX + shoulderSpan * .82) + '" cy="' + elbowY + '" r="' + (headUnit * .13) + '" fill="' + gold + '" stroke="' + background + '" stroke-width="1"/>' +
-    '<circle cx="' + leftHipX + '" cy="' + hipY + '" r="' + (headUnit * .12) + '" fill="' + gold + '"/>' +
-    '<circle cx="' + rightHipX + '" cy="' + hipY + '" r="' + (headUnit * .12) + '" fill="' + gold + '"/>' +
-    '<circle cx="' + (leftHipX - headUnit * .08) + '" cy="' + kneeY + '" r="' + (headUnit * .17) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.2"/>' +
-    '<circle cx="' + (rightHipX + headUnit * .08) + '" cy="' + kneeY + '" r="' + (headUnit * .17) + '" fill="' + accent + '" stroke="' + gold + '" stroke-width="1.2"/>' +
-    '<path d="M' + (centerX - headUnit * .7 * yawWidth) + ' ' + (ribTop + headUnit * .1) + ' L' + centerX + ' ' + (ribTop + headUnit * .32) + ' L' + (centerX + headUnit * .7 * yawWidth) + ' ' + (ribTop + headUnit * .1) + '" fill="none" stroke="' + gold + '" stroke-width="1.1" opacity=".72"/>' +
-    '<ellipse cx="' + headCenterX + '" cy="' + headCy + '" rx="' + headRx + '" ry="' + headRy + '" fill="url(#offline-skin)" stroke="' + background + '" stroke-width="1.4"/>' +
-    '<path d="M' + (headCenterX - headRx * .72) + ' ' + (headCy + headRy * .25) + ' Q' + headCenterX + ' ' + (headCy + headRy * 1.2) + ' ' + (headCenterX + headRx * .72) + ' ' + (headCy + headRy * .25) + ' Q' + headCenterX + ' ' + (headCy + headRy * .5) + ' ' + (headCenterX - headRx * .72) + ' ' + (headCy + headRy * .25) + 'Z" fill="' + gold + '" fill-opacity=".18" stroke="' + background + '" stroke-opacity=".35" stroke-width=".8"/>' +
-    hairMarkup + eyeMarkup + faceCenterline +
-    '<path d="M' + (headCenterX - headRx * .7) + ' ' + (headCy - headRy * .2) + ' Q' + headCenterX + ' ' + (headCy - headRy * .38) + ' ' + (headCenterX + headRx * .7) + ' ' + (headCy - headRy * .2) + '" fill="none" stroke="' + background + '" stroke-width="1.2" opacity=".65"/>' +
-    '<path d="M' + (centerX - headUnit * .38 * yawWidth) + ' ' + (shoulderY + headUnit * .48) + ' Q' + centerX + ' ' + (shoulderY + headUnit * .68) + ' ' + (centerX + headUnit * .38 * yawWidth) + ' ' + (shoulderY + headUnit * .48) + '" fill="none" stroke="' + gold + '" stroke-width="1.6" opacity=".8"/>' +
-    '<path d="M' + (centerX - headUnit * .16) + ' ' + (pelvisTop + headUnit * .18) + ' L' + (centerX + headUnit * .16) + ' ' + (pelvisTop + headUnit * .18) + ' L' + (centerX + headUnit * .2) + ' ' + (pelvisBottom - headUnit * .06) + ' L' + (centerX - headUnit * .2) + ' ' + (pelvisBottom - headUnit * .06) + 'Z" fill="' + background + '" opacity=".42"/>' +
-    '</g>';
+  const shadow = '<ellipse cx="' + centerX + '" cy="' + (baseline + 4) + '" rx="' + (cellWidth * 0.16) + '" ry="' + (cellHeight * 0.018) + '" fill="#020617" opacity=".38"/>';
+  return viewLabel + cameraHorizon + '<g data-view="' + study.id + '" data-yaw="' + study.yaw + '" data-projection="' + study.projection + '" data-elevation="' + study.elevation
+    + '" data-geometry-source="shared-3d-humanoid" data-mesh-hash="' + mesh.hash + '" data-projection-triangles="' + projectedTriangles.length + '">'
+    + shadow + polygons + '</g>';
 }
-
 function buildOfflineFigureSheet(
   plan: OfflineGamePlan,
+  mesh: OfflineHumanoidMesh,
   studies: readonly OfflineFigureStudy[],
   columns: number,
   cellWidth: number,
@@ -544,7 +757,7 @@ function buildOfflineFigureSheet(
     const center = x + cellWidth / 2;
     const label = study.id + ' · ' + study.yaw + '°';
     return '<g data-cell="' + index + '" data-id="' + study.id + '">' +
-      buildOfflineFigureMarkup(plan, study, center, y, cellWidth, cellHeight, label) +
+      projectOfflineFigureMarkup(plan, mesh, study, center, y, cellWidth, cellHeight, label) +
       '</g>';
   }).join('');
   const separators = studies.map((_study, index) => {
@@ -554,12 +767,8 @@ function buildOfflineFigureSheet(
   }).join('');
   const width = columns * cellWidth;
   const height = rows * cellHeight;
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" data-methods="Vilppu Loomis Reilly Bridgman Asaro Hampton Bargue Notan">' +
-    '<defs>' +
-    '<linearGradient id="offline-skin" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5c7a2"/><stop offset=".55" stop-color="#c68b68"/><stop offset="1" stop-color="#6b4438"/></linearGradient>' +
-    '<linearGradient id="offline-torso" x1="0" y1="0" x2="0" y2="1"><stop stop-color="' + accent + '"/><stop offset=".48" stop-color="' + background + '"/><stop offset="1" stop-color="' + danger + '"/></linearGradient>' +
-    '<linearGradient id="offline-metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="' + gold + '"/><stop offset=".5" stop-color="#f8fafc"/><stop offset="1" stop-color="' + accent + '"/></linearGradient>' +
-    '</defs><rect width="' + width + '" height="' + height + '" fill="' + background + '"/>' +
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" data-methods="Vilppu Loomis Reilly Bridgman Asaro Hampton Bargue Notan" data-geometry-source="shared-3d-humanoid" data-mesh-hash="' + mesh.hash + '">' +
+    '<rect width="' + width + '" height="' + height + '" fill="' + background + '"/>' +
     separators + cells + '</svg>';
   const svgStages = createProceduralRefinementSchedule({ domain: 'spritesheet', quality: 'balanced', seed: plan.seed });
   const refinedSvg = refineProceduralSvg(svg, svgStages, plan.seed);
@@ -589,9 +798,10 @@ function buildOfflineFigureSheet(
 }
 
 /** Eight distinct, same-elevation orthographic views for sprite/turnaround use. */
-function buildOfflineCharacterAtlas(plan: OfflineGamePlan): BundledGameAsset {
+function buildOfflineCharacterAtlas(plan: OfflineGamePlan, mesh: OfflineHumanoidMesh): BundledGameAsset {
   return buildOfflineFigureSheet(
     plan,
+    mesh,
     CHARACTER_DIRECTIONS.map((direction) => ({
       id: direction.name,
       yaw: direction.yaw,
@@ -604,14 +814,15 @@ function buildOfflineCharacterAtlas(plan: OfflineGamePlan): BundledGameAsset {
     'offline-8dir-' + plan.fingerprint + '-' + plan.seed.toString(16),
     'Offline 8-Direction Character Atlas ' + plan.fingerprint,
     'assets/offline_character_8dir_' + plan.fingerprint + '.svg',
-    'Loomis-informed orthographic vector construction study: 8 directions at fixed 45-degree yaw increments, with gesture, ribcage/pelvis masses, joint landmarks and consistent ground plane. This is a vector proxy, not photorealistic artwork or rigged animation.'
+    'Loomis-informed 7.5-head anatomical low-poly mesh projected from one shared 3D source into 8 orthographic yaw views at fixed 45-degree increments. Static geometry; not photorealistic or rigged animation.'
   );
 }
 
 /** Separate camera sheet: perspective studies do not alter canonical turnaround views. */
-function buildOfflineCameraStudyAtlas(plan: OfflineGamePlan): BundledGameAsset {
+function buildOfflineCameraStudyAtlas(plan: OfflineGamePlan, mesh: OfflineHumanoidMesh): BundledGameAsset {
   return buildOfflineFigureSheet(
     plan,
+    mesh,
     OFFLINE_CAMERA_STUDIES,
     4,
     256,
@@ -619,7 +830,7 @@ function buildOfflineCameraStudyAtlas(plan: OfflineGamePlan): BundledGameAsset {
     'offline-camera-' + plan.fingerprint + '-' + plan.seed.toString(16),
     'Offline Character Camera Study Atlas ' + plan.fingerprint,
     'assets/offline_character_camera_studies_' + plan.fingerprint + '.svg',
-    'Separate camera matrix: front/side/rear orthographic, eye-level/high-angle/low-angle perspective, and isometric orthographic. The perspective studies adjust form projection cues and horizon, and are not interchangeable with canonical turnaround views.'
+    'Separate camera matrix projected from the same anatomical 3D mesh: front/side/rear orthographic, eye-level/high-angle/low-angle perspective, and isometric orthographic. Perspective and elevation use actual 3D vertex projection, not 2D scale-only approximations.'
   );
 }
 
@@ -747,98 +958,85 @@ function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
   };
 }
 
-function buildLowPolyCharacterGlb(plan: OfflineGamePlan): BundledGameAsset {
+function buildLowPolyCharacterGlb(plan: OfflineGamePlan, mesh: OfflineHumanoidMesh): BundledGameAsset {
+  if (mesh.triangles.length === 0 || mesh.triangles.length > 800) {
+    throw new Error('OFFLINE_HUMANOID_GLB_TRIANGLE_BUDGET_INVALID');
+  }
   const positions: number[] = [];
+  const normals: number[] = [];
+  const colors: number[] = [];
   const indices: number[] = [];
-  const addBox = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number) => {
-    const start = positions.length / 3;
-    for (const [x, y, z] of [
-      [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
-      [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1],
-    ]) positions.push(cx + x * sx / 2, cy + y * sy / 2, cz + z * sz / 2);
-    for (const value of [
-      0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7,
-      0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6,
-      0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5,
-    ]) indices.push(start + value);
-  };
-  const addOctahedron = (cx: number, cy: number, cz: number, radius: number) => {
-    const start = positions.length / 3;
-    positions.push(
-      cx, cy + radius, cz,
-      cx + radius, cy, cz,
-      cx, cy, cz + radius,
-      cx - radius, cy, cz,
-      cx, cy, cz - radius,
-      cx, cy - radius, cz,
-    );
-    for (const value of [
-      0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1,
-      5, 2, 1, 5, 3, 2, 5, 4, 3, 5, 1, 4,
-    ]) indices.push(start + value);
-  };
-
-  addBox(0, 1.22, 0, 0.72, 0.88, 0.38); // torso
-  addOctahedron(0, 1.98, 0, 0.27); // head
-  addBox(-0.49, 1.3, 0, 0.2, 0.74, 0.22); // left arm
-  addBox(0.49, 1.3, 0, 0.2, 0.74, 0.22); // right arm
-  addBox(-0.2, 0.43, 0, 0.23, 0.82, 0.25); // left leg
-  addBox(0.2, 0.43, 0, 0.23, 0.82, 0.25); // right leg
-  addBox(-0.2, 0.08, 0.09, 0.3, 0.16, 0.48); // left foot
-  addBox(0.2, 0.08, 0.09, 0.3, 0.16, 0.48); // right foot
-
-  const meshStages = createProceduralRefinementSchedule({ domain: 'mesh', quality: 'detail', seed: plan.seed });
-  const refinedMesh = refineProceduralMesh({
-    positions: new Float32Array(positions),
-    indices: new Uint32Array(indices),
-  }, meshStages);
-  positions.splice(0, positions.length, ...refinedMesh.positions);
-  indices.splice(0, indices.length, ...refinedMesh.indices);
-
+  for (const triangle of mesh.triangles) {
+    const a = mesh.vertices[triangle.a]!, b = mesh.vertices[triangle.b]!, c = mesh.vertices[triangle.c]!;
+    const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
+    const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const normalLength = Math.hypot(nx, ny, nz) || 1;
+    nx /= normalLength; ny /= normalLength; nz /= normalLength;
+    const cleanColor = /^#[0-9a-f]{6}$/i.test(triangle.color) ? triangle.color.slice(1) : '808080';
+    const red = Number.parseInt(cleanColor.slice(0, 2), 16) / 255;
+    const green = Number.parseInt(cleanColor.slice(2, 4), 16) / 255;
+    const blue = Number.parseInt(cleanColor.slice(4, 6), 16) / 255;
+    for (const vertex of [a, b, c]) {
+      positions.push(vertex.x, vertex.y, vertex.z);
+      normals.push(nx, ny, nz);
+      colors.push(red, green, blue);
+      indices.push(indices.length);
+    }
+  }
   const vertexCount = positions.length / 3;
-  const positionBytes = positions.length * 4;
-  const indexBytes = indices.length * 2;
-  const binary = new Uint8Array(positionBytes + indexBytes);
-  const binaryView = new DataView(binary.buffer);
-  positions.forEach((value, index) => binaryView.setFloat32(index * 4, value, true));
-  indices.forEach((value, index) => binaryView.setUint16(positionBytes + index * 2, value, true));
-  const min = [Infinity, Infinity, Infinity];
-  const max = [-Infinity, -Infinity, -Infinity];
+  if (vertexCount > 2400 || positions.some((value) => !Number.isFinite(value))
+    || normals.some((value) => !Number.isFinite(value)) || colors.some((value) => !Number.isFinite(value))) {
+    throw new Error('OFFLINE_HUMANOID_GLB_VERTEX_OR_ATTRIBUTE_INVALID');
+  }
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (let index = 0; index < positions.length; index += 3) {
     for (let axis = 0; axis < 3; axis += 1) {
       min[axis] = Math.min(min[axis]!, positions[index + axis]!);
       max[axis] = Math.max(max[axis]!, positions[index + axis]!);
     }
   }
-  const color = plan.palette[1];
-  const materialColor = [
-    Number.parseInt(color.slice(1, 3), 16) / 255,
-    Number.parseInt(color.slice(3, 5), 16) / 255,
-    Number.parseInt(color.slice(5, 7), 16) / 255,
-    1,
-  ];
+  const positionBytes = positions.length * 4;
+  const normalBytes = normals.length * 4;
+  const colorBytes = colors.length * 4;
+  const indexOffset = positionBytes + normalBytes + colorBytes;
+  const indexBytes = indices.length * 2;
+  const binary = new Uint8Array(Math.ceil((indexOffset + indexBytes) / 4) * 4);
+  const binaryView = new DataView(binary.buffer);
+  positions.forEach((value, index) => binaryView.setFloat32(index * 4, value, true));
+  normals.forEach((value, index) => binaryView.setFloat32(positionBytes + index * 4, value, true));
+  colors.forEach((value, index) => binaryView.setFloat32(positionBytes + normalBytes + index * 4, value, true));
+  indices.forEach((value, index) => binaryView.setUint16(indexOffset + index * 2, value, true));
   const document = {
-    asset: { version: '2.0', generator: 'QEngine Offline Procedural Generator' },
+    asset: { version: '2.0', generator: 'QEngine Offline Anatomical Procedural Generator' },
     scene: 0,
     scenes: [{ nodes: [0] }],
-    nodes: [{ name: 'QEngine_Offline_LowPoly_Character', mesh: 0 }],
+    nodes: [{
+      name: 'QEngine_Offline_Anatomical_Humanoid',
+      mesh: 0,
+      extras: { meshHash: mesh.hash, rigStatus: 'static-unskinned', triangleCount: mesh.triangles.length },
+    }],
     meshes: [{
-      name: 'Procedural Humanoid Proxy',
-      primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0, mode: 4 }],
+      name: '7.5-Head Anatomical Humanoid',
+      primitives: [{ attributes: { POSITION: 0, NORMAL: 1, COLOR_0: 2 }, indices: 3, material: 0, mode: 4 }],
     }],
     materials: [{
-      name: 'Seeded PBR Material',
-      pbrMetallicRoughness: { baseColorFactor: materialColor, metallicFactor: 0.12, roughnessFactor: 0.78 },
+      name: 'Vertex-Colored Mobile PBR',
+      pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0.18, roughnessFactor: 0.68 },
       doubleSided: true,
     }],
     buffers: [{ byteLength: binary.byteLength }],
     bufferViews: [
       { buffer: 0, byteOffset: 0, byteLength: positionBytes, target: 34962 },
-      { buffer: 0, byteOffset: positionBytes, byteLength: indexBytes, target: 34963 },
+      { buffer: 0, byteOffset: positionBytes, byteLength: normalBytes, target: 34962 },
+      { buffer: 0, byteOffset: positionBytes + normalBytes, byteLength: colorBytes, target: 34962 },
+      { buffer: 0, byteOffset: indexOffset, byteLength: indexBytes, target: 34963 },
     ],
     accessors: [
       { bufferView: 0, componentType: 5126, count: vertexCount, type: 'VEC3', min, max },
-      { bufferView: 1, componentType: 5123, count: indices.length, type: 'SCALAR' },
+      { bufferView: 1, componentType: 5126, count: vertexCount, type: 'VEC3' },
+      { bufferView: 2, componentType: 5126, count: vertexCount, type: 'VEC3' },
+      { bufferView: 3, componentType: 5123, count: indices.length, type: 'SCALAR' },
     ],
   };
   const json = new TextEncoder().encode(JSON.stringify(document));
@@ -858,25 +1056,25 @@ function buildLowPolyCharacterGlb(plan: OfflineGamePlan): BundledGameAsset {
   glbView.setUint32(binaryHeader, binaryLength, true);
   glbView.setUint32(binaryHeader + 4, 0x004e4942, true);
   glb.set(binary, binaryHeader + 8);
-  const dataUrl = `data:model/gltf-binary;base64,${encodeBase64(glb)}`;
+  const dataUrl = 'data:model/gltf-binary;base64,' + encodeBase64(glb);
   return {
-    id: `offline-glb-${plan.fingerprint}-${plan.seed.toString(16)}`,
-    name: 'Offline Low-Poly Character Proxy.glb',
+    id: 'offline-glb-' + plan.fingerprint + '-' + plan.seed.toString(16),
+    name: 'Offline Anatomical Low-Poly Humanoid.glb',
     role: 'model-3d',
     format: 'glb',
     mimeType: 'model/gltf-binary',
     byteLength: glb.byteLength,
     dataUrl,
-    godotPath: `assets/models/offline_character_${plan.fingerprint}.glb`,
-    summary: 'Static low-poly humanoid proxy mesh with one PBR material. No skeleton, skinning or animation is included.',
+    godotPath: 'assets/models/offline_character_' + plan.fingerprint + '.glb',
+    summary: 'Static 7.5-head anatomical low-poly humanoid with sculpted torso/head, articulated limb forms, vertex colors and computed normals. No skinning or animation is included.',
     modelInfo: {
       format: 'GLB',
       meshCount: 1,
       materialCount: 1,
       animationCount: 0,
-      nodeNames: ['QEngine_Offline_LowPoly_Character'],
-      materialNames: ['Seeded PBR Material'],
-      warnings: ['Static proxy geometry only; not photorealistic, rigged or animated.'],
+      nodeNames: ['QEngine_Offline_Anatomical_Humanoid'],
+      materialNames: ['Vertex-Colored Mobile PBR'],
+      warnings: ['Static anatomical geometry only; no skeleton skinning or animation.'],
     },
   };
 }
@@ -1091,7 +1289,12 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     buildOfflineTileAsset(plan),
   ];
   if (plan.characterAsset) {
-    generatedAssets.push(buildOfflineCharacterAtlas(plan), buildOfflineCameraStudyAtlas(plan), buildLowPolyCharacterGlb(plan));
+    const humanoidMesh = buildOfflineHumanoidMesh(plan, prompt);
+    generatedAssets.push(
+      buildOfflineCharacterAtlas(plan, humanoidMesh),
+      buildOfflineCameraStudyAtlas(plan, humanoidMesh),
+      buildLowPolyCharacterGlb(plan, humanoidMesh)
+    );
   }
   generatedAssets.push(buildOfflineVfxSpritesheet(plan));
   return {
@@ -1112,7 +1315,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
       'Seeded SVG scene background with four ordered parallax groups',
       'Seeded 64×64 seamless repeating SVG tile texture',
       'Seeded four-frame radial VFX burst spritesheet',
-      ...(plan.characterAsset ? ['Procedural 8-direction orthographic character atlas (vector construction study; 45-degree yaw steps)', 'Separate 7-view camera study atlas: 3 orthographic, 3 perspective, 1 isometric (vector proxy)'] : []),
+      ...(plan.characterAsset ? ['Shared anatomical 3D humanoid projected into 8 orthographic directions (45-degree yaw steps)', 'Separate 7-view camera study projected from the same 3D mesh: orthographic, perspective and isometric'] : []),
       'Canvas 2D vector scene rendering',
       'Seeded palette and geometric character/enemy silhouettes',
       'Procedural particles and Web Audio oscillator effects',
@@ -1126,7 +1329,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     godotAssetsScript: '',
     godotShader: '',
     godotExportPreset: '',
-    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact.${plan.characterAsset ? ' Character sheet yaw views: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315° (orthographic). Separate generated camera study atlas: front/side/rear orthographic, eye-level/high-angle/low-angle perspective, and 35.264°/45° isometric orthographic.' : ''}`,
+    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact.${plan.characterAsset ? ' Character sheet yaw views are camera projections of one shared 7.5-head anatomical mesh: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°. A separate camera matrix reuses the same geometry for orthographic, eye-level/high-angle/low-angle perspective and isometric views.' : ''}`,
     godotModules: [],
     promptUsed: prompt,
   };
