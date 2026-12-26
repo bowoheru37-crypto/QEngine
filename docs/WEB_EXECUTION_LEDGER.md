@@ -1695,3 +1695,9 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Their code was not copied: it overlaps canonical QEngine generation/asset owners or is tied to Android/Compose/Bitmap/Canvas/AudioTrack runtime. QEngine already has offline WAV generation and a single canonical asset import/export path.
 - Other inspected default-branch trees (`idleSect-Web`, `mungil-web`, `mobiDev`, `pocket-app-studio`) exposed no matching prompt/generator/local-AI/media-engine paths.
 - Full decisions are recorded in `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`; no source/dependency/file was added.
+
+## 2026-12-26 — Corrected humanoid source comparison
+
+- MungilEngine's owner-provided TypeScript humanoid pipeline has a 29-bone skeleton, four-influence skinning, 61 named animation clips, eight-direction render helpers and GLB export; it is Three.js-bound and has no root LICENSE in the inspected tree.
+- This is a strong optional high-quality 3D-tier candidate, but no dependency or rig module was copied yet. Lazy loading, third-party notices, bundle/memory limits and static mobile fallback must be planned.
+- Corrected the MIT Mungil-engine-prompt- test description: it verifies bone metadata and static GLB round-trip; it does not explicitly assert zero animation tracks or validate skin-weighted GLB export.
