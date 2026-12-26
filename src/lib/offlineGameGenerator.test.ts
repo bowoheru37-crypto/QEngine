@@ -176,21 +176,70 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   const jsonLength = view.getUint32(12, true);
   const gltf = JSON.parse(new TextDecoder().decode(glb.slice(20, 20 + jsonLength))) as {
     asset?: { version?: string };
-    meshes?: unknown[];
+    meshes?: Array<{ primitives?: Array<{ attributes?: Record<string, number> }> }>;
     materials?: unknown[];
     animations?: unknown[];
-    nodes?: Array<{ extras?: { triangleCount?: number } }>;
+    nodes?: Array<{ name?: string; children?: number[]; skin?: number; mesh?: number; extras?: { triangleCount?: number; rigStatus?: string } }>;
+    skins?: Array<{ joints?: number[]; skeleton?: number; inverseBindMatrices?: number }>;
+    accessors?: Array<{ bufferView?: number; componentType?: number; count?: number; type?: string }>;
+    bufferViews?: Array<{ byteOffset?: number; byteLength?: number }>;
   };
   assert.equal(gltf.asset?.version, '2.0');
   assert.equal(gltf.meshes?.length, 1);
   const triangleCount = gltf.nodes?.[0]?.extras?.triangleCount ?? 0;
   assert.ok(triangleCount >= 500 && triangleCount <= 800, 'mobile anatomical mesh must retain detail within the 800-triangle budget');
-  const primitive = (gltf.meshes?.[0] as { primitives?: Array<{ attributes?: Record<string, number> }> })?.primitives?.[0];
+  const primitive = gltf.meshes?.[0]?.primitives?.[0];
   assert.ok(primitive?.attributes?.POSITION !== undefined);
   assert.ok(primitive?.attributes?.NORMAL !== undefined, 'anatomical GLB must include vertex normals');
   assert.ok(primitive?.attributes?.COLOR_0 !== undefined, 'anatomical GLB must include per-vertex material colors');
+  assert.ok(primitive?.attributes?.JOINTS_0 !== undefined, 'skinned GLB must include four joint indices');
+  assert.ok(primitive?.attributes?.WEIGHTS_0 !== undefined, 'skinned GLB must include four normalized weights');
   assert.equal(gltf.materials?.length, 1);
   assert.equal(gltf.animations?.length ?? 0, 0);
+  assert.equal(gltf.skins?.length, 1);
+  const skin = gltf.skins?.[0];
+  assert.equal(skin?.joints?.length, 29, 'humanoid must expose the canonical 29-bone rig');
+  assert.equal(skin?.skeleton, 1);
+  assert.equal(gltf.nodes?.[0]?.skin, 0);
+  assert.equal(gltf.nodes?.length, 30);
+  assert.equal(gltf.nodes?.[0]?.extras?.rigStatus, 'skinned-29-bone');
+  const inverseBindAccessor = gltf.accessors?.[skin?.inverseBindMatrices ?? -1];
+  assert.equal(inverseBindAccessor?.type, 'MAT4');
+  assert.equal(inverseBindAccessor?.componentType, 5126);
+  assert.equal(inverseBindAccessor?.count, 29);
+
+  const binaryChunkHeader = 20 + jsonLength;
+  const binaryLength = view.getUint32(binaryChunkHeader, true);
+  const binaryStart = binaryChunkHeader + 8;
+  assert.ok(binaryLength > 0 && binaryStart + binaryLength <= glb.byteLength);
+  const readAccessor = (accessorIndex: number) => {
+    const accessor = gltf.accessors?.[accessorIndex];
+    assert.ok(accessor?.bufferView !== undefined && accessor.count !== undefined);
+    const bufferView = gltf.bufferViews?.[accessor.bufferView];
+    assert.ok(bufferView);
+    return { accessor, byteOffset: binaryStart + (bufferView.byteOffset ?? 0) };
+  };
+  const jointAccessorIndex = primitive.attributes.JOINTS_0!;
+  const weightAccessorIndex = primitive.attributes.WEIGHTS_0!;
+  const jointData = readAccessor(jointAccessorIndex);
+  const weightData = readAccessor(weightAccessorIndex);
+  assert.equal(jointData.accessor.componentType, 5123);
+  assert.equal(jointData.accessor.type, 'VEC4');
+  assert.equal(weightData.accessor.componentType, 5126);
+  assert.equal(weightData.accessor.type, 'VEC4');
+  const jointValues = new Uint16Array(glb.buffer, glb.byteOffset + jointData.byteOffset, jointData.accessor.count! * 4);
+  const weightValues = new Float32Array(glb.buffer, glb.byteOffset + weightData.byteOffset, weightData.accessor.count! * 4);
+  for (let vertex = 0; vertex < jointData.accessor.count!; vertex += 1) {
+    let totalWeight = 0;
+    for (let influence = 0; influence < 4; influence += 1) {
+      const offset = vertex * 4 + influence;
+      assert.ok(jointValues[offset]! < 29, 'joint index must resolve inside the 29-bone skin');
+      const weight = weightValues[offset]!;
+      assert.ok(Number.isFinite(weight) && weight >= 0);
+      totalWeight += weight;
+    }
+    assert.ok(Math.abs(totalWeight - 1) <= 0.001, 'four skin weights must normalize to one');
+  }
 });
 
 test('procedural scene SVG is embedded into the local playable canvas', () => {
