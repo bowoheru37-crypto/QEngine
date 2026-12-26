@@ -1954,3 +1954,13 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Defined physical low-entry Android matrix: host online/offline, 20 generate/import/preview cycles, 30-minute soak, UI responsiveness/cancellation, memory/crash/network observations, no model weights in bundle and procedural fallback.
 - **Execution status:** protocol/documentation only. No live local model host or physical Android device was available to this repository session; therefore live inference, image quality, visual consistency and device acceptance remain **NOT RUN / NOT VERIFIED**. No test result is fabricated.
 - Next action is to execute the protocol on a user-owned local model host and physical Android device, attach raw evidence, then fix only defects reproduced by those tests. Keep issues #107 and #112 open until all relevant gates pass.
+
+
+## 2026-12-27 — Repair current-main CI regressions found during audit
+
+- **Regression source:** main commit `803a2c6764895661342de9f2561de9c45af121a8` reintroduced the unused root `firebase-applet-config.json`, despite `src/firebaseAuth.ts` being environment-driven and the existing PWA validation explicitly forbidding that file.
+- **Security finding:** Gitleaks reported a Firebase web API key in that generated file. Firebase web API keys are client identifiers, not service-account secrets, but must still be restricted by HTTP referrer and allowed APIs. The file was not imported by the app.
+- **Remediation in this audit branch:** remove the unreferenced generated config from the working tree, add it to `.gitignore`, and correct `.env.example` to require `VITE_FIREBASE_*` configuration only. This does not erase the file from Git history; review/rotate or restrict the Firebase key in Google Cloud Console as appropriate.
+- **E2E root cause:** `tests/shared-rate-limit.integration.mjs` used `NODE_ENV=production` with an HTTP-only loopback Redis fixture. Production correctly rejects non-HTTPS Upstash URLs, so the test server exited before exercising the limiter. The fixture now uses `NODE_ENV=test` while still configuring the shared Redis adapter; production HTTPS/required-Redis policy remains separately covered by `server/envConfig.test.ts`.
+- **Observed baseline CI at main SHA `803a2c6764895661342de9f2561de9c45af121a8`:** Validate failed at the root PWA preflight; Secret Scanning failed on the generated Firebase config; Web E2E failed because the Redis fixture URL was HTTP in production mode; Build/Deploy workflow succeeded. These failures were on the main baseline, not caused by the documentation protocol.
+- **Acceptance:** rerun Validate, Secret Scanning, Web E2E, MCP Bridge and Build/Deploy on the exact updated PR head. Do not claim repair until all applicable checks pass.
