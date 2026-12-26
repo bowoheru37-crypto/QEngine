@@ -159,5 +159,9 @@ test('turnaround locks asymmetric identity, held-item grip, style, and strict pr
   assert.match(prompts[2]!, /strict profile/i);
   assert.match(prompts[6]!, /strict profile/i);
   assert.match(prompts[4]!, /rear view/i);
+  assert.match(prompts[0]!, /anatomical left appears on viewer-right/i);
+  assert.match(prompts[2]!, /right side faces the camera/i);
+  assert.match(prompts[4]!, /anatomical left appears on viewer-left/i);
+  assert.match(prompts[6]!, /left side faces the camera/i);
 });
 
