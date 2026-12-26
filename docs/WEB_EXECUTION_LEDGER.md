@@ -1649,3 +1649,14 @@ Compared against current main `e9747de1354c1bfa9ada19f6da3fee22683dd091`:
 - Five overlapping paths were reconciled: the GenQ package/test matrix was retained and the offline-video test added; root browser tests retain GenQ local diffusion/guest Auth coverage plus SVG intake assertions; canonical logs and index now include the Asset Workspace audit evidence.
 - SVG remains an extension of the existing Project Asset Library parser and ZIP validators. Sanitized bytes are the persisted representation; size/hash metadata is derived from those normalized bytes.
 - CI on the exact combined head is queued/running. No test pass is claimed until the workflows complete. Live local inference, visual quality review, private-network CORS, and physical low-end Android acceptance remain open.
+
+
+## 2026-12-26 — Prompt intelligence and Library source assimilation
+
+- **Branch:** `integration/reconciled-genq-assets-mainline`
+- **Scope:** canonical creative variation, offline prompt-to-palette conditioning, ChatGPT Library source archive audit.
+- **Implemented:** semantic signal extraction in `server/creativeVariation.ts`; explicit positive color mapping in `src/lib/offlineGameGenerator.ts`; focused regression tests in their existing test files.
+- **Source archives inspected:** `grok-workspace.zip`, `mungil-genq-merged.zip`, `QEngine-Repository.zip`, `QEngine-Prompt-Studio.zip`.
+- **Reuse decisions:** adapted semantic prompt and asset-QA concepts; retained existing user-scoped `aiLearningMemory.ts`; rejected parallel prompt director/memory/generator modules and wholesale Grok/Vercel/Godot app imports. Deferred direct Mungil code vendoring pending license/provenance review and Three.js/runtime architecture.
+- **File hygiene:** no new source files, no npm dependencies, no file deletions or renames. Existing canonical owners retained.
+- **Verification:** regression tests added. Exact-head GitHub Actions checks are required before acceptance; live diffusion/video inference, visual asset inspection, rigged 3D and physical low-end Android tests remain separate acceptance gates.
