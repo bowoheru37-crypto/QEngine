@@ -69,6 +69,17 @@ test('constructive plans are reproducible, seed-varied and include the complete 
   assert.ok(first.validationChecks.length >= 3);
 });
 
+test('negative realism clauses do not enable the photorealism construction profile', () => {
+  const excluded = buildConstructiveDrawingPlan('A fantasy knight, not photorealistic', 9);
+  const avoided = buildConstructiveDrawingPlan('Avoid realistic anatomy; create a stylized chibi guardian', 9);
+  const requested = buildConstructiveDrawingPlan('A photorealistic fantasy knight', 9);
+  assert.equal(excluded.photorealismProfile.enabled, false);
+  assert.equal(excluded.photorealismProfile.target, 'stylized');
+  assert.equal(avoided.photorealismProfile.enabled, false);
+  assert.equal(requested.photorealismProfile.enabled, true);
+  assert.equal(requested.photorealismProfile.target, 'photoreal');
+});
+
 test('stylized prompts do not force photorealistic anatomy', () => {
   const plan = buildConstructiveDrawingPlan('chibi pixel-art knight', 5);
   assert.equal(plan.photorealismProfile.enabled, false);
