@@ -33,9 +33,9 @@ export function isOpenAIConfigured(): boolean {
   return Boolean(process.env.OPENAI_API_KEY?.trim());
 }
 
-/** Paid provider calls are disabled unless the operator explicitly opts in. */
+/** QEngine zero-fee policy: paid inference is hard-disabled, including env opt-ins. */
 export function isPaidAiProviderAllowed(): boolean {
-  return process.env.AI_ALLOW_PAID_PROVIDER === 'true';
+  return false;
 }
 
 /**
@@ -61,7 +61,7 @@ export function isGeminiAllowed(): boolean {
   const freeTierSharedKeyAllowed =
     isGeminiFreeTierConfirmed() && isSharedGeminiFreeTierAllowed();
   return Boolean(process.env.GEMINI_API_KEY?.trim()) &&
-    (freeTierSharedKeyAllowed || isPaidAiProviderAllowed());
+    freeTierSharedKeyAllowed;
 }
 
 export function isOpenAIAllowed(): boolean {
