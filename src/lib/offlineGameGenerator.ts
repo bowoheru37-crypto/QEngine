@@ -75,18 +75,18 @@ function choose<T>(items: readonly T[], seed: number, offset = 0): T {
 
 
 const PROMPT_COLOR_MAP: ReadonlyArray<readonly [RegExp, string]> = [
-  [/\\b(crimson|ruby|red|merah|scarlet)\\b/i, '#ef4444'],
-  [/\\b(blue|biru|cobalt|navy)\\b/i, '#3b82f6'],
-  [/\\b(green|hijau|emerald|sage)\\b/i, '#22c55e'],
-  [/\\b(yellow|kuning|gold|golden|emas)\\b/i, '#eab308'],
-  [/\\b(purple|ungu|violet|indigo)\\b/i, '#a855f7'],
-  [/\\b(pink|merah muda|sakura)\\b/i, '#ec4899'],
-  [/\\b(orange|jingga|oranye)\\b/i, '#f97316'],
-  [/\\b(black|hitam|noir)\\b/i, '#111827'],
-  [/\\b(white|putih|ivory)\\b/i, '#f8fafc'],
-  [/\\b(brown|cokelat|terracotta)\\b/i, '#92400e'],
-  [/\\b(silver|perak|chrome)\\b/i, '#cbd5e1'],
-  [/\\b(cyan|teal|turquoise|tosca)\\b/i, '#06b6d4'],
+  [/\b(crimson|ruby|red|merah|scarlet)\b/i, '#ef4444'],
+  [/\b(blue|biru|cobalt|navy)\b/i, '#3b82f6'],
+  [/\b(green|hijau|emerald|sage)\b/i, '#22c55e'],
+  [/\b(yellow|kuning|gold|golden|emas)\b/i, '#eab308'],
+  [/\b(purple|ungu|violet|indigo)\b/i, '#a855f7'],
+  [/\b(pink|merah muda|sakura)\b/i, '#ec4899'],
+  [/\b(orange|jingga|oranye)\b/i, '#f97316'],
+  [/\b(black|hitam|noir)\b/i, '#111827'],
+  [/\b(white|putih|ivory)\b/i, '#f8fafc'],
+  [/\b(brown|cokelat|terracotta)\b/i, '#92400e'],
+  [/\b(silver|perak|chrome)\b/i, '#cbd5e1'],
+  [/\b(cyan|teal|turquoise|tosca)\b/i, '#06b6d4'],
 ];
 
 function applyExplicitPromptColors(
@@ -99,7 +99,7 @@ function applyExplicitPromptColors(
     let match: RegExpExecArray | null;
     while ((match = re.exec(prompt)) !== null) {
       const prefix = prompt.slice(Math.max(0, match.index - 48), match.index);
-      if (/\\b(no|not|without|exclude|avoid|tanpa|bukan|jangan|hindari)\\s+(?:[\\p{L}\\p{N}_-]+\\s+){0,3}$/iu.test(prefix)) continue;
+      if (/\b(no|not|without|exclude|avoid|tanpa|bukan|jangan|hindari)\\s+(?:[\\p{L}\\p{N}_-]+\\s+){0,3}$/iu.test(prefix)) continue;
       matches.push({ index: match.index, color, token: match[0].toLocaleLowerCase('id') });
     }
   }
