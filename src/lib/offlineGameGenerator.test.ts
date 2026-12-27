@@ -727,3 +727,34 @@ test('offline music and sound effects vary with prompt identity while keeping ex
   assert.match(firstSfx?.summary ?? '', /coin sound effect/i);
   assert.match(secondSfx?.summary ?? '', /laser sound effect/i);
 });
+
+test('offline humanoid geometry follows explicit held-item type and left/right hand prompts', () => {
+  const leftTorch = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a torch in her left hand',
+    seed: 817,
+  });
+  const rightTorch = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a torch in her right hand',
+    seed: 817,
+  });
+  const rightShield = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a shield in her right hand',
+    seed: 817,
+  });
+
+  const sharedMeshHash = (game: ReturnType<typeof generateOfflineGame>): string => {
+    const atlas = game.bundledAssets?.find((asset) => asset.role === 'spritesheet');
+    assert.ok(atlas, 'character generation must emit the canonical eight-view atlas');
+    const svg = decodeURIComponent(atlas.dataUrl.split(',', 2)[1] ?? '');
+    const hashes = [...svg.matchAll(/data-mesh-hash="([a-f0-9]+)"/g)].map((match) => match[1]);
+    assert.equal(hashes.length, 8, 'each yaw view must carry the source mesh hash');
+    assert.equal(new Set(hashes).size, 1, 'all eight views must share one identity mesh');
+    return hashes[0]!;
+  };
+
+  const leftTorchHash = sharedMeshHash(leftTorch);
+  const rightTorchHash = sharedMeshHash(rightTorch);
+  const rightShieldHash = sharedMeshHash(rightShield);
+  assert.notEqual(leftTorchHash, rightTorchHash, 'explicit hand selection must change actual mesh geometry');
+  assert.notEqual(rightTorchHash, rightShieldHash, 'held-item semantics must change actual mesh geometry');
+});
