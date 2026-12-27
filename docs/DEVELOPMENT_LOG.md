@@ -2033,3 +2033,13 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Integration decision: no Wan2.2 files, checkpoints, dependencies, services or credentials copied into QEngine. Its Python CLI is not compatible with the current `/sdcpp/v1` local video adapter. Any future connection must be a verified local-only workstation adapter that preserves existing capability, cancellation, CORS/private-network, output validation and asset-import contracts.
 - Existing QEngine ownership remains canonical; no duplicate generator, memory store, provider router or asset manifest introduced.
 - Next acceptance work: finish PR #116 exact-head CI and review; separately verify live local image/video inference on a reachable user-owned host and run physical low-RAM Android profiling. Neither is inferred from unit tests or source review.
+
+## 2026-12-27 — User-owned repository discovery and PR #116 exact-head CI
+
+- Queried the linked GitHub account and identified user-owned repositories relevant to QEngine prompt/generator/asset work: MungilEngine, Mungil-engine-prompt-, graphics-design-editor, asset-craft-studio, and T3d-Engine.
+- Read the available README material for MungilEngine, Mungil-engine-prompt-, graphics-design-editor and asset-craft-studio. The README-level signals cover typed/WASM runtime architecture, prompt-driven audiovisual generation, native mobile graphics editing, and sprite/tile/atlas workflows. T3d-Engine README was not retrievable in this pass; no capability assumption is made.
+- Recorded these sources and their safe next steps in docs/LOCAL_AI_GENERATION_CONTRACT.md. This is discovery only: no file-by-file source assimilation, license approval or source-code copy is claimed.
+- Reviewed canonical QEngine owners already present on PR #116: server/creativeVariation.ts, src/lib/offlineGameGenerator.ts, src/lib/cameraDirections.ts, src/lib/promptSemantics.ts, src/lib/aiLearningMemory.ts, src/lib/localAiCapabilities.ts, and src/lib/localAiRuntimePolicy.ts. Existing eight-direction yaw, separate camera studies, role-aware directives, constructive drawing guidance, seeded variation, bounded lexical memory and fail-closed local capability policy remain the canonical implementation.
+- GitHub Actions returned all six workflow families successful on PR #116 head bcc028a96d62507a7823d395a63e2a7db3c8a68d: Secret scanning, MCP Bridge, Build/Deploy workflow, Agent API Container, Validate QEngine Web and Web E2E.
+- Exact-head CI is automated evidence only. Live neural inference, real eight-view image quality/identity, production rig/animation export and physical itel A70 profiling remain unverified.
+- No package, model, dependency, duplicate generator, memory store or new runtime was added.
