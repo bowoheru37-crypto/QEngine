@@ -414,7 +414,7 @@ export function rankAiLearningNotes(
 }
 
 /**
- * Returns a small, prompt-relevant context made only from user-taught notes.
+ * Returns bounded prompt-relevant context from built-in skill references and user-taught notes.
  * Generation exposure is not treated as a positive rating or learned preference.
  */
 export function buildAiLearningContext(
