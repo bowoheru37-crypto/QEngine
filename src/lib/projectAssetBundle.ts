@@ -17,7 +17,7 @@ export const MAX_PROJECT_ASSET_BUNDLE_UNCOMPRESSED_BYTES = 18 * 1024 * 1024;
 export const MAX_PROJECT_ASSET_BUNDLE_ENTRIES = MAX_PROJECT_ASSET_COUNT + 2;
 export const MAX_PROJECT_ASSET_BUNDLE_RATIO = 100;
 
-const SUPPORTED_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav']);
+const SUPPORTED_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'json']);
 const FIXED_ZIP_DATE = new Date('2000-01-01T00:00:00.000Z');
 
 export interface ProjectAssetBundleEntry {
@@ -81,7 +81,7 @@ function validateBundlePath(name: string): void {
   const segments = name.split('/');
   if (
     segments.length !== 3 || segments.some((segment) => !segment || segment === '.' || segment === '..')
-    || segments[0] !== 'assets' || !['image', 'audio'].includes(segments[1])
+    || segments[0] !== 'assets' || !['image', 'audio', 'project'].includes(segments[1])
     || !segments[2] || segments[2].length > 240
   ) zipFail('ASSET_BUNDLE_PATH_INVALID');
 }
@@ -424,14 +424,53 @@ function validateSupportedManifest(manifest: QEngineAssetManifestV1): void {
   }
   if (manifest.assets.length > MAX_PROJECT_ASSET_COUNT) zipFail('ASSET_BUNDLE_ENTRY_LIMIT');
   for (const asset of manifest.assets) {
-    if (!SUPPORTED_BUNDLE_FORMATS.has(asset.format) || !['image', 'audio'].includes(asset.kind)) {
+    if (!SUPPORTED_BUNDLE_FORMATS.has(asset.format)
+      || !(['image', 'audio'].includes(asset.kind) || (asset.kind === 'project' && asset.format === 'json'))) {
       zipFail('ASSET_BUNDLE_FORMAT_UNSUPPORTED');
     }
     if (asset.dependencies.length > 0) zipFail('ASSET_BUNDLE_DEPENDENCIES_UNSUPPORTED');
   }
 }
 
+function validatePersistedPbrSetManifest(bytes: Uint8Array): void {
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
+  }
+  let manifest: QEngineAssetManifestV1;
+  try {
+    manifest = validateAssetManifest(value);
+  } catch {
+    zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
+  }
+  const roles = ['albedo', 'normal', 'orm', 'curvature', 'weathering', 'height'];
+  const references = manifest.references;
+  if (manifest.legacyEntries?.length
+    || manifest.assets.length < 1 || manifest.assets.length > roles.length
+    || references.length !== roles.length
+    || references.some((reference) => reference.ownerType !== 'game' || !roles.includes(reference.role.slice(4)) || !reference.role.startsWith('pbr.'))
+    || new Set(references.map((reference) => reference.role)).size !== roles.length
+    || new Set(references.map((reference) => reference.ownerId)).size !== 1
+    || manifest.assets.some((asset) => asset.kind !== 'image' || !['png', 'webp'].includes(asset.format))
+    || new Set(references.map((reference) => reference.assetId)).size !== manifest.assets.length) {
+    zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
+  }
+}
+
+/** Validates normal media bytes and the one internally-defined JSON asset type (PBR set metadata). */
 export function assertImportedFileMatchesAsset(asset: QEngineAssetRecord, bytes: Uint8Array): void {
+  if (asset.kind === 'project' && asset.format === 'json') {
+    if (asset.mimeType !== 'application/json'
+      || !/^qengine-pbrset-[a-z0-9_-]+-[a-z0-9_-]+-\\d+\\.json$/i.test(asset.name)
+      || asset.path !== `assets/project/${asset.id}.json`
+      || asset.dependencies.length !== 0) {
+      zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
+    }
+    validatePersistedPbrSetManifest(bytes);
+    return;
+  }
   const parsed = inspectProjectAssetFile(asset.name, bytes);
   if (
     parsed.format !== asset.format || parsed.kind !== asset.kind || parsed.mimeType !== asset.mimeType
