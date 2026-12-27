@@ -689,3 +689,14 @@ test('creative variation exposes a bounded versioned Visual Lexicon receipt', ()
   const selected = Object.values(plan.visualImplementationModes).flat();
   assert.ok(selected.every((id) => id.length > 0));
 });
+
+
+test('online creative variation does not reintroduce explicitly negated visual tags', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'A neon night city, but no neon and no wet asphalt',
+    seed: 811,
+    variationIndex: 1,
+  });
+  assert.ok(!plan.visualNegativePrompt.includes('flat neon colors'));
+  assert.ok(!plan.visualNegativePrompt.includes('mirror-flat surface'));
+});
