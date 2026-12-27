@@ -891,3 +891,30 @@ test('Visual Lexicon plan is carried into offline generator artifacts with promp
   assert.match(game.engineeringPrompt, /Visual Lexicon v2/);
   assert.match(game.engineeringPrompt, /runtime terms are a plan/i);
 });
+
+test('primary genre wins over incidental secondary asset and mechanic mentions', () => {
+  const shooterBrief = [
+    '# Space Boss Shooter — QEngine Game Generation Brief',
+    'Arcade shooter top-down with enemy patterns, power-ups and multi-phase boss.',
+    'Use tile assets for the HUD inventory; a puzzle-like navigation panel is optional.',
+  ].join(' ');
+  const shooter = buildOfflineGamePlan({ prompt: shooterBrief, seed: 90210 });
+  assert.equal(shooter.archetype, 'arena');
+  assert.equal(shooter.genre, 'Arena Shooter');
+  const generated = generateOfflineGame({ prompt: shooterBrief, seed: 90210 });
+  assert.doesNotMatch(generated.controls.join(' '), /matching tiles/i);
+
+  const puzzleBrief = 'Puzzle match-3 game with a space-shooter visual theme and gem projectiles.';
+  const puzzle = buildOfflineGamePlan({ prompt: puzzleBrief, seed: 90210 });
+  assert.equal(puzzle.archetype, 'puzzle');
+  assert.equal(puzzle.genre, 'Puzzle');
+});
+
+test('negated genre mentions cannot become the primary offline archetype', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'Create a top-down space shooter, not a puzzle or platformer.',
+    seed: 90211,
+  });
+  assert.equal(plan.archetype, 'arena');
+  assert.equal(plan.genre, 'Arena Shooter');
+});
