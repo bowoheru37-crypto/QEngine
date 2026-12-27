@@ -668,3 +668,23 @@ test('quality presets map to deterministic Visual Lexicon tiers', () => {
   assert.equal(visualTierForQualityPreset('mid-mobile'), 'balanced');
   assert.equal(visualTierForQualityPreset('desktop-ultra'), 'cinematic');
 });
+
+
+test('creative variation exposes a bounded versioned Visual Lexicon receipt', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'A rainy neon night city racing game with wet asphalt',
+    seed: 721,
+    variationIndex: 2,
+    visualTier: 'potato',
+  });
+  assert.equal(plan.visualLexiconVersion, 2);
+  assert.equal(plan.visualTier, 'potato');
+  assert.ok(plan.visualPromptTokens.length <= 900);
+  assert.ok(plan.visualRuntimePlan.totalCost <= plan.visualRuntimePlan.budget);
+  assert.deepEqual(
+    Object.keys(plan.visualImplementationModes).sort(),
+    ['baked', 'fake', 'promptOnly', 'real'].sort(),
+  );
+  const selected = Object.values(plan.visualImplementationModes).flat();
+  assert.ok(selected.every((id) => id.length > 0));
+});
