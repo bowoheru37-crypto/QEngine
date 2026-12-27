@@ -143,7 +143,7 @@ describe('QEngine project graph archive round-trip', () => {
         assetId: asset.id,
         ownerType: 'game' as const,
         ownerId: 'game_pbr_fixture',
-        role: `pbr.${role}`,
+        role: `pbr.stone.desertRace.42.${role}`,
       })),
     };
     const metadataBytes = new TextEncoder().encode(JSON.stringify(embeddedManifest));
