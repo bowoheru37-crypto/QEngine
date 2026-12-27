@@ -1,6 +1,8 @@
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
 import {
   buildConstructiveDrawingPlan,
+  resolveArtStyleProfile,
+  type ArtStyleProfile,
   generateConstructiveFaceLandmarks68,
   type ConstructiveDrawingPlan,
 } from './constructiveDrawing';
@@ -24,6 +26,8 @@ export interface OfflineGameOptions {
   seed?: number;
   /** Explicitly taught user knowledge; advisory only. */
   localMemoryContext?: string;
+  /** Optional explicit visual style; when absent, style is inferred from the prompt. */
+  visualStyle?: string;
 }
 
 export interface OfflineGamePlan {
@@ -42,6 +46,8 @@ export interface OfflineGamePlan {
   semanticFeatures: readonly OfflineSemanticFeature[];
   /** One canonical construction plan shared by the local mesh, camera sheets and prompt evidence. */
   constructionPlan: ConstructiveDrawingPlan | null;
+  /** Canonical style contract shared with online creative variation and drawing construction. */
+  artStyleProfile: ArtStyleProfile;
 }
 
 
@@ -224,7 +230,9 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     'tower-defense': 'Defense',
   };
   const characterAsset = /\b(character|karakter|humanoid|hero|protagonist|npc|monster|creature|avatar|sprite|tokoh|pahlawan|musuh)\b/i.test(prompt);
-  const constructionPlan = characterAsset ? buildConstructiveDrawingPlan(prompt, seed) : null;
+  const visualStyle = typeof input.visualStyle === 'string' ? input.visualStyle.normalize('NFC').trim().slice(0, 120) : '';
+  const artStyleProfile = resolveArtStyleProfile(visualStyle || prompt);
+  const constructionPlan = characterAsset ? buildConstructiveDrawingPlan(prompt, seed, visualStyle) : null;
   return {
     schemaVersion: 1,
     seed,
@@ -239,6 +247,7 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     characterAsset,
     semanticFeatures: extractOfflineSemanticFeatures(prompt),
     constructionPlan,
+    artStyleProfile,
   };
 }
 
