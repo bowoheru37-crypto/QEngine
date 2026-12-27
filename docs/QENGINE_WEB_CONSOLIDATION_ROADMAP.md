@@ -594,3 +594,29 @@ Photorealistic parity with premium hosted models is not claimed. Procedural asse
 - No new files, dependencies, model weights, background workers, local servers, hosted model calls or connector runtime dependencies. ChatGPT/GitHub connectors remain development-only for source control and cloud CI; QEngine generation has no connector dependency.
 - Code/test commit: `82bdb483e02271398e12b525d0c5756e8140fccd`. Exact-head CI is pending; do not claim tests pass until this commit's workflows complete.
 - This policy reduces unintended GPU activation; it does not make neural inference feasible on low-end phones. Procedural in-process generation remains the no-server/no-heavy-GPU baseline. Live Android profiling remains open.
+
+ 
+## 2026-12-28 — Roadmap checkpoint after PR #116 mainline merge
+
+<badge> </badge>
+
+### Completed and merged
+- Visual Lexicon v2 (170 terms / 15 categories; 147 prompt tokens / 23 runtime-only).
+- Prompt optimizer and runtime tier optimizer with conflicts, scene presets, renderer fallback policy.
+- Prompt semantics, seeded creative variation and regression checks for semantic responsiveness and hard-constraint preservation.
+- Local AI capability/runtime policies and local-only no-silent-remote-fallback behavior.
+- CPU procedural PBR bake, canonical asset persistence and project-graph references.
+- Main Godot ZIP PBR package inclusion and TSCN material binding with explicit override preservation/idempotence.
+- Eight-direction camera and constructive drawing planning contracts.
+
+**Merge evidence:** PR #116 merged into main via two-parent merge commit `ce2f90000311b090d0bc280105c6b2d86b3af580`. PR head passed 6/6 workflow families. Mainline merge commit passed 4/4 push workflow families, including GitHub Pages deploy/smoke-test and browser E2E/Lighthouse.
+
+### Next work (open acceptance)
+1. Godot editor import/visual appearance/save-reopen test for the PBR-enabled main ZIP (#36).
+2. Perceptual eight-view identity/anatomy/silhouette/camera QA (#104).
+3. Prompt-to-image/audio perceptual diversity and quality evaluation across controlled prompts and seeds (#105).
+4. Live user-owned GGUF/image/audio/video model smoke tests, license/resource/latency records (#107, #109).
+5. Multilingual semantic retrieval/embedding quality (#22).
+6. Physical low-entry Android RAM/CPU/thermal/cancellation/recovery profiling (#112).
+
+These are not silently marked complete. Keep the linked issues open until evidence is attached. Do not claim frontier-provider visual parity or autonomous model-weight learning.

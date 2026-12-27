@@ -2680,3 +2680,16 @@ PR #116 remains Draft/open/mergeable and unmerged. main remains unchanged. Keep 
 - #112: physical device/resource/security acceptance.
 
 PR #116 remains the sole integration path for this work; preserve the existing canonical stores, schemas and module owners. Post-merge manual acceptance remains tracked in the issues above.
+
+ 
+## 2026-12-28 — PR #116 merged to main / post-merge CI receipt
+
+- Merged PR #116 at `ce2f90000311b090d0bc280105c6b2d86b3af580` (two-parent merge commit; history preserved).
+- Mainline push workflows all passed on that exact merge commit:
+  - Validate QEngine Web — PASS (Prompt Studio static checks and root React production build/PWA).
+  - QEngine Web E2E — PASS (IndexedDB asset store, legacy PWA, root mobile/game/offline, Godot 4 headless, three Lighthouse audits and Web Vitals thresholds).
+  - Secret Scanning — PASS.
+  - Build and deploy QEngine Web — PASS; GitHub Pages production build and deploy/smoke-test both PASS on main.
+- Exact pre-merge PR head `6947d562723e1671eb31a2f076a834687f3b2eb2` had all six PR workflow families green.
+- Main is now the source of truth. PR #116 is Closed/Merged. The nine/related issue threads received completion notes; outstanding manual/perceptual/local-model work remains OPEN in #22/#36/#104/#105/#107/#109/#112 (plus broader #103/#108/#110/#111/#106).
+- The successful CI validates code/browser/headless paths, not physical Android behavior or human-perceived photorealistic quality. Keep those acceptance gates separate and evidence-based.

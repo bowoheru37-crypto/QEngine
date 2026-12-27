@@ -1234,3 +1234,20 @@ No external code, checkpoint or art asset from this shortlist was copied into QE
 - Strict local-only mode remains fail-closed: absent model/runtime is reported, not silently redirected to a paid provider.
 - Memory/skills are bounded and user-scoped; feedback may propose a prompt rule/test or reviewed code patch, not autonomous unapproved source mutation or model weight modification.
 - User-owned local model smoke and physical device measurements remain explicit acceptance items.
+
+ 
+## 2026-12-28 — Mainline integration receipt: Visual Lexicon / Prompt / PBR generator
+
+PR #116 is merged to `main` with merge commit `ce2f90000311b090d0bc280105c6b2d86b3af580`. The merge commit has two parents; history was preserved.
+
+The mainline now contains:
+- 170-term Visual Lexicon v2 with 147 promptable / 23 runtime-only terms, scene presets, conflict resolution and independent prompt/runtime budgets.
+- Prompt semantic conditioning, local-only capability/runtime boundaries, seeded variation contracts and regression tests.
+- Existing user-scoped local memory, optional local GGUF/diffusion companion boundaries and CPU procedural asset/audio paths.
+- CPU PBR six-map bake and canonical asset-store/project-graph persistence.
+- Main Godot ZIP inclusion of baked PBR maps, metadata and StandardMaterial3D .tres; TSCN binding for unassigned 3D mesh nodes while preserving explicit per-node materials.
+- Eight-direction/camera and constructive drawing planning descriptors.
+
+Verification: exact PR head `6947d562723e1671eb31a2f076a834687f3b2eb2` passed all six PR workflow families. Exact main merge commit `ce2f90000311b090d0bc280105c6b2d86b3af580` passed all four push workflow families, including full browser E2E, Godot 4 headless validation, Lighthouse/Web Vitals and GitHub Pages deploy/smoke-test.
+
+Still not claimed complete: neural frontier parity, live user-owned neural model quality, physical itel A70 profiling, real Godot editor PBR visual round-trip, and perceptual eight-view photorealism. Follow the corresponding open issues rather than treating these as CI-completed tasks.

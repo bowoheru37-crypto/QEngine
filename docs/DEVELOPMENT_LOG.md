@@ -2662,3 +2662,14 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 6. Keep #36, #104, #105, #107 and #109 open until their specific manual/perceptual/local-model acceptance evidence is attached.
 
 No new registry, asset store, generator engine, runtime dependency or parallel source module was added. Main was not changed by this work; merge is handled through PR #116 after final checks.
+
+ 
+## 2026-12-28 — PR #116 mainline merge receipt
+
+- PR #116 (Visual Lexicon v2, prompt/local AI generator improvements, deterministic variation regression coverage, CPU PBR baking and PBR binding in the main Godot ZIP) was merged into main with merge commit `ce2f90000311b090d0bc280105c6b2d86b3af580`.
+- Merge used a two-parent merge commit, preserving the feature branch commit history (not squash).
+- Exact pre-merge head `6947d562723e1671eb31a2f076a834687f3b2eb2` passed all six workflow families.
+- Exact post-merge main commit `ce2f90000311b090d0bc280105c6b2d86b3af580` also passed all four push workflow families: Validate QEngine Web, QEngine Web E2E, Secret Scanning, and Build and deploy QEngine Web. GitHub Pages production build and deploy/smoke-test both passed on main.
+- The merged feature branch no longer needs separate promotion. Main is the canonical continuation point.
+- Remaining acceptance is deliberately open: Godot editor PBR import/visual save-reopen round-trip; perceptual eight-view identity/anatomy/silhouette/camera review; physical low-entry Android RAM/CPU/thermal/cancellation/recovery; live user-owned local model smoke; multilingual semantic retrieval/embedding quality. Track in #22, #36, #104, #105, #107, #109 and #112; do not close these issues without evidence.
+- No claim is made that CPU procedural output equals frontier paid neural generation. Strict local-only mode continues to forbid silent remote provider fallback.
