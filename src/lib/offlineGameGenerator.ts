@@ -55,7 +55,8 @@ export interface OfflineGamePlan {
 export type OfflineSemanticFeature =
   | 'moonlit' | 'fog' | 'rain' | 'snow' | 'sunrise' | 'storm'
   | 'temple' | 'ruins' | 'castle' | 'watchtower' | 'mushroom' | 'crystal'
-  | 'dragon' | 'robot' | 'wood' | 'metal' | 'stone' | 'ship' | 'bridge' | 'glass';
+  | 'dragon' | 'robot' | 'wood' | 'metal' | 'stone' | 'ship' | 'bridge' | 'glass'
+  | 'waterfall' | 'mountain' | 'cave' | 'village' | 'windmill';
 
 const OFFLINE_SEMANTIC_FEATURE_RULES: readonly {
   id: OfflineSemanticFeature;
@@ -81,6 +82,11 @@ const OFFLINE_SEMANTIC_FEATURE_RULES: readonly {
   { id: 'ship', pattern: /\b(ship|boat|vessel|kapal|perahu)\b/iu },
   { id: 'bridge', pattern: /\b(bridge|jembatan)\b/iu },
   { id: 'glass', pattern: /\b(glass|glasslike|glass-like|kaca)\b/iu },
+  { id: 'waterfall', pattern: /\b(waterfall|cascade|air terjun|curug)\b/iu },
+  { id: 'mountain', pattern: /\b(mountain|mountains|mountainous|peak|summit|gunung|pegunungan|puncak)\b/iu },
+  { id: 'cave', pattern: /\b(cave|cavern|grotto|gua|goa)\b/iu },
+  { id: 'village', pattern: /\b(village|hamlet|settlement|kampung|desa|perkampungan)\b/iu },
+  { id: 'windmill', pattern: /\b(windmill|kincir angin|kincir)\b/iu },
 ];
 
 /** Extract only supported positive cues; a negated feature never enters the scene plan. */
@@ -167,34 +173,36 @@ function applyExplicitPromptColors(
 
 function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genre: string } {
   const value = prompt.toLocaleLowerCase('id');
-  if (/tower[ -]?defen[cs]e|tower defense|menara pertahanan|pertahanan menara|td game/.test(value)) {
+  const matches = (pattern: RegExp): boolean => hasPositivePromptMatch(value, pattern);
+  if (matches(/tower[ -]?defen[cs]e|tower defense|menara pertahanan|pertahanan menara|td game/)) {
     return { archetype: 'tower-defense', genre: 'Tower Defense' };
   }
-  if (/puzzle|match[ -]?3|tile|teka[ -]?teki|cocokkan|pencocokan|block puzzle/.test(value)) {
+  if (matches(/puzzle|match[ -]?3|tile|teka[ -]?teki|cocokkan|pencocokan|block puzzle/)) {
     return { archetype: 'puzzle', genre: 'Puzzle' };
   }
-  if (/platformer|platform game|side[ -]?scroller|runner|endless run|lompati rintangan|lompat/.test(value)) {
-    return { archetype: 'runner', genre: /runner|endless run/.test(value) ? 'Endless Runner' : 'Platformer' };
+  if (matches(/platformer|platform game|side[ -]?scroller|runner|endless run|lompati rintangan|lompat/)) {
+    return { archetype: 'runner', genre: matches(/runner|endless run/) ? 'Endless Runner' : 'Platformer' };
   }
-  if (/shooter|shoot[ -]?em[ -]?up|bullet|tembak|survival|arena|roguelike|roguelite|action rpg/.test(value)) {
-    return { archetype: 'arena', genre: /shooter|tembak|bullet/.test(value) ? 'Arena Shooter' : 'Survival Arena' };
+  if (matches(/shooter|shoot[ -]?em[ -]?up|bullet|tembak|survival|arena|roguelike|roguelite|action rpg/)) {
+    return { archetype: 'arena', genre: matches(/shooter|tembak|bullet/) ? 'Arena Shooter' : 'Survival Arena' };
   }
   return { archetype: 'arena', genre: 'Arcade Action' };
 }
 
 function inferTheme(prompt: string): string {
   const value = prompt.toLocaleLowerCase('id');
-  if (/space|spatial|galaxy|planet|star|cosmic|angkasa|luar angkasa|bintang/.test(value)) return 'Cosmic';
-  if (/cyber|neon|hacker|digital|siber|futur/.test(value)) return 'Cyber';
-  if (/forest|jungle|nature|hutan|alam|tumbuhan/.test(value)) return 'Wildwood';
-  if (/horror|ghost|haunted|dark|horor|hantu|seram/.test(value)) return 'Nocturne';
-  if (/fantasy|magic|wizard|dragon|medieval|sihir|naga|kerajaan/.test(value)) return 'Mythic';
-  if (/ocean|underwater|sea|laut|samudra/.test(value)) return 'Abyssal';
-  if (/desert|sand|gurun|pasir/.test(value)) return 'Dune';
-  if (/steampunk|clockwork|brass|airship|mesin uap|roda gigi/.test(value)) return 'Clockwork';
-  if (/volcano|volcanic|lava|magma|gunung berapi|lahar/.test(value)) return 'Volcanic';
-  if (/arctic|ice kingdom|frozen|snow|salju|es abadi|kutub/.test(value)) return 'Frost';
-  if (/cityscape|metropolis|urban|city streets|kota futuristik|gedung pencakar/.test(value)) return 'Urban';
+  const matches = (pattern: RegExp): boolean => hasPositivePromptMatch(value, pattern);
+  if (matches(/space|spatial|galaxy|planet|star|cosmic|angkasa|luar angkasa|bintang/)) return 'Cosmic';
+  if (matches(/cyber|neon|hacker|digital|siber|futur/)) return 'Cyber';
+  if (matches(/forest|jungle|nature|hutan|alam|tumbuhan/)) return 'Wildwood';
+  if (matches(/horror|ghost|haunted|dark|horor|hantu|seram/)) return 'Nocturne';
+  if (matches(/fantasy|magic|wizard|dragon|medieval|sihir|naga|kerajaan/)) return 'Mythic';
+  if (matches(/ocean|underwater|sea|laut|samudra/)) return 'Abyssal';
+  if (matches(/desert|sand|gurun|pasir/)) return 'Dune';
+  if (matches(/steampunk|clockwork|brass|airship|mesin uap|roda gigi/)) return 'Clockwork';
+  if (matches(/volcano|volcanic|lava|magma|gunung berapi|lahar/)) return 'Volcanic';
+  if (matches(/arctic|ice kingdom|frozen|snow|salju|es abadi|kutub/)) return 'Frost';
+  if (matches(/cityscape|metropolis|urban|city streets|kota futuristik|gedung pencakar/)) return 'Urban';
   return 'Prismatic';
 }
 
@@ -251,7 +259,10 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     puzzle: 'Puzzle',
     'tower-defense': 'Defense',
   };
-  const characterAsset = /\b(character|karakter|humanoid|hero|protagonist|npc|monster|creature|avatar|sprite|tokoh|pahlawan|musuh)\b/i.test(prompt);
+  const characterAsset = hasPositivePromptMatch(
+    prompt,
+    /\b(character|karakter|humanoid|hero|protagonist|npc|monster|creature|avatar|sprite|tokoh|pahlawan|musuh)\b/i,
+  );
   const constructionPlan = characterAsset ? buildConstructiveDrawingPlan(prompt, seed, visualStyle) : null;
   return {
     schemaVersion: 1,
@@ -357,6 +368,11 @@ function buildOfflineSceneSvg(plan: OfflineGamePlan): string {
     ship: '<g data-qengine-feature="ship" fill="' + background + '" stroke="' + gold + '" stroke-width="5" opacity=".8"><path d="M560 330H770L730 380H600Z"/><path d="M665 330V180L745 290H665M650 215L590 300H650"/></g>',
     bridge: '<g data-qengine-feature="bridge" fill="none" stroke="' + gold + '" stroke-width="11" opacity=".68"><path d="M90 355Q260 210 430 355M90 355H430M150 315V355M215 270V355M305 270V355M370 315V355"/></g>',
     glass: '<g data-qengine-feature="glass" fill="#bae6fd" stroke="#e0f2fe" stroke-width="3" opacity=".28"><path d="M420 350L455 215L490 350Z"/><path d="M455 215V350M435 300H475"/></g>',
+    waterfall: '<g data-qengine-feature="waterfall" fill="none" stroke="#7dd3fc" stroke-linecap="round"><path d="M470 175Q488 205 478 250T490 350M492 180Q510 215 500 260T512 360M514 190Q532 225 520 270T534 350" stroke-width="12" opacity=".62"/><path d="M452 355Q500 340 552 355" stroke-width="18" opacity=".42"/><path d="M468 345l-18 18m80-18 18 18" stroke-width="5" opacity=".72"/></g>',
+    mountain: '<g data-qengine-feature="mountain" fill="' + background + '" stroke="' + accent + '" stroke-width="5" opacity=".72"><path d="M40 365L190 118L345 365Z"/><path d="M250 365L430 82L610 365Z"/><path d="M540 365L710 142L900 365Z"/><path d="M150 184L190 118L232 185L204 171L190 185L176 170Z" fill="#f8fafc" stroke="none" opacity=".72"/></g>',
+    cave: '<g data-qengine-feature="cave"><path d="M230 370Q240 275 330 245Q420 270 430 370Z" fill="#020617" stroke="' + gold + '" stroke-width="7" opacity=".82"/><path d="M265 370Q275 300 330 285Q385 300 395 370" fill="none" stroke="' + accent + '" stroke-width="5" opacity=".48"/></g>',
+    village: '<g data-qengine-feature="village" stroke="' + gold + '" stroke-width="4" fill="' + background + '" opacity=".82"><path d="M620 365V300L670 258L720 300V365Z"/><path d="M730 365V315L775 278L820 315V365Z"/><path d="M835 365V310L875 278L915 310V365Z"/><path d="M600 300L670 242L740 300M715 315L775 263L835 315M820 310L875 264L930 310"/><path d="M665 365V325H682V365M770 365V330H787V365M868 365V328H882V365" fill="none" stroke="' + accent + '" stroke-width="5"/></g>',
+    windmill: '<g data-qengine-feature="windmill" stroke="' + gold + '" fill="none" stroke-linecap="round" opacity=".8"><path d="M780 365L795 225H825L840 365Z" fill="' + background + '" stroke-width="5"/><circle cx="810" cy="210" r="10" fill="' + gold + '"/><path d="M810 210L810 112M810 210L718 210M810 210L810 302M810 210L902 210" stroke-width="10"/><path d="M810 112L790 130L830 130ZM718 210L736 190L736 230ZM810 302L790 282L830 282ZM902 210L884 190L884 230Z" fill="' + accent + '" stroke-width="3"/></g>',
   };
   const semanticMarkup = plan.semanticFeatures.map((feature) => semanticOverlay[feature]).join('');
 
