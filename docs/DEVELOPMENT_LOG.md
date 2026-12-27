@@ -2501,3 +2501,11 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Verification: exact-head CI for this commit was not yet visible immediately after push. No test pass is claimed for this fix until the current SHA's Validate, Agent API, Web E2E, Build/Deploy, MCP Bridge and Secret Scanning workflows finish.
 - Existing PBR limitations remain: PNG/WebP serialization and canonical project-asset-store/package wiring are still acceptance work; generated Godot `.tres` text has not yet been proven by a real Godot import/material round-trip.
 - Next: poll exact-head CI; repair only failures on this SHA; then implement bounded browser-safe texture encoding and connect the resulting files to the existing project asset bundle/store without introducing a second manifest or registry. Update issue #36 only when its specific acceptance evidence is complete.
+
+## 2026-12-28 — PBR seam regression repair and multimodal lexicon CI checkpoint
+
+- Exact-head CI initially caught a real seam defect: the material height field was periodic, but the weathering mask still used non-periodic pixel noise. The production calculation was corrected to use periodicValueNoise with width-1/height-1 periods; the strict map-edge assertions were retained.
+- The corrected code head `da182eb06ef14a7b4d243e16221ef45c61321fc7` passed the deterministic planning-adapter test step, root application build/typecheck, and the Validate workflow. Build/Deploy, Secret Scanning, MCP Bridge and Agent API Container also passed on that exact head.
+- QEngine Web E2E was cancelled before its Chromium job steps started; the job log reports runner cancellation during container initialization, not an application assertion failure. A job-only rerun was also cancelled before test execution. E2E remains an unverified gate and must be retried on the documentation-updated head.
+- Local image, turnaround and video generation now share lexicon positive and negative conditioning. User negative clauses are preserved first, then tag-specific exclusions are appended within the existing cap. Video role inference adds character construction constraints for character-like prompts.
+- No physical Android test, live local model inference, PNG export, asset-store package wiring or Godot material round-trip is claimed.
