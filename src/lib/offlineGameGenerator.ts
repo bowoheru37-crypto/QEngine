@@ -663,7 +663,7 @@ function applyOfflineHumanoidSkinWeights(
   return { normalizedVertices, maxInfluences };
 }
 
-interface OfflineHumanoidProfile {
+export interface OfflineHumanoidProfile {
   bodyBuild: 'armored' | 'slim' | 'chibi' | 'tall_mystic' | 'athletic';
   hairStyle: 'short' | 'ponytail' | 'long_flowing' | 'twin_tails' | 'spiky';
   headgear: 'none' | 'mage_hat' | 'royal_crown' | 'knight_visor';
@@ -726,7 +726,7 @@ function appendOfflineLoftedLimb(
   }
 }
 
-function inferOfflineHumanoidProfile(prompt: string, plan: OfflineGamePlan): OfflineHumanoidProfile {
+export function inferOfflineHumanoidProfile(prompt: string, plan: OfflineGamePlan): OfflineHumanoidProfile {
   const text = (prompt + ' ' + plan.theme + ' ' + plan.title).toLocaleLowerCase('id');
   const has = (pattern: RegExp) => hasPositivePromptMatch(text, pattern);
   const excludes = (pattern: RegExp) => hasNegatedPromptMatch(text, pattern);
