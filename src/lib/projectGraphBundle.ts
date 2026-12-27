@@ -28,7 +28,7 @@ import {
   type QEngineProjectGraphV1,
 } from './projectGraph';
 
-const SUPPORTED_GRAPH_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav']);
+const SUPPORTED_GRAPH_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'json']);
 const FIXED_ZIP_DATE = new Date('2000-01-01T00:00:00.000Z');
 
 export interface ProjectGraphBundleFile {
@@ -49,7 +49,8 @@ function validateGraphBundleManifest(manifestInput: unknown): QEngineAssetManife
   const manifest = validateAssetManifest(manifestInput);
   if (manifest.assets.length > MAX_PROJECT_ASSET_COUNT) graphBundleFail('PROJECT_GRAPH_BUNDLE_ENTRY_LIMIT');
   for (const asset of manifest.assets) {
-    if (!SUPPORTED_GRAPH_BUNDLE_FORMATS.has(asset.format) || !['image', 'audio'].includes(asset.kind)) {
+    if (!SUPPORTED_GRAPH_BUNDLE_FORMATS.has(asset.format)
+      || !(['image', 'audio'].includes(asset.kind) || (asset.kind === 'project' && asset.format === 'json'))) {
       graphBundleFail('PROJECT_GRAPH_BUNDLE_FORMAT_UNSUPPORTED');
     }
     if (asset.dependencies.length > 0) graphBundleFail('PROJECT_GRAPH_BUNDLE_DEPENDENCIES_UNSUPPORTED');
