@@ -94,9 +94,12 @@ export function validateVisualLexicon(value: unknown): VisualLexicon {
   const conflictGroups = new Set<string>();
   for (const group of lex.conflicts) {
     if (!Array.isArray(group) || group.length < 2 || group.length > 16
-      || group.some((id) => typeof id !== 'string' || !ids.has(id))
+      || group.some((id) => typeof id !== 'string')
       || new Set(group).size !== group.length) {
       throw new TypeError('VISUAL_LEXICON_CONFLICT_GROUP_INVALID');
+    }
+    if (group.some((id) => !ids.has(id))) {
+      throw new TypeError('VISUAL_LEXICON_CONFLICT_REFERENCE_INVALID');
     }
     const signature = [...group].sort().join('|');
     if (conflictGroups.has(signature)) throw new TypeError('VISUAL_LEXICON_CONFLICT_GROUP_INVALID');
@@ -266,7 +269,7 @@ const VISUAL_PRESET_EXTRA_TAGS: Record<string, readonly string[]> = {
 
 function matchesPositiveVisualToken(prompt: string, token: string): boolean {
   const escaped = token.split(/(\s+)/).map((part) => /^\s+$/.test(part) ? '\\s+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('');
-  const pattern = new RegExp(`(?:^|[^\\p{L}\\p{N}_])${escaped}(?:$|[^\\p{L}\\p{N}_])`, 'iu');
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'iu');
   return hasPositivePromptMatch(prompt, pattern);
 }
 export function visualTierForQualityPreset(preset?: string): VisualTier {
