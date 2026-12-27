@@ -2531,3 +2531,11 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Current exact head: b9967c0470b936ee758faa28a386837466431b86. Its six CI workflows were queued at the time of this documentation update; no result is carried forward from earlier heads.
 - Scope boundary: this increment makes encoded maps persistable in the canonical project asset library. It does not yet attach them automatically to a GeneratedGame/scene reference, package them into a Godot .tres/ZIP export, or prove a real Godot import/material round-trip. Those are the next integration gates.
 - PR #116 remains Draft/open/unmerged. main unchanged. Issues #22 and #36 remain open; #22's semantic-embedding/model-quality gates are unaffected, and #36's full export/round-trip/device gates remain open.
+
+ 
+### 2026-12-28 — Encoder cancellation-order regression repair
+ 
+- Exact-head Validate run on the first encoder implementation reported 1 failing regression: the pre-aborted cancellation test received BAKED_TEXTURE_CANVAS_UNAVAILABLE because the Node test environment has no browser document and the encoder checked Canvas availability first.
+- Root cause was validation order, not a browser encoder runtime failure. Moved the AbortSignal check immediately after baked-set validation and before browser capability checks; invalid budget validation remains deterministic and browser-independent.
+- Repair commit: 9d4af87763196eca6a79c1fe1a8122b780167110.
+- Fresh exact-head CI is required. No claim of test pass is made until the new SHA's Validate and Chromium desktop/mobile E2E jobs complete.
