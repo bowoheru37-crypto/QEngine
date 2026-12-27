@@ -190,6 +190,7 @@ export function bindGodotPbrMaterialToScene(
     const nodeHeader = line.trim();
     const nodeType = nodeHeader.match(/\btype="([^"]+)"/)?.[1] ?? '';
     const block = lines.slice(index + 1, end);
+    rewritten.push(line);
     if (geometryTypes.has(nodeType)) {
       const materialOverride = block.find((entry) =>
         /^\s*(?:material_override|surface_material_override\/\d+)\s*=/.test(entry),
@@ -199,11 +200,9 @@ export function bindGodotPbrMaterialToScene(
       if (pbrOverride) alreadyBoundNodeCount += 1;
       else if (materialOverride) skippedNodeCount += 1;
       else {
-        rewritten.push(line, expectedOverride);
+        rewritten.push(expectedOverride);
         boundNodeCount += 1;
       }
-    } else {
-      rewritten.push(line);
     }
     rewritten.push(...block);
     index = end;
