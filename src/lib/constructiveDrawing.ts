@@ -10,7 +10,7 @@
  */
 
 import { CAMERA_ELEVATION_PRESETS, CAMERA_PERSPECTIVE_FOCAL_LENGTH_MM, CAMERA_PROJECTION_MODES, EIGHT_DIRECTION_VIEWS } from './cameraDirections';
-import { hasPositivePromptMatch } from './promptSemantics';
+import { collectPositivePromptMatches, hasPositivePromptMatch } from './promptSemantics';
 
 function truncateCodePoints(value: string, limit: number): string {
   return Array.from(value).slice(0, limit).join('');
@@ -382,8 +382,22 @@ const CATEGORY_GUIDES: Record<DrawingCategory, Omit<ConstructiveDrawingPlan, 'sc
 
 export function inferDrawingCategory(prompt: string): DrawingCategory {
   const text = truncateCodePoints(typeof prompt === 'string' ? prompt : '', 16_384);
-  for (const rule of CATEGORY_RULES) if (hasPositivePromptMatch(text, rule.pattern)) return rule.category;
-  return 'object';
+  let firstMatchIndex = Number.POSITIVE_INFINITY;
+  let selectedCategory: DrawingCategory = 'object';
+
+  // Resolve the subject from the earliest positive semantic span, not the
+  // category-rule declaration order. This prevents a trailing generic word
+  // such as "character" from turning an earlier dragon/wolf/vehicle into a
+  // humanoid asset. Shared prompt negation rules remain authoritative.
+  for (const rule of CATEGORY_RULES) {
+    const firstMatch = collectPositivePromptMatches(text, rule.pattern, 1)[0];
+    const matchIndex = firstMatch?.index ?? Number.POSITIVE_INFINITY;
+    if (matchIndex < firstMatchIndex) {
+      firstMatchIndex = matchIndex;
+      selectedCategory = rule.category;
+    }
+  }
+  return selectedCategory;
 }
 
 export function inferShapeLanguage(prompt: string, category?: DrawingCategory): ShapeLanguage {
