@@ -147,3 +147,10 @@ This plan extends the already merged PR #116 foundation. It must not recreate it
 - Explicit negative clauses override earlier positive mentions and filter contradicted preset defaults in online/offline/local diffusion paths.
 - Added online and offline regression tests that verify negative visual constraints do not leak into negative-prompt guardrails as positive selected tags.
 - Remaining Phase 4 work: role matrix coverage for all supported Asset Studio roles and proof that each role selects only relevant terms without applying character anatomy to props/HUD/tiles/audio/code.
+
+
+### Phase 4 — role-aware selection map (implementation in progress)
+- Added one canonical `VISUAL_ROLE_TAGS` map in `src/lib/visualLexicon.ts`, reusing existing tag vocabulary for prop, HUD, parallax, texture, sprite/spritesheet/atlas, tile, VFX, mesh, shader, video and web roles.
+- Character terms are only added for explicit character prompts or character role; a sprite/spritesheet file format alone does not imply a humanoid subject.
+- Local diffusion, offline generation and online creative variation now consume the role tags through the same canonical helpers.
+- Added tests for prop material/wear, HUD negative space, VFX particle terms, and non-humanoid coin sprite exclusion. Exact-head CI still pending for this newest role-matrix batch.
