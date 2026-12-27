@@ -75,6 +75,46 @@ test('validateRefinedGamePayload requires htmlGame and applies safe title/summar
   assert.equal(refined.changeNotes, 'Added double jump');
 });
 
+
+test('validateRefinedGamePayload preserves the existing shooter genre and combat contract', () => {
+  const shooterIntent = {
+    includeGodot: false,
+    prompt: 'Create a Space Boss Shooter with manual firing, enemy waves and a multi-phase boss.',
+    genre: 'Arena Shooter',
+    controls: ['Hold Space to fire', 'Move with WASD'],
+  };
+  const downgraded = JSON.stringify({
+    title: 'Cosmic Tiles',
+    summary: 'Match colored tiles.',
+    changeNotes: 'Changed the gameplay loop.',
+    htmlGame: '<!doctype html><html><body><canvas></canvas><script>const board = [];</script></body></html>',
+  });
+  assert.throws(
+    () => validateRefinedGamePayload(downgraded, { ...shooterIntent, genre: 'Puzzle' }),
+    /GENERATED_GAMEPLAY_GENRE_MISMATCH/,
+  );
+  assert.throws(
+    () => validateRefinedGamePayload(downgraded, shooterIntent),
+    /GENERATED_SHOOTER_PROJECTILE_SYSTEM_MISSING/,
+  );
+});
+
+test('validateRefinedGamePayload accepts a refined shooter that retains firing, projectiles, waves and boss phases', () => {
+  const raw = JSON.stringify({
+    title: 'Cosmic Vanguard',
+    summary: 'Defeat enemy waves and the multi-phase boss.',
+    changeNotes: 'Improved the boss encounter.',
+    htmlGame: '<!doctype html><html><body><canvas></canvas><script>let fireCooldown=0;const shots=[];shots.push({x:1,y:2});const wave=1;const boss={phase:1,maxHp:30};</script></body></html>',
+  });
+  const refined = validateRefinedGamePayload(raw, {
+    includeGodot: false,
+    prompt: 'Create a Space Boss Shooter with manual firing, enemy waves and a multi-phase boss.',
+    genre: 'Arena Shooter',
+    controls: ['Hold Space to fire', 'Move with WASD'],
+  });
+  assert.equal(refined.title, 'Cosmic Vanguard');
+});
+
 test('validateAiAssistPayload validates required scene/hook/brief schema and rejects incomplete hallucinations', () => {
   const ok = validateAiAssistPayload(
     JSON.stringify({
