@@ -2030,3 +2030,13 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Decision: no code copied from these files. The source generator depends on eight sibling modules and cannot safely be transplanted as a standalone file; the Canvas 2D renderer duplicates the role of the existing canonical character asset pipeline and is stylized rather than photorealistic.
 - No file/package/dependency or parallel generator was added. This no-copy decision is documented, not a completed audit of all user-owned sources.
 - Exact-head CI previously observed on PR #116 head 9a73d29f86f99010506743aecee4fab300191099: all six workflow families completed successfully. The documentation follow-up commit(s) created by this ledger update require a fresh exact-head run; no status is carried forward automatically.
+
+
+## 2026-12-27 — Turnaround QA metric gap closure (PR #116)
+
+- Previous exact head `d5f92a09a52397be6fe99f4b050a9f965dbfb07d` completed all six CI families successfully, including Chromium desktop/mobile E2E.
+- Source audit found an existing QEngine owner: `src/lib/localDiffusionTurnaround.ts`. It already measures output bytes, dimension uniformity, seed/image uniqueness, coverage, silhouette height, baseline, horizontal centering and palette drift.
+- MungilEngine's `multiViewConsistency.ts` (blob `80f0caa25837356c8aa6d0d6ddd462e3634cc783`) suggested additional checks, but MungilEngine's root LICENSE was not found. No code was copied; the gap was independently implemented in QEngine's existing owner.
+- Added vertical centroid/top alignment, opposing-view silhouette width/height, height coefficient of variation, luminance and Notan light-ratio checks. Updated the existing unit test file to assert failure on injected drift.
+- This keeps one canonical turnaround verifier and adds no files or runtime dependencies.
+- New exact-head CI was triggered after code changes. Await all six workflows before treating the addition as verified. The metric checks require decoded RGBA output; mocked WebP fixture tests do not prove actual model-generated visual quality.
