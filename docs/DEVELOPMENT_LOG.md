@@ -2712,3 +2712,9 @@ The canonical lexicon now maps existing tags to asset roles across prop, HUD, pa
 ## 2026-12-28 — Role-matrix test refinement
 
 The initial role matrix confirmed prop and HUD relevance and isolated one overly specific VFX test assertion: the lexicon's conflict resolver may choose a valid VFX alternative rather than `softParticles`. The test now accepts the valid VFX family. No production logic was changed for this test adjustment; exact-head CI must be rerun.
+
+
+
+## 2026-12-28 — Prompt Studio Visual Lexicon knowledge integration
+
+The existing Prompt Studio built-in skill retrieval now includes a compact Visual Lexicon v2 note. It guides relevant prompts toward the canonical module, shared tier mapping, negation and asset-role rules, and capability honesty without duplicating the lexicon or persisting the note into user memory. Added a retrieval regression test; exact-head CI remains required.
