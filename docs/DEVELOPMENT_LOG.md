@@ -2728,3 +2728,14 @@ Scope limitation: this is a classifier correction, not completion of a productio
 - Corrected the existing test to verify the clarification gate and explicitly select Top-down shooter before asserting a playable canvas and shooter mode. This preserves the product's no-silent-substitution contract; no assertion was weakened.
 - Simplified offline-generation progress copy and stopped rendering raw generator exception messages to end users.
 - Changes are committed to the existing `fix/prompt-to-game-semantic-fidelity` PR #119 branch. New exact-head CI is required; do not mark this test fixed until it passes.
+
+
+## 2026-12-28 — PR #119 exact-head semantic-fidelity verification
+
+- Verified branch head before this documentation-only checkpoint: `a13c13c2d96b5785dea10083a723d6b4f7596535`; base `main` at `d86052716b06577143fcc22fda04293c2aae2529`; comparison: 53 commits ahead, 0 behind. No mainline changes.
+- All six PR workflow families completed successfully on that exact code/test head: Validate QEngine Web (run 2136), QEngine Web E2E (run 1890), QEngine Agent API Container (run 1238), QEngine MCP Bridge (run 903), Secret scanning (run 1969), and Build and deploy QEngine Web (run 1000).
+- E2E job evidence: dependency install, root production build/bundle analysis, shared Redis rate-limit test, project-scoped IndexedDB asset-store tests, legacy PWA tests, root React mobile/game/offline E2E, Godot 4 headless export validation, three Lighthouse audits and Web Vitals enforcement all passed.
+- This verifies the exact pre-documentation code/test head only. The documentation commits that follow change the PR head and require a fresh exact-head CI run; do not carry these results forward to the new SHA.
+- The existing PR #119 branch now contains a targeted offline shooter/boss-shooter gameplay contract, manual touch/Space firing, bounded projectiles, enemy waves, collision/score progression and three boss attack phases; unsupported/missing offline genre intent is clarified rather than silently substituted. These implementation claims are backed by regression coverage and browser E2E, but are not a claim of complete multi-genre gameplay compiler acceptance.
+- Remaining P0 acceptance in #118: independently test generated gameplay state transitions/player outcomes and semantic coverage; add/verify distinct supported genre contracts or explicit unsupported reporting; review user-facing UI/error copy; run physical low-entry Android RAM/CPU/thermal/touch/cancel/recovery profiling. Keep #118 open and PR #119 Draft until all required evidence is accepted.
+- No new generator, registry, asset store, dependency or parallel prompt parser was introduced. Main and Git history remain unchanged.
