@@ -89,7 +89,8 @@ function cameraCoverageFov(focalLengthMm: number, sensorHeightMm: number): numbe
 }
 
 function cameraCoverageNumber(value: number): string {
-  return Number(value.toFixed(3)).toString().replace('-', 'm').replace('.', 'p');
+  // Preserve the full round-trippable number so close custom elevations cannot collide.
+  return value.toString().replace(/-/g, 'm').replace(/\./g, 'p').replace(/\+/g, '');
 }
 
 /**
