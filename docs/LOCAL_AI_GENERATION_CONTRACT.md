@@ -826,3 +826,10 @@ Prompt Studio now queries the permission state when its UI mounts, but does **no
 
 The server must allow the exact QEngine HTTPS origin with `--cors-origins`. Do not depend on the deprecated Private Network Access preflight headers; current Chrome guidance uses browser-side Local Network Access permissions plus ordinary CORS response headers. The actual GitHub Pages origin + device browser permission flow remains a live acceptance gate; Playwright's local server fixture verifies only the application-side gesture/order and CORS integration.
 
+
+
+## 25. Exact-head integration and browser QA checkpoint
+
+At exact code head `6d5c00b8bd3dcd6bdea436f9f94a33c30c93b45e`, all six workflow families passed. The dedicated Chromium test covers the application-side GGUF → prompt review → offline generation route with a mock local endpoint, including prompt-wide secret scanning and the no-auto-connect-on-load rule. Three Lighthouse audits report median Performance 98, Accessibility 100, Best Practices 100, SEO 100, LCP 1,976 ms, CLS 0 and TBT 0 ms. These results do not prove inference with a real GGUF or access permission on a deployed HTTPS browser.
+
+PR #116 remains Draft/open/unmerged. Live model quality, real llama-server CORS and Chrome `loopback-network` grant/deny behavior on GitHub Pages, output-artifact review and physical low-end Android profiling remain required acceptance evidence.

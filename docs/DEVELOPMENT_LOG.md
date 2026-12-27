@@ -2195,3 +2195,13 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Research against current Chrome guidance identified Local Network Access restrictions: public HTTPS origins need the `loopback-network` permission for requests to localhost/127.0.0.1, and denied/prompt states need user-visible handling. Prompt Studio now queries the permission state without connecting on page load; only an explicit Check/Refine click starts a local request. Denied state displays Site settings remediation; unsupported browsers fall back to explicit CORS request handling. Deprecated PNA preflight headers are not required.
 - E2E now asserts no loopback request occurs before user action and verifies a canvas-based generated game. Its loopback fixture uses standard CORS only.
 - Remaining acceptance: actual HTTPS GitHub Pages origin on the target browser, permission grant/deny UI, real llama-server CORS, GGUF inference, and physical low-end Android tests.
+
+
+## 2026-12-27 — Final exact-head acceptance: `6d5c00b8bd3dcd6bdea436f9f94a33c30c93b45e`
+
+- All six workflow families passed: Validate QEngine Web; QEngine Web E2E; Build/Deploy production site; Agent API container; MCP Bridge; Secret Scanning. GitHub Pages deploy/smoke subjob was skipped by workflow policy.
+- E2E Chromium desktop/mobile job completed 25 steps successfully. New Prompt Studio test verifies prompt-wide credential-pattern blocking, no loopback network request during page load, user-initiated loopback health/chat, no Authorization header, reviewable candidate, canvas rendered by the offline generator, and zero hosted generation/assist calls.
+- Prompt Studio static checks and React production/PWA build, typecheck, all planning-adapter tests, asset/world-document tests and Docker smoke all passed.
+- Three Lighthouse runs: Performance [99, 98, 98] (median 98); Accessibility [100, 100, 100]; Best Practices [100, 100, 100]; SEO [100, 100, 100]. Median LCP 1,976.24 ms; CLS 0; TBT 0 ms; unused JS 50,381 bytes against 143,445-byte baseline (64.88% reduction); guest route authentication chunk bytes 0.
+- Exact-head code/document state retains explicit residuals: real GGUF inference and model/license evaluation, HTTPS GitHub Pages → localhost/loopback permission+CORS on target browser, prompt-preservation review, actual multi-modal neural media generation and physical itel A70 RAM/latency/thermal tests have not been performed.
+- PR #116 remains Draft/open/unmerged. Base `main` is 0 commits behind this branch; the branch is 125 commits ahead. Do not merge until live local runtime and device acceptance evidence are attached.

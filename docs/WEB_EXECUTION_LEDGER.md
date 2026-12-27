@@ -2137,3 +2137,12 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Prompt Studio now reads Chrome's `loopback-network` permission state without network access on load; requests remain click-initiated. Permission prompt and denied remediation are visible; unsupported browsers retain normal explicit CORS flow.
 - PNA-specific test header removed; the current browser model uses Local Network Access permission + standard CORS.
 - Next exact-head CI must validate the corrected Playwright path; live hosted-origin loopback and physical mobile permission flow remain open.
+
+
+## 2026-12-27 — Accepted local GGUF integration checkpoint
+
+- Exact head: `6d5c00b8bd3dcd6bdea436f9f94a33c30c93b45e`; 125 commits ahead / 0 behind base `main`; PR #116 open, Draft, unmerged.
+- All six workflow families passed. E2E Chromium desktop/mobile completed 25 steps; the corrected offline-generation E2E passed. Validate/build, Agent API, MCP, Secret Scanning and production site build passed; Pages deploy/smoke subjob skipped by policy.
+- Lighthouse medians across three runs: Performance 98, Accessibility 100, Best Practices 100, SEO 100, LCP 1,976.24ms, CLS 0, TBT 0ms; unused JS 50,381 bytes vs 143,445 baseline (64.88% reduction).
+- Chrome Local Network Access permission state is queried without initiating a request; loopback fetch starts only from explicit user action. The actual deployed HTTPS-origin permission prompt remains unverified.
+- No runtime/model weights or production dependencies added. Real GGUF model, real HTTPS-origin CORS/permission, image/audio/video output quality and physical itel A70 acceptance remain open.

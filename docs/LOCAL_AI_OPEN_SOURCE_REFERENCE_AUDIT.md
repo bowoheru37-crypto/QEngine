@@ -330,3 +330,11 @@ The ChatGPT Library was enumerated and the following project archives were inspe
 - Keep llama-server CORS scoped to the exact QEngine page origin. Do not rely on deprecated PNA preflight headers; ordinary CORS plus the browser permission is the current path.
 - Sources: [Chrome Local Network Access implementation guidance](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access), [LNA rollout and permission behavior](https://developer.chrome.com/blog/local-network-access).
 - Browser CI test runs from loopback-to-loopback and cannot prove the public GitHub Pages → local model permission flow; test on the deployed HTTPS origin and the target Android browser.
+
+
+## 2026-12-27 — Exact-head acceptance evidence
+
+- QEngine integration of llama.cpp remains HTTP-adapter-only; source reference is MIT, while model/tokenizer licenses remain separate.
+- New browser LNA handling is permission-state-aware and user-gesture gated. The E2E test proves no automatic localhost calls and the mocked request sequence only; it does not emulate Chrome's actual prompt on public HTTPS origin.
+- Exact head `6d5c00b8bd3dcd6bdea436f9f94a33c30c93b45e`: six workflow families passed, including 25-step Chromium desktop/mobile E2E. Lighthouse median Performance 98, Accessibility/Best Practices/SEO 100; median LCP 1,976.24ms, CLS/TBT 0; unused JS reduced 64.88%.
+- Live inference, target-browser permission, model weight licensing, generated visual assets and physical mobile profiling remain to verify.

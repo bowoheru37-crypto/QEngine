@@ -541,3 +541,13 @@ The current `main` ref was compared with PR #77 merge SHA and returned `identica
 ## 2026-12-27 — Hosted-origin local companion browser security gate
 
 A further acceptance gate was identified after the first local GGUF UI E2E: modern Chrome requires user-granted `loopback-network` Local Network Access permission for a public HTTPS origin to connect to a local model server. Prompt Studio now checks permission state without issuing a request during page load, starts the health check only from explicit user action, and provides denied-state remediation. Keep hosted-origin permission/CORS acceptance open until tested against the deployed QEngine HTTPS page. Do not use deprecated PNA preflight headers as a substitute for browser permission.
+
+
+## 2026-12-27 — Integration acceptance update
+
+**Local GGUF prompt-refinement path: application and CI layer accepted; live-model/device layer pending.**
+
+- Prompt Studio supports opt-in local refinement using a user-run GGUF/llama.cpp service. The reviewed result is routed into the existing offline procedural generator with no hosted provider request.
+- The local connection path is loopback-only and now respects current Chrome Local Network Access permission semantics. No network probe occurs on page load; the user initiates the first request; denied permission shows remediation.
+- Exact head `6d5c00b8bd3dcd6bdea436f9f94a33c30c93b45e`: all six workflow families passed. E2E completed 25 steps; Lighthouse median Performance 98 with Accessibility/Best Practices/SEO 100.
+- Remaining roadmap gate: validate a real GGUF model, actual HTTPS deployment origin and browser permissions/CORS, prompt fidelity, real asset outcomes, and physical low-memory Android performance. The local LLM is not a substitute for neural image/video/audio generation or self-training.
