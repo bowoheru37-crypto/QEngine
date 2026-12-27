@@ -1020,7 +1020,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const generated = await generateLocalDiffusionVideo({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
-        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt, visualTier),
         width: 256,
         height: 256,
         videoFrames: 9,
@@ -1098,7 +1098,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const turnaround = await generateLocalDiffusionTurnaround({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
-        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt, visualTier),
         width: diffusionSize,
         height: diffusionSize,
         steps: diffusionSteps,
@@ -1167,7 +1167,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const updatedFrame = await regenerateLocalDiffusionTurnaroundView({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
-        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt, visualTier),
         role: 'character',
         width: diffusionSize,
         height: diffusionSize,
