@@ -2497,3 +2497,20 @@ Tested SHA: `fea489bd9924f2cc9844317fd18a0810d722913c` (includes PBR repair comm
 This is 5 workflow families passed, 1 unverified due infrastructure cancellation. Do not count E2E as passed. The subsequent documentation-only update has a new SHA and requires fresh exact-head CI. PR #116 remains Draft/open/unmerged; main unchanged.
 
 Next: secure a non-cancelled desktop/mobile E2E run. Then implement bounded PNG/WebP encoding and connect encoded PBR maps to existing canonical asset records/store/bundle and GeneratedGame/export paths; validate actual Godot import/material round-trip. Keep issues #22/#36 open until their own acceptance evidence passes.
+
+ 
+## 2026-12-28 — Baked PBR texture encoding and persistence
+ 
+| Work unit | Implementation | Guardrails / status |
+|---|---|---|
+| Browser encoding | Existing bakeTextures.ts now encodes six RGBA maps sequentially through Canvas to PNG; optional WebP is allowed for albedo only | No concurrent six-canvas allocation; strict MIME, byte-length, dimensions, per-map 3 MiB and aggregate 12 MiB checks; abort checks and canvas release |
+| Numeric PBR integrity | Normal, ORM, curvature, weathering and height maps remain PNG | Avoid lossy WebP compression artifacts in data channels |
+| Media validation | Encoded bytes are inspected by the existing projectAssetImport parser before persistence | Signature and dimensions must match baked set |
+| Storage | Uses existing assetStore.listStoredAssets / saveStoredAssets and existing SHA-256 helper | Stable content-derived IDs, reuse same-checksum assets, atomic batch/quota enforcement |
+| Tests | Added to existing bakeTextures.test.ts | Canvas encoding MIME routing, WebP restriction and abort/budget failure tests added; full CI pending on final head |
+ 
+- Code commits: 3d45c73d441dd28705212f3a035f9d27c4f0fe45, b9967c0470b936ee758faa28a386837466431b86.
+- Exact head for this ledger checkpoint: b9967c0470b936ee758faa28a386837466431b86. Six workflows were queued when this update was authored. Wait for this exact SHA; prior results are not transferable.
+- No new source/test file, package, runtime dependency, parallel asset store, manifest or registry was created.
+- Still open: wire persisted PBR records into GeneratedGame/scene asset references and existing Godot export bundle; resolve .tres res:// paths; run real headless Godot import/material round-trip; perform visual map review; profile physical low-entry Android peak RAM/CPU/thermal/cancellation; review eight-view perceptual consistency and live local neural model output.
+- PR #116 remains Draft/open/unmerged; main unchanged. Issue #36 remains open pending full asset/export acceptance. Issue #22 remains open because neural semantic embedding and model-quality gates are separate.
