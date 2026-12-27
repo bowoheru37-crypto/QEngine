@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveLocalAiExecutionPlan } from './localAiRuntimePolicy.ts';
+import { detectLocalAiDeviceSignals, resolveLocalAiExecutionPlan } from './localAiRuntimePolicy.ts';
 
 const MiB = 1024 * 1024;
 
@@ -91,4 +91,29 @@ test('embedding and audio receive tighter budgets than language models', () => {
   assert.ok(embedding.maxModelBytes < language.maxModelBytes);
   assert.equal(embedding.allowed, true);
   assert.equal(language.allowed, true);
+});
+
+
+test('device detection uses local signals only and handles missing WebGPU', async () => {
+  const signals = await detectLocalAiDeviceSignals({
+    deviceMemory: 4,
+    hardwareConcurrency: 4,
+    connection: { saveData: true },
+    gpu: { requestAdapter: async () => null },
+  });
+  assert.equal(signals.deviceMemoryGiB, 4);
+  assert.equal(signals.hardwareConcurrency, 4);
+  assert.equal(signals.webGpuAvailable, false);
+  assert.equal(signals.saveData, true);
+});
+
+test('device detection handles an available WebGPU adapter without telemetry', async () => {
+  const signals = await detectLocalAiDeviceSignals({
+    deviceMemory: 8,
+    hardwareConcurrency: 8,
+    gpu: { requestAdapter: async () => ({}) },
+  });
+  assert.equal(signals.webGpuAvailable, true);
+  assert.equal(signals.deviceMemoryGiB, 8);
+  assert.equal(signals.saveData, false);
 });
