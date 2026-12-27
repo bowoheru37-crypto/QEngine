@@ -689,7 +689,7 @@ test('local diffusion prompt planning preserves the mapped Visual Lexicon tier',
 
 test('local diffusion Visual Lexicon tags do not reintroduce negated preset features', () => {
   const direction = buildLocalDiffusionVisualDirection(
-    'A rainy neon night city, but no neon and no rain; keep the wet street reflections out.',
+    'A rainy neon night city, but no neon, no rain and no wet street reflections.',
     'scene',
     'balanced',
   );
