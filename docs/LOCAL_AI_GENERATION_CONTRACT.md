@@ -901,3 +901,11 @@ Contract:
 - These are bounded procedural shape variations. They do not prove semantic likeness, realistic anatomy, photographic materials, artist-level quality or diffusion-equivalent image generation.
 
 The existing src/lib/offlineGameGenerator.ts and src/lib/offlineGameGenerator.test.ts remain the sole implementation/test owners. No new file, package, runtime, server, model weight or provider request is introduced.
+
+## Primary-subject routing and humanoid output boundary — 2026-12-27
+
+The shared drawing planner resolves the earliest positive *specific subject class* using the existing negation-aware prompt semantic matcher. Generic `character` / `karakter` is a humanoid fallback only when no specific class is identified. This keeps both “dragon character” and “character concept of a dragon” in the creature category, while a generic “character concept” can still use the humanoid fallback.
+
+The offline game planner emits its existing humanoid GLB and canonical eight-direction humanoid atlas only for positively identified humanoid subjects. Explicit humanoid terms such as warrior/knight are included even when the generic word “character” is absent. Animal and non-humanoid creature prompts do not receive a misleading biped rig. Their dedicated species-specific mesh/rig generators remain future work and are not represented as complete.
+
+Regression coverage includes subject precedence, generic-character fallback, negation, warrior output, and dragon/wolf non-humanoid routing. The canonical owners remain `src/lib/constructiveDrawing.ts`, `src/lib/offlineGameGenerator.ts`, and their existing test files. No additional QEngine source file, package, model weight, service, or server component was introduced.
