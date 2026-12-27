@@ -3,7 +3,7 @@ import { hasNegatedPromptMatch, isPromptClauseNegatedAt, positivePromptMatch } f
 import { buildConstructiveDrawingPlan, resolveArtStyleProfile, type RecommendedConstructionMode, type ArtStyleProfile, type ArtStylePalette, type ArtStyleLineLanguage, type ArtStyleSurface } from '../src/lib/constructiveDrawing';
 export type { ArtStyleProfile, ArtStyleFamily } from '../src/lib/constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS, type CameraDirectionName, type OfflineCameraStudyPreset } from '../src/lib/cameraDirections';
-import { VISUAL_LEXICON, buildNegative, isVisualTokenNegated, matchesPositiveVisualToken, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from '../src/lib/visualLexicon.ts';
+import { VISUAL_LEXICON, buildNegative, isVisualTagNegated, matchesPositiveVisualTag, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from '../src/lib/visualLexicon.ts';
 export { resolveArtStyleProfile };
 
 export type CreativeCamera =
@@ -285,11 +285,11 @@ function inferVisualTags(prompt: string, genre: string, assetRole: string, prese
   ];
   const tags = new Set<string>(['all']);
   for (const tag of presetTags) {
-    if (!isVisualTokenNegated(prompt, tag)) tags.add(tag);
+    if (!isVisualTagNegated(prompt, tag)) tags.add(tag);
   }
   for (const [tag, pattern] of patterns) {
     const explicitPositive = positivePromptMatch(prompt, pattern) !== null && !hasNegatedPromptMatch(prompt, pattern);
-    if (!isVisualTokenNegated(prompt, tag) && (pattern.test(derivedContext) || explicitPositive || matchesPositiveVisualToken(prompt, tag))) {
+    if (!isVisualTagNegated(prompt, tag) && (pattern.test(derivedContext) || explicitPositive || matchesPositiveVisualTag(prompt, tag))) {
       tags.add(tag);
     }
   }
