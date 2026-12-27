@@ -12,7 +12,7 @@ test('local capability registry distinguishes built-in, companion and missing ru
   const missing = LOCAL_AI_CAPABILITIES.filter((item) => item.status === 'not-integrated');
 
   assert.ok(builtIn.length >= 6);
-  assert.equal(companions.length, 2);
+  assert.equal(companions.length, 3);
   assert.ok(missing.length >= 4);
   for (const capability of LOCAL_AI_CAPABILITIES) {
     assert.equal(capability.externalNetworkAllowed, false);
@@ -66,7 +66,7 @@ test('neural video generation is an opt-in local companion, distinct from proced
 });
 
 test('unintegrated model capabilities remain unavailable instead of being simulated', () => {
-  for (const task of ['language-generation', 'speech-to-text', 'text-to-speech', 'computer-vision'] as const) {
+  for (const task of ['speech-to-text', 'text-to-speech', 'computer-vision'] as const) {
     const result = resolveLocalAiTask(task);
     assert.equal(result.available, false, task);
     assert.equal(result.executionBoundary, 'none', task);
@@ -74,11 +74,22 @@ test('unintegrated model capabilities remain unavailable instead of being simula
   }
 });
 
-test('neural language generation remains unavailable until a local runtime and model are installed', () => {
+test('neural language generation is opt-in through a local GGUF companion only', () => {
   const llm = getLocalAiCapability('local-neural-llm');
-  assert.equal(llm.status, 'not-integrated');
-  assert.equal(resolveLocalAiTask('language-generation').available, false);
-  assert.match(llm.evidenceBoundary, /Runtime candidate only/i);
+  const disabled = resolveLocalAiTask('language-generation');
+  assert.equal(llm.status, 'optional-local-companion');
+  assert.equal(llm.executionBoundary, 'loopback-companion');
+  assert.equal(llm.owner, 'src/lib/localLlmCompanion.ts');
+  assert.equal(disabled.available, false);
+  assert.equal(disabled.executionBoundary, 'none');
+  assert.match(disabled.reason, /no remote fallback/i);
+
+  const enabled = resolveLocalAiTask('language-generation', { allowLocalCompanion: true });
+  assert.equal(enabled.available, true);
+  assert.equal(enabled.executionBoundary, 'loopback-companion');
+  assert.equal(enabled.requiresLocalService, true);
+  assert.equal(enabled.externalNetworkAllowed, false);
+  assert.match(llm.evidenceBoundary, /mocked adapter tests do not prove live inference/i);
 });
 
 test('lexical memory is not mislabeled as embedding semantic search', () => {

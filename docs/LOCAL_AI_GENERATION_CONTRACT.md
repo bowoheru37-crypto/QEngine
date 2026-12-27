@@ -781,3 +781,24 @@ This is a supported integration route, not evidence that a model is loaded in th
 
 References: [Wan model guide in stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/wan.md), [stable-diffusion.cpp async video API](https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/api.md), and [Wan2.2 upstream repository](https://github.com/Wan-Video/Wan2.2).
 
+
+
+## 22. Local GGUF language model companion — implementation checkpoint
+
+The first neural text-generation adapter is the existing optional-companion boundary, implemented in `src/lib/localLlmCompanion.ts`. It targets a user-run `llama.cpp` `llama-server` process through its documented `GET /health` and `POST /v1/chat/completions` endpoints. The standard default server address is `http://127.0.0.1:9931`; QEngine deliberately permits loopback hosts only (`localhost`, IPv4 127/8 and IPv6 ::1), not arbitrary private-LAN or public hosts.
+
+- No npm runtime dependency, Python stack, server binary, GGUF file, tokenizer, model download or provider credential is bundled.
+- The local LLM capability is disabled by default and becomes available only when the caller explicitly allows a local companion. A health check is still required before generation.
+- The adapter bounds prompt/message count, total input, output tokens, response bytes and timeout; it does not retry, download a model, or fall back to an online provider.
+- Use a model whose own license and use terms fit the intended project; the `llama.cpp` MIT code license does not automatically license a GGUF model or tokenizer.
+- Example local-only setup (use a trusted model file and keep the process bound to loopback):
+
+```sh
+llama-server -m /path/to/model.gguf --host 127.0.0.1 --port 9931 --cors-origins https://bowoheru37-crypto.github.io --no-cors-credentials
+```
+
+Set `--cors-origins` to the exact QEngine origin actually used in the browser. The upstream server documentation describes `/health` readiness and the OpenAI-compatible chat-completions endpoint; its CORS default must not be assumed safe for every configuration. Do not bind to `0.0.0.0`, port-forward the service, expose it publicly or enable tools/MCP just for this adapter.
+
+**Integration boundary:** this commit adds the typed loopback adapter and registers it in the existing capability inventory. It does not yet connect a new Prompt Studio control or agent workflow to this adapter. The current lexical memory, deterministic prompt analysis and procedural generation remain the always-available offline path. Live GGUF inference, browser CORS behavior and generation quality remain unverified until a compatible user-owned local model and runtime are launched and tested.
+
+Source references: [llama.cpp server API and default loopback endpoint](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md), [CORS origin option](https://github.com/ggml-org/llama.cpp/blob/master/common/arg.cpp).
