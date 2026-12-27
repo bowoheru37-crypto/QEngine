@@ -2094,3 +2094,11 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Commits: `f749062619f26fc63bebdd8442b2a85d813cbdc0`, `d2fb01893fb6ca07b85b19e3f6d59a1dfd7918fa`.
 - No new files, packages, dependencies, runtime, duplicate parser or generator. Await exact-head CI before acceptance.
 
+## 2026-12-27 — MungilEngine skill-pack assimilation into QEngine local knowledge
+
+- Reviewed MungilEngine Draft PR #765 (`f7c8a52d8da620ec46f2e0326608314c1cfd06a3`), focusing on its v1.2.0 curated production skills and deterministic `LocalAiCore` retrieval.
+- Adapted nine relevant, compact skill references into existing `src/lib/aiLearningMemory.ts`: prompt/asset contracts, image QA, eight-direction identity/camera continuity, procedural scenes, audio, video, source-code generation, responsive HUD and evidence-based repair/local routing.
+- Built-in records are immutable, retrieved only by lexical relevance, visibly labeled and never persisted into user-scoped learning memory. User-taught preferences remain separate and authoritative only as advisory context; explicit prompt constraints still win.
+- Did not copy Kotlin persistence, ViewModel or second index implementation into the web app. Added regression coverage in the existing `src/lib/aiLearningMemory.test.ts`; no new file/dependency/runtime.
+- Commits: `12e75f428552b5a315a15d37da547ebe2f8d97d6`, `93f674e547232de88184049b86acc0a3a286b8d9`. Await exact-head QEngine CI; MungilEngine PR #765 itself remains Draft and is not treated as accepted evidence.
+
