@@ -880,3 +880,11 @@ The local diffusion adapter's existing `referenceImage`/native `ref_images` path
 Exact code/test head `26463e667fa5632049eb575a940b287bd2c10ffb` passed all six CI workflow families. Planning adapter tests passed 315/315. Three Lighthouse audits reported median Performance 99, Accessibility/Best Practices/SEO 100, LCP 1,728.18ms, CLS 0, TBT 0ms, and 64.79% less unused JS than the recorded baseline.
 
 Remaining acceptance evidence: real local model inference using a licensed, locally installed checkpoint; side-by-side human review of eight-view identity, silhouette, occlusion, grip, materials and anatomy; real HTTPS-origin local-model permission/CORS behavior; and physical low-entry Android resource, latency and thermal profiling. Procedural low-poly meshes are not to be described as photorealistic diffusion output.
+
+## Geometry-only identity fingerprint — 2026-12-27
+
+The offline humanoid mesh fingerprint is geometry/rig identity, not a material or palette fingerprint. It hashes vertex positions, skin joint indices and normalized weights, triangle topology, and bone hierarchy/transforms; per-face material colors are deliberately excluded. This prevents a palette change from being incorrectly counted as a distinct silhouette/mesh in eight-view QC.
+
+The turnaround invariant is therefore: one character generation has one geometry fingerprint across all eight yaw groups; prompt changes to held gear or anatomical hand selection produce different geometry at a fixed seed. The current regression exercises left/right torch and torch, shield, lantern, spellbook, orb, spear and compass variants. The hash is a structural regression signal only; it does not score image realism, anatomy quality, grip, occlusion or perceptual identity.
+
+At exact code head `c23c5921d273334c967117dccfcd06fb1ea97142`, all six CI workflow families passed; planning adapter 315/315 and Chromium desktop/mobile + Godot headless E2E passed. Three Lighthouse runs: median Performance 99, Accessibility/Best Practices/SEO 100, LCP 1,930.33ms, CLS 0, TBT 0ms, unused JavaScript reduction 64.79%.
