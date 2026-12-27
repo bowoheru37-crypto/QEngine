@@ -572,3 +572,21 @@ test('enriched offline scenes add atmospheric depth and heavy armored/cloaked ch
 });
 
 
+
+
+test('offline plans resolve the shared art-style contract and preserve explicit prompt colors', () => {
+  const photo = buildOfflineGamePlan({ prompt: 'photorealistic red armored knight character', visualStyle: 'photorealistic', seed: 81 });
+  const pixel = buildOfflineGamePlan({ prompt: 'pixel art red armored knight character', visualStyle: 'pixel art', seed: 81 });
+  assert.equal(photo.artStyleProfile.family, 'photorealistic');
+  assert.equal(pixel.artStyleProfile.family, 'pixel-art');
+  assert.notEqual(photo.artStyleProfile.surface, pixel.artStyleProfile.surface);
+  assert.equal(photo.palette[1], '#ef4444');
+  assert.equal(pixel.palette[1], '#ef4444');
+  assert.ok(photo.constructionPlan?.artDirectionGuide.includes('photorealistic'));
+  assert.ok(pixel.constructionPlan?.artDirectionGuide.includes('pixel-art'));
+});
+
+test('offline style inference is deterministic for the same prompt and seed', () => {
+  const input = { prompt: 'hand-painted forest ranger character', seed: 902 };
+  assert.deepEqual(buildOfflineGamePlan(input).artStyleProfile, buildOfflineGamePlan(input).artStyleProfile);
+});
