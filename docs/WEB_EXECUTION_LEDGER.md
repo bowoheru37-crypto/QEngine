@@ -2184,3 +2184,4 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Regression tests added to the existing local video test suite. Exact-head CI is pending; do not treat the tests as passed until the new commit SHA has green checks.
 - Current branch comparison: 136 commits ahead / 0 behind main; PR #116 remains Draft/open/unmerged. main and its history are unchanged.
 - Acceptance still requires live compatible Wan model inference, start/end frame visual adherence, temporal quality review and physical low-memory Android profiling.
+undefined
