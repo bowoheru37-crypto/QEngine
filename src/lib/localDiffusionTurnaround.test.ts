@@ -260,7 +260,7 @@ test('turnaround consistency validator detects duplicate payloads, non-uniform d
         topYRatio: metric.topYRatio + 0.2,
         bboxWidthRatio: metric.bboxWidthRatio * 2,
         meanLuminance: metric.meanLuminance + 90,
-        notanLightRatio: 1,
+        notanLightRatio: 0,
       }
     : metric);
   const advancedReport = validateLocalDiffusionTurnaround(frames, advancedDrift);
