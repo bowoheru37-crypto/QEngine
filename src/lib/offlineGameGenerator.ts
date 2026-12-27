@@ -1201,7 +1201,7 @@ function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
   const mode = plan.archetype === 'puzzle' ? 'ambient' : plan.archetype === 'arena' ? 'soundtrack' : 'bgm';
   const music = synthesizeOfflineMusicWav({
     prompt: plan.theme + ' ' + plan.genre + ' ' + plan.archetype + ' game soundtrack',
-    seed: hash32(plan.seed + ':audio:' + plan.theme + ':' + plan.archetype),
+    seed: hash32(plan.fingerprint + ':' + plan.seed + ':audio:' + plan.theme + ':' + plan.archetype),
     mode,
     sampleRate: 22_050,
     durationSec: plan.archetype === 'puzzle' ? 12 : plan.archetype === 'arena' ? 10 : 9,
@@ -1224,7 +1224,7 @@ function buildOfflineSoundEffectAsset(plan: OfflineGamePlan): BundledGameAsset {
   const formula = plan.archetype === 'runner' ? 'coin' : plan.archetype === 'puzzle' ? 'click' : plan.archetype === 'tower-defense' ? 'arcade-burst' : 'impact';
   const effect = synthesizeBytebeatWav({
     formula,
-    seed: hash32(plan.seed + ':sfx:' + plan.theme + ':' + plan.archetype),
+    seed: hash32(plan.fingerprint + ':' + plan.seed + ':sfx:' + plan.theme + ':' + plan.archetype),
     sampleRate: 22_050,
     durationSec: plan.archetype === 'puzzle' ? 0.22 : 0.42,
   });
