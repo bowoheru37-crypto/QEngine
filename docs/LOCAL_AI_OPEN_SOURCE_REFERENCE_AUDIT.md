@@ -249,3 +249,12 @@ Inspected MIT-licensed `Noamcelermajer/comfyui-text-to-sprite-mcp` (Sprite Forge
 - Hex Map WFC demonstrates deterministic constraint-based map generation, but its WebGPU/Three.js renderer would overlap QEngine's scene/runtime ownership and increase GPU dependency surface.
 
 Decision: no repository, application, ComfyUI stack, Python service, package, model weight or duplicate generator was bulk-copied. QEngine already has canonical RGBA tile refinement, asset roles, scene generation, camera/turnaround QA, sprite/atlas schema and local diffusion adapter. Potential future gap work is limited to separately tested pixel-grid, alpha-edge, OKLab palette and normal-map post-processing inside existing canonical asset/refinement owners, with mobile byte/CPU budgets and actual sample assets. No such post-processing is claimed implemented by this comparison.
+
+## 2026-12-27 — RGBA sprite fringe cleanup added to the canonical asset path
+
+A measured QEngine gap was limited RGB de-fringing for images that already contain alpha transparency. This was implemented as an additional domain-native operation in the existing procedural refinement module rather than importing Sprite Forge's ComfyUI/Python pipeline or creating a parallel post-processor.
+
+- Only pixels within the bounded radius of nearly-opaque source pixels receive propagated RGB; alpha remains unchanged.
+- The Asset Studio applies it only to asset roles likely to use transparent cutouts; existing tile/texture seam matching remains a separate option in the same decode/encode pass.
+- A no-op or unavailable browser decoder/encoder preserves the original WebP bytes; this avoids unnecessary lossy re-encoding and keeps the legacy asset summary stable.
+- Exact code head `2bc5ea758fc4383bf138fde70907a32bae679dc0` passed all six workflows. No third-party source code or model weights were copied for this refinement.
