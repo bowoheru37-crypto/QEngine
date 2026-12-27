@@ -1015,6 +1015,20 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   const expectedWebpBytes = Buffer.from(webp, "base64");
   expect(Buffer.concat(storedChunks).equals(expectedWebpBytes)).toBe(true);
 
+  // The PBR path must bake, validate, persist and export through the same project asset store.
+  await page.getByRole("button", { name: "Ekspor & Budget" }).click();
+  await page.getByRole("button", { name: "Bake & simpan 6 peta PBR" }).click();
+  await expect(page.getByText(/6 peta tersimpan/)).toBeVisible({ timeout: 45000 });
+  const pbrDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Unduh paket Godot PBR + .tres" }).click();
+  const pbrDownload = await pbrDownloadPromise;
+  expect(pbrDownload.suggestedFilename()).toMatch(/-godot-pbr\.zip$/);
+  const pbrZipChunks = [];
+  for await (const chunk of await pbrDownload.createReadStream()) pbrZipChunks.push(chunk);
+  const pbrZipBytes = Buffer.concat(pbrZipChunks);
+  expect(pbrZipBytes.length).toBeGreaterThan(1024);
+  expect(pbrZipBytes.subarray(0, 2).toString()).toBe("PK");
+
   // Full reload, reopen the same local game, then verify persisted metadata, preview and exact Blob bytes.
   await page.reload();
   await page.getByRole("button", { name: "Arcade", exact: true }).click();
@@ -1026,6 +1040,14 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   const recoveredLibrary = page.getByTestId("project-asset-library");
   const recoveredRow = recoveredLibrary.getByTestId("project-asset-library-list").locator("li").filter({ hasText: assetName });
   await expect(recoveredRow).toHaveAttribute("data-asset-source", "generated");
+  const recoveredPbrManifest = recoveredLibrary.getByTestId("project-asset-library-list")
+    .locator("li").filter({ hasText: /qengine-pbrset-.*\.json/ }).first();
+  await expect(recoveredPbrManifest).toBeVisible();
+  await expect(recoveredPbrManifest).toContainText("JSON");
+  await expect(recoveredPbrManifest).toContainText("Data");
+  const recoveredPbrMap = recoveredLibrary.getByTestId("project-asset-library-list")
+    .locator("li").filter({ hasText: /qengine-.*-albedo-\d+\.png/ }).first();
+  await expect(recoveredPbrMap).toBeVisible();
   await recoveredRow.getByRole("button").click();
   const recoveredPreview = recoveredLibrary.getByTestId("project-asset-preview");
   await expect(recoveredPreview.locator(`img[alt="${assetName}"]`)).toBeVisible();
