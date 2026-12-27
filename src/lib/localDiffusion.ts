@@ -234,7 +234,7 @@ export function buildLocalDiffusionPrompt(
   ].filter(Boolean).join('\n');
   const extraBlock = cleanExtra ? `\n${cleanExtra}` : '';
   const fixedPromptLength = brief.length + LOCAL_DIFFUSION_ROLE_DIRECTIVES[role].length +
-    variationDirective.length + constructionDirective.length + extraBlock.length + getCameraDirective(cameraView).length + 320;
+    variationDirective.length + constructionDirective.length + extraBlock.length + getCameraDirective(cameraView).length + 500;
   const visualBudget = Math.max(0, Math.min(900, MAX_PROMPT_LENGTH - fixedPromptLength));
   const visualDirection = buildLocalDiffusionVisualDirection(brief, role, 'balanced', visualBudget);
   const lexiconDirective = visualDirection.positive ? `\nVisual Lexicon v2 (${visualDirection.presetId ?? 'scene-adaptive'} preset; 900-character token budget): ${visualDirection.positive}. These are conditioning hints, not runtime effects.` : '';
