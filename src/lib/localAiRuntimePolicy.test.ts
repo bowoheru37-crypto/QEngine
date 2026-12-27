@@ -41,7 +41,7 @@ test('low-RAM mode clamps model budget even when the device reports more memory'
 
 test('WebGPU is selected only for supported higher-memory devices with local models', () => {
   const plan = resolveLocalAiExecutionPlan(
-    { deviceMemoryGiB: 8, hardwareConcurrency: 8, webGpuAvailable: true },
+    { deviceMemoryGiB: 8, hardwareConcurrency: 8, webGpuAvailable: true, preferWebGpu: true },
     { task: 'language-model', modelBytes: 500 * MiB, modelAvailableLocally: true },
   );
   assert.equal(plan.allowed, true);
@@ -107,13 +107,29 @@ test('device detection uses local signals only and handles missing WebGPU', asyn
   assert.equal(signals.saveData, true);
 });
 
-test('device detection handles an available WebGPU adapter without telemetry', async () => {
-  const signals = await detectLocalAiDeviceSignals({
+test('device detection does not probe or activate GPU unless explicitly requested', async () => {
+  let probeCount = 0;
+  const source = {
     deviceMemory: 8,
     hardwareConcurrency: 8,
-    gpu: { requestAdapter: async () => ({}) },
-  });
-  assert.equal(signals.webGpuAvailable, true);
-  assert.equal(signals.deviceMemoryGiB, 8);
-  assert.equal(signals.saveData, false);
+    gpu: { requestAdapter: async () => { probeCount += 1; return {}; } },
+  };
+  const passive = await detectLocalAiDeviceSignals(source);
+  assert.equal(passive.webGpuAvailable, false);
+  assert.equal(probeCount, 0);
+
+  const probed = await detectLocalAiDeviceSignals(source, { probeWebGpu: true });
+  assert.equal(probed.webGpuAvailable, true);
+  assert.equal(probeCount, 1);
+  assert.equal(probed.deviceMemoryGiB, 8);
+});
+
+test('CPU/WASM remains the default even when WebGPU is available', () => {
+  const plan = resolveLocalAiExecutionPlan(
+    { deviceMemoryGiB: 8, hardwareConcurrency: 8, webGpuAvailable: true },
+    { task: 'language-model', modelBytes: 500 * MiB, modelAvailableLocally: true },
+  );
+  assert.equal(plan.allowed, true);
+  assert.equal(plan.provider, 'wasm');
+  assert.match(plan.reason, /WASM\/CPU by default/i);
 });
