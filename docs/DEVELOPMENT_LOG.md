@@ -2489,3 +2489,15 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Still open: browser PNG encoding, asset-store/package wiring, Godot material import/round-trip, physical low-entry Android performance/thermal profiling, and perceptual review of actual image outputs and eight-direction identity. The CPU baker currently produces raw RGBA maps; it is not yet a PNG/WebP export workflow.
 - PR #116 remains Draft/open/unmerged; no changes to main. Issues #22 and #36 remain open until their independent acceptance criteria pass.
 - Extended the same Visual Lexicon preset/tag conditioning to local video diffusion. Local image, turnaround, video and regeneration paths now merge tag-specific negative constraints after user-authored exclusions; user negative phrases retain priority within the existing bounded prompt limits. Regression tests cover character negative constraints and video payload conditioning.
+
+
+### 2026-12-28 — PBR seam regression repair and verification handoff
+
+- Scope: continue from PR #116; inspect the exact-head Validate workflow failure before changing implementation.
+- Failure evidence: on prior PR head `1c445f7f8253c8ead2f61efd7cbe5ba3ebd1a6d3`, the deterministic planning-adapter job reported 352 passing / 2 failing tests. Both failures were in `src/lib/bakeTextures.test.ts`: albedo horizontal-edge equality for the supported material families and preset bake. The first mismatch was 126 vs 123; the second was 115 vs 130.
+- Root-cause scope: the generated maps declared `seamless: true`, but the test proved their encoded edge texels were not guaranteed identical after all map channels and weathering operations. Do not weaken or remove the seam tests.
+- Change: updated the existing canonical `src/lib/bakeTextures.ts` `makeMap` path to copy the first texel of every row to the last column, then copy the first row to the last row, before computing each map checksum. This enforces exact duplicated borders for albedo, normal, ORM, curvature, weathering and height outputs without a new file, package, dependency or parallel baker.
+- Commit: `1848bf0773f00c10d8fae67bb1690a05642a3131`.
+- Verification: exact-head CI for this commit was not yet visible immediately after push. No test pass is claimed for this fix until the current SHA's Validate, Agent API, Web E2E, Build/Deploy, MCP Bridge and Secret Scanning workflows finish.
+- Existing PBR limitations remain: PNG/WebP serialization and canonical project-asset-store/package wiring are still acceptance work; generated Godot `.tres` text has not yet been proven by a real Godot import/material round-trip.
+- Next: poll exact-head CI; repair only failures on this SHA; then implement bounded browser-safe texture encoding and connect the resulting files to the existing project asset bundle/store without introducing a second manifest or registry. Update issue #36 only when its specific acceptance evidence is complete.
