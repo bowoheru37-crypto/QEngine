@@ -133,3 +133,10 @@ This plan extends the already merged PR #116 foundation. It must not recreate it
 - Phase 4: role-aware visual term mapping across scene, character, prop, HUD, tile, spritesheet, texture and VFX, without applying visual lexicon rules to audio or code tasks.
 - Phase 5: perceptual QA manifests and human review for eight-direction identity/anatomy/silhouette/camera; PBR persistence and Godot editor round-trip.
 - Phase 6: full resource/security/mobile regression and exact-head six-workflow CI; physical low-entry Android and live model acceptance remain manual.
+
+
+### Phase 4 — role-aware Asset Studio integration (implementation in progress)
+- Asset Studio now receives the existing QEngine quality profile and maps it through the shared tier helper.
+- Local image prompts, negative conditioning, video prompts, eight-view turnaround/regeneration and PBR baking use the effective tier. Low-RAM PBR can lower the tier to potato.
+- Local diffusion term extraction now uses the canonical token-boundary/negation matcher; negated preset defaults are not reintroduced into the selected tag set.
+- Focused regression tests cover local image prompt tier, explicit exclusions and local video tier. Exact-head CI remains pending.
