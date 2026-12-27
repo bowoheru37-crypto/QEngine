@@ -594,7 +594,7 @@ test('offline style inference is deterministic for the same prompt and seed', ()
 
 test('offline music and sound effects vary with prompt identity while keeping exact replay deterministic', () => {
   const firstPrompt = 'A fantasy action arena with a peaceful forest, watercolor art, ambient music and coin pickup rewards';
-  const secondPrompt = 'A fantasy action arena with a violent boss battle, pixel-art chiptune soundtrack and laser blast attacks';
+  const secondPrompt = 'A fantasy action arena in an ancient forest with a violent boss battle, pixel-art chiptune soundtrack and laser blast attacks';
   const firstPlan = buildOfflineGamePlan({ prompt: firstPrompt, seed: 818 });
   const secondPlan = buildOfflineGamePlan({ prompt: secondPrompt, seed: 818 });
   const first = generateOfflineGame({ prompt: firstPrompt, seed: 818 });
