@@ -273,7 +273,8 @@ function buildVisualTokenPattern(token: string): RegExp {
 }
 
 export function matchesPositiveVisualToken(prompt: string, token: string): boolean {
-  return hasPositivePromptMatch(prompt, buildVisualTokenPattern(token));
+  const pattern = buildVisualTokenPattern(token);
+  return hasPositivePromptMatch(prompt, pattern) && !hasNegatedPromptMatch(prompt, pattern);
 }
 
 export function isVisualTokenNegated(prompt: string, token: string): boolean {
