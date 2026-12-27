@@ -670,6 +670,8 @@ test("Prompt Studio runs local GGUF refinement and routes the reviewed result to
       || request.url().includes("/api/ai/assist")) hostedGenerationCalls += 1;
   });
 
+  // Chrome 160 enforces Loopback Network Access. Grant only this test origin so the mocked llama-server can be reached after the explicit button gesture.
+  await page.context().grantPermissions(["local-network-access"], { origin: "http://127.0.0.1:3000" });
   await page.goto("/");
   await page.getByRole("button", { name: "Prompt Studio" }).click();
   const panel = page.getByTestId("local-gguf-assistant");
