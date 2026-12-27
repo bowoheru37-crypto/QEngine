@@ -2229,3 +2229,14 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Local image/video inference and local GGUF language assistance are optional user-owned companion processes; model weights/runtime are external to the repository. Adapter tests and CI do not prove a live model is installed or producing high-quality output.
 - Remaining acceptance gates: live local image/video/GGUF inference and browser Local Network Access/CORS; human/perceptual review of prompt adherence, image quality and eight-view identity/anatomy/perspective; physical low-memory Android RAM/latency/thermal/recovery testing. Procedural SVG/Canvas/GLB proxy assets are not photorealistic diffusion output.
 - Next action: complete live companion and artifact acceptance without weakening strict local-only routing; preserve the current branch/PR and require fresh exact-head CI after any subsequent code or documentation update. Do not merge PR #116 until all release gates are evidenced.
+
+
+## 2026-12-27 — Local Wan image-to-video adapter refinement
+
+- Rechecked the current branch against main: 136 commits ahead / 0 behind; PR #116 remains Draft/open/unmerged. No direct main update or history rewrite.
+- Verified the upstream stable-diffusion.cpp native vid_gen request contract. init_image and end_image are the documented video start/end frame fields; ref_images is currently for MiniMax-H3 Ref2VA and is ignored by other video model families. control_frames is a distinct VACE conditioning path.
+- Extended the existing src/lib/localVideoDiffusion.ts owner with optional PNG/WebP first/last-frame data URLs. It checks advertised features_by_mode.vid_gen.init_image/end_image, validates strict base64 and actual file signatures, enforces the existing per-asset byte ceiling, and maps only to native init_image/end_image request fields. Unsupported or malformed conditioning fails closed before job submission.
+- Extended the existing src/lib/localVideoDiffusion.test.ts with capability-gating, payload mapping and invalid-input cases. No new QEngine file, package, model weights, service, duplicate adapter or hosted fallback.
+- GitHub content API accepted code and test commits 01eaf84fe23d359f6b8551d80d8443e93e987c88 and 620fd5cbc7df0d4c99e8d91a0bea597c2d7620f2; branch comparison now reports 136 commits ahead / 0 behind.
+- Exact-head CI for the resulting branch head must be checked before claiming validation. The added tests have not been executed in this environment; a malformed PNG fixture or upstream capability mismatch must be corrected if CI exposes one.
+- Live Wan I2V/T2V generation, actual first/last-frame adherence, video quality/temporal consistency and physical low-end Android inference remain unverified. PR #116 remains Draft and unmerged.
