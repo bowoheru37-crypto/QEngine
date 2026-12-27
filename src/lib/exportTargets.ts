@@ -118,6 +118,122 @@ export function buildGodotPbrMaterialPackageEntries(input: GodotPbrPackageInput)
   return [...entries].map(([path, content]) => ({ path, content }));
 }
 
+/**
+ * Adds a generated StandardMaterial3D resource to compatible geometry nodes in a Godot 4 scene.
+ * Existing explicit material overrides are preserved. The operation is idempotent when the
+ * same material resource is applied to the same scene more than once.
+ */
+export interface GodotPbrSceneBindingResult {
+  scene: string;
+  materialResourcePath: string;
+  resourceId: string;
+  boundNodeCount: number;
+  skippedNodeCount: number;
+}
+
+export function bindGodotPbrMaterialToScene(
+  scene: string,
+  materialResourcePath: string,
+): GodotPbrSceneBindingResult {
+  if (typeof scene !== 'string' || !scene.trim()
+    || new TextEncoder().encode(scene).byteLength > 5 * 1024 * 1024) {
+    throw new TypeError('GODOT_PBR_SCENE_INVALID');
+  }
+  if (!/^materials\/[A-Za-z0-9_-]{1,80}\.tres$/.test(materialResourcePath)) {
+    throw new TypeError('GODOT_PBR_MATERIAL_PATH_INVALID');
+  }
+
+  const lines = scene.split(/\r?\n/);
+  const headerIndex = lines.findIndex((line) => /^\[gd_scene\b[^\]]*\]$/.test(line.trim()));
+  if (headerIndex < 0) throw new TypeError('GODOT_PBR_SCENE_HEADER_INVALID');
+  const header = lines[headerIndex]!;
+  const loadStepsMatch = header.match(/\bload_steps=(\d+)/);
+  if (!loadStepsMatch) throw new TypeError('GODOT_PBR_SCENE_LOAD_STEPS_INVALID');
+
+  const expectedResourcePath = 'res://' + materialResourcePath;
+  const existingResourceLine = lines.find((line) =>
+    /^\[ext_resource\b/.test(line.trim()) && line.includes('path="' + expectedResourcePath + '"'),
+  );
+  const usedIds = new Set<string>();
+  for (const line of lines) {
+    const id = line.match(/\bid="([^"]+)"/)?.[1];
+    if (id) usedIds.add(id);
+  }
+
+  let resourceId = existingResourceLine?.match(/\bid="([^"]+)"/)?.[1] ?? '';
+  if (existingResourceLine && !resourceId) throw new TypeError('GODOT_PBR_RESOURCE_ID_INVALID');
+  let addExternalResource = false;
+  if (!resourceId) {
+    addExternalResource = true;
+    let suffix = 1;
+    do {
+      resourceId = 'qengine_pbr_' + suffix++;
+    } while (usedIds.has(resourceId));
+  }
+
+  const geometryTypes = new Set(['MeshInstance3D', 'MultiMeshInstance3D']);
+  const rewritten: string[] = [];
+  let boundNodeCount = 0;
+  let skippedNodeCount = 0;
+  let alreadyBoundNodeCount = 0;
+
+  for (let index = 0; index < lines.length;) {
+    const line = lines[index]!;
+    if (!/^\[node\b/.test(line.trim())) {
+      rewritten.push(line);
+      index += 1;
+      continue;
+    }
+
+    let end = index + 1;
+    while (end < lines.length && !/^\[[^\]]+\]$/.test(lines[end]!.trim())) end += 1;
+    const nodeHeader = line.trim();
+    const nodeType = nodeHeader.match(/\btype="([^"]+)"/)?.[1] ?? '';
+    const block = lines.slice(index + 1, end);
+    if (geometryTypes.has(nodeType)) {
+      const materialOverride = block.find((entry) =>
+        /^\s*(?:material_override|surface_material_override\/\d+)\s*=/.test(entry),
+      );
+      const expectedOverride = 'material_override = ExtResource("' + resourceId + '")';
+      const pbrOverride = block.some((entry) => entry.trim() === expectedOverride);
+      if (pbrOverride) alreadyBoundNodeCount += 1;
+      else if (materialOverride) skippedNodeCount += 1;
+      else {
+        rewritten.push(line, expectedOverride);
+        boundNodeCount += 1;
+      }
+    } else {
+      rewritten.push(line);
+    }
+    rewritten.push(...block);
+    index = end;
+  }
+
+  if (addExternalResource) {
+    const updatedLoadSteps = Number(loadStepsMatch[1]) + 1;
+    if (!Number.isSafeInteger(updatedLoadSteps) || updatedLoadSteps > 10_000) {
+      throw new RangeError('GODOT_PBR_SCENE_LOAD_STEPS_INVALID');
+    }
+    rewritten[headerIndex] = header.replace(/\bload_steps=\d+/, 'load_steps=' + updatedLoadSteps);
+    const lastExternalResourceIndex = rewritten.reduce(
+      (last, line, index) => /^\[ext_resource\b/.test(line.trim()) ? index : last,
+      -1,
+    );
+    const insertAt = lastExternalResourceIndex >= 0 ? lastExternalResourceIndex + 1 : headerIndex + 1;
+    rewritten.splice(insertAt, 0,
+      '[ext_resource type="Material" path="' + expectedResourcePath + '" id="' + resourceId + '"]');
+  }
+
+  const newline = scene.includes('\r\n') ? '\r\n' : '\n';
+  return {
+    scene: rewritten.join(newline),
+    materialResourcePath,
+    resourceId,
+    boundNodeCount: boundNodeCount + alreadyBoundNodeCount,
+    skippedNodeCount,
+  };
+}
+
 /** Downloads the baked maps and matching .tres as one bounded, self-contained Godot import package. */
 export async function downloadGodotPbrMaterialPackage(input: GodotPbrPackageInput): Promise<{
   filename: string;
