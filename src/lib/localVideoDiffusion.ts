@@ -5,7 +5,7 @@ import {
   buildLocalDiffusionNegativePrompt,
   type LocalDiffusionAssetRole,
 } from './localDiffusion';
-import type { VisualTier } from './visualLexicon';
+import { VISUAL_LEXICON, type VisualTier } from './visualLexicon';
 import {
   base64ToBytes,
   inspectVideoContainer,
@@ -178,7 +178,7 @@ export async function generateLocalDiffusionVideo(
   const visualTier = options.visualTier ?? 'balanced';
   const visualDirection = buildLocalDiffusionVisualDirection(prompt, role, visualTier, lexiconBudget);
   const conditionedPrompt = visualDirection.positive
-    ? `${prompt}\n\nVisual Lexicon v2 (${visualDirection.presetId ?? 'scene-adaptive'}): ${visualDirection.positive}`
+    ? `${prompt}\\n\\nVisual Lexicon v${VISUAL_LEXICON.version} (${visualTier}; ${visualDirection.presetId ?? 'scene-adaptive'} preset; ${lexiconBudget}-character token budget): ${visualDirection.positive}`
     : prompt;
   const negativePrompt = buildLocalDiffusionNegativePrompt(prompt, role, options.negativePrompt ?? '', visualTier, MAX_NEGATIVE_PROMPT_LENGTH);
   const width = options.width ?? 256;
