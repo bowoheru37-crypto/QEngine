@@ -2711,3 +2711,13 @@ Scope limitation: this is a classifier correction, not completion of a productio
 - The offline menu advertises only current playable paths: top-down shooter, endless runner, puzzle, tower defense and survival arena. Platformer is no longer described as an endless runner; it is flagged for clarification until its own movement/camera/level runtime exists.
 - Added regression cases for vague prompts, unsupported racing, incidental puzzle/tile wording in a shooter brief, and horror as a theme rather than a genre.
 - Remaining: build separate verified runtimes for additional genres, add structured spec/coverage reporting to generated outputs, test actual runtime state transitions and player outcomes, and complete physical low-end Android usability/performance acceptance. Do not equate this clarification gate with full prompt-to-game completion.
+
+
+## 2026-12-28 — Online semantic prompt contract and fallback parity
+
+- The online generation prompt now consumes the existing canonical `analyzeConceptPrompt` result: explicit genre, gameplay mechanic, visual style, conflict, missing-specification and completeness signals are supplied as a compact structured brief.
+- The online system instruction now treats primary genre/core loop as hard constraints and requires real player verbs, objectives, progression, opponent/simulation behavior, feedback and win/loss states. It forbids claiming mechanics that are absent from the delivered runtime.
+- The existing generated-game validator now receives the original user prompt. For explicit shooter requests it rejects clearly incompatible primary genre labels, missing manual-fire controls, missing projectile implementation markers, and (for boss requests) missing boss/phase/wave runtime markers. The same guard applies to initial output and optional refinement candidates.
+- Offline clarification is centralized inside the generation request path and also runs on HTTP and network fallbacks. Unsupported/missing/conflicting genres cannot bypass the clarification gate by reaching a different fallback branch.
+- Added a narrow-mobile Playwright regression for an unavailable backend returning a racing prompt to the user for clarification instead of silently opening an arena game.
+- This is a targeted semantic safety net, not a full proof of every genre. Extend contract tests by genre and validate actual runtime behavior; do not replace gameplay QA with keyword checks.
