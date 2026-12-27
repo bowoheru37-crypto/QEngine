@@ -1263,13 +1263,14 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     try {
       const promptContext = [activeGame.promptUsed, activeGame.title, activeGame.genre, activeGame.summary].join(' ');
       const preset = resolveVisualPreset(promptContext);
-      const material = /\b(wood|wooden|timber|plank)\b/i.test(promptContext) ? 'wood'
-        : /\b(metal|steel|iron|armor|robot|vehicle)\b/i.test(promptContext) ? 'metal'
-        : /\b(stone|rock|marble|brick)\b/i.test(promptContext) ? 'stone'
-        : /\b(soil|dirt|sand|mud)\b/i.test(promptContext) ? 'soil'
-        : /\b(fabric|cloth|textile|garment)\b/i.test(promptContext) ? 'fabric'
-        : 'generic';
-      const tier = lowRamMode ? 'potato' : 'balanced';
+      const material: 'wood' | 'metal' | 'stone' | 'soil' | 'fabric' | 'generic' =
+        /\b(wood|wooden|timber|plank)\b/i.test(promptContext) ? 'wood'
+          : /\b(metal|steel|iron|armor|robot|vehicle)\b/i.test(promptContext) ? 'metal'
+          : /\b(stone|rock|marble|brick)\b/i.test(promptContext) ? 'stone'
+          : /\b(soil|dirt|sand|mud)\b/i.test(promptContext) ? 'soil'
+          : /\b(fabric|cloth|textile|garment)\b/i.test(promptContext) ? 'fabric'
+          : 'generic';
+      const tier: 'potato' | 'balanced' = lowRamMode ? 'potato' : 'balanced';
       const seed = createLocalDiffusionSeed();
       const bakeOptions = { seed, tier, material };
       const baked = preset
