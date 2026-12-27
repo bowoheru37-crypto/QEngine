@@ -2058,3 +2058,9 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Current code head 16b7ed6e5a527a4dfe382ef4f4f080aeb63136b3 passed all six PR workflow families, including Chromium desktop/mobile E2E.
 - Humanoid rig QA cleanup: no unused report object retained on the mesh, parent validation uses a precomputed name Set, and bone hierarchy/rest transforms remain included in the mesh hash.
 - Documentation commits following this checkpoint must be checked on their own exact head.
+
+
+### Final exact-head acceptance snapshot — 2026-12-27
+
+- PR #116 head 01701c1033bff8bc054fb008e6d50b02c394e0a2 passed all six workflow families, including Chromium desktop/mobile E2E and Lighthouse gates.
+- This confirms the documentation-updated head. No changes were merged to main. Remaining acceptance is physical itel A70 profiling, real visual artifact review and local neural inference validation.
