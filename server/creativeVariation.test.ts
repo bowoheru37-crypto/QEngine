@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { VISUAL_LEXICON, RUNTIME_COST_BUDGET, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms } from '../src/lib/visualLexicon.ts';
-import { bakePresetMaterialTextures, bakeProceduralTextures, buildGodotStandardMaterialTres } from '../src/lib/bakeTextures.ts';
+import { bakePresetMaterialTextures, bakeProceduralTextures, buildGodotPresetMaterialTres, buildGodotStandardMaterialTres } from '../src/lib/bakeTextures.ts';
 import { buildCreativeVariationPlan, resolveArtStyleProfile } from './creativeVariation.ts';
 
 test('creative variation is reproducible for the same seed and variation index', () => {
@@ -537,6 +537,16 @@ test('Godot StandardMaterial3D template maps ORM channels and rejects unsafe res
   assert.match(tres, /metallic_texture_channel = 2/);
   assert.match(tres, /roughness_texture_channel = 1/);
   assert.match(tres, /ao_texture_channel = 0/);
+  const presetTres = buildGodotPresetMaterialTres({
+    presetId: 'desertRace',
+    albedoPath: 'res://textures/desert_albedo.png',
+    normalPath: 'res://textures/desert_normal.png',
+    ormPath: 'res://textures/desert_orm.png',
+  });
+  assert.match(presetTres, /resource_name = "desertRace"/);
+  assert.throws(() => buildGodotPresetMaterialTres({
+    presetId: 'unknown', albedoPath: 'res://a.png', normalPath: 'res://n.png', ormPath: 'res://o.png',
+  }), /GODOT_MATERIAL_PRESET_UNKNOWN/);
   assert.throws(() => buildGodotStandardMaterialTres({
     resourceName: 'unsafe', albedoPath: 'res://../secrets.png',
     normalPath: 'res://normal.png', ormPath: 'res://orm.png',
