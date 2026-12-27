@@ -1160,3 +1160,21 @@ The following ten repositories were screened as candidate references. This is a 
 - License applies separately to source code, assets, checkpoints, model weights, fonts and datasets. A repository-level MIT/Apache license does not automatically license bundled third-party weights/assets.
 - No external repository code, model weights or assets were bulk-copied in this increment. The next selective candidates are the MIT procedural audio algorithms (SFXForge, game-sounds, retro-sfx-gen, gion) after file-level review, then adapt only compatible algorithms into the existing canonical QEngine audio generator.
 - Talus and LightX2V remain optional external-host/workstation candidates; they are not a no-GPU mobile solution. Do not promise frontier neural image/video/audio quality from CPU procedural fallbacks.
+
+
+## Repository license and suitability verification follow-up — 2026-12-28
+
+The GitHub repository pages were inspected after the initial API metadata screen. Corrections and useful technical details:
+
+- JesseRWeigel/sfxforge: MIT license file visible. 14 commits. Dependency-free CPU synthesis using shaped noise, damped modal resonators, tonal sweeps and granular scattering; integer seeds make takes repeatable and sequential seeds create varied footsteps/impacts/UI sounds. Strong next candidate for QEngine's existing procedural audio generator.
+- remarkablegames/game-sounds: MIT. Pure Python standard-library synthesis without samples or Python dependencies; four audio styles; 44.1 kHz mono WAV masters, with OGG/MP3 conversion requiring FFmpeg. Its per-sound manifest tracks style, variant, duration, peak/RMS and seed; useful metadata/QC pattern.
+- PrayerT/retro-sfx-gen: MIT. Pure Python, zero-dependency, 16 categories, deterministic WAV output and a separate QC script. Useful category recipes and automated audio-quality checks.
+- crgimenes/gion: MIT. Go-based 8-bit sound effects and chiptune workbench/library. Port synthesis concepts only; do not add a Go runtime to the browser bundle.
+- Jaysmito101/TerraForge3D: MIT. Cross-platform procedural terrain generation and texturing; inspect individual modules before adapting algorithms, rather than adding the desktop application as a dependency.
+- ModelTC/LightX2V: Apache-2.0. Image/video/multimodal inference framework with few-step inference, quantization, caching, offloading and parallel execution. The framework license does not itself license every model/checkpoint; not a default low-end Android inference path.
+- osfv/talus: Apache-2.0. A 23-million-parameter diffusion model for terrain heightmaps. Potential optional local workstation experiment, but CPU speed, RAM and target-device performance have not been benchmarked by QEngine.
+- manankarnik/bevy_generative: dual MIT/Apache-2.0. Procedural maps, textures, terrain and planets; supports native and WASM targets but is a Bevy plugin. Port algorithmic ideas behind QEngine's existing interfaces, not Bevy runtime dependencies.
+- r2d2m/godot-procedural-generation: source code MIT; bundled art assets CC-BY 4.0 and require attribution to GDQuest and contributors. Code and asset licenses must be handled separately.
+- JaySpiffy/GameAssetStudio: Studio code is MIT, but model weights/add-ons have separate terms. Its README identifies Apache-2.0 and MIT weights alongside TangoFlux research-only terms, Stable Audio Community License limits and MiniMax H3 regional restrictions. Wan 2.2 14B and related models are not low-end Android defaults. Never infer that the MIT code license covers all bundled/downloaded weights.
+
+No external code, checkpoint or art asset from this shortlist was copied into QEngine during this increment. The high-value next adaptation candidates are the CPU-only procedural audio algorithms and QC/seed manifest patterns from SFXForge, game-sounds and retro-sfx-gen, merged into the existing canonical QEngine audio generator without adding parallel registries or mandatory Python/Go runtimes.
