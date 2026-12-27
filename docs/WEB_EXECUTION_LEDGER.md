@@ -2394,3 +2394,9 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - MungilEngine's multi-view verifier overlaps the existing QEngine localDiffusionTurnaround coverage; its Three.js PBR and illustration engines overlap the QEngine CPU baker and offline generator. SectIdle's Android Canvas procedural texture/voxel/atlas tools remain reference-only; LiteMber's AutoTileEngine lacks a root license and was not copied. No second generator or dependency was added.
 - Two supplied Visual Lexicon Markdown uploads were byte-identical and treated as one source. Wan2.2 remains an optional high-compute workstation reference (documented 80GB VRAM 14B path / 24GB VRAM 5B path), not a mobile dependency.
 - PR #116 remains Draft/open/unmerged. Main is unchanged. Remaining non-CI gates: seamless tileable texture noise and edge-continuity validation; PNG/WebP encoding and canonical asset-store/package wiring; real Godot material/animation round-trip; perceptual 8-view and photorealism review; live local neural inference; physical low-entry Android RAM/thermal profiling.
+
+## ChatGPT Library source search — 2026-12-27
+
+- Searched the user's ChatGPT Library for QEngine source code, local AI/generator modules, procedural assets, Loomis/eight-direction/camera code and offline image/audio/video/3D generators.
+- The relevant Library search surfaced the Visual Lexicon JSON and the two Visual Lexicon Markdown copies; it did not surface additional source-code archives in the searched results. The two Markdown files are byte-identical and treated as one canonical source. Current source archives used for this increment were the six files attached to this conversation and the connected GitHub repositories.
+- Do not claim that all historical Library source code has been exhaustively inventoried; this was a targeted semantic search. If additional named Library files are supplied or found, compare them against the canonical QEngine owners before importing.

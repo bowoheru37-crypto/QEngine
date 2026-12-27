@@ -422,3 +422,9 @@ Connected-repository discovery returned 17 repositories. This is a capability-fo
 Additional source comparison: MungilEngine's `multiViewConsistency.ts` overlaps QEngine's `localDiffusionTurnaround.ts` and its existing eight-view/camera coverage; the Three.js procedural PBR and illustration modules overlap QEngine's CPU texture baker and offline scene generator. The current QEngine baker still needs periodic/tileable relief and edge-continuity QA; this is a next-stage improvement rather than a reason to import a second texture engine.
 
 Only BM25 retrieval was newly assimilated from a connected owner repository in this increment. No new package, model weight, second memory store, second generator, or new UI panel was introduced.
+
+## ChatGPT Library source search — 2026-12-27
+
+- Searched the user's ChatGPT Library for QEngine source code, local AI/generator modules, procedural assets, Loomis/eight-direction/camera code and offline image/audio/video/3D generators.
+- The relevant Library search surfaced the Visual Lexicon JSON and the two Visual Lexicon Markdown copies; it did not surface additional source-code archives in the searched results. The two Markdown files are byte-identical and treated as one canonical source. Current source archives used for this increment were the six files attached to this conversation and the connected GitHub repositories.
+- Do not claim that all historical Library source code has been exhaustively inventoried; this was a targeted semantic search. If additional named Library files are supplied or found, compare them against the canonical QEngine owners before importing.

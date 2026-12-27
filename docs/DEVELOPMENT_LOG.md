@@ -2462,3 +2462,8 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Retried the full E2E: local GGUF refinement and offline-generation handoff passed, as did IndexedDB, PWA, mobile/game/offline browser, headless Godot and Lighthouse gates. All six workflow families passed on exact code head `5a47e42744cd9caa19ebe1f99e98cf9c009cbed1`.
 - Discovered 17 connected repositories and performed capability-focused searches. BM25 was the only new port in this increment; multi-view, PBR, illustration, sprite and audio candidates were not copied where QEngine already has canonical equivalents or the source license/portability is not established.
 - Remaining work includes tileable PBR relief/seam QA, texture encoding and package wiring, Godot import/round-trip, visual 8-view review, local neural inference and physical low-entry Android profiling.
+
+## 2026-12-27 — ChatGPT Library source search
+
+- Targeted Library semantic search for QEngine source, local AI, procedural generators, Loomis/eight-direction/camera code and multimodal asset pipelines surfaced the Visual Lexicon JSON and two identical Markdown copies, but no additional source-code archive in the returned results.
+- The two Markdown uploads were byte-identical and treated as one source. Current archive review therefore uses the six current-conversation attachments and the connected GitHub repositories; historical Library inventory is not claimed exhaustive.
