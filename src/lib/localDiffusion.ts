@@ -140,7 +140,7 @@ function buildLocalDiffusionVariationDirective(
   const lineExplicit = explicitlyMatches(/\b(?:line language|linework|line weight|outline|outlines|contour|contours|ink|stroke|strokes|crosshatch|cross-hatch|no outline|without outline|tanpa garis)\b/i);
   const directorExplicit = explicitlyMatches(/\b(?:art director|art direction|atelier|cinematic|graphic design|material study|architectural draught|architectural drawing|gesture drawing|form and gesture|painterly)\b/i);
   const silhouetteExplicit = explicitlyMatches(/\b(?:silhouette|shape language|mass contrast|anatomical flow|negative shape|negative space|readable outline)\b/i);
-  const detailExplicit = explicitlyMatches(/\b(?:detail density|detail level|micro.?detail|micro.?dense|ornamental|sparse detail|balanced detail|minimal detail|low detail|high detail|fine detail)\b/i);
+  const detailExplicit = explicitlyMatches(/\b(?:detail density|detail level|micro.?detail|micro.?dense|ornamental|sparse focal detail|focal detail|sparse detail|balanced detail|minimal detail|low detail|high detail|fine detail)\b/i);
 
   const tileLike = role === 'texture' || role === 'tile';
   const composition = compositionExplicit
