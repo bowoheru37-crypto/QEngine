@@ -367,7 +367,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   onUpdateAsset,
   onUseAssetsInGenerator,
 }) => {
-  const visualTier = visualTierForQualityPreset(qualityPreset);
+  const configuredVisualTier = visualTierForQualityPreset(qualityPreset);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const spriteCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const midiStopRef = useRef<{ stop: () => void } | null>(null);
@@ -381,6 +381,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     []
   );
   const [lowRamMode, setLowRamMode] = useState<boolean>(initialLocalAi.lowRamMode);
+  const visualTier = lowRamMode ? 'potato' : configuredVisualTier;
   const [localAiMode, setLocalAiMode] = useState<LocalAiRuntimeMode>(initialLocalAi.mode);
   const [activeTab, setActiveTab] = useState<AssetStudioTab>('turntable');
   const [wireframe, setWireframe] = useState(true);
@@ -1289,7 +1290,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           : /\b(soil|dirt|sand|mud)\b/i.test(promptContext) ? 'soil'
           : /\b(fabric|cloth|textile|garment)\b/i.test(promptContext) ? 'fabric'
           : 'generic';
-      const tier = lowRamMode ? 'potato' : visualTier;
+      const tier = visualTier;
       const seed = createLocalDiffusionSeed();
       const bakeOptions = { seed, tier, material, signal: controller.signal } as const;
       const baked = preset
