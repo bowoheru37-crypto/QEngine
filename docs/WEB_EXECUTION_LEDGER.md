@@ -2720,3 +2720,12 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - **Implementation verified in branch:** original prompt/genre/summary/controls are sent to refinement; shared intent resolver retains original gameplay unless explicit English/Indonesian genre change; same gameplay validator is applied to refined HTML; user-facing AI/provider errors and progress no longer expose internal provider exception text; boss defeat no longer increments wave kills artificially.
 - Compared with main \`d86052716b06577143fcc22fda04293c2aae2529\`: 71 ahead / 0 behind; 11 changed files; main unchanged; no new dependency or parallel module.
 - **Remaining manual/release gates:** physical low-entry Android QA, human behavioral playtesting and perceptual output review, genre coverage/unsupported reports beyond the shooter slice, live user-owned neural-model smoke, and real Godot editor PBR import/save/reopen. PR #119 stays Draft; #118 stays OPEN.
+
+
+### Connected infrastructure inventory — 2026-12-28 (read-only)
+- **Render:** accessible workspace selected from unique workspace discovery; no projects, services, Postgres instances or Key Value resources found.
+- **Vercel:** repository-filtered project discovery for \`bowoheru37-crypto/QEngine\` returned zero projects. The separate MungilEngine project is not in scope.
+- **Cloudflare:** connected account returned zero Pages projects and zero Worker scripts.
+- No infrastructure, secret, credential, DNS, provider configuration or deployment was created or modified. The result covers only the linked accounts visible to this session.
+- **Operational consequence:** #98 remains OPEN. QEngine has no verified production Express API origin in these connected accounts. Require an explicitly approved host and server-only secret configuration before public deployment; preserve \`server.ts\`, API contracts, Firebase auth, provider router and shared rate limiting.
+- **CI context:** code/test SHA \`3a7f065182d57eb1c25ce3e428a2383e51544002\` and documentation SHA \`f4466af12c16b0387656034583cef2656a978d21\` each passed all six PR workflow families. Infrastructure inspection is not evidence of live API acceptance.
