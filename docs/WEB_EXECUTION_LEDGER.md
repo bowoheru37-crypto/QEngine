@@ -2400,3 +2400,33 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Searched the user's ChatGPT Library for QEngine source code, local AI/generator modules, procedural assets, Loomis/eight-direction/camera code and offline image/audio/video/3D generators.
 - The relevant Library search surfaced the Visual Lexicon JSON and the two Visual Lexicon Markdown copies; it did not surface additional source-code archives in the searched results. The two Markdown files are byte-identical and treated as one canonical source. Current source archives used for this increment were the six files attached to this conversation and the connected GitHub repositories.
 - Do not claim that all historical Library source code has been exhaustively inventoried; this was a targeted semantic search. If additional named Library files are supplied or found, compare them against the canonical QEngine owners before importing.
+
+## Visual Lexicon v2 — live repository reconciliation (2026-12-28)
+
+| Area | Current verified state | Remaining acceptance |
+|---|---|---|
+| Visual lexicon | 170 terms / 15 categories; 147 promptable and 23 runtime-only; 10 presets; conflict groups and tier-aware budget selection are integrated on PR #116 | Confirm end-to-end behavior with actual generated outputs and user-owned model inference |
+| Prompt variation | Shared prompt intelligence, semantic extraction, negative constraints, scene tags and deterministic seed/version contract are present | Perceptual diversity evaluation across same-prompt/different-seed and different-prompt cases; identity/style preservation |
+| Local AI | Local GGUF companion, bounded lexical/BM25 memory retrieval, local diffusion/video capability routing and explicit no-remote-fallback policy are present | Live model smoke with user-installed models; resource measurement on target Android device |
+| Procedural art | CPU PBR bake maps and Godot material text; constructive drawing/Loomis helpers and camera direction metadata are present | PNG/WebP encoding, asset registry/package wiring, Godot import/round-trip and visual QA |
+| Eight-view assets | Eight-direction camera/turnaround contract and automated checks exist | Human/perceptual review for anatomy, silhouette, scale, identity, perspective and view consistency |
+| Delivery | PR #116 remains Draft/open/unmerged; no mainline change | Keep Draft until all release gates are evidenced |
+
+### Exact-head CI record
+
+- Code head: `aaf5bc3c4598e11d576db0dab28cc1d2a6493626`.
+- Passed: QEngine MCP Bridge (#804), Secret Scanning (#1823), Build and deploy QEngine Web (#859), QEngine Agent API Container (#1117), Validate QEngine Web (#1990), QEngine Web E2E (#1749).
+- GitHub Pages deploy/smoke job was skipped by workflow policy. This is recorded as skipped, not passed.
+- This evidence applies only to the code head above. Documentation commits made after it require fresh exact-head checks.
+- PR #116: 45 changed files, 9,561 additions, 222 deletions; Draft/open/unmerged and mergeable at reconciliation time.
+- Preserve the single active implementation branch `feat/art-style-intelligence-foundation`; do not create parallel feature branches or duplicate panels/stores/generators.
+
+### Next execution order (resume here; do not repeat discovery)
+
+1. Add deterministic PNG/WebP encoding with bounded dimensions, cancellation, metadata and memory limits; reuse `bakeTextures.ts` output and the existing asset registry/store.
+2. Connect encoded maps and the generated Godot material to the existing GeneratedGame/bundledAssets and Godot export path; avoid a second asset manifest or registry.
+3. Run Godot headless import/validation and material round-trip tests; add only missing tests to existing suites.
+4. Run a perceptual eight-view acceptance set: fixed identity anchors, neutral pose, orthographic turntable, documented perspective variants, consistent framing/scale/pivot and silhouette checks.
+5. Run actual local GGUF/diffusion/audio/video model smoke using user-installed weights; label procedural fallback distinctly from neural inference and never silently route to a paid provider.
+6. Profile the low-entry Android target for peak RAM, CPU time, thermal behavior, cancellation and app responsiveness; tune output dimensions/quality by device tier.
+7. Update this ledger and development log with exact commit SHA, commands, results and unresolved limitations; promote PR only after all required checks and acceptance evidence pass.
