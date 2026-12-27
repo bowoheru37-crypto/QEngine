@@ -696,7 +696,17 @@ test("Prompt Studio runs local GGUF refinement and routes the reviewed result to
   expect(localRequests.some(request => Object.keys(request.headers).some(name => name.toLowerCase() === "authorization"))).toBe(false);
 
   await panel.getByRole("button", { name: "Gunakan catatan & generate game offline" }).click();
+
+  // The refined candidate asks for an unsupported offline platformer. The
+  // offline preflight must stop and ask for an explicit supported genre rather
+  // than silently substituting a generic game.
+  const clarification = page.getByRole("region", { name: "Konfirmasi spesifikasi game" });
+  await expect(clarification).toBeVisible();
+  await page.getByLabel("Genre offline yang dipilih").selectOption({ label: "Top-down shooter" });
+  await clarification.getByRole("button", { name: "Konfirmasi & buat" }).click();
+
   await expect(page.frameLocator("iframe").locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.frameLocator("iframe").locator("#mode")).toContainText(/shooter/i);
   expect(hostedGenerationCalls).toBe(0);
   const settings = await page.evaluate(() => JSON.parse(localStorage.getItem("qengine-local-ai-settings-v1") || "{}"));
   expect(settings.languageModelBaseUrl).toBe("http://127.0.0.1:9931");
