@@ -2011,3 +2011,12 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Added explicit `language-generation` capability as `not-integrated`. Deterministic prompt analysis is not represented as a neural LLM.
 - Verification status: policy tests are included in `test:planning-adapter`; exact-head CI is pending. No neural model inference is claimed.
 - Physical Android profiling remains required. Device-memory signals are approximate and the policy's size ceilings are initial guardrails, not proven memory-safety limits.
+
+## User-owned source discovery and PR #116 verification — 2026-12-27
+
+- Linked GitHub account discovery identified MungilEngine, Mungil-engine-prompt-, graphics-design-editor, asset-craft-studio and T3d-Engine as potentially relevant user-owned sources.
+- README-level review found possible patterns for typed/WASM execution, prompt-driven audiovisual workflows, mobile graphics editing and sprite/tile/atlas tooling. T3d-Engine README was unavailable during this pass.
+- No repository source code was copied in this pass. File-level provenance/license/dependency/overlap review is a prerequisite to selective assimilation.
+- PR #116 commit bcc028a96d62507a7823d395a63e2a7db3c8a68d completed all six workflow families successfully: Secret scanning, MCP Bridge, Build/Deploy workflow, Agent API Container, Validate QEngine Web and Web E2E.
+- Remaining gates: source-file adoption matrix; real local diffusion host/model/CORS smoke test; image perceptual-diversity and eight-view identity artifact review; production-rigged animation export validation; and physical low-memory Android profiling.
+- No new package, model weights, service, credentials or duplicate subsystem introduced.
