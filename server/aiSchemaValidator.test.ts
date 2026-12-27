@@ -101,3 +101,70 @@ test('validateAiAssistPayload validates required scene/hook/brief schema and rej
     /AI_OUTPUT_SCHEMA_INVALID/,
   );
 });
+
+
+test('validateGeneratedGamePayload rejects a puzzle runtime for an explicit shooter brief', () => {
+  const raw = JSON.stringify({
+    title: 'Cosmic Tiles',
+    dimension: '2D',
+    genre: 'Puzzle',
+    summary: 'Match colored tiles.',
+    controls: ['Tap adjacent tiles to clear them'],
+    htmlGame: '<!doctype html><html><body><script>const board = [];</script></body></html>',
+    engineeringPrompt: 'Tile matching puzzle.',
+  });
+  assert.throws(
+    () => validateGeneratedGamePayload(raw, { includeGodot: false, prompt: 'Create a Space Boss Shooter with waves and a multi-phase boss.' }),
+    /GENERATED_GAMEPLAY_GENRE_MISMATCH/,
+  );
+});
+
+test('validateGeneratedGamePayload requires manual firing and projectile runtime for shooter prompts', () => {
+  const base = {
+    title: 'Space Shooter',
+    dimension: '2D',
+    genre: 'Arcade Shooter',
+    summary: 'Defeat enemy waves.',
+    controls: ['Move with WASD'],
+    htmlGame: '<!doctype html><html><body><script>const projectiles = [];</script></body></html>',
+    engineeringPrompt: 'Top-down shooter.',
+  };
+  assert.throws(
+    () => validateGeneratedGamePayload(JSON.stringify(base), { includeGodot: false, prompt: 'Create a shooter game.' }),
+    /GENERATED_SHOOTER_CONTROLS_MISSING/,
+  );
+  assert.throws(
+    () => validateGeneratedGamePayload(JSON.stringify({ ...base, controls: ['Move with WASD and hold Space to fire'], htmlGame: '<!doctype html><html><body><script>const enemies = [];</script></body></html>' }), { includeGodot: false, prompt: 'Create a shooter game.' }),
+    /GENERATED_SHOOTER_PROJECTILE_SYSTEM_MISSING/,
+  );
+});
+
+test('validateGeneratedGamePayload requires boss phases and waves for a boss-shooter prompt', () => {
+  const raw = JSON.stringify({
+    title: 'Space Boss Shooter',
+    dimension: '2D',
+    genre: 'Top-down Shooter',
+    summary: 'Shoot enemies and defeat the boss.',
+    controls: ['Move with WASD and hold Space to fire'],
+    htmlGame: '<!doctype html><html><body><script>const projectiles=[]; const boss={hp:100}; const wave=1;</script></body></html>',
+    engineeringPrompt: 'Boss shooter.',
+  });
+  assert.throws(
+    () => validateGeneratedGamePayload(raw, { includeGodot: false, prompt: 'Create a Space Boss Shooter with three boss phases.' }),
+    /GENERATED_BOSS_SHOOTER_CONTRACT_MISSING/,
+  );
+});
+
+test('validateGeneratedGamePayload accepts a shooter runtime that exposes projectiles, waves and boss phases', () => {
+  const raw = JSON.stringify({
+    title: 'Space Boss Shooter',
+    dimension: '2D',
+    genre: 'Top-down Shooter',
+    summary: 'Clear enemy waves and defeat a three-phase boss.',
+    controls: ['Move with WASD and hold Space to fire'],
+    htmlGame: '<!doctype html><html><body><script>const projectiles=[]; const wave=1; const boss={phase:1};</script></body></html>',
+    engineeringPrompt: 'Manual-fire shooter with multi-phase boss.',
+  });
+  const game = validateGeneratedGamePayload(raw, { includeGodot: false, prompt: 'Create a Space Boss Shooter with waves and a multi-phase boss.' });
+  assert.equal(game.genre, 'Top-down Shooter');
+});
