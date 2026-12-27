@@ -142,6 +142,17 @@ test('user-taught palette preference influences offline output without overridin
   assert.deepEqual(explicitPrompt.palette, noMemoryExplicit.palette);
 });
 
+test('negated color words do not disable the selected art-style palette', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'Create a watercolor forest scene without red or blue',
+    seed: 1,
+  });
+  assert.ok(
+    ['#07111f', '#1b1220'].includes(plan.palette[0]),
+    'watercolor palette family must remain active when color words are explicitly negated',
+  );
+});
+
 test('supported local archetypes expose appropriate controls and mechanics', () => {
   const runner = generateOfflineGame({ prompt: 'endless runner, jump over laser obstacles', seed: 2 });
   const puzzle = generateOfflineGame({ prompt: 'tile puzzle match adjacent gems', seed: 2 });
