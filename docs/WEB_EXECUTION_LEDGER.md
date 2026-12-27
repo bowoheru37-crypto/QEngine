@@ -2223,3 +2223,16 @@ undefined
 - Documentation now records this change in the existing local-AI contract and development log. No new source, test, documentation file, package, runtime dependency, model weight, server, or hosted-provider route was added.
 - This ledger update advances the PR head after the recorded green SHA; the exact docs-inclusive head must be revalidated before closing this tranche. Main remains untouched; PR #116 remains Draft and unmerged.
 - Remaining acceptance: visual comparison of anatomy/identity/occlusion/material response, non-humanoid species geometry, live local neural inference with user-owned weights/runtime, and physical low-entry Android performance/recovery tests.
+
+## 2026-12-27 — Bounded camera coverage and activated construction regressions
+
+- Branch: `feat/art-style-intelligence-foundation`; PR #116 remains Draft/open/unmerged. `main` was not modified.
+- Existing owners updated: `src/lib/cameraDirections.ts` (descriptor-only 8-direction camera coverage), `src/lib/constructiveDrawing.test.ts` (four camera-matrix regressions), and `package.json` (include the existing constructive-drawing test file in `test:planning-adapter`). No new QEngine file or dependency.
+- Matrix default: 8 subject yaws × 3 elevations (10°/25°/45°) × 2 projections × 2 camera-orbit modes = 96 bounded descriptors. Fixed orbit holds world-camera azimuth; per-direction orbit adds subject yaw. Perspective FOV and framing are calculated from lens/sensor/aspect/radius/padding; orthographic extents are separate. Descriptors do not start image rendering.
+- Four new tests passed for unique coverage IDs/cardinality, orbit behavior, perspective FOV/framing, orthographic extents, validation and view budget. The previously unexecuted constructive-drawing test file is now part of the CI test script.
+- Exact source/test SHA `8a710143324cb369ef43b1af769be78d4682dbf8`: planning adapter 332/332; typed Mungil 48/48; world documents 14/14; supplemental tests 2/2; asset-manifest tests 69/69. All six workflow families passed: Validate QEngine Web, Build and deploy verification, QEngine Web E2E, Agent API Container, MCP Bridge and Secret Scanning. GitHub Pages deployment was skipped by workflow policy.
+- E2E: root app mobile/game/offline tests and Godot headless validation passed. Three Lighthouse runs: Performance 99/99/99, Accessibility/Best Practices/SEO 100 each; median LCP 1,767.582ms, CLS 0, TBT 0ms; unused JavaScript 50,501 bytes (64.79% below 143,445-byte baseline); guest-route auth JS 0 bytes. Lighthouse artifact ID `17982429208` (run `52127509750`).
+- The matrix adapts only the camera-coverage descriptor/math concept from user Library `mungil-genq-merged.zip`; no Three.js renderer, rig, animation system, GLTFExporter, Python service, new model weights or new engine was imported.
+- The exact source/test head above is green. These documentation commits advance the branch; validate the final docs-inclusive SHA before closing this tranche.
+- Still open: render/perceptual acceptance for all camera studies, species-specific non-humanoid geometry/rigs, real model-weight inference and physical low-entry Android resource/thermal/recovery tests. A passing CI run is not device certification or proof of photorealism.
+
