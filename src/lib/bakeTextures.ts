@@ -1,4 +1,4 @@
-import type { VisualTier } from './visualLexicon.ts';
+import { VISUAL_LEXICON, type VisualTier } from './visualLexicon.ts';
 
 export type ProceduralMaterialKind = 'stone' | 'wood' | 'metal' | 'soil' | 'fabric' | 'organic' | 'generic';
 export interface WeatheringIntensity {
@@ -35,6 +35,7 @@ export interface BakedTextureSet {
   seed: number;
   tier: VisualTier;
   material: ProceduralMaterialKind;
+  presetId: string | null;
   width: number;
   height: number;
   maps: {
@@ -255,7 +256,7 @@ export function bakeProceduralTextures(options: BakeTextureOptions): BakedTextur
     }
   }
   return {
-    schemaVersion: 1, seed: options.seed >>> 0, tier, material, width, height,
+    schemaVersion: 1, seed: options.seed >>> 0, tier, material, presetId: null, width, height,
     maps: {
       albedo: makeMap(width, height, 'albedo', 'srgb', albedo),
       normal: makeMap(width, height, 'tangent-normal', 'linear', normal),
@@ -318,4 +319,34 @@ export function buildGodotStandardMaterialTres(options: {
     'normal_texture = ExtResource("2_normal")',
     '',
   ].join('\n');
+}
+
+
+/** Resolve the preset and bake only lexicon features whose tier mode is explicitly baked. */
+export function bakePresetMaterialTextures(
+  options: BakeTextureOptions & { presetId: string },
+): BakedTextureSet {
+  const preset = VISUAL_LEXICON.presets[options.presetId];
+  if (!preset) throw new TypeError('BAKE_TEXTURE_PRESET_UNKNOWN');
+  const tier = options.tier ?? 'balanced';
+  const tags = new Set(preset.tags);
+  const mode = (id: string): string =>
+    VISUAL_LEXICON.terms.find((term) => term.id === id)?.modes[tier] ?? 'o';
+  const material = options.material ?? 'generic';
+  const defaults: WeatheringIntensity = {
+    edgeWear: mode('edgeWear') === 'b' && (material === 'metal' || tags.has('vehicle') || tags.has('building')) ? 0.58 : 0,
+    rust: mode('rustCorrosion') === 'b' && material === 'metal' ? 0.38 : 0,
+    grime: mode('grimeDirt') === 'b' ? 0.42 : 0,
+    dust: mode('dustLayer') === 'b' && (tags.has('desert') || tags.has('interior')) ? 0.32 : 0,
+    // Wetness is fake/real in the lexicon tiers, not a baked feature.
+    wetness: 0,
+  };
+  return {
+    ...bakeProceduralTextures({
+      ...options,
+      material,
+      weathering: { ...defaults, ...options.weathering },
+    }),
+    presetId: options.presetId,
+  };
 }
