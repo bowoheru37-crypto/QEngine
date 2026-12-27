@@ -1092,3 +1092,14 @@ The current Visual Lexicon and CPU PBR baker are already integrated on PR #116. 
 The canonical CPU PBR baker now enforces duplicated border texels in its shared map-construction path before computing checksums. The same rule applies to all six maps (sRGB albedo; linear normal, ORM, curvature, weathering and height). This is a seam-integrity guarantee at the raw RGBA buffer boundary; it is not yet proof of lossless encoded PNG/WebP output or a Godot-imported texture round-trip.
 
 Regression evidence: the previous Validate run found two exact-seam failures in `bakeTextures.test.ts` (352 passing, 2 failing). The implementation repair is commit `1848bf0773f00c10d8fae67bb1690a05642a3131`; exact-head CI remains pending. Preserve the test's strict edge equality and report only results from this exact commit.
+
+ 
+## PBR texture output contract — 2026-12-28
+ 
+- The canonical CPU baker produces six maps: albedo (sRGB) and normal, ORM, curvature, weathering and height (linear data).
+- The browser encoder processes maps one at a time to limit transient canvas memory. PNG is mandatory for all numeric data maps. Optional lossy WebP is limited to albedo; never use lossy WebP for tangent normals, packed ORM, curvature, weathering masks or height data.
+- Encoding rejects unsupported canvas/MIME behavior instead of silently changing formats. It checks dimensions and RGBA buffer size, output MIME, per-map byte ceiling, total-set budget and cancellation; canvas dimensions are released after each map.
+- Persistence reuses QEngine's existing project assetStore and validated asset import path. SHA-256 content IDs make repeated same-content output addressable; already-present checksums are reused. Atomic IndexedDB batch writes remain responsible for quota and race checks.
+- The encoder/persistence functions are available in the existing src/lib/bakeTextures.ts; they do not create a second generator, asset manifest or storage subsystem.
+- This contract does not claim automatic scene/game reference assignment, Godot ZIP export, .tres import success, lossless perceptual quality for WebP albedo, or device-level memory performance. These require separate integration and acceptance evidence.
+- Commits: 3d45c73d441dd28705212f3a035f9d27c4f0fe45 and b9967c0470b936ee758faa28a386837466431b86. Exact-head CI is pending for the latter; do not infer success from earlier commits.
