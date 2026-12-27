@@ -739,3 +739,11 @@ BGM and SFX seed derivation includes the prompt fingerprint, explicit variation 
 
 This is procedural local synthesis and bytebeat, with no external provider, sample pack, service or neural model. The checks prove deterministic byte-level conditioning only; they do not certify musical taste, long-form arrangement, expressive instrumentation or photorealistic audio quality. Neural-quality music requires compatible local model weights and suitable hardware, which are not bundled or claimed here.
 
+## 11. Bounded transparent-sprite alpha-edge cleanup
+
+The existing `src/lib/proceduralRefinement.ts` exposes `refineProceduralRgbaAlphaEdges()` for post-processing image data that already has transparency. It propagates RGB from nearby nearly-opaque foreground pixels into transparent/soft-alpha fringe pixels within a maximum six-pixel radius (Asset Studio uses four). The helper never changes alpha, does not create masks or remove backgrounds, and leaves pixels outside its radius intact. It rejects buffers above 1024×1024 / one megapixel for predictable mobile scratch memory.
+
+The existing Asset Studio WebP path applies this operation to character, prop, HUD, parallax, sprite, spritesheet, atlas and VFX roles, sharing a single decode/encode pass with the existing tile/texture seam operation. If Canvas/ImageBitmap or WebP encoding is unavailable, the original bytes and legacy asset summary are preserved. If the input is opaque or has no fringe requiring RGB correction, it is not re-encoded.
+
+Tests in the existing `src/lib/localDiffusion.test.ts` cover determinism, unchanged alpha, unchanged input buffer, bounded radius and distant transparent pixels. This is edge-colour cleanup only; it is not background removal, segmentation, learned transparency, palette quantization, pixel-grid recovery or visual-quality certification.
+
