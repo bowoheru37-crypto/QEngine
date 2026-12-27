@@ -1261,3 +1261,11 @@ Still not claimed complete: neural frontier parity, live user-owned neural model
 - Visual Lexicon prompt terms and runtime terms remain separate. Fake, baked, native/real and prompt-only buckets are recorded distinctly; a prompt-only or fake mode must not be described as a native runtime implementation.
 - Online creative variation, offline generation and local diffusion tag extraction reuse the canonical token-boundary matcher and shared negation parser. Explicit negative clauses override earlier positive mentions and filter contradicted preset defaults; common Indonesian aliases are supported.
 - The bounded plan receipt records lexicon version, selected tier, prompt character count, implementation-mode buckets and runtime cost/budget. It does not persist the full prompt, generated source, credentials or provider payload.
+
+
+## 11. Role-aware visual term selection
+
+- The canonical lexicon module provides a bounded role-to-tag vocabulary for character, prop, HUD, parallax, texture, sprite/spritesheet/atlas, tile, VFX, mesh, shader, video and web assets. The map reuses existing lexicon tags; it does not introduce duplicate terms or a new vocabulary store.
+- Character anatomy terms are only added for explicit character prompts or the character role. Sprite/spritesheet/atlas formats do not automatically imply a humanoid subject.
+- Props, HUD and VFX receive role-appropriate relevance tags. Audio and source-code tasks do not receive visual asset role defaults.
+- Explicit negative clauses filter both prompt-inferred tags and role/preset defaults.
