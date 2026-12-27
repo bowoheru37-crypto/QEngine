@@ -2700,3 +2700,9 @@ The shared QEngine quality profile now propagates into Asset Studio local image 
 ## 2026-12-28 — Cross-path Visual Lexicon semantic alignment
 
 Online creative variation, offline game planning and local diffusion now reuse the canonical Visual Lexicon token matcher for tag extraction. Explicit negative clauses override earlier positive mentions and contradicted preset defaults are excluded. Added tests for online/offline negative-tag handling. Next is role-matrix coverage across scene, character, prop, HUD, tile, spritesheet, texture, VFX and non-visual tasks, followed by exact-head CI and manual perceptual/device acceptance.
+
+
+
+## 2026-12-28 — Role-aware Visual Lexicon batch
+
+The canonical lexicon now maps existing tags to asset roles across prop, HUD, parallax, texture, sprite/spritesheet/atlas, tile, VFX, mesh, shader, video and web. Online/offline/local diffusion paths share the same role tags. Sprite file format alone no longer implies humanoid anatomy; explicit character intent is required. Added tests for prop wear/materials, HUD negative space, VFX particles and coin sprite anatomy isolation. Previous head `6b73ef4` passed validation, API container, MCP, secret scan and site build; E2E was cancelled before tests began during container initialization. New role-matrix head still requires exact-head CI.
