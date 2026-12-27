@@ -1100,6 +1100,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
   let parsed = validateGeneratedGamePayload(rawText, {
     includeGodot: input.includeGodot,
     defaultDimension: dimension,
+    prompt: input.prompt,
   });
 
   // One bounded optional frontier-model critic/repair pass. Disabled by default
@@ -1168,6 +1169,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       const candidate = validateGeneratedGamePayload(frontierText, {
         includeGodot: input.includeGodot,
         defaultDimension: dimension,
+        prompt: input.prompt,
       });
       sanitizeHtmlGame(candidate.htmlGame);
       parsed = candidate;
