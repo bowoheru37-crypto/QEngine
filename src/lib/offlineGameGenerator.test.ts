@@ -593,13 +593,18 @@ test('offline style inference is deterministic for the same prompt and seed', ()
 });
 
 test('offline music and sound effects vary with prompt identity while keeping exact replay deterministic', () => {
-  const firstPrompt = 'A fantasy action arena in a crystal forest with shimmering bells';
-  const secondPrompt = 'A fantasy action arena inside an ancient iron fortress with deep war drums';
+  const firstPrompt = 'A fantasy action arena with a peaceful forest, watercolor art, ambient music and coin pickup rewards';
+  const secondPrompt = 'A fantasy action arena with a violent boss battle, pixel-art chiptune soundtrack and laser blast attacks';
+  const firstPlan = buildOfflineGamePlan({ prompt: firstPrompt, seed: 818 });
+  const secondPlan = buildOfflineGamePlan({ prompt: secondPrompt, seed: 818 });
   const first = generateOfflineGame({ prompt: firstPrompt, seed: 818 });
   const replay = generateOfflineGame({ prompt: firstPrompt, seed: 818 });
   const second = generateOfflineGame({ prompt: secondPrompt, seed: 818 });
 
-  // Hold the broad gameplay classification constant so this detects fine-grained prompt conditioning.
+  // Hold broad game classification constant while checking prompt-specific audio semantics.
+  assert.equal(firstPlan.theme, secondPlan.theme);
+  assert.equal(firstPlan.archetype, secondPlan.archetype);
+  assert.equal(firstPlan.genre, secondPlan.genre);
   assert.equal(first.genre, second.genre);
   const audioBytes = (game: ReturnType<typeof generateOfflineGame>) =>
     (game.bundledAssets ?? [])
@@ -612,9 +617,17 @@ test('offline music and sound effects vary with prompt identity while keeping ex
   const firstAudio = audioBytes(first);
   const replayAudio = audioBytes(replay);
   const secondAudio = audioBytes(second);
+  const firstBgm = first.bundledAssets?.find((asset) => asset.name.includes('Music.wav'));
+  const secondBgm = second.bundledAssets?.find((asset) => asset.name.includes('Music.wav'));
+  const firstSfx = first.bundledAssets?.find((asset) => asset.name.includes('Sound Effect.wav'));
+  const secondSfx = second.bundledAssets?.find((asset) => asset.name.includes('Sound Effect.wav'));
   assert.equal(firstAudio.length, 2);
   assert.equal(secondAudio.length, 2);
   assert.deepEqual(firstAudio, replayAudio, 'same prompt and seed must replay identical BGM and SFX');
   assert.notDeepEqual(firstAudio[0], secondAudio[0], 'BGM bytes must reflect prompt identity');
   assert.notDeepEqual(firstAudio[1], secondAudio[1], 'SFX bytes must reflect prompt identity');
+  assert.match(firstBgm?.summary ?? '', /mode=ambient.*watercolor.*calm mood/i);
+  assert.match(secondBgm?.summary ?? '', /mode=soundtrack.*pixel.*intense mood/i);
+  assert.match(firstSfx?.summary ?? '', /coin sound effect/i);
+  assert.match(secondSfx?.summary ?? '', /laser sound effect/i);
 });
