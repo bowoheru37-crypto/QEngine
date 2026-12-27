@@ -2127,3 +2127,13 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Exact code/test head 209085bed6c1502855f608e92ef5eccb92a0bb2e passed all six workflow families: Validate Web, MCP Bridge, Secret Scanning, Build/Deploy, Agent API Container and Chromium desktop/mobile E2E. E2E included IndexedDB, legacy PWA, React mobile/game/offline, headless Godot and three Lighthouse/Web Vitals checks.
 - No new QEngine source/test files, packages, dependencies, model downloads, provider calls, remote services or duplicate synthesizer were added. Audio is procedural bytebeat/synth output, not neural or professional recorded music.
 - PR #116 remains Draft/unmerged; main is unchanged. Live local neural inference, visual/perceptual quality and physical Android performance remain separate gates.
+
+## 2026-12-27 — Transparent sprite edge refinement assimilated
+
+- Added `refineProceduralRgbaAlphaEdges()` to the existing canonical `src/lib/proceduralRefinement.ts`; no additional asset processor module or file was introduced.
+- The helper propagates RGB from nearby nearly-opaque pixels into transparent/soft-alpha fringe pixels within a bounded radius (default four pixels, maximum six), preserves every alpha value, and leaves pixels outside the radius unchanged. It rejects dimensions above 1024×1024 / one megapixel to bound scratch memory and CPU work on mobile.
+- Integrated the helper into the existing Asset Studio local WebP refinement pass for character, prop, HUD, parallax, sprite, spritesheet, atlas and VFX roles. Tile/texture assets continue to use the existing seam-matching operation within the same browser decode/encode pass.
+- If the browser cannot decode or encode the image, the original bytes are preserved. If there is no alpha fringe to repair, the original WebP is not re-encoded. The UI reports alpha cleanup only when the pass was available; this also preserves the established asset-summary contract.
+- Added regression coverage to existing `src/lib/localDiffusion.test.ts` for deterministic RGB correction, alpha preservation, input immutability, radius bounds and untouched distant transparent pixels.
+- Exact code head `2bc5ea758fc4383bf138fde70907a32bae679dc0` passed all six workflow families, including the previously failing Asset Studio mobile E2E, IndexedDB/PWA, Godot headless and three Lighthouse/Web Vitals audits.
+- Evidence boundary: this only removes colour fringes when the input already contains a transparency mask; it does not segment/remove backgrounds, invent alpha or prove perceptual sprite quality. No new QEngine file, dependency, model weight or paid provider was used.
