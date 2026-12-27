@@ -757,3 +757,27 @@ QEngine may ship a small immutable set of original production skill summaries in
 
 The user's MungilEngine v1.2.0 knowledge pack is a source reference. Adapt useful workflows selectively; do not transplant its Android `StorageRepository`, `LocalAiCore`, or separate knowledge index into the QEngine web app. Keep one canonical memory/retrieval owner and test relevance, exclusion of unrelated skills, storage isolation and context-size bounds.
 
+## 19. Multi-axis seeded art direction for local diffusion
+
+The single local diffusion prompt builder in `src/lib/localDiffusion.ts` now derives seven bounded creative axes from the original prompt, asset role, shared variation key and explicit seed: composition, lighting, surface treatment, line language, art-director approach, silhouette strategy and detail density. The extra four axes were selectively adapted from the user's GenQ `creativeVariation.ts` reference; no second variation planner, provider registry or package was added.
+
+Each axis is selected deterministically from a domain-specific option list. The canonical `hasPositivePromptMatch` helper is used for explicit-axis detection, so a negated phrase does not accidentally lock the axis as a positive request. Positive, user-specified composition, light, surface, line, art-direction, silhouette and detail constraints are retained instead of randomized. The same explicit set seed and variation key replay the same direction; a fresh generation seed explores a different interpretation. Explicit seeds remain available for reproducible builds.
+
+Eight-direction turnarounds pass the shared set seed and original brief as the variation key to every view; the per-view sampler seeds and camera directions remain distinct. This keeps art direction stable across the eight yaw views while changing only view-specific camera/inference state. The extra axes are prompt conditioning, not proof that a diffusion model obeys them; decoded image comparison and human visual QA remain required.
+
+Regression tests live in the existing `src/lib/localDiffusion.test.ts`; no new file or npm dependency.
+
+## 20. Separate offline procedural video from local neural video
+
+The local-AI capability registry distinguishes:
+- `video`: built-in, in-process procedural animation/video via `src/lib/offlineVideoAnimator.ts`, which works without model weights or a local service.
+- `neural-video-generation`: opt-in local companion inference via `src/lib/localVideoDiffusion.ts`, which requires a user-owned local service and compatible loaded model weights.
+
+The new neural capability is deliberately unavailable by default. It becomes selectable only when the caller explicitly allows local companions; runtime capability/model checks must still pass before a request. It never falls back to a hosted endpoint, API key, credit or paid provider. The existing `vid_gen` adapter remains the only owner for local async video submit/poll/cancel and WebM validation.
+
+The user's Library archive `Wan2.2-main.zip` contains the Wan2.2 Python reference repository and an Apache-2.0 source LICENSE. Its Python/Torch/distributed runtime, FlashAttention setup and model-specific dependency stack were not copied into QEngine's browser/mobile bundle. Instead, the existing `stable-diffusion.cpp` local companion route is the integration boundary: current upstream documentation lists Wan2.1/Wan2.2 task variants, including Wan2.2 TI2V 5B, behind the native `vid_gen` API. Required components differ by checkpoint: text encoder and compatible VAE are common requirements; some Wan2.2 A14B paths require separate high-/low-noise experts; S2V requires an audio encoder. The Wan2.2 VAE is specific to TI2V 5B; other Wan variants use their compatible VAE. Check the exact model card and component licenses/requirements before downloading weights.
+
+This is a supported integration route, not evidence that a model is loaded in the user's environment. The archive did not contain model weights, and no live Wan2.2 inference/CORS/device benchmark was performed. Keep weights outside the QEngine repository and asset bundle. A local PC/GPU host on a private LAN is the practical route for larger checkpoints; low-entry Android retains procedural fallback and must not be assumed capable of running 5B/14B video models.
+
+References: [Wan model guide in stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/wan.md), [stable-diffusion.cpp async video API](https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/api.md), and [Wan2.2 upstream repository](https://github.com/Wan-Video/Wan2.2).
+
