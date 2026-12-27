@@ -2436,3 +2436,10 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Audited the three newly attached source archives. Wan2.2 is Apache-2.0 source but depends on heavyweight PyTorch/video-model infrastructure; Grok workspace skills are platform-specific and invoke xAI/Grok Imagine; Mungil/GenQ source overlaps existing QEngine owners. No wholesale archive import, dependency, model weights, duplicate generator or new UI panel was added.
 - Revalidated supplied lexicon JSON: 170 unique terms, 15 matching category counts, 147 promptable, 23 runtime-only, 10 presets and 5 conflicts.
 - Verification remains pending until new commit exact-head workflows finish. Do not transfer prior green results to a new SHA.
+
+## 2026-12-27 — Docker repair exact-head acceptance
+
+- Commit `75c549ca3a58dbb8d90af2341db90e890ca397db` passed all six workflow families: Validate QEngine Web, QEngine Agent API Container, QEngine Web E2E, Build/Deploy, MCP Bridge and Secret Scanning.
+- Both production Docker images passed their health smoke tests with `src/data` copied into the runtime image. The Agent API authenticated endpoint and unauthorized 401 behavior passed.
+- Desktop/mobile E2E passed IndexedDB asset-store, legacy PWA, root mobile/game/offline tests, headless Godot validation and three Lighthouse/Web Vitals threshold checks.
+- The exact code/doc head is green; PR #116 remains Draft/unmerged because real Godot material/animation import, PNG/WebP texture export/package wiring, perceptual eight-view review, live local neural inference and physical low-entry Android profiling remain open.

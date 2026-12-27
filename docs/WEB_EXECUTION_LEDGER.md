@@ -2363,3 +2363,12 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - mungil-genq-merged.zip contains useful humanoid, prompt routing, PBR, asset intake, variation and QA references. The archive has no root LICENSE file. Its modules substantially overlap QEngine canonical owners; selective comparison/adaptation only, not wholesale copy or duplicate panels/registries/generators.
 - Full supplied Visual Lexicon JSON was independently revalidated: 170 unique terms, 15 category totals matching source, 147 promptable, 23 runtime-only, 10 presets and 5 conflict groups.
 - No main-branch changes, merges, force pushes, file deletions, new dependencies or model downloads were made. PR remains Draft until exact-head CI and outstanding asset export, Godot, perceptual, live-local-inference and physical Android gates pass.
+
+## Exact-head verification result — 2026-12-27 23:30 WIB
+
+- Commit `75c549ca3a58dbb8d90af2341db90e890ca397db` passed all six required workflow families: Validate QEngine Web, QEngine Agent API Container, QEngine Web E2E, Build/Deploy, MCP Bridge and Secret Scanning.
+- Validate Web included production Docker image smoke test and passed after the runtime image included `src/data`.
+- Agent API Container passed public health, unauthorized 401 and authenticated health checks after the runtime image included `src/data`.
+- Desktop/mobile E2E passed IndexedDB asset-store tests, legacy PWA tests, root mobile/game/offline browser tests, headless Godot validation and all three Lighthouse/Web Vitals audits/threshold gates.
+- This evidence is tied only to the exact code/docs head above. The following documentation-only checkpoint, if committed, requires fresh exact-head checks.
+- PR #116 remains Draft/open/unmerged. Main remains unchanged. Remaining non-CI acceptance includes texture PNG/WebP export and asset package wiring, real Godot import/material/animation round-trip, visual/perceptual eight-view review, live local neural model inference and physical low-entry Android RAM/thermal profiling.
