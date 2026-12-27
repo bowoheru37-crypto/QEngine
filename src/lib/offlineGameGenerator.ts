@@ -1197,12 +1197,13 @@ function buildOfflineCameraStudyAtlas(plan: OfflineGamePlan, mesh: OfflineHumano
 }
 
 
-function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
-  const mode = plan.archetype === 'puzzle' ? 'ambient' : plan.archetype === 'arena' ? 'soundtrack' : 'bgm';
+function buildOfflineAudioAsset(plan: OfflineGamePlan, sourcePrompt: string): BundledGameAsset {
+  const fallbackMode = plan.archetype === 'puzzle' ? 'ambient' : plan.archetype === 'arena' ? 'soundtrack' : 'bgm';
+  const hasExplicitMode = hasPositivePromptMatch(sourcePrompt, /\\b(ambient|soundtrack|soundtrack music|jingle|short theme|background music|bgm)\\b/i);
   const music = synthesizeOfflineMusicWav({
-    prompt: plan.theme + ' ' + plan.genre + ' ' + plan.archetype + ' game soundtrack',
+    prompt: sourcePrompt + ' ' + plan.theme + ' ' + plan.genre + ' ' + plan.archetype + ' game soundtrack',
     seed: hash32(plan.fingerprint + ':' + plan.seed + ':audio:' + plan.theme + ':' + plan.archetype),
-    mode,
+    mode: hasExplicitMode ? undefined : fallbackMode,
     sampleRate: 22_050,
     durationSec: plan.archetype === 'puzzle' ? 12 : plan.archetype === 'arena' ? 10 : 9,
   });
@@ -1215,13 +1216,23 @@ function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
     byteLength: music.wavBytes.byteLength,
     dataUrl: music.wavDataUrl,
     godotPath: 'assets/audio/offline_' + plan.fingerprint + '_bgm.wav',
-    summary: music.durationSec + '-second seeded offline music: ' + music.bpm + ' BPM, ' + music.styleId + ' timbre=' + music.timbre + ', ' + music.mood + ' mood, key=' + music.keyLabel + ', ' + music.noteCount + ' note events. No external provider or sample library.',
+    summary: music.durationSec + '-second seeded offline music: mode=' + music.mode + ', ' + music.bpm + ' BPM, ' + music.styleId + ' timbre=' + music.timbre + ', ' + music.mood + ' mood, key=' + music.keyLabel + ', ' + music.noteCount + ' note events. No external provider or sample library.',
     durationSec: music.durationSec,
   };
 }
 
-function buildOfflineSoundEffectAsset(plan: OfflineGamePlan): BundledGameAsset {
-  const formula = plan.archetype === 'runner' ? 'coin' : plan.archetype === 'puzzle' ? 'click' : plan.archetype === 'tower-defense' ? 'arcade-burst' : 'impact';
+function buildOfflineSoundEffectAsset(plan: OfflineGamePlan, sourcePrompt: string): BundledGameAsset {
+  const explicitFormula = hasPositivePromptMatch(sourcePrompt, /\\b(coin|coins|collectible|treasure chest|loot pickup)\\b/i)
+    ? 'coin'
+    : hasPositivePromptMatch(sourcePrompt, /\\b(laser|plasma|energy beam|energy bolt|blaster shot)\\b/i)
+      ? 'laser'
+      : hasPositivePromptMatch(sourcePrompt, /\\b(menu click|button click|ui click|click sound|tap sound)\\b/i)
+        ? 'click'
+        : hasPositivePromptMatch(sourcePrompt, /\\b(impact|collision|explosion|crash|heavy strike)\\b/i)
+          ? 'impact'
+          : undefined;
+  const fallbackFormula = plan.archetype === 'runner' ? 'coin' : plan.archetype === 'puzzle' ? 'click' : plan.archetype === 'tower-defense' ? 'arcade-burst' : 'impact';
+  const formula = explicitFormula ?? fallbackFormula;
   const effect = synthesizeBytebeatWav({
     formula,
     seed: hash32(plan.fingerprint + ':' + plan.seed + ':sfx:' + plan.theme + ':' + plan.archetype),
@@ -1917,8 +1928,8 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
   const sceneSvg = buildOfflineSceneSvg(plan);
   const generatedAssets: BundledGameAsset[] = [
     buildOfflineSceneAsset(plan, sceneSvg),
-    buildOfflineAudioAsset(plan),
-    buildOfflineSoundEffectAsset(plan),
+    buildOfflineAudioAsset(plan, prompt),
+    buildOfflineSoundEffectAsset(plan, prompt),
     buildOfflineTileAsset(plan),
   ];
   if (plan.characterAsset) {
