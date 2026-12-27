@@ -2542,3 +2542,16 @@ Next: secure a non-cancelled desktop/mobile E2E run. Then implement bounded PNG/
 | Web E2E | CANCELLED at checkout after container initialization; no browser tests ran | 52150915947 |
 
 Do not claim the E2E suite passed. Current work still requires a non-cancelled browser E2E, GeneratedGame/Godot export binding for the persisted PBR maps, actual Godot import/material round-trip, perceptual multi-view review, live local model inference and physical low-end Android profiling. The next docs-only head must receive its own exact-head CI.
+
+## 2026-12-28 — Visual Lexicon / local AI execution ledger checkpoint
+
+| Area | Verified implementation | Remaining acceptance |
+|---|---|---|
+| Visual Lexicon | 170 terms / 15 categories; 147 promptable, 23 runtime-only; 10 presets; 900-character knapsack; conflict handling; tier budgets | Perceptual prompt/output review and runtime effect coverage |
+| Variation | Prompt semantics, seed/version replay contract, scene/style/palette conditioning and procedural audio variation | Corpus-based semantic adherence and perceptual diversity; same seed must replay, fresh seed should explore |
+| PBR | Six CPU maps, periodic noise, duplicated seam borders, sequential PNG encoding (WebP albedo optional), validation and existing asset-store persistence | GeneratedGame binding, Godot res:// paths, real import/material round-trip |
+| Character / camera | Loomis/Vilppu/Bridgman/Hogarth/Reilly/Asaro planning; eight 45° yaw views; five extra view presets; 96 camera coverage descriptors; 29-bone rig and 19 procedural clips | Actual rendered eight-view identity/anatomy QA, joint deformation and Godot playback |
+| Local AI | Strict local-only routing, optional loopback GGUF/diffusion companions, bounded lexical/BM25 memory | Live user-owned model smoke, inference quality and physical low-end device measurements |
+| CI | Four workflow families passed at head 546bfbaaae2932819245d4ef0ed86f4240a240a5; Validate in progress; E2E cancelled before checkout/tests | Obtain a non-cancelled exact-head E2E run |
+
+PR #116 remains Draft/open/unmerged; main is unchanged. E2E cancellation occurred during container initialization before any browser test started; it is infrastructure-unverified, not an application pass or test failure. Issue checkpoints were appended to #22/#36/#104/#105/#106/#107/#109/#110/#111; all remain open.
