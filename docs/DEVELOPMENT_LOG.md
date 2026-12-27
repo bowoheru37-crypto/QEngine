@@ -2764,3 +2764,14 @@ Scope limitation: this is a classifier correction, not completion of a productio
 - The universal multi-genre compiler, structured capability/coverage report, separate verified runtimes or explicit unsupported outcomes for additional genres, and perceptual visual review remain open under #118.
 - No actual local neural model quality/parity, live user-owned GGUF/image/audio inference or Godot desktop-editor PBR save/reopen acceptance is claimed here.
 - Keep PR #119 Draft/open and Issue #118 open until these remaining gates are evidenced. Do not merge or close tracking items from CI evidence alone.
+
+
+## 2026-12-28 — Read-only connected infrastructure inventory (QEngine)
+
+- GitHub repository remains the source of truth. The currently verified production frontend is GitHub Pages; no production Express API origin is established by the checks in this checkpoint.
+- Render: one accessible workspace was selected by unique workspace listing for read-only inspection. It contains no projects, web/static/private/background/cron services, Postgres instances or Key Value instances.
+- Vercel: repository-filtered project discovery for `bowoheru37-crypto/QEngine` returned zero projects. Do not use or modify the existing unrelated MungilEngine project.
+- Cloudflare: the connected account lists zero Pages projects and zero Worker scripts. No Worker/API origin is provisioned there at this checkpoint.
+- No infrastructure resource, credential, secret, DNS record, provider setting or deployment was created or changed during this inventory. Connector access proves only the selected accounts visible to this session; it does not establish that other unconnected accounts are empty.
+- Consequence: Issue #98 remains an active P0/P1 production operations blocker. An owner-approved host/API origin and its server-only secret configuration are still prerequisites. Do not create a new backend, duplicate the Express server, or deploy publicly until the host choice and required credentials are explicitly approved.
+- QEngine app code/test delivery at `3a7f065182d57eb1c25ce3e428a2383e51544002` passed all six PR workflow families; docs head `f4466af12c16b0387656034583cef2656a978d21` also passed all six runs (#2148, #1902, #1250, #915, #1981, #1012). This infrastructure discovery does not alter those code/test results or prove a live API integration.
