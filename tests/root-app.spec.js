@@ -978,9 +978,9 @@ test("Asset Studio generates an image through a mocked private local diffusion r
     .filter({ hasText: "qengine-character-right-90-4242-s8-r6.webp" }).first();
   await expect(generatedAssetRow).toBeVisible();
   await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 base steps \+ 6 second-pass steps · seed 4242/);
-  const extraArgsMatch = generationRequest.prompt.match(/<sd_cpp_extra_args>([\\s\\S]*?)<\\/sd_cpp_extra_args>/);
+  const extraArgsMatch = generationRequest.prompt.match(/<sd_cpp_extra_args>([\s\S]*?)<\/sd_cpp_extra_args>/);
   expect(extraArgsMatch).not.toBeNull();
-  const extraArgsText = (extraArgsMatch?.[1] || '').replace(/\\\\\"/g, '"');
+  const extraArgsText = (extraArgsMatch?.[1] || '').replaceAll('\\"', '"');
   const extraArgs = JSON.parse(extraArgsText);
   expect(extraArgs.seed).toBe(4242);
   expect(extraArgs.negative_prompt).toMatch(/^blurry, malformed anatomy, watermark,/);
