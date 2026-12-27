@@ -206,3 +206,14 @@ Automated CI/E2E does not prove photorealistic visual quality, live diffusion mo
 - Phase 4 role-aware Visual Lexicon across online/offline/local diffusion/Asset Studio/PBR/audio isolation: implemented; automated tests passed.
 - Phase 5 perceptual QA and human/device acceptance: not yet complete.
 - Phase 6 automated security/build/API/MCP/E2E: passed on exact head above; manual low-end Android and live model checks remain.
+
+
+## Documentation-only follow-up verification — 2026-12-28
+
+The documentation/status follow-up head `81355e2597048dc66eb379ad84c9178474e2c677` also passed all six workflow families:
+- Validate QEngine Web `52191253980` — success.
+- Agent API Container `52191254015` — success.
+- MCP Bridge `52191254004` — success.
+- Secret Scanning `52191254050` — success.
+- Production site build `52191253985` — success; PR deploy step skipped as expected.
+- Desktop/mobile E2E `52191253965` — success, including mobile/game/offline, Godot headless, three Lighthouse audits and Web Vitals thresholds.
