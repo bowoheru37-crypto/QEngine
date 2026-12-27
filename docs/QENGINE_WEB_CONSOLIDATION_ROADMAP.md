@@ -563,3 +563,24 @@ A further acceptance gate was identified after the first local GGUF UI E2E: mode
 - Gameplay identity and difficulty remain governed by the original prompt and seed; visual refinement uses a separate seed/fingerprint.
 - Unit tests cover constraint hierarchy/negation, repeatable visual advisory, palette precedence and unchanged gameplay fields. Chromium E2E verifies the local-only assistant flow and zero hosted-generation calls. Six workflow families passed.
 - Remaining: live GGUF + model/license review, deployed-origin LNA/CORS test, human-scored prompt/visual artifact comparison, true neural image/audio/video models if required, and physical low-end Android profiling. Do not claim frontier-provider parity or photorealistic quality before artifact review.
+
+
+## 2026-12-27 — Local AI generation roadmap gate update
+
+**Implementation/CI foundation:** current audited branch head `7982fc9e7f95f58bfc23c00c8399ae5867c1f5f8` passed all six workflow families. Documentation updates are being added on the existing PR branch; the resulting new head must receive a fresh exact-head run.
+
+### Completed implementation slices
+- Consolidated prompt semantics, creative variation, art-style profiles, constructive drawing, eight-direction/camera planning, local user-taught memory, local capability admission, offline procedural generators and asset refinement into their existing canonical owners.
+- Kept explicit seed replay deterministic while generating fresh seeds for normal repeated generations; preserve prompt hard constraints and negative clauses, and keep visual variation from mutating gameplay identity.
+- Added/retained local-only optional companion adapters for GGUF language assistance and diffusion image/video generation. Model weights remain external; no paid inference provider or hosted fallback is required for strict local mode.
+- Preserved repository hygiene: no duplicate generator/runtime/manifest, no new dependency or model-weight bundle in this audit.
+
+### Remaining release gates (not complete)
+1. Run a real user-owned GGUF model and local image/video model; verify model files, component weights, runtime compatibility and each license.
+2. Verify the deployed HTTPS QEngine origin can access the user-authorized local companion using current browser Local Network Access permission and CORS behavior; confirm strict offline mode never falls back remotely.
+3. Evaluate a representative prompt × seed × asset-role corpus with human/perceptual scoring for semantic adherence, genuine output diversity, visual quality and repeatability.
+4. Review actual eight-view artifacts for identity anchors, anatomy, bilateral consistency, occlusion, silhouette, scale, pivot and camera/projection correctness; reject mirrored/faked views.
+5. Profile physical low-entry Android memory, CPU/GPU latency, thermal behavior, cancellation and graceful procedural fallback.
+6. Re-run all six workflow families on the final documentation/code head before promotion. PR #116 remains Draft; do not merge based on an earlier commit's green checks.
+
+Photorealistic parity with premium hosted models is not claimed. Procedural assets are the zero-cost baseline; neural quality depends on compatible local models, weights and sufficient user-owned hardware.
