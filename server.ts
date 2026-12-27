@@ -73,6 +73,7 @@ import {
   verifySignedSessionCookieValue,
 } from './server/sessionCookie.ts';
 import {
+  resolveRefinementValidationPrompt,
   validateAiAssistPayload,
   validateGeneratedGamePayload,
   validateRefinedGamePayload,
@@ -2039,8 +2040,8 @@ app.post(
       ...originalControls,
     ].filter(Boolean).join(' ');
     const refinementIntentPrompt = originalPrompt || fallbackIntentPrompt;
-    const explicitlyChangesGenre = /\b(?:change|switch)\s+(?:(?:the|this|current)\s+)?(?:primary\s+)?(?:genre|game(?:play)?(?:\s+type)?)\s+(?:to|into)\b|\b(?:change|switch|convert|transform|turn)\s+(?:(?:this|the|current)\s+)?game\s+(?:into|to)\b/iu.test(instruction);
-    const validationIntentPrompt = explicitlyChangesGenre ? instruction : refinementIntentPrompt;
+    const validationIntentPrompt = resolveRefinementValidationPrompt(refinementIntentPrompt, instruction);
+
 
     const includeGodot = Boolean(currentGame.godotMainScene?.trim() && currentGame.godotMainScript?.trim());
     const qualityPreset = parseQualityPreset(body.qualityPreset);
