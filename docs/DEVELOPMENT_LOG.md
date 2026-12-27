@@ -2842,3 +2842,20 @@ Scope limitation: this is a classifier correction, not completion of a productio
 - Human gameplay behavior and perceptual visual review plus semantic coverage beyond the shooter/boss-shooter slice remain open under #118.
 - Production Express API host/origin remains unprovisioned in linked Render/Vercel/Cloudflare accounts; owner-approved host and server-only secrets remain prerequisites under #98.
 - Live user-owned local neural model inference and real Godot editor PBR import/save/reopen remain open. PR #119 remains Draft; do not merge based only on automated checks.
+
+## 2026-12-28 — Confirmed primary-genre preflight consistency repair
+
+- Root cause: `inferArchetype` honored the explicit `Primary game genre:` override, but `analyzeOfflineGamePrompt` still scanned the superseded original brief. A request initially written as an unsupported genre (for example racing) could therefore be re-flagged after the user selected a supported offline alternative.
+- Reused one `extractPrimaryGenreOverride` helper across the canonical classifier and preflight. Supported, unsupported and conflicting-genre checks now evaluate the same explicit intent; conflict-span offsets are taken from that same text.
+- Explicit unsupported overrides remain blocked; unknown explicit overrides now receive an unsupported-genre clarification instead of silently falling back to generic arena.
+- Added two regressions in `src/lib/offlineGameGenerator.test.ts`: a confirmed Top-down shooter overrides earlier racing/puzzle wording; a confirmed unsupported Platformer is still rejected.
+- No second generator/parser/validator, no new dependency, and no mainline mutation.
+- Exact code/test head: `1c533d072e5ca5f0caf78491b5c038dd642ee084`, 97 commits ahead / 0 behind main `d86052716b06577143fcc22fda04293c2aae2529`.
+
+### Exact-head verification status — code/test head `1c533d072e5ca5f0caf78491b5c038dd642ee084`
+
+- PASS: QEngine Web E2E #1917 (run `52182042129`), including IndexedDB, legacy PWA, React desktop/mobile/game/offline, Godot 4 headless and three Lighthouse/Web Vitals audits. Lighthouse artifact: `18004906981`.
+- PASS: Build/Deploy #1027 (run `52182042104`), Agent API Container #1265 (run `52182042133`), MCP Bridge #930 (run `52182042108`), Secret Scanning #1996 (run `52182042173`).
+- Validate QEngine Web #2163 (run `52182042184`): root PWA/build/typecheck, lint/security checks, planning-adapter (including the two new preflight regressions), world documents, Mungil offline-video, asset/project identity and production PORT smoke all passed. Docker build/smoke was still in progress at this checkpoint; do not mark the six-workflow acceptance complete until that final step succeeds.
+- PR #119 remains Draft. Issue #118 remains OPEN for additional genre coverage/behavioral acceptance, capability reporting, perceptual review and physical low-entry Android QA. Production API host (#98), live local model/memory (#107/#109), wider diagnostic/mobile acceptance (#106), and real Godot editor PBR round-trip (#36) remain independent gates.
+
