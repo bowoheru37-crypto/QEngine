@@ -519,3 +519,19 @@ This exact-head receipt is evidence for the code/test SHA above. Subsequent docu
 - [ ] Live local neural-model smoke and real Godot editor PBR round-trip.
 
 Code/test receipt above is verified on \`ad5895c99f0da19c61c187eb1abeb02bc8f35697\`. Subsequent documentation-only commits create a new PR head and require fresh exact-head CI. PR #119 remains Draft; #118/#98/#106 remain open.
+
+
+## 2026-12-28 — Firestore source diagnostic redaction acceptance
+
+- [x] Add pure bounded Firestore diagnostic builder with allowlisted codes and operation types.
+- [x] Stop writing raw SDK message, complete document path/ID, UID, email, tenant or provider data into Firestore error logs/payloads.
+- [x] Add three redaction/allowlist/missing-path regressions and wire into canonical planning suite.
+- [x] TDD RED on test-only head \`a9621c05afe8046996ca0f2af7de47fcda850980\` (386 existing tests passed; 3 new failures).
+- [x] GREEN exact code/test head \`069ecb82806272e7cbe436a7ee2cb986e4515e63\`: planning adapter 389/389; world documents 48/48; Mungil offline-video 14/14; contracts 2/2; asset identity 71/71.
+- [x] All six PR workflows PASS, including desktop/mobile E2E, Godot 4 headless and three-run Lighthouse/Web Vitals.
+- [ ] Broad audit of any other diagnostics/logging sinks for secrets/PII.
+- [ ] Physical itel A70 profiling; human gameplay/perceptual and multi-genre semantic acceptance.
+- [ ] Approved production API host and server-only secret config (#98).
+- [ ] Live local neural-model smoke and Godot editor PBR import/save/reopen.
+
+Exact code/test receipt is \`069ecb82806272e7cbe436a7ee2cb986e4515e63\`; subsequent docs commits require fresh exact-head CI. PR #119 remains Draft.
