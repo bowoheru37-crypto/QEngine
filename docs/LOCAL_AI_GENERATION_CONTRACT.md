@@ -551,3 +551,8 @@ Do not mark live diffusion, photorealism, eight-view identity, GLB animation or 
 - Generated Inspector assets remain temporary until the user chooses **Simpan … ke pustaka**. This explicit action feeds the existing byte/signature inspector, SVG sanitizer, checksum builder, storage limits and IndexedDB write transaction; the canonical asset record records `source: generated`.
 - Acceptance requires exact byte and SHA recovery after a full browser reload and reopening the same local project. A successful Inspector-stage assertion alone is not durable persistence evidence.
 - Browser automation may verify AbortSignal behavior, IndexedDB persistence, the 384px/4-step Low-RAM policy and Lighthouse thresholds. It does not replace a physical itel A70 RAM/thermal/long-soak run or live diffusion model inference.
+
+### 20.5 Automated Low-RAM regression coverage
+- Browser E2E simulates `navigator.deviceMemory = 2` before application initialization on a narrow mobile viewport. Acceptance checks that Asset Studio enables Low-RAM automatically, selects 4 base steps and disables second-pass refinement.
+- The canonical settings sanitizer additionally enforces a 384px image cap, 4 denoising steps and refinement off when Low-RAM mode is enabled, regardless of invalid persisted settings.
+- Three-run Lighthouse mobile audits and browser viewport assertions are synthetic performance evidence only. They cannot establish physical Android memory pressure, sustained thermal behavior or runtime model inference.
