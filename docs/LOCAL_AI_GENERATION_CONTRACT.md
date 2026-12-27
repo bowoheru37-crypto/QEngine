@@ -998,3 +998,41 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Searched the connected ChatGPT Library for `QEngine-Visual-Lexicon-v2.md`, `visual-lexicon-v2.json`, `visualLexicon.ts`, and `bakeTextures.ts`; no matching source artifact was returned. The only Library search hit was an unrelated image. The branch tree also contains no Visual Lexicon implementation/source files. Do not fabricate the 170 term records or claim the texture baker is implemented.
 - Next implementation gates: (1) obtain the actual three Visual Lexicon source artifacts and validate all 170 records, category counts, conflict groups, prompt eligibility, tiers and presets; (2) integrate into one canonical prompt optimizer/runtime material path with schema and regression tests; (3) implement seeded texture baking only after source schema validation; (4) run live llama.cpp / local diffusion tests with user-owned compatible models; (5) profile real low-entry Android hardware. No paid inference, silent remote fallback, or unreviewed model weights are permitted.
 - No production source code was changed in this checkpoint; it records the fresh exact-head evidence and prevents duplicate implementation. Existing green checks are tied only to `4c7118499086346f02245df3e8a298d57ba750e1`.
+
+
+## Visual generation reference audit — 2026-12-27
+
+These repositories are evaluated as external references/adapters, not as permission to bulk-copy code. The integration rule is to reuse only a compatible algorithm or adapter, preserve QEngine's existing canonical owners, and review both repository and model-weight licenses separately.
+
+| Reference | License observed | Useful scope | QEngine decision |
+|---|---|---|---|
+| [Material Maker](https://github.com/RodZill4/material-maker) | MIT | Procedural material/texture node graphs and painting | Use as workflow and material-graph reference; do not add its Godot app/runtime as a dependency. |
+| [Infinigen](https://github.com/princeton-vl/infinigen) | BSD-3-Clause | Procedural photoreal 3D scenes, natural assets and material variation | Reference algorithms and scene decomposition; Blender/Python/compute footprint is not a mobile runtime dependency. |
+| [THREE.Terrain](https://github.com/IceCreamYou/THREE.Terrain) | MIT | Browser-side procedural terrain and heightfield techniques | Reference for terrain/heightmap algorithms; retain QEngine's own terrain and scene contracts. |
+| [ZzFXM](https://github.com/keithclark/ZzFXM) | MIT | Tiny JavaScript procedural music synthesis | Candidate for later A/B comparison with the existing offline music synthesizer; do not create a second audio engine without measured benefit. |
+| [ComfyUI](https://github.com/Comfy-Org/ComfyUI) | GPL-3.0 | Node-graph local multimodal inference orchestration | Optional external local runtime only; no direct GPL source merge until repository license compatibility is confirmed. |
+| [Hugging Face Diffusers](https://github.com/huggingface/diffusers) | Apache-2.0 | Modular image/video/audio diffusion inference | Reference for the existing local diffusion adapter; Python/PyTorch and model weights remain optional desktop-class resources. |
+| [Open-Sora](https://github.com/hpcaitech/Open-Sora) | Apache-2.0 | Open video generation research and pipelines | Optional offline workstation reference; not a low-RAM Android runtime. |
+| [FastVideo](https://github.com/hao-ai-lab/FastVideo) | Apache-2.0 | Video inference acceleration and post-training | Reference for a future optional accelerator adapter; requires compatible compute/model stack. |
+| [ACE Music V1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) | Apache-2.0 | Local text-to-music model pipeline | Optional user-owned local model path; model weights and RAM/compute requirements must be checked independently. |
+| [HeartMuLa / heartlib](https://github.com/HeartMuLa/heartlib) | Apache-2.0 | Open music generation, covers and audio codec models | Optional user-owned local audio model reference; not a dependency for zero-GPU procedural audio. |
+
+License guardrails:
+- A repository's code license does not automatically license its model weights, datasets, sample assets, checkpoints or hosted APIs.
+- GPL-3.0 projects are not copied into QEngine source in this pass; an isolated external runtime is a separate decision and must be reviewed for distribution implications.
+- Heavy diffusion/video/music models cannot be represented as "runs smoothly on itel A70". QEngine's CPU procedural path remains the guaranteed no-provider-cost fallback; local neural models are capability-detected and optional.
+- No external repository code or package was copied into this checkpoint. The list is a vetted reference shortlist for targeted future adaptation, not an assertion that all ten projects have been integrated.
+
+## PBR texture baking contract
+
+`src/lib/bakeTextures.ts` now provides deterministic CPU-only map synthesis, bounded to 512×512 (potato/balanced/cinematic defaults 128/256/512) and cancellable by AbortSignal:
+- Albedo: unlit sRGB surface color with deterministic material variation and weathering.
+- Tangent normal: derived from the height field and tagged linear.
+- ORM: R=AO, G=roughness, B=metallic, A unused; data tagged linear.
+- Curvature: R=convex, G=concave, B=cavity.
+- Weathering: R=edge wear, G=rust, B=grime, A=dust.
+- Height: grayscale linear data.
+- `bakePresetMaterialTextures` uses the same lexicon preset, tier and seed, and only enables effects whose tier mode is explicitly baked.
+- `buildGodotPresetMaterialTres` creates a Compatibility-safe StandardMaterial3D template with explicit ORM channel mapping.
+
+Important delivery boundary: this first baker returns raw RGBA map buffers and a .tres resource string. PNG/WebP encoding, wiring those files into GeneratedGame/bundledAssets, writing a complete Godot project folder, Godot import validation and actual visual review are not yet complete. Do not mark the export pipeline as finished until those gates pass.
