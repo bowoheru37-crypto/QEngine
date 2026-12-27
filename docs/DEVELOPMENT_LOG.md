@@ -2706,3 +2706,9 @@ Online creative variation, offline game planning and local diffusion now reuse t
 ## 2026-12-28 — Role-aware Visual Lexicon batch
 
 The canonical lexicon now maps existing tags to asset roles across prop, HUD, parallax, texture, sprite/spritesheet/atlas, tile, VFX, mesh, shader, video and web. Online/offline/local diffusion paths share the same role tags. Sprite file format alone no longer implies humanoid anatomy; explicit character intent is required. Added tests for prop wear/materials, HUD negative space, VFX particles and coin sprite anatomy isolation. Previous head `6b73ef4` passed validation, API container, MCP, secret scan and site build; E2E was cancelled before tests began during container initialization. New role-matrix head still requires exact-head CI.
+
+
+
+## 2026-12-28 — Role-matrix test refinement
+
+The initial role matrix confirmed prop and HUD relevance and isolated one overly specific VFX test assertion: the lexicon's conflict resolver may choose a valid VFX alternative rather than `softParticles`. The test now accepts the valid VFX family. No production logic was changed for this test adjustment; exact-head CI must be rerun.
