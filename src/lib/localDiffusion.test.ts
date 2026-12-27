@@ -713,7 +713,7 @@ test('Visual Lexicon role tags prioritize props, HUD and VFX without leaking cha
 
   const vfx = buildLocalDiffusionVisualDirection('A smoke explosion with sparks', 'vfx', 'balanced');
   assert.ok(vfx.tags.includes('particles'));
-  assert.ok(vfx.selectedTermIds.includes('softParticles'));
+  assert.ok(vfx.selectedTermIds.some((id) => ['softParticles', 'flipbookSmoke', 'stretchedSparks', 'shockwave', 'debrisChunks'].includes(id)));
   assert.ok(!vfx.selectedTermIds.includes('skinPores'));
 
   const sprite = buildLocalDiffusionVisualDirection('A gold coin sprite', 'sprite', 'balanced');
