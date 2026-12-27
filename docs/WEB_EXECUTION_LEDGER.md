@@ -2716,3 +2716,13 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Tests added for invalid schema records, conflict references, negated and substring matches, tier mapping and plan receipts.
 - Earlier exact-head CI failures were analyzed from logs and corrected in later commits; no earlier result is treated as a pass for the current head. See PR #120 and its current exact-head run for status.
 - Remaining: role-aware feature routing across visual asset types, perceptual QA manifests, Godot editor/PBR round-trip, live user-owned model quality, physical low-entry Android profiling and complete exact-head CI.
+
+
+
+## 2026-12-28 — Visual Lexicon Asset Studio tier integration
+
+- Extended the existing quality-profile mapping to Asset Studio local image diffusion, local video diffusion, eight-view turnaround/regeneration and PBR baking.
+- Low-RAM detection can conservatively lower PBR baking to potato; it cannot raise quality above the selected QEngine profile.
+- Local diffusion tag inference now reuses the canonical token-boundary matcher and filters negated preset defaults.
+- Added regression coverage for local diffusion tier, explicit negative exclusions and video tier propagation.
+- Canonical contracts updated in `LOCAL_AI_GENERATION_CONTRACT.md` and `QENGINE_VISUAL_LEXICON_V2.md`. Exact-head CI still required.
