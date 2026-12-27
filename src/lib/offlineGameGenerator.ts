@@ -44,6 +44,7 @@ export interface OfflineGamePlan {
   archetype: OfflineGameArchetype;
   genre: string;
   /** True only when the prompt explicitly requests a boss-led shooter loop. */
+  shooter: boolean;
   bossShooter: boolean;
   theme: string;
   title: string;
@@ -336,10 +337,11 @@ ${localRefinementContext}`
     throw new RangeError('OFFLINE_GAME_SEED_INVALID');
   }
   const archetype = inferArchetype(prompt);
-  const bossShooter = archetype.archetype === 'arena' && hasPositivePromptMatch(
+  const shooter = archetype.archetype === 'arena' && hasPositivePromptMatch(
     prompt,
     /\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\b/iu,
-  ) && hasPositivePromptMatch(prompt, /\b(boss|bosses|boss fight|multi[ -]?phase|bos)\b/iu);
+  );
+  const bossShooter = shooter && hasPositivePromptMatch(prompt, /\b(boss|bosses|boss fight|multi[ -]?phase|bos)\b/iu);
   const theme = inferTheme(prompt);
   const fingerprint = hash32(variationSource.toLocaleLowerCase('id')).toString(16).padStart(8, '0');
   const mixedSeed = hash32(`${prompt.toLocaleLowerCase('id')}|${seed}`);
@@ -408,6 +410,7 @@ ${localRefinementContext}`
     fingerprint,
     archetype: archetype.archetype,
     genre: archetype.genre,
+    shooter,
     bossShooter,
     theme,
     title: subject ? `${theme} ${subject}` : `${theme} ${modeLabel[archetype.archetype]}`,
@@ -2168,18 +2171,18 @@ function initBoard(){board=Array.from({length:25},()=>Math.floor(rng()*4));}
 function sound(freq){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.value=freq;g.gain.setValueAtTime(.045,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.09);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.1);}catch(_){}}
 function updateHud(){scoreEl.textContent=String(score);creditsEl.textContent=String(credits);livesEl.textContent=String(lives);}
 function reset(){score=0;credits=50;lives=3;over=false;paused=false;elapsed=0;spawn=0;player={x:W*.5,y:H*.76,vy:0,grounded:true};enemies=[];shots=[];hostileShots=[];obstacles=[];towers=[];particles=[];boss=null;bossSpawned=false;kills=0;wave=1;fireCooldown=0;firing=false;initBoard();updateHud();hint.textContent=helpText();}
-function helpText(){if(C.bossShooter)return 'Move with touch drag / WASD. Hold touch or Space to fire. Survive waves and defeat each multi-phase boss.';if(C.archetype==='runner')return 'Tap / Space to jump over obstacles.';if(C.archetype==='puzzle')return 'Tap adjacent tiles of the same color to clear them.';if(C.archetype==='tower-defense')return 'Tap a lane to place a defense tower (cost 10).';return 'Drag to move. Avoid enemies; your pulse attacks automatically.';}
+function helpText(){if(C.shooter)return C.bossShooter?'Move with touch drag / WASD. Hold touch or Space to fire. Survive waves and defeat each multi-phase boss.':'Move with touch drag / WASD. Hold touch or Space to fire. Clear enemy waves.';if(C.archetype==='runner')return 'Tap / Space to jump over obstacles.';if(C.archetype==='puzzle')return 'Tap adjacent tiles of the same color to clear them.';if(C.archetype==='tower-defense')return 'Tap a lane to place a defense tower (cost 10).';return 'Drag to move. Avoid enemies; your pulse attacks automatically.';}
 function loseLife(){if(over)return;lives--;updateHud();if(lives<=0){over=true;hint.textContent='Game over — press Restart to play again.';sound(110);}}
 function burst(x,y,color){for(let i=0;i<8;i++)particles.push({x,y,vx:rand(-70,70),vy:rand(-80,45),life:rand(.2,.55),color});}
 function pointer(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
-canvas.addEventListener('pointerdown',e=>{e.preventDefault();canvas.setPointerCapture?.(e.pointerId);const p=pointer(e);if(over){reset();return;}if(C.bossShooter){player.x=clamp(p.x,18,W-18);player.y=clamp(p.y,35,H-24);firing=true;return;}if(C.archetype==='runner'){if(player.grounded){player.vy=-Math.max(330,H*.62);player.grounded=false;sound(420);}return;}if(C.archetype==='puzzle'){const size=Math.min((W-28)/5,(H-50)/5),ox=(W-size*5)/2,oy=(H-size*5)/2,cx=Math.floor((p.x-ox)/size),cy=Math.floor((p.y-oy)/size);if(cx>=0&&cx<5&&cy>=0&&cy<5)clearGroup(cy*5+cx);return;}if(C.archetype==='tower-defense'){const lane=clamp(Math.floor(p.y/(H/4)),0,3);if(credits>=10&&towers.filter(t=>t.lane===lane).length<5){credits-=10;towers.push({lane,x:W*.28+rand(-12,12),y:(lane+.5)*H/4,cool:0});updateHud();sound(520);}return;}player.x=p.x;player.y=p.y;});
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();canvas.setPointerCapture?.(e.pointerId);const p=pointer(e);if(over){reset();return;}if(C.shooter){player.x=clamp(p.x,18,W-18);player.y=clamp(p.y,35,H-24);firing=true;return;}if(C.archetype==='runner'){if(player.grounded){player.vy=-Math.max(330,H*.62);player.grounded=false;sound(420);}return;}if(C.archetype==='puzzle'){const size=Math.min((W-28)/5,(H-50)/5),ox=(W-size*5)/2,oy=(H-size*5)/2,cx=Math.floor((p.x-ox)/size),cy=Math.floor((p.y-oy)/size);if(cx>=0&&cx<5&&cy>=0&&cy<5)clearGroup(cy*5+cx);return;}if(C.archetype==='tower-defense'){const lane=clamp(Math.floor(p.y/(H/4)),0,3);if(credits>=10&&towers.filter(t=>t.lane===lane).length<5){credits-=10;towers.push({lane,x:W*.28+rand(-12,12),y:(lane+.5)*H/4,cool:0});updateHud();sound(520);}return;}player.x=p.x;player.y=p.y;});
 canvas.addEventListener('pointermove',e=>{if(e.buttons&&(C.archetype==='arena')){const p=pointer(e);player.x=clamp(p.x,18,W-18);player.y=clamp(p.y,35,H-24);}});
 canvas.addEventListener('pointerup',()=>{firing=false;});canvas.addEventListener('pointercancel',()=>{firing=false;});
 function clearGroup(index){const color=board[index],stack=[index],seen=new Set(stack),group=[];while(stack.length){const i=stack.pop();group.push(i);const x=i%5,y=Math.floor(i/5);for(const n of [x>0?i-1:-1,x<4?i+1:-1,y>0?i-5:-1,y<4?i+5:-1])if(n>=0&&!seen.has(n)&&board[n]===color){seen.add(n);stack.push(n);}}if(group.length<2){board[index]=(board[index]+1)%4;sound(260);return;}for(const i of group)board[i]=-1;score+=group.length*10;updateHud();sound(660);for(let i=0;i<25;i++)if(board[i]<0)board[i]=Math.floor(rng()*4);}
-window.addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(e.key===' '){e.preventDefault();if(C.archetype==='runner'&&player.grounded){player.vy=-Math.max(330,H*.62);player.grounded=false;}if(C.bossShooter)firing=true;}if(e.key.toLowerCase()==='p')paused=!paused;});
+window.addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(e.key===' '){e.preventDefault();if(C.archetype==='runner'&&player.grounded){player.vy=-Math.max(330,H*.62);player.grounded=false;}if(C.shooter)firing=true;}if(e.key.toLowerCase()==='p')paused=!paused;});
 window.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key===' ')firing=false;});
 function update(dt){if(over||paused)return;elapsed+=dt;spawn-=dt;const speed=90+C.difficulty*16+Math.min(elapsed*1.7,90);
-if(C.archetype==='arena'){const dx=(keys.has('arrowright')||keys.has('d')?1:0)-(keys.has('arrowleft')||keys.has('a')?1:0),dy=(keys.has('arrowdown')||keys.has('s')?1:0)-(keys.has('arrowup')||keys.has('w')?1:0);player.x=clamp(player.x+dx*230*dt,15,W-15);player.y=clamp(player.y+dy*230*dt,45,H-20);if(C.bossShooter){
+if(C.archetype==='arena'){const dx=(keys.has('arrowright')||keys.has('d')?1:0)-(keys.has('arrowleft')||keys.has('a')?1:0),dy=(keys.has('arrowdown')||keys.has('s')?1:0)-(keys.has('arrowup')||keys.has('w')?1:0);player.x=clamp(player.x+dx*230*dt,15,W-15);player.y=clamp(player.y+dy*230*dt,45,H-20);if(C.shooter){
   fireCooldown-=dt;
   if(firing&&fireCooldown<=0&&shots.length<36){shots.push({x:player.x,y:player.y-16,vx:0,vy:-520,life:1.5});fireCooldown=.16;sound(520);}
   if(spawn<=0&&!boss){enemies.push({x:rand(24,W-24),y:-18,r:rand(10,16),hp:1+C.difficulty*.35,kind:'raider'});spawn=clamp(.9-C.difficulty*.08,.35,.85);}
@@ -2198,7 +2201,7 @@ function render(){ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);if(sceneImage.complete&
 if(C.archetype==='puzzle'){const size=Math.min((W-28)/5,(H-50)/5),gap=5,ox=(W-size*5)/2,oy=(H-size*5)/2,cols=[accent,gold,danger,'#a5b4fc'];board.forEach((v,i)=>{const x=ox+(i%5)*size,y=oy+Math.floor(i/5)*size;ctx.fillStyle=cols[v]||'#64748b';ctx.beginPath();ctx.roundRect(x+gap,y+gap,size-gap*2,size-gap*2,9);ctx.fill();});}
 else if(C.archetype==='runner'){const floor=H*.82;ctx.fillStyle=accent+'55';ctx.fillRect(0,floor,W,H-floor);for(const o of obstacles){ctx.fillStyle=danger;ctx.fillRect(o.x,floor-o.h,o.w,o.h);}polygon(player.x,player.y,18,4,Math.PI/4,gold);}
 else if(C.archetype==='tower-defense'){for(let i=1;i<4;i++){ctx.strokeStyle='#ffffff28';ctx.beginPath();ctx.moveTo(0,i*H/4);ctx.lineTo(W,i*H/4);ctx.stroke();}for(const t of towers){polygon(t.x,t.y,14,6,0,accent);}for(const e of enemies)polygon(e.x,e.y,e.r,5,Math.PI/5,danger);}
-else{for(const e of enemies)polygon(e.x,e.y,e.r,6,elapsed,danger);if(C.bossShooter){for(const s of shots){ctx.fillStyle=gold;ctx.fillRect(s.x-2,s.y-10,4,12);}for(const s of hostileShots){ctx.fillStyle=danger;ctx.beginPath();ctx.arc(s.x,s.y,5,0,Math.PI*2);ctx.fill();}ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(15,14);ctx.lineTo(0,8);ctx.lineTo(-15,14);ctx.closePath();ctx.fill();ctx.restore();if(boss){ctx.fillStyle=danger;ctx.fillRect(boss.x-boss.w/2,boss.y-boss.h/2,boss.w,boss.h);ctx.fillStyle='#0f172a';ctx.fillRect(boss.x-boss.w/2,boss.y-boss.h/2-12,boss.w,6);ctx.fillStyle=gold;ctx.fillRect(boss.x-boss.w/2,boss.y-boss.h/2-12,boss.w*(boss.hp/boss.maxHp),6);ctx.fillStyle='#fff';ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.fillText('BOSS · PHASE '+boss.phase,boss.x,boss.y-boss.h/2-18);}}else{polygon(player.x,player.y,17,4,Math.PI/4,accent);ctx.strokeStyle=gold;ctx.lineWidth=2;ctx.beginPath();ctx.arc(player.x,player.y,25+Math.sin(elapsed*5)*3,0,Math.PI*2);ctx.stroke();}}
+else{for(const e of enemies)polygon(e.x,e.y,e.r,6,elapsed,danger);if(C.shooter){for(const s of shots){ctx.fillStyle=gold;ctx.fillRect(s.x-2,s.y-10,4,12);}for(const s of hostileShots){ctx.fillStyle=danger;ctx.beginPath();ctx.arc(s.x,s.y,5,0,Math.PI*2);ctx.fill();}ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(15,14);ctx.lineTo(0,8);ctx.lineTo(-15,14);ctx.closePath();ctx.fill();ctx.restore();if(boss){ctx.fillStyle=danger;ctx.fillRect(boss.x-boss.w/2,boss.y-boss.h/2,boss.w,boss.h);ctx.fillStyle='#0f172a';ctx.fillRect(boss.x-boss.w/2,boss.y-boss.h/2-12,boss.w,6);ctx.fillStyle=gold;ctx.fillRect(boss.x-boss.w/2,boss.y-boss.h/2-12,boss.w*(boss.hp/boss.maxHp),6);ctx.fillStyle='#fff';ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.fillText('BOSS · PHASE '+boss.phase,boss.x,boss.y-boss.h/2-18);}}else{polygon(player.x,player.y,17,4,Math.PI/4,accent);ctx.strokeStyle=gold;ctx.lineWidth=2;ctx.beginPath();ctx.arc(player.x,player.y,25+Math.sin(elapsed*5)*3,0,Math.PI*2);ctx.stroke();}}
 for(const p of particles){ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4);}ctx.globalAlpha=1;
 if(paused||over){ctx.fillStyle='#020617bb';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='700 24px system-ui';ctx.fillText(over?'GAME OVER':'PAUSED',W/2,H/2);ctx.font='12px system-ui';ctx.fillText('Tap Restart to continue',W/2,H/2+25);}}
 function loop(now){const dt=Math.min(.04,Math.max(0,(now-last)/1000||0));last=now;if(!document.hidden)update(dt);render();requestAnimationFrame(loop);}
@@ -2239,8 +2242,8 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     summary: plan.bossShooter
       ? `Offline top-down boss shooter: touch/keyboard movement, player-fired projectiles, enemy waves, boss encounters and three escalating boss attack phases. Theme: ${plan.theme}.`
       : `Offline procedural ${plan.archetype} prototype for the ${plan.theme.toLocaleLowerCase('id')} theme. The concept is derived locally from the prompt and variation seed.`, 
-    controls: plan.bossShooter
-      ? ['Mobile: drag to steer; hold the playfield to fire', 'Desktop: WASD / Arrow keys to move; hold Space to fire; P to pause', 'Defeat enemy waves and each multi-phase boss']
+    controls: plan.shooter
+      ? ['Mobile: drag to steer; hold the playfield to fire', 'Desktop: WASD / Arrow keys to move; hold Space to fire; P to pause', ...(plan.bossShooter ? ['Defeat enemy waves and each multi-phase boss'] : ['Clear enemy waves'])]
       : plan.archetype === 'runner'
       ? ['Mobile: tap the play area to jump', 'Desktop: Space to jump; P to pause']
       : plan.archetype === 'puzzle'
@@ -2258,7 +2261,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
       'Seeded palette and geometric character/enemy silhouettes',
       'Procedural particles and Web Audio oscillator effects',
       'Responsive HUD and touch interaction layout',
-      ...(plan.bossShooter ? ['Manual player-fired projectile system with bounded projectile pool', 'Enemy wave progression and boss encounter state machine with three attack phases', 'Boss health bar and phase-specific radial attack patterns'] : []),
+      ...(plan.shooter ? ['Manual player-fired projectile system with bounded projectile pool', 'Enemy wave progression and boss encounter state machine with three attack phases', 'Boss health bar and phase-specific radial attack patterns'] : []),
     ],
     bundledAssets: generatedAssets,
     htmlGame: buildOfflineHtml(plan, toSvgDataUrl(sceneSvg)),
@@ -2268,7 +2271,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     godotAssetsScript: '',
     godotShader: '',
     godotExportPreset: '',
-    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; gameplay=${plan.bossShooter ? 'boss-shooter' : 'archetype-default'}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact. Visual Lexicon v2: preset=${plan.visualLexicon.presetId ?? 'scene-adaptive'}; tier=${plan.visualLexicon.tier}; positive tokens=${plan.visualLexicon.positivePrompt}; negative constraints=${plan.visualLexicon.negativePrompt}; runtime terms=${plan.visualLexicon.runtimeTermIds.join(', ')} (${plan.visualLexicon.runtimeCost}/${plan.visualLexicon.runtimeBudget} GPU budget). Runtime terms are a plan, not proof that this lightweight Canvas renderer implements every effect.${plan.characterAsset ? ` Character sheet yaw views are camera projections of one shared ${(plan.constructionPlan?.loomisMetrics.headUnits ?? 7.5)}-head anatomical mesh: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°. A separate camera matrix reuses the same geometry for orthographic, eye-level/high-angle/low-angle perspective and isometric views. Constructive drawing plan: ${plan.constructionPlan?.promptGuidance ?? ''}. Photorealism evidence boundary: ${plan.constructionPlan?.photorealismProfile.evidenceBoundary ?? 'not-requested'}.` : ''}`,
+    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; gameplay=${plan.bossShooter ? 'boss-shooter' : plan.shooter ? 'shooter' : 'archetype-default'}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact. Visual Lexicon v2: preset=${plan.visualLexicon.presetId ?? 'scene-adaptive'}; tier=${plan.visualLexicon.tier}; positive tokens=${plan.visualLexicon.positivePrompt}; negative constraints=${plan.visualLexicon.negativePrompt}; runtime terms=${plan.visualLexicon.runtimeTermIds.join(', ')} (${plan.visualLexicon.runtimeCost}/${plan.visualLexicon.runtimeBudget} GPU budget). Runtime terms are a plan, not proof that this lightweight Canvas renderer implements every effect.${plan.characterAsset ? ` Character sheet yaw views are camera projections of one shared ${(plan.constructionPlan?.loomisMetrics.headUnits ?? 7.5)}-head anatomical mesh: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°. A separate camera matrix reuses the same geometry for orthographic, eye-level/high-angle/low-angle perspective and isometric views. Constructive drawing plan: ${plan.constructionPlan?.promptGuidance ?? ''}. Photorealism evidence boundary: ${plan.constructionPlan?.photorealismProfile.evidenceBoundary ?? 'not-requested'}.` : ''}`,
     godotModules: [],
     promptUsed: prompt,
   };
