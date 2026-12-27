@@ -1,4 +1,3 @@
-import { hashString32 } from './proceduralRefinement.ts';
 import type { VisualTier } from './visualLexicon.ts';
 
 export type ProceduralMaterialKind = 'stone' | 'wood' | 'metal' | 'soil' | 'fabric' | 'organic' | 'generic';
