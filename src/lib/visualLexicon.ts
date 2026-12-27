@@ -253,7 +253,7 @@ const VISUAL_TAG_SYNONYMS: Record<string, readonly string[]> = {
   portrait: ['potret'],
   underwater: ['bawah air', 'bawah laut'],
   water: ['air', 'perairan'],
-  street: ['jalan', 'jalanan'],
+  street: ['jalan', 'jalanan', 'kota'],
   wet: ['basah', 'genangan'],
   rain: ['hujan'],
   building: ['bangunan', 'gedung'],
