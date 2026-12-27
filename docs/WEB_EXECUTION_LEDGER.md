@@ -2157,3 +2157,21 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Exact-head E2E covers the simulated local service, secret scan, no initial local request, user gesture, candidate advisory, no auth header and offline generation with zero hosted provider/assist calls.
 - Lighthouse three-run medians: Performance 99, Accessibility/Best Practices/SEO 100, LCP 1,890.65ms, CLS 0, TBT 0ms, unused JS reduction 64.79%; guest auth JS 0 bytes.
 - Remaining acceptance gates: real GGUF inference/weight licensing, GitHub Pages origin Local Network Access permission + llama-server CORS on actual browsers, visual quality review, and physical itel A70/low-memory profiling.
+
+
+## 2026-12-27 — Local AI and generator acceptance checkpoint
+
+| Area | Current evidence | Status / remaining gate |
+|---|---|---|
+| Prompt semantics and creative variation | Fresh seed by default; explicit-seed replay; semantic prompt features; visual/gameplay seed separation; negative-constraint priority; tests on current branch | CI-covered; human-rated corpus/perceptual diversity review still required |
+| Local knowledge and skills | Bounded user-taught memory plus built-in skill notes; lexical retrieval and explicit user control | Implemented; not neural self-training or vector retrieval |
+| Art construction | Loomis-informed proportions, gesture/construction guidance, art-style profiles, anatomy/negative-space/Notan checks | Planner and structural checks implemented; artist-quality pixel review pending |
+| Character views | Shared 3D humanoid source projected into eight orthographic yaw views; separate perspective/elevation/isometric camera studies; rig validation | Structural tests pass; actual rendered identity/anatomy/occlusion review pending |
+| Offline asset generation | Procedural SVG, WAV, atlas, tile, static GLB proxy and bounded refinement | CI-covered; outputs remain procedural/proxy quality, not photorealistic learned-model output |
+| Local neural models | Optional loopback-only llama.cpp and stable-diffusion.cpp image/video adapters; external user-owned weights; no hosted fallback in strict local mode | Adapter/mock/E2E coverage only; live model + browser permission/CORS acceptance pending |
+| Security and mobile | Private-host allowlisting, bounded payloads/output, lazy optional companion use, mobile asset budget | CI/security checks pass; physical low-entry Android resource/thermal testing pending |
+| Repository hygiene | Existing canonical modules reused; no new files/packages/dependencies added in this audit | Preserve; no broad deduplication/deletion without symbol/reference proof |
+
+- Branch: `feat/art-style-intelligence-foundation`; PR #116 Draft/open/unmerged; 131 commits ahead / 0 behind `main` at audited head `7982fc9e7f95f58bfc23c00c8399ae5867c1f5f8`.
+- Six exact-head workflow families passed (Validate, Web E2E, Build/Deploy, Agent API, MCP Bridge, Secret Scanning). A documentation-only commit was subsequently added to the branch; fresh exact-head CI is required for the new head.
+- Release decision: **not merge-ready** until live local model inference, perceptual eight-view/artifact review, deployed-origin loopback permissions/CORS, and physical low-memory Android tests are recorded.
