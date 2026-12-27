@@ -2704,3 +2704,15 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - This is a continuation of merged PR #116, not a recreation. No duplicate lexicon, asset store, generator, runtime dependency or renderer is planned.
 - Current phase: Phase 1 — schema integrity and deterministic semantic matching. Production code has not yet changed at this documentation checkpoint. Exact-head tests and CI will be recorded after each source/test commit; historical PR #116 CI is not transferred to this branch.
 - Manual acceptance remains open: real local diffusion model output, human review of eight-view identity/anatomy/silhouette/camera, Godot editor PBR save/reopen, and physical low-entry Android profiling.
+
+
+
+## 2026-12-28 — Visual Lexicon implementation progress (PR #120)
+
+- Branch: `feat/visual-lexicon-ecosystem-v1`; PR #120 remains Draft; main is unchanged.
+- Implemented in canonical `src/lib/visualLexicon.ts`: deeper v2 record validation, token-boundary matching, negation-aware preset selection and Indonesian aliases; no second lexicon or NLP dependency.
+- Implemented tier mapping in `visualTierForQualityPreset`: low-entry Android → potato, mid-mobile → balanced, desktop-ultra → cinematic. Server creative variation and offline generation receive the same mapped tier; explicit offline tier override remains authoritative.
+- Online/offline plans now expose bounded lexicon receipts (version, selected implementation modes, prompt character count, runtime cost/budget) and explicitly distinguish prompt-only/fake modes from runtime features.
+- Tests added for invalid schema records, conflict references, negated and substring matches, tier mapping and plan receipts.
+- Earlier exact-head CI failures were analyzed from logs and corrected in later commits; no earlier result is treated as a pass for the current head. See PR #120 and its current exact-head run for status.
+- Remaining: role-aware feature routing across visual asset types, perceptual QA manifests, Godot editor/PBR round-trip, live user-owned model quality, physical low-entry Android profiling and complete exact-head CI.
