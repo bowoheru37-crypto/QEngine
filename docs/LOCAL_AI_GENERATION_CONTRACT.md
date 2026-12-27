@@ -603,7 +603,7 @@ License gate: review source-code license, model-weight license, tokenizer/voice 
 
 The selected runtime candidate for the first neural inference path is **Hugging Face Transformers.js** (Apache-2.0 runtime) backed by ONNX Runtime Web. It supports browser-side NLP, vision, audio and multimodal pipelines with WASM/CPU fallback and optional WebGPU acceleration. This is a candidate selection, not a claim that the runtime is installed. The package is intentionally not added to dependencies in this change because the repository uses a frozen Bun lockfile and this environment cannot regenerate it; adding only a package.json entry would break reproducible CI.
 
-Before the runtime is installed, `src/lib/localAiRuntimePolicy.ts` provides the tested, fail-closed device and model budget policy:
+Before the runtime is installed, `src/lib/localAiRuntimePolicy.ts` provides local-only device capability detection plus the tested, fail-closed device and model budget policy. Hardware signals are read in memory and are never transmitted or persisted:
 - Unknown memory receives a conservative 128 MiB model ceiling.
 - Reported memory at or below 2 GiB disables neural model execution.
 - Low-RAM mode clamps model allowance to 64 MiB.
