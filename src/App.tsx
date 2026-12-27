@@ -776,7 +776,7 @@ export function App() {
   ): Promise<boolean> => {
     try {
       const { generateOfflineGame } = await import('./lib/offlineGameGenerator');
-      const generated = generateOfflineGame({ prompt: promptToUse, localMemoryContext, localRefinementContext });
+      const generated = generateOfflineGame({ prompt: promptToUse, localMemoryContext, localRefinementContext, qualityPreset: engineSettings.qualityPreset });
       generated.projectId = createAssetProjectId();
       const seenAssetIds = new Set<string>();
       generated.bundledAssets = [...assets, ...(generated.bundledAssets ?? [])]
