@@ -2,7 +2,8 @@ import { VISUAL_LEXICON, type VisualTier } from './visualLexicon.ts';
 import { listStoredAssets, saveStoredAssets } from './assetStore';
 import { inspectProjectAssetFile } from './projectAssetImport';
 import { sha256Hex } from './projectAssetBundle';
-import { serializeAssetManifest } from './assetManifest';
+import { serializeAssetManifest, validateAssetManifest } from './assetManifest';
+import { getStoredProjectGraph, saveStoredProjectGraph } from './projectGraphStore';
 import type { QEngineAssetRecord } from '../types/assets';
 
 export type ProceduralMaterialKind = 'stone' | 'wood' | 'metal' | 'soil' | 'fabric' | 'organic' | 'generic';
@@ -484,11 +485,61 @@ export async function encodeBakedTextureSet(
   return { blobs, formats, totalBytes };
 }
 
-/**
- * Persists the encoded PBR maps through QEngine's canonical IndexedDB asset
- * store. Content hashes make IDs stable; existing matching assets are reused.
- * The asset-store transaction remains the authority for quotas and races.
- */
+async function syncBakedTextureReferences(
+  projectId: string,
+  ownerId: string,
+  assets: Record<BakedTextureMapName, QEngineAssetRecord>,
+  signal?: AbortSignal,
+): Promise<void> {
+  const pbrRoles = TEXTURE_MAP_NAMES.map((name) => `pbr.${name}`);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    abortIfNeeded(signal);
+    const [current, storedAssets] = await Promise.all([
+      getStoredProjectGraph(projectId),
+      listStoredAssets(projectId),
+    ]);
+    const updatedAt = new Date().toISOString();
+    const preservedReferences = (current?.assetManifest.references ?? []).filter((reference) =>
+      !(reference.ownerType === 'game' && reference.ownerId === ownerId && pbrRoles.includes(reference.role)),
+    );
+    const assetManifest = validateAssetManifest({
+      schemaVersion: 'qengine.assets/v1',
+      projectId,
+      updatedAt,
+      assets: storedAssets,
+      references: [
+        ...preservedReferences,
+        ...TEXTURE_MAP_NAMES.map((name) => ({
+          assetId: assets[name].id,
+          ownerType: 'game' as const,
+          ownerId,
+          role: `pbr.${name}`,
+        })),
+      ],
+      ...(current?.assetManifest.legacyEntries ? { legacyEntries: current.assetManifest.legacyEntries } : {}),
+    });
+    try {
+      await saveStoredProjectGraph({
+        schemaVersion: 'qengine.project-graph/v1',
+        projectId,
+        name: current?.name ?? `Project ${projectId}`,
+        createdAt: current?.createdAt ?? updatedAt,
+        updatedAt,
+        revision: current?.revision ?? 0,
+        documents: current?.documents ?? [],
+        assetManifest,
+      }, { expectedRevision: current?.revision ?? 0 });
+      return;
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'PROJECT_GRAPH_REVISION_CONFLICT' || attempt === 2) {
+        throw error;
+      }
+    }
+  }
+  throw new Error('PROJECT_GRAPH_REFERENCE_SYNC_FAILED');
+}
+
+/** CPU-baked PBR set persistence plus CAS-safe game-role references in the canonical project graph. */
 export async function persistBakedTextureSet(
   projectId: string,
   baked: BakedTextureSet,
@@ -599,5 +650,6 @@ export async function persistBakedTextureSet(
   }
   abortIfNeeded(options.signal);
   if (entries.length) await saveStoredAssets(projectId, entries, options);
+  await syncBakedTextureReferences(projectId, ownerId, result, options.signal);
   return result;
 }
