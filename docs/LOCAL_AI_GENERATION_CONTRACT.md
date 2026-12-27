@@ -597,3 +597,22 @@ Routing defaults to in-process capabilities only. App-process analysis is disabl
 The existing `aiLearningMemory.ts` provides bounded lexical note retrieval, not embedding-based semantic search. `conceptIntelligence.ts` provides deterministic heuristic prompt analysis, not a neural LLM. Procedural audio/video/3D-proxy output must not be described as neural generation or production-ready output. Runtime status is not proof of visual quality or target-device performance.
 
 License gate: review source-code license, model-weight license, tokenizer/voice assets and training-data provenance separately before adding any third-party runtime or model. Do not vendor model weights into the web bundle or repository.
+
+
+## 11. Browser-local neural runtime selection and resource guard
+
+The selected runtime candidate for the first neural inference path is **Hugging Face Transformers.js** (Apache-2.0 runtime) backed by ONNX Runtime Web. It supports browser-side NLP, vision, audio and multimodal pipelines with WASM/CPU fallback and optional WebGPU acceleration. This is a candidate selection, not a claim that the runtime is installed. The package is intentionally not added to dependencies in this change because the repository uses a frozen Bun lockfile and this environment cannot regenerate it; adding only a package.json entry would break reproducible CI.
+
+Before the runtime is installed, `src/lib/localAiRuntimePolicy.ts` provides the tested, fail-closed device and model budget policy:
+- Unknown memory receives a conservative 128 MiB model ceiling.
+- Reported memory at or below 2 GiB disables neural model execution.
+- Low-RAM mode clamps model allowance to 64 MiB.
+- 4 GiB devices are limited to 128 MiB; 6 GiB to 384 MiB; larger devices to 768 MiB.
+- Embedding/audio and vision tasks receive tighter budgets than language models.
+- WebGPU is selected only when available, not in data-saver mode, and reported memory exceeds 4 GiB; otherwise WASM/CPU is selected.
+- Worker concurrency is capped at two.
+- Model files must already be local. Automatic downloads, remote model loading, external network access and remote fallbacks are disabled.
+
+These are conservative admission-control heuristics, not measured memory guarantees. Real limits must be tuned from physical-device profiling. Browser-reported memory is approximate and may be unavailable. Runtime code, WASM binaries, model weights, tokenizer and model-specific licenses still require review and local packaging before inference can be marked available.
+
+Model weights have their own license and acceptable-use terms, separate from the Apache-2.0 runtime. Model download can be a one-time user-controlled setup step only if the user chooses it; fully offline operation requires preloading the model and runtime assets locally.
