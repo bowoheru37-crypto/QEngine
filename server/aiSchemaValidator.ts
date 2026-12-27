@@ -221,7 +221,14 @@ export function validateGeneratedGamePayload(
 
 export function validateRefinedGamePayload(
   raw: string,
-  options: { includeGodot: boolean; fallbackTitle?: string; fallbackSummary?: string },
+  options: {
+    includeGodot: boolean;
+    fallbackTitle?: string;
+    fallbackSummary?: string;
+    prompt?: string;
+    genre?: string;
+    controls?: string[];
+  },
 ): ValidatedRefinedGamePayload {
   const parsed = parseStructuredJsonObject(raw);
   const htmlGame = typeof parsed.htmlGame === 'string' ? parsed.htmlGame.trim() : '';
@@ -229,9 +236,20 @@ export function validateRefinedGamePayload(
     throw new Error('GENERATED_HTML_INVALID');
   }
 
+  const title = readCleanString(parsed, 'title', 120, options.fallbackTitle || 'QEngine Game');
+  const summary = readCleanString(parsed, 'summary', 1000, options.fallbackSummary || '');
+  if (typeof options.prompt === 'string' && options.prompt.trim()) {
+    validateRequestedGameplayIntent(options.prompt, {
+      genre: typeof options.genre === 'string' ? options.genre : '',
+      summary,
+      controls: Array.isArray(options.controls) ? options.controls : [],
+      htmlGame,
+    });
+  }
+
   return {
-    title: readCleanString(parsed, 'title', 120, options.fallbackTitle || 'QEngine Game'),
-    summary: readCleanString(parsed, 'summary', 1000, options.fallbackSummary || ''),
+    title,
+    summary,
     changeNotes: readCleanString(parsed, 'changeNotes', 400, 'Game updated.'),
     htmlGame,
     godotMainScene: options.includeGodot ? readCleanString(parsed, 'godotMainScene', 80_000, '') : '',
