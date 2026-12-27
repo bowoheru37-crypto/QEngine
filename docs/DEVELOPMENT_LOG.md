@@ -2002,3 +2002,11 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Correction is test-only: assert the successful local-generation notification and request contract, then select `Inspektor (1)` and assert the staged filename + provenance summary. No production code, API contract, CORS policy, auth boundary, runtime URL policy, resource limit, Lighthouse threshold, or low-RAM setting changed.
 - This validates staging in the UI queue, not permanent Project Asset Library persistence. A separate explicit user action / persistence test remains required before claiming durable project storage.
 - New test commit: `114892e1ecf470ac7de2b52074348657b78e15e6`. Await exact-head CI before marking the E2E failure resolved.
+
+
+## 2026-12-27 — Inspector persistence and image generation lifecycle hardening
+- Added an explicit Project Asset Library action for assets currently staged in Asset Studio's Inspector. It reuses the existing canonical byte inspection, MIME/signature checks, SHA-256 generation, count/size limits and IndexedDB write transaction rather than introducing another store or parallel import path.
+- Generated assets are labelled `source: generated` in the canonical manifest. The Inspector queue remains temporary until the user confirms persistence.
+- Added AbortController ownership and a visible cancel action for single-image local diffusion. Capability negotiation, image generation fetch and final Inspector append now honor the same abort lifecycle; cancellation cannot append a late result after optional tile refinement.
+- Added focused adapter unit coverage for already-aborted and in-flight image requests, plus browser acceptance for runtime 503 failure, cancellation, Inspector-to-library transfer, provenance, exact Blob bytes and recovery after full page reload and reopening the saved local project.
+- Synthetic browser and CI evidence is not a substitute for live local model inference or physical low-entry Android memory/thermal profiling; those remain separate acceptance gates.
