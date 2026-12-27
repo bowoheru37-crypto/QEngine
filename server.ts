@@ -443,17 +443,27 @@ function requireAgentAuth(req: Request, res: Response, next: NextFunction): void
 
 function mapGeminiError(err: unknown): { status: number; message: string } {
   const msg = err instanceof Error ? err.message : String(err);
-  if (msg === 'OPENAI_API_KEY_MISSING' || msg === 'AI_PROVIDER_NOT_CONFIGURED') {
-    return { status: 503, message: 'AI_PROVIDER_NOT_CONFIGURED: provider berbayar dinonaktifkan permanen oleh kebijakan zero-fee. Gemini hanya aktif dengan Free Tier terkonfirmasi dan shared-key opt-in; jika tidak, gunakan generator lokal.' };
-  }
-  if (msg === 'AI_PROVIDER_INVALID') {
-    return { status: 500, message: 'Konfigurasi AI_PROVIDER tidak valid. Gunakan auto, openai, atau gemini.' };
-  }
-  if (msg === 'GEMINI_API_KEY_MISSING') {
+  if (msg === 'OPENAI_API_KEY_MISSING' || msg === 'AI_PROVIDER_NOT_CONFIGURED' || msg === 'GEMINI_API_KEY_MISSING') {
     return {
       status: 503,
-      message:
-        'GEMINI_API_KEY belum terpasang di Settings > Secrets. Tambahkan key Gemini untuk menjalankan generator game.',
+      message: 'Layanan AI online belum tersedia saat ini. Anda tetap dapat menggunakan generator lokal.',
+    };
+  }
+  if (msg === 'AI_PROVIDER_INVALID') {
+    return {
+      status: 503,
+      message: 'Layanan AI belum siap digunakan. Silakan coba lagi nanti atau gunakan generator lokal.',
+    };
+  }
+  if (
+    msg === 'GENERATED_GAMEPLAY_GENRE_MISMATCH' ||
+    msg === 'GENERATED_SHOOTER_CONTROLS_MISSING' ||
+    msg === 'GENERATED_SHOOTER_PROJECTILE_SYSTEM_MISSING' ||
+    msg === 'GENERATED_BOSS_SHOOTER_CONTRACT_MISSING'
+  ) {
+    return {
+      status: 502,
+      message: 'Hasil game belum sesuai dengan genre dan mekanik yang diminta. Silakan coba lagi atau perjelas instruksi permainan.',
     };
   }
   if (msg === 'GENERATED_GODOT_INVALID') {
@@ -477,30 +487,30 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
   if (/OPENAI_API_ERROR_(401|403)|PERMISSION_DENIED|API_KEY_INVALID|\\b403\\b|\\b401\\b/i.test(msg)) {
     return {
       status: 403,
-      message: 'Akses provider AI ditolak. Periksa credential provider pada konfigurasi server secrets.',
+      message: 'Layanan AI tidak dapat diakses saat ini. Silakan coba lagi nanti.',
     };
   }
   if (/OPENAI_API_ERROR_429|RESOURCE_EXHAUSTED|\\b429\\b/i.test(msg)) {
     return {
       status: 429,
-      message: 'Kuota atau rate limit provider AI tercapai. Periksa limit akun provider atau coba kembali setelah jeda.',
+      message: 'Batas penggunaan layanan AI tercapai. Coba kembali setelah jeda atau gunakan generator lokal.',
     };
   }
   if (/UNAVAILABLE|503|DEADLINE_EXCEEDED|504/i.test(msg)) {
     return {
       status: 503,
-      message: 'Server AI sedang padat sementara (503). Silakan klik Buat Game lagi dalam beberapa detik.',
+      message: 'Layanan AI sedang sibuk. Silakan coba lagi sebentar atau gunakan generator lokal.',
     };
   }
   if (/NOT_FOUND|404/i.test(msg)) {
     return {
       status: 502,
-      message: 'Model Gemini yang diminta tidak tersedia. Periksa konfigurasi model.',
+      message: 'Layanan AI yang dipilih sementara tidak tersedia. Silakan coba lagi nanti.',
     };
   }
   return {
     status: 500,
-    message: `Gagal memproses permintaan AI: ${msg.slice(0, 220)}`,
+    message: 'Permintaan belum dapat diproses. Silakan coba lagi atau gunakan generator lokal.',
   };
 }
 
@@ -1052,7 +1062,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       onProgress?.({
         id: 'generating',
         status: 'active',
-        label: `Mencoba ulang otomatis (antrean Gemini #${attempt})...`,
+        label: 'Mencoba kembali secara otomatis...',
       });
     },
     signal: pipelineSignal,
@@ -1066,7 +1076,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
 
   if (useOpenAiFirst) {
     try {
-      onProgress?.({ id: 'generating', status: 'active', label: 'Mengecek provider gratis yang diizinkan...' });
+      onProgress?.({ id: 'generating', status: 'active', label: 'Memeriksa ketersediaan layanan AI...' });
       rawText = await generateWithOpenAI();
     } catch (openaiError) {
       if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
@@ -1074,8 +1084,8 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       onProgress?.({
         id: 'generating',
         status: 'active',
-        label: 'OpenAI tidak tersedia; beralih ke Gemini yang diizinkan...',
-        detail: 'Fallback hanya memakai Gemini yang sudah dikonfirmasi Free Tier; provider berbayar tidak tersedia.',
+        label: 'Menyiapkan jalur pembuatan alternatif...',
+        detail: 'Proses akan mengikuti batas penggunaan layanan yang tersedia.',
       });
       rawText = await runGeminiWithRetry();
     }
@@ -1089,8 +1099,8 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       onProgress?.({
         id: 'generating',
         status: 'active',
-        label: 'Gemini tidak tersedia; provider berbayar diblokir...',
-        detail: 'Provider berbayar diblokir oleh kebijakan zero-fee; tidak ada fallback berbayar.',
+        label: 'Menyiapkan jalur pembuatan alternatif...',
+        detail: 'Proses akan mengikuti kebijakan layanan yang aktif.',
       });
       rawText = await generateWithOpenAI();
     }
@@ -1181,12 +1191,11 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       });
     } catch (refinementError) {
       if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
-      const message = refinementError instanceof Error ? refinementError.message : 'REFINEMENT_FAILED';
       onProgress?.({
         id: 'refining',
         status: 'done',
-        label: 'Refinement tambahan dilewati; hasil valid awal dipertahankan',
-        detail: message.slice(0, 180),
+        label: 'Penyempurnaan tambahan dilewati',
+        detail: 'Versi game yang sudah valid tetap digunakan.',
       });
       break;
     }
