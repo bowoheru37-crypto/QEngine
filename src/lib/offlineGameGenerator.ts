@@ -667,7 +667,7 @@ interface OfflineHumanoidProfile {
   hairStyle: 'short' | 'ponytail' | 'long_flowing' | 'twin_tails' | 'spiky';
   headgear: 'none' | 'mage_hat' | 'royal_crown' | 'knight_visor';
   cloak: boolean;
-  weapon: 'sword' | 'staff' | 'hammer' | 'bow' | 'lantern' | 'torch' | 'shield' | 'book' | 'orb';
+  weapon: 'sword' | 'staff' | 'hammer' | 'bow' | 'lantern' | 'torch' | 'shield' | 'book' | 'orb' | 'spear' | 'compass';
   weaponHand: 'left' | 'right';
 }
 
@@ -747,6 +747,8 @@ function inferOfflineHumanoidProfile(prompt: string, plan: OfflineGamePlan): Off
     /\b(shield|buckler|perisai)\b/.test(text) ? 'shield' :
     /\b(grimoire|spellbook|tome|book|buku)\b/.test(text) ? 'book' :
     /\b(orb|crystal ball|magic sphere|bola kristal)\b/.test(text) ? 'orb' :
+    /\b(compass|kompas)\b/.test(text) ? 'compass' :
+    /\b(spear|halberd|lance|tombak|lembing)\b/.test(text) ? 'spear' :
     /\b(staff|wand|tongkat|sihir)\b/.test(text) ? 'staff' :
     /\b(hammer|maul|palu)\b/.test(text) ? 'hammer' :
     /\b(bow|archer|panah|busur)\b/.test(text) ? 'bow' :
@@ -947,7 +949,31 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
   const handX = (profile.weaponHand === 'left' ? -1 : 1) * 0.36 * widthScale * shoulderScale;
   const handY = 0.84 * heightScale;
   const handZ = 0.14;
-  if (profile.weapon === 'lantern') {
+  if (profile.weapon === 'spear') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY - 0.25, cz: handZ, rx: 0.016, rz: 0.016 },
+      { cx: handX, cy: handY + 0.2, cz: handZ, rx: 0.014, rz: 0.014 },
+      { cx: handX, cy: handY + 0.68, cz: handZ, rx: 0.014, rz: 0.014 },
+      { cx: handX, cy: handY + 0.78, cz: handZ, rx: 0.012, rz: 0.012 },
+    ], 5, secondary, true);
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY + 0.62, cz: handZ, rx: 0.014, rz: 0.014 },
+      { cx: handX, cy: handY + 0.72, cz: handZ, rx: 0.052, rz: 0.052 },
+      { cx: handX, cy: handY + 0.82, cz: handZ, rx: 0.006, rz: 0.006 },
+    ], 5, metal, true);
+  } else if (profile.weapon === 'compass') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY + 0.12, cz: handZ + 0.02, rx: 0.052, rz: 0.018 },
+      { cx: handX, cy: handY + 0.15, cz: handZ + 0.02, rx: 0.082, rz: 0.022 },
+      { cx: handX, cy: handY + 0.24, cz: handZ + 0.02, rx: 0.082, rz: 0.022 },
+      { cx: handX, cy: handY + 0.27, cz: handZ + 0.02, rx: 0.052, rz: 0.018 },
+    ], 7, gold, true);
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY + 0.14, cz: handZ + 0.044, rx: 0.006, rz: 0.006 },
+      { cx: handX + 0.018, cy: handY + 0.21, cz: handZ + 0.046, rx: 0.004, rz: 0.004 },
+      { cx: handX + 0.028, cy: handY + 0.24, cz: handZ + 0.046, rx: 0.002, rz: 0.002 },
+    ], 4, danger, true);
+  } else if (profile.weapon === 'lantern') {
     appendOfflineLoftedLimb(vertices, triangles, [
       { cx: handX, cy: handY + 0.02, cz: handZ, rx: 0.012, rz: 0.012 },
       { cx: handX, cy: handY + 0.26, cz: handZ + 0.01, rx: 0.014, rz: 0.014 },
