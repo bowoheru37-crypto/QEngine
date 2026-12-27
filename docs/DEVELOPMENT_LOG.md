@@ -2673,3 +2673,10 @@ No new registry, asset store, generator engine, runtime dependency or parallel s
 - The merged feature branch no longer needs separate promotion. Main is the canonical continuation point.
 - Remaining acceptance is deliberately open: Godot editor PBR import/visual save-reopen round-trip; perceptual eight-view identity/anatomy/silhouette/camera review; physical low-entry Android RAM/CPU/thermal/cancellation/recovery; live user-owned local model smoke; multilingual semantic retrieval/embedding quality. Track in #22, #36, #104, #105, #107, #109 and #112; do not close these issues without evidence.
 - No claim is made that CPU procedural output equals frontier paid neural generation. Strict local-only mode continues to forbid silent remote provider fallback.
+
+
+## 2026-12-28 — Visual Lexicon ecosystem continuation started
+
+A dedicated continuation branch `feat/visual-lexicon-ecosystem-v1` was created from main `d86052716b06577143fcc22fda04293c2aae2529`. The implementation plan is `docs/superpowers/plans/2026-12-28-visual-lexicon-ecosystem-v1.md`, indexed from `docs/INDEX.md`.
+
+The baseline audit confirmed the merged v2 lexicon and its existing integrations. Work will improve the current canonical owner `src/lib/visualLexicon.ts`, not create a parallel lexicon. First implementation batch is deep schema validation and deterministic, negation-aware preset matching with test-first coverage. Later phases will align quality tiers across online/offline generation, add bounded plan provenance, verify role-aware asset integration, and build perceptual/device acceptance evidence. Main remains unchanged; no merge is authorized.
