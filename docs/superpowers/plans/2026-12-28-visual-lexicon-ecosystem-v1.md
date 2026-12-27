@@ -178,3 +178,7 @@ This plan extends the already merged PR #116 foundation. It must not recreate it
 ### Audio modality isolation
 - Online creative variation now bypasses visual preset selection, prompt terms, negative visual guardrails and runtime feature planning when the resolved asset role is audio-only. The returned plan keeps empty, typed receipt fields for compatibility.
 - Added a regression test that audio-only prompts receive no visual lexicon directives or runtime features.
+
+
+### Audio-only empty plan typing fix — 2026-12-28
+- Typecheck found that the deliberately empty Visual Lexicon selection for audio-only tasks needed an explicit `unknown` bridge before the existing selection return type. Corrected without changing runtime behavior; exact-head CI must be rerun.
