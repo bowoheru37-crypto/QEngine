@@ -556,3 +556,10 @@ Do not mark live diffusion, photorealism, eight-view identity, GLB animation or 
 - Browser E2E simulates `navigator.deviceMemory = 2` before application initialization on a narrow mobile viewport. Acceptance checks that Asset Studio enables Low-RAM automatically, selects 4 base steps and disables second-pass refinement.
 - The canonical settings sanitizer additionally enforces a 384px image cap, 4 denoising steps and refinement off when Low-RAM mode is enabled, regardless of invalid persisted settings.
 - Three-run Lighthouse mobile audits and browser viewport assertions are synthetic performance evidence only. They cannot establish physical Android memory pressure, sustained thermal behavior or runtime model inference.
+
+### 20.6 Automated acceptance evidence — 2026-12-27
+- Tested PR head `c3198d8baf33d958be3937931c1b3067152b7b09` passed all five CI workflow families, including Chromium desktop/mobile E2E and three-run Lighthouse thresholds.
+- The E2E path verified local generation → Inspector → explicit save to Project Asset Library → canonical `source: generated` record → exact downloaded bytes → full reload → reopen the same local project → restore preview and identical bytes.
+- A mocked runtime 503 and user cancellation both left the Inspector count unchanged; image AbortSignal unit tests verified pre-aborted and in-flight cancellation. Existing malformed WebP/oversize validation and crafted HTML rejection remain enforced before persistence.
+- Three Lighthouse samples scored Performance 99 each with LCP below 1.92 seconds, CLS/TBT zero, and 50,304 bytes unused JS. Device-memory simulation confirmed Low-RAM auto mode at `deviceMemory=2`, 4 base steps and refinement off; canonical budget sanitizer enforces the 384px image cap.
+- These results complete the automated CI/browser acceptance for this follow-up. They do not prove live model inference or physical itel A70 memory/thermal performance; attach user-host/device evidence before declaring those gates complete.
