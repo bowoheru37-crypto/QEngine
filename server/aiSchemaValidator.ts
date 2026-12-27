@@ -144,24 +144,24 @@ function validateRequestedGameplayIntent(
 ): void {
   const requestsShooter = hasPositivePromptMatch(
     prompt,
-    /\\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\\b/iu,
+    /\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\b/iu,
   );
   if (!requestsShooter) return;
 
   const controlText = output.controls.join(' ').toLocaleLowerCase('id');
   const runtime = output.htmlGame.toLocaleLowerCase('id');
   const genre = output.genre.toLocaleLowerCase('id');
-  if (/\\b(puzzle|endless runner|racing|tower defense)\\b/iu.test(genre)) {
+  if (/\b(puzzle|endless runner|racing|tower defense)\b/iu.test(genre)) {
     throw new Error('GENERATED_GAMEPLAY_GENRE_MISMATCH');
   }
-  if (!/\\b(fire|shoot|shooting|tembak|menembak)\\b/iu.test(controlText)) {
+  if (!/\b(fire|shoot|shooting|tembak|menembak)\b/iu.test(controlText)) {
     throw new Error('GENERATED_SHOOTER_CONTROLS_MISSING');
   }
-  if (!/(projectile|bullet|shots?\\s*\\.\\s*push|firecooldown)/iu.test(runtime)) {
+  if (!/(projectile|bullet|shots?\s*\.\s*push|firecooldown)/iu.test(runtime)) {
     throw new Error('GENERATED_SHOOTER_PROJECTILE_SYSTEM_MISSING');
   }
 
-  const requestsBoss = hasPositivePromptMatch(prompt, /\\b(boss|bosses|boss fight|multi[ -]?phase|bos)\\b/iu);
+  const requestsBoss = hasPositivePromptMatch(prompt, /\b(boss|bosses|boss fight|multi[ -]?phase|bos)\b/iu);
   if (requestsBoss && (!/boss/iu.test(runtime) || !/phase/iu.test(runtime) || !/wave/iu.test(runtime))) {
     throw new Error('GENERATED_BOSS_SHOOTER_CONTRACT_MISSING');
   }
