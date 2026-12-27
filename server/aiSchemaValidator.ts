@@ -231,12 +231,10 @@ export function resolveRefinementValidationPrompt(originalPrompt: string, instru
   if (!requested) return original;
 
   const genreTarget = String.raw\`(?:top[ -]?down shooter|shooter|shmup|bullet[ -]?hell|penembak|menembak|puzzle|match[ -]?3|teka[ -]?teki|platformer|platform game|racing|balapan|balap|endless runner|runner|pelari|tower[ -]?defen[cs]e|pertahanan menara|survival arena|arena survival|action arena|horror|horor|adventure|petualangan|open world|simulator|strategy|strategi)\`;
-  const explicitGenreSwitch = [
-    new RegExp(String.raw\`\\\\b(?:change|switch)\\\\s+(?:(?:the|this|current)\\\\s+)?(?:primary\\\\s+)?(?:genre|game(?:play)?(?:\\\\s+type)?)\\\\s+(?:to|into)\\\\s+(?:a|an\\\\s+)?\${genreTarget}\\\\b\`, 'iu'),
-    new RegExp(String.raw\`\\\\b(?:change|switch|convert|transform|turn)\\\\s+(?:(?:this|the|current)\\\\s+)?game\\\\s+(?:into|to)\\\\s+(?:a|an\\\\s+)?\${genreTarget}\\\\b\`, 'iu'),
-    new RegExp(String.raw\`\\\\b(?:ubah|ganti)\\\\s+(?:(?:genre|jenis(?:\\\\s+permainan)?|game(?:play)?(?:\\\\s+utama)?)\\\\s+)(?:ke|menjadi|jadi)\\\\s+\${genreTarget}\\\\b\`, 'iu'),
-    new RegExp(String.raw\`\\\\b(?:ubah|ganti|jadikan|konversi)\\\\s+(?:(?:game|permainan)(?:\\\\s+ini)?|genre(?:\\\\s+game)?)\\\\s+(?:ke|menjadi|jadi)\\\\s+\${genreTarget}\\\\b\`, 'iu'),
-  ].some((pattern) => pattern.test(requested));
+  const explicitGenreSwitch = new RegExp(
+    String.raw\`\\b(?:change|switch)\\s+(?:(?:the|this|current)\\s+)?(?:primary\\s+)?(?:(?:game\\s+)?genre|game(?:play)?(?:\\s+type)?)\\s+(?:to|into)\\s+(?:a|an\\s+)?(?:game\\s+)?\${genreTarget}\\b|\\b(?:change|switch|convert|transform|turn)\\s+(?:(?:this|the|current)\\s+)?game\\s+(?:into|to)\\s+(?:a|an\\s+)?(?:game\\s+)?\${genreTarget}\\b|\\b(?:ubah|ganti)\\s+(?:(?:genre|jenis(?:\\s+permainan)?|game(?:play)?(?:\\s+utama)?)\\s+)(?:ke|menjadi|jadi)\\s+(?:game\\s+)?\${genreTarget}\\b|\\b(?:ubah|ganti|jadikan|konversi)\\s+(?:(?:game|permainan)(?:\\s+ini)?|genre(?:\\s+game)?)\\s+(?:ke|menjadi|jadi)\\s+(?:game\\s+)?\${genreTarget}\\b\`,
+    'iu',
+  ).test(requested);
 
   return explicitGenreSwitch ? requested : original || requested;
 }
