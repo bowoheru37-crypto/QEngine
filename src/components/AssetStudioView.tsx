@@ -938,10 +938,10 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         importedAssets.length
       );
       if (controller.signal.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
-      const alphaNote = needsAlphaCleanup
-        ? (imageRefinement.available
-            ? imageRefinement.alphaEdgeApplied ? ' · transparent edge halo cleaned' : ' · transparent edge check found no required RGB correction'
-            : ' · transparent edge pass unavailable; inspect sprite edges')
+      const alphaNote = needsAlphaCleanup && imageRefinement.available
+        ? (imageRefinement.alphaEdgeApplied
+            ? ' · transparent edge halo cleaned'
+            : ' · transparent edge check found no required RGB correction')
         : '';
       const seamNote = needsSeamBlend
         ? (imageRefinement.available
