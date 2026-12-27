@@ -267,7 +267,7 @@ const VISUAL_PRESET_EXTRA_TAGS: Record<string, readonly string[]> = {
   rainJungle: ['rainforest', 'hutan hujan'],
 };
 
-function matchesPositiveVisualToken(prompt: string, token: string): boolean {
+export function matchesPositiveVisualToken(prompt: string, token: string): boolean {
   const escaped = token.split(/(\s+)/).map((part) => /^\s+$/.test(part) ? '\\s+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('');
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'iu');
   return hasPositivePromptMatch(prompt, pattern);
