@@ -15,6 +15,7 @@ export type LocalAiTask =
   | 'procedural-assets'
   | 'audio'
   | 'video'
+  | 'neural-video-generation'
   | 'image-generation'
   | 'speech-to-text'
   | 'text-to-speech'
@@ -30,6 +31,7 @@ export type LocalAiCapabilityId =
   | 'offline-audio-synthesis'
   | 'offline-video-animation'
   | 'local-image-inference'
+  | 'local-video-inference'
   | 'speech-recognition'
   | 'speech-synthesis'
   | 'computer-vision'
@@ -183,6 +185,19 @@ export const LOCAL_AI_CAPABILITIES: readonly LocalAiCapability[] = [
     evidenceBoundary: 'Requires a separately running local service and licensed model weights; not serverless in-process execution.',
   },
   {
+    id: 'local-video-inference',
+    tasks: ['neural-video-generation'],
+    status: 'optional-local-companion',
+    executionBoundary: 'loopback-companion',
+    owner: 'src/lib/localVideoDiffusion.ts',
+    description: 'Optional neural video inference through a user-owned local stable-diffusion.cpp-compatible vid_gen runtime.',
+    requiresModelWeights: true,
+    requiresLocalService: true,
+    externalNetworkAllowed: false,
+    serviceFee: 'none',
+    evidenceBoundary: 'Requires a loaded, compatible video model (for example a supported Wan checkpoint), matching component weights and a local vid_gen runtime. Adapter tests do not prove live model inference or low-end mobile feasibility.',
+  },
+  {
     id: 'speech-recognition',
     tasks: ['speech-to-text'],
     status: 'not-integrated',
@@ -244,6 +259,7 @@ const TASK_CAPABILITY: Readonly<Record<LocalAiTask, LocalAiCapabilityId>> = {
   'procedural-assets': 'procedural-game-assets',
   audio: 'offline-audio-synthesis',
   video: 'offline-video-animation',
+  'neural-video-generation': 'local-video-inference',
   'image-generation': 'local-image-inference',
   'speech-to-text': 'speech-recognition',
   'text-to-speech': 'speech-synthesis',
