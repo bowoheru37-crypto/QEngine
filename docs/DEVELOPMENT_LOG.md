@@ -2250,3 +2250,15 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - ChatGPT/GitHub connectors are development control-plane tools only; no QEngine runtime dependency or connector-backed inference is introduced.
 - Regression tests added to the existing local runtime policy suite. Exact-head CI pending for `82bdb483e02271398e12b525d0c5756e8140fccd`.
 - No new files or dependencies; mainline untouched.
+
+## 2026-12-27 — Prompt-conditioned humanoid held gear and handedness
+
+- Extended the existing canonical offline humanoid profile in `src/lib/offlineGameGenerator.ts`; no parallel generator, file, package, runtime or service was introduced.
+- Prompt semantics now distinguish sword, staff, hammer, bow, lantern, torch, shield, book/spellbook, orb, spear/halberd/lance and compass. English and Indonesian terms are recognized for the added gear families.
+- Added explicit left/right hand resolution for held props. The selected side changes actual mesh coordinates in the canonical character space; each gear family is built from its own bounded low-poly geometry instead of falling back to the sword silhouette.
+- Existing eight-yaw atlas and camera studies continue to project the same source mesh for each character. The regression test verifies eight view-group hashes share one mesh identity per generated result, while left/right torch and six distinct held gear profiles produce distinct source mesh hashes.
+- Reopened the user's Library reference archives `mungil-genq-merged.zip` and `grok-workspace.zip`. The adaptation is limited to model-neutral gear vocabulary, asymmetric-side continuity, grip/identity constraints and game-asset QA conventions. Provider router, app shell, Python tooling and overlapping engines were not copied.
+- Exact code/test head `26463e667fa5632049eb575a940b287bd2c10ffb`: the six workflow families passed (Validate, Chromium desktop/mobile E2E, production site build, Agent API, MCP Bridge and Secret Scanning). The planning adapter suite passed 315/315, including the new held-item regression.
+- Three-run Lighthouse result: Performance 99/99/98 (median 99), Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100; median LCP 1,728.18ms, CLS 0, TBT 0ms; unused JS 50,501 bytes versus 143,445-byte baseline (64.79% reduction); guest-route auth JS 0 bytes.
+- This is improved prompt-to-procedural-mesh variation, not photorealistic image generation. The mesh remains a stylized low-poly proxy; live local diffusion, model-specific reference adherence, artist-reviewed anatomy/occlusion/grip, and physical low-memory Android RAM/latency/thermal acceptance remain open.
+- No new QEngine files or npm dependencies. PR #116 remains Draft/open/unmerged; `main` remains untouched.
