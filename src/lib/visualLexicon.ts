@@ -1,5 +1,5 @@
 import source from '../data/visual-lexicon-v2.json' with { type: 'json' };
-import { hasPositivePromptMatch } from './promptSemantics';
+import { hasNegatedPromptMatch, hasPositivePromptMatch } from './promptSemantics';
 export type VisualTier = 'potato' | 'balanced' | 'cinematic';
 export type VisualMode = 'o' | 'f' | 'b' | 'r' | 'p';
 export interface VisualTerm {
@@ -267,10 +267,17 @@ const VISUAL_PRESET_EXTRA_TAGS: Record<string, readonly string[]> = {
   rainJungle: ['rainforest', 'hutan hujan'],
 };
 
-export function matchesPositiveVisualToken(prompt: string, token: string): boolean {
+function buildVisualTokenPattern(token: string): RegExp {
   const escaped = token.split(/(\s+)/).map((part) => /^\s+$/.test(part) ? '\\s+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('');
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'iu');
-  return hasPositivePromptMatch(prompt, pattern);
+  return new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'iu');
+}
+
+export function matchesPositiveVisualToken(prompt: string, token: string): boolean {
+  return hasPositivePromptMatch(prompt, buildVisualTokenPattern(token));
+}
+
+export function isVisualTokenNegated(prompt: string, token: string): boolean {
+  return hasNegatedPromptMatch(prompt, buildVisualTokenPattern(token));
 }
 export function visualTierForQualityPreset(preset?: string): VisualTier {
   if (preset === 'desktop-ultra') return 'cinematic';
