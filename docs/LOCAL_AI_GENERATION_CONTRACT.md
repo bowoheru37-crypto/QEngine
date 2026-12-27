@@ -588,11 +588,11 @@ Rules:
 ## 10. Zero-service-cost local AI capability policy
 
 `src/lib/localAiCapabilities.ts` is the capability inventory and routing policy for the serverless, local-first baseline. It distinguishes:
-- **Built-in in-process:** deterministic prompt analysis, user-scoped lexical memory, constructive art direction, procedural game assets, offline audio synthesis and procedural video animation.
+- **Built-in in-process:** user-scoped lexical memory, client-side constructive drawing, procedural game assets, offline audio synthesis and procedural video animation. Deterministic prompt analysis is in the QEngine app process, not guaranteed to be client-only.
 - **Optional local companion:** image inference through the existing user-owned loopback diffusion process. It is opt-in, requires local model weights and a running local service, and is not described as serverless.
 - **Not integrated:** neural speech recognition, neural speech synthesis, full computer-vision inference and embedding/vector retrieval. These remain unavailable until a compatible in-process/WASM runtime, model/license review, resource budget and tests are supplied.
 
-Routing defaults to in-process capabilities only. Optional companions require explicit opt-in. Missing capabilities return unavailable; they must not trigger a remote API fallback, hidden download, or fake/simulated success. Every registry entry declares zero service fee and forbids external-network execution.
+Routing defaults to in-process capabilities only. App-process analysis is disabled in strict no-server mode unless explicitly enabled; a deployed app process may be remote. Optional companions require explicit opt-in. Missing capabilities return unavailable; they must not trigger a remote API fallback, hidden download, or fake/simulated success. Every registry entry declares zero service fee and forbids external-network execution.
 
 The existing `aiLearningMemory.ts` provides bounded lexical note retrieval, not embedding-based semantic search. `conceptIntelligence.ts` provides deterministic heuristic prompt analysis, not a neural LLM. Procedural audio/video/3D-proxy output must not be described as neural generation or production-ready output. Runtime status is not proof of visual quality or target-device performance.
 
