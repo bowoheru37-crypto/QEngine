@@ -2185,3 +2185,13 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Current branch comparison: 136 commits ahead / 0 behind main; PR #116 remains Draft/open/unmerged. main and its history are unchanged.
 - Acceptance still requires live compatible Wan model inference, start/end frame visual adherence, temporal quality review and physical low-memory Android profiling.
 undefined
+
+## 2026-12-27 — Procedural character gear and hand-semantic verification
+
+- Code/test checkpoint: `26463e667fa5632049eb575a940b287bd2c10ffb`; branch `feat/art-style-intelligence-foundation`; PR #116 Draft/open/unmerged; no direct update to `main`.
+- Existing `offlineGameGenerator.ts` is still the sole owner. Added mesh-bearing semantic variants for lantern, torch, shield, book/spellbook, orb, spear/halberd/lance and compass, plus left/right hand selection. No new QEngine file, dependency or external runtime.
+- Added a regression in the existing `offlineGameGenerator.test.ts`. It checks a single mesh identity is shared by all eight view groups within an atlas and distinct mesh hashes for eight variants (left/right torch and six held-gear types). Planning adapter: 315 tests passed, 0 failed.
+- Exact-head CI (all PASS): Validate QEngine Web; QEngine Web E2E (Chromium desktop/mobile, Godot headless, Lighthouse); Build/Deploy QEngine Web; QEngine Agent API Container; QEngine MCP Bridge; Secret scanning.
+- E2E/Lighthouse: three runs; Performance 99/99/98, Accessibility/Best Practices/SEO 100 each; median LCP 1,728.18ms, CLS 0, TBT 0ms; unused JS 50,501 bytes versus 143,445 baseline (64.79% reduction); guest-route auth JS 0 bytes.
+- Source provenance: revisited user Library `mungil-genq-merged.zip` and `grok-workspace.zip`; used only compatible prompt vocabulary and model-neutral consistency/QA rules. No bulk archive import, provider router, Python stack, new renderer or second engine.
+- Not yet accepted: live diffusion output and eight-view image identity, artist-perceptual anatomy/material/grip review, deployed-origin local inference permissions/CORS, and physical low-entry Android RAM/latency/thermal testing. The procedural GLB/atlas remains a stylized game-proxy tier, not photorealistic generation.
