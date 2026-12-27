@@ -2760,3 +2760,9 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Added an immutable built-in Visual Lexicon v2 skill note to the existing `aiLearningMemory.ts` built-in reference list. It is retrieved by relevance and never written into user memory storage.
 - The note reinforces canonical ownership, tier mapping, negation/role semantics and truthful distinction between promptable/runtime-only and fake/baked/real/prompt-only capabilities.
 - Added a retrieval regression test. Exact-head CI pending.
+
+
+
+## 2026-12-28 — Prompt Studio retrieval precision refinement
+
+- The built-in Visual Lexicon note initially matched an unrelated coastal puzzle map prompt because of the generic word “Map” in its profile-tier sentence. Reworded it to remove the collision and keep retrieval specific to lexicon/tier/role terms. Current exact-head tests must be rerun.
