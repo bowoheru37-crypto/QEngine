@@ -2457,3 +2457,18 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 5. Run headless Godot import and material round-trip tests.
 6. Continue perceptual prompt/seed corpus review, eight-view identity review and physical low-end Android RAM/CPU/thermal profiling.
 - Local diffusion now uses the shared Visual Lexicon for positive prompt tokens and tag-specific negative constraints. The local video job builder uses the same preset/tag resolver, infers scene versus character role from the prompt, and preserves the user negative prompt first. Tests cover local image/video conditioning; live model fidelity and temporal consistency remain unverified without user-owned model inference.
+
+
+## 2026-12-28 — PBR seam regression repair
+
+| Item | Evidence / result |
+|---|---|
+| Failed exact-head check | PR #116 head `1c445f7f8253c8ead2f61efd7cbe5ba3ebd1a6d3`; Validate QEngine Web failed in the deterministic planning-adapter job. |
+| Failing tests | `src/lib/bakeTextures.test.ts`: exact edge seam test across material families and preset-bake seam test. The job reported 352 pass / 2 fail. |
+| Repair | Existing `src/lib/bakeTextures.ts` `makeMap` now explicitly duplicates first-column texels into the last column and first-row texels into the last row before checksumming every output map. |
+| Commit | `1848bf0773f00c10d8fae67bb1690a05642a3131` |
+| Files added | None. Dependencies added: none. New parallel owners: none. |
+| Exact-head CI | Not yet visible immediately after push; pending. No previous-head result is transferred to this SHA. |
+| Remaining | Bounded PNG/WebP encoding; existing asset-store and project-bundle integration; real Godot import/material round-trip; perceptual image/eight-view review; live local model inference; physical low-end Android resource profiling. |
+
+Resume rule: poll CI for the commit above first. Do not soften seam assertions. If the test passes, continue using the existing `assetManifest`, `assetStore`, `projectAssetBundle`, and GeneratedGame/export owners. Do not add another asset manifest, registry, store, or generator.
