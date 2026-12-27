@@ -894,7 +894,7 @@ At exact code head `c23c5921d273334c967117dccfcd06fb1ea97142`, all six CI workfl
 The canonical offline humanoid mesh varies its actual geometry using a resolved geometry-profile key (semantic body build, hair/headgear/cloak, weapon/hand and Loomis metrics) plus the explicit variation seed. Equivalent resolved character profiles therefore replay the same geometry at a fixed seed even when prompt wording differs. Four bounded parameters affect width (±6%), height (±3%), shoulder proportion (±4%) and head scale (±3%). Existing semantic body-build profiles, Loomis-derived proportion bounds, rig topology, bilateral construction and gear/hand constraints remain authoritative; the variation is not arbitrary per-vertex noise.
 
 Contract:
-- Same normalized prompt and same seed must reproduce the same source-mesh geometry fingerprint.
+- The same resolved humanoid geometry profile and seed must reproduce the same source-mesh geometry fingerprint, even when only wording differs; the profile includes semantic body build, hair/headgear/cloak, held gear/hand and Loomis geometry metrics.
 - A different variation seed should change the source-mesh fingerprint for the same character brief, while keeping the same semantic body-build category and supported gear selection.
 - Every one of the eight yaw atlas cells must project the same source mesh and carry one shared geometry fingerprint. Camera/elevation/perspective studies remain a separate output.
 - Mesh identity hashing excludes face material colors and includes geometry/rig structure; palette changes alone are not counted as silhouette diversity.
