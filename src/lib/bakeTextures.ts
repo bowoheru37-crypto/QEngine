@@ -428,6 +428,7 @@ export async function encodeBakedTextureSet(
   options: EncodeBakedTextureOptions = {},
 ): Promise<EncodedBakedTextureSet> {
   if (!baked || baked.schemaVersion !== 1 || !baked.maps) throw new TypeError('BAKED_TEXTURE_SET_INVALID');
+  abortIfNeeded(options.signal);
   const maxTotalBytes = options.maxTotalBytes ?? MAX_ENCODED_TEXTURE_SET_BYTES;
   if (!Number.isSafeInteger(maxTotalBytes) || maxTotalBytes < 1 || maxTotalBytes > MAX_ENCODED_TEXTURE_SET_BYTES) {
     throw new RangeError('BAKED_TEXTURE_ENCODE_BUDGET_INVALID');
