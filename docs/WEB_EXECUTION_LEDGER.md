@@ -1952,3 +1952,11 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Correction is test-only: assert the successful local-generation notification and request contract, then select `Inspektor (1)` and assert the staged filename + provenance summary. No production code, API contract, CORS policy, auth boundary, runtime URL policy, resource limit, Lighthouse threshold, or low-RAM setting changed.
 - This validates staging in the UI queue, not permanent Project Asset Library persistence. A separate explicit user action / persistence test remains required before claiming durable project storage.
 - New test commit: `114892e1ecf470ac7de2b52074348657b78e15e6`. Await exact-head CI before marking the E2E failure resolved.
+
+
+## 2026-12-27 — P0 Inspector persistence and generation lifecycle hardening
+- Closed the implementation gap between Inspector staging and durable Project Asset Library storage with an explicit user action. The existing import pipeline remains canonical; persisted generated records use `source: generated`.
+- Single-image local diffusion now propagates AbortSignal to capability and generation requests, exposes a cancel control, and checks cancellation before any staged asset is appended.
+- Added exact-head browser acceptance for runtime failure with no partial Inspector item, user cancellation with no late asset, Inspector → IndexedDB save, provenance, exact downloaded byte equality, full page reload, local project reopening, and preview/blob recovery.
+- Added focused adapter unit tests for already-aborted and in-flight image requests. Existing Low-RAM policy remains 384px / 4 base steps / refinement off; three-run Lighthouse and desktop/mobile Chromium acceptance remain required on the exact resulting PR head.
+- **Verification pending for this commit:** source/type checks, Secret Scanning, MCP Bridge, Web E2E and Build/Deploy must pass on the final exact commit SHA. Physical itel A70 RAM/thermal profiling and live loaded-model inference remain NOT RUN until actual host/device evidence is attached.
