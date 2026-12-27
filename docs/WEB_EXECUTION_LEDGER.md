@@ -2007,7 +2007,7 @@ This entry supersedes older live-status snapshots below it or above it when they
 
 - Reviewed runtime candidates: Transformers.js + ONNX Runtime Web is the selected first candidate because it supports browser-side NLP, vision, audio and embeddings, WASM/CPU fallback, optional WebGPU and no Python inference server. WebLLM remains an alternative focused on WebGPU language models; it is not added alongside Transformers.js.
 - No runtime package or model weights were added. The repository uses `bun install --frozen-lockfile`; the connected GitHub editing path cannot regenerate `bun.lock`. Avoided an incomplete dependency edit that would break CI.
-- Added `src/lib/localAiRuntimePolicy.ts` and tests. It chooses WebGPU only when available and suitable, otherwise WASM/CPU; limits worker concurrency; uses conservative device-memory/model-size budgets; and blocks remote-only models, implicit downloads and network fallback.
+- Added `src/lib/localAiRuntimePolicy.ts` and tests. It reads coarse browser hardware signals locally without telemetry, chooses WebGPU only when available and suitable, otherwise WASM/CPU; limits worker concurrency; uses conservative device-memory/model-size budgets; and blocks remote-only models, implicit downloads and network fallback.
 - Added explicit `language-generation` capability as `not-integrated`. Deterministic prompt analysis is not represented as a neural LLM.
 - Verification status: policy tests are included in `test:planning-adapter`; exact-head CI is pending. No neural model inference is claimed.
 - Physical Android profiling remains required. Device-memory signals are approximate and the policy's size ceilings are initial guardrails, not proven memory-safety limits.
