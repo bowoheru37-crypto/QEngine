@@ -705,8 +705,11 @@ test("starter game payload is fetched only after the user selects the starter ga
   await expect.poll(() => starterChunkRequests.length).toBe(1);
 });
 
-test("Project Asset Studio remains usable on a narrow mobile viewport", async ({ page }) => {
+test("Project Asset Studio remains usable on a narrow mobile viewport and detects Low-RAM devices", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "deviceMemory", { configurable: true, value: 2 });
+  });
   await mockExternalServices(page);
   await page.route("**/api/games/generate-stream", route => {
     const body = [
@@ -731,6 +734,10 @@ test("Project Asset Studio remains usable on a narrow mobile viewport", async ({
 
   const library = page.getByRole("heading", { name: "Pustaka Aset Proyek" });
   await expect(library).toBeVisible();
+  await expect(page.getByRole("button", { name: "Low-RAM: ON" })).toBeVisible();
+  await page.getByRole("button", { name: "Local AI", exact: true }).click();
+  await expect(page.getByLabel("Base denoising steps")).toHaveValue("4");
+  await expect(page.getByLabel("Second-pass refinement")).toHaveValue("off");
   const png = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAAWgmWQ0AAAAASUVORK5CYII=",
     "base64"
@@ -874,7 +881,9 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   // Local diffusion stages generated files in Asset Studio's inspector queue;
   // it does not silently write them into the separate Project Asset Library.
   await page.getByRole("button", { name: "Inspektor (1)" }).click();
-  const generatedAssetRow = page.getByRole("button", { name: "qengine-character-right-90-4242-s8-r6.webp", exact: false }).first();
+  const generatedAssetRow = page.getByTestId("asset-studio-inspector-assets")
+    .getByTestId("asset-studio-inspector-asset")
+    .filter({ hasText: "qengine-character-right-90-4242-s8-r6.webp" }).first();
   await expect(generatedAssetRow).toBeVisible();
   await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 base steps \+ 6 second-pass steps · seed 4242/);
   expect(generationRequest.prompt).toContain('"seed":4242');
