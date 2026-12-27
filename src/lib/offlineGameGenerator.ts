@@ -3,6 +3,7 @@ import {
   buildConstructiveDrawingPlan,
   resolveArtStyleProfile,
   type ArtStyleProfile,
+  type ArtStylePalette,
   generateConstructiveFaceLandmarks68,
   type ConstructiveDrawingPlan,
 } from './constructiveDrawing';
@@ -98,6 +99,17 @@ const PALETTES: ReadonlyArray<readonly [string, string, string, string]> = [
   ['#0b1720', '#60a5fa', '#a7f3d0', '#fda4af'],
   ['#18181b', '#e4e4e7', '#facc15', '#a78bfa'],
 ];
+
+const STYLE_PALETTE_INDICES: Readonly<Record<ArtStylePalette, readonly number[]>> = {
+  'warm-analogous': [3, 0],
+  'cool-analogous': [4, 1],
+  complementary: [1, 2],
+  'earth-muted': [2, 5],
+  'high-key-pastel': [3, 4],
+  'low-key-dramatic': [0],
+  'limited-accent': [5],
+  naturalistic: [4, 5],
+};
 
 function hash32(value: string): number {
   return hashString32(value);
@@ -213,13 +225,20 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
   const theme = inferTheme(prompt);
   const fingerprint = hash32(prompt.toLocaleLowerCase('id')).toString(16).padStart(8, '0');
   const mixedSeed = hash32(`${prompt.toLocaleLowerCase('id')}|${seed}`);
+  const visualStyle = typeof input.visualStyle === 'string' ? input.visualStyle.normalize('NFC').trim().slice(0, 120) : '';
+  const artStyleProfile = resolveArtStyleProfile(visualStyle || prompt);
   const memoryPalette = inferMemoryPalettePreference(
     typeof input.localMemoryContext === 'string' ? input.localMemoryContext : ''
   );
   const promptHasPaletteConstraint = /\b(red|blue|green|yellow|purple|pink|orange|black|white|brown|gold|silver|cyan|teal|magenta|navy|beige|cream|maroon|turquoise|merah|biru|hijau|kuning|ungu|hitam|putih|cokelat|emas|perak|jingga|krem|monochrome|monokrom|pastel|neon|warm|cool)\b/i.test(prompt);
-  const basePalette = !promptHasPaletteConstraint && memoryPalette
-    ? PALETTES[choose(memoryPalette, mixedSeed)]!
-    : choose(PALETTES, mixedSeed);
+  const stylePaletteIndices = STYLE_PALETTE_INDICES[artStyleProfile.palette];
+  const basePalette = promptHasPaletteConstraint
+    ? choose(PALETTES, mixedSeed)
+    : artStyleProfile.family !== 'adaptive'
+      ? PALETTES[choose(stylePaletteIndices, mixedSeed)]!
+      : memoryPalette
+        ? PALETTES[choose(memoryPalette, mixedSeed)]!
+        : choose(PALETTES, mixedSeed);
   const palette = applyExplicitPromptColors(prompt, basePalette);
   const words = prompt.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter((word) => word.length > 3);
   const subject = words.slice(0, 3).map((word) => titleCase(word)).join(' ');
@@ -230,8 +249,6 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     'tower-defense': 'Defense',
   };
   const characterAsset = /\b(character|karakter|humanoid|hero|protagonist|npc|monster|creature|avatar|sprite|tokoh|pahlawan|musuh)\b/i.test(prompt);
-  const visualStyle = typeof input.visualStyle === 'string' ? input.visualStyle.normalize('NFC').trim().slice(0, 120) : '';
-  const artStyleProfile = resolveArtStyleProfile(visualStyle || prompt);
   const constructionPlan = characterAsset ? buildConstructiveDrawingPlan(prompt, seed, visualStyle) : null;
   return {
     schemaVersion: 1,
