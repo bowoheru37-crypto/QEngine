@@ -26,6 +26,13 @@ test('constructive drawing classifies all supported subject families', () => {
   for (const [prompt, expected] of cases) assert.equal(inferDrawingCategory(prompt), expected, prompt);
 });
 
+test('primary subject wins over later generic character words and negated subjects are ignored', () => {
+  assert.equal(inferDrawingCategory('A dragon boss character with wings'), 'creature');
+  assert.equal(inferDrawingCategory('A knight with a dragon companion'), 'humanoid');
+  assert.equal(inferDrawingCategory('A wolf character companion'), 'animal');
+  assert.equal(inferDrawingCategory('A not dragon knight hero'), 'humanoid');
+});
+
 test('shape language is prompt-conditioned and deterministic', () => {
   assert.equal(inferShapeLanguage('fierce dragon with blades'), 'triangle');
   assert.equal(inferShapeLanguage('cute round rabbit'), 'circle');
