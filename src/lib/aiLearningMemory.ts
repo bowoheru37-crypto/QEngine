@@ -313,8 +313,8 @@ export function removeAiLearningNote(
 }
 
 /**
- * Returns a small, prompt-relevant context made only from user-taught notes.
- * Generation exposure is not treated as a positive rating or learned preference.
+ * Returns bounded, prompt-relevant context from built-in skills and user-taught notes.
+ * Generation exposure is never treated as a positive rating or learned preference.
  */
 export interface AiLearningRetrievalMatch {
   note: AiLearningNote;
