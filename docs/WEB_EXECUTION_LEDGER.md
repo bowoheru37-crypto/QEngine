@@ -2609,3 +2609,26 @@ PR #116 remains Draft/open/unmerged; main is unchanged. E2E cancellation occurre
 5. Live local neural image/video/audio model smoke and semantic-memory/embedding quality gates.
  
 PR #116 remains Draft/open/unmerged and mergeable. main unchanged. Issues #22 and #36 remain open for their remaining acceptance criteria.
+
+## 2026-12-28 — Canonical PBR graph linkage and acceptance ledger
+
+| Work unit | Implemented / verified | Remaining gate |
+|---|---|---|
+| PBR persistence | Six maps plus internal PBR-set JSON persisted through canonical assetStore/content hashes | Add automatic material-to-scene/world-node assignment |
+| Project graph | Six pbr.<material>.<preset>.<seed>.<map> roles synchronized with CAS and bounded retries | Test conflict/retry on concurrent multi-tab physical browser scenario |
+| Multiple variants | Material, preset and seed define set identity; another set for same game does not overwrite this set | Review practical authoring UX for selecting multiple material sets |
+| Asset ZIP | Validated project/json PBR record included; embedded six map roles and map-id closure checked | Real engine import from asset bundle |
+| Graph ZIP | Same strict PBR metadata validation and closure used in project graph export/import | Main Godot ZIP scene binding / .tres path integration |
+| E2E / CI | Six workflow families pass at exact head 60614bc4e8a73826f74697867e213e55f78a9cd0; PBR Asset Studio bake/persist/reload/package download assertions included | Real Godot editor round-trip, visual QA and target-device profiling |
+
+### Exact-head results — 2026-12-28
+
+- Validate QEngine Web — PASS.
+- QEngine Web E2E — PASS (project-scoped IndexedDB, legacy PWA, root desktop/mobile/game/offline, PBR bake/persist/reload/package download, Godot 4 headless export validation, three Lighthouse audits and enforced thresholds).
+- QEngine Agent API Container — PASS.
+- QEngine MCP Bridge — PASS.
+- Secret Scanning — PASS.
+- Build and verify production site — PASS; GitHub Pages deploy/smoke job — SKIPPED by workflow policy.
+- Lighthouse root app metrics: Performance 99/99/98; Accessibility, Best Practices and SEO each 100/100/100; LCP 1,883.0/1,877.7/2,051.6 ms; CLS 0/0/0; TBT 0/0/0 ms. Median unused root-route JavaScript 50,719 bytes (baseline 143,445); guest route loads zero Firebase Auth bytes/chunks.
+
+PR #116 remains Draft/open/unmerged and mergeable; main unchanged. Physical low-entry Android profiling, actual Godot editor .tres import and scene assignment, and perceptual realism/8-direction consistency are not proven by CI.
