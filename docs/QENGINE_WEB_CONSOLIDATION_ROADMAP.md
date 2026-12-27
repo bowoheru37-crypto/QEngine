@@ -619,3 +619,12 @@ Photorealistic parity with premium hosted models is not claimed. Procedural asse
 6. Physical low-entry Android RAM/CPU/thermal/cancellation/recovery profiling (#112).
 
 These are not silently marked complete. Keep the linked issues open until evidence is attached. Do not claim frontier-provider visual parity or autonomous model-weight learning.
+
+ 
+## 2026-12-28 — P0 prompt-to-game semantic fidelity (#118)
+
+**Observed production defect:** Android static-site generation turned a Space Boss Shooter request into a match-tile puzzle. Root cause includes an offline classifier that prioritized any puzzle/tile keyword over an earlier primary shooter intent, and a fallback limited to four gameplay archetypes.
+
+**Immediate correction under PR:** choose the earliest positive explicit genre phrase, apply negation handling, remove generic `tile` as a puzzle signal, and add direct regression tests for the supplied brief.
+
+**Remaining release gate:** do not claim complete prompt understanding until each requested genre either maps to verified genre-specific playable mechanics or returns an explicit unsupported-capability report. Space Boss Shooter must include manual/touch firing, bounded projectiles, enemy waves, boss phase state machine and appropriate HUD; it must never silently become a puzzle. Add output-level semantic coverage checks and real browser/device tests. See open issue #118.
