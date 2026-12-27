@@ -551,3 +551,15 @@ A further acceptance gate was identified after the first local GGUF UI E2E: mode
 - The local connection path is loopback-only and now respects current Chrome Local Network Access permission semantics. No network probe occurs on page load; the user initiates the first request; denied permission shows remediation.
 - Exact head `6d5c00b8bd3dcd6bdea436f9f94a33c30c93b45e`: all six workflow families passed. E2E completed 25 steps; Lighthouse median Performance 98 with Accessibility/Best Practices/SEO 100.
 - Remaining roadmap gate: validate a real GGUF model, actual HTTPS deployment origin and browser permissions/CORS, prompt fidelity, real asset outcomes, and physical low-memory Android performance. The local LLM is not a substitute for neural image/video/audio generation or self-training.
+
+
+## 2026-12-27 — Prompt integrity and bounded local visual advisory milestone
+
+**Implementation / CI acceptance: passed at code head `39dca569fd0dfd397041ed4367505c4943ea71cd`. Live model and device acceptance: pending.**
+
+- Local GGUF assistant now returns compact, additive visual suggestions instead of attempting a complete brief rewrite within an insufficient output-token budget.
+- Original brief remains authoritative. Suggestions enter the existing offline generator through one optional `localRefinementContext` field.
+- Suggestions can add supported semantic environment features, visual detail and adaptive palette hints. Explicit negative prompt clauses block conflicting suggestions; explicit colors and user memory win palette decisions.
+- Gameplay identity and difficulty remain governed by the original prompt and seed; visual refinement uses a separate seed/fingerprint.
+- Unit tests cover constraint hierarchy/negation, repeatable visual advisory, palette precedence and unchanged gameplay fields. Chromium E2E verifies the local-only assistant flow and zero hosted-generation calls. Six workflow families passed.
+- Remaining: live GGUF + model/license review, deployed-origin LNA/CORS test, human-scored prompt/visual artifact comparison, true neural image/audio/video models if required, and physical low-end Android profiling. Do not claim frontier-provider parity or photorealistic quality before artifact review.

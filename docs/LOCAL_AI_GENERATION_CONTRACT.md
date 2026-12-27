@@ -833,3 +833,14 @@ The server must allow the exact QEngine HTTPS origin with `--cors-origins`. Do n
 At exact code head `6d5c00b8bd3dcd6bdea436f9f94a33c30c93b45e`, all six workflow families passed. The dedicated Chromium test covers the application-side GGUF → prompt review → offline generation route with a mock local endpoint, including prompt-wide secret scanning and the no-auto-connect-on-load rule. Three Lighthouse audits report median Performance 98, Accessibility 100, Best Practices 100, SEO 100, LCP 1,976 ms, CLS 0 and TBT 0 ms. These results do not prove inference with a real GGUF or access permission on a deployed HTTPS browser.
 
 PR #116 remains Draft/open/unmerged. Live model quality, real llama-server CORS and Chrome `loopback-network` grant/deny behavior on GitHub Pages, output-artifact review and physical low-end Android profiling remain required acceptance evidence.
+
+
+## 27. Exact-head prompt integrity and visual-advisory contract
+
+The local GGUF companion produces only additive visual notes (512 token cap, 1,600 character cap). The original structured prompt is passed byte-for-byte to the offline game generator. Model notes are carried separately as `localRefinementContext`.
+
+The canonical offline generator applies advisory cues only where they match supported environment semantic features and adaptive palette inference. `hasNegatedPromptMatch` from the canonical `promptSemantics.ts` prevents a model suggestion from reintroducing a feature explicitly excluded by the user. The source prompt continues to control game archetype, genre, theme/title, character requirement, camera/construction plan and difficulty. User-taught palette preferences and explicit prompt colors outrank the advisory. Separate visual/gameplay seeds ensure visual variation does not alter gameplay difficulty.
+
+At exact code head `39dca569fd0dfd397041ed4367505c4943ea71cd`, all six workflow families and the new unit/browser regressions passed. Three Lighthouse runs report median Performance 99, Accessibility/Best Practices/SEO 100, LCP 1,890.65ms, CLS 0, TBT 0ms, and unused JS reduction 64.79%.
+
+Live GGUF inference, deployed HTTPS-origin browser permission/CORS, human review of model suggestions and rendered assets, and physical low-end Android profiling remain unverified.

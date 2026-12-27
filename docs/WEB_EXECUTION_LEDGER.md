@@ -2146,3 +2146,14 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Lighthouse medians across three runs: Performance 98, Accessibility 100, Best Practices 100, SEO 100, LCP 1,976.24ms, CLS 0, TBT 0ms; unused JS 50,381 bytes vs 143,445 baseline (64.88% reduction).
 - Chrome Local Network Access permission state is queried without initiating a request; loopback fetch starts only from explicit user action. The actual deployed HTTPS-origin permission prompt remains unverified.
 - No runtime/model weights or production dependencies added. Real GGUF model, real HTTPS-origin CORS/permission, image/audio/video output quality and physical itel A70 acceptance remain open.
+
+
+## 2026-12-27 — Exact-head additive-refinement acceptance
+
+- Accepted code checkpoint: `39dca569fd0dfd397041ed4367505c4943ea71cd`; branch `feat/art-style-intelligence-foundation`, base `main`; 130 commits ahead / 0 behind. PR #116 remains Draft/open/unmerged; main was not modified.
+- Local LLM output is now an additive <=1,600-character visual advisory, not a rewritten brief. The original prompt is passed unchanged, while `localRefinementContext` is consumed by the canonical offline generator.
+- Explicit negative clauses in the source brief block conflicting model cues. User memory and explicit prompt colors retain priority over model palette suggestions. A separate visual seed permits visual-detail variation without changing gameplay difficulty, genre, theme/title, character requirements or construction plan.
+- All six workflow families passed: Validate, Chromium desktop/mobile E2E, production site build, Agent API, MCP Bridge and Secret Scanning. Pages deploy/smoke subjob skipped by policy.
+- Exact-head E2E covers the simulated local service, secret scan, no initial local request, user gesture, candidate advisory, no auth header and offline generation with zero hosted provider/assist calls.
+- Lighthouse three-run medians: Performance 99, Accessibility/Best Practices/SEO 100, LCP 1,890.65ms, CLS 0, TBT 0ms, unused JS reduction 64.79%; guest auth JS 0 bytes.
+- Remaining acceptance gates: real GGUF inference/weight licensing, GitHub Pages origin Local Network Access permission + llama-server CORS on actual browsers, visual quality review, and physical itel A70/low-memory profiling.
