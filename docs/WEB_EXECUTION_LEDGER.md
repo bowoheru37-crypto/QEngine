@@ -2652,3 +2652,31 @@ All six workflow families completed successfully for PR #116 head fe49ee3eab1d94
 
 ### Release discipline
 PR #116 remains Draft/open/mergeable and unmerged. main remains unchanged. Keep work in the existing branch and canonical modules; no duplicate registries, generator engines, stores or packages. Do not close #22/#36 or #104/#105/#107/#109 until their acceptance evidence is attached.
+
+ 
+## 2026-12-28 — Main Godot ZIP PBR binding and exact-head verification
+
+| Work item | Implementation / evidence | Remaining manual gate |
+|---|---|---|
+| PBR scene binding | Existing `exportTargets.ts` binds the StandardMaterial3D resource to unassigned MeshInstance3D/MultiMeshInstance3D TSCN nodes; preserves explicit per-node overrides; updates load_steps; safe IDs/paths; idempotent | Real Godot editor import and visual inspection |
+| Main Godot ZIP | Existing `godotZip.ts` accepts existing PBR package, validates all six SHA-256 values, adds maps/.tres/manifest/README, scene binding and collision checks | Godot editor save/reopen round-trip |
+| Asset Studio flow | Existing `AssetStudioView.tsx` passes the current baked package to main Godot export; separate PBR download retains the package for reuse | Verify interaction on physical low-end Android |
+| PBR regression tests | `exportTargets.test.ts` exercises binding, override preservation, idempotence, ID collision and malformed input | Add visual assertion only when a rendered artifact/editor harness is available |
+| Prompt diversity tests | `creativeVariation.test.ts` checks seed-based changes to actual plan dimensions without violating hard constraints and checks semantic conditioning for changed prompt intent | Perceptual image output diversity and quality assessment |
+
+### Final exact-head CI checkpoint — PR #116
+- Tested head: `02866127e76a61682038bffc8a6fe51f6fc997fd`.
+- All six workflow families: PASS (Validate Web, Agent API Container, MCP Bridge, Secret Scanning, Build/Deploy, Web E2E).
+- Browser E2E steps: IndexedDB asset-store PASS; legacy PWA PASS; root React desktop/mobile/game/offline PASS; Godot 4 headless validation PASS; three Lighthouse audits PASS; Lighthouse/Web Vitals threshold enforcement PASS.
+- Build and Deploy: production build PASS; Pages deploy/smoke SKIPPED by repository policy.
+- Branch compare at checkpoint: 361 ahead / 0 behind; 55 changed files. No source edits on main; no history rewrite.
+
+### Remaining tracked acceptance
+- #36: real Godot editor PBR material import/round-trip and asset workspace/device recovery.
+- #104: perceptual eight-view character identity/anatomy/camera review.
+- #105: perceptual generated asset/audio variety and quality.
+- #107/#109: live user-owned local neural model smoke, local memory retrieval quality and safe repair workflow.
+- #22: semantic retrieval/embedding and multilingual ambiguity quality.
+- #112: physical device/resource/security acceptance.
+
+PR #116 remains the sole integration path for this work; preserve the existing canonical stores, schemas and module owners. Post-merge manual acceptance remains tracked in the issues above.
