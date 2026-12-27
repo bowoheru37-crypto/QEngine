@@ -324,6 +324,37 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
     .filter((item) => Number.isFinite(item.index))
     .sort((a, b) => a.index - b.index)[0];
 
+  const supportedMentions = [
+    { label: 'Top-down shooter', pattern: /\\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\\b/iu },
+    { label: 'Endless runner', pattern: /\\b(runner|endless run|endless runner)\\b/iu },
+    { label: 'Puzzle', pattern: /\\b(puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan)\\b/iu },
+    { label: 'Tower defense', pattern: /\\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game)\\b/iu },
+    { label: 'Survival arena', pattern: /\\b(survival arena|arena survival|arena|roguelike|roguelite)\\b/iu },
+  ].map((item) => ({ ...item, index: firstPositiveMatchIndex(normalized, item.pattern) }))
+    .filter((item) => Number.isFinite(item.index))
+    .sort((a, b) => a.index - b.index);
+  const firstMention = supportedMentions[0];
+  const secondMention = supportedMentions.find((item) => item.label !== firstMention?.label);
+  if (firstMention && secondMention) {
+    const between = normalized.slice(
+      Math.min(firstMention.index, secondMention.index),
+      Math.max(firstMention.index, secondMention.index),
+    );
+    if (/\\b(and|or|dan|atau)\\b/iu.test(between)) {
+      return {
+        status: 'clarify',
+        archetype: null,
+        genre: null,
+        clarification: {
+          status: 'clarify',
+          reason: 'conflicting-primary-genres',
+          question: `Brief menyebut ${firstMention.label} dan ${secondMention.label}. Mana yang menjadi gameplay utama?`,
+          options: OFFLINE_GENRE_CHOICES,
+        },
+      };
+    }
+  }
+
   if (unsupported && (!Number.isFinite(supportedIndex) || unsupported.index <= supportedIndex)) {
     return {
       status: 'clarify',
