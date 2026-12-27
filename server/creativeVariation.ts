@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isPromptClauseNegatedAt, positivePromptMatch } from '../src/lib/promptSemantics';
-import { buildConstructiveDrawingPlan, resolveArtStyleProfile, type RecommendedConstructionMode, type ArtStyleProfile, type ArtStyleFamily, type ArtStylePalette, type ArtStyleLineLanguage, type ArtStyleSurface } from '../src/lib/constructiveDrawing';
+import { buildConstructiveDrawingPlan, resolveArtStyleProfile, type RecommendedConstructionMode, type ArtStyleProfile, type ArtStylePalette, type ArtStyleLineLanguage, type ArtStyleSurface } from '../src/lib/constructiveDrawing';
 export type { ArtStyleProfile, ArtStyleFamily } from '../src/lib/constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS, type CameraDirectionName, type OfflineCameraStudyPreset } from '../src/lib/cameraDirections';
 
