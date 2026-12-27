@@ -13,7 +13,7 @@ export interface VisualLexicon {
 }
 export interface VisualRuntimeBuckets { fake:string[]; baked:string[]; real:string[]; promptOnly:string[] }
 export interface VisualSelection {
- terms:VisualTerm[]; prompt:string; runtime:VisualRuntimeBuckets; totalCost:number; usedChars:number;
+ terms:VisualTerm[]; prompt:string; implementationModes:VisualRuntimeBuckets; totalCost:number; usedChars:number;
 }
 export interface VisualRuntimePlan { enabled:VisualTerm[]; totalCost:number; budget:number }
 
@@ -76,7 +76,7 @@ export function selectVisualTerms(lex:VisualLexicon,scene:string,tags:string[],t
   .map(term=>({term,value:score(term,scene,tagSet)}))
   .sort((a,b)=>b.value-a.value||a.term.id.localeCompare(b.term.id));
  const terms:VisualTerm[]=[];
- const runtime:VisualRuntimeBuckets={fake:[],baked:[],real:[],promptOnly:[]};
+ const implementationModes:VisualRuntimeBuckets={fake:[],baked:[],real:[],promptOnly:[]};
  let usedChars=0;
  for(const {term} of candidates){
   if(conflicts(term,terms,lex.conflicts)) continue;
@@ -84,12 +84,12 @@ export function selectVisualTerms(lex:VisualLexicon,scene:string,tags:string[],t
   if(usedChars+n>budgetChars) continue;
   terms.push(term); usedChars+=n;
   const mode=term.modes[tier];
-  if(mode==='f') runtime.fake.push(term.id);
-  else if(mode==='b') runtime.baked.push(term.id);
-  else if(mode==='r') runtime.real.push(term.id);
-  else if(mode==='p') runtime.promptOnly.push(term.id);
+  if(mode==='f') implementationModes.fake.push(term.id);
+  else if(mode==='b') implementationModes.baked.push(term.id);
+  else if(mode==='r') implementationModes.real.push(term.id);
+  else if(mode==='p') implementationModes.promptOnly.push(term.id);
  }
- return {terms,prompt:terms.map(t=>t.token).join(', '),runtime,totalCost:terms.reduce((s,t)=>s+t.cost,0),usedChars};
+ return {terms,prompt:terms.map(t=>t.token).join(', '),implementationModes,totalCost:terms.reduce((s,t)=>s+t.cost,0),usedChars};
 }
 /** Runtime features have an independent GPU budget and enforce the same conflict groups. */
 export function planRuntime(lex:VisualLexicon,tags:string[],tier:VisualTier):VisualRuntimePlan {
