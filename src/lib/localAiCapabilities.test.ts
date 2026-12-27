@@ -58,4 +58,6 @@ test('lexical memory is not mislabeled as embedding semantic search', () => {
   const embeddings = getLocalAiCapability('embedding-retrieval');
   assert.match(memory.evidenceBoundary, /keyword-based/i);
   assert.equal(embeddings.status, 'not-integrated');
+  assert.equal(resolveLocalAiTask('semantic-search').available, false);
+  assert.equal(resolveLocalAiTask('memory').available, true);
 });
