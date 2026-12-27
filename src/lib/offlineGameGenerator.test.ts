@@ -1011,3 +1011,17 @@ test('offline prompt preflight does not mistake an arena setting for an arena ga
   assert.equal(result.status, 'clarify');
   assert.equal(result.clarification?.reason, 'missing-primary-genre');
 });
+
+
+test('user-confirmed primary genre overrides incidental earlier genre-like words in the original brief', () => {
+  const game = generateOfflineGame({
+    prompt: [
+      'Create a racing game with puzzle-like navigation tiles and a neon HUD.',
+      'Primary game genre: Top-down shooter. Treat this as the primary requested genre.',
+    ].join('\\n'),
+    seed: 90422,
+  });
+  assert.equal(game.genre, 'Arena Shooter');
+  assert.match(game.controls.join(' '), /hold the playfield to fire/i);
+  assert.match(game.htmlGame, /fireCooldown/);
+});
