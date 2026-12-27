@@ -1996,6 +1996,10 @@ app.post(
     const currentGame = body.currentGame as
       | {
           title?: string;
+          genre?: string;
+          summary?: string;
+          controls?: string[];
+          promptUsed?: string;
           htmlGame?: string;
           godotMainScene?: string;
           godotMainScript?: string;
@@ -2010,6 +2014,24 @@ app.post(
       res.status(400).json({ error: 'Data game aktif tidak lengkap untuk dimodifikasi.' });
       return;
     }
+
+    const originalPrompt = typeof currentGame.promptUsed === 'string'
+      ? currentGame.promptUsed.trim().slice(0, 4000)
+      : '';
+    const originalGenre = typeof currentGame.genre === 'string'
+      ? currentGame.genre.trim().slice(0, 60)
+      : '';
+    const originalControls = Array.isArray(currentGame.controls)
+      ? currentGame.controls.filter((value): value is string => typeof value === 'string').slice(0, 8)
+      : [];
+    const fallbackIntentPrompt = [
+      originalGenre,
+      typeof currentGame.summary === 'string' ? currentGame.summary.slice(0, 1000) : '',
+      ...originalControls,
+    ].filter(Boolean).join(' ');
+    const refinementIntentPrompt = originalPrompt || fallbackIntentPrompt;
+    const explicitlyChangesGenre = /\\b(?:change|switch)\\s+(?:the\\s+)?(?:primary\\s+)?genre\\s+to\\b|\\b(?:convert|transform|turn)\\s+(?:this\\s+|the\\s+|it\\s+)?game\\s+(?:into|to)\\b/iu.test(instruction);
+    const validationIntentPrompt = explicitlyChangesGenre ? instruction : refinementIntentPrompt;
 
     const includeGodot = Boolean(currentGame.godotMainScene?.trim() && currentGame.godotMainScript?.trim());
     const qualityPreset = parseQualityPreset(body.qualityPreset);
@@ -2035,6 +2057,9 @@ app.post(
         : 'Apply this requested upgrade/fix to the playable HTML5 browser game only. Do not create Godot files or introduce external dependencies.',
       `MODIFICATION REQUEST: ${instruction}`,
       `CURRENT TITLE: ${currentGame.title || 'QEngine Game'}`,
+      refinementIntentPrompt
+        ? `ORIGINAL GAMEPLAY CONTRACT: Preserve the original primary genre and core gameplay loop unless the modification request explicitly changes the game genre. Original brief: ${refinementIntentPrompt.slice(0, 4000)}`
+        : `CURRENT GAMEPLAY CONTRACT: Preserve the existing game's primary genre and core gameplay loop unless the modification request explicitly changes the game genre. Genre: ${originalGenre || 'not recorded'}; controls: ${originalControls.join('; ')}`,
       qualityDirective,
       assetCtx.promptSection,
       '',
@@ -2101,6 +2126,9 @@ app.post(
       includeGodot,
       fallbackTitle: currentGame.title,
       fallbackSummary: '',
+      prompt: validationIntentPrompt,
+      genre: originalGenre,
+      controls: originalControls,
     });
 
     const sanitizedRefined = sanitizeHtmlGame(parsed.htmlGame);
