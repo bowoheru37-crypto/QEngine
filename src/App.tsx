@@ -148,11 +148,11 @@ export function App() {
   const pendingCloudSaveRef = useRef(false);
   const [pendingGeneration, setPendingGeneration] = useState<{
     prompt: string;
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string };
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean };
   } | null>(null);
   const pendingGenerationRef = useRef<{
     prompt: string;
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string };
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean };
   } | null>(null);
   const [userApiKeyMeta, setUserApiKeyMeta] = useState<{
     keyPrefix: string;
@@ -877,7 +877,7 @@ export function App() {
         localMemoryContext: typeof options?.localMemoryContext === 'string' ? options.localMemoryContext.slice(0, 1600) : '',
       });
 
-      if (isStaticPagesWithoutBackend()) {
+      if (options?.localOnly || isStaticPagesWithoutBackend()) {
         await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '');
         return;
       }
@@ -1015,7 +1015,7 @@ export function App() {
 
   const handleGenerate = async (
     overridePrompt?: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean }
   ) => {
     const promptToUse = (overridePrompt ?? prompt).trim();
     if (promptToUse.length < 3 || isGenerating) {
@@ -1025,7 +1025,7 @@ export function App() {
       return;
     }
 
-    if (isStaticPagesWithoutBackend()) {
+    if (options?.localOnly || isStaticPagesWithoutBackend()) {
       await runGenerationRequest(promptToUse, options);
       return;
     }

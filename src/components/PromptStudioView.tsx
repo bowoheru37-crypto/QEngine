@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, Loader2, Paperclip, Play, Redo2, RotateCcw, Sparkles, Undo2, X } from 'lucide-react';
+import { Check, Copy, Cpu, Download, Loader2, Paperclip, Play, Redo2, RotateCcw, Sparkles, Undo2, X } from 'lucide-react';
 import { PROMPT_CAPABILITIES } from '../data/promptCapabilities';
 import { PROMPT_PRESETS, searchPresetsByKeyword } from '../data/promptPresets';
 import { ACCEPTED_ASSET_ACCEPT_ATTR } from '../lib/gameAssets';
 import { getApiUrl, isStaticPagesWithoutBackend } from '../lib/apiBase';
 import { addAiLearningNote, buildAiLearningContext, loadAiLearningMemory, removeAiLearningNote, saveAiLearningMemory, type AiLearningNoteKind } from '../lib/aiLearningMemory';
+import { checkLocalLlmCompanion, generateLocalLlmCompletion } from '../lib/localLlmCompanion';
+import { loadLocalAiSettings, saveLocalAiSettings } from '../lib/localAiSettings';
 
 import type { QualityPresetId } from '../lib/engineArchitecture';
 import type { BundledGameAsset } from '../types/game';
@@ -12,7 +14,7 @@ import type { BundledGameAsset } from '../types/game';
 interface PromptStudioViewProps {
   onSendToGenerator: (
     promptText: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean }
   ) => void;
   qualityPreset?: QualityPresetId;
   memoryScope?: string;
@@ -256,6 +258,13 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
   const [assistLoading, setAssistLoading] = useState(false);
   const [assistResult, setAssistResult] = useState<AiAssistSuggestion | null>(null);
   const [assistError, setAssistError] = useState('');
+  const [localLlmUrl, setLocalLlmUrl] = useState(() => loadLocalAiSettings().languageModelBaseUrl);
+  const [localLlmHealth, setLocalLlmHealth] = useState<'unknown' | 'ready' | 'unavailable'>('unknown');
+  const [localLlmLoading, setLocalLlmLoading] = useState<'health' | 'refine' | null>(null);
+  const [localLlmCandidate, setLocalLlmCandidate] = useState('');
+  const [localLlmModel, setLocalLlmModel] = useState('');
+  const [localLlmError, setLocalLlmError] = useState('');
+  const localLlmAbortRef = useRef<AbortController | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const assistAbortRef = useRef<AbortController | null>(null);
 
@@ -265,6 +274,7 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
         window.clearTimeout(toastTimerRef.current);
       }
       assistAbortRef.current?.abort();
+      localLlmAbortRef.current?.abort();
     };
   }, []);
 
@@ -552,6 +562,116 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
       hasSecretPattern,
     };
   }, [form.project, form.goal, form.features, form.visualEngine, form.audioEngine, form.spatialAudioMode, form.videoImageMode, form.repoContext, form.constraints, generatedPrompt.length]);
+
+  const persistLocalLlmUrl = () => {
+    const current = loadLocalAiSettings();
+    const saved = saveLocalAiSettings({
+      ...current,
+      languageModelBaseUrl: localLlmUrl,
+    });
+    setLocalLlmUrl(saved.languageModelBaseUrl);
+    return saved.languageModelBaseUrl;
+  };
+
+  const handleCheckLocalLlm = async () => {
+    if (localLlmLoading) return;
+    localLlmAbortRef.current?.abort();
+    const controller = new AbortController();
+    localLlmAbortRef.current = controller;
+    setLocalLlmLoading('health');
+    setLocalLlmError('');
+    setLocalLlmHealth('unknown');
+    try {
+      const baseUrl = persistLocalLlmUrl();
+      const ready = await checkLocalLlmCompanion({ baseUrl, signal: controller.signal, timeoutMs: 5_000 });
+      setLocalLlmHealth(ready ? 'ready' : 'unavailable');
+      if (!ready) setLocalLlmError('llama-server belum siap atau model GGUF belum selesai dimuat.');
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setLocalLlmHealth('unavailable');
+      setLocalLlmError(error instanceof Error && error.message.includes('LOCAL_LLM')
+        ? 'Endpoint lokal tidak valid atau tidak dapat dijangkau. Periksa alamat dan CORS llama-server.'
+        : 'Tidak dapat menjangkau llama-server lokal. Pastikan proses berjalan di perangkat ini.');
+    } finally {
+      if (localLlmAbortRef.current === controller) {
+        localLlmAbortRef.current = null;
+        setLocalLlmLoading(null);
+      }
+    }
+  };
+
+  const handleLocalLlmRefine = async () => {
+    if (localLlmLoading || briefValidation.hasSecretPattern || generatedPrompt.length > 12_000) return;
+    localLlmAbortRef.current?.abort();
+    const controller = new AbortController();
+    localLlmAbortRef.current = controller;
+    setLocalLlmLoading('refine');
+    setLocalLlmError('');
+    setLocalLlmCandidate('');
+    setLocalLlmModel('');
+    setLocalLlmHealth('unknown');
+    try {
+      const baseUrl = persistLocalLlmUrl();
+      const ready = await checkLocalLlmCompanion({ baseUrl, signal: controller.signal, timeoutMs: 5_000 });
+      if (!ready) {
+        setLocalLlmHealth('unavailable');
+        throw new Error('LOCAL_LLM_NOT_READY');
+      }
+      setLocalLlmHealth('ready');
+      const taughtContext = buildAiLearningContext(learningMemory, generatedPrompt);
+      const result = await generateLocalLlmCompletion({
+        baseUrl,
+        signal: controller.signal,
+        timeoutMs: 120_000,
+        maxTokens: 1_024,
+        temperature: 0.35,
+        messages: [
+          {
+            role: 'system',
+            content: 'You are QEngine Local Prompt Refiner. Rewrite the supplied game-engineering brief into a clearer, more precise, implementation-ready prompt. Preserve every explicit requirement, subject, mechanic, art style, camera direction, asset role, format, budget, exclusion, and user decision. Do not invent repository facts, installed packages, APIs, licenses, model capability, test results, or completed work. Keep all hard constraints and negative clauses. Retain the eight distinct orthographic yaw directions (0, 45, 90, 135, 180, 225, 270, 315 degrees) separately from perspective camera studies whenever a character turnaround is requested. Treat Loomis, Vilppu, Bridgman, Reilly, Asaro, Hampton and Bargue as construction and review methods, never as a guarantee of photorealism. Preserve offline/no-provider-cost requirements and distinguish procedural output from neural inference. Preserve the language of the supplied brief. Return only the complete revised brief, not commentary or a summary. Do not silently remove sections to shorten the response.',
+          },
+          {
+            role: 'user',
+            content: `ORIGINAL USER BRIEF — preserve all requirements:
+${generatedPrompt}
+
+USER-TAUGHT LOCAL KNOWLEDGE (advisory only; explicit prompt rules take priority):
+${taughtContext || 'No relevant user-taught notes.'}`,
+          },
+        ],
+      });
+      if (controller.signal.aborted) return;
+      if (result.finishReason === 'length') {
+        throw new Error('LOCAL_LLM_OUTPUT_TRUNCATED');
+      }
+      setLocalLlmCandidate(result.text);
+      setLocalLlmModel(result.model);
+    } catch (error) {
+      if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
+      const message = error instanceof Error ? error.message : 'LOCAL_LLM_FAILED';
+      setLocalLlmHealth('unavailable');
+      setLocalLlmError(message.includes('LOCAL_LLM_NOT_READY')
+        ? 'Model lokal belum siap. Periksa apakah GGUF sudah dimuat pada llama-server.'
+        : message.includes('LOCAL_LLM_OUTPUT_TRUNCATED')
+          ? 'Model mencapai batas token dan hasil terpotong. Tingkatkan kapasitas model/context atau ringkas brief; hasil ini tidak diterapkan.'
+          : 'Penyempurnaan lokal gagal. Periksa kapasitas model, endpoint, CORS dan log llama-server.');
+    } finally {
+      if (localLlmAbortRef.current === controller) {
+        localLlmAbortRef.current = null;
+        setLocalLlmLoading(null);
+      }
+    }
+  };
+
+  const sendLocalLlmCandidateToOfflineGenerator = () => {
+    if (!localLlmCandidate) return;
+    onSendToGenerator(localLlmCandidate, {
+      useSearchGrounding: false,
+      assets: attachedAssets,
+      localMemoryContext: buildAiLearningContext(learningMemory, localLlmCandidate),
+      localOnly: true,
+    });
+  };
 
   const copyPrompt = async () => {
     try {
@@ -1096,6 +1216,75 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
             <span className="truncate">Download .txt</span>
           </button>
         </div>
+
+        <section data-testid="local-gguf-assistant" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="text-xs font-bold inline-flex items-center gap-1.5"><Cpu className="w-3.5 h-3.5 text-emerald-600 dark:text-[#a4f36c]" /> AI Lokal (GGUF)</h3>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">llama.cpp di perangkat/komputer Anda · tanpa API key atau biaya layanan.</p>
+            </div>
+            <span className={localLlmHealth === 'ready' ? 'text-[10px] font-semibold text-emerald-600 dark:text-[#a4f36c]' : localLlmHealth === 'unavailable' ? 'text-[10px] font-semibold text-rose-500' : 'text-[10px] text-slate-500'}>
+              {localLlmHealth === 'ready' ? 'Model siap' : localLlmHealth === 'unavailable' ? 'Tidak tersedia' : 'Belum diperiksa'}
+            </span>
+          </div>
+          <label htmlFor="qengine-local-llm-url" className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300">Endpoint lokal (loopback saja)</label>
+          <input
+            id="qengine-local-llm-url"
+            type="url"
+            value={localLlmUrl}
+            onChange={(event) => { setLocalLlmUrl(event.target.value); setLocalLlmHealth('unknown'); }}
+            onBlur={persistLocalLlmUrl}
+            maxLength={512}
+            autoComplete="off"
+            spellCheck={false}
+            className="w-full min-h-[38px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={Boolean(localLlmLoading)}
+              onClick={() => void handleCheckLocalLlm()}
+              className="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] text-[11px] font-semibold disabled:opacity-50"
+            >
+              {localLlmLoading === 'health' ? 'Memeriksa…' : 'Periksa model lokal'}
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(localLlmLoading) || briefValidation.hasSecretPattern || generatedPrompt.length > 12_000}
+              onClick={() => void handleLocalLlmRefine()}
+              className="min-h-[36px] px-3 rounded-lg bg-[#a4f36c] text-[#09121e] text-[11px] font-bold disabled:opacity-40"
+            >
+              {localLlmLoading === 'refine' ? 'Menyempurnakan…' : 'Perkaya prompt secara lokal'}
+            </button>
+            {localLlmLoading && (
+              <button
+                type="button"
+                onClick={() => localLlmAbortRef.current?.abort()}
+                className="min-h-[36px] px-3 rounded-lg border border-rose-300 text-rose-600 text-[11px] font-semibold"
+              >
+                Batalkan
+              </button>
+            )}
+          </div>
+          <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Brief dan catatan memori yang relevan dikirim hanya ke endpoint loopback yang Anda konfigurasi saat tombol digunakan. Aktifkan CORS untuk origin QEngine yang tepat pada llama-server. Model tidak diunduh otomatis.</p>
+          {localLlmError && <p role="status" className="text-[11px] text-rose-500">{localLlmError}</p>}
+          {localLlmCandidate && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                <span className="font-semibold">Hasil lokal · {localLlmModel}</span>
+                <span>Periksa sebelum digunakan</span>
+              </div>
+              <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-2.5 text-[10px] leading-relaxed">{localLlmCandidate}</pre>
+              <button
+                type="button"
+                onClick={sendLocalLlmCandidateToOfflineGenerator}
+                className="min-h-[38px] w-full rounded-lg bg-[#a4f36c]/20 px-3 text-xs font-bold text-emerald-800 dark:text-[#a4f36c]"
+              >
+                Gunakan hasil &amp; generate game offline
+              </button>
+            </div>
+          )}
+        </section>
 
         {/* Module C: Gemini AI Development Assistant (Prompt-to-Scene & Asset Metadata) */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-3.5 space-y-2.5">

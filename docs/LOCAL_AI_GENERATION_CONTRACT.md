@@ -802,3 +802,17 @@ Set `--cors-origins` to the exact QEngine origin actually used in the browser. T
 **Integration boundary:** this commit adds the typed loopback adapter and registers it in the existing capability inventory. It does not yet connect a new Prompt Studio control or agent workflow to this adapter. The current lexical memory, deterministic prompt analysis and procedural generation remain the always-available offline path. Live GGUF inference, browser CORS behavior and generation quality remain unverified until a compatible user-owned local model and runtime are launched and tested.
 
 Source references: [llama.cpp server API and default loopback endpoint](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md), [CORS origin option](https://github.com/ggml-org/llama.cpp/blob/master/common/arg.cpp).
+
+
+## 23. Prompt Studio → local GGUF → offline game generation
+
+Prompt Studio now exposes the registered GGUF companion through an opt-in local panel. It reads and writes the LLM endpoint inside the existing `qengine-local-ai-settings-v1` settings record; it does not create a second settings store. The endpoint is sanitized by the companion's loopback-only URL validator. The default is the documented `http://127.0.0.1:9931` llama-server address.
+
+- The user explicitly starts a health check or prompt refinement. Only then does Prompt Studio send the composed brief and relevant user-taught notes to the selected local loopback endpoint.
+- The original structured form remains unchanged. The local model result is shown as a separate reviewable candidate; it is not auto-applied or executed.
+- The user can explicitly select **Gunakan hasil & generate game offline**. The generation callback carries a `localOnly` flag; the application bypasses authentication/provider calls and invokes the existing `generateOfflineGame` path directly.
+- That offline path reuses the canonical prompt parser, art-style/construction plan, seeded procedural scene/character/audio assets and existing asset bundle. It does not perform neural image, music or video inference. Model output can improve the prompt text, but procedural output quality remains bounded by QEngine's implemented renderers.
+- Local refinement is disabled when Prompt Studio detects credential-like patterns in the brief. The adapter uses no auth headers and refuses non-loopback endpoints. A local CORS configuration is still required for the exact page origin.
+- User cancellation aborts the local request; an unavailable or unloaded model does not fall back to Gemini, OpenAI or any hosted provider.
+
+**Verification boundary:** URL persistence/sanitization and local-only application routing are regression-tested; the Prompt Studio production build and browser E2E validate the UI shell. A real browser-to-llama-server CORS run, a loaded GGUF model, prompt quality review and physical mobile test are still required before marking live local inference accepted.
