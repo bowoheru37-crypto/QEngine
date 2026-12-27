@@ -1266,7 +1266,7 @@ Still not claimed complete: neural frontier parity, live user-owned neural model
 ## 11. Role-aware visual term selection
 
 - The canonical lexicon module provides a bounded role-to-tag vocabulary for character, prop, HUD, parallax, texture, sprite/spritesheet/atlas, tile, VFX, mesh, shader, video and web assets. The map reuses existing lexicon tags; it does not introduce duplicate terms or a new vocabulary store.
-- Character anatomy terms are only added for explicit character prompts or the character role. Sprite/spritesheet/atlas formats do not automatically imply a humanoid subject.
+- Character anatomy terms are only added for explicit character prompts or the character role. Sprite/spritesheet/atlas formats do not automatically imply a humanoid subject. Audio-only asset tasks bypass visual lexicon planning entirely.
 - Props, HUD and VFX receive role-appropriate relevance tags. Audio and source-code tasks do not receive visual asset role defaults.
 - Explicit negative clauses filter both prompt-inferred tags and role/preset defaults.
 
