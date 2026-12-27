@@ -1085,3 +1085,10 @@ The current Visual Lexicon and CPU PBR baker are already integrated on PR #116. 
 - The CPU PBR baker now samples periodic noise and wrapped derivatives so all six raw RGBA maps have matching opposite edges. The encoder, asset-store/package wiring and Godot import/round-trip are not yet complete.
 - Strict local-only routing remains mandatory: no hidden remote fallback. Procedural CPU generation is free of inference-provider fees but is not equivalent to high-end neural image/video/audio inference; local neural models still require compatible host compute and user-provided model weights.
 - Local image, turnaround and video generation share the Visual Lexicon preset/tag resolver. Positive terms are bounded and appended after the source brief; negative terms are merged with the user's exclusions first, followed by tag-specific lexicon constraints. User clauses are not silently replaced. Local video still requires an installed compatible model and host runtime; lexicon conditioning does not guarantee temporal coherence.
+
+
+## PBR output integrity — 2026-12-28
+
+The canonical CPU PBR baker now enforces duplicated border texels in its shared map-construction path before computing checksums. The same rule applies to all six maps (sRGB albedo; linear normal, ORM, curvature, weathering and height). This is a seam-integrity guarantee at the raw RGBA buffer boundary; it is not yet proof of lossless encoded PNG/WebP output or a Godot-imported texture round-trip.
+
+Regression evidence: the previous Validate run found two exact-seam failures in `bakeTextures.test.ts` (352 passing, 2 failing). The implementation repair is commit `1848bf0773f00c10d8fae67bb1690a05642a3131`; exact-head CI remains pending. Preserve the test's strict edge equality and report only results from this exact commit.
