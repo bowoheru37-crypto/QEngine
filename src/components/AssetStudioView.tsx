@@ -1467,7 +1467,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         {/* Asset Browser + Thumbnails */}
         <section className={`${activeTab === 'inspector' ? 'block' : 'hidden'} lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1625] p-3.5 sm:p-4 space-y-4 min-w-0`}>
           {importedAssets.length > 0 && (
-            <div className="space-y-2.5">
+            <div data-testid="asset-studio-inspector-assets" className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold inline-flex items-center gap-1.5">
                   <Film className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" />
@@ -1482,6 +1482,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                   return (
                     <div
                       key={asset.id}
+                      data-testid="asset-studio-inspector-asset"
+                      data-asset-id={asset.id}
                       className={`rounded-xl border p-2.5 flex items-center justify-between gap-2 min-w-0 ${
                         selected
                           ? 'border-[#a4f36c] bg-[#a4f36c]/10'
