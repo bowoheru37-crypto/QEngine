@@ -172,6 +172,11 @@ test('local refinement adds supported visual landmarks without overriding explic
   assert.equal(refined.semanticFeatures.includes('waterfall'), false);
   assert.equal(refined.archetype, original.archetype);
   assert.equal(refined.genre, original.genre);
+  assert.equal(refined.theme, original.theme);
+  assert.equal(refined.title, original.title);
+  assert.equal(refined.difficulty, original.difficulty);
+  assert.equal(refined.characterAsset, original.characterAsset);
+  assert.deepEqual(refined.constructionPlan, original.constructionPlan);
   assert.notEqual(refined.fingerprint, original.fingerprint);
   assert.deepEqual(refined, buildOfflineGamePlan({ prompt, seed: 88, localRefinementContext: advisory }));
 });

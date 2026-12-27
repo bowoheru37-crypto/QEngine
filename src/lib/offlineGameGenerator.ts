@@ -248,7 +248,8 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
   const archetype = inferArchetype(prompt);
   const theme = inferTheme(prompt);
   const fingerprint = hash32(variationSource.toLocaleLowerCase('id')).toString(16).padStart(8, '0');
-  const mixedSeed = hash32(`${variationSource.toLocaleLowerCase('id')}|${seed}`);
+  const mixedSeed = hash32(`${prompt.toLocaleLowerCase('id')}|${seed}`);
+  const refinementSeed = hash32(`${variationSource.toLocaleLowerCase('id')}|${seed}`);
   const visualStyle = typeof input.visualStyle === 'string' ? input.visualStyle.normalize('NFC').trim().slice(0, 120) : '';
   const artStyleProfile = resolveArtStyleProfile(visualStyle || prompt);
   const memoryPalette = inferMemoryPalettePreference(
@@ -262,7 +263,7 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
   const stylePaletteIndices = STYLE_PALETTE_INDICES[artStyleProfile.palette];
   const palettePrioritySeed = promptHasPaletteConstraint || artStyleProfile.family !== 'adaptive' || memoryPalette
     ? hash32(`${prompt.toLocaleLowerCase('id')}|${seed}`)
-    : mixedSeed;
+    : refinementSeed;
   const basePalette = promptHasPaletteConstraint
     ? choose(PALETTES, palettePrioritySeed)
     : artStyleProfile.family !== 'adaptive'
@@ -270,8 +271,8 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
       : memoryPalette
         ? PALETTES[choose(memoryPalette, palettePrioritySeed)]!
         : refinementPalette
-          ? PALETTES[choose(refinementPalette, mixedSeed)]!
-          : choose(PALETTES, mixedSeed);
+          ? PALETTES[choose(refinementPalette, refinementSeed)]!
+          : choose(PALETTES, refinementSeed);
   const palette = applyExplicitPromptColors(prompt, basePalette);
   const words = prompt.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter((word) => word.length > 3);
   const subject = words.slice(0, 3).map((word) => titleCase(word)).join(' ');
@@ -296,7 +297,7 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     title: subject ? `${theme} ${subject}` : `${theme} ${modeLabel[archetype.archetype]}`,
     palette,
     difficulty: 1 + (mixedSeed % 4),
-    worldDetail: 3 + ((mixedSeed >>> 5) % 6),
+    worldDetail: 3 + ((refinementSeed >>> 5) % 6),
     characterAsset,
     semanticFeatures: extractOfflineSemanticFeatures(prompt, localRefinementContext),
     constructionPlan,
