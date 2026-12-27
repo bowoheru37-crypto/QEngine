@@ -9,6 +9,7 @@
 
 export type LocalAiTask =
   | 'reasoning'
+  | 'language-generation'
   | 'memory'
   | 'art-direction'
   | 'procedural-assets'
@@ -22,6 +23,7 @@ export type LocalAiTask =
 
 export type LocalAiCapabilityId =
   | 'deterministic-prompt-analysis'
+  | 'local-neural-llm'
   | 'user-scoped-learning-memory'
   | 'constructive-art-direction'
   | 'procedural-game-assets'
@@ -88,6 +90,19 @@ export const LOCAL_AI_CAPABILITIES: readonly LocalAiCapability[] = [
     externalNetworkAllowed: false,
     serviceFee: 'none',
     evidenceBoundary: 'Runs in the QEngine app process, which may be remote depending on deployment. Deterministic rules only; no neural language-model inference is claimed.',
+  },
+  {
+    id: 'local-neural-llm',
+    tasks: ['language-generation'],
+    status: 'not-integrated',
+    executionBoundary: 'none',
+    owner: null,
+    description: 'Candidate in-browser neural language model runtime: Hugging Face Transformers.js with ONNX Runtime Web, using only a locally installed and license-reviewed model.',
+    requiresModelWeights: true,
+    requiresLocalService: false,
+    externalNetworkAllowed: false,
+    serviceFee: 'none',
+    evidenceBoundary: 'Runtime candidate only. No neural LLM package, model weights, tokenizer, or inference path is installed or verified in QEngine.',
   },
   {
     id: 'user-scoped-learning-memory',
@@ -223,6 +238,7 @@ export const LOCAL_AI_CAPABILITIES: readonly LocalAiCapability[] = [
 
 const TASK_CAPABILITY: Readonly<Record<LocalAiTask, LocalAiCapabilityId>> = {
   reasoning: 'deterministic-prompt-analysis',
+  'language-generation': 'local-neural-llm',
   memory: 'user-scoped-learning-memory',
   'art-direction': 'constructive-art-direction',
   'procedural-assets': 'procedural-game-assets',
