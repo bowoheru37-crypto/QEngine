@@ -563,3 +563,23 @@ Do not mark live diffusion, photorealism, eight-view identity, GLB animation or 
 - A mocked runtime 503 and user cancellation both left the Inspector count unchanged; image AbortSignal unit tests verified pre-aborted and in-flight cancellation. Existing malformed WebP/oversize validation and crafted HTML rejection remain enforced before persistence.
 - Three Lighthouse samples scored Performance 99 each with LCP below 1.92 seconds, CLS/TBT zero, and 50,304 bytes unused JS. Device-memory simulation confirmed Low-RAM auto mode at `deviceMemory=2`, 4 base steps and refinement off; canonical budget sanitizer enforces the 384px image cap.
 - These results complete the automated CI/browser acceptance for this follow-up. They do not prove live model inference or physical itel A70 memory/thermal performance; attach user-host/device evidence before declaring those gates complete.
+
+## 9. Art-style intelligence and visual quality contracts
+
+`server/creativeVariation.ts` is the canonical owner of deterministic art-direction profiles. It resolves a requested style into a coherent rendering contract rather than treating the style name as decorative prompt text.
+
+Supported profile families include photorealistic, semi-realistic, anime/cel, pixel art, watercolor, hand-painted, low-poly, stylized 3D, isometric, comic ink, dark fantasy, vector-flat and clay/toon. Unknown styles remain `adaptive` and must not be silently relabeled as a known style.
+
+Each profile supplies:
+- Rendering language and surface treatment.
+- Form/anatomy construction guidance appropriate to the style.
+- Edge hierarchy and material response.
+- Explicit visual quality checks that can be reviewed against generated artifacts.
+
+Rules:
+- Loomis, Vilppu, Bridgman, Reilly, Asaro, Hampton and related methods are construction aids, not art-style labels and not proof of image quality.
+- Apply humanoid anatomy only to actual character subjects; props, coins, tiles and environment assets must not inherit a human rig.
+- Explicit user style, subject, palette, camera, action and exclusions remain hard constraints.
+- Variation may explore composition and secondary treatment but must not mix incompatible rendering languages or alter the requested identity.
+- Profile quality checks are acceptance criteria for review, not evidence that a renderer passed them.
+- Live diffusion, 2D/3D export, rigging and mobile performance require independent artifact/runtime evidence; a generated prompt plan alone cannot satisfy those gates.
