@@ -1,3 +1,5 @@
+import { hasPositivePromptMatch } from '../src/lib/promptSemantics.ts';
+
 export interface ValidatedGeneratedGamePayload {
   title: string;
   dimension: '2D' | '3D';
@@ -136,9 +138,38 @@ function readCleanStringArray(
   return result;
 }
 
+function validateRequestedGameplayIntent(
+  prompt: string,
+  output: { genre: string; summary: string; controls: string[]; htmlGame: string },
+): void {
+  const requestsShooter = hasPositivePromptMatch(
+    prompt,
+    /\\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\\b/iu,
+  );
+  if (!requestsShooter) return;
+
+  const controlText = output.controls.join(' ').toLocaleLowerCase('id');
+  const runtime = output.htmlGame.toLocaleLowerCase('id');
+  const genre = output.genre.toLocaleLowerCase('id');
+  if (/\\b(puzzle|endless runner|racing|tower defense)\\b/iu.test(genre)) {
+    throw new Error('GENERATED_GAMEPLAY_GENRE_MISMATCH');
+  }
+  if (!/\\b(fire|shoot|shooting|tembak|menembak)\\b/iu.test(controlText)) {
+    throw new Error('GENERATED_SHOOTER_CONTROLS_MISSING');
+  }
+  if (!/(projectile|bullet|shots?\\s*\\.\\s*push|firecooldown)/iu.test(runtime)) {
+    throw new Error('GENERATED_SHOOTER_PROJECTILE_SYSTEM_MISSING');
+  }
+
+  const requestsBoss = hasPositivePromptMatch(prompt, /\\b(boss|bosses|boss fight|multi[ -]?phase|bos)\\b/iu);
+  if (requestsBoss && (!/boss/iu.test(runtime) || !/phase/iu.test(runtime) || !/wave/iu.test(runtime))) {
+    throw new Error('GENERATED_BOSS_SHOOTER_CONTRACT_MISSING');
+  }
+}
+
 export function validateGeneratedGamePayload(
   raw: string,
-  options: { includeGodot: boolean; defaultDimension?: '2D' | '3D' },
+  options: { includeGodot: boolean; defaultDimension?: '2D' | '3D'; prompt?: string },
 ): ValidatedGeneratedGamePayload {
   const parsed = parseStructuredJsonObject(raw);
   const htmlGame = typeof parsed.htmlGame === 'string' ? parsed.htmlGame.trim() : '';
@@ -157,6 +188,10 @@ export function validateGeneratedGamePayload(
   const announcerLine = readCleanString(parsed, 'announcerLine', 400, '');
   const assetManifest = readCleanStringArray(parsed, 'assetManifest', 12, 120);
   const engineeringPrompt = readCleanString(parsed, 'engineeringPrompt', 2000, 'Browser-first HTML5 build.');
+
+  if (typeof options.prompt === 'string' && options.prompt.trim()) {
+    validateRequestedGameplayIntent(options.prompt, { genre, summary, controls, htmlGame });
+  }
 
   const godotMainScene = options.includeGodot ? readCleanString(parsed, 'godotMainScene', 80_000, '') : '';
   const godotMainScript = options.includeGodot ? readCleanString(parsed, 'godotMainScript', 120_000, '') : '';
