@@ -909,3 +909,20 @@ The shared drawing planner resolves the earliest positive *specific subject clas
 The offline game planner emits its existing humanoid GLB and canonical eight-direction humanoid atlas only for positively identified humanoid subjects. Explicit humanoid terms such as warrior/knight are included even when the generic word “character” is absent. Animal and non-humanoid creature prompts do not receive a misleading biped rig. Their dedicated species-specific mesh/rig generators remain future work and are not represented as complete.
 
 Regression coverage includes subject precedence, generic-character fallback, negation, warrior output, and dragon/wolf non-humanoid routing. The canonical owners remain `src/lib/constructiveDrawing.ts`, `src/lib/offlineGameGenerator.ts`, and their existing test files. No additional QEngine source file, package, model weight, service, or server component was introduced.
+
+## Bounded multi-angle camera coverage matrix — 2026-12-27
+
+`src/lib/cameraDirections.ts` is the canonical descriptor-only owner for broader character camera coverage. `buildCameraCoverageDescriptors()` emits camera metadata without creating a renderer, scene graph, image batch or GPU workload.
+
+The default coverage matrix is eight subject yaw directions (0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°) × three camera elevations (10°, 25°, 45°) × two projections (perspective and orthographic) × two orbit modes (`fixed` and `per-direction`) = 96 descriptors. Callers may request a smaller matrix and must stay within the hard 96-view budget. The helper never starts rendering those 96 views; it describes them for a later, explicitly selected generation/rendering stage.
+
+The two orbit modes are independent of subject yaw:
+- `fixed` keeps a constant world-camera azimuth while the subject yaw changes.
+- `per-direction` offsets the camera orbit by the subject direction, preserving a selected camera-relative framing across the turnaround.
+
+Perspective descriptors derive vertical FOV from focal length and sensor height unless a validated explicit FOV is supplied. Framing distance accounts for subject bounding-sphere radius, aspect ratio and padding. Orthographic descriptors expose width/height from subject radius, aspect ratio and padding and do not claim a perspective FOV. Lens, elevation, aspect ratio, padding, subject radius, projection and descriptor-budget inputs are bounded and rejected when invalid.
+
+This matrix is separate from the canonical eight-view sprite turnaround: the turnaround remains eight same-elevation orthographic yaw projections of one source mesh. Camera-coverage studies vary elevation, projection and camera orbit as independent axes. They must not be presented as eight additional rendered game assets or as visual/photorealistic acceptance evidence.
+
+The existing `src/lib/constructiveDrawing.test.ts` owns the camera-matrix regressions and is now included in the `test:planning-adapter` script. Tests cover all 96 unique descriptor combinations, fixed versus per-direction orbit, 50mm/24mm FOV and framing math, orthographic extents, invalid input rejection and the view budget. The helper is plain TypeScript and introduces no Three.js dependency or new file.
+
