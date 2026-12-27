@@ -18,6 +18,8 @@ export interface LocalAiDeviceSignals {
   deviceMemoryGiB?: number;
   hardwareConcurrency?: number;
   webGpuAvailable: boolean;
+  /** WebGPU is never selected unless the user explicitly opts in for this task. */
+  preferWebGpu?: boolean;
   saveData?: boolean;
   lowRamMode?: boolean;
 }
@@ -32,17 +34,22 @@ export interface LocalAiNavigatorLike {
 /** Read only coarse local hardware signals; nothing is transmitted or persisted. */
 export async function detectLocalAiDeviceSignals(
   source?: LocalAiNavigatorLike,
+  options: { probeWebGpu?: boolean } = {},
 ): Promise<LocalAiDeviceSignals> {
   const candidate = source ?? (typeof navigator === 'undefined'
     ? undefined
     : navigator as Navigator & LocalAiNavigatorLike);
   if (!candidate) return { webGpuAvailable: false };
 
+  // Avoid activating/probing the GPU during ordinary device detection. A caller
+  // must explicitly request a capability probe after a user action.
   let webGpuAvailable = false;
-  try {
-    webGpuAvailable = Boolean(await candidate.gpu?.requestAdapter?.());
-  } catch {
-    webGpuAvailable = false;
+  if (options.probeWebGpu === true) {
+    try {
+      webGpuAvailable = Boolean(await candidate.gpu?.requestAdapter?.());
+    } catch {
+      webGpuAvailable = false;
+    }
   }
 
   return {
@@ -131,16 +138,16 @@ export function resolveLocalAiExecutionPlan(
     reason = 'Model exceeds the conservative device budget; choose a smaller quantized model.';
   } else if (!request.modelAvailableLocally) {
     reason = 'Model is not present locally; automatic downloads and remote model access are disabled.';
-  } else if (device.webGpuAvailable && !device.saveData && (memory ?? 0) > 4) {
-    reason = 'Use local WebGPU for the verified on-device model; retain WASM as a separate compatibility fallback.';
+  } else if (device.preferWebGpu === true && device.webGpuAvailable && !device.saveData && (memory ?? 0) > 4) {
+    reason = 'Use explicitly opted-in local WebGPU for this task; retain WASM as the default compatibility path.';
   } else {
-    reason = 'Use local WASM/CPU for the verified on-device model; no GPU requirement or remote fallback.';
+    reason = 'Use local WASM/CPU by default; GPU execution requires explicit opt-in and no remote fallback is permitted.';
   }
 
   const allowed = sizeFits && request.modelAvailableLocally && budget > 0;
   return {
     provider: allowed
-      ? device.webGpuAvailable && !device.saveData && (memory ?? 0) > 4
+      ? device.preferWebGpu === true && device.webGpuAvailable && !device.saveData && (memory ?? 0) > 4
         ? 'webgpu'
         : 'wasm'
       : 'rules-only',
