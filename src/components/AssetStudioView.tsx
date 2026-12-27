@@ -1284,14 +1284,14 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           : 'generic';
       const tier: 'potato' | 'balanced' = lowRamMode ? 'potato' : 'balanced';
       const seed = createLocalDiffusionSeed();
-      const bakeOptions = { seed, tier, material } as const;
+      const bakeOptions = { seed, tier, material, signal: controller.signal } as const;
       const baked = preset
         ? bakePresetMaterialTextures({ ...bakeOptions, presetId: preset.id })
         : bakeProceduralTextures(bakeOptions);
       setPbrBakeStatus('Mengodekan enam peta secara berurutan…');
       const encoded = await encodeBakedTextureSet(baked, { signal: controller.signal });
       setPbrBakeStatus('Memvalidasi dan menyimpan ke pustaka aset project…');
-      const stored = await persistBakedTextureSet(pbrProjectId, baked, encoded, { signal: controller.signal });
+      const stored = await persistBakedTextureSet(pbrProjectId, baked, encoded, { signal: controller.signal, ownerId: activeGame.id || pbrProjectId });
       const count = Object.keys(stored).length;
       setPbrPackage({ baked, encoded, assets: stored });
       setPbrBakeStatus(`${count} peta tersimpan · ${(encoded.totalBytes / 1024).toFixed(1)} KiB · ${tier} · paket Godot siap diunduh`);
@@ -2149,7 +2149,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                 className="w-full min-h-[40px] px-3 rounded-xl border border-emerald-500/50 bg-emerald-50 dark:bg-emerald-950/30 text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-40"
               >
                 <Palette className="w-4 h-4" />
-                <span>{pbrBakeBusy ? 'Bake PBR berjalan…' : 'Bake &amp; simpan 6 peta PBR'}</span>
+                <span>{pbrBakeBusy ? 'Bake PBR berjalan…' : 'Bake & simpan 6 peta PBR'}</span>
               </button>
               {pbrBakeBusy && (
                 <button
