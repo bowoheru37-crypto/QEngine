@@ -919,3 +919,14 @@ test('offline generation exposes a bounded versioned Visual Lexicon receipt', ()
     ['baked', 'fake', 'promptOnly', 'real'].sort(),
   );
 });
+
+
+test('offline Visual Lexicon tag inference honors explicit visual exclusions', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'A neon night city racing game, but no neon and no wet asphalt',
+    seed: 812,
+    qualityPreset: 'low-entry-android',
+  });
+  assert.ok(!plan.visualLexicon.negativePrompt.includes('flat neon colors'));
+  assert.ok(!plan.visualLexicon.negativePrompt.includes('mirror-flat surface'));
+});
