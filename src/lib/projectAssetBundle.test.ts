@@ -366,7 +366,7 @@ describe('PBR metadata project asset bundle integration', () => {
       assetId: mapAsset.id,
       ownerType: 'game',
       ownerId: 'game_pbr_fixture',
-      role: `pbr.${role}`,
+      role: `pbr.stone.desertRace.42.${role}`,
     })),
   };
   const metadataBytes = new TextEncoder().encode(JSON.stringify(embeddedManifest));
