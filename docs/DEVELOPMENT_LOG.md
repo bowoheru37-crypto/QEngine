@@ -2775,3 +2775,35 @@ Scope limitation: this is a classifier correction, not completion of a productio
 - No infrastructure resource, credential, secret, DNS record, provider setting or deployment was created or changed during this inventory. Connector access proves only the selected accounts visible to this session; it does not establish that other unconnected accounts are empty.
 - Consequence: Issue #98 remains an active P0/P1 production operations blocker. An owner-approved host/API origin and its server-only secret configuration are still prerequisites. Do not create a new backend, duplicate the Express server, or deploy publicly until the host choice and required credentials are explicitly approved.
 - QEngine app code/test delivery at `3a7f065182d57eb1c25ce3e428a2383e51544002` passed all six PR workflow families; docs head `f4466af12c16b0387656034583cef2656a978d21` also passed all six runs (#2148, #1902, #1250, #915, #1981, #1012). This infrastructure discovery does not alter those code/test results or prove a live API integration.
+
+
+## 2026-12-28 — Frontend safe-error boundary and refinement continuity (exact code/test head)
+
+### Frontend error handling hardening
+- Added one pure shared mapper at \`src/lib/userFacingErrors.ts\`; this is the canonical UI boundary for converting internal/API exceptions to concise Indonesian messages. No dependency was added.
+- The mapper classifies common Firestore permission, auth/session, network, missing-data, quota and document-size errors. It preserves short localized validation messages only when they do not contain structured payloads, SDK/stack markers, URLs, document paths, account metadata or internal environment/provider tokens. Unknown/technical values use contextual fallback copy.
+- Added \`src/lib/userFacingErrors.test.ts\` to the existing planning-adapter suite and included it in the canonical package test script. Four regression tests cover Firestore JSON + UID/email/path redaction, known Firestore code mapping, safe local validation copy, oversized Cloud documents, and unknown stack/JSON fallback.
+- \`src/App.tsx\` routes asset import/parser, runtime, API-key, generation/SSE, refinement, intro audio, Cloud save/delete/visibility, profile synchronization and Godot/PWA/Web AV/Desktop/Android export notifications through the shared mapper. Raw JSON/API error payloads no longer render directly in ordinary toast/modal messages.
+- TDD evidence: test-only head \`3d0634ba6e85257afa48ca1b10607d3c073f2860\` produced the expected RED (382 existing tests passed; 4 new mapper regression tests failed because the mapper had not yet been implemented). After implementation, all 386 planning-adapter tests passed on the code/test head below.
+- Scope boundary: \`src/lib/firestoreErrors.ts\` still builds developer diagnostics with resource path/auth context; ordinary UI display is sanitized by the new mapper, but explicit PII redaction inside internal diagnostic logging remains a follow-up under #106 and is not claimed complete.
+
+### Exact code/test verification — \`ad5895c99f0da19c61c187eb1abeb02bc8f35697\`
+- Compared with main \`d86052716b06577143fcc22fda04293c2aae2529\`: 81 commits ahead / 0 behind; 14 changed files. Main is unchanged.
+- All six PR workflow families passed on this exact code/test head:
+  - Validate QEngine Web #2154 — PASS (\`52178631805\`)
+  - Chromium desktop/mobile E2E #1908 — PASS (\`52178631813\`)
+  - QEngine Agent API Container #1256 — PASS (\`52178631835\`)
+  - QEngine MCP Bridge #921 — PASS (\`52178631852\`)
+  - Secret scanning #1987 — PASS (\`52178631800\`)
+  - Build and deploy QEngine Web #1018 — PASS (\`52178631808\`)
+- Planning adapter 386/386; world documents 48/48; Mungil offline-video kernel 14/14; additional contracts 2/2; asset manifest/project identity 71/71. Root production build/typecheck, lint/security, PORT smoke, production Docker smoke and Agent API container smoke passed.
+- Browser E2E passed shared Redis rate limiting, IndexedDB asset-store, legacy PWA, root React mobile/game/offline, Godot 4 headless export, three Lighthouse audits and Web Vitals enforcement.
+- Lighthouse: Performance 99 / 99 / 98 (median 99); Accessibility, Best Practices and SEO 100 on all runs; LCP 1,905.39 / 1,917.6023 / 2,124.1354 ms (median 1,917.6023 ms); CLS 0 all runs; TBT 0 ms all runs; unused JS 54,288 bytes vs 143,445-byte baseline (62.15% reduction); guest-route Firebase Auth transfer 0 bytes/chunks all runs.
+- Lighthouse artifact \`qengine-lighthouse-report\` ID \`18002859858\` (14-day retention, expires 2027-01-10).
+
+### Remaining acceptance boundaries
+- Physical itel A70 RAM/CPU/thermal/touch/cancellation/recovery profiling remains unrun.
+- Human gameplay behavior/playtesting, perceptual output review and genre semantic coverage beyond the shooter slice remain open in #118.
+- Internal Firestore diagnostic PII redaction remains open in #106; safe toast/modal mapping does not prove diagnostic payloads/logs are PII-free.
+- Production Express API hosting remains unprovisioned in linked Render/Vercel/Cloudflare accounts; #98 remains open pending explicit host approval and server-only secrets.
+- Live user-owned local neural-model inference and real Godot editor PBR import/save/reopen remain open. Keep PR #119 Draft; do not merge based only on automated/browser evidence.
