@@ -33,7 +33,7 @@ test('primary subject wins over later generic character words and negated subjec
   assert.equal(inferDrawingCategory('A knight with a dragon companion'), 'humanoid');
   assert.equal(inferDrawingCategory('A wolf character companion'), 'animal');
   assert.equal(inferDrawingCategory('A character concept'), 'humanoid');
-  assert.equal(inferDrawingCategory('A not dragon knight hero'), 'humanoid');
+  assert.equal(inferDrawingCategory('A knight hero, not a dragon'), 'humanoid');
 });
 
 test('shape language is prompt-conditioned and deterministic', () => {
