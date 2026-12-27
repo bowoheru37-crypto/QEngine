@@ -854,4 +854,10 @@ test('character semantic traits honor explicit negation and preserve explicit al
   const unarmored = meshHashOf('Create an unarmored warrior character without headgear, wearing a cloak.');
   const armoredWarrior = meshHashOf('Create an armored warrior character without headgear, wearing a cloak.');
   assert.notEqual(unarmored, armoredWarrior, 'unarmored/unarmoured wording must not inherit a class armor default');
+  const noWeapons = meshHashOf('Create a warrior character without weapons.');
+  const swordOnly = meshHashOf('Create a warrior character with a sword.');
+  assert.notEqual(noWeapons, swordOnly, 'plural weapon exclusions must not fall through to the default sword');
+  const positiveArmorOverride = meshHashOf('Create a knight character without armor in the background, but the main hero is fully armored.');
+  const explicitArmor = meshHashOf('Create a fully armored knight hero character.');
+  assert.equal(positiveArmorOverride, explicitArmor, 'a later explicit positive armor instruction must override a negated background reference');
 });
