@@ -667,7 +667,7 @@ interface OfflineHumanoidProfile {
   hairStyle: 'short' | 'ponytail' | 'long_flowing' | 'twin_tails' | 'spiky';
   headgear: 'none' | 'mage_hat' | 'royal_crown' | 'knight_visor';
   cloak: boolean;
-  weapon: 'sword' | 'staff' | 'hammer' | 'bow' | 'lantern' | 'torch' | 'shield' | 'book' | 'orb' | 'spear' | 'compass';
+  weapon: 'sword' | 'staff' | 'hammer' | 'bow' | 'lantern' | 'torch' | 'shield' | 'book' | 'orb' | 'spear' | 'compass' | 'none';
   weaponHand: 'left' | 'right';
 }
 
@@ -727,45 +727,59 @@ function appendOfflineLoftedLimb(
 
 function inferOfflineHumanoidProfile(prompt: string, plan: OfflineGamePlan): OfflineHumanoidProfile {
   const text = (prompt + ' ' + plan.theme + ' ' + plan.title).toLocaleLowerCase('id');
+  const has = (pattern: RegExp) => hasPositivePromptMatch(text, pattern);
+  const excludes = (pattern: RegExp) => hasNegatedPromptMatch(text, pattern);
+
+  const excludesArmor = excludes(/\b(?:armou?r(?:ed)?|heavy[- ]armor|heavy[- ]armour|body armor|body armour)\b/i);
   const bodyBuild: OfflineHumanoidProfile['bodyBuild'] =
-    /\b(chibi|mini|cute|mascot|imut)\b/.test(text) ? 'chibi' :
-    /\b(tall|mystic|wizard|mage|penyihir)\b/.test(text) ? 'tall_mystic' :
-    /\b(armou?r|knight|guardian|warrior|tank|golem|brute|kesatria)\b/.test(text) ? 'armored' :
-    /\b(assassin|rogue|ranger|slender|slim|pencuri)\b/.test(text) ? 'slim' : 'athletic';
+    has(/\b(chibi|mini|cute|mascot|imut)\b/i) ? 'chibi' :
+    has(/\b(tall|mystic|wizard|mage|penyihir)\b/i) ? 'tall_mystic' :
+    !excludesArmor && has(/\b(armou?r|knight|guardian|warrior|tank|golem|brute|kesatria)\b/i) ? 'armored' :
+    has(/\b(assassin|rogue|ranger|slender|slim|pencuri)\b/i) ? 'slim' : 'athletic';
+
   const hairStyle: OfflineHumanoidProfile['hairStyle'] =
-    /\b(twin.?tail|kuncir.?dua)\b/.test(text) ? 'twin_tails' :
-    /\b(ponytail|kuncir|ikat.?rambut)\b/.test(text) ? 'ponytail' :
-    /\b(long.?hair|long.?flowing|rambut.?panjang)\b/.test(text) ? 'long_flowing' :
-    /\b(spiky|spike|rambut.?runcing)\b/.test(text) ? 'spiky' : 'short';
+    has(/\b(twin.?tail|kuncir.?dua)\b/i) ? 'twin_tails' :
+    has(/\b(ponytail|kuncir|ikat.?rambut)\b/i) ? 'ponytail' :
+    has(/\b(long.?hair|long.?flowing|rambut.?panjang)\b/i) ? 'long_flowing' :
+    has(/\b(spiky|spike|rambut.?runcing)\b/i) ? 'spiky' : 'short';
+
+  const hasExplicitHat = has(/\b(?:mage.?hat|wizard.?hat|witch.?hat|pointed hat|top hat|hat)\b/i);
+  const hasExplicitCrown = has(/\b(crown|diadem|tiara|mahkota)\b/i);
+  const hasExplicitHelmet = has(/\b(helmet|helm|visor|helmets)\b/i);
   const headgear: OfflineHumanoidProfile['headgear'] =
-    /\b(mage|wizard|sorcerer|witch|penyihir)\b/.test(text) ? 'mage_hat' :
-    /\b(crown|king|queen|raja|ratu)\b/.test(text) ? 'royal_crown' :
-    /\b(knight|guardian|kesatria|helm|helmet|visor)\b/.test(text) ? 'knight_visor' : 'none';
+    hasExplicitCrown ? 'royal_crown' :
+    hasExplicitHelmet ? 'knight_visor' :
+    hasExplicitHat ? 'mage_hat' :
+    has(/\b(mage|wizard|sorcerer|witch|penyihir)\b/i) && !excludes(/\b(hat|headgear|hood)\b/i) ? 'mage_hat' :
+    has(/\b(king|queen|raja|ratu)\b/i) && !excludes(/\b(crown|diadem|tiara|mahkota)\b/i) ? 'royal_crown' :
+    has(/\b(knight|guardian|kesatria)\b/i) && !excludes(/\b(helmet|helm|visor|headgear)\b/i) ? 'knight_visor' : 'none';
+
   const weapon: OfflineHumanoidProfile['weapon'] =
-    /\b(lantern|lamp|lentera|lantern-bearer)\b/.test(text) ? 'lantern' :
-    /\b(torch|obor|flaming torch)\b/.test(text) ? 'torch' :
-    /\b(shield|buckler|perisai)\b/.test(text) ? 'shield' :
-    /\b(grimoire|spellbook|tome|book|buku)\b/.test(text) ? 'book' :
-    /\b(orb|crystal ball|magic sphere|bola kristal)\b/.test(text) ? 'orb' :
-    /\b(compass|kompas)\b/.test(text) ? 'compass' :
-    /\b(spear|halberd|lance|tombak|lembing)\b/.test(text) ? 'spear' :
-    /\b(staff|wand|tongkat|sihir)\b/.test(text) ? 'staff' :
-    /\b(hammer|maul|palu)\b/.test(text) ? 'hammer' :
-    /\b(bow|archer|panah|busur)\b/.test(text) ? 'bow' :
-    /\b(sword|blade|saber|katana|pedang)\b/.test(text) ? 'sword' : 'sword';
+    has(/\b(lantern|lamp|lentera|lantern-bearer)\b/i) ? 'lantern' :
+    has(/\b(torch|obor|flaming torch)\b/i) ? 'torch' :
+    has(/\b(shield|buckler|perisai)\b/i) ? 'shield' :
+    has(/\b(grimoire|spellbook|tome|book|buku)\b/i) ? 'book' :
+    has(/\b(orb|crystal ball|magic sphere|bola kristal)\b/i) ? 'orb' :
+    has(/\b(compass|kompas)\b/i) ? 'compass' :
+    has(/\b(spear|halberd|lance|tombak|lembing)\b/i) ? 'spear' :
+    has(/\b(staff|wand|tongkat|sihir)\b/i) ? 'staff' :
+    has(/\b(hammer|maul|palu)\b/i) ? 'hammer' :
+    has(/\b(bow|archer|panah|busur)\b/i) ? 'bow' :
+    has(/\b(sword|blade|saber|katana|pedang)\b/i) ? 'sword' :
+    has(/\b(unarmed|weaponless|bare hands|fists only|tanpa senjata|tidak bersenjata)\b/i)
+      || excludes(/\b(weapon|sword|blade|saber|katana|pedang|staff|wand|hammer|maul|bow|spear|shield|lantern|torch|orb|book|compass)\b/i)
+      ? 'none' : 'sword';
+
   const handHints = [...prompt.matchAll(/\b(left|right)[\s-]+hand(?:ed)?\b/gi)];
   const weaponHand: OfflineHumanoidProfile['weaponHand'] =
     handHints.length > 0 && handHints[handHints.length - 1]?.[1]?.toLocaleLowerCase('en-US') === 'left'
       ? 'left'
       : 'right';
-  return {
-    bodyBuild,
-    hairStyle,
-    headgear,
-    cloak: /\b(cloak|cape|mantle|jubah|guardian|knight|mage|wizard)\b/.test(text),
-    weapon,
-    weaponHand,
-  };
+  const explicitCloak = has(/\b(cloak|cape|mantle|jubah)\b/i);
+  const cloak: boolean = explicitCloak
+    || (!excludes(/\b(cloak|cape|mantle|jubah)\b/i) && has(/\b(guardian|knight|mage|wizard)\b/i));
+
+  return { bodyBuild, hairStyle, headgear, cloak, weapon, weaponHand };
 }
 
 /**
@@ -1049,7 +1063,7 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
       { cx: handX + 0.12, cy: handY + 0.12, cz: handZ + 0.06, rx: 0.05, rz: 0.025 },
       { cx: handX, cy: handY + 0.48, cz: handZ, rx: 0.018, rz: 0.018 },
     ], 5, accent, true);
-  } else {
+  } else if (profile.weapon === 'sword') {
     appendOfflineLoftedLimb(vertices, triangles, [
       { cx: handX, cy: handY - 0.14, cz: handZ, rx: 0.024, rz: 0.024 },
       { cx: handX, cy: handY + 0.04, cz: handZ + 0.06, rx: 0.075, rz: 0.032 },
