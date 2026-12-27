@@ -28,8 +28,10 @@ test('constructive drawing classifies all supported subject families', () => {
 
 test('primary subject wins over later generic character words and negated subjects are ignored', () => {
   assert.equal(inferDrawingCategory('A dragon boss character with wings'), 'creature');
+  assert.equal(inferDrawingCategory('A character concept of a dragon with wings'), 'creature');
   assert.equal(inferDrawingCategory('A knight with a dragon companion'), 'humanoid');
   assert.equal(inferDrawingCategory('A wolf character companion'), 'animal');
+  assert.equal(inferDrawingCategory('A character concept'), 'humanoid');
   assert.equal(inferDrawingCategory('A not dragon knight hero'), 'humanoid');
 });
 
