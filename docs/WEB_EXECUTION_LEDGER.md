@@ -1930,3 +1930,15 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Lighthouse: performance 96/96/96; accessibility/best-practices/SEO 100; LCP 2,521.6/2,454.8/2,512.8 ms (two individual runs exceed the strict 2,500 ms gate); CLS 0.0077; TBT 3/0/0 ms; unused JS 44,739 bytes. LCP element is the initial generator H1. Network dependency tree shows the 50.6 KB prompt preset catalogue loading on initial route via quick-preset chips.
 - Remediation defers the existing quick-preset component until explicit user intent and adds E2E coverage for no initial chunk request + on-demand loading. The 2,500 ms threshold remains unchanged.
 - Fresh exact-head CI is required before PR readiness. Keep PR #115 Draft until all required workflows pass.
+
+
+### PR #115 exact-head CI correction — head `8f33ae925bd17a2cc8286c9bc3a107833e508aee`
+
+- Validate QEngine Web run `52024053666`: PASS (production build/Docker smoke, PWA and Prompt Studio static checks).
+- Secret Scanning run `52024053788`: PASS.
+- MCP Bridge run `52024053671`: PASS.
+- Build and verify production site run `52024053665`: PASS; Pages deploy/smoke job SKIPPED because the run was triggered by a PR.
+- QEngine Web E2E run `52024053698`: FAIL. Project IndexedDB and legacy PWA browser suites passed; root React mobile/game/offline suite had 26 passed and 1 failed. Lighthouse audit and strict three-run thresholds passed.
+- Remaining root-mobile failure: mocked local diffusion test could not find the expected generated asset row after generation. Need inspect the trace, request/response, console and notification to isolate whether it is a fixture, parser/validation, or state/UI problem. Do not change the production pipeline or loosen the assertion without evidence.
+- The Prompt Studio default brief-length failure and Local AI tab-selection failure from the preceding head no longer appear in the latest run. Preserve this as historical diagnosis; do not repeat the fixes.
+- PR #115 remains Draft; no merge. Main remains unchanged. Live diffusion host, visual output review, GLB playback, physical Android, Firebase auth device acceptance and production Express API deployment remain unverified.
