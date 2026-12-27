@@ -102,7 +102,7 @@ export const LOCAL_AI_CAPABILITIES: readonly LocalAiCapability[] = [
     requiresLocalService: false,
     externalNetworkAllowed: false,
     serviceFee: 'none',
-    evidenceBoundary: 'Runtime candidate only. No neural LLM package, model weights, tokenizer, or inference path is installed or verified in QEngine.',
+    evidenceBoundary: 'Runtime candidate only. No neural LLM package, model weights, tokenizer, or inference path has been installed or verified in QEngine.',
   },
   {
     id: 'user-scoped-learning-memory',
