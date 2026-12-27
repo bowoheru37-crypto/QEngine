@@ -62,6 +62,13 @@ import {
   type TurnaroundPixelMetrics,
 } from '../lib/localDiffusionTurnaround';
 import { generateLocalDiffusionVideo } from '../lib/localVideoDiffusion';
+import {
+  bakePresetMaterialTextures,
+  bakeProceduralTextures,
+  encodeBakedTextureSet,
+  persistBakedTextureSet,
+} from '../lib/bakeTextures';
+import { resolveVisualPreset } from '../lib/visualLexicon';
 import { createProceduralRefinementSchedule, refineProceduralRgbaAlphaEdges, refineProceduralRgbaTile } from '../lib/proceduralRefinement';
 import { TurnaroundViewerPanel } from './TurnaroundViewerPanel';
 import {
@@ -351,6 +358,9 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const spriteCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const midiStopRef = useRef<{ stop: () => void } | null>(null);
+  const pbrBakeAbortRef = useRef<AbortController | null>(null);
+  const [pbrBakeBusy, setPbrBakeBusy] = useState(false);
+  const [pbrBakeStatus, setPbrBakeStatus] = useState('');
 
   const initialLocalAi = useMemo(
     () => loadLocalAiSettings({ lowRam: detectLowRamDevice() }),
@@ -619,6 +629,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   );
 
   const hasGame = Boolean(activeGame.htmlGame?.trim());
+  const pbrProjectId = activeGame.projectId || activeGame.id || '';
 
   const assetItems = useMemo(() => {
     const manifest = activeGame.assetManifest?.length
@@ -1237,6 +1248,55 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     setLocalImported((prev) => prev.filter((a) => a.id !== id));
     if (selectedImportedId === id) setSelectedImportedId(null);
   };
+
+
+  const handleBakePbrTextures = async () => {
+    if (!pbrProjectId) {
+      onNotify('err', 'Project ID belum tersedia; simpan project terlebih dahulu.');
+      return;
+    }
+    if (pbrBakeAbortRef.current) return;
+    const controller = new AbortController();
+    pbrBakeAbortRef.current = controller;
+    setPbrBakeBusy(true);
+    setPbrBakeStatus('Menyiapkan peta material…');
+    try {
+      const promptContext = [activeGame.promptUsed, activeGame.title, activeGame.genre, activeGame.summary].join(' ');
+      const preset = resolveVisualPreset(promptContext);
+      const material = /\b(wood|wooden|timber|plank)\b/i.test(promptContext) ? 'wood'
+        : /\b(metal|steel|iron|armor|robot|vehicle)\b/i.test(promptContext) ? 'metal'
+        : /\b(stone|rock|marble|brick)\b/i.test(promptContext) ? 'stone'
+        : /\b(soil|dirt|sand|mud)\b/i.test(promptContext) ? 'soil'
+        : /\b(fabric|cloth|textile|garment)\b/i.test(promptContext) ? 'fabric'
+        : 'generic';
+      const tier = lowRamMode ? 'potato' : 'balanced';
+      const seed = createLocalDiffusionSeed();
+      const bakeOptions = { seed, tier, material };
+      const baked = preset
+        ? bakePresetMaterialTextures({ ...bakeOptions, presetId: preset.id })
+        : bakeProceduralTextures(bakeOptions);
+      setPbrBakeStatus('Mengodekan enam peta secara berurutan…');
+      const encoded = await encodeBakedTextureSet(baked, { signal: controller.signal });
+      setPbrBakeStatus('Memvalidasi dan menyimpan ke pustaka aset project…');
+      const stored = await persistBakedTextureSet(pbrProjectId, baked, encoded, { signal: controller.signal });
+      const count = Object.keys(stored).length;
+      setPbrBakeStatus(`${count} peta tersimpan · ${(encoded.totalBytes / 1024).toFixed(1)} KiB · ${tier}`);
+      onNotify('ok', `${count} peta PBR berhasil disimpan ke pustaka aset project.`);
+    } catch (error) {
+      const message = controller.signal.aborted
+        ? 'Bake PBR dibatalkan.'
+        : error instanceof Error ? error.message : 'PBR_TEXTURE_PIPELINE_FAILED';
+      setPbrBakeStatus(message);
+      onNotify('err', message);
+    } finally {
+      if (pbrBakeAbortRef.current === controller) pbrBakeAbortRef.current = null;
+      setPbrBakeBusy(false);
+    }
+  };
+
+  useEffect(() => () => {
+    pbrBakeAbortRef.current?.abort();
+  }, []);
 
   const handleExportDna = () => {
     const dna = buildUniversalGameDNAFromGame(activeGame);
@@ -2051,6 +2111,29 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                 <FileCode2 className="w-4 h-4 text-emerald-600 dark:text-[#a4f36c]" />
                 <span>Ekspor &amp; Integrasi Paket</span>
               </div>
+              <button
+                type="button"
+                disabled={!pbrProjectId || pbrBakeBusy}
+                onClick={() => void handleBakePbrTextures()}
+                className="w-full min-h-[40px] px-3 rounded-xl border border-emerald-500/50 bg-emerald-50 dark:bg-emerald-950/30 text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-40"
+              >
+                <Palette className="w-4 h-4" />
+                <span>{pbrBakeBusy ? 'Bake PBR berjalan…' : 'Bake &amp; simpan 6 peta PBR'}</span>
+              </button>
+              {pbrBakeBusy && (
+                <button
+                  type="button"
+                  onClick={() => pbrBakeAbortRef.current?.abort()}
+                  className="w-full min-h-[36px] px-3 rounded-xl border border-rose-300 text-rose-700 dark:text-rose-300 text-xs font-semibold"
+                >
+                  Batalkan proses
+                </button>
+              )}
+              {pbrBakeStatus && (
+                <p role="status" aria-live="polite" className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 break-words">
+                  {pbrBakeStatus}
+                </p>
+              )}
               <button
                 type="button"
                 disabled={!hasGame}
