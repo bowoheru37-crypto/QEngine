@@ -583,3 +583,17 @@ Rules:
 - Variation may explore composition and secondary treatment but must not mix incompatible rendering languages or alter the requested identity.
 - Profile quality checks are acceptance criteria for review, not evidence that a renderer passed them.
 - Live diffusion, 2D/3D export, rigging and mobile performance require independent artifact/runtime evidence; a generated prompt plan alone cannot satisfy those gates.
+
+
+## 10. Zero-service-cost local AI capability policy
+
+`src/lib/localAiCapabilities.ts` is the capability inventory and routing policy for the serverless, local-first baseline. It distinguishes:
+- **Built-in in-process:** deterministic prompt analysis, user-scoped lexical memory, constructive art direction, procedural game assets, offline audio synthesis and procedural video animation.
+- **Optional local companion:** image inference through the existing user-owned loopback diffusion process. It is opt-in, requires local model weights and a running local service, and is not described as serverless.
+- **Not integrated:** neural speech recognition, neural speech synthesis, full computer-vision inference and embedding/vector retrieval. These remain unavailable until a compatible in-process/WASM runtime, model/license review, resource budget and tests are supplied.
+
+Routing defaults to in-process capabilities only. Optional companions require explicit opt-in. Missing capabilities return unavailable; they must not trigger a remote API fallback, hidden download, or fake/simulated success. Every registry entry declares zero service fee and forbids external-network execution.
+
+The existing `aiLearningMemory.ts` provides bounded lexical note retrieval, not embedding-based semantic search. `conceptIntelligence.ts` provides deterministic heuristic prompt analysis, not a neural LLM. Procedural audio/video/3D-proxy output must not be described as neural generation or production-ready output. Runtime status is not proof of visual quality or target-device performance.
+
+License gate: review source-code license, model-weight license, tokenizer/voice assets and training-data provenance separately before adding any third-party runtime or model. Do not vendor model weights into the web bundle or repository.
