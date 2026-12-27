@@ -292,3 +292,12 @@ Mode: o=off f=fake/palsu b=baked r=real/asli p=prompt-only. Cost & impact 0-10.
 - The existing exportTargets module now packages the six stored maps with a StandardMaterial3D .tres, JSON manifest and import README. The .tres uses canonical res:// asset paths and explicit ORM channel assignments. Before ZIP generation, the asset IDs, paths, formats, sizes and SHA-256 values are validated.
 - Asset Studio exposes the Godot package download after successful persistence. This creates a portable material package; it does not automatically assign the material to a scene or claim a completed Godot editor round-trip.
 - Current CI on code head 74fcda5b7b8c760bb6fc6d512c109f620d525a68: Validate, Agent API, MCP Bridge, Secret Scanning and Build/Deploy passed; the GitHub Pages smoke sub-job was skipped by policy. Latest E2E was cancelled before job initialization and remains a gate.
+
+
+## Quality profile, semantic matching and integration
+
+- Shared tier mapping: `low-entry-android → potato`, `mid-mobile → balanced`, `desktop-ultra → cinematic`. Unknown profile values use the conservative potato fallback. Explicit per-request Visual Lexicon overrides remain authoritative where the contract exposes them.
+- Preset and term matching must use token boundaries, not raw substring matching; negated terms are excluded using the canonical prompt-negation helper. English/Indonesian aliases are supported only where defined by the canonical lexicon module.
+- Prompt conditioning and runtime activation are independent outputs. The 147 promptable terms and 23 runtime-only terms remain partitioned; fake/baked/real/prompt-only labels are not interchangeable.
+- Online, offline, local image/video diffusion, turnaround and PBR baking should consume the same effective tier from the existing QEngine quality profile. Low-RAM runtime guards may lower the effective tier; they must never raise it above the user's selected profile.
+- Plans may expose a bounded receipt containing lexicon version, tier, selected implementation-mode buckets, prompt character count and runtime cost/budget. Do not store raw prompts, generated source, credentials or provider payloads in this receipt.
