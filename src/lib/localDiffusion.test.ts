@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { VISUAL_LEXICON } from './visualLexicon.ts';
 import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement, refineProceduralSvg, refineProceduralMesh, refineProceduralShader, refineProceduralParallaxLayers, refineProceduralRgbaAlphaEdges, refineProceduralRgbaTile } from './proceduralRefinement.ts';
 import { CAMERA_ELEVATION_PRESETS, CAMERA_VIEW_PRESETS, EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import {
   buildLocalDiffusionPrompt,
+  buildLocalDiffusionVisualDirection,
   LOCAL_DIFFUSION_CAMERA_VIEWS,
   checkLocalDiffusionServer,
   createLocalDiffusionSeed,
@@ -633,4 +635,27 @@ test('sprite alpha edge refinement removes nearby colour fringe without changing
   assert.throws(() => refineProceduralRgbaAlphaEdges(input, width, height, stages, 0), /RGBA_ALPHA_RADIUS_INVALID/);
   assert.throws(() => refineProceduralRgbaAlphaEdges(input, width, height, stages, 7), /RGBA_ALPHA_RADIUS_INVALID/);
   assert.throws(() => refineProceduralRgbaAlphaEdges(input, 2048, 2048, stages), /RGBA_ALPHA_INVALID/);
+});
+
+test('local diffusion prompts consume the Visual Lexicon v2 under a bounded conflict-safe budget', () => {
+  const direction = buildLocalDiffusionVisualDirection(
+    'Underwater coral reef scene with clear blue water, sunlight caustics and floating particles',
+    'scene',
+    'balanced',
+  );
+  assert.equal(direction.presetId, 'underwater');
+  assert.ok(direction.selectedTermIds.length > 0);
+  assert.ok(direction.positive.length <= 900);
+  for (const group of VISUAL_LEXICON.conflicts) {
+    assert.ok(group.filter((id) => direction.selectedTermIds.includes(id)).length <= 1,
+      'mutually exclusive lexicon terms must never be selected together');
+  }
+  const prompt = buildLocalDiffusionPrompt(
+    'Underwater coral reef scene with clear blue water and sunlight caustics',
+    'scene',
+    'front-right-45',
+    1402,
+  );
+  assert.match(prompt, /Visual Lexicon v2/);
+  assert.match(prompt, /underwater/i);
 });
