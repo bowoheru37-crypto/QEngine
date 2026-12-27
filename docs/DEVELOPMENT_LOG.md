@@ -2680,3 +2680,11 @@ No new registry, asset store, generator engine, runtime dependency or parallel s
 A dedicated continuation branch `feat/visual-lexicon-ecosystem-v1` was created from main `d86052716b06577143fcc22fda04293c2aae2529`. The implementation plan is `docs/superpowers/plans/2026-12-28-visual-lexicon-ecosystem-v1.md`, indexed from `docs/INDEX.md`.
 
 The baseline audit confirmed the merged v2 lexicon and its existing integrations. Work will improve the current canonical owner `src/lib/visualLexicon.ts`, not create a parallel lexicon. First implementation batch is deep schema validation and deterministic, negation-aware preset matching with test-first coverage. Later phases will align quality tiers across online/offline generation, add bounded plan provenance, verify role-aware asset integration, and build perceptual/device acceptance evidence. Main remains unchanged; no merge is authorized.
+
+
+
+## 2026-12-28 — Visual Lexicon implementation batch
+
+On `feat/visual-lexicon-ecosystem-v1` / PR #120, the first implementation batch now strengthens the canonical lexicon validator, makes preset matching token-boundary- and negation-aware with common Indonesian aliases, and maps the existing engine quality profiles into Visual Lexicon tiers across online and offline generation. Online/offline planning also emits bounded, versioned implementation-mode and runtime-budget receipts. Tests were written first for malformed records, negation, quality-tier propagation and receipts.
+
+Exact-head CI initially exposed source formatting, regex escaping and negation-offset defects; these were corrected using workflow log evidence. The first semantic test run also identified an error-classification mismatch and a boundary-offset bug; both have been corrected. Current-head CI must be checked independently before declaring the batch verified. Remaining work covers role-aware mapping, perceptual QA, real model output, Godot editor round-trip and physical low-end Android acceptance.
