@@ -978,14 +978,21 @@ test("Asset Studio generates an image through a mocked private local diffusion r
     .filter({ hasText: "qengine-character-right-90-4242-s8-r6.webp" }).first();
   await expect(generatedAssetRow).toBeVisible();
   await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 base steps \+ 6 second-pass steps · seed 4242/);
-  expect(generationRequest.prompt).toContain('"seed":4242');
-  expect(generationRequest.prompt).toContain('"negative_prompt":"blurry, malformed anatomy, watermark,');
-  expect(generationRequest.prompt).toContain('plastic skin');
+  const extraArgsMatch = generationRequest.prompt.match(/<sd_cpp_extra_args>([\\s\\S]*?)<\\/sd_cpp_extra_args>/);
+  expect(extraArgsMatch).not.toBeNull();
+  const extraArgsText = (extraArgsMatch?.[1] || '').replace(/\\\\\"/g, '"');
+  const extraArgs = JSON.parse(extraArgsText);
+  expect(extraArgs.seed).toBe(4242);
+  expect(extraArgs.negative_prompt).toMatch(/^blurry, malformed anatomy, watermark,/);
+  expect(extraArgs.negative_prompt).toContain('plastic skin');
+  expect(extraArgs.sample_params.sample_steps).toBe(8);
+  expect(extraArgs.hires.enabled).toBe(true);
+  expect(extraArgs.hires.denoising_strength).toBe(0.28);
+  expect(extraArgs.hires.target_width).toBe(512);
+  expect(extraArgs.hires.target_height).toBe(512);
+  expect(extraArgs.hires.steps).toBe(6);
   expect(generationRequest.prompt).toContain("QEngine asset role: character");
   expect(generationRequest.prompt).toContain("right side view, 90 degree yaw");
-  expect(generationRequest.prompt).toContain('"hires":{"enabled":true');
-  expect(generationRequest.prompt).toContain('"denoising_strength":0.28');
-  expect(generationRequest.prompt).toContain('"target_width":512,"target_height":512,"steps":6');
 
   const assetName = "qengine-character-right-90-4242-s8-r6.webp";
   const pendingAssets = page.getByTestId("inspector-pending-assets");
