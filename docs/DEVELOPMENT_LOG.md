@@ -2137,3 +2137,12 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Added regression coverage to existing `src/lib/localDiffusion.test.ts` for deterministic RGB correction, alpha preservation, input immutability, radius bounds and untouched distant transparent pixels.
 - Exact code head `2bc5ea758fc4383bf138fde70907a32bae679dc0` passed all six workflow families, including the previously failing Asset Studio mobile E2E, IndexedDB/PWA, Godot headless and three Lighthouse/Web Vitals audits.
 - Evidence boundary: this only removes colour fringes when the input already contains a transparency mask; it does not segment/remove backgrounds, invent alpha or prove perceptual sprite quality. No new QEngine file, dependency, model weight or paid provider was used.
+
+## 2026-12-27 — Negation-aware offline art palette selection
+
+- Audited the current `feat/art-style-intelligence-foundation` branch and found that `promptHasPaletteConstraint` used a raw regular-expression match. Negated phrases such as `without red or blue` therefore incorrectly forced the generic palette path even though the existing explicit-color extractor correctly rejected negated colors.
+- Reused the already imported canonical `hasPositivePromptMatch` helper so negative color clauses no longer override the active art-style palette. No new parser, file, dependency or generator was introduced.
+- Added a regression case in the existing `src/lib/offlineGameGenerator.test.ts` using a watercolor prompt with negated red/blue terms and a fixed seed; it asserts the watercolor palette family remains active.
+- Commits: `f749062619f26fc63bebdd8442b2a85d813cbdc0` (implementation), `d2fb01893fb6ca07b85b19e3f6d59a1dfd7918fa` (test).
+- Exact-head CI for the updated branch must complete before this change is considered verified. No physical Android or live neural inference claim is made.
+
