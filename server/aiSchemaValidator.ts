@@ -151,7 +151,7 @@ function validateRequestedGameplayIntent(
   const controlText = output.controls.join(' ').toLocaleLowerCase('id');
   const runtime = output.htmlGame.toLocaleLowerCase('id');
   const genre = output.genre.toLocaleLowerCase('id');
-  if (/\b(puzzle|endless runner|racing|tower defense)\b/iu.test(genre)) {
+  if (!/\b(shooter|shmup|bullet hell)\b/iu.test(genre) && /\b(puzzle|endless runner|racing|tower defense)\b/iu.test(genre)) {
     throw new Error('GENERATED_GAMEPLAY_GENRE_MISMATCH');
   }
   if (!/\b(fire|shoot|shooting|tembak|menembak)\b/iu.test(controlText)) {
