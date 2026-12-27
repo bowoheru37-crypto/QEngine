@@ -2599,3 +2599,37 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Lighthouse (three root React app runs): Performance 99/99/98; Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100. LCP 1,883.0/1,877.7/2,051.6 ms; CLS 0/0/0; TBT 0/0/0 ms. Median unused root-route JavaScript was 50,719 bytes versus 143,445-byte baseline; Firebase Auth bytes/chunks on the guest route were zero.
 - The production build/verify job passed; the GitHub Pages deploy/smoke job was skipped by workflow policy, so no new public deployment is claimed.
 - PR #116 remains Draft/open/mergeable and main is unchanged. Remaining acceptance: bind the PBR material record automatically to scene/map/level and the main Godot ZIP, real Godot editor material import/round-trip, perceptual multi-view/material/seed review, live user-owned neural model smoke, and physical low-entry Android RAM/CPU/thermal/cancellation profiling.
+
+ 
+## 2026-12-28 — Prompt / Generator / Local AI continuation checkpoint
+
+### Verified repository state
+- Active integration PR: #116, Draft/open/mergeable, branch feat/art-style-intelligence-foundation → main.
+- Branch head at checkpoint: fe49ee3eab1d942bb810f519619e817e152e2653; 351 commits ahead, 0 behind; 54 changed files. No changes promoted to main; Git history preserved.
+- All six workflow families completed successfully at exact head fe49ee3eab1d942bb810f519619e817e152e2653: Validate QEngine Web, QEngine MCP Bridge, Secret Scanning, QEngine Agent API Container, Build and deploy QEngine Web, and QEngine Web E2E. This is CI/browser evidence, not physical-device or perceptual-quality evidence.
+- Visual Lexicon v2: 170 terms / 15 categories, 147 promptable / 23 runtime-only, 10 presets, conflict groups, separate prompt/runtime budgets and renderer fallbacks.
+- CPU PBR bake, six maps, content-addressed persistence, project-graph CAS references, validated ZIP metadata and Godot StandardMaterial3D package exist in the existing asset pipeline.
+- Canonical owners remain PromptStudioView.tsx, creativeVariation.ts, aiLearningMemory.ts, localAiCapabilities.ts, localAiRuntimePolicy.ts, localLlmCompanion.ts, offlineGameGenerator.ts, cameraDirections.ts and constructiveDrawing.ts. Do not create parallel owners.
+
+### Scope boundaries and acceptance truth
+- Eight-direction view descriptors and additional camera studies are implemented; actual visual identity, anatomy, silhouette, occlusion and camera consistency still require perceptual artifact review.
+- Loomis / Bridgman / Vilppu / Reilly / Asaro construction guidance is represented in planning logic; it does not prove photorealistic pixel rendering. Neural-grade output requires compatible local model weights or an explicitly configured provider.
+- Strict local-only mode must never silently fall back to remote providers. CPU procedural generation runs without model weights or service fees, but is not equivalent to frontier neural generation.
+- No autonomous weight training, unsupervised source mutation, physical itel A70 profiling, real Godot editor material round-trip, or artist-level photorealism is claimed.
+
+### Next execution sequence
+1. Bind the existing PBR material-set manifest to scene/map/level nodes and include referenced maps plus .tres in the main Godot project ZIP, reusing current asset and graph schemas.
+2. Add deterministic perceptual QA manifests for 8 directions × camera elevations/projections, checking identity anchors, silhouette bounds, anatomy landmarks, scale, framing and missing/occluded parts.
+3. Add prompt-to-output diversity regression fixtures: same prompt + same seed replays; same prompt + different seed changes bounded creative dimensions; materially different prompt intent changes semantic features and generation parameters; hard constraints remain invariant.
+4. Run live local GGUF/image/audio smoke tests only when user-owned model/runtime assets are present; report RAM, latency, model/license and device compatibility.
+5. Run physical low-entry Android memory/CPU/thermal/cancel/recovery profiling and Godot editor import/round-trip.
+6. Update linked issues only when each acceptance gate has evidence; keep PR #116 Draft until gates and review are complete.
+
+### Open work tracking
+- #104: eight-direction, camera projection and animation QA.
+- #105: local procedural asset/audio quality and variation.
+- #107: local diffusion adapter and live local model smoke.
+- #109: local AI memory/skills/safe self-repair.
+- #22: semantic prompt understanding and embedding/retrieval quality.
+- #36: upload/import/preview/asset workspace/export and Godot integration.
+- #103/#108/#112: source assimilation, rights review, integration QA and mobile/security cleanup.
