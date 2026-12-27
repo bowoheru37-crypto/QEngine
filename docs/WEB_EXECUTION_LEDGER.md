@@ -2745,3 +2745,10 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Explicit character intent is required before sprite/spritesheet/atlas receives character anatomy terms. This prevents coins/icons/props from inheriting humanoid anatomy instructions.
 - Added role-matrix tests for prop material wear, HUD negative space, VFX particles and non-humanoid coin sprites. Latest role-matrix exact-head CI is pending.
 - Previous head `6b73ef4` passed Validate QEngine Web, Agent API Container, MCP Bridge, Secret Scanning and production site build. Desktop/mobile E2E was cancelled during container initialization before its test steps; no E2E pass is claimed.
+
+
+
+## 2026-12-28 — Role-matrix test refinement
+
+- Role-matrix test identified an over-specific expectation: a valid conflict-resolved VFX alternative may be selected instead of `softParticles`. The fixture now accepts the eligible VFX term family and continues to assert that character anatomy does not leak into VFX/prop/HUD roles.
+- Current exact-head CI must be rerun after this test correction.
