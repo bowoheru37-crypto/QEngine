@@ -2203,3 +2203,13 @@ undefined
 - Exact-head CI: all six workflow families PASS — Validate QEngine Web, QEngine Web E2E, Build/Deploy QEngine Web, QEngine Agent API Container, QEngine MCP Bridge and Secret scanning. Planning adapter 315/315; supporting suites 48/48, 14/14, 2/2 and 69/69; Chromium desktop/mobile, application mobile/game/offline E2E and Godot headless validation pass.
 - Lighthouse (three runs): Performance 99/98/99, Accessibility/Best Practices/SEO 100 each; median LCP 1,930.33ms, CLS 0, TBT 0ms; unused JS 50,501 bytes against 143,445 baseline (64.79% reduction); guest-route auth JS 0 bytes.
 - No additional QEngine files or packages in this tranche. Still open: live local diffusion/model reference adherence; human review of anatomy, grip, occlusion, materials and cross-view identity; deployed-origin local inference permission/CORS; physical low-entry Android RAM/latency/thermal and recovery tests. No claim of photorealism or device acceptance.
+
+## 2026-12-27 — Humanoid seed-diversity regression gate
+
+- Canonical owner changed: src/lib/offlineGameGenerator.ts; existing regression owner changed: src/lib/offlineGameGenerator.test.ts.
+- Generated geometry now responds to the generation seed through bounded width, height, shoulder and head proportions, rather than only changing scene decoration, palette and lighting.
+- Acceptance test checks exact replay for identical prompt+seed, different geometry hash across two seeds, and one shared source mesh fingerprint across all eight yaw projections.
+- Separate camera projection studies remain separate from the eight direction atlas. No mirrored-sprite shortcut or per-view mesh identity drift is allowed.
+- Code/test SHA: 60e7a0a4bfdf0d2395796dc5f3a0bcaa1802fe3b. Exact-head CI result is pending/requires inspection; do not copy any previous head's pass result.
+- No new files/dependencies and no changes to main.
+- Open evidence: visual perceptual review of identity/anatomy/occlusion/grip/materials; live locally installed neural model inference; physical Android RAM/latency/thermal profiling.
