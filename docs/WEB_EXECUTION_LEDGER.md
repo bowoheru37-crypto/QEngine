@@ -2739,3 +2739,13 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Lighthouse: Performance 99/99/98 (median 99); LCP 1,905.39 / 1,917.6023 / 2,124.1354 ms; CLS 0/0/0; TBT 0/0/0 ms; unused JS 54,288 B (62.15% below 143,445 B baseline); guest-route Firebase Auth bytes/chunks 0. Artifact \`qengine-lighthouse-report\` ID \`18002859858\`.
 - Main \`d86052716b06577143fcc22fda04293c2aae2529\` unchanged; branch at code/test receipt 81 ahead / 0 behind with 14 changed files.
 - Still open: PII redaction in internal \`firestoreErrors.ts\` diagnostics; physical low-end Android acceptance; human gameplay/perceptual QA; genre coverage beyond shooter; local neural-model smoke; Godot editor PBR round-trip; production API host approval/configuration (#98). Do not conflate sanitized UI toasts with complete diagnostic PII redaction.
+
+
+### Firestore diagnostic PII redaction — exact code/test head \`069ecb82806272e7cbe436a7ee2cb986e4515e63\`
+- Added \`firestoreDiagnostics.ts\` pure builder and three tests. \`firestoreErrors.ts\` now logs/throws only allowlisted error code, allowlisted operation, bounded collection name and signed-in boolean. No raw message, full path/document ID, UID, email, tenant ID or provider data.
+- TDD RED: \`a9621c05afe8046996ca1c05afe8046996ca1c05\`? (test-only head \`a9621c05afe8046996ca0f2af7de47fcda850980\`) had 386 old tests passing and 3 new diagnostic tests failing. GREEN code/test head \`069ecb82806272e7cbe436a7ee2cb986e4515e63\`: 389/389 planning adapter.
+- All six exact-head PR workflow families PASS: Validate #2158, E2E #1912, Agent API #1260, MCP #925, Secret Scanning #1991, Build/Deploy #1022.
+- Additional tests: world docs 48/48; Mungil offline-video 14/14; contracts 2/2; asset/project identity 71/71. Root build/typecheck, lint/security, PORT/Docker smoke and full desktop/mobile E2E pass.
+- Lighthouse: Performance 98/99/98 (median 98); LCP 1,973.23 / 1,928.68 / 2,035.53 ms; CLS 0; TBT 1 / 1.5 / 5 ms; unused JS 54,288 B (62.15% reduction); guest Firebase Auth 0 bytes/chunks. Artifact ID \`18003198060\`.
+- Main \`d86052716b06577143fcc22fda04293c2aae2529\` unchanged; branch at this code/test receipt 89 ahead / 0 behind, 17 changed files.
+- Manual release gates remain: physical low-end Android profiling; human gameplay/perceptual/genre coverage; approved production API host (#98); user-owned local neural model smoke; Godot editor PBR round-trip. Keep PR #119 Draft and #118/#98/#106 open as relevant.
