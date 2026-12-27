@@ -5,6 +5,7 @@ import {
   bakePresetMaterialTextures,
   buildGodotPresetMaterialTres,
   type BakedTextureMap,
+  encodeBakedTextureSet,
 } from './bakeTextures.ts';
 
 function assertSeamless(map: BakedTextureMap): void {
@@ -84,4 +85,53 @@ test('invalid dimensions, material values, paths and cancellation fail closed', 
     normalPath: 'res://assets/normal.png',
     ormPath: 'res://assets/orm.png',
   }), /RESOURCE_PATH/);
+});
+
+
+test('browser encoder emits PNG data maps and permits optional lossy WebP only for albedo', async () => {
+  const baked = bakeProceduralTextures({ seed: 42, width: 16, height: 16 });
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  let activeCanvasCount = 0;
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      createElement: () => {
+        activeCanvasCount += 1;
+        const canvas = {
+          width: 0,
+          height: 0,
+          getContext: () => ({
+            createImageData: (width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+            putImageData: () => undefined,
+          }),
+          toBlob: (callback: (blob: Blob | null) => void, type: string) => {
+            callback(new Blob([new Uint8Array([1, 2, 3, 4])], { type }));
+          },
+        };
+        return canvas;
+      },
+    },
+  });
+  try {
+    const encoded = await encodeBakedTextureSet(baked, { albedoFormat: 'webp' });
+    assert.equal(encoded.formats.albedo, 'webp');
+    for (const key of ['normal', 'orm', 'curvature', 'weathering', 'height'] as const) {
+      assert.equal(encoded.formats[key], 'png');
+      assert.equal(encoded.blobs[key].type, 'image/png');
+    }
+    assert.equal(encoded.blobs.albedo.type, 'image/webp');
+    assert.equal(activeCanvasCount, 6);
+    assert.equal(encoded.totalBytes, 24);
+  } finally {
+    if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument);
+    else delete (globalThis as { document?: unknown }).document;
+  }
+});
+
+test('browser encoder fails closed on cancelled jobs and invalid output budgets', async () => {
+  const baked = bakeProceduralTextures({ seed: 7, width: 16, height: 16 });
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(() => encodeBakedTextureSet(baked, { signal: controller.signal }), /cancelled|AbortError/i);
+  await assert.rejects(() => encodeBakedTextureSet(baked, { maxTotalBytes: 0 }), /BUDGET/);
 });
