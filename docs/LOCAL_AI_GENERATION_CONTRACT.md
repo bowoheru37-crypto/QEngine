@@ -1125,3 +1125,10 @@ A pre-aborted signal must be honored before environment capability checks. The e
 - CPU procedural PBR maps and audio have no inference-provider fee. Neural image/video/audio requires a compatible user-owned local host/model; no remote or paid fallback is allowed in strict local-only mode. Do not equate procedural fallbacks with frontier neural quality.
 - Self-learning is bounded user-scoped retrieval and explicit feedback; no neural training, autonomous source-code mutation or model-weight self-learning is claimed. Self-repair must be reviewed, tested, reversible and user-approved.
 - Current open acceptance gates: actual perceptual eight-view and seed-corpus review, GeneratedGame/Godot material binding and import round-trip, live local model smoke, and physical low-entry Android resource profiling.
+
+## Local procedural PBR output and Godot package contract — 2026-12-28
+
+- Asset Studio can bake six seeded PBR maps on CPU, encode them sequentially under a bounded byte budget, and persist them to the existing project-scoped content-addressed asset store.
+- Data maps (normal, ORM, curvature, weathering, height) are PNG-only and lossless; albedo may use PNG or WebP. Cancellation and per-project persistence remain explicit.
+- The Godot package action emits a ZIP with all six maps, one StandardMaterial3D .tres, JSON metadata and an import README. Paths must match canonical asset IDs, and SHA-256 is revalidated before download.
+- The package is portable but does not automatically bind the material to a generated scene. A real Godot editor import/material round-trip is still required before declaring end-to-end asset integration complete.
