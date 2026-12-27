@@ -2688,3 +2688,9 @@ The baseline audit confirmed the merged v2 lexicon and its existing integrations
 On `feat/visual-lexicon-ecosystem-v1` / PR #120, the first implementation batch now strengthens the canonical lexicon validator, makes preset matching token-boundary- and negation-aware with common Indonesian aliases, and maps the existing engine quality profiles into Visual Lexicon tiers across online and offline generation. Online/offline planning also emits bounded, versioned implementation-mode and runtime-budget receipts. Tests were written first for malformed records, negation, quality-tier propagation and receipts.
 
 Exact-head CI initially exposed source formatting, regex escaping and negation-offset defects; these were corrected using workflow log evidence. The first semantic test run also identified an error-classification mismatch and a boundary-offset bug; both have been corrected. Current-head CI must be checked independently before declaring the batch verified. Remaining work covers role-aware mapping, perceptual QA, real model output, Godot editor round-trip and physical low-end Android acceptance.
+
+
+
+## 2026-12-28 — Asset Studio Visual Lexicon integration
+
+The shared QEngine quality profile now propagates into Asset Studio local image diffusion, video diffusion, eight-direction turnaround/regeneration and PBR baking. The local diffusion tag resolver reuses the canonical Visual Lexicon token-boundary/negation matcher so explicit negative clauses are not reintroduced by scene presets. Low-RAM detection can lower PBR bake quality to potato; it cannot silently increase the user's selected tier. Focused tests cover image prompt tier, exclusions and video tier propagation. Current exact-head CI remains pending; manual image-model, Godot editor and physical-device acceptance remain separate.
