@@ -277,6 +277,83 @@ function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genr
     : { archetype: 'arena', genre: 'Arcade Action' };
 }
 
+export interface OfflineGameClarification {
+  status: 'clarify';
+  question: string;
+  reason: 'missing-primary-genre' | 'unsupported-primary-genre';
+  options: readonly string[];
+}
+
+export interface OfflineGamePromptAnalysis {
+  status: 'ready' | 'clarify';
+  archetype: OfflineGameArchetype | null;
+  genre: string | null;
+  clarification: OfflineGameClarification | null;
+}
+
+const OFFLINE_GENRE_CHOICES = [
+  'Top-down shooter',
+  'Platformer',
+  'Puzzle',
+  'Tower defense',
+  'Survival arena',
+] as const;
+
+/**
+ * Preflight the static/offline path before spending time generating assets.
+ * Unsupported or missing primary genres must be clarified rather than silently
+ * falling through to the generic arena prototype.
+ */
+export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnalysis {
+  const normalized = prompt.normalize('NFC').trim().slice(0, 12_000);
+  const supported = inferArchetype(normalized);
+  const supportedIndex = firstPositiveMatchIndex(normalized, /\\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game|puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan|runner|endless run|platformer|platform game|side[ -]?scroller|lompati rintangan|lompat|shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|twin[ -]?stick|shmup|tembak|menembak|survival arena|arena survival|arena|roguelike|roguelite|action rpg)\\b/iu);
+  const unsupportedGenres = [
+    { label: 'racing', pattern: /\\b(racing game|race game|racing simulator|game balap|balapan)\\b/iu },
+    { label: 'role-playing', pattern: /\\b(rpg game|role[ -]?playing game|action rpg|jrpg|crpg)\\b/iu },
+    { label: 'adventure', pattern: /\\b(adventure game|game petualangan|point[ -]?and[ -]?click)\\b/iu },
+    { label: 'horror survival', pattern: /\\b(survival horror|horror game|game horor|game horror)\\b/iu },
+    { label: 'fighting', pattern: /\\b(fighting game|game fighting|beat[ -]?em[ -]?up)\\b/iu },
+    { label: 'sports', pattern: /\\b(sports game|football game|soccer game|basketball game|game olahraga)\\b/iu },
+    { label: 'simulation', pattern: /\\b(simulation game|simulator game|game simulasi|farming game|city[ -]?builder)\\b/iu },
+    { label: 'stealth', pattern: /\\b(stealth game|game stealth)\\b/iu },
+  ];
+  const unsupported = unsupportedGenres
+    .map((item) => ({ ...item, index: firstPositiveMatchIndex(normalized, item.pattern) }))
+    .filter((item) => Number.isFinite(item.index))
+    .sort((a, b) => a.index - b.index)[0];
+
+  if (unsupported && (!Number.isFinite(supportedIndex) || unsupported.index <= supportedIndex)) {
+    return {
+      status: 'clarify',
+      archetype: null,
+      genre: null,
+      clarification: {
+        status: 'clarify',
+        reason: 'unsupported-primary-genre',
+        question: `Brief utama meminta genre ${unsupported.label}, tetapi generator offline belum memiliki gameplay khusus untuk genre tersebut. Genre offline mana yang ingin Anda gunakan sebagai pengganti?`,
+        options: OFFLINE_GENRE_CHOICES,
+      },
+    };
+  }
+
+  if (!Number.isFinite(supportedIndex)) {
+    return {
+      status: 'clarify',
+      archetype: null,
+      genre: null,
+      clarification: {
+        status: 'clarify',
+        reason: 'missing-primary-genre',
+        question: 'Genre atau gameplay utama apa yang Anda inginkan?',
+        options: OFFLINE_GENRE_CHOICES,
+      },
+    };
+  }
+
+  return { status: 'ready', archetype: supported.archetype, genre: supported.genre, clarification: null };
+}
+
 function inferTheme(prompt: string): string {
   const value = prompt.toLocaleLowerCase('id');
   const matches = (pattern: RegExp): boolean => hasPositivePromptMatch(value, pattern);
