@@ -2070,3 +2070,11 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Corrected BGM and SFX seed derivation to include OfflineGamePlan.fingerprint, not only theme/archetype and user seed.
 - Added actual WAV-byte regression coverage for same-seed distinct briefs and exact replay of same-brief generation.
 - Exact-head CI for the code/test commits is required before this ledger entry can be marked accepted. main remains unchanged; no PR merge performed.
+
+### Semantic offline audio routing — 2026-12-27
+
+- Updated the canonical offline game audio builder to condition music on the full brief and to use the canonical music-mode resolver. Mood/style inference now receives source prompt terms rather than only theme labels.
+- Added SFX intent routing for coin/collectible, laser/energy, UI click/tap and impact/explosion; unsupported/unspecified intent retains the archetype fallback.
+- Regression checks use actual WAV bytes, not filenames or metadata alone: same prompt+seed is byte-identical; distinct prompts with the same game theme/archetype/genre differ; summaries expose the inferred mode, style and mood.
+- Exact code/test head 209085bed6c1502855f608e92ef5eccb92a0bb2e passed all six current-head workflow families, including desktop/mobile Chromium E2E and three Lighthouse/Web Vitals audits. The earlier test-fixture theme mismatch was fixed before this accepted head.
+- No new files/dependencies/services/model weights/provider calls; main unchanged, PR #116 Draft and unmerged.
