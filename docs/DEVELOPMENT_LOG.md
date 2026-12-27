@@ -2116,3 +2116,14 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Updated the existing buildOfflineAudioAsset and buildOfflineSoundEffectAsset owners to mix the prompt fingerprint into the deterministic audio seeds. The audio payload now varies with the full prompt identity as well as the variation seed and broad game context.
 - Added a regression case to the existing src/lib/offlineGameGenerator.test.ts: two distinct prompts with the same genre/theme/archetype and numeric seed must produce different BGM and SFX bytes, while the same prompt/seed replay remains byte-identical.
 - No new source/test files, runtime dependencies, providers, model weights or duplicate synthesizers. Audio remains deterministic procedural synthesis, not sampled or neural music generation.
+
+## 2026-12-27 — Prompt-conditioned offline audio semantics and exact-head acceptance
+
+- Extended the existing offline audio asset builders to pass the complete normalized user brief into the canonical local music synthesizer, instead of only the broad theme/genre/archetype labels.
+- Centralized mode inference in the existing src/lib/offlineMusicSynth.ts owner via resolveOfflineMusicMode(); explicit ambient, soundtrack and jingle intents now take precedence over archetype defaults. The existing synthesizer also infers music style and mood from the actual prompt.
+- Routed explicit pickup/coin, laser/plasma, UI-click/tap and impact/explosion intent to the corresponding existing bytebeat sound formula; archetype remains the fallback when the brief does not specify an effect.
+- Preserved prompt-fingerprint + explicit seed hashing for BGM and SFX. Same prompt/options/seed replays the same bytes; different briefs sharing the same game classification produce different actual WAV bytes.
+- Added regression assertions in the existing src/lib/offlineGameGenerator.test.ts for same theme/archetype/genre, different mode/style/mood and SFX formula, byte-level diversity and exact replay. An initial test fixture accidentally inferred two different themes; the second prompt was corrected to keep both in Wildwood. No production classifier or thresholds were weakened.
+- Exact code/test head 209085bed6c1502855f608e92ef5eccb92a0bb2e passed all six workflow families: Validate Web, MCP Bridge, Secret Scanning, Build/Deploy, Agent API Container and Chromium desktop/mobile E2E. E2E included IndexedDB, legacy PWA, React mobile/game/offline, headless Godot and three Lighthouse/Web Vitals checks.
+- No new QEngine source/test files, packages, dependencies, model downloads, provider calls, remote services or duplicate synthesizer were added. Audio is procedural bytebeat/synth output, not neural or professional recorded music.
+- PR #116 remains Draft/unmerged; main is unchanged. Live local neural inference, visual/perceptual quality and physical Android performance remain separate gates.
