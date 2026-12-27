@@ -2724,3 +2724,9 @@ The existing Prompt Studio built-in skill retrieval now includes a compact Visua
 ## 2026-12-28 — Prompt Studio retrieval precision refinement
 
 A focused retrieval regression caught a broad lexical collision: the Visual Lexicon skill note's generic “Map” word caused it to appear for an unrelated coastal puzzle map prompt. Reworded the note to “Profiles” so it remains discoverable for lexicon-specific tasks without polluting unrelated memory context. Exact-head CI pending.
+
+
+
+## 2026-12-28 — Visual role contract coverage
+
+Added a table-driven contract test for all current visual roles (character, prop, HUD, parallax, texture, sprite/spritesheet/atlas, tile, VFX, mesh, shader, video and web) and verified that audio receives no visual role defaults. Tests also distinguish the sprite-sheet representation from the depicted subject: only explicit character intent enables character anatomy tags. Exact-head CI pending.
