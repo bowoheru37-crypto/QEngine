@@ -91,6 +91,14 @@ test('built-in local production skills retrieve relevant guidance without enteri
   assert.match(turnaround, /built-in skill.*Eight-direction character and camera continuity/i);
   assert.doesNotMatch(turnaround, /Safe source-code asset generation/i);
 
+  const visualLexicon = buildAiLearningContext(
+    memory,
+    'Visual Lexicon v2 promptable runtime-only role tags tier and explicit negation.',
+    2000,
+  );
+  assert.match(visualLexicon, /Canonical Visual Lexicon v2 integration/i);
+  assert.match(visualLexicon, /promptable\/runtime-only terms/i);
+
   const imageQa = buildAiLearningContext(memory, 'Validate image alpha, sprite atlas padding and tile seams.', 2000);
   assert.match(imageQa, /Image and game-texture artifact QA/i);
 
