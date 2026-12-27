@@ -38,6 +38,7 @@ export interface BakedTextureSet {
   presetId: string | null;
   width: number;
   height: number;
+  seamless: true;
   maps: {
     albedo: BakedTextureMap;
     normal: BakedTextureMap;
@@ -72,47 +73,59 @@ function seedNoise(x: number, y: number, seed: number): number {
   h ^= h >>> 16;
   return (h >>> 0) / 0xffffffff;
 }
-function valueNoise(x: number, y: number, seed: number): number {
+function periodicValueNoise(x: number, y: number, seed: number, periodX: number, periodY: number): number {
   const x0 = Math.floor(x), y0 = Math.floor(y);
   const tx = smooth(x - x0), ty = smooth(y - y0);
-  const a = mix(seedNoise(x0, y0, seed), seedNoise(x0 + 1, y0, seed), tx);
-  const b = mix(seedNoise(x0, y0 + 1, seed), seedNoise(x0 + 1, y0 + 1, seed), tx);
+  const wrap = (value: number, period: number): number => ((value % period) + period) % period;
+  const sample = (sx: number, sy: number): number =>
+    seedNoise(wrap(sx, periodX), wrap(sy, periodY), seed);
+  const a = mix(sample(x0, y0), sample(x0 + 1, y0), tx);
+  const b = mix(sample(x0, y0 + 1), sample(x0 + 1, y0 + 1), tx);
   return mix(a, b, ty) * 2 - 1;
 }
-function fbm(x: number, y: number, seed: number, octaves: number): number {
+function periodicFbm(
+  x: number, y: number, seed: number, octaves: number, periodX: number, periodY: number,
+): number {
   let amplitude = 0.5, frequency = 1, total = 0, norm = 0;
   for (let octave = 0; octave < octaves; octave++) {
-    total += valueNoise(x * frequency, y * frequency, seed + octave * 1013) * amplitude;
-    norm += amplitude; amplitude *= 0.5; frequency *= 2.03;
+    total += periodicValueNoise(
+      x * frequency, y * frequency, seed + octave * 1013,
+      periodX * frequency, periodY * frequency,
+    ) * amplitude;
+    norm += amplitude;
+    amplitude *= 0.5;
+    frequency *= 2;
   }
   return norm ? total / norm : 0;
 }
 function materialHeight(u: number, v: number, seed: number, kind: ProceduralMaterialKind, octaves: number): number {
-  const warpX = fbm(u * 2.2 + 7, v * 2.2 + 13, seed ^ 0x51ed270b, 3) * 0.12;
-  const warpY = fbm(u * 2.2 + 19, v * 2.2 + 3, seed ^ 0x68bc21eb, 3) * 0.12;
+  const warpX = periodicFbm(u * 4, v * 4, seed ^ 0x51ed270b, 3, 4, 4) * 0.12;
+  const warpY = periodicFbm(u * 4, v * 4, seed ^ 0x68bc21eb, 3, 4, 4) * 0.12;
   const x = u + warpX, y = v + warpY;
-  const macro = fbm(x * 3.5, y * 3.5, seed, octaves);
-  const micro = fbm(x * 17, y * 17, seed ^ 0x2c1b3c6d, Math.min(3, octaves));
+  const macro = periodicFbm(x * 4, y * 4, seed, octaves, 4, 4);
+  const micro = periodicFbm(x * 16, y * 16, seed ^ 0x2c1b3c6d, Math.min(3, octaves), 16, 16);
   let pattern = macro * 0.72 + micro * 0.28;
   if (kind === 'wood') {
-    const grain = valueNoise(x * 4 + fbm(x * 2, y * 2, seed + 71, 2) * 0.8, y * 36, seed + 17);
+    const grainWarp = periodicFbm(x * 2, y * 2, seed + 71, 2, 2, 2) * 0.8;
+    const grain = periodicValueNoise(x * 4 + grainWarp, y * 36, seed + 17, 4, 36);
     pattern = pattern * 0.3 + grain * 0.7;
   } else if (kind === 'metal') {
-    const scratches = valueNoise(x * 54, y * 5, seed + 29);
+    const scratches = periodicValueNoise(x * 54, y * 5, seed + 29, 54, 5);
     pattern = macro * 0.78 + scratches * 0.22;
   } else if (kind === 'fabric') {
-    const warp = valueNoise(x * 48, y * 3, seed + 41);
-    const weft = valueNoise(x * 3, y * 48, seed + 43);
+    const warp = periodicValueNoise(x * 48, y * 3, seed + 41, 48, 3);
+    const weft = periodicValueNoise(x * 3, y * 48, seed + 43, 3, 48);
     pattern = macro * 0.35 + (warp + weft) * 0.325;
   } else if (kind === 'soil') {
-    const ridged = Math.pow(1 - Math.abs(fbm(x * 5, y * 5, seed + 59, octaves)), 2) * 2 - 1;
+    const ridged = Math.pow(1 - Math.abs(periodicFbm(x * 5, y * 5, seed + 59, octaves, 5, 5)), 2) * 2 - 1;
     pattern = macro * 0.45 + ridged * 0.55;
   } else if (kind === 'stone') {
-    const cellular = Math.abs(valueNoise(x * 9, y * 9, seed + 83));
+    const cellular = Math.abs(periodicValueNoise(x * 9, y * 9, seed + 83, 9, 9));
     pattern = macro * 0.65 + (0.5 - cellular) * 0.35;
   }
   return clamp(0.5 + pattern * 0.22, 0, 1);
 }
+
 function checksum(data: Uint8ClampedArray): string {
   let hash = 0x811c9dc5;
   for (let i = 0; i < data.length; i++) {
@@ -183,7 +196,12 @@ export function bakeProceduralTextures(options: BakeTextureOptions): BakedTextur
       heightField[i] = materialHeight(u, v, options.seed, material, octaves);
     }
   }
-  const at = (x: number, y: number): number => heightField[Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))]!;
+  const at = (x: number, y: number): number => {
+    const wrap = (value: number, period: number): number => ((value % period) + period) % period;
+    const wrappedX = wrap(x, width - 1);
+    const wrappedY = wrap(y, height - 1);
+    return heightField[wrappedY * width + wrappedX]!;
+  };
   for (let y = 0; y < height; y++) {
     abortIfNeeded(options.signal);
     for (let x = 0; x < width; x++) {
@@ -255,7 +273,7 @@ export function bakeProceduralTextures(options: BakeTextureOptions): BakedTextur
     }
   }
   return {
-    schemaVersion: 1, seed: options.seed >>> 0, tier, material, presetId: null, width, height,
+    schemaVersion: 1, seed: options.seed >>> 0, tier, material, presetId: null, width, height, seamless: true,
     maps: {
       albedo: makeMap(width, height, 'albedo', 'srgb', albedo),
       normal: makeMap(width, height, 'tangent-normal', 'linear', normal),
