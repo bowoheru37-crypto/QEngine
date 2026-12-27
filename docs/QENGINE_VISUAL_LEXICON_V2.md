@@ -297,7 +297,7 @@ Mode: o=off f=fake/palsu b=baked r=real/asli p=prompt-only. Cost & impact 0-10.
 ## Quality profile, semantic matching and integration
 
 - Shared tier mapping: `low-entry-android → potato`, `mid-mobile → balanced`, `desktop-ultra → cinematic`. Unknown profile values use the conservative potato fallback. Explicit per-request Visual Lexicon overrides remain authoritative where the contract exposes them.
-- Preset and term matching must use token boundaries, not raw substring matching; negated terms are excluded using the canonical prompt-negation helper. English/Indonesian aliases are supported only where defined by the canonical lexicon module.
+- Online creative variation, offline generation and local diffusion tag matching use the canonical token-boundary matcher; explicit negation overrides earlier positive mentions and rejects contradicted preset defaults. English/Indonesian aliases are supported only where defined by the canonical lexicon module.
 - Prompt conditioning and runtime activation are independent outputs. The 147 promptable terms and 23 runtime-only terms remain partitioned; fake/baked/real/prompt-only labels are not interchangeable.
 - Online, offline, local image/video diffusion, turnaround and PBR baking should consume the same effective tier from the existing QEngine quality profile. Low-RAM runtime guards may lower the effective tier; they must never raise it above the user's selected profile.
 - Plans may expose a bounded receipt containing lexicon version, tier, selected implementation-mode buckets, prompt character count and runtime cost/budget. Do not store raw prompts, generated source, credentials or provider payloads in this receipt.
