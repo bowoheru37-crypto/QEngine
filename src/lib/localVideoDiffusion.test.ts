@@ -108,6 +108,8 @@ test('local video generation submits and polls a native async job, then validate
   assert.equal(body.fps, 8);
   assert.equal(body.seed, 1234);
   assert.equal(body.output_format, 'webm');
+  assert.match(String(body.prompt), /Visual Lexicon v2/);
+  assert.match(String(body.prompt), /silver ranger/i);
   assert.equal((body.sample_params as { sample_steps: number }).sample_steps, 6);
   assert.equal((body.high_noise_sample_params as { sample_steps: number }).sample_steps, 6);
   assert.ok(calls.some((call) => call.url.endsWith('/sdcpp/v1/jobs/job_123')));
