@@ -310,7 +310,7 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
   const supportedIndex = firstPositiveMatchIndex(normalized, /\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game|puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan|runner|endless run|lompati rintangan|lompat|shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|twin[ -]?stick|shmup|tembak|menembak|survival arena|arena survival|arena|roguelike|roguelite)\b/iu);
   const unsupportedGenres = [
     { label: 'platformer', pattern: /\b(platformer|platform game|side[ -]?scroller)\b/iu },
-    { label: 'racing', pattern: /\b(racing game|race game|racing simulator|game balap|balapan)\b/iu },
+    { label: 'racing', pattern: /\b(racing|race game|racing simulator|game balap|balapan|balap)\b/iu },
     { label: 'role-playing', pattern: /\b(rpg game|role[ -]?playing game|action rpg|jrpg|crpg)\b/iu },
     { label: 'adventure', pattern: /\b(adventure game|game petualangan|point[ -]?and[ -]?click)\b/iu },
     { label: 'horror survival', pattern: /\b(survival horror|horror game|game horor|game horror)\b/iu },
