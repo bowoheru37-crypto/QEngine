@@ -753,6 +753,14 @@ test('offline humanoid geometry follows explicit held-item type and left/right h
     prompt: 'Create a fantasy mage character holding an orb in her right hand',
     seed: 817,
   });
+  const rightSpear = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a spear in her right hand',
+    seed: 817,
+  });
+  const rightCompass = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a compass in her right hand',
+    seed: 817,
+  });
 
   const sharedMeshHash = (game: ReturnType<typeof generateOfflineGame>): string => {
     const atlas = game.bundledAssets?.find((asset) => asset.role === 'spritesheet');
@@ -771,6 +779,8 @@ test('offline humanoid geometry follows explicit held-item type and left/right h
     sharedMeshHash(rightLantern),
     sharedMeshHash(rightBook),
     sharedMeshHash(rightOrb),
+    sharedMeshHash(rightSpear),
+    sharedMeshHash(rightCompass),
   ];
   assert.notEqual(propHashes[0], propHashes[1], 'explicit hand selection must change actual mesh geometry');
   assert.equal(new Set(propHashes).size, propHashes.length,
