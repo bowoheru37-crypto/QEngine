@@ -223,7 +223,6 @@ export function bakeProceduralTextures(options: BakeTextureOptions): BakedTextur
       const ao = aoField[i]!, edge = edgeField[i]!, rust = rustField[i]!, grime = grimeField[i]!, dust = dustField[i]!, wet = wetField[i]!;
       const surfaceNoise = (heightField[i]! - 0.5) * 0.18;
       const darken = clamp(grime * 0.62 + rust * 0.18);
-      const lighten = clamp(edge * 0.48 + dust * 0.36);
       const rustColor: [number, number, number] = [0.42, 0.19, 0.075];
       const edgeColor: [number, number, number] = [0.62, 0.56, 0.45];
       const dustColor: [number, number, number] = [0.72, 0.68, 0.58];
