@@ -424,7 +424,6 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     characterDirective,
     `VISUAL LEXICON V2 / ${visualTier}: ${visualSelection.prompt}`,
     `NEGATIVE VISUAL GUARDRAILS: ${visualNegativePrompt}`,
-    `RUNTIME VISUAL PLAN: ${runtimeSelection.enabled.map((term) => term.id + ':' + term.modes[visualTier]).join(', ')}; GPU cost ${runtimeSelection.totalCost}/${runtimeSelection.budget}.`,
   ].filter(Boolean).join('\n');
 
   return {
