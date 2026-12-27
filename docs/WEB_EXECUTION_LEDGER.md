@@ -2735,3 +2735,13 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Explicit negative clauses now override earlier positive mentions for a given tag and prevent contradicted preset defaults from entering the plan.
 - Added focused online/offline regression tests verifying excluded neon/wet features do not leak into visual negative guardrails.
 - Remaining Phase 4: full asset-role matrix and role-specific inclusion/exclusion tests. Exact-head CI is required for the current branch head.
+
+
+
+## 2026-12-28 — Role-aware Visual Lexicon selection
+
+- Added canonical role-to-tag mappings using the existing Visual Lexicon vocabulary for prop, HUD, parallax, texture, sprite/spritesheet/atlas, tile, VFX, mesh, shader, video and web roles.
+- Applied role mappings consistently to online creative variation, offline game generation and local diffusion.
+- Explicit character intent is required before sprite/spritesheet/atlas receives character anatomy terms. This prevents coins/icons/props from inheriting humanoid anatomy instructions.
+- Added role-matrix tests for prop material wear, HUD negative space, VFX particles and non-humanoid coin sprites. Latest role-matrix exact-head CI is pending.
+- Previous head `6b73ef4` passed Validate QEngine Web, Agent API Container, MCP Bridge, Secret Scanning and production site build. Desktop/mobile E2E was cancelled during container initialization before its test steps; no E2E pass is claimed.
