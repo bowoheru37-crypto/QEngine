@@ -1733,7 +1733,7 @@ export function App() {
                     type="button"
                     disabled={!gameClarification.selected}
                     onClick={() => {
-                      const clarifiedPrompt = `${gameClarification.prompt}\\n\\nPrimary game genre: ${gameClarification.selected}. Treat this as the primary requested genre.`;
+                      const clarifiedPrompt = [gameClarification.prompt, '', `Primary game genre: ${gameClarification.selected}. Treat this as the primary requested genre.`].join('\\n');
                       const generationOptions = gameClarification.generationOptions;
                       setPrompt(clarifiedPrompt);
                       setGameClarification(null);
