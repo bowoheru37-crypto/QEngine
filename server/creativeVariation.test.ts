@@ -25,6 +25,48 @@ test('a new variation index changes art direction without changing prompt identi
   assert.equal(first.constraints.some((item) => item.includes('no text')), true);
 });
 
+test('different seeds vary real creative dimensions while retaining prompt identity and hard constraints', () => {
+  const base = {
+    prompt: 'A photorealistic red fantasy warrior character, full-body, no text',
+    visualStyle: 'photorealistic',
+    variationIndex: 3,
+  };
+  const first = buildCreativeVariationPlan({ ...base, seed: 4101 });
+  const second = buildCreativeVariationPlan({ ...base, seed: 4102 });
+  const creativeDimensions = [
+    'camera', 'palette', 'lineLanguage', 'surface', 'composition',
+    'artDirector', 'lighting', 'silhouette', 'detailDensity',
+  ] as const;
+  assert.equal(first.promptFingerprint, second.promptFingerprint);
+  assert.notEqual(first.variationId, second.variationId);
+  assert.ok(creativeDimensions.some((key) => first[key] !== second[key]));
+  assert.ok(first.constraints.some((item) => item.includes('red')));
+  assert.ok(second.constraints.some((item) => item.includes('red')));
+  assert.ok(first.constraints.some((item) => item.includes('no text')));
+  assert.ok(second.constraints.some((item) => item.includes('no text')));
+});
+
+test('materially different prompt intent changes semantic conditioning with the same seed', () => {
+  const desertTemple = buildCreativeVariationPlan({
+    prompt: 'A photorealistic stone temple in a vast desert at sunrise',
+    visualStyle: 'photorealistic',
+    seed: 6502,
+    variationIndex: 0,
+  });
+  const underwaterCity = buildCreativeVariationPlan({
+    prompt: 'A photorealistic glass city underwater at night',
+    visualStyle: 'photorealistic',
+    seed: 6502,
+    variationIndex: 0,
+  });
+  assert.notEqual(desertTemple.promptFingerprint, underwaterCity.promptFingerprint);
+  assert.notDeepEqual(desertTemple.semanticSignals, underwaterCity.semanticSignals);
+  assert.match(desertTemple.direction, /environment:.*desert/i);
+  assert.match(underwaterCity.direction, /environment:.*(underwater|city)/i);
+  assert.match(desertTemple.direction, /sunrise/i);
+  assert.match(underwaterCity.direction, /night/i);
+});
+
 test('explicit camera and visual style remain hard constraints', () => {
   const plan = buildCreativeVariationPlan({
     prompt: 'Isometric blue robot character, no logo',
