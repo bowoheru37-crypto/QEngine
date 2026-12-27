@@ -2109,3 +2109,12 @@ This entry supersedes older live-status snapshots below it or above it when they
 - E2E included IndexedDB asset-store tests, legacy PWA browser tests, root React mobile/game/offline flows, headless Godot 4 export validation, three Lighthouse audits and Web Vitals threshold enforcement.
 - Physical itel A70, live local neural model inference, perceptual photorealism and eight-view pixel QA remain unverified. Keep PR #116 Draft; no direct mainline mutation or history rewrite.
 
+## 2026-12-27 — Local diffusion variation and local neural video routing
+
+- Existing local diffusion variation grew from three axes (composition/light/surface) to seven by adapting GenQ art-direction concepts inside `src/lib/localDiffusion.ts`: line language, art-director voice, silhouette strategy and detail density are now also seeded.
+- All axis locks use canonical positive-prompt matching. User constraints are preserved; negated phrases cannot be mistaken for positive style instructions. Same explicit seed/variation key replays, changed/fresh seeds explore distinct direction. The 8-view turnaround holds set-level variation constant across all camera views.
+- Added regression tests for the new variation dimensions and explicit constraints. CI exposed missing recognition of `sparse focal detail`; fixed the phrase rule. Latest exact code head `e41af79b9563af63e7af9f14fb83963b904028d9` has passed the Prompt Studio static job; planning-adapter test step has advanced past the prior failure. Remaining workflows are still running at log time.
+- Added distinct `neural-video-generation` capability, opt-in and local-companion-only, with owner `src/lib/localVideoDiffusion.ts`. The existing `video` task still maps to offline procedural animation. Companion disabled by default, no remote fallback.
+- Audited Library archives and added dispositions: GenQ creative variation ideas adapted into canonical code; Grok/Agent Sprite Forge skills remain workflow references; Wan2.2 Python/Torch runtime not copied, with local stable-diffusion.cpp `vid_gen` as the supported local video boundary; duplicated Godot source snapshots and full QEngine ZIP snapshot were not merged.
+- No new source file or runtime package was added. Model weights remain external and need exact checkpoint/component license review. Live model inference and low-entry physical device tests remain unverified.
+
