@@ -361,12 +361,23 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const constraints = extractConstraints(prompt);
   const semanticSignals = extractSemanticSignals(prompt);
   const visualTier = input.visualTier ?? 'balanced';
-  const visualPreset = resolveVisualPreset(prompt);
-  const visualTags = inferVisualTags(prompt, genre, assetRole, visualPreset?.preset.tags ?? []);
+  const visualEnabled = assetRole !== 'audio';
+  const visualPreset = visualEnabled ? resolveVisualPreset(prompt) : null;
+  const visualTags = visualEnabled ? inferVisualTags(prompt, genre, assetRole, visualPreset?.preset.tags ?? []) : [];
   const visualScene = [visualPreset?.preset.mood ?? '', visualStyle, genre, assetRole].join(', ');
-  const visualSelection = selectVisualTerms(VISUAL_LEXICON, visualScene, visualTags, visualTier, 900);
-  const runtimeSelection = planRuntime(VISUAL_LEXICON, visualTags, visualTier);
-  const visualNegativePrompt = buildNegative(visualTags);
+  const emptyVisualSelection = {
+    terms: [],
+    prompt: '',
+    usedChars: 0,
+    implementationModes: { fake: [], baked: [], real: [], promptOnly: [] },
+  } as ReturnType<typeof selectVisualTerms>;
+  const visualSelection = visualEnabled
+    ? selectVisualTerms(VISUAL_LEXICON, visualScene, visualTags, visualTier, 900)
+    : emptyVisualSelection;
+  const runtimeSelection = visualEnabled
+    ? planRuntime(VISUAL_LEXICON, visualTags, visualTier)
+    : { enabled: [], totalCost: 0, budget: VISUAL_LEXICON.runtimeCostBudget[visualTier] } as ReturnType<typeof planRuntime>;
+  const visualNegativePrompt = visualEnabled ? buildNegative(visualTags) : '';
   const characterAsset = isCharacterAsset(prompt, assetRole);
   const drawingPlan = characterAsset
     ? buildConstructiveDrawingPlan(`${prompt}\n${visualStyle}`, (seed + Math.imul(variation + 1, 0x9e3779b1)) >>> 0)
@@ -434,10 +445,12 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     ...constraints,
     ...(semanticSignals.length ? [`SEMANTIC FEATURES: ${semanticSignals.join('; ')}. Use these concrete details to shape the asset rather than treating them as metadata only.`] : []),
     characterDirective,
-    `VISUAL LEXICON V${VISUAL_LEXICON.version} / ${visualTier}: ${visualSelection.prompt}`,
-    `VISUAL IMPLEMENTATION MODES: fake=${visualSelection.implementationModes.fake.join(',') || 'none'}; baked=${visualSelection.implementationModes.baked.join(',') || 'none'}; real=${visualSelection.implementationModes.real.join(',') || 'none'}; prompt-only=${visualSelection.implementationModes.promptOnly.join(',') || 'none'}. Do not claim a prompt-only or fake effect is a native runtime feature.`,
-    `VISUAL RUNTIME BUDGET: ${runtimeSelection.totalCost}/${runtimeSelection.budget}; enabled=${runtimeSelection.enabled.map((term) => term.id).join(',') || 'none'}. Respect the selected target tier and use existing runtime support/fallbacks only.`,
-    `NEGATIVE VISUAL GUARDRAILS: ${visualNegativePrompt}`,
+    ...(visualEnabled ? [
+      `VISUAL LEXICON V${VISUAL_LEXICON.version} / ${visualTier}: ${visualSelection.prompt}`,
+      `VISUAL IMPLEMENTATION MODES: fake=${visualSelection.implementationModes.fake.join(',') || 'none'}; baked=${visualSelection.implementationModes.baked.join(',') || 'none'}; real=${visualSelection.implementationModes.real.join(',') || 'none'}; prompt-only=${visualSelection.implementationModes.promptOnly.join(',') || 'none'}. Do not claim a prompt-only or fake effect is a native runtime feature.`,
+      `VISUAL RUNTIME BUDGET: ${runtimeSelection.totalCost}/${runtimeSelection.budget}; enabled=${runtimeSelection.enabled.map((term) => term.id).join(',') || 'none'}. Respect the selected target tier and use existing runtime support/fallbacks only.`,
+      `NEGATIVE VISUAL GUARDRAILS: ${visualNegativePrompt}`,
+    ] : []),
   ].filter(Boolean).join('\n');
 
   return {
