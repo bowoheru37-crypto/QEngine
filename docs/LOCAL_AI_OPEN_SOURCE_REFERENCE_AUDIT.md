@@ -352,3 +352,12 @@ The following repositories were rechecked as possible prompt/generator inputs. T
 | [bhubbard/sfxr-rs](https://github.com/bhubbard/sfxr-rs) | MIT Rust procedural 8/16-bit SFX synthesizer and WAV serializer, with interactive browser WebAudio demo. | Useful DSP/parameterization reference for a future optional WASM path. Do not add Rust/WASM, a second synthesizer or package until quality/latency comparisons show the current offlineMusicSynth.ts needs a distinct capability. |
 
 Sources inspected: project READMEs and license information for Diffusers.js, WaveFunctionCollapse, DeBroglie, game-sounds, and sfxr-rs. Repository code licenses do not license model weights, adapters, sample images, tilesets or other media by default. No code, package, model weight or asset from these candidates was copied in this pass.
+
+## User Library archive follow-up — camera-coverage algorithm adaptation (2026-12-27)
+
+The user-provided `mungil-genq-merged.zip` archive was re-opened and its `src/engine/humanoidGenerator.ts` camera coverage API reviewed. The reference describes an eight-direction subject set crossed with elevation, perspective/orthographic projection and fixed/per-direction camera-orbit modes. The current QEngine gap was not another renderer; it was a bounded, lightweight way to represent this coverage matrix without importing GenQ's Three.js-bound humanoid renderer, GLTFExporter, animation stack or duplicate asset subsystem.
+
+The compatible camera-planning concept is now represented by `buildCameraCoverageDescriptors()` in the existing `src/lib/cameraDirections.ts` owner. It emits a maximum of 96 plain TypeScript descriptors (8 directions × 3 elevations × 2 projections × 2 orbit modes), calculates perspective FOV/framing and orthographic extents, and validates all budgets. It does not render frames or import Three.js. The existing `constructiveDrawing.test.ts` contains the coverage tests and was added to the existing `test:planning-adapter` command.
+
+The user-provided archive has no root LICENSE file in the inspected contents. This is a selective algorithmic adaptation under the user's instruction, not a claim that the archive is an externally licensed library or a grant to redistribute its full implementation. The 29-bone rig, skin weights, animation clips, GLB exporter and Three.js dependencies remain separate, explicit future work; the current lightweight procedural generator must not be described as a rigged cinematic character generator.
+
