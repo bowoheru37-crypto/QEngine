@@ -1272,7 +1272,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           : 'generic';
       const tier: 'potato' | 'balanced' = lowRamMode ? 'potato' : 'balanced';
       const seed = createLocalDiffusionSeed();
-      const bakeOptions = { seed, tier, material };
+      const bakeOptions = { seed, tier, material } as const;
       const baked = preset
         ? bakePresetMaterialTextures({ ...bakeOptions, presetId: preset.id })
         : bakeProceduralTextures(bakeOptions);
