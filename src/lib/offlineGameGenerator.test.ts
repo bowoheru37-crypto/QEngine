@@ -580,6 +580,7 @@ test('offline plans resolve the shared art-style contract and preserve explicit 
   assert.equal(photo.artStyleProfile.family, 'photorealistic');
   assert.equal(pixel.artStyleProfile.family, 'pixel-art');
   assert.notEqual(photo.artStyleProfile.surface, pixel.artStyleProfile.surface);
+  assert.notDeepEqual(photo.palette, pixel.palette, 'explicit art styles must affect rendered scene palette');
   assert.equal(photo.palette[1], '#ef4444');
   assert.equal(pixel.palette[1], '#ef4444');
   assert.ok(photo.constructionPlan?.artDirectionGuide.includes('photorealistic'));
