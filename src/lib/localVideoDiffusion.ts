@@ -13,6 +13,10 @@ export interface LocalVideoDiffusionOptions {
   baseUrl: string;
   prompt: string;
   negativePrompt?: string;
+  /** Optional first-frame conditioning; PNG/WebP data URL, bounded to the mobile asset limit. */
+  initImageDataUrl?: string;
+  /** Optional final-frame conditioning; PNG/WebP data URL, bounded to the mobile asset limit. */
+  endImageDataUrl?: string;
   width?: number;
   height?: number;
   videoFrames?: number;
@@ -40,6 +44,8 @@ export interface LocalVideoDiffusionResult {
   mimeType: 'video/webm';
   jobId: string;
   highNoiseRefinementApplied: boolean;
+  initImageConditioningApplied: boolean;
+  endImageConditioningApplied: boolean;
 }
 
 const MAX_PROMPT_LENGTH = 12_000;
@@ -74,6 +80,32 @@ function decodeBase64(value: string): Uint8Array {
     throw new Error('LOCAL_VIDEO_BASE64_INVALID_OR_TOO_LARGE');
   }
   return base64ToBytes(value);
+}
+
+function normalizeVideoImageDataUrl(value: string | undefined, field: 'init' | 'end'): string | undefined {
+  if (value === undefined) return undefined;
+  const match = value.match(/^data:image\/(png|webp);base64,([A-Za-z0-9+/]+={0,2})$/i);
+  if (!match) throw new Error(`LOCAL_VIDEO_${field.toUpperCase()}_IMAGE_INVALID`);
+  let bytes: Uint8Array;
+  try {
+    bytes = decodeBase64(match[2]!);
+  } catch {
+    throw new Error(`LOCAL_VIDEO_${field.toUpperCase()}_IMAGE_INVALID_OR_TOO_LARGE`);
+  }
+  const format = match[1]!.toLowerCase() as 'png' | 'webp';
+  if (!isGameAssetBytesMatchingFormat(format, bytes)) {
+    throw new Error(`LOCAL_VIDEO_${field.toUpperCase()}_IMAGE_FORMAT_MISMATCH`);
+  }
+  return `data:image/${format};base64,${match[2]}`;
+}
+
+function supportsVideoImageField(
+  capabilities: Record<string, unknown>,
+  field: 'init_image' | 'end_image',
+): boolean {
+  const modes = record(capabilities.features_by_mode);
+  const videoFeatures = record(modes?.vid_gen);
+  return videoFeatures?.[field] === true;
 }
 
 function waitForPoll(ms: number, signal?: AbortSignal): Promise<void> {
@@ -143,6 +175,8 @@ export async function generateLocalDiffusionVideo(
   const seed = options.seed ?? createLocalDiffusionSeed();
   const maxWaitMs = options.maxWaitMs ?? DEFAULT_MAX_WAIT_MS;
   const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
+  const initImage = normalizeVideoImageDataUrl(options.initImageDataUrl, 'init');
+  const endImage = normalizeVideoImageDataUrl(options.endImageDataUrl, 'end');
 
   if (!prompt || prompt.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_VIDEO_PROMPT_INVALID');
   if (negativePrompt.length > MAX_NEGATIVE_PROMPT_LENGTH) throw new Error('LOCAL_VIDEO_NEGATIVE_PROMPT_INVALID');
@@ -170,6 +204,12 @@ export async function generateLocalDiffusionVideo(
   const fetchImpl = options.fetchImpl ?? fetch;
   const capabilities = await checkLocalVideoDiffusionServer(base, fetchImpl, options.signal);
   const modelName = String(record(capabilities.model)?.name ?? 'local model');
+  if (initImage && !supportsVideoImageField(capabilities, 'init_image')) {
+    throw new Error('LOCAL_VIDEO_INIT_IMAGE_UNSUPPORTED');
+  }
+  if (endImage && !supportsVideoImageField(capabilities, 'end_image')) {
+    throw new Error('LOCAL_VIDEO_END_IMAGE_UNSUPPORTED');
+  }
   const highNoiseRefinementApplied = options.preferNativeHighNoise === true && supportsLocalVideoHighNoise(capabilities);
   const response = await fetchImpl(`${base}/sdcpp/v1/vid_gen`, {
     method: 'POST',
@@ -186,6 +226,8 @@ export async function generateLocalDiffusionVideo(
       video_frames: videoFrames,
       fps,
       seed,
+      init_image: initImage ?? null,
+      end_image: endImage ?? null,
       ...(steps === undefined ? {} : { sample_params: { sample_steps: steps } }),
       ...(highNoiseRefinementApplied ? { high_noise_sample_params: { sample_steps: steps ?? 6 } } : {}),
       output_format: 'webm',
@@ -283,6 +325,8 @@ export async function generateLocalDiffusionVideo(
         mimeType: 'video/webm',
         jobId,
         highNoiseRefinementApplied,
+        initImageConditioningApplied: initImage !== undefined,
+        endImageConditioningApplied: endImage !== undefined,
       };
     }
     requestCancel();
