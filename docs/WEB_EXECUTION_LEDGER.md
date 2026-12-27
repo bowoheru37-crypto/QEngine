@@ -2213,3 +2213,13 @@ undefined
 - Code/test SHA: 60e7a0a4bfdf0d2395796dc5f3a0bcaa1802fe3b. Exact-head CI result is pending/requires inspection; do not copy any previous head's pass result.
 - No new files/dependencies and no changes to main.
 - Open evidence: visual perceptual review of identity/anatomy/occlusion/grip/materials; live locally installed neural model inference; physical Android RAM/latency/thermal profiling.
+
+## 2026-12-27 — Primary-subject prompt routing validation
+
+- Canonical source owners: `src/lib/constructiveDrawing.ts` and `src/lib/offlineGameGenerator.ts`; existing regression owners: `src/lib/constructiveDrawing.test.ts` and `src/lib/offlineGameGenerator.test.ts`.
+- Semantic resolution now selects the earliest positive specific subject class through the shared negation parser; `character/karakter` only supplies a humanoid fallback if no specific class exists.
+- Generator routing now prevents non-humanoid creature/animal prompts from being emitted as the existing 29-bone humanoid GLB and 8-direction humanoid atlas. Dedicated creature/animal mesh generation remains open.
+- Exact source SHA `ea1122a735f5cd3f65de922d67333521c60609fd`: 318/318 planning-adapter, 48/48 typed Mungil, 14/14 world documents, 2/2 supplemental validation, and 69/69 asset-manifest tests passed. Production/PWA build, Prompt Studio static checks, MCP Bridge, Agent API container, Secret Scanning, and Chromium desktop/mobile E2E all passed on that SHA.
+- Documentation now records this change in the existing local-AI contract and development log. No new source, test, documentation file, package, runtime dependency, model weight, server, or hosted-provider route was added.
+- This ledger update advances the PR head after the recorded green SHA; the exact docs-inclusive head must be revalidated before closing this tranche. Main remains untouched; PR #116 remains Draft and unmerged.
+- Remaining acceptance: visual comparison of anatomy/identity/occlusion/material response, non-humanoid species geometry, live local neural inference with user-owned weights/runtime, and physical low-entry Android performance/recovery tests.
