@@ -662,6 +662,8 @@ test('Visual Lexicon preset resolution respects token boundaries and prompt nega
   assert.equal(resolveVisualPreset('A neon night city, but no neon'), null);
   assert.equal(resolveVisualPreset('No neon, no wet asphalt; make a calm daytime village market')?.id, 'villageMarket');
   assert.equal(resolveVisualPreset('bukan hutan hujan, buat kota siang yang bersih'), null);
+  assert.equal(resolveVisualPreset('kota malam')?.id, 'neonNightCity');
+  assert.equal(resolveVisualPreset('pasar desa')?.id, 'villageMarket');
 });
 
 test('quality presets map to deterministic Visual Lexicon tiers', () => {
