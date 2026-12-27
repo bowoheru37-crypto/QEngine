@@ -598,7 +598,6 @@ Photorealistic parity with premium hosted models is not claimed. Procedural asse
  
 ## 2026-12-28 — Roadmap checkpoint after PR #116 mainline merge
 
-<badge> </badge>
 
 ### Completed and merged
 - Visual Lexicon v2 (170 terms / 15 categories; 147 prompt tokens / 23 runtime-only).
