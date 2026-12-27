@@ -1059,7 +1059,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
   });
 
   const runGeminiWithRetry = () => withTransientRetry(runSingleGenerationAttempt, {
-    onRetry: (attempt) => {
+    onRetry: () => {
       onProgress?.({
         id: 'generating',
         status: 'active',
