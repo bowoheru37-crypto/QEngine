@@ -2679,7 +2679,7 @@ PR #116 remains Draft/open/mergeable and unmerged. main remains unchanged. Keep 
 - #22: semantic retrieval/embedding and multilingual ambiguity quality.
 - #112: physical device/resource/security acceptance.
 
-PR #116 remains the sole integration path for this work; preserve the existing canonical stores, schemas and module owners. Post-merge manual acceptance remains tracked in the issues above.
+PR #116 is merged to main; continue from main as the canonical integration path. Preserve the existing canonical stores, schemas and module owners. Post-merge manual acceptance remains tracked in the issues above.
 
  
 ## 2026-12-28 — PR #116 merged to main / post-merge CI receipt
