@@ -12,7 +12,7 @@ test('local capability registry distinguishes built-in, companion and missing ru
   const missing = LOCAL_AI_CAPABILITIES.filter((item) => item.status === 'not-integrated');
 
   assert.ok(builtIn.length >= 6);
-  assert.equal(companions.length, 1);
+  assert.equal(companions.length, 2);
   assert.ok(missing.length >= 4);
   for (const capability of LOCAL_AI_CAPABILITIES) {
     assert.equal(capability.externalNetworkAllowed, false);
@@ -42,6 +42,27 @@ test('image inference is opt-in and never silently falls back to a remote provid
   assert.equal(enabled.executionBoundary, 'loopback-companion');
   assert.equal(enabled.requiresLocalService, true);
   assert.equal(enabled.externalNetworkAllowed, false);
+});
+
+test('neural video generation is an opt-in local companion, distinct from procedural offline animation', () => {
+  const procedural = resolveLocalAiTask('video');
+  assert.equal(procedural.available, true);
+  assert.equal(procedural.executionBoundary, 'in-process');
+
+  const disabled = resolveLocalAiTask('neural-video-generation');
+  assert.equal(disabled.available, false);
+  assert.equal(disabled.executionBoundary, 'none');
+  assert.match(disabled.reason, /no remote fallback/i);
+
+  const enabled = resolveLocalAiTask('neural-video-generation', { allowLocalCompanion: true });
+  assert.equal(enabled.available, true);
+  assert.equal(enabled.executionBoundary, 'loopback-companion');
+  assert.equal(enabled.requiresLocalService, true);
+  assert.equal(enabled.externalNetworkAllowed, false);
+
+  const capability = getLocalAiCapability('local-video-inference');
+  assert.equal(capability.owner, 'src/lib/localVideoDiffusion.ts');
+  assert.match(capability.evidenceBoundary, /loaded, compatible video model/i);
 });
 
 test('unintegrated model capabilities remain unavailable instead of being simulated', () => {
