@@ -2102,3 +2102,10 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Did not copy Kotlin persistence, ViewModel or second index implementation into the web app. Added regression coverage in the existing `src/lib/aiLearningMemory.test.ts`; no new file/dependency/runtime.
 - Commits: `12e75f428552b5a315a15d37da547ebe2f8d97d6`, `93f674e547232de88184049b86acc0a3a286b8d9`. Await exact-head QEngine CI; MungilEngine PR #765 itself remains Draft and is not treated as accepted evidence.
 
+## 2026-12-27 — Exact-head CI evidence after local AI skill assimilation
+
+- Verified PR #116 exact head `ee182f4b7304718190e2e13f45c546f437239845`: 7 successful check runs; the Pages deployment/smoke-test job was skipped by workflow policy (8/8 completed).
+- Passed: production site build/artifact, root React TypeScript/build/PWA/lint/security, planning adapter, world contracts, offline video, asset manifest/project identity, Docker production smoke test, headless Agent API, MCP Bridge security/bundle, secret/history scan, and Chromium desktop/mobile E2E.
+- E2E included IndexedDB asset-store tests, legacy PWA browser tests, root React mobile/game/offline flows, headless Godot 4 export validation, three Lighthouse audits and Web Vitals threshold enforcement.
+- Physical itel A70, live local neural model inference, perceptual photorealism and eight-view pixel QA remain unverified. Keep PR #116 Draft; no direct mainline mutation or history rewrite.
+
