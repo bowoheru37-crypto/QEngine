@@ -280,7 +280,6 @@ function inferVisualTags(prompt: string, genre: string, assetRole: string, prese
     ['rain', /\b(rain|rainy|storm|hujan)\b/i],
     ['metal', /\b(metal|steel|iron|metallic|logam|besi)\b/i],
     ['stone', /\b(stone|rock|brick|batu|bata)\b/i],
-    ['foliage', /\b(foliage|leaf|leaves|grass|tree|daun|pepohonan)\b/i],
   ];
   return [...new Set([...presetTags, ...patterns.filter(([, pattern]) => pattern.test(source)).map(([tag]) => tag)])];
 }
