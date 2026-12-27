@@ -195,22 +195,83 @@ function applyExplicitPromptColors(
   ];
 }
 
+function firstPositiveMatchIndex(prompt: string, pattern: RegExp): number {
+  const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
+  const matcher = new RegExp(pattern.source, flags);
+  let match: RegExpExecArray | null;
+  while ((match = matcher.exec(prompt)) !== null) {
+    if (!isPromptClauseNegatedAt(prompt, match.index, 48)) return match.index;
+    if (match[0].length === 0) matcher.lastIndex += 1;
+  }
+  return Number.POSITIVE_INFINITY;
+}
+
+/**
+ * Resolve the primary requested game type by its first positive, explicit genre
+ * phrase. Secondary mentions (for example "tile assets" in a shooter brief)
+ * must never replace the game's primary genre merely because their regex runs first.
+ */
 function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genre: string } {
-  const value = prompt.toLocaleLowerCase('id');
-  const matches = (pattern: RegExp): boolean => hasPositivePromptMatch(value, pattern);
-  if (matches(/tower[ -]?defen[cs]e|tower defense|menara pertahanan|pertahanan menara|td game/)) {
-    return { archetype: 'tower-defense', genre: 'Tower Defense' };
-  }
-  if (matches(/puzzle|match[ -]?3|tile|teka[ -]?teki|cocokkan|pencocokan|block puzzle/)) {
-    return { archetype: 'puzzle', genre: 'Puzzle' };
-  }
-  if (matches(/platformer|platform game|side[ -]?scroller|runner|endless run|lompati rintangan|lompat/)) {
-    return { archetype: 'runner', genre: matches(/runner|endless run/) ? 'Endless Runner' : 'Platformer' };
-  }
-  if (matches(/shooter|shoot[ -]?em[ -]?up|bullet|tembak|survival|arena|roguelike|roguelite|action rpg/)) {
-    return { archetype: 'arena', genre: matches(/shooter|tembak|bullet/) ? 'Arena Shooter' : 'Survival Arena' };
-  }
-  return { archetype: 'arena', genre: 'Arcade Action' };
+  const value = prompt.normalize('NFC').toLocaleLowerCase('id');
+  const candidates: Array<{
+    archetype: OfflineGameArchetype;
+    genre: string;
+    pattern: RegExp;
+    specificity: number;
+  }> = [
+    {
+      archetype: 'tower-defense',
+      genre: 'Tower Defense',
+      pattern: /tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game/iu,
+      specificity: 4,
+    },
+    {
+      archetype: 'puzzle',
+      genre: 'Puzzle',
+      pattern: /\b(puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan)\b/iu,
+      specificity: 3,
+    },
+    {
+      archetype: 'runner',
+      genre: 'Endless Runner',
+      pattern: /\b(runner|endless run|endless runner)\b/iu,
+      specificity: 3,
+    },
+    {
+      archetype: 'runner',
+      genre: 'Platformer',
+      pattern: /\b(platformer|platform game|side[ -]?scroller|lompati rintangan|lompat)\b/iu,
+      specificity: 2,
+    },
+    {
+      archetype: 'arena',
+      genre: 'Arena Shooter',
+      pattern: /\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|twin[ -]?stick|shmup|tembak|menembak)\b/iu,
+      specificity: 3,
+    },
+    {
+      archetype: 'arena',
+      genre: 'Survival Arena',
+      pattern: /\b(survival arena|arena survival|roguelike|roguelite|action rpg)\b/iu,
+      specificity: 2,
+    },
+  ];
+  const matches = candidates
+    .map((candidate, order) => ({
+      ...candidate,
+      index: firstPositiveMatchIndex(value, candidate.pattern),
+      order,
+    }))
+    .filter((candidate) => Number.isFinite(candidate.index))
+    .sort((left, right) =>
+      left.index - right.index ||
+      right.specificity - left.specificity ||
+      left.order - right.order
+    );
+  const primary = matches[0];
+  return primary
+    ? { archetype: primary.archetype, genre: primary.genre }
+    : { archetype: 'arena', genre: 'Arcade Action' };
 }
 
 function inferTheme(prompt: string): string {
