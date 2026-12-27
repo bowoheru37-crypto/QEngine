@@ -768,6 +768,8 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   await mockExternalServices(page);
   const webp = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==";
   let generationRequest = null;
+  let failNextImageGeneration = false;
+  let delayNextImageGeneration = false;
   await page.route("http://127.0.0.1:8368/**", async route => {
     const corsHeaders = {
       "access-control-allow-origin": "*",
@@ -789,6 +791,20 @@ test("Asset Studio generates an image through a mocked private local diffusion r
     }
     if (url.pathname === "/v1/images/generations") {
       generationRequest = route.request().postDataJSON();
+      if (failNextImageGeneration) {
+        failNextImageGeneration = false;
+        return route.fulfill({ status: 503, contentType: "text/plain", headers: corsHeaders, body: "runtime fixture unavailable" });
+      }
+      if (delayNextImageGeneration) {
+        delayNextImageGeneration = false;
+        await new Promise(resolve => setTimeout(resolve, 1400));
+        try {
+          await route.fulfill({ status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify({ data: [{ b64_json: webp }] }) });
+        } catch {
+          // The browser aborted this request; a late fixture response must not stage an asset.
+        }
+        return;
+      }
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -832,8 +848,24 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   await page.getByLabel("Base denoising steps").selectOption("8");
   await page.getByLabel("Second-pass refinement").selectOption("balanced");
   await page.getByLabel("Seed (kosong = acak)").fill("4242");
-  await page.getByRole("button", { name: "Generate lokal" }).click();
 
+  // Runtime failure must not stage or persist a partial asset.
+  failNextImageGeneration = true;
+  await page.getByRole("button", { name: "Generate lokal" }).click();
+  await expect(page.getByRole("button", { name: "Generate lokal" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Inspektor (0)" })).toBeVisible();
+
+  // Cancellation aborts the in-flight fetch and must leave the Inspector unchanged.
+  delayNextImageGeneration = true;
+  await page.getByRole("button", { name: "Generate lokal" }).click();
+  await expect(page.getByRole("button", { name: "Batalkan generasi gambar" })).toBeVisible();
+  await page.getByRole("button", { name: "Batalkan generasi gambar" }).click();
+  await expect(page.getByText("Generasi gambar dibatalkan. Tidak ada aset yang ditambahkan.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Inspektor (0)" })).toBeVisible();
+  await page.waitForTimeout(1500);
+
+  // Only this successful request may add an item to the temporary Inspector queue.
+  await page.getByRole("button", { name: "Generate lokal" }).click();
   await expect(page.getByText("Aset character berhasil dibuat secara lokal. Seed: 4242.")).toBeVisible();
   expect(generationRequest).not.toBeNull();
   expect(generationRequest.output_format).toBe("webp");
