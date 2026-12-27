@@ -88,7 +88,7 @@ export const LOCAL_AI_CAPABILITIES: readonly LocalAiCapability[] = [
   },
   {
     id: 'user-scoped-learning-memory',
-    tasks: ['memory', 'semantic-search'],
+    tasks: ['memory'],
     status: 'built-in',
     executionBoundary: 'in-process',
     owner: 'src/lib/aiLearningMemory.ts',
@@ -229,7 +229,7 @@ const TASK_CAPABILITY: Readonly<Record<LocalAiTask, LocalAiCapabilityId>> = {
   'speech-to-text': 'speech-recognition',
   'text-to-speech': 'speech-synthesis',
   'computer-vision': 'computer-vision',
-  'semantic-search': 'user-scoped-learning-memory',
+  'semantic-search': 'embedding-retrieval',
 };
 
 export function getLocalAiCapability(id: LocalAiCapabilityId): LocalAiCapability {
