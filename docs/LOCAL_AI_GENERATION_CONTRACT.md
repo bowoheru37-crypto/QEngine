@@ -1074,3 +1074,13 @@ The current Visual Lexicon and CPU PBR baker are already integrated on PR #116. 
 - Eight-direction output is a production contract, not an automatic guarantee of a photorealistic turnaround. Require identity anchors, consistent anatomy/wardrobe/materials, fixed frame bounds, view labels, camera model, scale/pivot metadata and cross-view QA before marking an asset game-ready.
 - CPU PBR baking is implemented, but PNG/WebP encoding, asset-store/package wiring and real Godot import/round-trip remain incomplete. Do not claim complete export until those gates pass.
 - Target-device readiness remains unverified until physical low-entry Android profiling records peak memory, CPU time, thermal behavior and cancellation/recovery. CI/browser emulation is not a substitute for device evidence.
+
+## Visual Lexicon v2 — local prompt contract (2026-12-28)
+
+- Local diffusion prompts resolve the shared 170-term lexicon and matching scene preset/tags. Selected prompt tokens are bounded to 900 characters and appended after the user's original brief, role-specific invariants, constructive drawing/Loomis guidance and camera contract.
+- A separate total prompt-cap calculation reserves space before lexicon insertion. If the combined prompt still exceeds the existing hard limit, generation fails closed rather than silently truncating user constraints.
+- Offline game plans carry the same preset identity, positive/negative guidance, selected term IDs and independent runtime term budget. These are explicit planning metadata; the current Canvas prototype must not claim to render every lexicon effect.
+- Prompt optimization is a deterministic 0/1 knapsack over relevance/impact utility and exact token character cost, with mutually exclusive terms filtered before selection. Same lexicon version, prompt, tags and tier produce the same selected terms.
+- Variation contract remains: same prompt/profile/seed/version is reproducible; a fresh seed creates a new exploration. Do not promise a different output for an explicitly repeated identical seed.
+- The CPU PBR baker now samples periodic noise and wrapped derivatives so all six raw RGBA maps have matching opposite edges. The encoder, asset-store/package wiring and Godot import/round-trip are not yet complete.
+- Strict local-only routing remains mandatory: no hidden remote fallback. Procedural CPU generation is free of inference-provider fees but is not equivalent to high-end neural image/video/audio inference; local neural models still require compatible host compute and user-provided model weights.
