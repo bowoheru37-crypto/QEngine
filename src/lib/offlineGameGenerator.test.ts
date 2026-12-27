@@ -943,5 +943,5 @@ test('Space Boss Shooter compiles to a manual-fire wave and multi-phase boss gam
 
   const runtime = game.htmlGame.match(/<script>([\\s\\S]*?)<\\/script>/i)?.[1];
   assert.ok(runtime, 'generated game must include its executable runtime');
-  assert.doesNotThrow(() => new Function(runtime), 'generated shooter runtime must parse before it is delivered');
+  assert.doesNotThrow(() => new Script(runtime), 'generated shooter runtime must parse before it is delivered');
 });
