@@ -389,7 +389,6 @@ interface OfflineHumanoidMesh {
   vertices: OfflineMeshVertex[];
   triangles: OfflineMeshTriangle[];
   bones: OfflineHumanoidBone[];
-  rigValidation: { boneCount: number; checkedSymmetricPairs: number; maxSymmetryError: number };
   hash: string;
 }
 const OFFLINE_HUMANOID_BONE_NAMES = [
@@ -485,6 +484,7 @@ function validateOfflineHumanoidRig(bones: readonly OfflineHumanoidBone[]): {
 } {
   const issues: string[] = [];
   const names = new Set<string>();
+  const availableNames = new Set(bones.map((bone) => bone.name));
   if (bones.length !== OFFLINE_HUMANOID_BONE_NAMES.length) {
     issues.push('BONE_COUNT_MISMATCH');
   }
@@ -494,7 +494,7 @@ function validateOfflineHumanoidRig(bones: readonly OfflineHumanoidBone[]): {
     names.add(bone.name);
     if (bone.name !== OFFLINE_HUMANOID_BONE_NAMES[index]) issues.push('NON_CANONICAL_BONE_ORDER');
     if (!bone.position.every(Number.isFinite)) issues.push('NON_FINITE_BONE_POSITION');
-    if (bone.parent !== null && (bone.parent === bone.name || !bones.some((candidate) => candidate.name === bone.parent))) {
+    if (bone.parent !== null && (bone.parent === bone.name || !availableNames.has(bone.parent))) {
       issues.push('INVALID_BONE_PARENT');
     }
   }
@@ -911,7 +911,7 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
   const hashInput = vertices.map((vertex) => vertex.x.toFixed(4) + ',' + vertex.y.toFixed(4) + ',' + vertex.z.toFixed(4) + ':' + vertex.jointIndices.join(',') + ':' + vertex.jointWeights.map((weight) => weight.toFixed(4)).join(',')).join(';')
     + '|' + triangles.map((triangle) => triangle.a + ',' + triangle.b + ',' + triangle.c + ',' + triangle.color).join(';')
     + '|rig:' + bones.map((bone) => bone.name + ':' + (bone.parent ?? 'ROOT') + ':' + bone.position.map((value) => value.toFixed(5)).join(',')).join(';');
-  return { vertices, triangles, bones, rigValidation, hash: hash32(hashInput).toString(16).padStart(8, '0') };
+  return { vertices, triangles, bones, hash: hash32(hashInput).toString(16).padStart(8, '0') };
 }
 
 function shadeOfflineHexColor(hex: string, lightFactor: number, warmShift = 0): string {
