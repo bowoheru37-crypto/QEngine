@@ -2721,3 +2721,10 @@ Scope limitation: this is a classifier correction, not completion of a productio
 - Offline clarification is centralized inside the generation request path and also runs on HTTP and network fallbacks. Unsupported/missing/conflicting genres cannot bypass the clarification gate by reaching a different fallback branch.
 - Added a narrow-mobile Playwright regression for an unavailable backend returning a racing prompt to the user for clarification instead of silently opening an arena game.
 - This is a targeted semantic safety net, not a full proof of every genre. Extend contract tests by genre and validate actual runtime behavior; do not replace gameplay QA with keyword checks.
+
+## 2026-12-28 — PR #119 offline GGUF E2E continuation
+
+- Investigated the failing Local GGUF refinement E2E using exact workflow logs. The test's refined fixture requested a platformer, but the current offline preflight intentionally refuses unsupported platformer generation and asks the user to choose one of the five implemented offline genres. The old test skipped that clarification interaction and waited for a canvas, so it timed out.
+- Corrected the existing test to verify the clarification gate and explicitly select Top-down shooter before asserting a playable canvas and shooter mode. This preserves the product's no-silent-substitution contract; no assertion was weakened.
+- Simplified offline-generation progress copy and stopped rendering raw generator exception messages to end users.
+- Changes are committed to the existing `fix/prompt-to-game-semantic-fidelity` PR #119 branch. New exact-head CI is required; do not mark this test fixed until it passes.
