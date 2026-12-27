@@ -637,3 +637,9 @@ These are not silently marked complete. Keep the linked issues open until eviden
 **Verification added:** exact prompt fixture from the supplied Space Boss Shooter evidence; assertions cover shooter/boss contract, player-fired controls, enemy wave/boss runtime features and generated JavaScript parseability. The output metadata is aligned with implemented mechanics.
 
 **Still open:** broaden the genre compiler with explicit per-genre contracts (not one generic arena template), semantic coverage/unsupported-feature reporting, generated runtime behavior tests, all relevant browser E2E and physical Android profiling. Do not merge or close #118 until those gates pass.
+
+## 2026-12-28 — User clarification before offline fallback
+
+The offline/static generator now runs a prompt preflight before generation. When the primary genre is absent or an unsupported genre is requested, QEngine asks the user to choose an actually supported offline gameplay type rather than silently generating an arena prototype. The selector is compact and mobile-first; the chosen genre is recorded in the effective prompt. The list deliberately calls the existing jump-obstacle runtime an **Endless runner**, not a full platformer. Regression tests cover vague prompts, racing, shooter prompts with incidental tile assets, and horror-themed shooters.
+
+Next release gates: additional independent genre runtimes; a generated specification/coverage report; behavioral gameplay tests (not source-string-only assertions); mobile browser and physical low-end Android verification; and evidence that each genre produces distinct gameplay rather than a visual reskin.
