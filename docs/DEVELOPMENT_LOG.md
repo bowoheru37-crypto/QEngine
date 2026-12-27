@@ -1992,3 +1992,13 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Lighthouse now passed all three-run thresholds after the initial quick-preset catalogue was moved behind explicit user intent. This verifies the optimization against the workflow's three synthetic runs; it does not establish physical Android field performance.
 - Root E2E improved from 25 passed / 2 failed to 26 passed / 1 failed. The Prompt Studio overlength and Local AI tab-selection failures are no longer reported. The remaining failure is the mocked local-diffusion test: the expected generated asset row was not found after clicking Generate lokal. The test does not yet establish whether the mock request was issued, response parsing failed, asset validation failed, or UI state did not update; inspect the trace, console/network evidence and notification before changing production logic or weakening the assertion.
 - Keep PR #115 Draft and do not merge. Do not label local diffusion accepted; issue #107 remains open pending exact runtime + persistence evidence.
+
+
+## 2026-12-27 — Root-mobile local diffusion E2E root cause and correction
+
+- Latest failing head `e680ae53170f095d84c72b17117c62e4593f253d`: all 5 workflow families except Web E2E passed; root-mobile was 26 passed / 1 failed.
+- Playwright trace confirms the private local-runtime fixture completed capability handshake (HTTP 200), then received `POST /v1/images/generations` (HTTP 200) with the requested WebP payload. The UI displayed the success notification and the inspector count incremented to `Inspektor (1)`. No generation/transport failure occurred.
+- Root cause: the E2E asserted that the generated item was visible while still on the `Local AI` tab. Product behavior intentionally stages generated files in Asset Studio's `localImported`/inspector queue and keeps the Project Asset Library separate; the inspector list is rendered only after selecting `Inspektor`. The snapshot explicitly showed the Local AI tab active and the Inspector count of 1.
+- Correction is test-only: assert the successful local-generation notification and request contract, then select `Inspektor (1)` and assert the staged filename + provenance summary. No production code, API contract, CORS policy, auth boundary, runtime URL policy, resource limit, Lighthouse threshold, or low-RAM setting changed.
+- This validates staging in the UI queue, not permanent Project Asset Library persistence. A separate explicit user action / persistence test remains required before claiming durable project storage.
+- New test commit: `114892e1ecf470ac7de2b52074348657b78e15e6`. Await exact-head CI before marking the E2E failure resolved.
