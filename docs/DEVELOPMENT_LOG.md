@@ -2054,3 +2054,13 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - QEngine's existing offline generator tests already compare actual scene SVG data URLs for deterministic replay and meaningful prompt/seed changes, check all eight direction metadata and shared mesh hashes, sanitize SVG, and inspect GLB skin/animation structure.
 - Decision: no code copied from these two files; no new file, package, dependency or duplicate renderer added. Record this as a deliberate no-copy result after source-level review. MIT notice is required if substantial code is reused later.
 - Scope remains incomplete for the other user-owned repositories and for live perceptual/physical-device acceptance. Do not mark photorealism or physical Android acceptance complete from code/CI evidence alone.
+
+
+## 2026-12-27 — Strengthen existing eight-view turnaround pixel QA
+
+- Rechecked current PR #116 E2E and CI: the prior exact head `d5f92a09a52397be6fe99f4b050a9f965dbfb07d` completed all six workflow families successfully, including Chromium desktop/mobile E2E.
+- Inspected the user's connected `MungilEngine` repository and its `src/engine/multiViewConsistency.ts` (blob `80f0caa25837356c8aa6d0d6ddd462e3634cc783`). It contains useful RGBA turnaround quality metrics, but the repository root has no LICENSE file in the inspected tree. No source code was copied.
+- Compared it against QEngine's existing `src/lib/localDiffusionTurnaround.ts`: QEngine already owned the correct 8-view structural verifier, so adding a parallel verifier would be redundant.
+- Extended that existing canonical owner with normalized vertical centroid, top alignment, bounding-box width, luminance and Notan metrics, plus opposing-view height/width mismatch and silhouette-height coefficient-of-variation checks.
+- Added regression coverage to the existing `src/lib/localDiffusionTurnaround.test.ts` for vertical/top drift, opposing width mismatch, luminance and Notan failures. No new files, packages, dependencies or server processes.
+- Current code commits are on PR #116 only. Exact-head CI has been triggered and is pending; do not claim the new code has passed until all six workflows complete on the new head.
