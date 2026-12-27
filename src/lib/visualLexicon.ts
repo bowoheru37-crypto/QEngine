@@ -264,7 +264,7 @@ const VISUAL_PRESET_EXTRA_TAGS: Record<string, readonly string[]> = {
 };
 
 function matchesPositiveVisualToken(prompt: string, token: string): boolean {
-  const escaped = token.split(/(\\s+)/).map((part) => /^\\s+$/.test(part) ? '\\\\s+' : part.replace(/[^a-z0-9]/gi, '\\\\  const escaped = token.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&').replace(/\\s+/g, '\\s+');')).join('');
+  const escaped = token.split(/(\s+)/).map((part) => /^\s+$/.test(part) ? '\\s+' : part.replace(/[^a-z0-9]/gi, '\\$&')).join('');
   const pattern = new RegExp(`(?:^|[^\\p{L}\\p{N}_])${escaped}(?:$|[^\\p{L}\\p{N}_])`, 'iu');
   return hasPositivePromptMatch(prompt, pattern);
 }
