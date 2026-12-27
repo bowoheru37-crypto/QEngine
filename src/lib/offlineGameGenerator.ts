@@ -252,7 +252,7 @@ function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genr
     {
       archetype: 'arena',
       genre: 'Survival Arena',
-      pattern: /\b(survival arena|arena survival|roguelike|roguelite|action rpg)\b/iu,
+      pattern: /\b(survival arena|arena survival|arena|roguelike|roguelite|action rpg)\b/iu,
       specificity: 2,
     },
   ];
