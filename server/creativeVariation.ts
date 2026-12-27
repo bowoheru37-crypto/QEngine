@@ -3,7 +3,7 @@ import { hasNegatedPromptMatch, isPromptClauseNegatedAt, positivePromptMatch } f
 import { buildConstructiveDrawingPlan, resolveArtStyleProfile, type RecommendedConstructionMode, type ArtStyleProfile, type ArtStylePalette, type ArtStyleLineLanguage, type ArtStyleSurface } from '../src/lib/constructiveDrawing';
 export type { ArtStyleProfile, ArtStyleFamily } from '../src/lib/constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS, type CameraDirectionName, type OfflineCameraStudyPreset } from '../src/lib/cameraDirections';
-import { VISUAL_LEXICON, buildNegative, isVisualTagNegated, matchesPositiveVisualTag, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from '../src/lib/visualLexicon.ts';
+import { VISUAL_LEXICON, buildNegative, getVisualRoleTags, isVisualTagNegated, matchesPositiveVisualTag, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from '../src/lib/visualLexicon.ts';
 export { resolveArtStyleProfile };
 
 export type CreativeCamera =
@@ -283,7 +283,7 @@ function inferVisualTags(prompt: string, genre: string, assetRole: string, prese
     ['metal', /\b(metal|steel|iron|metallic|logam|besi)\b/i],
     ['stone', /\b(stone|rock|brick|batu|bata)\b/i],
   ];
-  const tags = new Set<string>(['all']);
+  const tags = new Set<string>(['all', ...getVisualRoleTags(assetRole, prompt)]);
   for (const tag of presetTags) {
     if (!isVisualTagNegated(prompt, tag)) tags.add(tag);
   }
