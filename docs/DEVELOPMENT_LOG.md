@@ -2109,3 +2109,10 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - First exact-head CI detected a compatibility export regression (`server/creativeVariation.test.ts` imported the resolver from the server module). Restored the public export in commit `91f21942381d295040618b3b4c6b88ce1ab5b4df`.
 - On that exact head, Build/Deploy, MCP Bridge and Secret scanning passed; Validate, Agent API and desktop/mobile E2E were still in progress at the last poll. A documentation update requires a fresh exact-head CI run.
 - This is procedural art-direction integration. It does not claim that the SVG generator now produces neural photorealistic output or that local diffusion has been live-tested.
+
+## 2026-12-27 — Prompt-conditioned offline audio variation
+
+- Audit found that the offline game generator derived BGM and SFX seeds from the numeric variation seed plus theme/archetype only. Two different briefs sharing those broad labels could therefore receive identical audio bytes.
+- Updated the existing buildOfflineAudioAsset and buildOfflineSoundEffectAsset owners to mix the prompt fingerprint into the deterministic audio seeds. The audio payload now varies with the full prompt identity as well as the variation seed and broad game context.
+- Added a regression case to the existing src/lib/offlineGameGenerator.test.ts: two distinct prompts with the same genre/theme/archetype and numeric seed must produce different BGM and SFX bytes, while the same prompt/seed replay remains byte-identical.
+- No new source/test files, runtime dependencies, providers, model weights or duplicate synthesizers. Audio remains deterministic procedural synthesis, not sampled or neural music generation.
