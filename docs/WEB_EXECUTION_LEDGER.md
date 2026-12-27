@@ -2522,3 +2522,23 @@ Next: secure a non-cancelled desktop/mobile E2E run. Then implement bounded PNG/
 - Corrected the production order to honor an already-aborted signal before checking browser Canvas availability. This makes cancellation deterministic in both browser and non-browser callers and does not weaken assertions.
 - Commit: 9d4af87763196eca6a79c1fe1a8122b780167110.
 - Fresh exact-head CI required; no pass carried from prior SHA. Recheck Validate and E2E first.
+
+
+## 2026-12-28 — PBR encoding and canonical asset persistence
+
+- Existing baker path now sequentially encodes all six PBR maps through browser Canvas. Data maps are PNG/lossless; only albedo may opt into WebP. Per-map and total encoded-byte budgets are enforced, dimensions and RGBA buffer lengths are checked, and canvases are released between maps.
+- Existing asset pipeline integration: `persistBakedTextureSet` validates encoded bytes through `inspectProjectAssetFile`, derives stable SHA-256 asset IDs, reuses existing matching content, rejects lossy data maps, and persists through `saveStoredAssets` / canonical IndexedDB store and manifest. Project ZIP bundle remains the canonical transfer mechanism.
+- Cancellation-order regression fixed in commit `c6d83244ca1c295f39ce231568217666a0401d1c`: already-aborted jobs now reject with AbortError before browser Canvas availability is checked. Encoder cancellation and budget tests passed in the planning-adapter step.
+
+### Exact-head workflow snapshot for `c6d83244ca1c295f39ce231568217666a0401d1c`
+
+| Workflow | Result | Run |
+|---|---|---|
+| Build and deploy | PASS | 52150916107 |
+| MCP Bridge | PASS | 52150915938 |
+| Secret scanning | PASS | 52150915966 |
+| Agent API Container | PASS | 52150915953 |
+| Validate | IN PROGRESS at snapshot; planning adapter passed; production Docker smoke still running | 52150915944 |
+| Web E2E | CANCELLED at checkout after container initialization; no browser tests ran | 52150915947 |
+
+Do not claim the E2E suite passed. Current work still requires a non-cancelled browser E2E, GeneratedGame/Godot export binding for the persisted PBR maps, actual Godot import/material round-trip, perceptual multi-view review, live local model inference and physical low-end Android profiling. The next docs-only head must receive its own exact-head CI.
