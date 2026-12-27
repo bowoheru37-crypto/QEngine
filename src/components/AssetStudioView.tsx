@@ -39,6 +39,7 @@ import {
   playMidiEventsWithWebAudio,
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
+import type { QEngineAssetRecord } from '../types/assets';
 import {
   buildLocalDiffusionPrompt,
   buildLocalDiffusionNegativePrompt,
@@ -67,6 +68,9 @@ import {
   bakeProceduralTextures,
   encodeBakedTextureSet,
   persistBakedTextureSet,
+  type BakedTextureMapName,
+  type BakedTextureSet,
+  type EncodedBakedTextureSet,
 } from '../lib/bakeTextures';
 import { resolveVisualPreset } from '../lib/visualLexicon';
 import { createProceduralRefinementSchedule, refineProceduralRgbaAlphaEdges, refineProceduralRgbaTile } from '../lib/proceduralRefinement';
@@ -83,6 +87,11 @@ import {
 } from '../lib/localAiSettings';
 
 type AssetStudioTab = 'turntable' | 'local-ai' | 'inspector' | 'export';
+type PbrPackageState = {
+  baked: BakedTextureSet;
+  encoded: EncodedBakedTextureSet;
+  assets: Record<BakedTextureMapName, QEngineAssetRecord>;
+};
 
 function detectLowRamDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -361,6 +370,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const pbrBakeAbortRef = useRef<AbortController | null>(null);
   const [pbrBakeBusy, setPbrBakeBusy] = useState(false);
   const [pbrBakeStatus, setPbrBakeStatus] = useState('');
+  const [pbrPackage, setPbrPackage] = useState<PbrPackageState | null>(null);
 
   const initialLocalAi = useMemo(
     () => loadLocalAiSettings({ lowRam: detectLowRamDevice() }),
@@ -630,6 +640,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
 
   const hasGame = Boolean(activeGame.htmlGame?.trim());
   const pbrProjectId = activeGame.projectId || activeGame.id || '';
+  const pbrProjectIdValid = /^[a-zA-Z0-9_-]{1,80}$/.test(pbrProjectId);
 
   const assetItems = useMemo(() => {
     const manifest = activeGame.assetManifest?.length
@@ -1251,7 +1262,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
 
 
   const handleBakePbrTextures = async () => {
-    if (!pbrProjectId) {
+    if (!pbrProjectIdValid) {
       onNotify('err', 'Project ID belum tersedia; simpan project terlebih dahulu.');
       return;
     }
@@ -1259,6 +1270,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     const controller = new AbortController();
     pbrBakeAbortRef.current = controller;
     setPbrBakeBusy(true);
+    setPbrPackage(null);
     setPbrBakeStatus('Menyiapkan peta material…');
     try {
       const promptContext = [activeGame.promptUsed, activeGame.title, activeGame.genre, activeGame.summary].join(' ');
@@ -1281,7 +1293,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       setPbrBakeStatus('Memvalidasi dan menyimpan ke pustaka aset project…');
       const stored = await persistBakedTextureSet(pbrProjectId, baked, encoded, { signal: controller.signal });
       const count = Object.keys(stored).length;
-      setPbrBakeStatus(`${count} peta tersimpan · ${(encoded.totalBytes / 1024).toFixed(1)} KiB · ${tier}`);
+      setPbrPackage({ baked, encoded, assets: stored });
+      setPbrBakeStatus(`${count} peta tersimpan · ${(encoded.totalBytes / 1024).toFixed(1)} KiB · ${tier} · paket Godot siap diunduh`);
       onNotify('ok', `${count} peta PBR berhasil disimpan ke pustaka aset project.`);
     } catch (error) {
       const message = controller.signal.aborted
@@ -1294,6 +1307,23 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       setPbrBakeBusy(false);
     }
   };
+
+
+  const handleDownloadPbrPackage = async () => {
+    if (!pbrPackage) return;
+    try {
+      const { downloadGodotPbrMaterialPackage } = await import('../lib/exportTargets');
+      const result = await downloadGodotPbrMaterialPackage(pbrPackage);
+      setPbrPackage(null);
+      onNotify('ok', `Paket Godot PBR diunduh · ${(result.sizeBytes / 1024).toFixed(1)} KiB · ${result.fileCount} file.`);
+    } catch (error) {
+      onNotify('err', error instanceof Error ? error.message : 'GODOT_PBR_PACKAGE_FAILED');
+    }
+  };
+
+  useEffect(() => {
+    setPbrPackage(null);
+  }, [pbrProjectId]);
 
   useEffect(() => () => {
     pbrBakeAbortRef.current?.abort();
@@ -2114,7 +2144,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
               </div>
               <button
                 type="button"
-                disabled={!pbrProjectId || pbrBakeBusy}
+                disabled={!pbrProjectIdValid || pbrBakeBusy}
                 onClick={() => void handleBakePbrTextures()}
                 className="w-full min-h-[40px] px-3 rounded-xl border border-emerald-500/50 bg-emerald-50 dark:bg-emerald-950/30 text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-40"
               >
@@ -2134,6 +2164,17 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                 <p role="status" aria-live="polite" className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 break-words">
                   {pbrBakeStatus}
                 </p>
+              )}
+              {pbrPackage && (
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadPbrPackage()}
+                  disabled={pbrBakeBusy}
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-[#a4f36c] text-[#09121e] text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-40"
+                >
+                  <Archive className="w-4 h-4" />
+                  <span>Unduh paket Godot PBR + .tres</span>
+                </button>
               )}
               <button
                 type="button"
