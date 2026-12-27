@@ -844,3 +844,14 @@ The canonical offline generator applies advisory cues only where they match supp
 At exact code head `39dca569fd0dfd397041ed4367505c4943ea71cd`, all six workflow families and the new unit/browser regressions passed. Three Lighthouse runs report median Performance 99, Accessibility/Best Practices/SEO 100, LCP 1,890.65ms, CLS 0, TBT 0ms, and unused JS reduction 64.79%.
 
 Live GGUF inference, deployed HTTPS-origin browser permission/CORS, human review of model suggestions and rendered assets, and physical low-end Android profiling remain unverified.
+
+
+## 28. Capability-gated local image-to-video conditioning
+
+The existing local video adapter (src/lib/localVideoDiffusion.ts) now accepts optional initImageDataUrl and endImageDataUrl inputs. These map only to the documented native vid_gen fields init_image and end_image; they are not sent as ref_images, because the current upstream API documents ref_images for MiniMax-H3 Ref2VA and says other video model families ignore it. The adapter requires the loaded model to advertise the corresponding features_by_mode.vid_gen capability before submitting a job.
+
+Input images are restricted to PNG/WebP data URLs, strict base64 syntax, validated file signatures/dimensions, and the existing MAX_SINGLE_ASSET_BYTES budget. Unsupported capabilities and malformed inputs fail before video submission; no hosted fallback or automatic model download is attempted. Results expose whether first/last-frame conditioning was applied. Existing text-to-video behavior remains unchanged when both inputs are omitted.
+
+This enables a documented I2V-capable path for compatible local Wan recipes, but it does not guarantee every Wan checkpoint supports both start and end frames. Check the active model's capabilities and exact recipe/component requirements. In particular, control-frame arrays remain a separate VACE path and are not substituted for ordinary Wan initial-frame conditioning.
+
+Source contract checked 2026-12-27: https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/api.md (video request fields and image encoding) and https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/wan.md. Unit tests cover capability gating, request mapping and malformed-input rejection; live Wan inference and perceptual video QA remain open.
