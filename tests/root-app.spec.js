@@ -979,7 +979,8 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   await expect(generatedAssetRow).toBeVisible();
   await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 base steps \+ 6 second-pass steps · seed 4242/);
   expect(generationRequest.prompt).toContain('"seed":4242');
-  expect(generationRequest.prompt).toContain('"negative_prompt":"blurry, malformed anatomy, watermark"');
+  expect(generationRequest.prompt).toContain('"negative_prompt":"blurry, malformed anatomy, watermark,');
+  expect(generationRequest.prompt).toContain('plastic skin');
   expect(generationRequest.prompt).toContain("QEngine asset role: character");
   expect(generationRequest.prompt).toContain("right side view, 90 degree yaw");
   expect(generationRequest.prompt).toContain('"hires":{"enabled":true');
