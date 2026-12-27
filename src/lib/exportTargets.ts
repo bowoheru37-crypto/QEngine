@@ -92,7 +92,7 @@ export function buildGodotPbrMaterialPackageEntries(input: GodotPbrPackageInput)
   const materialPath = `materials/${resourceName}.tres`;
   entries.set(materialPath, materialTres);
   entries.set('qengine-pbr-material.json', JSON.stringify({
-    schema: 'qengine-pbr-material-package/v1',
+    schema: 'qengine.pbr-material-package/v1',
     seed: baked.seed,
     tier: baked.tier,
     material: baked.material,
