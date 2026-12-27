@@ -2781,3 +2781,9 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 
 - Online creative variation now skips Visual Lexicon preset, prompt-term, negative-guardrail and runtime-feature planning for audio-only asset roles. This prevents visual terms from leaking into music/SFX prompts while preserving the existing response shape with empty receipt fields.
 - Added a regression test for audio-only isolation; exact-head CI pending.
+
+
+
+## 2026-12-28 — Audio-only empty-plan typing correction
+
+- Exact-head build caught TypeScript's structural-cast warning for the intentionally empty Visual Lexicon selection used by audio-only tasks. Added the explicit safe cast bridge; no runtime behavior changed. Current head requires a fresh full CI run.
