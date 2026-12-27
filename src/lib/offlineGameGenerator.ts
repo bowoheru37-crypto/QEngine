@@ -215,7 +215,7 @@ function firstPositiveMatchIndex(prompt: string, pattern: RegExp): number {
  * must never replace the game's primary genre merely because their regex runs first.
  */
 function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genre: string } {
-  const primaryGenreOverride = prompt.match(/(?:primary game genre|genre utama)\\s*:\\s*([^\\n.;]+)/iu)?.[1]?.trim();
+  const primaryGenreOverride = prompt.match(/(?:primary game genre|genre utama)\s*:\s*([^\n.;]+)/iu)?.[1]?.trim();
   const value = (primaryGenreOverride || prompt).normalize('NFC').toLocaleLowerCase('id');
   const candidates: Array<{
     archetype: OfflineGameArchetype;
