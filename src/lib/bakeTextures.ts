@@ -489,9 +489,12 @@ async function syncBakedTextureReferences(
   projectId: string,
   ownerId: string,
   assets: Record<BakedTextureMapName, QEngineAssetRecord>,
+  baked: BakedTextureSet,
   signal?: AbortSignal,
 ): Promise<void> {
-  const pbrRoles = TEXTURE_MAP_NAMES.map((name) => `pbr.${name}`);
+  const preset = (baked.presetId ?? 'custom').replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 32);
+  const setPrefix = `pbr.${baked.material}.${preset}.${baked.seed}`;
+  const pbrRoles = TEXTURE_MAP_NAMES.map((name) => `${setPrefix}.${name}`);
   for (let attempt = 0; attempt < 3; attempt += 1) {
     abortIfNeeded(signal);
     const [current, storedAssets] = await Promise.all([
@@ -500,7 +503,8 @@ async function syncBakedTextureReferences(
     ]);
     const updatedAt = new Date().toISOString();
     const preservedReferences = (current?.assetManifest.references ?? []).filter((reference) =>
-      !(reference.ownerType === 'game' && reference.ownerId === ownerId && pbrRoles.includes(reference.role)),
+      !(reference.ownerType === 'game' && reference.ownerId === ownerId
+        && (pbrRoles.includes(reference.role) || TEXTURE_MAP_NAMES.some((name) => reference.role === `pbr.${name}`))),
     );
     const assetManifest = validateAssetManifest({
       schemaVersion: 'qengine.assets/v1',
@@ -615,7 +619,7 @@ export async function persistBakedTextureSet(
       assetId: result[name].id,
       ownerType: 'game' as const,
       ownerId,
-      role: `pbr.${name}`,
+      role: `${setPrefix}.${name}`,
     })),
   });
   const manifestBytes = new TextEncoder().encode(manifestJson);
@@ -650,6 +654,6 @@ export async function persistBakedTextureSet(
   }
   abortIfNeeded(options.signal);
   if (entries.length) await saveStoredAssets(projectId, entries, options);
-  await syncBakedTextureReferences(projectId, ownerId, result, options.signal);
+  await syncBakedTextureReferences(projectId, ownerId, result, baked, options.signal);
   return result;
 }
