@@ -149,6 +149,15 @@ test('camera coverage matrix emits bounded unique 8-direction × elevation × pr
   assert.ok(views.every((view) => view.target.every(Number.isFinite)
     && view.cameraPosition.every(Number.isFinite)
     && view.framingDistance > 0));
+
+  const closeElevations = buildCameraCoverageDescriptors({
+    elevationsDeg: [12.0001, 12.0002],
+    projections: ['orthographic'],
+    cameraOrbitModes: ['fixed'],
+  });
+  assert.equal(closeElevations.length, 16);
+  assert.equal(new Set(closeElevations.map((view) => view.coverageId)).size, 16,
+    'distinct custom elevations must retain unique coverage identities');
 });
 
 test('camera orbit modes separate fixed world cameras from per-direction turnaround coverage', () => {
