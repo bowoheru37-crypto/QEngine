@@ -853,12 +853,29 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
     variationIndex: randomInt(0, 1_000_000),
   });
 
+  // Reuse the canonical concept analyzer in the online path so genre/mechanic
+  // signals are explicit constraints, not buried inside a long free-form prompt.
+  const semanticConcept = analyzeConceptPrompt(input.prompt);
+  const semanticGameSpec = [
+    'PRIMARY GAME INTENT: ' + semanticConcept.intent,
+    'EXPLICIT GENRE SIGNALS: ' + semanticConcept.signals.genre.map((signal) => signal.label).join(', '),
+    'EXPLICIT GAMEPLAY MECHANICS: ' + semanticConcept.signals.mechanics.map((signal) => signal.label).join(', '),
+    'EXPLICIT VISUAL STYLE: ' + semanticConcept.signals.visualStyle.map((signal) => signal.label).join(', '),
+    'PROMPT CONFLICTS: ' + (semanticConcept.conflicts.join('; ') || 'none detected'),
+    'MISSING SPECIFICATION: ' + (semanticConcept.missingInformation.join('; ') || 'none detected'),
+    'COMPLETENESS SCORE: ' + semanticConcept.completenessScore + '/100',
+    'HARD IMPLEMENTATION RULE: The first explicit primary game genre and the requested core gameplay loop take precedence over incidental asset names, HUD words, visual motifs, or optional secondary mechanics.',
+    'PLAYABILITY RULE: Implement player verbs, controls, objectives, progression, level/world structure, opponent or simulation behavior, feedback, and win/loss states as real stateful mechanics. Never satisfy a gameplay request by changing only title, palette, or asset shapes.',
+    'HONESTY RULE: Do not claim a mechanic, mode, multiplayer feature, progression system, or asset pipeline that is not actually implemented in the delivered runtime. Surface unavoidable assumptions and limitations in the game summary.',
+  ].join('\\n');
+
   const activeQualityPreset = parseQualityPreset(input.qualityPreset);
   const qualityDirective = buildGeminiQualityPresetDirective(activeQualityPreset, dimension, input.targetFps);
   const bundledAssets = input.assets || [];
   const assetPromptCtx = buildGeminiAssetPromptContext(bundledAssets);
 
   const generationPrompt = [
+    semanticGameSpec,
     planningGuidance || '',
     creativeVariation.direction,
     input.includeGodot
