@@ -2043,3 +2043,14 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - GitHub Actions returned all six workflow families successful on PR #116 head bcc028a96d62507a7823d395a63e2a7db3c8a68d: Secret scanning, MCP Bridge, Build/Deploy workflow, Agent API Container, Validate QEngine Web and Web E2E.
 - Exact-head CI is automated evidence only. Live neural inference, real eight-view image quality/identity, production rig/animation export and physical itel A70 profiling remain unverified.
 - No package, model, dependency, duplicate generator, memory store or new runtime was added.
+
+
+## 2026-12-27 — File-level comparison of Mungil procedural generator and character renderer
+
+- Inspected `Mungil-engine-prompt-/src/engine/generators.ts` (1,695 lines; blob `3c3215fea0792f1a310ab7a606867dce374115db`), `src/engine/characterParts.ts` (884 lines; blob `4a3681628b2dcd1b2eda168b9cc0065e7a39a9cd`) and the source root MIT license (blob `89b0b045fd8339210a552754dc760d88df3932b8`).
+- Compared source responsibilities against QEngine's canonical offline generator, creative variation, constructive drawing, camera direction, prompt semantics, offline music/video and asset contracts.
+- Source generator is a coupled suite importing eight sibling modules; copying it alone would be incomplete, while importing the suite would duplicate existing QEngine generation and schema responsibilities.
+- Source character renderer is a stylized Canvas 2D accessory/anatomy renderer. QEngine already has a different canonical path that builds a shared humanoid mesh, projects eight yaw views, emits a skinned 29-bone GLB and validates 19 animation clips. The Canvas renderer is not a substitute for this pipeline or a photorealistic inference model.
+- QEngine's existing offline generator tests already compare actual scene SVG data URLs for deterministic replay and meaningful prompt/seed changes, check all eight direction metadata and shared mesh hashes, sanitize SVG, and inspect GLB skin/animation structure.
+- Decision: no code copied from these two files; no new file, package, dependency or duplicate renderer added. Record this as a deliberate no-copy result after source-level review. MIT notice is required if substantial code is reused later.
+- Scope remains incomplete for the other user-owned repositories and for live perceptual/physical-device acceptance. Do not mark photorealism or physical Android acceptance complete from code/CI evidence alone.
