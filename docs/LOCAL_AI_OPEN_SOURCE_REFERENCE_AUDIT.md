@@ -238,3 +238,14 @@ The user confirmed that all GitHub repositories connected to their account are t
 - MungilEngine/src/engine/multiViewConsistency.ts and src/engine/humanoidGenerator.ts were re-examined. The unique bilateral rig-rest-pose checks were adapted into the existing QEngine offline humanoid generator and test file.
 - The owned Mungil RGBA art-style filter and seeded scene renderer were inspected. Their current output is a bounded raster RGBA buffer and depends on Mungil art-style specifications and image encoding helpers. QEngine's current canonical scene pipeline is SVG-based. No direct renderer transplant was made in this increment because an adapter, output contract, memory budget and visual regression corpus must first be designed against QEngine's existing asset schema.
 - This is a selective adaptation, not a wholesale merge of MungilEngine. No new QEngine source file or dependency was introduced.
+
+## 2026-12-27 — Mature local game-asset pipeline comparison
+
+Inspected MIT-licensed `Noamcelermajer/comfyui-text-to-sprite-mcp` (Sprite Forge), `sprited-ai/sprute`, `JaySpiffy/GameAssetStudio` and `felixturner/hex-map-wfc` README/source/license signals.
+
+- Sprite Forge demonstrates a useful desktop-local 2D post-processing pipeline: alpha cleanup/defringe, real pixel-grid recovery, OKLab palette matching, transparent sprites, sprite atlases, normal maps, multiple candidate ranking and reference-likeness checks. Its source repo is MIT, but models, datasets and bundled assets have separate licenses; its ComfyUI/NVIDIA model workflow is desktop/GPU-oriented and is not a mobile/browser dependency.
+- Sprute demonstrates an 8-direction character + idle/walk/run generation workflow, but its documented Python/ComfyUI/model setup and NVIDIA GPU requirements are far beyond the target low-entry Android browser budget.
+- Spiffy Asset Studio demonstrates a local desktop sprite/world and animation authoring workflow; it is not a lightweight on-device inference runtime.
+- Hex Map WFC demonstrates deterministic constraint-based map generation, but its WebGPU/Three.js renderer would overlap QEngine's scene/runtime ownership and increase GPU dependency surface.
+
+Decision: no repository, application, ComfyUI stack, Python service, package, model weight or duplicate generator was bulk-copied. QEngine already has canonical RGBA tile refinement, asset roles, scene generation, camera/turnaround QA, sprite/atlas schema and local diffusion adapter. Potential future gap work is limited to separately tested pixel-grid, alpha-edge, OKLab palette and normal-map post-processing inside existing canonical asset/refinement owners, with mobile byte/CPU budgets and actual sample assets. No such post-processing is claimed implemented by this comparison.
