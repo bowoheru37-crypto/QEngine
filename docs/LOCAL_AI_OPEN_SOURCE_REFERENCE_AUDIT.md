@@ -210,3 +210,22 @@ A focused follow-up search rechecked procedural tile generation, deterministic a
 | [jhodges0845/Asset-Assistant](https://github.com/jhodges0845/Asset-Assistant) | GPL-3.0 Blender add-on, described upstream as pre-alpha with model/motion/playback review still open. | Exclude from the QEngine source tree: GPL boundary, pre-alpha status and overlap with canonical humanoid/asset owners. |
 
 The existing ten-reference baseline above remains the main compatibility matrix. The new candidates do not justify adding packages or copying full projects. Current source/model licenses are separate: a repository's MIT/Apache/GPL code license does not grant rights to its model weights, datasets, generated media or third-party assets.
+
+
+## 2026-12-27 — Connected-repository follow-up and multi-view QA assimilation
+
+### Connected owner repositories inspected
+
+- `MungilEngine` is a large public repository (main README identifies its Web/Android/C99/WASM architecture). Its root `LICENSE` was not found. The inspected `src/engine/multiViewConsistency.ts` (blob `80f0caa25837356c8aa6d0d6ddd462e3634cc783`) implements RGBA turnaround checks for palette, vertical centroid/top alignment, opposing silhouette pairs, height variation, luminance/Notan and humanoid rig symmetry. Because the repository has no root license and the source may include third-party contributions, no code was copied.
+- `graphics-design-editor` README describes a native Android Canvas editor, gesture handling, bitmap LRU, undo/redo, and memory/performance instrumentation. It states "Copyright © 2024 CanvasStyle. All rights reserved."; no root permissive license was found. No source copied.
+- `asset-craft-studio` README describes sprite, spritesheet, tileset, tilemap, atlas and background-removal workflows; no root LICENSE was found. No source copied.
+- `T3d-Engine` README and root LICENSE paths were not available in the inspected default-branch tree. No source copied.
+- The existing source review of `Mungil-engine-prompt-` remains pinned to the MIT generator/character files recorded above. Its large coupled generator suite overlaps QEngine owners; no wholesale port.
+
+### Selective gap adaptation in the existing canonical QEngine owner
+
+QEngine already had `measureTurnaroundFrameRgba` and `validateLocalDiffusionTurnaround` in `src/lib/localDiffusionTurnaround.ts`, including byte budgets, unique frame payloads, dimensions, coverage, scale, baseline, horizontal centering and palette drift. This made a new `multiViewConsistency.ts` file unnecessary.
+
+A measured gap was that the canonical report did not expose vertical centroid/top alignment, opposing-view width/height mismatch, silhouette-height coefficient of variation, mean luminance or Notan light-ratio spread. These metrics were implemented directly in the existing canonical file, with regression tests in its existing test file. This is an original QEngine implementation informed by the gap analysis; no source code was copied from the unlicensed MungilEngine repository.
+
+The checks remain objective pixel statistics, not proof of identity, anatomy correctness, photorealism or artistic quality. Human visual review and real rendered frame inputs are still required. No dependency, new source file, model weight, remote service or second verifier was added.
