@@ -437,7 +437,7 @@ test('Visual Lexicon v2 validates 170 unique terms across 15 categories and 147/
 });
 
 test('Visual Lexicon prompt selection stays within 900 characters and excludes runtime-only terms', () => {
-  const selection = selectVisualTerms(VISUAL_LEXICON, 'rainy neon street scene', ['night', 'street', 'neon', 'wet', 'rain'], 'balanced', 900);
+  const selection = selectVisualTerms(VISUAL_LEXICON, 'Wetness & Puddles rainy neon street scene', ['night', 'street', 'neon', 'wet', 'rain'], 'balanced', 900);
   assert.ok(selection.usedChars <= 900);
   assert.ok(selection.terms.every((term) => term.promptable));
   assert.ok(selection.terms.some((term) => term.id === 'cloudShadows' || term.id === 'wetness'));
