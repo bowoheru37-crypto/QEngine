@@ -2736,3 +2736,9 @@ Added a table-driven contract test for all current visual roles (character, prop
 ## 2026-12-28 — Audio modality isolation
 
 The online creative variation pipeline now bypasses visual lexicon planning for audio-only asset tasks. It does not inject visual preset terms, negative visual guardrails or visual runtime features into music/SFX prompts. Empty typed receipt fields preserve the current plan shape. Added a focused regression test; exact-head CI pending.
+
+
+
+## 2026-12-28 — Audio-only plan typing correction
+
+Typecheck caught a TypeScript structural-cast warning for the intentionally empty visual selection object on audio-only tasks. The cast now passes through `unknown` before the established selection return type. This is a typing-only correction; exact-head CI is pending.
