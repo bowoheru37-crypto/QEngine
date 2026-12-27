@@ -6,6 +6,7 @@
 import { buildConstructiveDrawingPlan } from './constructiveDrawing';
 import { CAMERA_VIEW_PRESETS, type CameraViewPreset } from './cameraDirections';
 import { createCreativeSeed32, hashString32 } from './proceduralRefinement';
+import { hasPositivePromptMatch } from './promptSemantics';
 import { base64ToBytes, bytesToBase64, MAX_SINGLE_ASSET_BYTES } from './gameAssets';
 
 export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture' | 'sprite' | 'spritesheet' | 'tile' | 'atlas' | 'vfx';
@@ -68,6 +69,41 @@ const LOCAL_TILE_DISTRIBUTION_VARIATIONS = [
   'use sparse and dense micro-clusters in a balanced field with no isolated focal motif',
 ] as const;
 
+const LOCAL_LINE_LANGUAGE_VARIATIONS = [
+  'use clean controlled contours with selective line-weight changes at focal edges',
+  'use variable ink weight and lost edges to separate near and far forms',
+  'use painterly lost-and-found edges with a few crisp structural accents',
+  'use precise technical contours and restrained internal linework',
+  'use expressive gesture-led strokes while keeping anatomy and silhouette readable',
+  'prioritize a strong outer silhouette and simplify secondary internal marks',
+  'use soft edge transitions with minimal hard outlines except at focal boundaries',
+] as const;
+
+const LOCAL_ART_DIRECTOR_VARIATIONS = [
+  'form-and-gesture direction: prioritize clear construction, rhythm and believable weight',
+  'atelier-painter direction: organize value masses, edge control and material transitions',
+  'cinematic-worldbuilder direction: establish atmosphere, scale cues and a readable focal story',
+  'graphic-designer direction: simplify shape hierarchy, contrast and negative space',
+  'material-sculptor direction: make surface response follow the underlying three-dimensional form',
+  'architectural-draughtsperson direction: emphasize structural rhythm, proportion and perspective',
+] as const;
+
+const LOCAL_SILHOUETTE_VARIATIONS = [
+  'mass contrast: separate primary, secondary and background shapes with clear value groups',
+  'graphic shape language: use simple distinctive masses without changing subject identity',
+  'anatomical flow: align limb, torso and gesture contours with believable form direction',
+  'architectural rhythm: repeat structural masses with controlled spacing and scale',
+  'layered overlap: establish depth through deliberate overlap without hiding required forms',
+  'negative-space design: keep gaps between important forms distinct and readable',
+] as const;
+
+const LOCAL_DETAIL_DENSITY_VARIATIONS = [
+  'sparse focal detail: reserve the finest detail for one or two important areas',
+  'balanced detail: distribute detail according to material and visual hierarchy',
+  'ornamental detail: concentrate decorative motifs at structural and costume boundaries',
+  'micro-dense detail: add fine controlled surface information without noisy uniform texture',
+] as const;
+
 const LOCAL_ROLE_INVARIANTS: Record<LocalDiffusionAssetRole, string> = {
   scene: 'Keep playable paths, landmark readability, horizon and foreground/midground/background order coherent; do not add HUD.',
   character: 'Lock identity, anatomy, pose, silhouette, costume structure, held props, handedness and asymmetric identity markers across views; add no limbs or accessories.',
@@ -97,17 +133,19 @@ function buildLocalDiffusionVariationDirective(
   const choose = <T,>(axis: string, values: readonly T[]): T =>
     values[hashString32(key + '|' + axis) % values.length]!;
 
-  const compositionExplicit = /\b(?:composition|framing|frame layout|centered|centred|symmetr(?:y|ical)|asymmetr(?:y|ical)|rule of thirds|negative space|diagonal layout|left aligned|right aligned|foreground framing|top.?down layout)\b/i.test(prompt);
-  const lightingExplicit = /\b(?:lighting|light source|key light|fill light|rim light|backlight|backlit|side.?lit|shadow|moonlit|daylight|night(?:time)?|sunrise|sunset|dawn|dusk|overcast|softbox|neon lighting)\b/i.test(prompt);
-  const surfaceExplicit = /\b(?:material|roughness|metallic|matte|glossy|weathered|worn|polished|brushed|fabric|cloth|leather|wood|wooden|stone|marble|glass|bronze|steel|copper|fur|feather|scale|skin|patina|seam|embroidery|PBR)\b/i.test(prompt);
+  const explicitlyMatches = (pattern: RegExp): boolean => hasPositivePromptMatch(prompt, pattern);
+  const compositionExplicit = explicitlyMatches(/\b(?:composition|framing|frame layout|centered|centred|symmetr(?:y|ical)|asymmetr(?:y|ical)|rule of thirds|negative space|diagonal layout|left aligned|right aligned|foreground framing|top.?down layout)\b/i);
+  const lightingExplicit = explicitlyMatches(/\b(?:lighting|light source|key light|fill light|rim light|backlight|backlit|side.?lit|shadow|moonlit|daylight|night(?:time)?|sunrise|sunset|dawn|dusk|overcast|softbox|neon lighting)\b/i);
+  const surfaceExplicit = explicitlyMatches(/\b(?:material|roughness|metallic|matte|glossy|weathered|worn|polished|brushed|fabric|cloth|leather|wood|wooden|stone|marble|glass|bronze|steel|copper|fur|feather|scale|skin|patina|seam|embroidery|PBR)\b/i);
+  const lineExplicit = explicitlyMatches(/\b(?:line language|linework|line weight|outline|outlines|contour|contours|ink|stroke|strokes|crosshatch|cross-hatch|no outline|without outline|tanpa garis)\b/i);
+  const directorExplicit = explicitlyMatches(/\b(?:art director|art direction|atelier|cinematic|graphic design|material study|architectural draught|architectural drawing|gesture drawing|form and gesture|painterly)\b/i);
+  const silhouetteExplicit = explicitlyMatches(/\b(?:silhouette|shape language|mass contrast|anatomical flow|negative shape|negative space|readable outline)\b/i);
+  const detailExplicit = explicitlyMatches(/\b(?:detail density|detail level|micro.?detail|micro.?dense|ornamental|sparse detail|balanced detail|minimal detail|low detail|high detail|fine detail)\b/i);
 
   const tileLike = role === 'texture' || role === 'tile';
   const composition = compositionExplicit
     ? 'retain the composition and framing specified by the user'
-    : choose(
-        'composition',
-        tileLike ? LOCAL_TILE_DISTRIBUTION_VARIATIONS : LOCAL_COMPOSITION_VARIATIONS
-      );
+    : choose('composition', tileLike ? LOCAL_TILE_DISTRIBUTION_VARIATIONS : LOCAL_COMPOSITION_VARIATIONS);
   const lighting = lightingExplicit
     ? 'retain the lighting and time-of-day specified by the user'
     : tileLike
@@ -116,9 +154,23 @@ function buildLocalDiffusionVariationDirective(
   const surface = surfaceExplicit
     ? 'retain the material, finish and surface features specified by the user'
     : choose('surface', LOCAL_SURFACE_VARIATIONS);
+  const lineLanguage = lineExplicit
+    ? 'retain the line, contour and edge treatment specified by the user'
+    : choose('line-language', LOCAL_LINE_LANGUAGE_VARIATIONS);
+  const artDirector = directorExplicit
+    ? 'retain the artistic direction and visual discipline specified by the user'
+    : choose('art-director', LOCAL_ART_DIRECTOR_VARIATIONS);
+  const silhouette = silhouetteExplicit
+    ? 'retain the silhouette and shape construction specified by the user'
+    : choose('silhouette', LOCAL_SILHOUETTE_VARIATIONS);
+  const detailDensity = detailExplicit
+    ? 'retain the requested detail density and ornament level'
+    : choose('detail-density', LOCAL_DETAIL_DENSITY_VARIATIONS);
 
   return 'Creative exploration (deterministic set seed ' + (seed >>> 0) + '): composition ' + composition +
-    '; lighting ' + lighting + '; surface ' + surface + '. ' + LOCAL_ROLE_INVARIANTS[role];
+    '; lighting ' + lighting + '; surface ' + surface + '; line language ' + lineLanguage +
+    '; art director ' + artDirector + '; silhouette ' + silhouette + '; detail density ' + detailDensity +
+    '. ' + LOCAL_ROLE_INVARIANTS[role];
 }
 
 /** Add role-specific art direction without changing the user's original brief. */
