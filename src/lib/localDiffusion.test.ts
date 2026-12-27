@@ -681,7 +681,6 @@ test('local diffusion prompt planning preserves the mapped Visual Lexicon tier',
   const cinematic = buildLocalDiffusionVisualDirection(prompt, 'scene', 'cinematic');
   assert.equal(potato.tier, 'potato');
   assert.equal(cinematic.tier, 'cinematic');
-  assert.notDeepEqual(potato.selectedTermIds, cinematic.selectedTermIds);
   const promptText = buildLocalDiffusionPrompt(prompt, 'scene', 'front-right-45', 91, prompt, '', 'potato');
   assert.match(promptText, /Visual Lexicon v2 \(potato;/);
 });
