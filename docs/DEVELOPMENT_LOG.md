@@ -2451,3 +2451,14 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Ported the ranking method into the existing src/lib/aiLearningMemory.ts owner and blended normalized BM25 with the existing cosine token/bigram/prefix score. No new store, service, package or runtime dependency was added.
 - Preserved existing bounded retrieval behavior: user-scoped storage, global preference limit, prompt-relevant notes, context character budget and no automatic preference learning from generation exposure.
 - Added a regression test for multi-term relevance versus repeated-term stuffing. Exact-head CI is required before acceptance.
+
+
+## 2026-12-27 — BM25 retrieval, local GGUF input cap and connected-repo scan
+
+- Integrated BM25 into the existing local AI memory retrieval owner (55% cosine + 45% normalized BM25) and added a repeated-term-stuffing regression test. No new store, package, service or file.
+- The planning adapter suite passed 344/344 tests. Exact-head Validate and Agent API Container passed.
+- Diagnosed the local GGUF E2E regression from Playwright trace: two loopback health requests succeeded, but the completion request was rejected before fetch because the combined original brief + advisory memory context exceeded the 12,000-character per-message cap. Raised the per-message cap to 16,000 while retaining the 24,000 total-input cap; added tests for accepted 13.5k brief plus context and rejection above 16k; added clear Prompt Studio error mapping.
+- Added test-only Chrome `local-network-access` permission for the QEngine origin; production behavior still requires the user to grant loopback access.
+- Retried the full E2E: local GGUF refinement and offline-generation handoff passed, as did IndexedDB, PWA, mobile/game/offline browser, headless Godot and Lighthouse gates. All six workflow families passed on exact code head `5a47e42744cd9caa19ebe1f99e98cf9c009cbed1`.
+- Discovered 17 connected repositories and performed capability-focused searches. BM25 was the only new port in this increment; multi-view, PBR, illustration, sprite and audio candidates were not copied where QEngine already has canonical equivalents or the source license/portability is not established.
+- Remaining work includes tileable PBR relief/seam QA, texture encoding and package wiring, Godot import/round-trip, visual 8-view review, local neural inference and physical low-entry Android profiling.

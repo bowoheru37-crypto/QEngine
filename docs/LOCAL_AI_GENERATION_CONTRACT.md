@@ -1054,3 +1054,12 @@ The current Visual Lexicon and CPU PBR baker are already integrated on PR #116. 
 - BM25 uses bounded token sequences, per-document term frequencies, document frequency, inverse document frequency and document-length normalization. Retrieval remains local CPU-only and deterministic, with a 64-note memory cap, a 2,000-character context cap, global preferences bounded to two entries and prompt-matched notes bounded to three.
 - Generation exposure is not counted as positive feedback; user-taught knowledge and preferences remain separate from learned quality ratings. This is lexical retrieval, not vector embeddings, neural training or autonomous self-learning.
 - Regression test checks that multi-term relevant Loomis guidance ranks above a long repeated-term stuffing document. Test is registered through the existing planning-adapter test command.
+
+
+## Local knowledge retrieval and local GGUF input budget — 2026-12-27
+
+- Canonical local knowledge retrieval now blends cosine lexical similarity (55%) with normalized BM25 (45%). BM25 adds term-frequency saturation, IDF and document-length normalization. The implementation is bounded, deterministic, CPU-only and reuses the existing user-scoped memory store.
+- Built-in skill references and user-taught notes remain distinct. Generation exposure is not positive feedback. This is lexical retrieval, not neural embeddings, fine-tuning or autonomous self-learning; explicit user feedback is required for future preference learning.
+- Local GGUF companion input limits: per-message 16,000 characters; total input remains 24,000 characters. This accommodates a bounded original brief plus up to 2,000 characters of advisory local memory without truncating the original brief. Oversized input is rejected with a clear UI explanation; no remote fallback.
+- Chrome E2E grants local-network-access only to the isolated test origin. Production still requires explicit user permission for loopback requests. The model endpoint remains loopback-only and sends no provider API key.
+- Latest exact code head passed all six workflow families, including local GGUF browser refinement, offline handoff and Lighthouse gates.

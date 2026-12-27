@@ -397,3 +397,28 @@ This is a shortlist by maturity, relevance and integration fit for QEngine's exi
 The top candidates are not automatically dependencies. QEngine already owns prompt semantics, constructive drawing, offline game generation, procedural audio, camera descriptors, local memory, asset contracts, and validation workflows. Adding Phaser/Pixi/Babylon/Tone in parallel would multiply runtime owners; adding model weights or Diffusers.js to the baseline would contradict the CPU-first, no-auto-download mobile path. The best immediate reuse is therefore selective algorithm/QA adaptation, with glTF-Transform, meshoptimizer and glTF Validator reserved as measured build/CI candidates.
 
 No source code, model weights, third-party media, or npm packages from this shortlist were copied or installed in this review. The repositories' upstream licenses and exact revisions must be checked again before any future code import; model cards, checkpoints, plugins, datasets and sample assets require their own review.
+
+
+## Connected owner-repository capability sweep — 2026-12-27
+
+Connected-repository discovery returned 17 repositories. This is a capability-focused search, not a claim that every file in every repository has completed a full provenance review.
+
+| Repository | Relevant evidence / license status | QEngine disposition |
+|---|---|---|
+| `bowoheru37-crypto/QEngine` | Target repository; canonical prompt, local AI, PBR, audio, 3D, asset and runtime owners | Continue here; do not create parallel owners. |
+| `bowoheru37-crypto/MungilEngine` | LocalAiCore includes BM25; procedural PBR, surface materials, image forge, illustration, QA and multi-view modules; no root LICENSE found | Ported BM25 into `aiLearningMemory`; other systems overlap existing QEngine owners and remain reference-only. |
+| `bowoheru37-crypto/Mungil-engine-prompt-` | Prior humanoid/prompt source and license review in earlier integration checkpoint | Reuse only existing canonical adaptations; no duplicate prompt/rig owner. |
+| `bowoheru37-crypto/SectIdle` | Root MIT license; Android Java Canvas procedural textures, voxel meshes, sprite sheets and atlas tools | Reference only in this increment; platform-specific code overlaps CPU PBR/asset owners. |
+| `bowoheru37-crypto/LiteMber` | AutoTileEngine, ProceduralLevelEngine, image sprite and audio engines; no root LICENSE found | No code copied pending provenance review and comparison with QEngine map/audio owners. |
+| `bowoheru37-crypto/DevMber` | Apache-2.0; Android/Bytebeat audio references | Reference only; QEngine already has offline procedural audio. |
+| `bowoheru37-crypto/graphics-design-editor` | All Rights Reserved | Excluded from source copying. |
+| `bowoheru37-crypto/asset-craft-studio` | No root LICENSE found in inspected archive/repository paths | No source copied pending provenance review; asset pipeline responsibilities overlap QEngine. |
+| `bowoheru37-crypto/T3d-Engine` | No root README/LICENSE found in inspected paths | No source copied; requires separate source/provenance audit. |
+| `bowoheru37-crypto/Gengine` | No unique compatible generator identified in capability search | No source copied. |
+| `bowoheru37-crypto/Mungil-Engine-v` | Legacy engine overlap | No parallel runtime or generator copied. |
+| `bowoheru37-crypto/idleSect-Web` | README identifies an AI Studio scaffold; no relevant generator package or root license found in inspected paths | No source copied. |
+| `bowoheru37-crypto/mobiDev`, `mungil-web`, `pocket-app-studio`, `Saung-sholawat-Abah-Dahlan-`, `pijatrefleksiza` | No generator-specific candidate surfaced in the capability search used for this checkpoint | Not imported; deeper file-by-file review remains out of scope until a relevant capability is identified. |
+
+Additional source comparison: MungilEngine's `multiViewConsistency.ts` overlaps QEngine's `localDiffusionTurnaround.ts` and its existing eight-view/camera coverage; the Three.js procedural PBR and illustration modules overlap QEngine's CPU texture baker and offline scene generator. The current QEngine baker still needs periodic/tileable relief and edge-continuity QA; this is a next-stage improvement rather than a reason to import a second texture engine.
+
+Only BM25 retrieval was newly assimilated from a connected owner repository in this increment. No new package, model weight, second memory store, second generator, or new UI panel was introduced.
