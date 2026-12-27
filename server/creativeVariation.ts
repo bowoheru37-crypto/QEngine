@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { isPromptClauseNegatedAt, positivePromptMatch } from '../src/lib/promptSemantics';
+import { hasNegatedPromptMatch, isPromptClauseNegatedAt, positivePromptMatch } from '../src/lib/promptSemantics';
 import { buildConstructiveDrawingPlan, resolveArtStyleProfile, type RecommendedConstructionMode, type ArtStyleProfile, type ArtStylePalette, type ArtStyleLineLanguage, type ArtStyleSurface } from '../src/lib/constructiveDrawing';
 export type { ArtStyleProfile, ArtStyleFamily } from '../src/lib/constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS, type CameraDirectionName, type OfflineCameraStudyPreset } from '../src/lib/cameraDirections';
-import { VISUAL_LEXICON, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from '../src/lib/visualLexicon.ts';
+import { VISUAL_LEXICON, buildNegative, isVisualTokenNegated, matchesPositiveVisualToken, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from '../src/lib/visualLexicon.ts';
 export { resolveArtStyleProfile };
 
 export type CreativeCamera =
@@ -257,33 +257,43 @@ function extractSemanticSignals(prompt: string): string[] {
 
 
 function inferVisualTags(prompt: string, genre: string, assetRole: string, presetTags: string[]): string[] {
-  const source = [prompt, genre, assetRole].join(' ').toLowerCase();
+  const derivedContext = [genre, assetRole].join(' ').toLowerCase();
   const patterns: ReadonlyArray<readonly [string, RegExp]> = [
-    ['desert', /\b(desert|canyon|sand|gurun)\b/i],
-    ['vehicle', /\b(vehicle|car|buggy|race|motor|mobil|kendaraan)\b/i],
-    ['outdoor', /\b(outdoor|outside|landscape|open.?air|luar ruang)\b/i],
-    ['sunset', /\b(sunset|sunrise|golden hour|senja|matahari terbenam)\b/i],
-    ['openworld', /\b(open.?world|open world|dunia terbuka)\b/i],
-    ['jungle', /\b(jungle|forest|hutan|rainforest)\b/i],
-    ['village', /\b(village|market|kampung|desa|pasar)\b/i],
-    ['foliage', /\b(foliage|leaf|leaves|grass|tree|daun|pepohonan)\b/i],
-    ['street', /\b(street|road|city|jalan|kota)\b/i],
-    ['character', /\b(character|humanoid|hero|npc|warrior|knight|monster|tokoh|karakter)\b/i],
-    ['building', /\b(building|house|interior|architecture|bangunan|rumah)\b/i],
-    ['horror', /\b(horror|ghost|haunted|seram|hantu)\b/i],
-    ['night', /\b(night|midnight|neon|malam)\b/i],
-    ['interior', /\b(interior|indoors|room|ruangan)\b/i],
-    ['closeup', /\b(close.?up|macro|detail shot)\b/i],
-    ['portrait', /\b(portrait|headshot|wajah|potret)\b/i],
-    ['underwater', /\b(underwater|submarine|bawah air)\b/i],
-    ['water', /\b(water|ocean|river|lake|sea|air|sungai|laut)\b/i],
-    ['neon', /\b(neon|cyberpunk|synthwave)\b/i],
-    ['wet', /\b(wet|rainy|puddle|basah|hujan)\b/i],
-    ['rain', /\b(rain|rainy|storm|hujan)\b/i],
-    ['metal', /\b(metal|steel|iron|metallic|logam|besi)\b/i],
-    ['stone', /\b(stone|rock|brick|batu|bata)\b/i],
+    ['desert', /\\b(desert|canyon|sand|gurun)\\b/i],
+    ['vehicle', /\\b(vehicle|car|buggy|race|motor|mobil|kendaraan)\\b/i],
+    ['outdoor', /\\b(outdoor|outside|landscape|open.?air|luar ruang)\\b/i],
+    ['sunset', /\\b(sunset|sunrise|golden hour|senja|matahari terbenam)\\b/i],
+    ['openworld', /\\b(open.?world|open world|dunia terbuka)\\b/i],
+    ['jungle', /\\b(jungle|forest|hutan|rainforest)\\b/i],
+    ['village', /\\b(village|market|kampung|desa|pasar)\\b/i],
+    ['foliage', /\\b(foliage|leaf|leaves|grass|tree|daun|pepohonan)\\b/i],
+    ['street', /\\b(street|road|city|jalan|kota)\\b/i],
+    ['character', /\\b(character|humanoid|hero|npc|warrior|knight|monster|tokoh|karakter)\\b/i],
+    ['building', /\\b(building|house|interior|architecture|bangunan|rumah)\\b/i],
+    ['horror', /\\b(horror|ghost|haunted|seram|hantu)\\b/i],
+    ['night', /\\b(night|midnight|neon|malam)\\b/i],
+    ['interior', /\\b(interior|indoors|room|ruangan)\\b/i],
+    ['closeup', /\\b(close.?up|macro|detail shot)\\b/i],
+    ['portrait', /\\b(portrait|headshot|wajah|potret)\\b/i],
+    ['underwater', /\\b(underwater|submarine|bawah air)\\b/i],
+    ['water', /\\b(water|ocean|river|lake|sea|air|sungai|laut)\\b/i],
+    ['neon', /\\b(neon|cyberpunk|synthwave)\\b/i],
+    ['wet', /\\b(wet|rainy|puddle|basah|hujan)\\b/i],
+    ['rain', /\\b(rain|rainy|storm|hujan)\\b/i],
+    ['metal', /\\b(metal|steel|iron|metallic|logam|besi)\\b/i],
+    ['stone', /\\b(stone|rock|brick|batu|bata)\\b/i],
   ];
-  return [...new Set([...presetTags, ...patterns.filter(([, pattern]) => pattern.test(source)).map(([tag]) => tag)])];
+  const tags = new Set<string>(['all']);
+  for (const tag of presetTags) {
+    if (!isVisualTokenNegated(prompt, tag)) tags.add(tag);
+  }
+  for (const [tag, pattern] of patterns) {
+    const explicitPositive = positivePromptMatch(prompt, pattern) !== null && !hasNegatedPromptMatch(prompt, pattern);
+    if (!isVisualTokenNegated(prompt, tag) && (pattern.test(derivedContext) || explicitPositive || matchesPositiveVisualToken(prompt, tag))) {
+      tags.add(tag);
+    }
+  }
+  return [...tags];
 }
 
 function assetRoleDirective(role: string): string {
