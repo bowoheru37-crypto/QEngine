@@ -2020,3 +2020,13 @@ This entry supersedes older live-status snapshots below it or above it when they
 - PR #116 commit bcc028a96d62507a7823d395a63e2a7db3c8a68d completed all six workflow families successfully: Secret scanning, MCP Bridge, Build/Deploy workflow, Agent API Container, Validate QEngine Web and Web E2E.
 - Remaining gates: source-file adoption matrix; real local diffusion host/model/CORS smoke test; image perceptual-diversity and eight-view identity artifact review; production-rigged animation export validation; and physical low-memory Android profiling.
 - No new package, model weights, service, credentials or duplicate subsystem introduced.
+
+
+## 2026-12-27 — Mungil procedural source file audit and adoption decision
+
+- Pinned and inspected `Mungil-engine-prompt-` source blobs: `generators.ts` 3c3215fea0792f1a310ab7a606867dce374115db; `characterParts.ts` 4a3681628b2dcd1b2eda168b9cc0065e7a39a9cd; MIT `LICENSE` 89b0b045fd8339210a552754dc760d88df3932b8.
+- File-level comparison found substantial overlap with QEngine's canonical `offlineGameGenerator.ts`, `creativeVariation.ts`, `constructiveDrawing.ts`, `cameraDirections.ts`, `offlineMusicSynth.ts`, `offlineVideoAnimator.ts` and existing asset contracts.
+- Existing QEngine baseline tests inspect actual SVG output differences/replay, eight-view yaw and common mesh identity, camera study projections, SVG sanitization, and skinned GLB structure (29 joints, 19 animation clips).
+- Decision: no code copied from these files. The source generator depends on eight sibling modules and cannot safely be transplanted as a standalone file; the Canvas 2D renderer duplicates the role of the existing canonical character asset pipeline and is stylized rather than photorealistic.
+- No file/package/dependency or parallel generator was added. This no-copy decision is documented, not a completed audit of all user-owned sources.
+- Exact-head CI previously observed on PR #116 head 9a73d29f86f99010506743aecee4fab300191099: all six workflow families completed successfully. The documentation follow-up commit(s) created by this ledger update require a fresh exact-head run; no status is carried forward automatically.
