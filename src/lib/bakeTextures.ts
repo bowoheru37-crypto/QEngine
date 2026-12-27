@@ -517,7 +517,7 @@ async function syncBakedTextureReferences(
           assetId: assets[name].id,
           ownerType: 'game' as const,
           ownerId,
-          role: `pbr.${name}`,
+          role: `${setPrefix}.${name}`,
         })),
       ],
       ...(current?.assetManifest.legacyEntries ? { legacyEntries: current.assetManifest.legacyEntries } : {}),
@@ -559,6 +559,7 @@ export async function persistBakedTextureSet(
   const entries: Array<{ asset: QEngineAssetRecord; blob: Blob }> = [];
   const result = {} as Record<BakedTextureMapName, QEngineAssetRecord>;
   const preset = (baked.presetId ?? 'custom').replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 32);
+  const setPrefix = `pbr.${baked.material}.${preset}.${baked.seed}`;
 
   for (const name of TEXTURE_MAP_NAMES) {
     abortIfNeeded(options.signal);
