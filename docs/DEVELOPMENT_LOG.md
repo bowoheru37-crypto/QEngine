@@ -2071,3 +2071,15 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - The first exact-head run for the added turnaround metrics found one failing assertion (290/291 planning-adapter tests passed). The implementation checks were exercised; the failure was in the new test fixture: its baseline silhouette used a luminance above the Notan threshold for every pixel, so the injected frame with a light ratio of 1.0 did not create a Notan spread.
 - Corrected the injected test frame to a 0.0 light ratio so the test genuinely creates the intended contrast. No production threshold was weakened.
 - New head: `8a84b49bdc639410e1ebc41fe24ede8cefcd25ce`; all six workflows have been queued/pending for this exact head. Acceptance remains pending until they complete.
+
+
+## 2026-12-27 — Owned Mungil humanoid rig validation assimilation
+
+- User explicitly confirmed that all GitHub repositories connected to their account are their own projects and authorized selective reuse/adaptation across those repositories. Missing root LICENSE files in those user-owned repositories are no longer treated as a blocker by themselves; third-party content embedded in a repository remains a separate provenance question.
+- Revisited MungilEngine/src/engine/multiViewConsistency.ts and src/engine/humanoidGenerator.ts. QEngine already had the 29-bone lightweight humanoid rig, shared 3D mesh, eight yaw projections and GLB skin/animation validation.
+- Adapted the useful bilateral rest-pose check into the existing canonical src/lib/offlineGameGenerator.ts: canonical bone count/order, unique names, finite local positions, parent references, one root, seven left/right pairs and bounded mirrored-position error are now checked before skin-weight generation.
+- The rig definition is now included in the mesh content hash, so changes to bone names, hierarchy or rest transforms cannot leave the geometry-only hash unchanged.
+- Extended the existing src/lib/offlineGameGenerator.test.ts GLB test to assert that all seven bilateral bone pairs are present and preserve mirrored rest-pose translations within 0.015 model units.
+- No new source/test file, package, dependency, runtime or parallel humanoid generator was added. The validator is structural rest-pose QA; it does not prove deformation quality, animation quality or photorealism.
+- Code commits: 19a0147a8248ede155d4e81463a0e07ea896eb22 and 2fede9a9fc976cc4893733fc1f4185f603998cef. Exact-head CI for 2fede9a9fc976cc4893733fc1f4185f603998cef is queued; acceptance is pending its result.
+- The owned Mungil RGBA art-style/scene renderer is still under algorithm-level comparison with QEngine's SVG scene path. It has not been copied or declared integrated in this increment.
