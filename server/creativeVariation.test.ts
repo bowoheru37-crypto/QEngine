@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { VISUAL_LEXICON, RUNTIME_COST_BUDGET, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms } from '../src/lib/visualLexicon.ts';
+import { VISUAL_LEXICON, RUNTIME_COST_BUDGET, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, validateVisualLexicon, visualTierForQualityPreset } from '../src/lib/visualLexicon.ts';
 import { bakePresetMaterialTextures, bakeProceduralTextures, buildGodotPresetMaterialTres, buildGodotStandardMaterialTres } from '../src/lib/bakeTextures.ts';
 import { buildCreativeVariationPlan, resolveArtStyleProfile } from './creativeVariation.ts';
 
@@ -635,4 +635,36 @@ test('Visual Lexicon knapsack selector chooses the globally higher-utility promp
   assert.deepEqual(result.terms.map((term) => term.id), ['a']);
   assert.equal(result.prompt, 'alphaAAA');
   assert.equal(result.usedChars, 8);
+});
+
+
+test('Visual Lexicon deep validation rejects malformed nested records and references', () => {
+  const malformedTags = structuredClone(VISUAL_LEXICON);
+  malformedTags.terms[0]!.tags = ['valid', 42] as unknown as string[];
+  assert.throws(() => validateVisualLexicon(malformedTags), /VISUAL_LEXICON_TERM_TAGS_INVALID/);
+
+  const malformedPreset = structuredClone(VISUAL_LEXICON);
+  malformedPreset.presets.neonNightCity!.mood = '' as string;
+  assert.throws(() => validateVisualLexicon(malformedPreset), /VISUAL_LEXICON_PRESET_FIELDS_INVALID/);
+
+  const duplicateConflict = structuredClone(VISUAL_LEXICON);
+  duplicateConflict.conflicts[0]!.push(duplicateConflict.conflicts[0]![0]!);
+  assert.throws(() => validateVisualLexicon(duplicateConflict), /VISUAL_LEXICON_CONFLICT_GROUP_INVALID/);
+
+  const unknownConflict = structuredClone(VISUAL_LEXICON);
+  unknownConflict.conflicts[0]![0] = 'missing-term';
+  assert.throws(() => validateVisualLexicon(unknownConflict), /VISUAL_LEXICON_CONFLICT_REFERENCE_INVALID/);
+});
+
+test('Visual Lexicon preset resolution respects token boundaries and prompt negation', () => {
+  assert.equal(resolveVisualPreset('A nightmare portrait with a quiet indoor background'), null);
+  assert.equal(resolveVisualPreset('A rainy neon night city with wet asphalt')?.id, 'neonNightCity');
+  assert.equal(resolveVisualPreset('No neon, no wet asphalt; make a calm daytime village market')?.id, 'villageMarket');
+  assert.equal(resolveVisualPreset('bukan hutan hujan, buat kota siang yang bersih')?.id, null);
+});
+
+test('quality presets map to deterministic Visual Lexicon tiers', () => {
+  assert.equal(visualTierForQualityPreset('low-entry-android'), 'potato');
+  assert.equal(visualTierForQualityPreset('mid-mobile'), 'balanced');
+  assert.equal(visualTierForQualityPreset('desktop-ultra'), 'cinematic');
 });
