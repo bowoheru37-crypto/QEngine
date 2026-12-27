@@ -258,3 +258,31 @@ A measured QEngine gap was limited RGB de-fringing for images that already conta
 - The Asset Studio applies it only to asset roles likely to use transparent cutouts; existing tile/texture seam matching remains a separate option in the same decode/encode pass.
 - A no-op or unavailable browser decoder/encoder preserves the original WebP bytes; this avoids unnecessary lossy re-encoding and keeps the legacy asset summary stable.
 - Exact code head `2bc5ea758fc4383bf138fde70907a32bae679dc0` passed all six workflows. No third-party source code or model weights were copied for this refinement.
+
+## 2026-12-27 — Connected user-repository inventory and selective reuse
+
+The linked GitHub account exposed 17 repositories under `bowoheru37-crypto` during this audit. This is an inventory of accessible repositories, not a claim that every file or contributor dependency has been license-audited. Selection remains based on QEngine's canonical ownership map and the current local-AI/generator scope.
+
+| Repository | Observed source/license status | QEngine disposition |
+|---|---|---|
+| `QEngine` | Active target; PR #116, branch `feat/art-style-intelligence-foundation` | Canonical implementation; preserve `main` and PR history. |
+| `Mungil-engine-prompt-` | MIT; TypeScript engine with generators, art styles, image-to-asset, media processors and procedural systems | Existing shared humanoid geometry and Bytebeat concepts are already represented in QEngine. Art-style, device-profiler, audio and media responsibilities overlap existing QEngine owners; no bulk copy. Raster quantization/background-keying is a possible future gap, subject to pixel-output tests. |
+| `MungilEngine` | Android/Kotlin repository; root LICENSE was not found in this inspection. Draft PR #765 head `f7c8a52d8da620ec46f2e0326608314c1cfd06a3` is not accepted as verified Android evidence. | Ten concise skill records selectively adapted into existing QEngine local knowledge retrieval. Android `StorageRepository`, `LocalAiCore`, ViewModel and second index were not copied into the web app. |
+| `Mungil-Engine-v` | React/TypeScript mobile game engine; root LICENSE not found | Audited generator, world variation, device profiler and runtime capabilities. These overlap QEngine prompt/generator/device policy owners; no duplicate module imported. |
+| `DevMber` | Apache-2.0 Android project; includes Bytebeat DSP audio and 2D physics | Bytebeat is already covered by QEngine `src/lib/offlineMusicSynth.ts`; do not add a second synthesizer. Android AudioTrack playback is platform-specific and not copied into the browser path. |
+| `Gengine` | GPL-2.0 | No GPL implementation copied into QEngine. Any future derivative integration requires an explicit copyleft/distribution decision. |
+| `graphics-design-editor` | README states All Rights Reserved; no root LICENSE file found | Android canvas/bitmap editor overlaps asset authoring; no direct code import in this web-focused slice. Review contributor and third-party provenance before reuse. |
+| `asset-craft-studio` | No root LICENSE found; React asset editor | Its sprite/tile/atlas UI overlaps QEngine Asset Studio. No parallel editor or provider path added. |
+| `T3d-Engine` | Android/Gradle and Sketchware project tree; root README/LICENSE not found | No direct code imported; inspect individual module provenance and build evidence before selecting a subsystem. |
+| `SectIdle` | MIT | Game-specific idle/RPG systems; not a missing local-AI/generator dependency for this slice. |
+| `LiteMber` | Root README/LICENSE not found at inspected paths | No direct code imported; repository content and provenance need a separate targeted audit. |
+| `mungil-web` | Lightweight JavaScript/PWA game generator; root LICENSE not found | Existing app-shell, offline and prompt responsibilities overlap QEngine. No second web shell copied. |
+| `DevMber` | Apache-2.0 | Counted once above; Android-specific audio/physics source only. |
+| `mobiDev` | README contains only the project title; no root LICENSE found | No relevant implementation established; no code imported. |
+| `pijatrefleksiza` | Service/business application; no root LICENSE found | Outside QEngine's generator scope; no code imported. |
+| `pocket-app-studio` | Python app-builder source; no root LICENSE found | Different product/runtime; no code imported into QEngine. |
+| `idleSect-Web` | AI Studio/Gemini web shell; no root LICENSE found | No code imported; do not add a Gemini/hosted-provider dependency to the zero-fee local path. |
+| `Saung-sholawat-Abah-Dahlan-` | Root README/LICENSE not found at inspected paths | No relevant implementation established; no code imported. |
+
+The repository list above includes `DevMber` once; the linked account inventory contains 17 distinct repositories. Where root licenses are absent, the user's stated ownership authorizes review of their own source, but it does not replace third-party dependency, contributor, model-weight, dataset, font, texture or media provenance checks. No source repository was bulk-copied. The ten permissive/reference projects in Section 9 remain separate from this user-owned repository inventory.
+
