@@ -766,7 +766,7 @@ test("Project Asset Studio remains usable on a narrow mobile viewport", async ({
 test("Asset Studio generates an image through a mocked private local diffusion runtime", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockExternalServices(page);
-  const webp = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==";
+  const webp = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89";
   let generationRequest = null;
   let failNextImageGeneration = false;
   let delayNextImageGeneration = false;
@@ -884,6 +884,48 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   expect(generationRequest.prompt).toContain('"hires":{"enabled":true');
   expect(generationRequest.prompt).toContain('"denoising_strength":0.28');
   expect(generationRequest.prompt).toContain('"target_width":512,"target_height":512,"steps":6');
+
+  const assetName = "qengine-character-right-90-4242-s8-r6.webp";
+  const pendingAssets = page.getByTestId("inspector-pending-assets");
+  await expect(pendingAssets).toContainText(assetName);
+  await pendingAssets.getByRole("button", { name: `Simpan ${assetName} ke pustaka` }).click();
+  await expect(page.getByText(/1 file berhasil diimpor; 0 duplikat dilewati/)).toBeVisible();
+
+  const projectLibrary = page.getByTestId("project-asset-library");
+  const savedRow = projectLibrary.getByTestId("project-asset-library-list").locator("li").filter({ hasText: assetName });
+  await expect(savedRow).toHaveAttribute("data-asset-source", "generated");
+  await savedRow.getByRole("button").click();
+  const preview = projectLibrary.getByTestId("project-asset-preview");
+  await expect(preview.locator(`img[alt="${assetName}"]`)).toBeVisible();
+
+  const storedDownloadPromise = page.waitForEvent("download");
+  await preview.getByRole("button", { name: "Unduh" }).click();
+  const storedDownload = await storedDownloadPromise;
+  const storedChunks = [];
+  for await (const chunk of await storedDownload.createReadStream()) storedChunks.push(chunk);
+  const expectedWebpBytes = Buffer.from(webp, "base64");
+  expect(Buffer.concat(storedChunks).equals(expectedWebpBytes)).toBe(true);
+
+  // Full reload, reopen the same local game, then verify persisted metadata, preview and exact Blob bytes.
+  await page.reload();
+  await page.getByRole("button", { name: "Arcade", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Riwayat Lokal Perangkat" })).toBeVisible();
+  await page.getByRole("button", { name: "Buka di Studio" }).first().click();
+  await expect(page.getByRole("button", { name: "Buat game baru" })).toBeVisible();
+  await page.getByRole("button", { name: "Buat game baru" }).click();
+  await page.getByRole("button", { name: "Asset Studio", exact: true }).click();
+  const recoveredLibrary = page.getByTestId("project-asset-library");
+  const recoveredRow = recoveredLibrary.getByTestId("project-asset-library-list").locator("li").filter({ hasText: assetName });
+  await expect(recoveredRow).toHaveAttribute("data-asset-source", "generated");
+  await recoveredRow.getByRole("button").click();
+  const recoveredPreview = recoveredLibrary.getByTestId("project-asset-preview");
+  await expect(recoveredPreview.locator(`img[alt="${assetName}"]`)).toBeVisible();
+  const recoveredDownloadPromise = page.waitForEvent("download");
+  await recoveredPreview.getByRole("button", { name: "Unduh" }).click();
+  const recoveredDownload = await recoveredDownloadPromise;
+  const recoveredChunks = [];
+  for await (const chunk of await recoveredDownload.createReadStream()) recoveredChunks.push(chunk);
+  expect(Buffer.concat(recoveredChunks).equals(expectedWebpBytes)).toBe(true);
 
   const overflow = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
