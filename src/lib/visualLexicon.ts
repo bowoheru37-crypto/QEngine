@@ -1,4 +1,5 @@
-import source from '../data/visual-lexicon-v2.json' with { type: 'json' };\nimport { hasPositivePromptMatch } from './promptSemantics';
+import source from '../data/visual-lexicon-v2.json' with { type: 'json' };
+import { hasPositivePromptMatch } from './promptSemantics';
 export type VisualTier = 'potato' | 'balanced' | 'cinematic';
 export type VisualMode = 'o' | 'f' | 'b' | 'r' | 'p';
 export interface VisualTerm {
