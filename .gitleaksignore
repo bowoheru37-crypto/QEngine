@@ -1,0 +1,3 @@
+# Exact historical synthetic GitHub-PAT-shaped E2E fixture; source fixture removed in a later commit.
+# This fingerprint scopes the exception to one known fake value/commit/line. New findings remain scanned.
+cf62c4ee1be387372f8b1d3ed0708a5eb059cf73:tests/root-app.spec.js:github-pat:680
