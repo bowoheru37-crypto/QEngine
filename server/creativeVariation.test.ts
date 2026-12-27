@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { VISUAL_LEXICON, RUNTIME_COST_BUDGET, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms } from '../src/lib/visualLexicon.ts';
-import { bakeProceduralTextures, buildGodotStandardMaterialTres } from '../src/lib/bakeTextures.ts';
+import { bakePresetMaterialTextures, bakeProceduralTextures, buildGodotStandardMaterialTres } from '../src/lib/bakeTextures.ts';
 import { buildCreativeVariationPlan, resolveArtStyleProfile } from './creativeVariation.ts';
 
 test('creative variation is reproducible for the same seed and variation index', () => {
@@ -541,4 +541,27 @@ test('Godot StandardMaterial3D template maps ORM channels and rejects unsafe res
     resourceName: 'unsafe', albedoPath: 'res://../secrets.png',
     normalPath: 'res://normal.png', ormPath: 'res://orm.png',
   }), /GODOT_TEXTURE_RESOURCE_PATH_INVALID/);
+});
+
+
+test('PBR texture baking uses the same scene preset and tiered lexicon bake modes', () => {
+  const baked = bakePresetMaterialTextures({
+    seed: 771, presetId: 'desertRace', tier: 'balanced', width: 24,
+    material: 'metal', baseColor: '#777777',
+  });
+  assert.equal(baked.presetId, 'desertRace');
+  assert.equal(baked.material, 'metal');
+  assert.equal(baked.seed, 771);
+  assert.ok(baked.maps.weathering.data.some((value) => value > 0));
+  assert.equal(
+    bakePresetMaterialTextures({
+      seed: 771, presetId: 'desertRace', tier: 'balanced', width: 24,
+      material: 'metal', baseColor: '#777777',
+    }).maps.albedo.checksum,
+    baked.maps.albedo.checksum,
+  );
+  assert.throws(
+    () => bakePresetMaterialTextures({ seed: 1, presetId: 'not-a-preset' }),
+    /BAKE_TEXTURE_PRESET_UNKNOWN/,
+  );
 });
