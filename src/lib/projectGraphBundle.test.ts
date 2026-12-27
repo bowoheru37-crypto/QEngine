@@ -130,4 +130,63 @@ describe('QEngine project graph archive round-trip', () => {
       /PROJECT_GRAPH_BUNDLE_ABORTED/,
     );
   });
+
+  it('round-trips PBR set metadata and game-role references in a project graph ZIP', async () => {
+    const { graph, asset, blob } = await fixture();
+    const roles = ['albedo', 'normal', 'orm', 'curvature', 'weathering', 'height'];
+    const embeddedManifest = {
+      schemaVersion: 'qengine.assets/v1' as const,
+      projectId: graph.projectId,
+      updatedAt: NOW,
+      assets: [asset],
+      references: roles.map((role) => ({
+        assetId: asset.id,
+        ownerType: 'game' as const,
+        ownerId: 'game_pbr_fixture',
+        role: `pbr.${role}`,
+      })),
+    };
+    const metadataBytes = new TextEncoder().encode(JSON.stringify(embeddedManifest));
+    const metadataSha = await sha256(metadataBytes);
+    const metadataId = `asset_${metadataSha.slice(0, 32)}`;
+    const metadataAsset: QEngineAssetRecord = {
+      id: metadataId,
+      name: 'qengine-pbrset-stone-desertRace-42.json',
+      path: `assets/project/${metadataId}.json`,
+      kind: 'project',
+      format: 'json',
+      mimeType: 'application/json',
+      sizeBytes: metadataBytes.byteLength,
+      sha256: metadataSha,
+      importedAt: NOW,
+      source: 'generated',
+      validation: 'validated',
+      preview: { available: true, mode: 'json' },
+      dependencies: [],
+    };
+    const pbrReferences = roles.map((role) => ({
+      assetId: asset.id,
+      ownerType: 'game' as const,
+      ownerId: 'game_pbr_fixture',
+      role: `pbr.${role}`,
+    }));
+    const pbrGraph = validateProjectGraph({
+      ...graph,
+      assetManifest: {
+        ...graph.assetManifest,
+        assets: [asset, metadataAsset],
+        references: pbrReferences,
+      },
+    });
+    const metadataBlob = new Blob([metadataBytes], { type: 'application/json' });
+    const archive = await createProjectGraphBundle(
+      pbrGraph,
+      new Map([[asset.id, blob], [metadataAsset.id, metadataBlob]]),
+    );
+    const parsed = await parseProjectGraphBundle(archive);
+    assert.equal(parsed.files.length, 2);
+    assert.equal(parsed.graph.assetManifest.references.filter((reference) => reference.role.startsWith('pbr.')).length, 6);
+    assert.ok(parsed.files.some((file) => file.asset.id === metadataId && file.asset.kind === 'project'));
+  });
+
 });
