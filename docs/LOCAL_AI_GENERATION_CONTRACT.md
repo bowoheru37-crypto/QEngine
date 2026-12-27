@@ -709,3 +709,16 @@ The user confirmed that all connected GitHub repositories are their own projects
 QEngine's existing offlineGameGenerator.ts now validates the canonical 29-bone rest rig before skin-weight generation, including canonical order/count, unique names, finite transforms, valid parent references, one root and seven bilateral mirror pairs. Bone names, parents and transforms are included in the mesh content hash. The existing generator test parses the generated GLB and checks the seven pairs. No second humanoid generator or new file was added.
 
 The owned Mungil RGBA art-style/scene renderer remains an evaluated candidate, not an integrated feature. Its raster output and encoding path need a compatible QEngine asset contract, bounded mobile memory profile and perceptual regression tests before adoption.
+
+
+## 2026-12-27 — Shared online/offline art-style contract
+
+The art-style profile registry is now owned by the existing browser-safe `src/lib/constructiveDrawing.ts` module. The server creative-variation layer imports and re-exports the canonical resolver for API compatibility; it no longer owns a second profile registry.
+
+The existing offline generator accepts optional `visualStyle`, resolves the same profile used by online creative variation, exposes the profile in `OfflineGamePlan`, and passes the selected style into constructive character drawing. Style palette families now select the base palette used by offline scene generation. Explicit colors detected in the prompt continue to override style palette defaults. Existing user memory remains advisory and lower priority than explicit prompt/style constraints.
+
+The change reuses existing source/test files and adds no new runtime, dependency, service, model download or hosted provider fallback. The same prompt + explicit seed remains deterministic; callers omitting a seed receive a fresh seed through the existing seed factory.
+
+### Verification boundary
+
+The new tests cover profile-family selection, style-dependent palette divergence, explicit color precedence, propagation into the constructive drawing guide and deterministic profile resolution. These checks establish contract wiring and structural variation, not perceptual quality or neural photorealism. Exact-head CI, real-output diversity review, live local model inference and physical low-entry Android profiling remain separate acceptance gates.
