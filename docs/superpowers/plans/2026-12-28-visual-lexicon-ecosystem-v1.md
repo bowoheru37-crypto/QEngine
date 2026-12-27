@@ -182,3 +182,27 @@ This plan extends the already merged PR #116 foundation. It must not recreate it
 
 ### Audio-only empty plan typing fix — 2026-12-28
 - Typecheck found that the deliberately empty Visual Lexicon selection for audio-only tasks needed an explicit `unknown` bridge before the existing selection return type. Corrected without changing runtime behavior; exact-head CI must be rerun.
+
+
+## Exact-head verification — 2026-12-28
+
+<badge>Automated acceptance passed</badge>
+
+- Verified branch head: `9cb1e87bd5353e286c2ea5584e559dc02f6b4b66`.
+- Validate QEngine Web — run `52190908590`: success (Prompt Studio static checks; root React production build/PWA, deterministic planning adapter, typecheck/lint and test suites including Visual Lexicon role, negation, tier, receipt and memory retrieval tests; Docker smoke).
+- Agent API Container — run `52190908605`: success.
+- MCP Bridge — run `52190908632`: success.
+- Secret Scanning — run `52190908580`: success.
+- Build and deploy QEngine Web — run `52190908706`: production site build success; PR deploy/smoke step skipped as expected.
+- QEngine Web E2E — run `52190908670`: success, including container startup, Redis cross-instance rate-limit verification, IndexedDB asset-store tests, legacy PWA browser tests, root React mobile/game/offline E2E, Godot 4 headless export validation, three Lighthouse audits, and three-run Web Vitals thresholds.
+
+### Scope boundary
+Automated CI/E2E does not prove photorealistic visual quality, live diffusion model inference, identity/anatomy consistency across actual generated 8-view images, Godot editor interactive material save/reopen, or physical itel A70 thermal/RAM behavior. Those remain manual acceptance gates. PR remains Draft until they are evidenced and reviewed.
+
+## Phase status
+- Phase 1 schema integrity and semantic matching: implemented; automated tests passed.
+- Phase 2 online/offline quality tier propagation: implemented; automated tests passed.
+- Phase 3 bounded online/offline plan receipts: implemented; automated tests passed.
+- Phase 4 role-aware Visual Lexicon across online/offline/local diffusion/Asset Studio/PBR/audio isolation: implemented; automated tests passed.
+- Phase 5 perceptual QA and human/device acceptance: not yet complete.
+- Phase 6 automated security/build/API/MCP/E2E: passed on exact head above; manual low-end Android and live model checks remain.
