@@ -2514,3 +2514,11 @@ Next: secure a non-cancelled desktop/mobile E2E run. Then implement bounded PNG/
 - No new source/test file, package, runtime dependency, parallel asset store, manifest or registry was created.
 - Still open: wire persisted PBR records into GeneratedGame/scene asset references and existing Godot export bundle; resolve .tres res:// paths; run real headless Godot import/material round-trip; perform visual map review; profile physical low-entry Android peak RAM/CPU/thermal/cancellation; review eight-view perceptual consistency and live local neural model output.
 - PR #116 remains Draft/open/unmerged; main unchanged. Issue #36 remains open pending full asset/export acceptance. Issue #22 remains open because neural semantic embedding and model-quality gates are separate.
+
+ 
+## 2026-12-28 — Encoder cancellation-order fix
+ 
+- First encoder CI run found one failing test: a pre-aborted job in Node reported Canvas unavailable before AbortError.
+- Corrected the production order to honor an already-aborted signal before checking browser Canvas availability. This makes cancellation deterministic in both browser and non-browser callers and does not weaken assertions.
+- Commit: 9d4af87763196eca6a79c1fe1a8122b780167110.
+- Fresh exact-head CI required; no pass carried from prior SHA. Recheck Validate and E2E first.
