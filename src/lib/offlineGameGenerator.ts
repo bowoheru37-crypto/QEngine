@@ -11,7 +11,7 @@ import {
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import { hasNegatedPromptMatch, hasPositivePromptMatch, isPromptClauseNegatedAt } from './promptSemantics';
 import { bytesToBase64 } from './gameAssets';
-import { VISUAL_LEXICON, buildNegative, isVisualTagNegated, matchesPositiveVisualTag, planRuntime, resolveVisualPreset, selectVisualTerms, visualTierForQualityPreset, type VisualTier } from './visualLexicon.ts';
+import { VISUAL_LEXICON, buildNegative, getVisualRoleTags, isVisualTagNegated, matchesPositiveVisualTag, planRuntime, resolveVisualPreset, selectVisualTerms, visualTierForQualityPreset, type VisualTier } from './visualLexicon.ts';
 import { resolveOfflineMusicMode, synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
 import {
   createCreativeSeed32,
@@ -250,7 +250,7 @@ function inferMemoryPalettePreference(context: string): readonly number[] | unde
 }
 
 function resolveOfflineVisualTags(prompt: string, role: string, presetTags: readonly string[]): string[] {
-  const tags = new Set<string>(['all', role]);
+  const tags = new Set<string>(['all', role, ...getVisualRoleTags(role, prompt)]);
   for (const tag of presetTags) {
     if (!isVisualTagNegated(prompt, tag)) tags.add(tag);
   }
