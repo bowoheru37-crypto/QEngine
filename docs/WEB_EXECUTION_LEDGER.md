@@ -2430,3 +2430,29 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 5. Run actual local GGUF/diffusion/audio/video model smoke using user-installed weights; label procedural fallback distinctly from neural inference and never silently route to a paid provider.
 6. Profile the low-entry Android target for peak RAM, CPU time, thermal behavior, cancellation and app responsiveness; tune output dimensions/quality by device tier.
 7. Update this ledger and development log with exact commit SHA, commands, results and unresolved limitations; promote PR only after all required checks and acceptance evidence pass.
+
+## 2026-12-28 — Visual Lexicon v2 local integration and PBR seam QA
+
+| Work unit | Change | Verification state |
+|---|---|---|
+| Prompt optimization | Replaced ratio-greedy selection with bounded 0/1 knapsack under exact character budget; mutually exclusive terms are resolved before optimization | New tests included in existing planning-adapter workflow; exact-head CI pending reconciliation |
+| Local diffusion | Added preset/tag-aware Visual Lexicon positive tokens with a hard 900-character token budget and full prompt-length guard | Regression test added; local inference quality not claimed |
+| Offline generator | Added preset, positive/negative guidance, selected term IDs and independent runtime cost/budget to the offline game plan and engineering handoff | Determinism/conflict/budget test added; Canvas runtime does not execute every planned effect |
+| CPU PBR bake | Replaced non-periodic sampling with periodic multi-octave material noise and wrapped derivative sampling for seamless map borders | Added edge-equality coverage for albedo, normal, ORM, curvature, weathering and height maps across seven material families |
+| Godot material | Existing StandardMaterial3D template retains explicit ORM channel mapping and Compatibility-safe feature scope | String-contract tests added; real Godot import/round-trip remains open |
+
+### Code checkpoint and exact-head discipline
+
+- Latest code head before documentation: 4d4579c0bcc8239a84c1e56c59ff236fbd5081d4.
+- Exact-head workflow results were not fully available at checkpoint time. Wait for all required workflow families on the final documentation-updated SHA before claiming green.
+- Added one required test file, src/lib/bakeTextures.test.ts; no new production runtime file, package, model weights, server or duplicate registry.
+- PR #116 remains Draft/open/unmerged. main unchanged.
+
+### Resume from this point
+
+1. Reconcile exact-head CI on the final docs SHA; repair only observed regressions.
+2. Implement bounded browser PNG encoding for the CPU-baked maps and validate per-file/project budgets.
+3. Route encoded maps through the existing canonical project asset store and export bundle; avoid a second manifest or store.
+4. Package the existing .tres builder output with correctly resolved res:// texture paths.
+5. Run headless Godot import and material round-trip tests.
+6. Continue perceptual prompt/seed corpus review, eight-view identity review and physical low-end Android RAM/CPU/thermal profiling.
