@@ -2083,3 +2083,10 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - No new source/test file, package, dependency, runtime or parallel humanoid generator was added. The validator is structural rest-pose QA; it does not prove deformation quality, animation quality or photorealism.
 - Code commits: 19a0147a8248ede155d4e81463a0e07ea896eb22 and 2fede9a9fc976cc4893733fc1f4185f603998cef. Exact-head CI for 2fede9a9fc976cc4893733fc1f4185f603998cef is queued; acceptance is pending its result.
 - The owned Mungil RGBA art-style/scene renderer is still under algorithm-level comparison with QEngine's SVG scene path. It has not been copied or declared integrated in this increment.
+
+
+### Exact-head verification — 2026-12-27
+
+- Follow-up cleanup commit 16b7ed6e5a527a4dfe382ef4f4f080aeb63136b3 removed an unused stored rig-validation payload and replaced repeated parent-name scans with a bounded name Set. The validation remains fail-closed and the rig hierarchy remains part of the mesh hash.
+- All six exact-head PR workflows passed on code head 16b7ed6e5a527a4dfe382ef4f4f080aeb63136b3: Validate QEngine Web, QEngine MCP Bridge, Secret scanning, Build/Deploy QEngine Web, QEngine Agent API Container and Chromium desktop/mobile E2E.
+- This verifies the current code head. Subsequent documentation-only commits still require a fresh exact-head CI check before final acceptance.
