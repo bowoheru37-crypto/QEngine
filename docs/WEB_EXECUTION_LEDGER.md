@@ -1977,3 +1977,15 @@ This entry supersedes older live-status snapshots below it or above it when they
 - **Implementation result:** image-generation cancellation now aborts capability negotiation and generation fetch; Inspector assets can be explicitly persisted through the canonical Project Asset Library importer with `source: generated`; the browser E2E verifies downloaded bytes and recovery after full page reload and local project reopening.
 - **Remaining external acceptance:** live stable-diffusion.cpp model inference/CORS and physical itel A70 memory/thermal/30-minute soak are still **NOT RUN / NOT VERIFIED** because the CI environment has no user-owned model host or attached target device. Do not infer hardware acceptance from Lighthouse or simulated device memory.
 - **PR decision:** PR #115 remains **Draft** pending the owner-side physical device/live-host acceptance evidence. No merge or main-branch mutation was performed.
+
+## Art Style Intelligence Foundation — 2026-12-27
+
+- Scope: strengthen the existing canonical `server/creativeVariation.ts` art-direction layer; no parallel generator, renderer, asset manifest or provider was introduced.
+- Added typed art-style families and structured profiles for photorealistic, semi-realistic, anime/cel, pixel art, watercolor, hand-painted, low-poly, stylized 3D, isometric, comic ink, dark fantasy, vector-flat and clay/toon.
+- Each profile now carries rendering, form/anatomy, edge, material and visual quality guidance. Profile selection deterministically constrains palette, line language and surface treatment.
+- Expanded prompt style inference so named styles can be recognized without a separately supplied `visualStyle` field.
+- Added tests for style-family resolution, profile-specific prompt conditioning, quality gates and honest adaptive fallback for unknown styles.
+- Updated `docs/LOCAL_AI_GENERATION_CONTRACT.md` with style ownership, constraint precedence and evidence boundaries.
+- Branch: `feat/art-style-intelligence-foundation`.
+- Verification status: source/test/docs changes committed to the feature branch; CI and type-check results are pending PR execution. No live diffusion render, 3D export, rigging or physical Android result is claimed.
+- Next: run exact-head CI, repair any regression, then inspect the resulting diff and merge readiness before promotion.
