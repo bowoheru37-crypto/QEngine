@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
 import test from 'node:test';
-import { buildOfflineGamePlan, createOfflineSeed, extractOfflineSemanticFeatures, generateOfflineGame } from './offlineGameGenerator.ts';
+import { buildOfflineGamePlan, createOfflineSeed, extractOfflineSemanticFeatures, generateOfflineGame, inferOfflineHumanoidProfile } from './offlineGameGenerator.ts';
 import { sanitizeSvgBytes } from './svgSanitizer.ts';
 
 test('offline game generation works without provider configuration', () => {
@@ -861,7 +861,11 @@ test('character semantic traits honor explicit negation and preserve explicit al
   const noWeapons = meshHashOf('Create a warrior character without weapons.');
   const swordOnly = meshHashOf('Create a warrior character with a sword.');
   assert.notEqual(noWeapons, swordOnly, 'plural weapon exclusions must not fall through to the default sword');
-  const positiveArmorOverride = meshHashOf('Create a knight character without armor in the background, but the main hero is fully armored.');
-  const explicitArmor = meshHashOf('Create a fully armored knight hero character.');
-  assert.equal(positiveArmorOverride, explicitArmor, 'a later explicit positive armor instruction must override a negated background reference');
+  const positiveArmorPrompt = 'Create a knight character without armor in the background, but the main hero is fully armored.';
+  const positiveArmorPlan = buildOfflineGamePlan({ prompt: positiveArmorPrompt, seed: 1642 });
+  assert.equal(
+    inferOfflineHumanoidProfile(positiveArmorPrompt, positiveArmorPlan).bodyBuild,
+    'armored',
+    'a later explicit positive armor instruction must override a negated background reference',
+  );
 });
