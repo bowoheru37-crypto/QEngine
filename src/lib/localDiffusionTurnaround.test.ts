@@ -247,6 +247,29 @@ test('turnaround consistency validator detects duplicate payloads, non-uniform d
   assert.ok(driftReport.issues.some((issue) => /scale.*drift/i.test(issue)));
   assert.ok(driftReport.issues.some((issue) => /baseline drift/i.test(issue)));
   assert.ok(driftReport.issues.some((issue) => /palette drift/i.test(issue)));
+  assert.ok(driftReport.verticalCentroidDriftRatio !== null);
+  assert.ok(driftReport.topAlignmentDriftRatio !== null);
+  assert.ok(driftReport.luminanceDrift !== null);
+  assert.ok(driftReport.notanRatioSpread !== null);
+
+  // New structural/lighting metrics reject vertical, opposing-width and Notan inconsistencies.
+  const advancedDrift = consistentMetrics.map((metric, idx) => idx === 4
+    ? {
+        ...metric,
+        centroidYRatio: metric.centroidYRatio + 0.2,
+        topYRatio: metric.topYRatio + 0.2,
+        bboxWidthRatio: metric.bboxWidthRatio * 2,
+        meanLuminance: metric.meanLuminance + 90,
+        notanLightRatio: 1,
+      }
+    : metric);
+  const advancedReport = validateLocalDiffusionTurnaround(frames, advancedDrift);
+  assert.equal(advancedReport.passed, false);
+  assert.ok(advancedReport.issues.some((issue) => /vertical subject-centroid drift/i.test(issue)));
+  assert.ok(advancedReport.issues.some((issue) => /top\/head alignment drift/i.test(issue)));
+  assert.ok(advancedReport.issues.some((issue) => /opposing-view silhouette width mismatch/i.test(issue)));
+  assert.ok(advancedReport.issues.some((issue) => /luminance drift/i.test(issue)));
+  assert.ok(advancedReport.issues.some((issue) => /Notan light-ratio spread/i.test(issue)));
 });
 
 test('regenerateLocalDiffusionTurnaroundView keeps shared set seed, side map and reference anchor', async () => {
