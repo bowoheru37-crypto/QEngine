@@ -2479,3 +2479,21 @@ Resume rule: poll CI for the commit above first. Do not soften seam assertions. 
 - Code head `da182eb06ef14a7b4d243e16221ef45c61321fc7` — deterministic planning adapter PASS; root build/typecheck PASS; Validate PASS; Build/Deploy PASS; Secret Scanning PASS; MCP Bridge PASS; Agent API Container PASS.
 - Chromium desktop/mobile E2E was cancelled before the test job initialized its container and before any test step ran. A job-only retry was also cancelled before execution. Treat E2E as PENDING/UNVERIFIED, not passed or failed by application behavior.
 - The documentation update will trigger a fresh exact-head run. Keep PR #116 Draft until the new E2E and all other required checks finish green.
+
+
+## 2026-12-28 — Exact-head verification after PBR seam repair
+
+Tested SHA: `fea489bd9924f2cc9844317fd18a0810d722913c` (includes PBR repair commit `1848bf0773f00c10d8fae67bb1690a05642a3131`).
+
+| Workflow family | Result | Run |
+|---|---|---|
+| Validate QEngine Web | PASS; planning adapter incl. strict PBR seam suite, production build/typecheck, lint, world/asset contracts and Docker smoke | 52150487905 |
+| QEngine Agent API Container | PASS | 52150487885 |
+| Build and deploy QEngine Web | PASS | 52150487845 |
+| QEngine MCP Bridge | PASS | 52150487856 |
+| Secret scanning | PASS | 52150487843 |
+| QEngine Web E2E | CANCELLED during container initialization before checkout/tests; targeted rerun also cancelled | 52150487861 |
+
+This is 5 workflow families passed, 1 unverified due infrastructure cancellation. Do not count E2E as passed. The subsequent documentation-only update has a new SHA and requires fresh exact-head CI. PR #116 remains Draft/open/unmerged; main unchanged.
+
+Next: secure a non-cancelled desktop/mobile E2E run. Then implement bounded PNG/WebP encoding and connect encoded PBR maps to existing canonical asset records/store/bundle and GeneratedGame/export paths; validate actual Godot import/material round-trip. Keep issues #22/#36 open until their own acceptance evidence passes.
