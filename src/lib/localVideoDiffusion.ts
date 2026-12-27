@@ -168,13 +168,13 @@ export async function generateLocalDiffusionVideo(
 ): Promise<LocalVideoDiffusionResult> {
   const base = normalizeLocalDiffusionBaseUrl(options.baseUrl);
   const prompt = options.prompt.normalize('NFC').trim();
-  const role: LocalDiffusionAssetRole = /\\b(character|humanoid|person|warrior|knight|mage|hero|creature|monster)\\b/i.test(prompt)
+  const role: LocalDiffusionAssetRole = /\b(character|humanoid|person|warrior|knight|mage|hero|creature|monster)\b/i.test(prompt)
     ? 'character'
     : 'scene';
   const lexiconBudget = Math.max(0, Math.min(900, MAX_PROMPT_LENGTH - prompt.length - 160));
   const visualDirection = buildLocalDiffusionVisualDirection(prompt, role, 'balanced', lexiconBudget);
   const conditionedPrompt = visualDirection.positive
-    ? `${prompt}\\n\\nVisual Lexicon v2 (${visualDirection.presetId ?? 'scene-adaptive'}): ${visualDirection.positive}`
+    ? `${prompt}\n\nVisual Lexicon v2 (${visualDirection.presetId ?? 'scene-adaptive'}): ${visualDirection.positive}`
     : prompt;
   const negativePrompt = (options.negativePrompt ?? '').trim();
   const width = options.width ?? 256;
