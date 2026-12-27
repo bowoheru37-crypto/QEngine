@@ -786,3 +786,24 @@ test('offline humanoid geometry follows explicit held-item type and left/right h
   assert.equal(new Set(propHashes).size, propHashes.length,
     'handedness and torch, shield, lantern, spellbook and orb prompts must compile to distinct mesh geometry');
 });
+
+test('same character prompt produces seed-varied geometry with deterministic replay and eight-view identity', () => {
+  const prompt = 'Create a fantasy ranger character with a short bow and leather cloak';
+  const sourceMeshHash = (seed: number): string => {
+    const game = generateOfflineGame({ prompt, seed });
+    const atlas = game.bundledAssets?.find((asset) => asset.id.startsWith('offline-8dir-'));
+    assert.ok(atlas, 'character generation must emit an eight-direction atlas');
+    const svg = decodeURIComponent(atlas.dataUrl.slice(atlas.dataUrl.indexOf(',') + 1));
+    const hashes = [...svg.matchAll(/<g data-view="[^"]+"[^>]*data-mesh-hash="([a-f0-9]+)"/g)]
+      .map((match) => match[1]!);
+    assert.equal(hashes.length, 8, 'all canonical yaw views must be present');
+    assert.equal(new Set(hashes).size, 1, 'one generated character must retain a single mesh identity across all yaw views');
+    return hashes[0]!;
+  };
+
+  const first = sourceMeshHash(9120);
+  const replay = sourceMeshHash(9120);
+  const alternate = sourceMeshHash(9121);
+  assert.equal(first, replay, 'same prompt and seed must reproduce the exact humanoid geometry');
+  assert.notEqual(first, alternate, 'a new variation seed must change the actual humanoid silhouette geometry');
+});
