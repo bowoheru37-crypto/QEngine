@@ -12,6 +12,7 @@ import {
   type LocalDiffusionOptions,
   LOCAL_DIFFUSION_CAMERA_VIEWS,
 } from './localDiffusion.ts';
+import type { VisualTier } from './visualLexicon.ts';
 
 export const LOCAL_DIFFUSION_TURNAROUND_VIEWS = LOCAL_DIFFUSION_CAMERA_VIEWS.slice(0, 8);
 
@@ -19,6 +20,7 @@ export interface LocalDiffusionTurnaroundOptions extends Omit<LocalDiffusionOpti
   prompt: string;
   role?: LocalDiffusionAssetRole;
   seed?: number;
+  visualTier?: VisualTier;
   onProgress?: (completed: number, total: number, view: LocalDiffusionCameraView) => void;
 }
 
@@ -413,8 +415,9 @@ function buildTurnaroundViewPrompt(params: {
   viewIndex: number;
   setSeed: number;
   referenceConditioningApplied: boolean;
+  visualTier?: VisualTier;
 }): string {
-  const { prompt, role, view, viewIndex, setSeed, referenceConditioningApplied } = params;
+  const { prompt, role, view, viewIndex, setSeed, referenceConditioningApplied, visualTier } = params;
   // Keep turnaround rules in extraDirective so buildLocalDiffusionPrompt runs
   // constructive planning and variation checks solely on the clean user brief.
   const viewIdentityRules = [
@@ -436,7 +439,8 @@ function buildTurnaroundViewPrompt(params: {
     view,
     setSeed,
     prompt,
-    viewIdentityRules
+    viewIdentityRules,
+    visualTier
   );
 }
 
@@ -475,6 +479,7 @@ export async function regenerateLocalDiffusionTurnaroundView(
     viewIndex,
     setSeed,
     referenceConditioningApplied,
+    visualTier: options.visualTier,
   });
   const image = await generateLocalDiffusionImage({
     baseUrl: options.baseUrl,
@@ -527,6 +532,7 @@ export async function generateLocalDiffusionTurnaround(
       viewIndex: index,
       setSeed: seed,
       referenceConditioningApplied,
+      visualTier: options.visualTier,
     });
     const image = await generateLocalDiffusionImage({
       baseUrl: options.baseUrl,
