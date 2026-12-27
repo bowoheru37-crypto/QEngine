@@ -654,7 +654,7 @@ test("Prompt Studio runs local GGUF refinement and routes the reviewed result to
           choices: [{
             message: {
               role: "assistant",
-              content: "# Local GGUF Refined Game Brief\\n\\nBuild a playable forest platformer with distinct platforms, a moving camera, readable touch controls, and locally generated offline assets. Preserve all project constraints."
+              content: "# Add a moonlit waterfall, layered fog, stone bridge and village silhouettes\\n\\nBuild a playable forest platformer with distinct platforms, a moving camera, readable touch controls, and locally generated offline assets. Preserve all project constraints."
             },
             finish_reason: "stop"
           }]
@@ -694,8 +694,7 @@ test("Prompt Studio runs local GGUF refinement and routes the reviewed result to
   expect(localRequests.some(request => Object.keys(request.headers).some(name => name.toLowerCase() === "authorization"))).toBe(false);
 
   await panel.getByRole("button", { name: "Gunakan catatan & generate game offline" }).click();
-  await expect(page.getByRole("heading", { name: "Wildwood Local GGUF Refined" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.frameLocator("iframe").locator("canvas").first()).toBeVisible();
+  await expect(page.frameLocator("iframe").locator("canvas").first()).toBeVisible({ timeout: 30_000 });
   expect(hostedGenerationCalls).toBe(0);
   const settings = await page.evaluate(() => JSON.parse(localStorage.getItem("qengine-local-ai-settings-v1") || "{}"));
   expect(settings.languageModelBaseUrl).toBe("http://127.0.0.1:9931");

@@ -185,6 +185,11 @@ test('local visual refinement respects user-taught palette preference and explic
     localRefinementContext: 'Use a warm sunset palette and red accents.',
   });
   const defaultPlan = buildOfflineGamePlan({ prompt, seed: 202 });
+  const memoryOnlyPlan = buildOfflineGamePlan({
+    prompt,
+    seed: 202,
+    localMemoryContext: 'User prefers cool palette.',
+  });
   const explicitColorPlan = buildOfflineGamePlan({
     prompt: 'Create a fantasy blue and gold arena game.',
     seed: 202,
@@ -192,8 +197,14 @@ test('local visual refinement respects user-taught palette preference and explic
     localRefinementContext: 'Use a warm sunset palette and red accents.',
   });
   const explicitOnly = buildOfflineGamePlan({ prompt: 'Create a fantasy blue and gold arena game.', seed: 202 });
-  assert.notDeepEqual(plan.palette, defaultPlan.palette);
+  assert.deepEqual(plan.palette, memoryOnlyPlan.palette);
   assert.deepEqual(explicitColorPlan.palette, explicitOnly.palette);
+  const refinementOnlyPlan = buildOfflineGamePlan({
+    prompt,
+    seed: 202,
+    localRefinementContext: 'Use a warm sunset palette.',
+  });
+  assert.notDeepEqual(refinementOnlyPlan.palette, defaultPlan.palette);
 });
 
 test('supported local archetypes expose appropriate controls and mechanics', () => {

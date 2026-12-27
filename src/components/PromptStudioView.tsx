@@ -14,7 +14,7 @@ import type { BundledGameAsset } from '../types/game';
 interface PromptStudioViewProps {
   onSendToGenerator: (
     promptText: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean; localRefinementContext?: string }
   ) => void;
   qualityPreset?: QualityPresetId;
   memoryScope?: string;
