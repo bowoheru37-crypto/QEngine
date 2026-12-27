@@ -1,4 +1,8 @@
 import { VISUAL_LEXICON, type VisualTier } from './visualLexicon.ts';
+import { listStoredAssets, saveStoredAssets } from './assetStore';
+import { inspectProjectAssetFile } from './projectAssetImport';
+import { sha256Hex } from './projectAssetBundle';
+import type { QEngineAssetRecord } from '../types/assets';
 
 export type ProceduralMaterialKind = 'stone' | 'wood' | 'metal' | 'soil' | 'fabric' | 'organic' | 'generic';
 export interface WeatheringIntensity {
@@ -397,4 +401,153 @@ export function buildGodotPresetMaterialTres(options: {
     ormPath: options.ormPath,
     normalScale: options.normalScale,
   });
+}
+
+
+export type BakedTextureMapName = keyof BakedTextureSet['maps'];
+export interface EncodedBakedTextureSet {
+  blobs: Record<BakedTextureMapName, Blob>;
+  formats: Record<BakedTextureMapName, 'png' | 'webp'>;
+  totalBytes: number;
+}
+export interface EncodeBakedTextureOptions {
+  /** WebP is lossy; it is therefore allowed only for the perceptual albedo map. */
+  albedoFormat?: 'png' | 'webp';
+  maxTotalBytes?: number;
+  signal?: AbortSignal;
+}
+const MAX_ENCODED_TEXTURE_SET_BYTES = 12 * 1024 * 1024;
+const MAX_ENCODED_TEXTURE_MAP_BYTES = 3 * 1024 * 1024;
+const TEXTURE_MAP_NAMES: readonly BakedTextureMapName[] = [
+  'albedo', 'normal', 'orm', 'curvature', 'weathering', 'height',
+];
+
+/** Encodes maps sequentially to keep the transient canvas allocation bounded on mobile. */
+export async function encodeBakedTextureSet(
+  baked: BakedTextureSet,
+  options: EncodeBakedTextureOptions = {},
+): Promise<EncodedBakedTextureSet> {
+  if (!baked || baked.schemaVersion !== 1 || !baked.maps) throw new TypeError('BAKED_TEXTURE_SET_INVALID');
+  const maxTotalBytes = options.maxTotalBytes ?? MAX_ENCODED_TEXTURE_SET_BYTES;
+  if (!Number.isSafeInteger(maxTotalBytes) || maxTotalBytes < 1 || maxTotalBytes > MAX_ENCODED_TEXTURE_SET_BYTES) {
+    throw new RangeError('BAKED_TEXTURE_ENCODE_BUDGET_INVALID');
+  }
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    throw new Error('BAKED_TEXTURE_CANVAS_UNAVAILABLE');
+  }
+
+  const blobs = {} as Record<BakedTextureMapName, Blob>;
+  const formats = {} as Record<BakedTextureMapName, 'png' | 'webp'>;
+  let totalBytes = 0;
+
+  for (const name of TEXTURE_MAP_NAMES) {
+    abortIfNeeded(options.signal);
+    const map = baked.maps[name];
+    if (!map || map.width !== baked.width || map.height !== baked.height
+      || map.data.byteLength !== map.width * map.height * 4) {
+      throw new TypeError('BAKED_TEXTURE_MAP_INVALID');
+    }
+    const format = name === 'albedo' ? (options.albedoFormat ?? 'png') : 'png';
+    const mimeType = format === 'webp' ? 'image/webp' : 'image/png';
+    const canvas = document.createElement('canvas');
+    canvas.width = map.width;
+    canvas.height = map.height;
+    try {
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('BAKED_TEXTURE_CANVAS_CONTEXT_UNAVAILABLE');
+      const image = context.createImageData(map.width, map.height);
+      image.data.set(map.data);
+      context.putImageData(image, 0, 0);
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((value) => {
+          if (!value) reject(new Error('BAKED_TEXTURE_ENCODE_FAILED'));
+          else resolve(value);
+        }, mimeType, format === 'webp' ? 0.9 : undefined);
+      });
+      abortIfNeeded(options.signal);
+      if (blob.type !== mimeType || blob.size <= 0 || blob.size > MAX_ENCODED_TEXTURE_MAP_BYTES) {
+        throw new Error('BAKED_TEXTURE_ENCODED_MAP_INVALID');
+      }
+      totalBytes += blob.size;
+      if (!Number.isSafeInteger(totalBytes) || totalBytes > maxTotalBytes) {
+        throw new Error('BAKED_TEXTURE_ENCODED_SET_LIMIT');
+      }
+      blobs[name] = blob;
+      formats[name] = format;
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+  return { blobs, formats, totalBytes };
+}
+
+/**
+ * Persists the encoded PBR maps through QEngine's canonical IndexedDB asset
+ * store. Content hashes make IDs stable; existing matching assets are reused.
+ * The asset-store transaction remains the authority for quotas and races.
+ */
+export async function persistBakedTextureSet(
+  projectId: string,
+  baked: BakedTextureSet,
+  encoded: EncodedBakedTextureSet,
+  options: { signal?: AbortSignal } = {},
+): Promise<Record<BakedTextureMapName, QEngineAssetRecord>> {
+  if (!projectId || !/^[a-zA-Z0-9_-]{1,80}$/.test(projectId)) throw new TypeError('ASSET_PROJECT_ID_INVALID');
+  const existing = await listStoredAssets(projectId);
+  const byChecksum = new Map(existing.map((asset) => [asset.sha256, asset]));
+  const newByChecksum = new Map<string, QEngineAssetRecord>();
+  const entries: Array<{ asset: QEngineAssetRecord; blob: Blob }> = [];
+  const result = {} as Record<BakedTextureMapName, QEngineAssetRecord>;
+  const preset = (baked.presetId ?? 'custom').replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 32);
+
+  for (const name of TEXTURE_MAP_NAMES) {
+    abortIfNeeded(options.signal);
+    const blob = encoded.blobs[name];
+    const format = encoded.formats[name];
+    if (!(blob instanceof Blob) || !['png', 'webp'].includes(format)) {
+      throw new TypeError('BAKED_TEXTURE_ENCODED_MAP_INVALID');
+    }
+    if (name !== 'albedo' && format !== 'png') throw new TypeError('BAKED_TEXTURE_DATA_MAP_MUST_BE_LOSSLESS');
+    const fileName = `qengine-${baked.material}-${preset}-${name}-${baked.seed}.${format}`;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const inspected = inspectProjectAssetFile(fileName, bytes);
+    if (inspected.kind !== 'image' || inspected.format !== format
+      || inspected.width !== baked.width || inspected.height !== baked.height) {
+      throw new Error('BAKED_TEXTURE_MEDIA_VALIDATION_FAILED');
+    }
+    const digest = await sha256Hex(bytes);
+    const cached = byChecksum.get(digest) ?? newByChecksum.get(digest);
+    if (cached) {
+      if (cached.format !== format || cached.width !== baked.width || cached.height !== baked.height) {
+        throw new Error('BAKED_TEXTURE_CHECKSUM_METADATA_CONFLICT');
+      }
+      result[name] = cached;
+      continue;
+    }
+    const id = `asset_${digest.slice(0, 32)}`;
+    const asset: QEngineAssetRecord = {
+      id,
+      name: fileName,
+      path: `assets/image/${id}.${format}`,
+      kind: 'image',
+      format,
+      mimeType: format === 'webp' ? 'image/webp' : 'image/png',
+      sizeBytes: blob.size,
+      sha256: digest,
+      importedAt: new Date().toISOString(),
+      source: 'generated',
+      validation: 'validated',
+      preview: { available: true, mode: 'image' },
+      dependencies: [],
+      width: baked.width,
+      height: baked.height,
+    };
+    newByChecksum.set(digest, asset);
+    entries.push({ asset, blob });
+    result[name] = asset;
+  }
+  abortIfNeeded(options.signal);
+  if (entries.length) await saveStoredAssets(projectId, entries, options);
+  return result;
 }
