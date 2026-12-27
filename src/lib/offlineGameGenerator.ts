@@ -11,7 +11,7 @@ import {
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import { hasNegatedPromptMatch, hasPositivePromptMatch, isPromptClauseNegatedAt } from './promptSemantics';
 import { bytesToBase64 } from './gameAssets';
-import { VISUAL_LEXICON, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from './visualLexicon.ts';
+import { VISUAL_LEXICON, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, visualTierForQualityPreset, type VisualTier } from './visualLexicon.ts';
 import { resolveOfflineMusicMode, synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
 import {
   createCreativeSeed32,
@@ -35,6 +35,8 @@ export interface OfflineGameOptions {
   visualStyle?: string;
   /** Independent prompt/runtime quality tier for the shared visual lexicon. */
   visualTier?: VisualTier;
+  /** Existing engine performance profile; mapped to the shared visual tier when no override is supplied. */
+  qualityPreset?: 'low-entry-android' | 'mid-mobile' | 'desktop-ultra';
 }
 
 export interface OfflineGamePlan {
@@ -312,7 +314,7 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     /\b(human|person|man|woman|boy|girl|humanoid|warrior|knight|samurai|mage|wizard|hero|guardian|paladin|hunter|ranger|archer|fighter|soldier|rogue|assassin|character|karakter|protagonist|npc|avatar|sprite|gadis|pria|wanita|pendekar|ksatria|prajurit|pejuang|tokoh|pahlawan|musuh)\b/i,
   );
   const constructionPlan = characterAsset ? buildConstructiveDrawingPlan(prompt, seed, visualStyle) : null;
-  const visualTier = input.visualTier ?? 'balanced';
+  const visualTier = input.visualTier ?? visualTierForQualityPreset(input.qualityPreset);
   const visualPreset = resolveVisualPreset(prompt);
   const visualTags = resolveOfflineVisualTags(prompt, characterAsset ? 'character' : 'scene', visualPreset?.preset.tags ?? []);
   const visualSelection = selectVisualTerms(
