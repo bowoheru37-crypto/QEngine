@@ -10,7 +10,7 @@ import {
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import { hasPositivePromptMatch, isPromptClauseNegatedAt } from './promptSemantics';
 import { bytesToBase64 } from './gameAssets';
-import { synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
+import { resolveOfflineMusicMode, synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
 import {
   createCreativeSeed32,
   createProceduralRefinementSchedule,
@@ -1199,11 +1199,11 @@ function buildOfflineCameraStudyAtlas(plan: OfflineGamePlan, mesh: OfflineHumano
 
 function buildOfflineAudioAsset(plan: OfflineGamePlan, sourcePrompt: string): BundledGameAsset {
   const fallbackMode = plan.archetype === 'puzzle' ? 'ambient' : plan.archetype === 'arena' ? 'soundtrack' : 'bgm';
-  const hasExplicitMode = hasPositivePromptMatch(sourcePrompt, /\b(ambient|soundtrack|soundtrack music|jingle|short theme|background music|bgm)\b/i);
+  const mode = resolveOfflineMusicMode(sourcePrompt, fallbackMode);
   const music = synthesizeOfflineMusicWav({
     prompt: sourcePrompt + ' ' + plan.theme + ' ' + plan.genre + ' ' + plan.archetype + ' game soundtrack',
     seed: hash32(plan.fingerprint + ':' + plan.seed + ':audio:' + plan.theme + ':' + plan.archetype),
-    mode: hasExplicitMode ? undefined : fallbackMode,
+    mode,
     sampleRate: 22_050,
     durationSec: plan.archetype === 'puzzle' ? 12 : plan.archetype === 'arena' ? 10 : 9,
   });
