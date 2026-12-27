@@ -2803,3 +2803,12 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - The test suite includes deep lexicon validation, negation/Indonesian aliases, online/offline tier mapping, bounded receipts, local diffusion exclusions, role vocabulary/selection, audio-only isolation and built-in skill retrieval precision.
 - Automated acceptance is complete for this branch head. Manual acceptance remains open: real model inference/visual review, eight-view identity/anatomy quality, Godot editor PBR save/reopen, and physical low-entry Android performance/thermal/memory profiling. Do not mark these complete based on headless CI.
 - Main remains unchanged; PR remains Draft and is not merged.
+
+
+
+## 2026-12-28 — Latest documentation head verification
+
+- Latest branch head at this checkpoint: `81355e2597048dc66eb379ad84c9178474e2c677` (documentation/status-only follow-up after implementation head `9cb1e87bd5353e286c2ea5584e559dc02f6b4b66`).
+- All six workflows passed again on the documentation head: Validate `52191253980`; Agent API `52191254015`; MCP `52191254004`; Secret Scanning `52191254050`; site build `52191253985`; E2E `52191253965`.
+- E2E included Redis, IndexedDB, PWA, mobile/game/offline browser tests, Godot 4 headless export, three Lighthouse audits and Web Vitals thresholds. All passed.
+- Manual perceptual/model/device/editor acceptance remains open; PR #120 remains Draft and main remains unchanged.
