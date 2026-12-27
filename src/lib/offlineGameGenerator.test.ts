@@ -741,6 +741,18 @@ test('offline humanoid geometry follows explicit held-item type and left/right h
     prompt: 'Create a fantasy mage character holding a shield in her right hand',
     seed: 817,
   });
+  const rightLantern = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a lantern in her right hand',
+    seed: 817,
+  });
+  const rightBook = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a spellbook in her right hand',
+    seed: 817,
+  });
+  const rightOrb = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding an orb in her right hand',
+    seed: 817,
+  });
 
   const sharedMeshHash = (game: ReturnType<typeof generateOfflineGame>): string => {
     const atlas = game.bundledAssets?.find((asset) => asset.role === 'spritesheet');
@@ -752,9 +764,15 @@ test('offline humanoid geometry follows explicit held-item type and left/right h
     return hashes[0]!;
   };
 
-  const leftTorchHash = sharedMeshHash(leftTorch);
-  const rightTorchHash = sharedMeshHash(rightTorch);
-  const rightShieldHash = sharedMeshHash(rightShield);
-  assert.notEqual(leftTorchHash, rightTorchHash, 'explicit hand selection must change actual mesh geometry');
-  assert.notEqual(rightTorchHash, rightShieldHash, 'held-item semantics must change actual mesh geometry');
+  const propHashes = [
+    sharedMeshHash(leftTorch),
+    sharedMeshHash(rightTorch),
+    sharedMeshHash(rightShield),
+    sharedMeshHash(rightLantern),
+    sharedMeshHash(rightBook),
+    sharedMeshHash(rightOrb),
+  ];
+  assert.notEqual(propHashes[0], propHashes[1], 'explicit hand selection must change actual mesh geometry');
+  assert.equal(new Set(propHashes).size, propHashes.length,
+    'handedness and torch, shield, lantern, spellbook and orb prompts must compile to distinct mesh geometry');
 });
