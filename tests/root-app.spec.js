@@ -1420,3 +1420,22 @@ test("Mungil workbench compiles, previews, imports and exports source, bytecode 
   await page.locator('input[type="file"]').setInputFiles({ name: wasmDownload.suggestedFilename(), mimeType: "application/wasm", buffer: await readFile(wasmPath) });
   await expect(page.getByRole("status")).toContainText("Modul WASM berhasil divalidasi");
 });
+
+
+test("offline generator asks for a primary genre instead of silently choosing arena for racing prompts", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await mockExternalServices(page);
+  await page.goto("/");
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill(
+    "Create a racing game with puzzle-like navigation tiles and a neon HUD."
+  );
+  await page.getByRole("button", { name: "Buat Game" }).click();
+
+  const clarification = page.getByRole("region", { name: "Konfirmasi spesifikasi game" });
+  await expect(clarification).toBeVisible();
+  await expect(clarification).toContainText(/genre racing/i);
+  await expect(clarification.getByRole("combobox", { name: "Genre offline yang dipilih" })).toBeVisible();
+  await expect(clarification.getByRole("button", { name: "Ubah prompt" })).toBeVisible();
+  await expect(clarification.getByRole("button", { name: "Konfirmasi & buat" })).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+});
