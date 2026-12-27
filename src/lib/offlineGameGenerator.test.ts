@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { VISUAL_LEXICON } from './visualLexicon.ts';
 import { Script } from 'node:vm';
 import test from 'node:test';
 import { buildOfflineGamePlan, createOfflineSeed, extractOfflineSemanticFeatures, generateOfflineGame, inferOfflineHumanoidProfile } from './offlineGameGenerator.ts';
@@ -871,4 +872,22 @@ test('character semantic traits honor explicit negation and preserve explicit al
     'armored',
     'a later explicit positive armor instruction must override a negated background reference',
   );
+});
+
+test('Visual Lexicon plan is carried into offline generator artifacts with prompt and runtime budgets', () => {
+  const prompt = 'Underwater coral reef exploration game with a diver character and realistic water';
+  const first = buildOfflineGamePlan({ prompt, seed: 4412, visualTier: 'potato' });
+  const replay = buildOfflineGamePlan({ prompt, seed: 4412, visualTier: 'potato' });
+  assert.equal(first.visualLexicon.presetId, 'underwater');
+  assert.equal(first.visualLexicon.tier, 'potato');
+  assert.ok(first.visualLexicon.positivePrompt.length <= 900);
+  assert.ok(first.visualLexicon.runtimeCost <= first.visualLexicon.runtimeBudget);
+  assert.deepEqual(first.visualLexicon, replay.visualLexicon);
+  for (const group of VISUAL_LEXICON.conflicts) {
+    assert.ok(group.filter((id) => first.visualLexicon.selectedTermIds.includes(id)).length <= 1);
+    assert.ok(group.filter((id) => first.visualLexicon.runtimeTermIds.includes(id)).length <= 1);
+  }
+  const game = generateOfflineGame({ prompt, seed: 4412, visualTier: 'potato' });
+  assert.match(game.engineeringPrompt, /Visual Lexicon v2/);
+  assert.match(game.engineeringPrompt, /runtime terms are a plan/i);
 });
