@@ -857,9 +857,27 @@ export function App() {
 
   const runGenerationRequest = useCallback(async (
     promptToUse: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean; localMemoryContext?: string; localOnly?: boolean; localRefinementContext?: string }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean; localMemoryContext?: string; localOnly?: boolean; localRefinementContext?: string; skipOfflinePreflight?: boolean }
   ) => {
     const assetsToUse = options?.assets ?? attachedAssets;
+    const askOfflineClarification = async (): Promise<boolean> => {
+      const { analyzeOfflineGamePrompt } = await import('./lib/offlineGameGenerator');
+      const analysis = analyzeOfflineGamePrompt(promptToUse);
+      if (analysis.status !== 'clarify' || !analysis.clarification) return false;
+      setGameClarification({
+        prompt: promptToUse,
+        question: analysis.clarification.question,
+        options: [...analysis.clarification.options],
+        selected: analysis.clarification.options[0] ?? '',
+        generationOptions: options,
+      });
+      setActiveTab('generator');
+      setView('home');
+      return true;
+    };
+    if (!options?.skipOfflinePreflight && (options?.localOnly || isStaticPagesWithoutBackend())) {
+      if (await askOfflineClarification()) return;
+    }
     setActiveTab('generator');
     setSubmittedPrompt(promptToUse);
     setGameScore(0);
@@ -918,6 +936,7 @@ export function App() {
           res.status === 429 ||
           (res.status === 503 && /AI_PROVIDER_NOT_CONFIGURED|GEMINI_API_KEY_MISSING|OPENAI_API_KEY_MISSING|provider AI/i.test(providerError));
         if (canUseOfflineFallback) {
+          if (!options?.skipOfflinePreflight && await askOfflineClarification()) return;
           await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '', options?.localRefinementContext ?? '');
           return;
         }
@@ -1005,6 +1024,7 @@ export function App() {
     } catch (err) {
       const isAbort = err instanceof DOMException && err.name === 'AbortError';
       if (!isAbort && err instanceof TypeError) {
+        if (!options?.skipOfflinePreflight && await askOfflineClarification()) return;
         await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '', options?.localRefinementContext ?? '');
       } else {
         notify(
@@ -1034,18 +1054,6 @@ export function App() {
     }
 
     if (options?.localOnly || isStaticPagesWithoutBackend()) {
-      const { analyzeOfflineGamePrompt } = await import('./lib/offlineGameGenerator');
-      const analysis = analyzeOfflineGamePrompt(promptToUse);
-      if (analysis.status === 'clarify' && analysis.clarification) {
-        setGameClarification({
-          prompt: promptToUse,
-          question: analysis.clarification.question,
-          options: [...analysis.clarification.options],
-          selected: analysis.clarification.options[0] ?? '',
-          generationOptions: options,
-        });
-        return;
-      }
       setGameClarification(null);
       await runGenerationRequest(promptToUse, options);
       return;
@@ -1737,7 +1745,7 @@ export function App() {
                       const generationOptions = gameClarification.generationOptions;
                       setPrompt(clarifiedPrompt);
                       setGameClarification(null);
-                      void runGenerationRequest(clarifiedPrompt, generationOptions);
+                      void runGenerationRequest(clarifiedPrompt, { ...generationOptions, skipOfflinePreflight: true });
                     }}
                     className="min-h-10 flex-1 rounded-lg bg-[#a4f36c] px-3 text-xs font-bold text-[#09121e] disabled:opacity-40"
                   >
