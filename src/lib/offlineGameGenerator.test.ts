@@ -807,3 +807,31 @@ test('same character prompt produces seed-varied geometry with deterministic rep
   assert.equal(first, replay, 'same prompt and seed must reproduce the exact humanoid geometry');
   assert.notEqual(first, alternate, 'a new variation seed must change the actual humanoid silhouette geometry');
 });
+
+test('character semantic traits honor explicit negation and preserve explicit alternatives', () => {
+  const meshHashOf = (prompt: string): string => {
+    const game = generateOfflineGame({ prompt, seed: 1642 });
+    const atlas = game.bundledAssets?.find((asset) => asset.name.startsWith('Offline 8-Direction Character Atlas'));
+    assert.ok(atlas, 'character prompt must produce the canonical eight-direction atlas');
+    const svg = decodeURIComponent(atlas.dataUrl.split(',', 2)[1] ?? '');
+    const match = svg.match(/data-mesh-hash="([a-f0-9]+)"/i);
+    assert.ok(match, 'atlas must expose the source mesh fingerprint');
+    return match[1]!;
+  };
+
+  const helmet = meshHashOf('Create a knight hero character wearing a helmet.');
+  const noHelmet = meshHashOf('Create a knight hero character without a helmet.');
+  assert.notEqual(helmet, noHelmet, 'an explicit helmet exclusion must remove the knight default headgear');
+
+  const cloak = meshHashOf('Create a knight hero character wearing a cloak.');
+  const noCloak = meshHashOf('Create a knight hero character without a cloak.');
+  assert.notEqual(cloak, noCloak, 'an explicit cloak exclusion must remove the knight default cape');
+
+  const armed = meshHashOf('Create an unarmored warrior character with a sword.');
+  const unarmed = meshHashOf('Create an unarmored warrior character, unarmed and with no weapon.');
+  assert.notEqual(armed, unarmed, 'unarmed prompts must not fall through to the default sword geometry');
+
+  const noArmor = meshHashOf('Create a knight character without armor, wearing a crown and holding a staff.');
+  const armored = meshHashOf('Create an armored knight character wearing a crown and holding a staff.');
+  assert.notEqual(noArmor, armored, 'an explicit armor exclusion must override the knight body-build default');
+});
