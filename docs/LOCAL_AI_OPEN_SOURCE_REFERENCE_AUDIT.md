@@ -229,3 +229,12 @@ QEngine already had `measureTurnaroundFrameRgba` and `validateLocalDiffusionTurn
 A measured gap was that the canonical report did not expose vertical centroid/top alignment, opposing-view width/height mismatch, silhouette-height coefficient of variation, mean luminance or Notan light-ratio spread. These metrics were implemented directly in the existing canonical file, with regression tests in its existing test file. This is an original QEngine implementation informed by the gap analysis; no source code was copied from the unlicensed MungilEngine repository.
 
 The checks remain objective pixel statistics, not proof of identity, anatomy correctness, photorealism or artistic quality. Human visual review and real rendered frame inputs are still required. No dependency, new source file, model weight, remote service or second verifier was added.
+
+
+## 2026-12-27 — User-owned repository authorization and new assimilation result
+
+The user confirmed that all GitHub repositories connected to their account are their own projects and authorized selective copy/adaptation into QEngine. Accordingly, missing root LICENSE files in those connected user-owned repositories are not, by themselves, a reason to reject reuse. This authorization does not establish ownership of third-party code, assets, datasets or model weights embedded in those repositories; those still need provenance review.
+
+- MungilEngine/src/engine/multiViewConsistency.ts and src/engine/humanoidGenerator.ts were re-examined. The unique bilateral rig-rest-pose checks were adapted into the existing QEngine offline humanoid generator and test file.
+- The owned Mungil RGBA art-style filter and seeded scene renderer were inspected. Their current output is a bounded raster RGBA buffer and depends on Mungil art-style specifications and image encoding helpers. QEngine's current canonical scene pipeline is SVG-based. No direct renderer transplant was made in this increment because an adapter, output contract, memory budget and visual regression corpus must first be designed against QEngine's existing asset schema.
+- This is a selective adaptation, not a wholesale merge of MungilEngine. No new QEngine source file or dependency was introduced.
