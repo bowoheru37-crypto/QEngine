@@ -1,0 +1,116 @@
+# QEngine Visual Lexicon Ecosystem v1 — Execution Plan
+
+- Date: 2026-12-28
+- Status: implementation in progress; acceptance is evidence-gated
+- Base: `main` at `d86052716b06577143fcc22fda04293c2aae2529`
+- Branch: `feat/visual-lexicon-ecosystem-v1`
+- Canonical specification: `docs/QENGINE_VISUAL_LEXICON_V2.md`
+- Canonical implementation: `src/lib/visualLexicon.ts`
+- Cross-cutting contracts: `docs/LOCAL_AI_GENERATION_CONTRACT.md`
+- Related open issues: #22 (semantic prompt), #104 (camera/turnaround), #105 (procedural assets/audio), #109 (local AI memory/skills), #112 (mobile/security acceptance)
+
+## Objective
+
+Make the existing 170-term Visual Lexicon consistently influence the correct stages of prompt planning, offline generation, online creative variation, local diffusion prompt construction, PBR baking and asset export—while preserving a single canonical lexicon, prompt/runtime separation, user constraints, deterministic seeds, mobile budgets and capability honesty.
+
+This plan extends the already merged PR #116 foundation. It must not recreate its delivered modules or reopen already accepted CI claims.
+
+## Existing baseline verified from main
+
+- `src/data/visual-lexicon-v2.json`: 170 terms, 15 categories, 147 promptable and 23 runtime-only terms, five conflict groups, ten presets, and tier runtime budgets 28/55/110.
+- `src/lib/visualLexicon.ts`: validation, prompt-term selection with a bounded knapsack, runtime budget selection, negative prompt fragments, preset selection and Godot support metadata.
+- `server/creativeVariation.ts`: online prompt/art-direction plan uses lexicon terms and runtime plan.
+- `src/lib/offlineGameGenerator.ts`: offline game plan records lexicon preset/tier/prompts/term IDs/runtime budget.
+- `src/lib/localDiffusion.ts`: role-aware local diffusion prompts use lexicon selection.
+- `src/lib/bakeTextures.ts` and `src/components/AssetStudioView.tsx`: seeded PBR map bake and existing asset-store/graph persistence.
+- `src/lib/cameraDirections.ts`, `src/lib/constructiveDrawing.ts` and turnaround UI: camera descriptors and drawing construction plans are present.
+- Current automated tests exercise portions of selection, tier budgets, seed replay, generator artifacts and texture bake.
+
+## Findings to close
+
+1. The lexicon's public validator checks the headline counts and some fields, but does not comprehensively validate all nested record shapes, category membership, unique tags, preset contents and conflict-group integrity.
+2. Preset resolution currently uses raw substring matching. This can misclassify a longer unrelated word or a negated visual tag, and tie behavior is implicit.
+3. The app quality presets and Visual Lexicon tiers are separate enums. The offline path and server creative variation must use one explicit deterministic mapping so low-entry Android is not silently planned with the balanced default and desktop-ultra can opt into cinematic only where supported.
+4. The Visual Lexicon is used in generation internals, but the user-facing generation plan does not yet consistently expose a concise, truthful explanation of selected tier, preset, selected prompt terms and runtime modes/cost.
+5. Visual-plan provenance and evidence need to be carried through generated asset metadata without storing full prompts, credentials or large duplicate payloads.
+6. Visual term selection and runtime activation need role-aware tests so scene, character, prop, HUD, tile, spritesheet, texture, VFX, audio and source-code tasks are not all treated as the same visual problem.
+7. CI/headless tests do not prove actual image quality, real diffusion output, eight-view identity, Godot editor round-trip or physical low-end Android performance.
+
+## Implementation phases
+
+### Phase 0 — Branch and baseline
+
+- Work only on this dedicated branch, created from the current main SHA above.
+- Preserve main, merged PR #116 history, existing schemas and module ownership.
+- Re-read exact current files before each write; never use stale blob SHAs.
+- Update this plan and the execution ledger after every meaningful batch.
+
+### Phase 1 — Lexicon schema integrity and deterministic matching
+
+- Add tests first for malformed nested terms, invalid category counts, duplicate IDs/tags, invalid modes, duplicate/unknown conflict references, malformed presets and invalid tier budgets.
+- Strengthen `validateVisualLexicon` without changing valid v2 source records or breaking schema v2 compatibility.
+- Make preset/tag matching token-boundary-aware and negation-aware using the existing `promptSemantics.ts` helper; do not add another NLP library.
+- Add explicit deterministic tie-breaking and multilingual fixtures for English/Indonesian prompt variants.
+- Keep selection CPU/memory bounded and prompt character caps unchanged.
+
+### Phase 2 — One quality-tier mapping across the generation graph
+
+- Define one mapping in the lexicon owner: `low-entry-android → potato`, `mid-mobile → balanced`, `desktop-ultra → cinematic`.
+- Reuse it in online creative variation and offline game generation. Preserve explicit per-request Visual Lexicon tier override when present.
+- Pass only the canonical quality preset through existing API contracts; do not introduce a parallel settings store or provider parameter.
+- Add tests that assert tier, GPU/runtime budget and selected modes for all three profiles.
+
+### Phase 3 — Explainable plan/provenance integration
+
+- Extend existing creative/offline plan metadata with a compact versioned lexicon receipt: lexicon version, tier, preset, selected term IDs, implementation-mode buckets, runtime cost/budget and a stable prompt fingerprint.
+- Never persist raw prompt text, API keys, provider payloads or generated source in the receipt.
+- Keep existing generated-game and asset manifest contracts backward compatible; use optional fields and bounded validation.
+- Surface a compact user-facing explanation only where a plan/asset details panel already exists; avoid adding a new navigation page or duplicate dashboard.
+
+### Phase 4 — Asset-role and modality alignment
+
+- Audit current role resolvers in offline generator, local diffusion and Asset Studio.
+- Reuse one shared role vocabulary or a narrow adapter only if current enums differ materially; do not rewrite every generator.
+- Ensure prompt terms are relevant to the requested role and do not leak humanoid anatomy/character rules into props, terrain, HUD, tiles, VFX or audio.
+- Keep image prompts, runtime renderer choices, PBR bake maps and local inference capabilities as separate outputs with explicit capability labels.
+
+### Phase 5 — Perceptual QA and acceptance artifacts
+
+- Add deterministic machine-readable QA metadata for 8 directions × camera studies, identity anchors, silhouette bounds, framing, clipping, scale, pivot, and PBR map checksums.
+- Keep the canonical 8-view yaw matrix distinct from elevation/projection studies and animation-frame axes.
+- Require human review for visual identity/anatomy/occlusion/camera quality and real model inference; do not turn prompt text assertions into visual acceptance.
+- Validate PBR save/reload, asset-library persistence and Godot project export with existing store/graph/ZIP owners.
+
+### Phase 6 — Resource, regression and security verification
+
+- Test same prompt + same seed + version replay; same prompt + different seed variation; materially different prompt semantics; negation; conflict resolution; tier budgets; role correctness; cancellation and corrupt storage.
+- Run focused suites, full test suite, typecheck/lint, production build, security scanning, Agent API, MCP and desktop/mobile E2E on the exact final head.
+- Record CI workflow IDs and SHA; do not transfer results between commits.
+- Keep physical itel A70 RAM/CPU/thermal/cancellation/recovery and real Godot editor / local-model smoke as separate manual acceptance gates.
+
+## Acceptance criteria
+
+- Valid v2 JSON passes deep validation; each invalid fixture fails with a stable error code.
+- No false preset activation from substrings or negated tags.
+- Quality preset maps deterministically to the correct Visual Lexicon tier in online and offline generation.
+- Explicit user constraints and negative clauses outrank lexicon defaults.
+- Prompt selection stays within its configured character budget; runtime selection stays within the selected tier budget and conflict rules.
+- Prompt/runtime-only partition remains 147/23; no runtime-only term leaks into image prompt tokens.
+- Asset-role fixtures show relevant terms and exclude irrelevant role-specific instructions.
+- Generation receipt is bounded, versioned, reproducible and backward compatible.
+- Existing PBR map persistence/export and 8-direction camera contracts remain intact.
+- Exact-head CI passes. Manual/perceptual/device gates remain open until independently evidenced.
+
+## Rollback and safety
+
+- Preserve v2 data and public function compatibility; prefer additive optional metadata.
+- If stricter validation finds an existing data defect, repair the exact source record and tests; do not weaken validation to make it pass.
+- If quality-tier mapping or UI integration regresses low-end performance, fall back to potato/balanced safely and expose the fallback; never silently select unsupported renderer modes.
+- Do not add large dependencies or bundle model weights.
+- Do not remove old files or rewrite Git history.
+- Do not merge to main without explicit approval.
+
+## Progress log
+
+- 2026-12-28: Branch created from main SHA `d86052716b06577143fcc22fda04293c2aae2529`.
+- 2026-12-28: Mainline audit completed; confirmed Visual Lexicon v2 foundation and the gaps above. No production code changed yet at this checkpoint.
