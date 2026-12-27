@@ -153,7 +153,8 @@ test('Godot PBR package includes every lossless map and a correctly wired Standa
   ])) as EncodedBakedTextureSet['blobs'];
   const formats = Object.fromEntries(names.map((name) => [name, 'png'])) as EncodedBakedTextureSet['formats'];
   const assets = Object.fromEntries(names.map((name, index) => {
-    const id = `asset_${String(index + 1).padStart(32, '0')}`;
+    const digest = String(index + 1).padStart(64, '0');
+    const id = `asset_${digest.slice(0, 32)}`;
     const asset: QEngineAssetRecord = {
       id,
       name: `${name}.png`,
@@ -162,7 +163,7 @@ test('Godot PBR package includes every lossless map and a correctly wired Standa
       format: 'png',
       mimeType: 'image/png',
       sizeBytes: 4,
-      sha256: 'a'.repeat(64),
+      sha256: digest,
       importedAt: '2026-12-28T00:00:00.000Z',
       source: 'generated',
       validation: 'validated',
@@ -203,10 +204,11 @@ test('Godot PBR package rejects lossy data maps and unsafe asset paths', () => {
   ])) as EncodedBakedTextureSet['blobs'];
   const formats = Object.fromEntries(names.map((name) => [name, 'png'])) as EncodedBakedTextureSet['formats'];
   const assets = Object.fromEntries(names.map((name, index) => {
-    const id = `asset_${String(index + 1).padStart(32, '0')}`;
+    const digest = String(index + 101).padStart(64, '0');
+    const id = `asset_${digest.slice(0, 32)}`;
     return [name, {
       id, name: `${name}.png`, path: `assets/image/${id}.png`, kind: 'image', format: 'png',
-      mimeType: 'image/png', sizeBytes: 4, sha256: 'b'.repeat(64), importedAt: '2026-12-28T00:00:00.000Z',
+      mimeType: 'image/png', sizeBytes: 4, sha256: digest, importedAt: '2026-12-28T00:00:00.000Z',
       source: 'generated', validation: 'validated', preview: { available: true, mode: 'image' },
       dependencies: [], width: 16, height: 16,
     } as QEngineAssetRecord];
