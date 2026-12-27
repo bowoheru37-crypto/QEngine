@@ -849,7 +849,7 @@ export function App() {
 
   const runGenerationRequest = useCallback(async (
     promptToUse: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean; localMemoryContext?: string }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean; localMemoryContext?: string; localOnly?: boolean }
   ) => {
     const assetsToUse = options?.assets ?? attachedAssets;
     setActiveTab('generator');
