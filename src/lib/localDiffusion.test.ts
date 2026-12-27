@@ -522,3 +522,42 @@ test('probeLocalDiffusionRuntime emits honest live, fixture and unreachable acce
   assert.equal(down.imgGenWebp, false);
   assert.match(down.error ?? '', /ECONNREFUSED/);
 });
+
+
+test('local image generation stops before dispatch when already aborted', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let called = false;
+  await assert.rejects(
+    generateLocalDiffusionImage({
+      baseUrl: 'http://127.0.0.1:8368',
+      prompt: 'hero',
+      signal: controller.signal,
+      fetchImpl: async () => {
+        called = true;
+        return new Response(JSON.stringify({ data: [{ b64_json: encoded }] }), { status: 200 });
+      },
+    }),
+    (error: unknown) => error instanceof DOMException && error.name === 'AbortError',
+  );
+  assert.equal(called, false);
+});
+
+test('local image generation forwards AbortSignal and stops an in-flight request', async () => {
+  const controller = new AbortController();
+  const pending = generateLocalDiffusionImage({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'hero',
+    signal: controller.signal,
+    fetchImpl: async (_input, init) => {
+      assert.equal(init?.signal, controller.signal);
+      return new Promise<Response>((_resolve, reject) => {
+        controller.signal.addEventListener('abort', () => {
+          reject(new DOMException('Image generation cancelled', 'AbortError'));
+        }, { once: true });
+      });
+    },
+  });
+  controller.abort();
+  await assert.rejects(pending, (error: unknown) => error instanceof DOMException && error.name === 'AbortError');
+});

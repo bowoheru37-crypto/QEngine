@@ -1945,3 +1945,81 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - **Verified checks:** `npm run test:planning-adapter` (PASS), `npm run test:asset-manifest` (69/69 PASS), `npm run test:offline-video` (2/2 PASS), `constructiveDrawing` + `offlineMusicSynth` + `promptSemantics` (17/17 PASS), `QENGINE_BUNDLE_ANALYSIS=1 npm run build && node scripts/report-web-bundle.mjs` (PASS; `index-CgDxUvdM.js` unchanged at `100,481 B`, 35 sources, `158,636 B` sourceBytes).
 - **Honest open gates:** No `sd`/`sd-server` binary or listener at `127.0.0.1:8368` exists in this container, and no physical low-end Android device was tested. Both remain open for host/device verification.
 
+## 2026-12-27 — P0 live diffusion / visual / Android acceptance protocol
+
+- Created a dedicated QA branch `qa/live-diffusion-visual-android-acceptance` from current `main` head `4662c39f3deeedfc6845d68ffa5db459fe363977`; no source code, dependencies, model weights or production branch were modified.
+- Added the acceptance protocol to the canonical `docs/LOCAL_AI_GENERATION_CONTRACT.md` (section 20) rather than creating another overlapping policy/checklist file.
+- Defined real-runtime smoke gates for private-LAN stable-diffusion.cpp, exact-origin CORS, loaded model/capability verification, scene/character/prop/HUD prompts, seed-vs-prompt variation, asset import/reload, and explicit negative-path handling without remote fallback.
+- Defined eight-view evidence requirements: original eight images, master/derived seeds, model/reference-conditioning details, per-view 0–4 rubric, strict rejection criteria and real GLB round-trip. Explicitly state that reusing the first image as a reference is best-effort, not pose/identity locking.
+- Defined physical low-entry Android matrix: host online/offline, 20 generate/import/preview cycles, 30-minute soak, UI responsiveness/cancellation, memory/crash/network observations, no model weights in bundle and procedural fallback.
+- **Execution status:** protocol/documentation only. No live local model host or physical Android device was available to this repository session; therefore live inference, image quality, visual consistency and device acceptance remain **NOT RUN / NOT VERIFIED**. No test result is fabricated.
+- Next action is to execute the protocol on a user-owned local model host and physical Android device, attach raw evidence, then fix only defects reproduced by those tests. Keep issues #107 and #112 open until all relevant gates pass.
+
+
+## 2026-12-27 — Repair current-main CI regressions found during audit
+
+- **Regression source:** main commit `803a2c6764895661342de9f2561de9c45af121a8` reintroduced the unused root `firebase-applet-config.json`, despite `src/firebaseAuth.ts` being environment-driven and the existing PWA validation explicitly forbidding that file.
+- **Security finding:** Gitleaks reported a Firebase web API key in that generated file. Firebase web API keys are client identifiers, not service-account secrets, but must still be restricted by HTTP referrer and allowed APIs. The file was not imported by the app.
+- **Remediation in this audit branch:** remove the unreferenced generated config from the working tree, add it to `.gitignore`, and correct `.env.example` to require `VITE_FIREBASE_*` configuration only. This does not erase the file from Git history; review/rotate or restrict the Firebase key in Google Cloud Console as appropriate.
+- **E2E root cause:** `tests/shared-rate-limit.integration.mjs` used `NODE_ENV=production` with an HTTP-only loopback Redis fixture. Production correctly rejects non-HTTPS Upstash URLs, so the test server exited before exercising the limiter. The fixture now uses `NODE_ENV=test` while still configuring the shared Redis adapter; production HTTPS/required-Redis policy remains separately covered by `server/envConfig.test.ts`.
+- **Observed baseline CI at main SHA `803a2c6764895661342de9f2561de9c45af121a8`:** Validate failed at the root PWA preflight; Secret Scanning failed on the generated Firebase config; Web E2E failed because the Redis fixture URL was HTTP in production mode; Build/Deploy workflow succeeded. These failures were on the main baseline, not caused by the documentation protocol.
+- **Acceptance:** rerun Validate, Secret Scanning, Web E2E, MCP Bridge and Build/Deploy on the exact updated PR head. Do not claim repair until all applicable checks pass.
+
+
+## 2026-12-27 — Documentation ownership and duplicate audit reconciliation
+
+- Corrected the Mungil handoff so PR #79 is recorded as merged, PR #38 as historical/closed unmerged, and the former integration branch as historical. Issue #30 is explicitly open only for its remaining module/import, source-map and external host ABI work.
+- Added the mainline/PR #113 reconciliation notes to GenQ issues #103–#106 and clarified that #108 owns source provenance while #112 owns integration QA.
+- Posted concise continuity pointers to legacy Mungil issues #20–#28 and #30, and Asset Pipeline issue #36; the canonical handoff/ledger remain the sole status sources rather than duplicating tables in every issue.
+- Ran a complete recursive Git tree exact-blob comparison: 7,254 blobs, 114 duplicate groups; 111 are vendored Godot upstream templates/assets/fixtures, and the only three non-vendor groups are the intentionally shared PWA icons between the legacy app and root PWA. No unexplained exact duplicates were found outside the vendor tree; no files were deleted from those groups.
+- Semantic duplicate-symbol review and near-identical asset review remain separate tasks; this hash comparison does not claim to complete them.
+
+
+## 2026-12-27 — Repair PR #115 E2E and initial-route performance regressions
+
+- **Exact-head baseline:** PR #115 head `26ea892185398740a51e38864a2282fe80b5fa3c`. Validate, Secret Scanning and MCP Bridge passed; Web E2E failed.
+- **Root-mobile failure 1:** Prompt Studio generated a 12,196-character brief against the server's 12,000-character contract. The UI correctly disabled submission; the default selected capability descriptions were over-formatted. Compact each capability into one evidence-bearing line and shorten repeated guard text without dropping capability labels, source paths, status or activation gates.
+- **Root-mobile failure 2:** the local diffusion E2E expected the Local Diffusion Studio panel while Asset Studio correctly opened on its default 8-direction turntable tab. Update the test to explicitly select the Local AI tab; do not change the product's default tab.
+- **Lighthouse baseline:** Performance 96/96/96, Accessibility/Best Practices/SEO 100, LCP 2,521.6/2,454.8/2,512.8 ms, CLS 0.0077, TBT 3/0/0 ms, unused JS 44,739 bytes. The strict 2,500 ms per-run LCP gate failed. Lighthouse's LCP element is the initial generator H1; the dependency tree shows the 50.6 KB prompt preset catalogue loading on the initial route through the quick-preset component.
+- **Performance correction:** preserve quick preset functionality but load the preset component only after the user explicitly opens the quick-preset control. Add browser coverage proving the preset chunk is absent on initial guest load and fetched on demand.
+- **Verification status:** changes are staged on the existing PR branch; rerun exact-head Validate, full desktop/mobile E2E and three-run Lighthouse. No threshold was relaxed. The baseline failure is not represented as fixed until fresh checks pass.
+
+
+## 2026-12-27 — Second exact-head E2E result and next diagnosis
+
+- Exact head: `8f33ae925bd17a2cc8286c9bc3a107833e508aee`.
+- Validate passed, Secret Scanning passed, MCP Bridge passed, production build passed. The Pages deploy step was skipped on the pull-request event as expected.
+- Lighthouse now passed all three-run thresholds after the initial quick-preset catalogue was moved behind explicit user intent. This verifies the optimization against the workflow's three synthetic runs; it does not establish physical Android field performance.
+- Root E2E improved from 25 passed / 2 failed to 26 passed / 1 failed. The Prompt Studio overlength and Local AI tab-selection failures are no longer reported. The remaining failure is the mocked local-diffusion test: the expected generated asset row was not found after clicking Generate lokal. The test does not yet establish whether the mock request was issued, response parsing failed, asset validation failed, or UI state did not update; inspect the trace, console/network evidence and notification before changing production logic or weakening the assertion.
+- Keep PR #115 Draft and do not merge. Do not label local diffusion accepted; issue #107 remains open pending exact runtime + persistence evidence.
+
+
+## 2026-12-27 — Root-mobile local diffusion E2E root cause and correction
+
+- Latest failing head `e680ae53170f095d84c72b17117c62e4593f253d`: all 5 workflow families except Web E2E passed; root-mobile was 26 passed / 1 failed.
+- Playwright trace confirms the private local-runtime fixture completed capability handshake (HTTP 200), then received `POST /v1/images/generations` (HTTP 200) with the requested WebP payload. The UI displayed the success notification and the inspector count incremented to `Inspektor (1)`. No generation/transport failure occurred.
+- Root cause: the E2E asserted that the generated item was visible while still on the `Local AI` tab. Product behavior intentionally stages generated files in Asset Studio's `localImported`/inspector queue and keeps the Project Asset Library separate; the inspector list is rendered only after selecting `Inspektor`. The snapshot explicitly showed the Local AI tab active and the Inspector count of 1.
+- Correction is test-only: assert the successful local-generation notification and request contract, then select `Inspektor (1)` and assert the staged filename + provenance summary. No production code, API contract, CORS policy, auth boundary, runtime URL policy, resource limit, Lighthouse threshold, or low-RAM setting changed.
+- This validates staging in the UI queue, not permanent Project Asset Library persistence. A separate explicit user action / persistence test remains required before claiming durable project storage.
+- New test commit: `114892e1ecf470ac7de2b52074348657b78e15e6`. Await exact-head CI before marking the E2E failure resolved.
+
+
+## 2026-12-27 — Inspector persistence and image generation lifecycle hardening
+- Added an explicit Project Asset Library action for assets currently staged in Asset Studio's Inspector. It reuses the existing canonical byte inspection, MIME/signature checks, SHA-256 generation, count/size limits and IndexedDB write transaction rather than introducing another store or parallel import path.
+- Generated assets are labelled `source: generated` in the canonical manifest. The Inspector queue remains temporary until the user confirms persistence.
+- Added AbortController ownership and a visible cancel action for single-image local diffusion. Capability negotiation, image generation fetch and final Inspector append now honor the same abort lifecycle; cancellation cannot append a late result after optional tile refinement.
+- Added focused adapter unit coverage for already-aborted and in-flight image requests, plus browser acceptance for runtime 503 failure, cancellation, Inspector-to-library transfer, provenance, exact Blob bytes and recovery after full page reload and reopening the saved local project.
+- Synthetic browser and CI evidence is not a substitute for live local model inference or physical low-entry Android memory/thermal profiling; those remain separate acceptance gates.
+
+## 2026-12-27 — Inspector E2E locator correction and Low-RAM simulation
+- Reviewed the Playwright failure artifact and screenshot. Local image generation, 503 failure handling and cancellation reached their intended states; the test failed because it treated the Inspector card as a button and matched the newly added Project Asset Library save button instead.
+- Added semantic test IDs to Inspector collection/rows and scoped the test locator to the generated Inspector record.
+- Added a pre-load `deviceMemory = 2` browser simulation to verify automatic Low-RAM activation on a 390×844 mobile viewport, 4 denoising steps and no second-pass refinement.
+- Exact-head rerun is required before this correction can be marked verified. Physical device acceptance remains separate.
+
+## 2026-12-27 — PR #115 follow-up final automated validation
+- Exact commit `c3198d8baf33d958be3937931c1b3067152b7b09`: all five required workflow families passed (Validate, Secret Scanning, MCP Bridge, Build/Deploy workflow, QEngine Web E2E). The GitHub Pages deploy/smoke job was skipped by the workflow because this was a pull-request event.
+- Chromium desktop/mobile E2E passed including generated Inspector staging, explicit library persistence, `source: generated`, exact downloaded byte equality, full page reload and local project restoration. Runtime 503 and cancellation left Inspector unchanged; only the successful result was persisted.
+- Low-RAM regression simulates `navigator.deviceMemory=2` and confirms automatic Low-RAM mode, 4 base steps and refinement off on a narrow mobile viewport. AssetStore quota rollback, project storage bounds and object URL cleanup remain covered.
+- Three Lighthouse runs passed: performance 99 on all runs; LCP 1890.9/1892.4/1909.3 ms; CLS/TBT zero; unused JS 50,304 bytes. This is browser lab evidence, not a hardware benchmark.
+- Physical itel A70 profiling, thermal soak and live local diffusion host/model inference remain unverified. PR #115 remains Draft; no merge was performed.

@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { dataUrlToBytes } from '../lib/gameAssets';
+import type { BundledGameAsset } from '../types/game';
 import {
   deleteStoredAsset,
   getAssetStorageEstimate,
@@ -13,7 +15,7 @@ import {
   parseProjectAssetBundle,
 } from '../lib/projectAssetBundle';
 import { MAX_PROJECT_LIBRARY_IMPORT_FILE_BYTES, PROJECT_ASSET_LIBRARY_ACCEPT, inspectProjectAssetFile } from '../lib/projectAssetImport';
-import type { QEngineAssetFormat, QEngineAssetKind, QEngineAssetManifestV1, QEngineAssetRecord } from '../types/assets';
+import type { QEngineAssetFormat, QEngineAssetKind, QEngineAssetManifestV1, QEngineAssetRecord, QEngineAssetSource } from '../types/assets';
 import { getAssetProjectId } from '../lib/assetProjectIdentity';
 import { getStoredProjectGraph, saveStoredProjectGraph } from '../lib/projectGraphStore';
 import { hasMigratedLegacyGameAssetReferences, migrateLegacyGameAssetReferences, resolveLegacyGameAssetReference } from '../lib/projectAssetReferences';
@@ -25,6 +27,8 @@ interface ProjectAssetLibraryProps {
   projectId?: string;
   legacyAssetManifest?: string[];
   onRepairLegacyAssetReference?: (entry: string) => void;
+  /** Ephemeral Inspector assets that can be explicitly persisted into this project's library. */
+  pendingAssets?: BundledGameAsset[];
 }
 
 function migrateProjectGameReferences(
@@ -139,7 +143,7 @@ function errorMessage(error: unknown): string {
   return messages[code] || code;
 }
 
-export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId, projectId: explicitProjectId, legacyAssetManifest, onRepairLegacyAssetReference }) => {
+export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId, projectId: explicitProjectId, legacyAssetManifest, onRepairLegacyAssetReference, pendingAssets = [] }) => {
   const projectId = getAssetProjectId(gameId, explicitProjectId);
   const [assets, setAssets] = useState<QEngineAssetRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -215,7 +219,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
     };
   }, [projectId, selected?.id, selected?.preview.available]);
 
-  const importFiles = async (files: FileList | null) => {
+  const importFiles = async (files: FileList | readonly File[] | null, source: QEngineAssetSource = 'user-import') => {
     if (!projectId || !files?.length || busy) return;
     const incoming = Array.from(files);
     const controller = new AbortController();
@@ -247,7 +251,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           sizeBytes: storedBytes.byteLength,
           sha256: await sha256Hex(storedBuffer),
           importedAt: new Date().toISOString(),
-          source: 'user-import',
+          source,
           validation: 'partial',
           preview: { available: true, mode: kind === 'image' ? 'image' : 'audio' },
           dependencies: [],
@@ -289,6 +293,17 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       abortRef.current = null;
       setBusy(false);
     }
+  };
+
+  const saveInspectorAsset = async (asset: BundledGameAsset) => {
+    if (!projectId || busy) return;
+    const bytes = dataUrlToBytes(asset.dataUrl);
+    if (!bytes?.byteLength) {
+      setError('ASSET_STORAGE_RECORD_INVALID');
+      return;
+    }
+    const file = new File([bytes.slice().buffer as ArrayBuffer], asset.name, { type: asset.mimeType });
+    await importFiles([file], 'generated');
   };
 
   const importBundle = async (file: File | null) => {
@@ -693,7 +708,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
   }
 
   return (
-    <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#0e1625]">
+    <section data-testid="project-asset-library" className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#0e1625]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-bold">Pustaka Aset Proyek</h2>
@@ -731,6 +746,26 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       </div>
       <p className="mt-2 text-[11px] text-slate-500">Format aktif: PNG, WebP, GIF, SVG tersanitasi, MP3, OGG, WAV (maksimal 10 MB per file). ZIP aset tetap untuk transfer asset-only. ZIP graph memuat qengine.project-graph/v1, manifest bertipe, dokumen scene/map/level, dan seluruh Blob aset; path, ukuran, CRC, SHA-256, serta penutupan referensi diverifikasi sebelum penyimpanan. Graph metadata dan Blob memakai dua database IndexedDB dengan rollback kompensasi, bukan satu transaksi lintas database. Batas arsip 20 MB, hasil ekstraksi 18 MB, 200 aset. ZIP terenkripsi/ZIP64, dependensi eksternal, video, dan model 3D belum didukung.</p>
 
+      {pendingAssets.length > 0 && (
+        <section data-testid="inspector-pending-assets" className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-900 dark:bg-indigo-950/20">
+          <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">Aset dari Inspector ({pendingAssets.length})</h3>
+          <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">Aset hasil generasi atau inspeksi masih bersifat sementara. Simpan secara eksplisit ke pustaka proyek agar tetap tersedia setelah halaman dimuat ulang.</p>
+          <ul className="mt-2 space-y-2">
+            {pendingAssets.map((asset) => {
+              const supported = (PROJECT_ASSET_LIBRARY_ACCEPT.split(',').some((extension) => extension === `.${asset.format}`));
+              return (
+                <li key={asset.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0 break-all text-[11px] font-medium text-slate-700 dark:text-slate-200">{asset.name} · {asset.format.toUpperCase()} · {formatBytes(asset.byteLength)}</span>
+                  <button type="button" onClick={() => void saveInspectorAsset(asset)} disabled={busy || !supported}
+                    className="min-h-9 shrink-0 rounded-lg border border-indigo-400 px-3 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-50 dark:border-indigo-700">
+                    {supported ? `Simpan ${asset.name} ke pustaka` : 'Format belum didukung'}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {legacyEntries.length > 0 && (
         <section data-testid="legacy-asset-repair" aria-labelledby="legacy-asset-repair-title"
           className="mt-3 rounded-xl border border-amber-300 bg-amber-50/70 p-3 dark:border-amber-900 dark:bg-amber-950/20">
@@ -772,9 +807,9 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
       <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="min-h-24 rounded-xl border border-slate-200 dark:border-slate-800">
           {assets.length === 0 ? <p className="p-4 text-xs text-slate-500">Belum ada aset pada proyek ini.</p> : (
-            <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+            <ul data-testid="project-asset-library-list" className="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
               {assets.map((asset) => (
-                <li key={asset.id}>
+                <li key={asset.id} data-testid="project-asset-record" data-asset-source={asset.source}>
                   <button type="button" onClick={() => setSelectedId(asset.id)} aria-pressed={selectedId === asset.id}
                     className={`flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left ${selectedId === asset.id ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-900'}`}>
                     <span className="min-w-0"><span className="block truncate text-xs font-semibold">{asset.name}</span><span className="block text-[10px] text-slate-500">{asset.format.toUpperCase()} · {formatBytes(asset.sizeBytes)}</span></span>

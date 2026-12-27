@@ -1877,3 +1877,103 @@ The earlier in-progress snapshot above was refreshed. All four push workflows fo
 - QEngine Web E2E: run `51982502333` — success.
 
 The documentation-only reconciliation added three commits after the merge commit (README, development log and execution ledger); comparison confirms these are 3 commits ahead and 0 behind main relative to the merge commit. A fresh push validation for the latest documentation head was still in progress when queried (Validate run `51982814863`); Secret scanning run `51982814897` passed. Treat merge-commit code CI as green and latest documentation-head CI as pending until its own run completes. No source code changed in the documentation-only commits.
+
+
+## Current repository audit — 2026-12-27 (GitHub live state)
+
+This entry supersedes older live-status snapshots below it or above it when they conflict. GitHub state at audit time is authoritative.
+
+- **Repository / production baseline:** `bowoheru37-crypto/QEngine`; default branch `main`; observed main head `803a2c6764895661342de9f2561de9c45af121a8` (commit: build(docker): add local AI and API configuration build arguments).
+- **Integration PR #113:** merged at `b65faef83f6fa5c7b34943c7107c3260c14f2413`. Its post-merge push workflows Validate, Web E2E, Secret Scanning and Build/Deploy all concluded success (runs `51982502320`, `51982502333`, `51982502283`, `51982502451`). Workflow success does not independently prove a Pages publish step executed.
+- **Superseded PR #114:** closed unmerged after its unique acceptance protocol was carried forward. Its original branch and commits are preserved; no history was rewritten.
+- **Current open PR at audit:** #115, `audit/reconcile-status-docs-2026-12-27`, based directly on main head `803a2c6764895661342de9f2561de9c45af121a8`; 12 commits ahead / 0 behind at the latest inventory, 8 changed files. Scope includes canonical local generation/Mungil handoff docs, execution ledger/development chronology, environment-only Firebase config cleanup, and the shared-Redis integration fixture correction. PR is Draft.
+- **PR #115 exact-head CI:** earlier head checks are superseded by subsequent commits. A fresh exact-head run set must pass Validate, Web E2E, Secret Scanning and MCP Bridge; separately observe Build/Deploy on a push after merge. Do not use an earlier SHA's green checks as proof for the final head.
+- **Open issue inventory:** 23 open issues at initial inventory time. Current active groups include #103–#106 (GenQ ZIP assimilation/visual acceptance), #107 (local diffusion), #108 and #112 (Grok source audit vs integration QA), #109–#111 (local AI memory, 2D assets, 3D/audio/video), #96 (Firebase session restoration), #98 (production API hosting), #36 (Asset Pipeline), and legacy Mungil #20–#30. Their open state is not itself evidence of incomplete implementation; each requires criterion-by-criterion review before closure.
+- **Redundancy finding:** #108 (source inventory/provenance/selective assimilation) and #112 (integration QA/security/mobile/cleanup) are related but have distinct acceptance scopes; retain both, cross-link evidence, and avoid duplicating their checklists. #103–#106 are separate ZIP work packages, not duplicates of #107–#112. No issue was closed solely on title similarity.
+- **Canonical documentation ownership:** `docs/WEB_EXECUTION_LEDGER.md` owns live status and evidence; `docs/DEVELOPMENT_LOG.md` owns chronology; `docs/LOCAL_AI_GENERATION_CONTRACT.md` owns local generation and its acceptance protocol; `docs/INDEX.md` remains the navigation map. No new status/checklist document was introduced.
+- **Verified vs unverified boundary:** implementation and mocked CI coverage exist for local image/video adapters, seed-conditioned prompt variation, offline procedural assets, eight-direction camera prompts, shared humanoid geometry, 29-bone skinning and 19 procedural animation clips. The PR #114 protocol is documentation, not runtime proof. Live loaded-model inference/CORS, actual image quality and eight-view identity, GLB deformation/playback round-trip, and physical low-end Android/itel A70 profiling remain **NOT RUN / NOT VERIFIED** in this audit.
+- **Cost/security boundary:** paid provider inference remains disabled by default; shared Gemini Free Tier remains explicitly gated; per-user Gemini BYOK is not implemented. Local diffusion must remain loopback/private-LAN only, with no silent remote fallback and model weights outside the repository/browser bundle.
+- **Cleanup decision:** the only file removed on the audit branch is the generated, unreferenced root `firebase-applet-config.json`, after source search confirmed the app reads `VITE_FIREBASE_*` and the PWA guard explicitly forbids the file. The file remains in Git history; the generated copy is now ignored. No source modules, runtime dependencies, model weights, product assets, or historical branches were deleted. Exact duplicate-blob audit found only the expected PWA icon copies outside vendored Godot.
+- **Next actions:** (1) complete exact-head PR #115 CI and refresh mergeability; (2) merge only after all required checks pass; (3) verify post-merge Validate, E2E, Secret Scanning and Build/Deploy; (4) continue issue-specific acceptance for live local diffusion, eight-view visual consistency, GLB playback and physical low-entry Android; (5) confirm Firebase API key referrer/API restrictions in Google Cloud; (6) close only issues whose own acceptance criteria have evidence.
+
+
+### Current-main CI regression and repair checkpoint — 2026-12-27
+
+- Main SHA `803a2c6764895661342de9f2561de9c45af121a8` produced: Validate **FAIL** (root PWA preflight detects the reintroduced `firebase-applet-config.json`); Secret Scanning **FAIL** (Gitleaks flags the Firebase web API key in that generated config); Web E2E **FAIL** (shared-rate-limit integration starts a production-mode server with an HTTP loopback Redis fixture, rejected by the correct production HTTPS guard); Build/Deploy workflow **SUCCESS**.
+- The Firebase key is a public web-client identifier, not proof of a service-account credential leak. It still requires Google Cloud HTTP-referrer/API restrictions. Removing the file from the working tree does not remove its historical commit from Git.
+- Audit branch remediation: delete the unreferenced root applet config, ignore future generated copies, correct `.env.example` to environment-only Firebase config, and run the shared-rate-limit integration fixture in `NODE_ENV=test` while retaining production HTTPS assertions in `server/envConfig.test.ts`.
+- These are narrowly scoped corrections to a verified CI regression; no runtime dependency or duplicate Firebase configuration owner is introduced.
+- **Status:** remediation committed to the audit branch; exact-head CI is required before merge. Preserve `main` until validation passes.
+
+
+### Exact duplicate-blob audit — 2026-12-27
+
+- Inspected the complete recursive Git tree for `main` (7,254 blob entries; GitHub reported `truncated=false`) and grouped files by identical Git blob SHA.
+- Found 114 identical-blob groups. 111 groups are within the vendored `engine/godot/` tree (including repeated upstream build templates, editor assets and test fixtures); these are expected vendor/test reuse and are not deletion candidates.
+- The only three groups outside `engine/godot/` are the identical `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` files shared between `apps/qengine-prompt-studio/` and `public/`. These are intentionally retained while the legacy static fallback and root PWA are separate deployable apps.
+- **Result:** no unexplained exact duplicate blobs were identified outside the vendored Godot tree. No files were deleted. This hash-based pass does not detect semantically duplicated functions/classes or near-identical assets; source-level symbol ownership and dependency audit remain separate checks.
+
+
+### Branch inventory — 2026-12-27
+
+- GitHub returned 52 repository branches in the branch inventory, including `main`, the current audit branch, several historical `integration/*` branches, legacy `dev/*`/feature branches, release branches and the superseded QA branch for PR #114.
+- No branch was deleted or force-updated. Branch names alone do not establish whether a branch is stale, merged, or still contains unique work.
+- Before branch cleanup, compare each branch head with current `main`, map it to merged/open/closed PRs, check unique commits and unmerged files, and preserve any branch referenced by an open issue or user workflow. The user's branch-history preservation requirement remains in force.
+- Current PR inventory after superseding #114: PR #115 is the only open PR. PR #113 is merged; PR #114 is closed unmerged with its branch retained.
+
+
+### PR #115 exact-head E2E diagnosis and focused remediation — 2026-12-27
+
+- Head `26ea892185398740a51e38864a2282fe80b5fa3c`: Validate PASS; Secret Scanning PASS; MCP Bridge PASS; Web E2E FAIL.
+- Web E2E root-mobile: 25 passed, 2 failed. Prompt Studio's default compiled brief was 12,196 chars, exceeding the API/UI hard limit of 12,000; the button was correctly disabled. Remediation compacts capability evidence into single lines and shortens repeated guard prose while retaining source paths and activation conditions.
+- Local diffusion test expected the Local Diffusion Studio panel while the component was on the default 8-Arah tab. The test now explicitly selects the existing Local AI tab; product default behavior is unchanged.
+- Lighthouse: performance 96/96/96; accessibility/best-practices/SEO 100; LCP 2,521.6/2,454.8/2,512.8 ms (two individual runs exceed the strict 2,500 ms gate); CLS 0.0077; TBT 3/0/0 ms; unused JS 44,739 bytes. LCP element is the initial generator H1. Network dependency tree shows the 50.6 KB prompt preset catalogue loading on initial route via quick-preset chips.
+- Remediation defers the existing quick-preset component until explicit user intent and adds E2E coverage for no initial chunk request + on-demand loading. The 2,500 ms threshold remains unchanged.
+- Fresh exact-head CI is required before PR readiness. Keep PR #115 Draft until all required workflows pass.
+
+
+### PR #115 exact-head CI correction — head `8f33ae925bd17a2cc8286c9bc3a107833e508aee`
+
+- Validate QEngine Web run `52024053666`: PASS (production build/Docker smoke, PWA and Prompt Studio static checks).
+- Secret Scanning run `52024053788`: PASS.
+- MCP Bridge run `52024053671`: PASS.
+- Build and verify production site run `52024053665`: PASS; Pages deploy/smoke job SKIPPED because the run was triggered by a PR.
+- QEngine Web E2E run `52024053698`: FAIL. Project IndexedDB and legacy PWA browser suites passed; root React mobile/game/offline suite had 26 passed and 1 failed. Lighthouse audit and strict three-run thresholds passed.
+- Remaining root-mobile failure: mocked local diffusion test could not find the expected generated asset row after generation. Need inspect the trace, request/response, console and notification to isolate whether it is a fixture, parser/validation, or state/UI problem. Do not change the production pipeline or loosen the assertion without evidence.
+- The Prompt Studio default brief-length failure and Local AI tab-selection failure from the preceding head no longer appear in the latest run. Preserve this as historical diagnosis; do not repeat the fixes.
+- PR #115 remains Draft; no merge. Main remains unchanged. Live diffusion host, visual output review, GLB playback, physical Android, Firebase auth device acceptance and production Express API deployment remain unverified.
+
+
+## 2026-12-27 — Root-mobile local diffusion E2E root cause and correction
+
+- Latest failing head `e680ae53170f095d84c72b17117c62e4593f253d`: all 5 workflow families except Web E2E passed; root-mobile was 26 passed / 1 failed.
+- Playwright trace confirms the private local-runtime fixture completed capability handshake (HTTP 200), then received `POST /v1/images/generations` (HTTP 200) with the requested WebP payload. The UI displayed the success notification and the inspector count incremented to `Inspektor (1)`. No generation/transport failure occurred.
+- Root cause: the E2E asserted that the generated item was visible while still on the `Local AI` tab. Product behavior intentionally stages generated files in Asset Studio's `localImported`/inspector queue and keeps the Project Asset Library separate; the inspector list is rendered only after selecting `Inspektor`. The snapshot explicitly showed the Local AI tab active and the Inspector count of 1.
+- Correction is test-only: assert the successful local-generation notification and request contract, then select `Inspektor (1)` and assert the staged filename + provenance summary. No production code, API contract, CORS policy, auth boundary, runtime URL policy, resource limit, Lighthouse threshold, or low-RAM setting changed.
+- This validates staging in the UI queue, not permanent Project Asset Library persistence. A separate explicit user action / persistence test remains required before claiming durable project storage.
+- New test commit: `114892e1ecf470ac7de2b52074348657b78e15e6`. Await exact-head CI before marking the E2E failure resolved.
+
+
+## 2026-12-27 — P0 Inspector persistence and generation lifecycle hardening
+- Closed the implementation gap between Inspector staging and durable Project Asset Library storage with an explicit user action. The existing import pipeline remains canonical; persisted generated records use `source: generated`.
+- Single-image local diffusion now propagates AbortSignal to capability and generation requests, exposes a cancel control, and checks cancellation before any staged asset is appended.
+- Added exact-head browser acceptance for runtime failure with no partial Inspector item, user cancellation with no late asset, Inspector → IndexedDB save, provenance, exact downloaded byte equality, full page reload, local project reopening, and preview/blob recovery.
+- Added focused adapter unit tests for already-aborted and in-flight image requests. Existing Low-RAM policy remains 384px / 4 base steps / refinement off; three-run Lighthouse and desktop/mobile Chromium acceptance remain required on the exact resulting PR head.
+- **Verification pending for this commit:** source/type checks, Secret Scanning, MCP Bridge, Web E2E and Build/Deploy must pass on the final exact commit SHA. Physical itel A70 RAM/thermal profiling and live loaded-model inference remain NOT RUN until actual host/device evidence is attached.
+
+## 2026-12-27 — Follow-up Playwright diagnosis and Low-RAM coverage
+- The first follow-up exact-head E2E run reached the new generated-Inspector flow; runtime failure and cancellation checks passed and the generated file was visible in the Inspector. The only failure was a test locator contract: it selected a new Project Asset Library save button by accessible name instead of the Inspector asset card, then expected Inspector provenance text on that button.
+- Added stable `data-testid` hooks for the Inspector asset collection and each Inspector asset record; the test now scopes to the actual Inspector row and cannot collide with the separate explicit-save action.
+- Extended the narrow mobile browser test to simulate `navigator.deviceMemory = 2` before app initialization and assert Low-RAM auto-detection, 4 base steps and refinement disabled. Existing Low-RAM sanitization tests enforce the 384px/4-step/off budget; Lighthouse continues to enforce three mobile performance samples.
+- Fresh exact-head CI on the corrected commit is pending. The prior run's Lighthouse three-run thresholds passed; the root-app E2E suite had one locator-only assertion failure. No application runtime, security limit or API contract was relaxed.
+- Physical itel A70 RAM/thermal/long-soak validation and live local-model inference remain NOT RUN / NOT VERIFIED.
+
+## 2026-12-27 — Final automated acceptance result for PR #115 follow-up
+- **Exact tested commit:** `c3198d8baf33d958be3937931c1b3067152b7b09` on `audit/reconcile-status-docs-2026-12-27`.
+- **GitHub Actions:** Validate QEngine Web PASS (`52039053350`); Secret Scanning PASS (`52039053417`); MCP Bridge PASS (`52039053356`); Build and deploy workflow PASS (`52039053345`, Pages deployment job skipped on the pull-request event); QEngine Web E2E PASS (`52039053400`). Result: **5/5 workflow families PASS**.
+- **Desktop/mobile E2E:** project-scoped IndexedDB asset-store tests, legacy PWA browser tests, root React mobile/game/offline tests, Inspector-to-library persistence/reload/Blob equality, runtime 503 negative path, image AbortSignal cancellation, low-RAM browser simulation and headless Godot validation all passed.
+- **Mobile performance:** three Lighthouse runs passed thresholds. Performance `99/99/99`, accessibility `100/100/100`, best-practices `100/100/100`, SEO `100/100/100`; LCP `1890.9 / 1892.4 / 1909.3 ms`; CLS `0 / 0 / 0`; TBT `0 / 0 / 0 ms`; unused JS `50,304 B` (64.93% lower than the recorded `143,445 B` baseline).
+- **Low-RAM/memory bounds:** browser simulation uses `navigator.deviceMemory=2`; Low-RAM auto-detection selected 4 base steps and refinement off. Existing sanitizer tests enforce the 384px image budget; storage validation enforces per-file/project bounds, quota failure rollback and URL revocation. These are synthetic/automated limits, not a physical RAM/thermal measurement.
+- **Implementation result:** image-generation cancellation now aborts capability negotiation and generation fetch; Inspector assets can be explicitly persisted through the canonical Project Asset Library importer with `source: generated`; the browser E2E verifies downloaded bytes and recovery after full page reload and local project reopening.
+- **Remaining external acceptance:** live stable-diffusion.cpp model inference/CORS and physical itel A70 memory/thermal/30-minute soak are still **NOT RUN / NOT VERIFIED** because the CI environment has no user-owned model host or attached target device. Do not infer hardware acceptance from Lighthouse or simulated device memory.
+- **PR decision:** PR #115 remains **Draft** pending the owner-side physical device/live-host acceptance evidence. No merge or main-branch mutation was performed.

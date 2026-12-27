@@ -11,3 +11,6 @@ test-results/
 artifacts/
 coverage/
 .lighthouseci/
+
+# Generated Firebase applet configuration; use VITE_FIREBASE_* environment variables instead.
+firebase-applet-config.json

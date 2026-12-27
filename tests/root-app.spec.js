@@ -649,6 +649,7 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   await expect(preview).toContainText("server/mungilPlanningAdapter.ts");
   await expect(preview).toContainText("QENGINE_MUNGIL_PLANNING_ENABLED=true");
   await expect(preview).toContainText("Disabled by default");
+  await expect(page.getByRole("button", { name: /Generate Playable Game dari Brief Ini/ })).toBeEnabled();
 
   await page.getByRole("button", { name: /Generate Playable Game dari Brief Ini/ }).click();
   await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
@@ -659,19 +660,26 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   expect(submitted[0].prompt).toContain("src/lib/localDiffusionTurnaround.ts");
   expect(submitted[0].prompt).toContain("server/mungilPlanningAdapter.ts");
   expect(submitted[0].prompt).toContain("QENGINE_MUNGIL_PLANNING_ENABLED=true");
-  expect(submitted[0].prompt).toContain("Jangan menganggap URL repository");
+  expect(submitted[0].prompt).toContain("A repository URL is not proof of access");
 });
 
-test("Firebase auth stays unloaded on guest home and initializes when account UI opens", async ({ page }) => {
+test("Firebase auth and quick prompt presets stay unloaded until user intent", async ({ page }) => {
   const firebaseChunkRequests = [];
+  const presetChunkRequests = [];
   page.on("request", request => {
     if (request.url().includes("firebaseAuth-") || request.url().includes("firebase-")) firebaseChunkRequests.push(request.url());
+    if (/promptPresets-[^/]+\.js/.test(request.url())) presetChunkRequests.push(request.url());
   });
 
   await mockExternalServices(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
   expect(firebaseChunkRequests).toHaveLength(0);
+  expect(presetChunkRequests).toHaveLength(0);
+
+  await page.getByRole("button", { name: "Tampilkan preset cepat" }).click();
+  await expect(page.getByRole("button", { name: "Space Boss Shooter" })).toBeVisible();
+  await expect.poll(() => presetChunkRequests.length, { timeout: 5000 }).toBe(1);
 
   await page.getByRole("button", { name: "Menu lainnya" }).click();
   await expect(page.getByText("Menu Studio")).toBeVisible();
@@ -697,8 +705,11 @@ test("starter game payload is fetched only after the user selects the starter ga
   await expect.poll(() => starterChunkRequests.length).toBe(1);
 });
 
-test("Project Asset Studio remains usable on a narrow mobile viewport", async ({ page }) => {
+test("Project Asset Studio remains usable on a narrow mobile viewport and detects Low-RAM devices", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "deviceMemory", { configurable: true, value: 2 });
+  });
   await mockExternalServices(page);
   await page.route("**/api/games/generate-stream", route => {
     const body = [
@@ -723,6 +734,10 @@ test("Project Asset Studio remains usable on a narrow mobile viewport", async ({
 
   const library = page.getByRole("heading", { name: "Pustaka Aset Proyek" });
   await expect(library).toBeVisible();
+  await expect(page.getByRole("button", { name: "Low-RAM: ON" })).toBeVisible();
+  await page.getByRole("button", { name: "Local AI", exact: true }).click();
+  await expect(page.getByLabel("Base denoising steps")).toHaveValue("4");
+  await expect(page.getByLabel("Second-pass refinement")).toHaveValue("off");
   const png = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAAWgmWQ0AAAAASUVORK5CYII=",
     "base64"
@@ -758,8 +773,10 @@ test("Project Asset Studio remains usable on a narrow mobile viewport", async ({
 test("Asset Studio generates an image through a mocked private local diffusion runtime", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockExternalServices(page);
-  const webp = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==";
+  const webp = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89";
   let generationRequest = null;
+  let failNextImageGeneration = false;
+  let delayNextImageGeneration = false;
   await page.route("http://127.0.0.1:8368/**", async route => {
     const corsHeaders = {
       "access-control-allow-origin": "*",
@@ -781,6 +798,20 @@ test("Asset Studio generates an image through a mocked private local diffusion r
     }
     if (url.pathname === "/v1/images/generations") {
       generationRequest = route.request().postDataJSON();
+      if (failNextImageGeneration) {
+        failNextImageGeneration = false;
+        return route.fulfill({ status: 503, contentType: "text/plain", headers: corsHeaders, body: "runtime fixture unavailable" });
+      }
+      if (delayNextImageGeneration) {
+        delayNextImageGeneration = false;
+        await new Promise(resolve => setTimeout(resolve, 1400));
+        try {
+          await route.fulfill({ status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify({ data: [{ b64_json: webp }] }) });
+        } catch {
+          // The browser aborted this request; a late fixture response must not stage an asset.
+        }
+        return;
+      }
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -809,6 +840,7 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
   await page.getByRole("button", { name: "Buat game baru" }).click();
   await page.getByRole("button", { name: "Asset Studio" }).click();
+  await page.getByRole("button", { name: "Local AI", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Local Diffusion Studio" })).toBeVisible();
   await page.getByRole("button", { name: "Hubungkan" }).click();
@@ -823,14 +855,37 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   await page.getByLabel("Base denoising steps").selectOption("8");
   await page.getByLabel("Second-pass refinement").selectOption("balanced");
   await page.getByLabel("Seed (kosong = acak)").fill("4242");
-  await page.getByRole("button", { name: "Generate lokal" }).click();
 
-  const generatedAssetRow = page.getByRole("button", { name: "qengine-character-right-90-4242-s8-r6.webp", exact: false }).first();
-  await expect(generatedAssetRow).toBeVisible();
-  await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 base steps \+ 6 second-pass steps · seed 4242/);
+  // Runtime failure must not stage or persist a partial asset.
+  failNextImageGeneration = true;
+  await page.getByRole("button", { name: "Generate lokal" }).click();
+  await expect(page.getByRole("button", { name: "Generate lokal" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Inspektor (0)" })).toBeVisible();
+
+  // Cancellation aborts the in-flight fetch and must leave the Inspector unchanged.
+  delayNextImageGeneration = true;
+  await page.getByRole("button", { name: "Generate lokal" }).click();
+  await expect(page.getByRole("button", { name: "Batalkan generasi gambar" })).toBeVisible();
+  await page.getByRole("button", { name: "Batalkan generasi gambar" }).click();
+  await expect(page.getByText("Generasi gambar dibatalkan. Tidak ada aset yang ditambahkan.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Inspektor (0)" })).toBeVisible();
+  await page.waitForTimeout(1500);
+
+  // Only this successful request may add an item to the temporary Inspector queue.
+  await page.getByRole("button", { name: "Generate lokal" }).click();
+  await expect(page.getByText("Aset character berhasil dibuat secara lokal. Seed: 4242.")).toBeVisible();
   expect(generationRequest).not.toBeNull();
   expect(generationRequest.output_format).toBe("webp");
   expect(generationRequest.size).toBe("512x512");
+
+  // Local diffusion stages generated files in Asset Studio's inspector queue;
+  // it does not silently write them into the separate Project Asset Library.
+  await page.getByRole("button", { name: "Inspektor (1)" }).click();
+  const generatedAssetRow = page.getByTestId("asset-studio-inspector-assets")
+    .getByTestId("asset-studio-inspector-asset")
+    .filter({ hasText: "qengine-character-right-90-4242-s8-r6.webp" }).first();
+  await expect(generatedAssetRow).toBeVisible();
+  await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 base steps \+ 6 second-pass steps · seed 4242/);
   expect(generationRequest.prompt).toContain('"seed":4242');
   expect(generationRequest.prompt).toContain('"negative_prompt":"blurry, malformed anatomy, watermark"');
   expect(generationRequest.prompt).toContain("QEngine asset role: character");
@@ -838,6 +893,48 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   expect(generationRequest.prompt).toContain('"hires":{"enabled":true');
   expect(generationRequest.prompt).toContain('"denoising_strength":0.28');
   expect(generationRequest.prompt).toContain('"target_width":512,"target_height":512,"steps":6');
+
+  const assetName = "qengine-character-right-90-4242-s8-r6.webp";
+  const pendingAssets = page.getByTestId("inspector-pending-assets");
+  await expect(pendingAssets).toContainText(assetName);
+  await pendingAssets.getByRole("button", { name: `Simpan ${assetName} ke pustaka` }).click();
+  await expect(page.getByText(/1 file berhasil diimpor; 0 duplikat dilewati/)).toBeVisible();
+
+  const projectLibrary = page.getByTestId("project-asset-library");
+  const savedRow = projectLibrary.getByTestId("project-asset-library-list").locator("li").filter({ hasText: assetName });
+  await expect(savedRow).toHaveAttribute("data-asset-source", "generated");
+  await savedRow.getByRole("button").click();
+  const preview = projectLibrary.getByTestId("project-asset-preview");
+  await expect(preview.locator(`img[alt="${assetName}"]`)).toBeVisible();
+
+  const storedDownloadPromise = page.waitForEvent("download");
+  await preview.getByRole("button", { name: "Unduh" }).click();
+  const storedDownload = await storedDownloadPromise;
+  const storedChunks = [];
+  for await (const chunk of await storedDownload.createReadStream()) storedChunks.push(chunk);
+  const expectedWebpBytes = Buffer.from(webp, "base64");
+  expect(Buffer.concat(storedChunks).equals(expectedWebpBytes)).toBe(true);
+
+  // Full reload, reopen the same local game, then verify persisted metadata, preview and exact Blob bytes.
+  await page.reload();
+  await page.getByRole("button", { name: "Arcade", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Riwayat Lokal Perangkat" })).toBeVisible();
+  await page.getByRole("button", { name: "Buka di Studio" }).first().click();
+  await expect(page.getByRole("button", { name: "Buat game baru" })).toBeVisible();
+  await page.getByRole("button", { name: "Buat game baru" }).click();
+  await page.getByRole("button", { name: "Asset Studio", exact: true }).click();
+  const recoveredLibrary = page.getByTestId("project-asset-library");
+  const recoveredRow = recoveredLibrary.getByTestId("project-asset-library-list").locator("li").filter({ hasText: assetName });
+  await expect(recoveredRow).toHaveAttribute("data-asset-source", "generated");
+  await recoveredRow.getByRole("button").click();
+  const recoveredPreview = recoveredLibrary.getByTestId("project-asset-preview");
+  await expect(recoveredPreview.locator(`img[alt="${assetName}"]`)).toBeVisible();
+  const recoveredDownloadPromise = page.waitForEvent("download");
+  await recoveredPreview.getByRole("button", { name: "Unduh" }).click();
+  const recoveredDownload = await recoveredDownloadPromise;
+  const recoveredChunks = [];
+  for await (const chunk of await recoveredDownload.createReadStream()) recoveredChunks.push(chunk);
+  expect(Buffer.concat(recoveredChunks).equals(expectedWebpBytes)).toBe(true);
 
   const overflow = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,

@@ -78,6 +78,7 @@ export function App() {
   const [godotEcosystem, setGodotEcosystem] = useState<GodotEcosystemStats | null>(null);
   const [godotLoading, setGodotLoading] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [promptPresetsOpen, setPromptPresetsOpen] = useState(false);
   const [proofOpen, setProofOpen] = useState(false);
   const [driveModalOpen, setDriveModalOpen] = useState(false);
 
@@ -1685,10 +1686,20 @@ export function App() {
               )}
             </form>
 
-            <div className="flex items-center justify-center gap-2">
-              <React.Suspense fallback={null}>
-                <PromptPresetSuggestions onSelect={setPrompt} />
-              </React.Suspense>
+            <div className="flex flex-col items-center justify-center gap-2">
+              <button
+                type="button"
+                aria-expanded={promptPresetsOpen}
+                onClick={() => setPromptPresetsOpen((open) => !open)}
+                className="min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-[#a4f36c]"
+              >
+                {promptPresetsOpen ? 'Tutup preset cepat' : 'Tampilkan preset cepat'}
+              </button>
+              {promptPresetsOpen && (
+                <React.Suspense fallback={<span role="status" className="text-xs text-slate-500">Memuat preset...</span>}>
+                  <PromptPresetSuggestions onSelect={(value) => { setPrompt(value); setPromptPresetsOpen(false); }} />
+                </React.Suspense>
+              )}
             </div>
           </div>
         </main>
@@ -1786,6 +1797,7 @@ export function App() {
                 gameId={activeGame.id}
                 projectId={activeGame.projectId}
                 legacyAssetManifest={activeGame.assetManifest}
+                pendingAssets={attachedAssets}
                 onRepairLegacyAssetReference={(entry) => {
                   const updatedGame: GeneratedGame = {
                     ...activeGame,

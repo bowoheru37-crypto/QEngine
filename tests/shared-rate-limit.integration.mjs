@@ -29,7 +29,8 @@ async function startApp(port) {
   const child = spawn('bun', ['server.ts'], {
     env: {
       ...process.env,
-      NODE_ENV: 'production',
+      // The fixture uses local HTTP; production HTTPS enforcement is covered by envConfig tests.
+      NODE_ENV: 'test',
       PORT: String(port),
       TRUST_PROXY_HOPS: '0',
       UPSTASH_REDIS_REST_URL: `http://127.0.0.1:${redisPort}`,

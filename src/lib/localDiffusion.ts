@@ -489,6 +489,7 @@ export async function generateLocalDiffusionImage(
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
     throw new Error('LOCAL_DIFFUSION_SEED_INVALID');
   }
+  if (options.signal?.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
 
   // Native stable-diffusion.cpp controls are carried by its documented extension tag.
   const nativeArgs = {
@@ -523,11 +524,13 @@ export async function generateLocalDiffusionImage(
     }),
     signal: options.signal,
   });
+  if (options.signal?.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
   if (!response.ok) throw new Error(await readError(response));
 
   const payload = await response.json() as {
     data?: Array<{ b64_json?: unknown }>;
   };
+  if (options.signal?.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
   const encoded = payload.data?.[0]?.b64_json;
   if (typeof encoded !== 'string') throw new Error('LOCAL_DIFFUSION_RESPONSE_MISSING_IMAGE');
   const bytes = decodeBase64(encoded);
