@@ -2195,3 +2195,11 @@ undefined
 - E2E/Lighthouse: three runs; Performance 99/99/98, Accessibility/Best Practices/SEO 100 each; median LCP 1,728.18ms, CLS 0, TBT 0ms; unused JS 50,501 bytes versus 143,445 baseline (64.79% reduction); guest-route auth JS 0 bytes.
 - Source provenance: revisited user Library `mungil-genq-merged.zip` and `grok-workspace.zip`; used only compatible prompt vocabulary and model-neutral consistency/QA rules. No bulk archive import, provider router, Python stack, new renderer or second engine.
 - Not yet accepted: live diffusion output and eight-view image identity, artist-perceptual anatomy/material/grip review, deployed-origin local inference permissions/CORS, and physical low-entry Android RAM/latency/thermal testing. The procedural GLB/atlas remains a stylized game-proxy tier, not photorealistic generation.
+
+## 2026-12-27 — Geometry fingerprint exact-head acceptance
+
+- Final code checkpoint for this tranche: `c23c5921d273334c967117dccfcd06fb1ea97142`; branch `feat/art-style-intelligence-foundation`; PR #116 remains Draft/open/unmerged; comparison `main..branch`: 156 ahead / 0 behind.
+- Mesh fingerprint now excludes material color and includes vertex positions, skin weights/indices, triangle topology and bone transforms. Gear/hand variation tests therefore measure geometry changes rather than palette-only differences.
+- Exact-head CI: all six workflow families PASS — Validate QEngine Web, QEngine Web E2E, Build/Deploy QEngine Web, QEngine Agent API Container, QEngine MCP Bridge and Secret scanning. Planning adapter 315/315; supporting suites 48/48, 14/14, 2/2 and 69/69; Chromium desktop/mobile, application mobile/game/offline E2E and Godot headless validation pass.
+- Lighthouse (three runs): Performance 99/98/99, Accessibility/Best Practices/SEO 100 each; median LCP 1,930.33ms, CLS 0, TBT 0ms; unused JS 50,501 bytes against 143,445 baseline (64.79% reduction); guest-route auth JS 0 bytes.
+- No additional QEngine files or packages in this tranche. Still open: live local diffusion/model reference adherence; human review of anatomy, grip, occlusion, materials and cross-view identity; deployed-origin local inference permission/CORS; physical low-entry Android RAM/latency/thermal and recovery tests. No claim of photorealism or device acceptance.
