@@ -1188,3 +1188,27 @@ No external code, checkpoint or art asset from this shortlist was copied into QE
 - Strict local-only mode still forbids hidden remote fallback. CPU procedural assets have no inference-provider fee but do not equal neural frontier quality. Neural LLM/image/video/audio inference requires a user-owned local model and compatible host resources. Memory remains bounded retrieval plus explicit feedback; no autonomous weight training or unreviewed source mutation is claimed.
 - Exact code/test head 60614bc4e8a73826f74697867e213e55f78a9cd0 passed all six CI workflow families. Lighthouse three-run metrics: Performance 99/99/98, Accessibility/Best Practices/SEO each 100, LCP under 2.06 s on the CI profile, CLS 0 and TBT 0. This is CI/browser evidence only, not physical Android or perceptual art acceptance.
 - Open release gates: scene/map/level and main Godot ZIP automatic material binding, Godot editor material round-trip, perceptual prompt/seed and eight-view review, live user-owned neural companion smoke, and physical low-entry Android RAM/CPU/thermal/recovery profiling.
+
+ 
+## 2026-12-28 — Generator diversity and multi-view acceptance contract
+
+### Reproducibility and variation invariants
+- Same normalized prompt + same explicit seed + same generator version must reproduce the same plan and procedural artifacts.
+- Same normalized prompt + a different seed may vary only approved creative dimensions (composition, palette, lighting, surface, silhouette, detail density, supported asset grammar); hard constraints, asset role, requested genre and required view coverage remain invariant.
+- Materially different prompt intent must change at least one relevant semantic feature or generation parameter. A seed-only cosmetic change is not sufficient evidence of semantic responsiveness.
+- Missing seed means a fresh variation salt; it must be recorded in the generation manifest so the output can be replayed.
+- Deduplication is content-addressed at the asset storage boundary. Do not deduplicate distinct requested variants merely because their prompts match; do not preserve duplicate byte-identical assets under different names.
+- Local-only mode must fail closed when a requested neural capability/model is unavailable. It may offer a clearly identified CPU procedural fallback only when the task contract allows that fallback; it must not silently call a paid/remote provider.
+
+### Eight-direction and camera QA
+- Required directions: front, front-right, right, rear-right, back, rear-left, left, front-left.
+- Camera studies must record projection, yaw, elevation, focal length/FOV, framing and subject scale. Do not conflate camera orbit with subject yaw.
+- A valid multi-view set must share stable identity anchors and proportion/scale references while allowing perspective and occlusion changes appropriate to each camera.
+- Automated gates: all requested views present; unique view IDs; finite camera values; valid projection; bounded framing; consistent character construction profile; no missing output file.
+- Perceptual gates: identity, anatomy, silhouette, material continuity, left/right feature placement, occlusion and gameplay readability. Passing descriptor tests alone is not a visual-quality pass.
+
+### Self-learning and self-repair boundaries
+- Memory is user-scoped, bounded and advisory. Only explicit feedback/teaching becomes durable preference knowledge.
+- Learning may propose prompt rules, regression fixtures or reviewed patches; it cannot silently mutate source code, execute arbitrary repository content, install packages or alter model weights.
+- Self-repair must be transactional: reproduce failure, isolate minimal patch, run targeted tests and security checks, preserve rollback evidence, and require human approval before merging or changing production data.
+- Model weights, inference runtimes and source code have separate licenses and resource requirements. Verify rights per artifact; do not assume every weight is unrestricted.
