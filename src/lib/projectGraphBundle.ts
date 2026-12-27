@@ -87,6 +87,7 @@ export async function createProjectGraphBundle(
     date: FIXED_ZIP_DATE,
   });
 
+  const availableAssetIds = new Set(manifest.assets.map((asset) => asset.id));
   let totalBytes = graphBytes.byteLength + manifestBytes.byteLength;
   for (const asset of manifest.assets) {
     if (options.signal?.aborted) graphBundleFail('PROJECT_GRAPH_BUNDLE_ABORTED');
@@ -98,7 +99,7 @@ export async function createProjectGraphBundle(
     const bytes = new Uint8Array(await blob.arrayBuffer());
     if (await sha256Hex(bytes) !== asset.sha256) graphBundleFail('ASSET_CHECKSUM_MISMATCH');
     if (options.signal?.aborted) graphBundleFail('PROJECT_GRAPH_BUNDLE_ABORTED');
-    assertImportedFileMatchesAsset(asset, bytes);
+    assertImportedFileMatchesAsset(asset, bytes, availableAssetIds);
     totalBytes += bytes.byteLength;
     if (!Number.isSafeInteger(totalBytes) || totalBytes > MAX_PROJECT_ASSET_BUNDLE_UNCOMPRESSED_BYTES
       || totalBytes > MAX_PROJECT_ASSET_BYTES) {
@@ -175,6 +176,7 @@ export async function parseProjectGraphBundle(
   }
 
   const files: ProjectGraphBundleFile[] = [];
+  const availableAssetIds = new Set(manifest.assets.map((asset) => asset.id));
   for (const asset of manifest.assets) {
     if (options.signal?.aborted) graphBundleFail('PROJECT_GRAPH_BUNDLE_ABORTED');
     const entry = entryByName.get(asset.path);
@@ -188,7 +190,7 @@ export async function parseProjectGraphBundle(
       graphBundleFail('ASSET_BUNDLE_CRC_MISMATCH');
     }
     if (await sha256Hex(assetBytes) !== asset.sha256) graphBundleFail('ASSET_CHECKSUM_MISMATCH');
-    assertImportedFileMatchesAsset(asset, assetBytes);
+    assertImportedFileMatchesAsset(asset, assetBytes, availableAssetIds);
     files.push({
       asset,
       blob: new Blob([toOwnedArrayBuffer(assetBytes)], { type: asset.mimeType }),
