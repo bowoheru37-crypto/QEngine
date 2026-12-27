@@ -746,7 +746,7 @@ test('offline humanoid geometry follows explicit held-item type and left/right h
     const atlas = game.bundledAssets?.find((asset) => asset.role === 'spritesheet');
     assert.ok(atlas, 'character generation must emit the canonical eight-view atlas');
     const svg = decodeURIComponent(atlas.dataUrl.split(',', 2)[1] ?? '');
-    const hashes = [...svg.matchAll(/data-mesh-hash="([a-f0-9]+)"/g)].map((match) => match[1]);
+    const hashes = [...svg.matchAll(/<g data-view="[^"]+"[^>]*data-mesh-hash="([a-f0-9]+)"/g)].map((match) => match[1]);
     assert.equal(hashes.length, 8, 'each yaw view must carry the source mesh hash');
     assert.equal(new Set(hashes).size, 1, 'all eight views must share one identity mesh');
     return hashes[0]!;
