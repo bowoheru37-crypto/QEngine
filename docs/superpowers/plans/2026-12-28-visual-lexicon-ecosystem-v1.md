@@ -140,3 +140,10 @@ This plan extends the already merged PR #116 foundation. It must not recreate it
 - Local image prompts, negative conditioning, video prompts, eight-view turnaround/regeneration and PBR baking use the effective tier. Low-RAM PBR can lower the tier to potato.
 - Local diffusion term extraction now uses the canonical token-boundary/negation matcher; negated preset defaults are not reintroduced into the selected tag set.
 - Focused regression tests cover local image prompt tier, explicit exclusions and local video tier. Exact-head CI remains pending.
+
+
+### Phase 4 — cross-path tag semantics (implementation in progress)
+- Online creative variation and offline generation now use the canonical Visual Lexicon matcher for term-tag inference; no raw substring scan is used for the shared lexicon path.
+- Explicit negative clauses override earlier positive mentions and filter contradicted preset defaults in online/offline/local diffusion paths.
+- Added online and offline regression tests that verify negative visual constraints do not leak into negative-prompt guardrails as positive selected tags.
+- Remaining Phase 4 work: role matrix coverage for all supported Asset Studio roles and proof that each role selects only relevant terms without applying character anatomy to props/HUD/tiles/audio/code.
