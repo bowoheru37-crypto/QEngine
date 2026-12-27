@@ -487,3 +487,19 @@ This section supersedes older checkpoints above where branch/PR state differs.
 - Frontend local-generation status now uses user-facing language and does not expose raw exception text.
 - Status: IMPLEMENTED; exact-head CI pending. This checkpoint is not acceptance evidence. Re-fetch PR head and all required workflow results before changing status to TESTED or ACCEPTED.
 - Main is not modified. Preserve current canonical generator, prompt preflight and test ownership; do not introduce duplicate implementations.
+
+
+## 2026-12-28 — PR #119 exact-head verification (code/test head)
+
+- [x] Refinement sends the original gameplay contract and applies the canonical validator to refined HTML.
+- [x] English/Indonesian explicit genre-change and secondary-theme-preservation regression tests.
+- [x] User-facing AI/provider error and progress redaction; retry behavior preserved.
+- [x] Boss-wave progression regression guard.
+- [x] Exact-head CI on \`3a7f065182d57eb1c25ce3e428a2383e51544002\`: all six workflows PASS.
+- [x] Planning adapter 382/382; world documents 48/48; Mungil offline video 14/14; contracts 2/2; asset identity 71/71; desktop/mobile E2E, Godot headless and three Lighthouse/Web Vitals audits PASS.
+- [ ] Physical itel A70 profiling (RAM/CPU/thermal/touch/cancel/recovery).
+- [ ] Human gameplay behavior and perceptual visual acceptance across genre-specific fixtures.
+- [ ] Universal multi-genre capability coverage / explicit unsupported-feature report.
+- [ ] Live user-owned local neural model smoke and real Godot editor PBR save/reopen.
+
+This exact-head receipt is evidence for the code/test SHA above. Subsequent documentation-only commits create a new head and require fresh exact-head CI before being called fully accepted. PR #119 remains Draft; Issue #118 remains OPEN.
