@@ -112,7 +112,7 @@ export function buildGodotPbrMaterialPackageEntries(input: GodotPbrPackageInput)
     'Curvature, weathering and height maps are included for optional custom shaders.',
     'The material uses Compatibility-safe StandardMaterial3D properties; renderer-specific extras are not enabled.',
     '',
-  ].join('\\n'));
+  ].join('\n'));
   return [...entries].map(([path, content]) => ({ path, content }));
 }
 
