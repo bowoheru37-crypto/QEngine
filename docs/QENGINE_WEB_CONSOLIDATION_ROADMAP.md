@@ -536,3 +536,8 @@ The current `main` ref was compared with PR #77 merge SHA and returned `identica
 - Keep the roadmap's local AI/visual acceptance gates open until real user-owned GGUF/CORS inference, representative prompt-preservation evaluation, actual art/asset review, and physical low-entry Android profiling are documented. Do not claim self-training, autonomous source mutation, zero compute/power cost, complete bug-free state, or parity with paid frontier models.
 
 **Next dependency-ordered work:** verify local server reachability from the deployed browser origin; build and run a small-model preset matrix by RAM/context budget; evaluate candidate-vs-original prompt preservation; then improve modality-specific procedural/renderer QA only where measured visual/audio/video evidence shows a gap. Keep all model files external and avoid adding parallel pipelines.
+
+
+## 2026-12-27 — Hosted-origin local companion browser security gate
+
+A further acceptance gate was identified after the first local GGUF UI E2E: modern Chrome requires user-granted `loopback-network` Local Network Access permission for a public HTTPS origin to connect to a local model server. Prompt Studio now checks permission state without issuing a request during page load, starts the health check only from explicit user action, and provides denied-state remediation. Keep hosted-origin permission/CORS acceptance open until tested against the deployed QEngine HTTPS page. Do not use deprecated PNA preflight headers as a substitute for browser permission.

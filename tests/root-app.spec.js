@@ -626,7 +626,6 @@ test("Prompt Studio runs local GGUF refinement and routes the reviewed result to
           "access-control-allow-origin": "http://127.0.0.1:3000",
           "access-control-allow-methods": "GET, POST, OPTIONS",
           "access-control-allow-headers": "content-type",
-          "access-control-allow-private-network": "true",
           "access-control-max-age": "600"
         },
         body: ""
@@ -675,6 +674,7 @@ test("Prompt Studio runs local GGUF refinement and routes the reviewed result to
   await page.getByRole("button", { name: "Prompt Studio" }).click();
   const panel = page.getByTestId("local-gguf-assistant");
   await expect(panel).toBeVisible();
+  expect(localRequests).toHaveLength(0); // No local-network requests are made before an explicit button click.
 
   const refineButton = panel.getByRole("button", { name: "Perkaya prompt secara lokal" });
   await page.getByLabel("Nama Proyek").fill("ghp_123456789012345678901234567890123456");
@@ -694,7 +694,8 @@ test("Prompt Studio runs local GGUF refinement and routes the reviewed result to
   expect(localRequests.some(request => Object.keys(request.headers).some(name => name.toLowerCase() === "authorization"))).toBe(false);
 
   await panel.getByRole("button", { name: "Gunakan hasil & generate game offline" }).click();
-  await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Wildwood Local GGUF Refined" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.frameLocator("iframe").locator("canvas").first()).toBeVisible();
   expect(hostedGenerationCalls).toBe(0);
   const settings = await page.evaluate(() => JSON.parse(localStorage.getItem("qengine-local-ai-settings-v1") || "{}"));
   expect(settings.languageModelBaseUrl).toBe("http://127.0.0.1:9931");

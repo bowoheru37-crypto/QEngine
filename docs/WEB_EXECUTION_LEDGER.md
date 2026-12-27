@@ -2129,3 +2129,11 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Exact-head CI: all six workflow families passed. `Validate QEngine Web` passed both Prompt Studio static checks and root React production/PWA build/typecheck/tests; `QEngine Web E2E` passed Chromium desktop/mobile, root app flows, headless Godot and existing Lighthouse/Web Vitals gates; production site artifact, Agent API, MCP Bridge and Secret Scanning passed. GitHub Pages deploy/smoke subjob skipped by workflow policy.
 - A TypeScript option mismatch on intermediate commit `dd397bd99eaa5252055dbd32622bc232a939765f` was caught by build and corrected in `68c077b0d06033accca2cb07798a368fb02c615c`; only the corrected head is the accepted code checkpoint.
 - Acceptance status: adapter contract is mocked-test proven; UI flow is covered by browser E2E; actual GGUF loading, HTTPS Pages-to-loopback CORS/PNA, model prompt quality, live neural media generation and physical itel A70/other low-memory device performance are not verified. Keep PR #116 Draft until those are evidenced.
+
+
+## 2026-12-27 — E2E and loopback permission hardening
+
+- E2E failure on `cf62c4e` isolated to an incorrect test expectation: generated offline platformer rendered and was running, while test expected a start button. Screenshot evidence showed the actual canvas and restart state. Assertion changed to check the generated-game heading and canvas.
+- Prompt Studio now reads Chrome's `loopback-network` permission state without network access on load; requests remain click-initiated. Permission prompt and denied remediation are visible; unsupported browsers retain normal explicit CORS flow.
+- PNA-specific test header removed; the current browser model uses Local Network Access permission + standard CORS.
+- Next exact-head CI must validate the corrected Playwright path; live hosted-origin loopback and physical mobile permission flow remain open.

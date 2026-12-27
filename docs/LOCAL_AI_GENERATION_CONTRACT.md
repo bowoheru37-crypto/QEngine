@@ -816,3 +816,13 @@ Prompt Studio now exposes the registered GGUF companion through an opt-in local 
 - User cancellation aborts the local request; an unavailable or unloaded model does not fall back to Gemini, OpenAI or any hosted provider.
 
 **Verification boundary:** URL persistence/sanitization and local-only application routing are regression-tested; the Prompt Studio production build and browser E2E validate the UI shell. A real browser-to-llama-server CORS run, a loaded GGUF model, prompt quality review and physical mobile test are still required before marking live local inference accepted.
+
+
+## 24. Browser Local Network Access permission for loopback AI
+
+The GGUF companion is a local-network connection from a hosted QEngine origin. Chromium's current Local Network Access model gates requests from a public HTTPS origin to loopback destinations such as `127.0.0.1`, `localhost` and `::1` behind the `loopback-network` permission. These permissions are secure-context-only; current Chrome releases split loopback access from the separate `local-network` permission. See [Chrome Local Network Access guidance](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access) and [Chrome's rollout notes](https://developer.chrome.com/blog/local-network-access).
+
+Prompt Studio now queries the permission state when its UI mounts, but does **not** make a model/server request on page load. If the browser reports `prompt`, the UI explains the request and the user explicitly clicks **Periksa model lokal**; that gesture initiates the first `/health` request and allows the browser permission prompt to appear. A denied state disables the connection actions and shows the Site settings remediation. Browsers that do not expose this permission name are handled as unsupported; the explicit button still performs a normal CORS request.
+
+The server must allow the exact QEngine HTTPS origin with `--cors-origins`. Do not depend on the deprecated Private Network Access preflight headers; current Chrome guidance uses browser-side Local Network Access permissions plus ordinary CORS response headers. The actual GitHub Pages origin + device browser permission flow remains a live acceptance gate; Playwright's local server fixture verifies only the application-side gesture/order and CORS integration.
+

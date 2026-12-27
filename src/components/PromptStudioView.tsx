@@ -260,6 +260,7 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
   const [assistError, setAssistError] = useState('');
   const [localLlmUrl, setLocalLlmUrl] = useState(() => loadLocalAiSettings().languageModelBaseUrl);
   const [localLlmHealth, setLocalLlmHealth] = useState<'unknown' | 'ready' | 'unavailable'>('unknown');
+  const [localLlmNetworkPermission, setLocalLlmNetworkPermission] = useState<'prompt' | 'granted' | 'denied' | 'unsupported'>('unsupported');
   const [localLlmLoading, setLocalLlmLoading] = useState<'health' | 'refine' | null>(null);
   const [localLlmCandidate, setLocalLlmCandidate] = useState('');
   const [localLlmModel, setLocalLlmModel] = useState('');
@@ -267,6 +268,29 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
   const localLlmAbortRef = useRef<AbortController | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const assistAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.permissions?.query) return;
+    let active = true;
+    let permissionStatus: PermissionStatus | null = null;
+    const updatePermission = () => {
+      if (permissionStatus) setLocalLlmNetworkPermission(permissionStatus.state);
+    };
+    void navigator.permissions.query({ name: 'loopback-network' as PermissionName })
+      .then((status) => {
+        if (!active) return;
+        permissionStatus = status;
+        setLocalLlmNetworkPermission(status.state);
+        status.addEventListener('change', updatePermission);
+      })
+      .catch(() => {
+        if (active) setLocalLlmNetworkPermission('unsupported');
+      });
+    return () => {
+      active = false;
+      permissionStatus?.removeEventListener('change', updatePermission);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -575,6 +599,10 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
 
   const handleCheckLocalLlm = async () => {
     if (localLlmLoading) return;
+    if (localLlmNetworkPermission === 'denied') {
+      setLocalLlmError('Izin Loopback network diblokir. Buka Site settings untuk origin QEngine, ubah Loopback network menjadi Allow, lalu coba lagi.');
+      return;
+    }
     localLlmAbortRef.current?.abort();
     const controller = new AbortController();
     localLlmAbortRef.current = controller;
@@ -602,6 +630,10 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
 
   const handleLocalLlmRefine = async () => {
     if (localLlmLoading || briefValidation.hasSecretPattern || generatedPrompt.length > 12_000) return;
+    if (localLlmNetworkPermission === 'denied') {
+      setLocalLlmError('Izin Loopback network diblokir. Buka Site settings untuk origin QEngine, ubah Loopback network menjadi Allow, lalu coba lagi.');
+      return;
+    }
     localLlmAbortRef.current?.abort();
     const controller = new AbortController();
     localLlmAbortRef.current = controller;
@@ -1242,7 +1274,7 @@ ${taughtContext || 'No relevant user-taught notes.'}`,
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={Boolean(localLlmLoading)}
+              disabled={Boolean(localLlmLoading) || localLlmNetworkPermission === 'denied'}
               onClick={() => void handleCheckLocalLlm()}
               className="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] text-[11px] font-semibold disabled:opacity-50"
             >
@@ -1250,7 +1282,7 @@ ${taughtContext || 'No relevant user-taught notes.'}`,
             </button>
             <button
               type="button"
-              disabled={Boolean(localLlmLoading) || briefValidation.hasSecretPattern || generatedPrompt.length > 12_000}
+              disabled={Boolean(localLlmLoading) || localLlmNetworkPermission === 'denied' || briefValidation.hasSecretPattern || generatedPrompt.length > 12_000}
               onClick={() => void handleLocalLlmRefine()}
               className="min-h-[36px] px-3 rounded-lg bg-[#a4f36c] text-[#09121e] text-[11px] font-bold disabled:opacity-40"
             >
@@ -1266,7 +1298,9 @@ ${taughtContext || 'No relevant user-taught notes.'}`,
               </button>
             )}
           </div>
-          <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Brief dan catatan memori yang relevan dikirim hanya ke endpoint loopback yang Anda konfigurasi saat tombol digunakan. Aktifkan CORS untuk origin QEngine yang tepat pada llama-server. Model tidak diunduh otomatis.</p>
+          <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Brief dan catatan memori yang relevan dikirim hanya ke endpoint loopback saat Anda menekan tombol. Pada Chrome, origin HTTPS mungkin meminta izin Loopback network; permintaan pertama dipicu dari tombol ini, bukan otomatis saat halaman dibuka. Jika diblokir, izinkan akses Loopback network di Site settings QEngine. Atur CORS llama-server hanya untuk origin QEngine yang tepat. Model tidak diunduh otomatis.</p>
+          {localLlmNetworkPermission === 'prompt' && <p role="status" className="text-[10px] text-amber-600 dark:text-amber-400">Izin Loopback network diperlukan. Tekan Periksa model lokal dan izinkan akses pada dialog browser.</p>}
+          {localLlmNetworkPermission === 'denied' && <p role="alert" className="text-[10px] text-rose-500">Akses Loopback network diblokir oleh browser. Buka Site settings → Loopback network → Allow, lalu kembali ke sini.</p>}
           {localLlmError && <p role="status" className="text-[11px] text-rose-500">{localLlmError}</p>}
           {localLlmCandidate && (
             <div className="space-y-2">

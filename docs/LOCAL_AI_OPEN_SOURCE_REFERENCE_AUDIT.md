@@ -322,3 +322,11 @@ The ChatGPT Library was enumerated and the following project archives were inspe
 - Browser integration E2E uses a mocked loopback response. This is evidence of QEngine routing and UI behavior, not a live model run.
 
 **Open gates:** launch a user-owned compatible GGUF/runtime; validate the exact HTTPS QEngine origin's CORS and browser private-network behavior; measure model RAM/latency/thermal load; evaluate preservation of hard prompt constraints; inspect actual asset outputs and test a physical low-entry Android device. The server's source license does not grant rights to any particular GGUF weights/tokenizer.
+
+
+## Browser-local connection security note — 2026-12-27
+
+- Current Chrome Local Network Access restricts a public HTTPS origin from contacting loopback addresses until the user grants `loopback-network`. Prompt Studio now pre-queries permission status, asks for the first connection only after explicit user gesture, exposes denied-state remediation and never probes on page load.
+- Keep llama-server CORS scoped to the exact QEngine page origin. Do not rely on deprecated PNA preflight headers; ordinary CORS plus the browser permission is the current path.
+- Sources: [Chrome Local Network Access implementation guidance](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access), [LNA rollout and permission behavior](https://developer.chrome.com/blog/local-network-access).
+- Browser CI test runs from loopback-to-loopback and cannot prove the public GitHub Pages → local model permission flow; test on the deployed HTTPS origin and the target Android browser.
