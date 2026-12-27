@@ -154,3 +154,8 @@ This plan extends the already merged PR #116 foundation. It must not recreate it
 - Character terms are only added for explicit character prompts or character role; a sprite/spritesheet file format alone does not imply a humanoid subject.
 - Local diffusion, offline generation and online creative variation now consume the role tags through the same canonical helpers.
 - Added tests for prop material/wear, HUD negative space, VFX particle terms, and non-humanoid coin sprite exclusion. Exact-head CI still pending for this newest role-matrix batch.
+
+
+### Role-matrix test refinement — 2026-12-28
+- The first role-matrix run passed prop and HUD assertions and failed only because the VFX fixture assumed `softParticles` must win a mutually exclusive selection group. The selector correctly chose a different eligible VFX term. The test now accepts the valid conflict-resolved VFX family rather than forcing one implementation choice.
+- No production behavior was changed for this test correction. Exact-head CI must be rerun.
