@@ -628,3 +628,12 @@ These are not silently marked complete. Keep the linked issues open until eviden
 **Immediate correction under PR:** choose the earliest positive explicit genre phrase, apply negation handling, remove generic `tile` as a puzzle signal, and add direct regression tests for the supplied brief.
 
 **Remaining release gate:** do not claim complete prompt understanding until each requested genre either maps to verified genre-specific playable mechanics or returns an explicit unsupported-capability report. Space Boss Shooter must include manual/touch firing, bounded projectiles, enemy waves, boss phase state machine and appropriate HUD; it must never silently become a puzzle. Add output-level semantic coverage checks and real browser/device tests. See open issue #118.
+
+
+## 2026-12-28 — Gameplay generator semantic fidelity: first playable shooter contract
+
+**Implemented on PR #119 branch:** explicit shooter intent now routes to a manual-fire shooter runtime instead of generic arena auto-target combat. Boss-shooter prompts additionally compile enemy waves, player projectiles, collision/damage, score progression, boss health and three boss attack phases into the generated game.
+
+**Verification added:** exact prompt fixture from the supplied Space Boss Shooter evidence; assertions cover shooter/boss contract, player-fired controls, enemy wave/boss runtime features and generated JavaScript parseability. The output metadata is aligned with implemented mechanics.
+
+**Still open:** broaden the genre compiler with explicit per-genre contracts (not one generic arena template), semantic coverage/unsupported-feature reporting, generated runtime behavior tests, all relevant browser E2E and physical Android profiling. Do not merge or close #118 until those gates pass.
