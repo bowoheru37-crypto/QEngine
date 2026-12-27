@@ -2693,3 +2693,14 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Exact pre-merge PR head `6947d562723e1671eb31a2f076a834687f3b2eb2` had all six PR workflow families green.
 - Main is now the source of truth. PR #116 is Closed/Merged. The nine/related issue threads received completion notes; outstanding manual/perceptual/local-model work remains OPEN in #22/#36/#104/#105/#107/#109/#112 (plus broader #103/#108/#110/#111/#106).
 - The successful CI validates code/browser/headless paths, not physical Android behavior or human-perceived photorealistic quality. Keep those acceptance gates separate and evidence-based.
+
+
+## 2026-12-28 — Visual Lexicon ecosystem continuation (active branch)
+
+- Dedicated branch: `feat/visual-lexicon-ecosystem-v1`, created from main SHA `d86052716b06577143fcc22fda04293c2aae2529`.
+- Plan: [Visual Lexicon Ecosystem v1 execution plan](superpowers/plans/2026-12-28-visual-lexicon-ecosystem-v1.md).
+- Baseline: existing v2 JSON contains 170 terms / 15 categories / 147 promptable + 23 runtime-only entries / five conflict groups / ten presets / tier runtime budgets 28, 55, 110. Existing canonical modules already cover server creative variation, offline generation, local diffusion prompt building, CPU PBR baking and asset persistence.
+- Current audit findings: strengthen deep schema validation; make preset/tag matching boundary-aware and negation-aware; map product quality profiles consistently to Visual Lexicon tiers in online and offline paths; provide bounded explainable plan provenance; improve role-specific regression coverage and perceptual QA evidence.
+- This is a continuation of merged PR #116, not a recreation. No duplicate lexicon, asset store, generator, runtime dependency or renderer is planned.
+- Current phase: Phase 1 — schema integrity and deterministic semantic matching. Production code has not yet changed at this documentation checkpoint. Exact-head tests and CI will be recorded after each source/test commit; historical PR #116 CI is not transferred to this branch.
+- Manual acceptance remains open: real local diffusion model output, human review of eight-view identity/anatomy/silhouette/camera, Godot editor PBR save/reopen, and physical low-entry Android profiling.
