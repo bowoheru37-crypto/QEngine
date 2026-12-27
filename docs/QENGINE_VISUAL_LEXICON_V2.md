@@ -301,3 +301,8 @@ Mode: o=off f=fake/palsu b=baked r=real/asli p=prompt-only. Cost & impact 0-10.
 - Prompt conditioning and runtime activation are independent outputs. The 147 promptable terms and 23 runtime-only terms remain partitioned; fake/baked/real/prompt-only labels are not interchangeable.
 - Online, offline, local image/video diffusion, turnaround and PBR baking should consume the same effective tier from the existing QEngine quality profile. Low-RAM runtime guards may lower the effective tier; they must never raise it above the user's selected profile.
 - Plans may expose a bounded receipt containing lexicon version, tier, selected implementation-mode buckets, prompt character count and runtime cost/budget. Do not store raw prompts, generated source, credentials or provider payloads in this receipt.
+
+
+## Role-aware selection
+
+The canonical `VISUAL_ROLE_TAGS` map associates existing terms with supported asset roles (character, prop, HUD, parallax, texture, sprite/spritesheet/atlas, tile, VFX, mesh, shader, video and web). Role tags are relevance hints, not additional terms. A sprite or spritesheet is a file/representation role and does not imply humanoid anatomy; character-specific tags are added only when the subject is explicitly a character. Negative prompt clauses remove contradicted role/preset defaults before selection.
