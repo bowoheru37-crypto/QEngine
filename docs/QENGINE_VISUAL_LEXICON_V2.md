@@ -284,3 +284,11 @@ Mode: o=off f=fake/palsu b=baked r=real/asli p=prompt-only. Cost & impact 0-10.
 - Local video infers a character versus scene role and adds the corresponding lexicon direction. This is prompt conditioning only; temporal consistency and model fidelity require a live local model and perceptual evaluation.
 - CI caught and drove a repair to the weathering mask: all map noise, including weathering variation, now uses periodic sampling. Exact opposing-edge tests remain strict.
 - Exact code head `da182eb06ef14a7b4d243e16221ef45c61321fc7` passed the deterministic planning-adapter step and five workflow families; Chromium E2E was cancelled before job initialization and remains unverified.
+
+## Asset Studio and Godot material integration — 2026-12-28
+
+- The Visual Lexicon preset now feeds the Asset Studio CPU PBR bake path. Six maps are generated from one seed, encoded sequentially, and persisted using the existing project-scoped content-addressed asset store.
+- Albedo can use WebP when requested; normal, ORM, curvature, weathering and height remain lossless PNG. Encoded output is bounded by the existing project byte budget.
+- The existing exportTargets module now packages the six stored maps with a StandardMaterial3D .tres, JSON manifest and import README. The .tres uses canonical res:// asset paths and explicit ORM channel assignments. Before ZIP generation, the asset IDs, paths, formats, sizes and SHA-256 values are validated.
+- Asset Studio exposes the Godot package download after successful persistence. This creates a portable material package; it does not automatically assign the material to a scene or claim a completed Godot editor round-trip.
+- Current CI on code head 74fcda5b7b8c760bb6fc6d512c109f620d525a68: Validate, Agent API, MCP Bridge, Secret Scanning and Build/Deploy passed; the GitHub Pages smoke sub-job was skipped by policy. Latest E2E was cancelled before job initialization and remains a gate.
