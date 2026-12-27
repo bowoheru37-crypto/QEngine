@@ -58,6 +58,9 @@ export interface OfflineGamePlan {
   /** Canonical style contract shared with online creative variation and drawing construction. */
   artStyleProfile: ArtStyleProfile;
   visualLexicon: {
+    lexiconVersion: number;
+    promptCharCount: number;
+    implementationModes: { fake: string[]; baked: string[]; real: string[]; promptOnly: string[] };
     presetId: string | null;
     tier: VisualTier;
     positivePrompt: string;
@@ -326,6 +329,9 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
   );
   const visualRuntime = planRuntime(VISUAL_LEXICON, visualTags, visualTier);
   const visualLexicon = {
+    lexiconVersion: VISUAL_LEXICON.version,
+    promptCharCount: visualSelection.usedChars,
+    implementationModes: visualSelection.implementationModes,
     presetId: visualPreset?.id ?? null,
     tier: visualTier,
     positivePrompt: visualSelection.prompt,
