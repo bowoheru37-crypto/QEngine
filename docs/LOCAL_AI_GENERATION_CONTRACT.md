@@ -1212,3 +1212,25 @@ No external code, checkpoint or art asset from this shortlist was copied into QE
 - Learning may propose prompt rules, regression fixtures or reviewed patches; it cannot silently mutate source code, execute arbitrary repository content, install packages or alter model weights.
 - Self-repair must be transactional: reproduce failure, isolate minimal patch, run targeted tests and security checks, preserve rollback evidence, and require human approval before merging or changing production data.
 - Model weights, inference runtimes and source code have separate licenses and resource requirements. Verify rights per artifact; do not assume every weight is unrestricted.
+
+ 
+## 2026-12-28 — PBR export integration and prompt variation acceptance
+
+### Canonical PBR export contract
+- The Asset Studio PBR package remains the one canonical baked set; it must not be copied into a second asset store.
+- Main Godot ZIP accepts that same package as an optional input. Validate each of the six map blob digests against its persisted asset record before archive creation.
+- Package the six maps, internal PBR manifest and generated StandardMaterial3D `.tres` into the existing Godot project archive.
+- Bind the material to unassigned MeshInstance3D and MultiMeshInstance3D nodes in the main TSCN. Preserve explicit per-node `material_override` and `surface_material_override/<index>` assignments; use stable collision-free external resource IDs; update load_steps; repeated binding must not duplicate resources or lose node headers.
+- Reject unsafe archive paths, path collisions, malformed TSCN headers and digest mismatch. The PBR output is not silently attached to a 2D scene.
+- Automated unit and browser/headless checks passed on PR #116 head `02866127e76a61682038bffc8a6fe51f6fc997fd`; an actual Godot editor appearance/save/reopen review remains separate.
+
+### Prompt / seed variation contract
+- Same prompt and same seed replay the same plan; same prompt with a distinct seed must alter at least one supported actual creative parameter while preserving explicit subject/genre/asset role/colors/exclusions.
+- Materially distinct prompt intent under the same seed must yield changed semantic signals and direction-conditioning content.
+- These tests validate the plan and deterministic procedural paths; they do not claim neural image outputs are perceptually unique or equivalent to paid frontier models.
+- Asset checksum deduplication stays at the asset-store boundary, not at the prompt identity boundary.
+
+### Local AI boundaries
+- Strict local-only mode remains fail-closed: absent model/runtime is reported, not silently redirected to a paid provider.
+- Memory/skills are bounded and user-scoped; feedback may propose a prompt rule/test or reviewed code patch, not autonomous unapproved source mutation or model weight modification.
+- User-owned local model smoke and physical device measurements remain explicit acceptance items.
