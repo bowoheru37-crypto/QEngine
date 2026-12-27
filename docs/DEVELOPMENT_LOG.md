@@ -2673,3 +2673,21 @@ No new registry, asset store, generator engine, runtime dependency or parallel s
 - The merged feature branch no longer needs separate promotion. Main is the canonical continuation point.
 - Remaining acceptance is deliberately open: Godot editor PBR import/visual save-reopen round-trip; perceptual eight-view identity/anatomy/silhouette/camera review; physical low-entry Android RAM/CPU/thermal/cancellation/recovery; live user-owned local model smoke; multilingual semantic retrieval/embedding quality. Track in #22, #36, #104, #105, #107, #109 and #112; do not close these issues without evidence.
 - No claim is made that CPU procedural output equals frontier paid neural generation. Strict local-only mode continues to forbid silent remote provider fallback.
+
+ 
+## 2026-12-28 — P0 prompt-to-game mismatch investigation (#118)
+
+Owner-provided Android evidence shows a Space Boss Shooter brief producing a color-matching puzzle board. This is a semantic correctness failure, not a visual-polish issue.
+
+Confirmed fallback path:
+- GitHub Pages/static mode routes to `src/lib/offlineGameGenerator.ts`.
+- The offline generator currently has four playable archetypes (arena, runner, puzzle, tower-defense).
+- The prior classifier checked for any puzzle/tile mention before shooter mentions, allowing a secondary phrase to replace the primary genre.
+
+Patch in `fix/prompt-to-game-semantic-fidelity`:
+- Resolve supported archetypes by the earliest positive explicit genre phrase; use specificity only as a tie-breaker.
+- Remove generic `tile` as a standalone puzzle classifier and recognize explicit tile-puzzle phrases.
+- Respect prompt negation when resolving genre.
+- Add regression fixtures for the supplied Space Boss Shooter brief with incidental puzzle/tile asset mentions, and for a negated puzzle/platformer clause.
+
+Scope limitation: this is a classifier correction, not completion of a production boss-shooter gameplay loop. The existing offline arena implementation still uses generic auto-target pulse combat and does not yet satisfy multi-phase boss acceptance. Issue #118 remains open until genre-specific gameplay contracts, actual boss phases/projectiles/waves, output coverage validation and mobile runtime QA are implemented and tested. Do not mark this workstream complete from a classifier fix alone.
