@@ -447,11 +447,15 @@ function validatePersistedPbrSetManifest(bytes: Uint8Array): QEngineAssetManifes
   }
   const roles = ['albedo', 'normal', 'orm', 'curvature', 'weathering', 'height'];
   const references = manifest.references;
+  const roleSuffixes = references.map((reference) => reference.role.slice(reference.role.lastIndexOf('.') + 1));
+  const rolePrefixes = new Set(references.map((reference) => reference.role.slice(0, reference.role.lastIndexOf('.'))));
   if (manifest.legacyEntries?.length
     || manifest.assets.length < 1 || manifest.assets.length > roles.length
     || references.length !== roles.length
-    || references.some((reference) => reference.ownerType !== 'game' || !roles.includes(reference.role.slice(4)) || !reference.role.startsWith('pbr.'))
-    || new Set(references.map((reference) => reference.role)).size !== roles.length
+    || references.some((reference) => reference.ownerType !== 'game' || !reference.role.startsWith('pbr.'))
+    || roleSuffixes.some((role) => !roles.includes(role))
+    || new Set(roleSuffixes).size !== roles.length
+    || rolePrefixes.size !== 1
     || new Set(references.map((reference) => reference.ownerId)).size !== 1
     || manifest.assets.some((asset) => asset.kind !== 'image' || !['png', 'webp'].includes(asset.format))
     || new Set(references.map((reference) => reference.assetId)).size !== manifest.assets.length) {
