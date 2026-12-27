@@ -173,3 +173,8 @@ This plan extends the already merged PR #116 foundation. It must not recreate it
 ### Complete visual-role vocabulary fixture — 2026-12-28
 - Added a table-driven contract test for all current visual asset roles (character, prop, HUD, parallax, texture, sprite, spritesheet, atlas, tile, VFX, mesh, shader, video, web) and explicit exclusion of audio from visual role defaults.
 - Added fixtures proving sprite/spritesheet file representation does not imply a humanoid unless the prompt identifies a character.
+
+
+### Audio modality isolation
+- Online creative variation now bypasses visual preset selection, prompt terms, negative visual guardrails and runtime feature planning when the resolved asset role is audio-only. The returned plan keeps empty, typed receipt fields for compatibility.
+- Added a regression test that audio-only prompts receive no visual lexicon directives or runtime features.
