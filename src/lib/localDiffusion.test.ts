@@ -697,3 +697,26 @@ test('local diffusion Visual Lexicon tags do not reintroduce negated preset feat
   assert.ok(!direction.tags.includes('wet'));
   assert.ok(direction.tags.includes('night'));
 });
+
+
+test('Visual Lexicon role tags prioritize props, HUD and VFX without leaking character anatomy', () => {
+  const prop = buildLocalDiffusionVisualDirection('A scratched steel key prop with a wooden handle', 'prop', 'balanced');
+  assert.ok(prop.tags.includes('props'));
+  assert.ok(prop.tags.includes('metal'));
+  assert.ok(prop.selectedTermIds.includes('edgeWear'));
+  assert.ok(!prop.selectedTermIds.includes('skinPores'));
+
+  const hud = buildLocalDiffusionVisualDirection('A health bar and inventory panel HUD', 'hud', 'balanced');
+  assert.ok(hud.tags.includes('poster'));
+  assert.ok(hud.selectedTermIds.includes('negativeSpace'));
+  assert.ok(!hud.selectedTermIds.includes('skinPores'));
+
+  const vfx = buildLocalDiffusionVisualDirection('A smoke explosion with sparks', 'vfx', 'balanced');
+  assert.ok(vfx.tags.includes('particles'));
+  assert.ok(vfx.selectedTermIds.includes('softParticles'));
+  assert.ok(!vfx.selectedTermIds.includes('skinPores'));
+
+  const sprite = buildLocalDiffusionVisualDirection('A gold coin sprite', 'sprite', 'balanced');
+  assert.ok(!sprite.tags.includes('character'));
+  assert.ok(!sprite.selectedTermIds.includes('skinPores'));
+});
