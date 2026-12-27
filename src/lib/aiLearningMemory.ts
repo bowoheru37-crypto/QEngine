@@ -147,7 +147,7 @@ function tokens(value: string, limit = 48): string[] {
 }
 
 function retrievalTokenSequence(value: string, limit = 128): string[] {
-  return (value.toLocaleLowerCase('id').match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])
+  return (value.toLocaleLowerCase('id').match(/[\p{L}\p{N}]{2,}/gu) ?? [])
     .filter((token) => !MEMORY_STOP_WORDS.has(token))
     .slice(0, limit);
 }
