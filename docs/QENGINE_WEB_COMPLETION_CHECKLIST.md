@@ -503,3 +503,19 @@ This section supersedes older checkpoints above where branch/PR state differs.
 - [ ] Live user-owned local neural model smoke and real Godot editor PBR save/reopen.
 
 This exact-head receipt is evidence for the code/test SHA above. Subsequent documentation-only commits create a new head and require fresh exact-head CI before being called fully accepted. PR #119 remains Draft; Issue #118 remains OPEN.
+
+
+## 2026-12-28 — Frontend safe-error and refinement continuity acceptance
+
+- [x] Canonical user-facing error mapper added and tested; no new dependency.
+- [x] Firestore JSON/auth metadata, unknown SDK/stack payloads and provider/internal codes fall back to concise localized UI copy.
+- [x] Safe mapper applied across asset, runtime, API key, generation/SSE, refinement, audio, cloud operations, profile and export toasts/modal errors.
+- [x] TDD RED confirmed on test-only head \`3d0634ba6e85257afa48ca1b10607d3c073f2860\`: 382 existing pass, 4 new mapper tests fail because helper was absent.
+- [x] GREEN exact code/test head \`ad5895c99f0da19c61c187eb1abeb02bc8f35697\`: planning adapter 386/386, world docs 48/48, Mungil offline-video 14/14, extra contracts 2/2, asset identity 71/71.
+- [x] All six workflow families PASS, including Chromium desktop/mobile E2E, Godot headless and three-run Lighthouse/Web Vitals.
+- [ ] Redact UID/email/provider metadata from internal Firestore diagnostic payload/logging (#106).
+- [ ] Physical itel A70 profiling; human gameplay/perceptual acceptance; multi-genre semantic coverage (#118).
+- [ ] Owner-approved production API host and server-only secret setup (#98).
+- [ ] Live local neural-model smoke and real Godot editor PBR round-trip.
+
+Code/test receipt above is verified on \`ad5895c99f0da19c61c187eb1abeb02bc8f35697\`. Subsequent documentation-only commits create a new PR head and require fresh exact-head CI. PR #119 remains Draft; #118/#98/#106 remain open.
