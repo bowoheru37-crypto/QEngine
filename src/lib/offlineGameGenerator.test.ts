@@ -918,3 +918,30 @@ test('negated genre mentions cannot become the primary offline archetype', () =>
   assert.equal(plan.archetype, 'arena');
   assert.equal(plan.genre, 'Arena Shooter');
 });
+
+
+test('Space Boss Shooter compiles to a manual-fire wave and multi-phase boss gameplay contract', () => {
+  const prompt = [
+    'Create a Space Boss Shooter.',
+    'Top-down arcade combat with touch movement, player-fired laser projectiles, enemy formations, power-ups and a multi-phase boss.',
+    'Use small tile assets only for the HUD inventory; do not create a puzzle or matching game.',
+  ].join(' ');
+  const plan = buildOfflineGamePlan({ prompt, seed: 90212 });
+  assert.equal(plan.archetype, 'arena');
+  assert.equal(plan.bossShooter, true);
+
+  const game = generateOfflineGame({ prompt, seed: 90212 });
+  assert.match(game.summary, /top-down boss shooter/i);
+  assert.match(game.controls.join(' '), /hold the playfield to fire/i);
+  assert.match(game.controls.join(' '), /multi-phase boss/i);
+  assert.match(game.htmlGame, /BOSS INCOMING/);
+  assert.match(game.htmlGame, /fireCooldown/);
+  assert.match(game.htmlGame, /hostileShots/);
+  assert.match(game.htmlGame, /boss\.phase/);
+  assert.match(game.htmlGame, /boss\.maxHp/);
+  assert.doesNotMatch(game.controls.join(' '), /matching tiles/i);
+
+  const runtime = game.htmlGame.match(/<script>([\\s\\S]*?)<\\/script>/i)?.[1];
+  assert.ok(runtime, 'generated game must include its executable runtime');
+  assert.doesNotThrow(() => new Function(runtime), 'generated shooter runtime must parse before it is delivered');
+});
