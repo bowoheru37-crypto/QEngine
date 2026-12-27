@@ -1797,6 +1797,7 @@ export function App() {
                 gameId={activeGame.id}
                 projectId={activeGame.projectId}
                 legacyAssetManifest={activeGame.assetManifest}
+                pendingAssets={attachedAssets}
                 onRepairLegacyAssetReference={(entry) => {
                   const updatedGame: GeneratedGame = {
                     ...activeGame,
