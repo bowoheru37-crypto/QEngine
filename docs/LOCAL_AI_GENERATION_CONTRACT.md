@@ -747,3 +747,7 @@ The existing Asset Studio WebP path applies this operation to character, prop, H
 
 Tests in the existing `src/lib/localDiffusion.test.ts` cover determinism, unchanged alpha, unchanged input buffer, bounded radius and distant transparent pixels. This is edge-colour cleanup only; it is not background removal, segmentation, learned transparency, palette quantization, pixel-grid recovery or visual-quality certification.
 
+## 17. Negation-aware art-direction conditioning
+
+Palette and style inference must use the canonical positive-prompt semantics helper. A color term inside a negated clause (for example, `without red or blue`) is an exclusion, not a positive palette constraint. The offline generator must preserve the selected art-style palette unless the prompt contains a positive color/style instruction. Explicit prompt constraints remain higher priority than learned memory and creative variation. Regression coverage belongs in the existing offline generator test suite; do not introduce a parallel negation parser.
+
