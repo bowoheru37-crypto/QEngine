@@ -22,6 +22,37 @@ export interface LocalAiDeviceSignals {
   lowRamMode?: boolean;
 }
 
+export interface LocalAiNavigatorLike {
+  deviceMemory?: number;
+  hardwareConcurrency?: number;
+  connection?: { saveData?: boolean };
+  gpu?: { requestAdapter?: () => Promise<unknown | null> };
+}
+
+/** Read only coarse local hardware signals; nothing is transmitted or persisted. */
+export async function detectLocalAiDeviceSignals(
+  source?: LocalAiNavigatorLike,
+): Promise<LocalAiDeviceSignals> {
+  const candidate = source ?? (typeof navigator === 'undefined'
+    ? undefined
+    : navigator as Navigator & LocalAiNavigatorLike);
+  if (!candidate) return { webGpuAvailable: false };
+
+  let webGpuAvailable = false;
+  try {
+    webGpuAvailable = Boolean(await candidate.gpu?.requestAdapter?.());
+  } catch {
+    webGpuAvailable = false;
+  }
+
+  return {
+    deviceMemoryGiB: finitePositive(candidate.deviceMemory),
+    hardwareConcurrency: finitePositive(candidate.hardwareConcurrency),
+    webGpuAvailable,
+    saveData: candidate.connection?.saveData === true,
+  };
+}
+
 export interface LocalAiModelRequest {
   task: LocalAiModelTask;
   /** Exact total bytes for the locally available model bundle. */
