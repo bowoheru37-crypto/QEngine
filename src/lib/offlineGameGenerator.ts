@@ -345,7 +345,7 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
   const firstMention = supportedMentions[0];
   const secondMention = supportedMentions.find((item) => item.label !== firstMention?.label);
   if (firstMention && secondMention) {
-    const between = normalized.slice(
+    const between = intentPrompt.slice(
       Math.min(firstMention.index, secondMention.index),
       Math.max(firstMention.index, secondMention.index),
     );
