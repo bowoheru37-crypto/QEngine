@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement, refineProceduralSvg, refineProceduralMesh, refineProceduralShader, refineProceduralParallaxLayers, refineProceduralRgbaTile } from './proceduralRefinement.ts';
+import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement, refineProceduralSvg, refineProceduralMesh, refineProceduralShader, refineProceduralParallaxLayers, refineProceduralRgbaAlphaEdges, refineProceduralRgbaTile } from './proceduralRefinement.ts';
 import { CAMERA_ELEVATION_PRESETS, CAMERA_VIEW_PRESETS, EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import {
   buildLocalDiffusionPrompt,
@@ -560,4 +560,51 @@ test('local image generation forwards AbortSignal and stops an in-flight request
   });
   controller.abort();
   await assert.rejects(pending, (error: unknown) => error instanceof DOMException && error.name === 'AbortError');
+});
+
+test('sprite alpha edge refinement removes nearby colour fringe without changing alpha or distant transparent pixels', () => {
+  const width = 7;
+  const height = 7;
+  const input = new Uint8ClampedArray(width * height * 4);
+  for (let pixel = 0; pixel < width * height; pixel += 1) {
+    const offset = pixel * 4;
+    input[offset] = 245;
+    input[offset + 1] = 245;
+    input[offset + 2] = 245;
+    input[offset + 3] = 0;
+  }
+  for (let y = 2; y <= 4; y += 1) {
+    for (let x = 2; x <= 4; x += 1) {
+      const offset = (y * width + x) * 4;
+      input[offset] = 220;
+      input[offset + 1] = 40;
+      input[offset + 2] = 30;
+      input[offset + 3] = 255;
+    }
+  }
+  const softEdgeOffset = (3 * width + 1) * 4;
+  input[softEdgeOffset] = 245;
+  input[softEdgeOffset + 1] = 245;
+  input[softEdgeOffset + 2] = 245;
+  input[softEdgeOffset + 3] = 128;
+  const original = new Uint8ClampedArray(input);
+  const stages = createProceduralRefinementSchedule({ domain: 'sprite', quality: 'balanced', seed: 441 });
+  const refined = refineProceduralRgbaAlphaEdges(input, width, height, stages, 1);
+  const replay = refineProceduralRgbaAlphaEdges(input, width, height, stages, 1);
+
+  assert.deepEqual(refined, replay, 'same image and refinement policy must be deterministic');
+  assert.deepEqual(input, original, 'refinement must not mutate the caller-owned image');
+  assert.deepEqual(Array.from(refined.slice(softEdgeOffset, softEdgeOffset + 4)), [220, 40, 30, 128],
+    'soft-alpha fringe RGB must use nearby foreground colour without changing opacity');
+
+  const distantTransparentOffset = (3 * width) * 4;
+  assert.deepEqual(Array.from(refined.slice(distantTransparentOffset, distantTransparentOffset + 4)), [245, 245, 245, 0],
+    'pixels outside the bounded radius must remain untouched');
+
+  for (let pixel = 0; pixel < width * height; pixel += 1) {
+    assert.equal(refined[pixel * 4 + 3], input[pixel * 4 + 3], 'alpha channel must be preserved exactly');
+  }
+  assert.throws(() => refineProceduralRgbaAlphaEdges(input, width, height, stages, 0), /RGBA_ALPHA_RADIUS_INVALID/);
+  assert.throws(() => refineProceduralRgbaAlphaEdges(input, width, height, stages, 7), /RGBA_ALPHA_RADIUS_INVALID/);
+  assert.throws(() => refineProceduralRgbaAlphaEdges(input, 2048, 2048, stages), /RGBA_ALPHA_INVALID/);
 });
