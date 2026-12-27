@@ -652,3 +652,21 @@ For QEngine's eight-direction character assets, Wan2.2 may at most provide optio
 - Every new runtime/model requires separate review of code license, model-weight license, auxiliary assets, hardware floor, runtime format, offline behavior, security boundary, mobile resource budget and repeatable tests.
 - No service fee does not mean zero compute cost, zero hardware requirement, zero storage requirement or automatic commercial rights. Offline model weights must be downloaded/preloaded by the user and remain on their device or local workstation.
 - Never label procedural placeholders as neural outputs, and never claim photorealism, identity consistency, eight-view completeness or rigged 3D from prompt text alone; inspect generated artifacts and run acceptance tests.
+
+### User-owned repository intake — 2026-12-27
+
+The linked account exposes several potentially relevant user-owned repositories. The following is a README-level discovery pass only; it is not yet a file-by-file code adoption or license approval:
+
+| Repository | README-level capability signal | Safe next step |
+|---|---|---|
+| [MungilEngine](https://github.com/bowoheru37-crypto/MungilEngine) | React/TypeScript authoring, Kotlin Android host, Express API, C99/WASM runtime, Mungil typed compilation and MBIN2 direction. | Compare canonical prompt contracts, typed serialization, WASM boundaries and tests. Preserve QEngine's existing Mungil work; do not transplant the full app or duplicate runtime. |
+| [Mungil-engine-prompt-](https://github.com/bowoheru37-crypto/Mungil-engine-prompt-) | Mobile-first prompt-driven audiovisual studio, procedural art styles, image/music/video generation and asset metadata. | Audit prompt trait schemas, seed handling, generator ownership and mobile budgets against QEngine before any selective adaptation. |
+| [graphics-design-editor](https://github.com/bowoheru37-crypto/graphics-design-editor) | Native Android graphics editor, layers, gestures, bitmap caching, undo/redo and performance/security patterns. | Reuse only isolated algorithms or UX patterns where QEngine has a demonstrated gap; inspect source license and Android dependency cost first. |
+| [asset-craft-studio](https://github.com/bowoheru37-crypto/asset-craft-studio) | Sprite, tileset, tilemap, atlas, background-removal and asset import/export workflow. | Compare asset contracts and editor flows with QEngine Asset Studio; merge only missing capabilities into canonical owners. |
+| [T3d-Engine](https://github.com/bowoheru37-crypto/T3d-Engine) | Repository is accessible, but README retrieval was unavailable in this pass. | Inspect repository tree and license before drawing capability conclusions. |
+
+Rules for this intake:
+- Repository access or README similarity is not proof that code is owned, licensed for reuse, compatible or production-ready.
+- Before copying any file, record exact source path, commit SHA, license, copyright notices, dependencies, target QEngine owner, required modifications and tests.
+- Prefer small algorithmic adaptations and contract-compatible interfaces; do not copy complete parallel engines, asset stores, prompt builders, caches or memory systems.
+- No code from these repositories was copied in this README-level pass. No dependency or new runtime was added.
