@@ -2030,7 +2030,7 @@ app.post(
       ...originalControls,
     ].filter(Boolean).join(' ');
     const refinementIntentPrompt = originalPrompt || fallbackIntentPrompt;
-    const explicitlyChangesGenre = /\\b(?:change|switch)\\s+(?:the\\s+)?(?:primary\\s+)?genre\\s+to\\b|\\b(?:convert|transform|turn)\\s+(?:this\\s+|the\\s+|it\\s+)?game\\s+(?:into|to)\\b/iu.test(instruction);
+    const explicitlyChangesGenre = /\b(?:change|switch)\s+(?:(?:the|this|current)\s+)?(?:primary\s+)?(?:genre|game(?:play)?(?:\s+type)?)\s+(?:to|into)\b|\b(?:change|switch|convert|transform|turn)\s+(?:(?:this|the|current)\s+)?game\s+(?:into|to)\b/iu.test(instruction);
     const validationIntentPrompt = explicitlyChangesGenre ? instruction : refinementIntentPrompt;
 
     const includeGodot = Boolean(currentGame.godotMainScene?.trim() && currentGame.godotMainScript?.trim());
