@@ -8,7 +8,7 @@ import { CAMERA_VIEW_PRESETS, type CameraViewPreset } from './cameraDirections';
 import { createCreativeSeed32, hashString32 } from './proceduralRefinement';
 import { hasPositivePromptMatch } from './promptSemantics';
 import { base64ToBytes, bytesToBase64, MAX_SINGLE_ASSET_BYTES } from './gameAssets';
-import { VISUAL_LEXICON, resolveVisualPreset, selectVisualTerms, type VisualTier } from './visualLexicon.ts';
+import { VISUAL_LEXICON, buildNegative, resolveVisualPreset, selectVisualTerms, type VisualTier } from './visualLexicon.ts';
 
 export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture' | 'sprite' | 'spritesheet' | 'tile' | 'atlas' | 'vfx';
 
@@ -199,8 +199,36 @@ export function buildLocalDiffusionVisualDirection(
     presetId: preset?.id ?? null,
     tags,
     positive: selection.prompt,
+    negativePrompt: buildNegative(tags),
     selectedTermIds: selection.terms.map((term) => term.id),
   };
+}
+
+/** Merge the user's negative clauses first, then add tag-specific lexicon exclusions. */
+export function buildLocalDiffusionNegativePrompt(
+  prompt: string,
+  role: LocalDiffusionAssetRole,
+  userNegative = '',
+  tier: VisualTier = 'balanced',
+  maxLength = 1200,
+): string {
+  if (!Number.isSafeInteger(maxLength) || maxLength < 0 || maxLength > 6000) {
+    throw new RangeError('LOCAL_DIFFUSION_NEGATIVE_BUDGET_INVALID');
+  }
+  const direction = buildLocalDiffusionVisualDirection(prompt, role, tier, 0);
+  const candidates = [...userNegative.split(/[,;\\n]+/), ...direction.negativePrompt.split(',')];
+  const selected: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of candidates) {
+    const phrase = raw.trim().replace(/\\s+/g, ' ');
+    const key = phrase.toLocaleLowerCase('en-US');
+    if (!phrase || seen.has(key)) continue;
+    const next = [...selected, phrase].join(', ');
+    if (next.length > maxLength) continue;
+    selected.push(phrase);
+    seen.add(key);
+  }
+  return selected.join(', ');
 }
 
 /** Add role-specific art direction without changing the user's original brief. */
