@@ -233,7 +233,7 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
     meshes?: Array<{ primitives?: Array<{ attributes?: Record<string, number> }> }>;
     materials?: unknown[];
     animations?: Array<{ name?: string; samplers?: Array<{ input: number; output: number; interpolation?: string }>; channels?: Array<{ sampler: number; target: { node: number; path: string } }>; extras?: { loop?: boolean; category?: string } }>;
-    nodes?: Array<{ name?: string; children?: number[]; skin?: number; mesh?: number; extras?: { triangleCount?: number; rigStatus?: string } }>;
+    nodes?: Array<{ name?: string; children?: number[]; skin?: number; mesh?: number; translation?: [number, number, number]; extras?: { triangleCount?: number; rigStatus?: string } }>;
     skins?: Array<{ joints?: number[]; skeleton?: number; inverseBindMatrices?: number }>;
     accessors?: Array<{ bufferView?: number; componentType?: number; count?: number; type?: string }>;
     bufferViews?: Array<{ byteOffset?: number; byteLength?: number }>;
@@ -253,6 +253,23 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.equal(gltf.skins?.length, 1);
   const skin = gltf.skins?.[0];
   assert.equal(skin?.joints?.length, 29, 'humanoid must expose the canonical 29-bone rig');
+  const boneNodes = new Map((gltf.nodes ?? []).map((node) => [node.name ?? '', node]));
+  const symmetricPairs = [
+    ['LeftShoulder', 'RightShoulder'],
+    ['LeftUpperArm', 'RightUpperArm'],
+    ['LeftLowerArm', 'RightLowerArm'],
+    ['LeftHand', 'RightHand'],
+    ['LeftUpperLeg', 'RightUpperLeg'],
+    ['LeftLowerLeg', 'RightLowerLeg'],
+    ['LeftFoot', 'RightFoot'],
+  ] as const;
+  for (const [leftName, rightName] of symmetricPairs) {
+    const left = boneNodes.get(leftName)?.translation;
+    const right = boneNodes.get(rightName)?.translation;
+    assert.ok(left && right, leftName + '/' + rightName + ' must exist in the rig');
+    const symmetryError = Math.hypot(left[0] + right[0], left[1] - right[1], left[2] - right[2]);
+    assert.ok(symmetryError <= 0.015, leftName + '/' + rightName + ' must preserve bilateral rest-pose symmetry');
+  }
   assert.equal(skin?.skeleton, 1);
   assert.equal(gltf.nodes?.[0]?.skin, 0);
   assert.equal(gltf.nodes?.length, 30);
