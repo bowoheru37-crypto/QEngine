@@ -41,6 +41,7 @@ import {
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
 import {
   buildLocalDiffusionPrompt,
+  buildLocalDiffusionNegativePrompt,
   checkLocalDiffusionServer,
   createLocalDiffusionSeed,
   generateLocalDiffusionImage,
@@ -909,7 +910,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const generated = await generateLocalDiffusionImage({
         baseUrl: diffusionUrl,
         prompt: buildLocalDiffusionPrompt(diffusionPrompt, diffusionRole, diffusionCameraView, generationSeed),
-        negativePrompt: diffusionNegativePrompt,
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
         width: diffusionSize,
         height: diffusionSize,
         steps: diffusionSteps,
@@ -993,7 +994,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const generated = await generateLocalDiffusionVideo({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
-        negativePrompt: diffusionNegativePrompt,
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
         width: 256,
         height: 256,
         videoFrames: 9,
@@ -1070,7 +1071,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const turnaround = await generateLocalDiffusionTurnaround({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
-        negativePrompt: diffusionNegativePrompt,
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
         width: diffusionSize,
         height: diffusionSize,
         steps: diffusionSteps,
@@ -1138,7 +1139,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const updatedFrame = await regenerateLocalDiffusionTurnaroundView({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
-        negativePrompt: diffusionNegativePrompt,
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
         role: 'character',
         width: diffusionSize,
         height: diffusionSize,
