@@ -84,6 +84,20 @@ export interface CharacterConstructionProfile {
   cameraStudies: readonly CharacterCameraStudy[];
 }
 
+export type ArtStyleFamily = 'photorealistic' | 'semi-realistic' | 'anime' | 'pixel-art' | 'watercolor' | 'hand-painted' | 'low-poly' | 'stylized-3d' | 'isometric' | 'comic-ink' | 'dark-fantasy' | 'vector-flat' | 'clay-toon' | 'adaptive';
+
+export interface ArtStyleProfile {
+  family: ArtStyleFamily;
+  palette: CreativePalette;
+  lineLanguage: CreativeLineLanguage;
+  surface: CreativeSurface;
+  renderingGuidance: string;
+  formGuidance: string;
+  edgeGuidance: string;
+  materialGuidance: string;
+  qualityChecks: readonly string[];
+}
+
 export interface CreativeVariationInput {
   prompt: string;
   visualStyle?: string;
@@ -103,6 +117,7 @@ export interface CreativeVariationPlan {
   seed: number;
   variationIndex: number;
   visualStyle: string;
+  artStyleProfile: ArtStyleProfile;
   genre: string;
   assetRole: string;
   camera: CreativeCamera;
@@ -154,31 +169,128 @@ const SILHOUETTES = [
 const DETAIL = ['sparse-focal', 'balanced', 'ornamental', 'micro-dense'] as const;
 
 /** Keep randomly explored rendering dimensions coherent with an explicitly requested art style. */
-function styleOverrides(style: string): {
-  palette?: CreativePalette;
-  lineLanguage?: CreativeLineLanguage;
-  surface?: CreativeSurface;
-} {
-  const value = style.toLocaleLowerCase('en-US');
-  if (/photo.?real|photoreal|realistic|realism/.test(value)) {
-    return { palette: 'naturalistic', lineLanguage: 'technical-precision', surface: 'micro-detail' };
-  }
-  if (/pixel.?art|pixel art/.test(value)) {
-    return { palette: 'limited-accent', lineLanguage: 'clean-contour', surface: 'flat-cutout' };
-  }
-  if (/watercolor|watercolour|cat air/.test(value)) {
-    return { palette: 'warm-analogous', lineLanguage: 'painterly-lost-edge', surface: 'layered-wash' };
-  }
-  if (/cel.?shad|anime|toon|cartoon/.test(value)) {
-    return { palette: 'complementary', lineLanguage: 'variable-ink', surface: 'cel-ramp' };
-  }
-  if (/low.?poly|faceted/.test(value)) {
-    return { palette: 'limited-accent', lineLanguage: 'clean-contour', surface: 'faceted-shading' };
-  }
-  if (/pencil|charcoal|ink sketch|cross.?hatch/.test(value)) {
-    return { palette: 'earth-muted', lineLanguage: 'expressive-gesture', surface: 'crosshatch' };
-  }
-  return {};
+const ART_STYLE_PROFILES: ReadonlyArray<{ pattern: RegExp; profile: ArtStyleProfile }> = [
+  { pattern: /photoreal|photo.?real|realism|realistic/i, profile: {
+    family: 'photorealistic', palette: 'naturalistic', lineLanguage: 'technical-precision', surface: 'micro-detail',
+    renderingGuidance: 'Use physically plausible light, coherent lens response and believable material microstructure.',
+    formGuidance: 'Respect observed anatomy, gravity, scale and perspective; construct primary forms before detail.',
+    edgeGuidance: 'Reserve crisp edges for focal detail; use natural edge falloff elsewhere.',
+    materialGuidance: 'Separate base color, roughness, metallic, normal and opacity; do not bake lighting into reusable albedo.',
+    qualityChecks: ['anatomical and perspective plausibility', 'material response matches physical scale', 'no oversharpened micro-detail'],
+  }},
+  { pattern: /semi.?real|stylized realism/i, profile: {
+    family: 'semi-realistic', palette: 'naturalistic', lineLanguage: 'variable-ink', surface: 'soft-airbrush',
+    renderingGuidance: 'Combine believable volume and material cues with simplified, deliberately designed shapes.',
+    formGuidance: 'Use Loomis and Bridgman construction while selectively exaggerating silhouette and facial readability.',
+    edgeGuidance: 'Use controlled hard focal edges and softer secondary transitions.',
+    materialGuidance: 'Keep material families distinct but simplify microtexture for game-scale readability.',
+    qualityChecks: ['readable thumbnail silhouette', 'consistent stylization across anatomy and props', 'clear focal hierarchy'],
+  }},
+  { pattern: /anime|manga|cel.?shad|toon|cartoon/i, profile: {
+    family: 'anime', palette: 'complementary', lineLanguage: 'variable-ink', surface: 'cel-ramp',
+    renderingGuidance: 'Use intentional contour hierarchy, designed facial features and discrete cel-shadow groups.',
+    formGuidance: 'Preserve the chosen head-unit ratio; simplify anatomy without breaking joints or pose mechanics.',
+    edgeGuidance: 'Keep outer contours decisive, vary interior line weight and avoid noisy sketch marks.',
+    materialGuidance: 'Represent materials through consistent value bands instead of photorealistic texture noise.',
+    qualityChecks: ['face and eye placement consistent across views', 'shadow bands follow form', 'stable line weight'],
+  }},
+  { pattern: /pixel.?art|8.?bit|16.?bit/i, profile: {
+    family: 'pixel-art', palette: 'limited-accent', lineLanguage: 'clean-contour', surface: 'flat-cutout',
+    renderingGuidance: 'Use deliberate pixel clusters, controlled palette, integer-scale forms and no subpixel blur.',
+    formGuidance: 'Construct readable masses on the target pixel grid; simplify anatomy to the selected resolution.',
+    edgeGuidance: 'Use stepped contours with intentional cluster rhythm; avoid isolated noisy pixels.',
+    materialGuidance: 'Encode material separation with palette ramps and cluster shape, not smooth gradients.',
+    qualityChecks: ['consistent pixel grid', 'limited coherent palette', 'silhouette readable at native resolution'],
+  }},
+  { pattern: /water.?colou?r|gouache|cat air/i, profile: {
+    family: 'watercolor', palette: 'warm-analogous', lineLanguage: 'painterly-lost-edge', surface: 'layered-wash',
+    renderingGuidance: 'Use transparent washes, pigment blooms, layered value masses and selective paper texture.',
+    formGuidance: 'Establish gesture and large value groups before soft transitions and pigment accents.',
+    edgeGuidance: 'Vary lost, found and soft edges; retain crisp edges only at focal landmarks.',
+    materialGuidance: 'Keep wash texture subordinate to form and avoid uniform digital noise.',
+    qualityChecks: ['clear value grouping', 'intentional lost-and-found edges', 'no muddy color mixtures'],
+  }},
+  { pattern: /hand.?paint|painted.?texture|painterly|brush.?paint/i, profile: {
+    family: 'hand-painted', palette: 'warm-analogous', lineLanguage: 'painterly-lost-edge', surface: 'dry-brush',
+    renderingGuidance: 'Use designed brush shapes, painted light and shadow, grouped texture and deliberate color variation.',
+    formGuidance: 'Build large readable planes first; brushwork should describe volume rather than obscure it.',
+    edgeGuidance: 'Vary edge sharpness by focal importance and plane change.',
+    materialGuidance: 'Paint material cues with restrained directional strokes and consistent texel density.',
+    qualityChecks: ['brushwork follows form', 'consistent painted lighting', 'texture does not overwhelm silhouette'],
+  }},
+  { pattern: /low.?poly|faceted|polygonal/i, profile: {
+    family: 'low-poly', palette: 'limited-accent', lineLanguage: 'clean-contour', surface: 'faceted-shading',
+    renderingGuidance: 'Use intentional planar facets, restrained polygon count and clear value breaks.',
+    formGuidance: 'Prioritize primary masses, readable joints and silhouette over decorative topology.',
+    edgeGuidance: 'Use crisp plane intersections and avoid accidental shading seams.',
+    materialGuidance: 'Use a compact material set and stable normals; do not simulate detail with excessive geometry.',
+    qualityChecks: ['facets reinforce form', 'no broken normals or shading seams', 'polygon budget suits target device'],
+  }},
+  { pattern: /stylized.?3d|3d.?stylized|stylized game art/i, profile: {
+    family: 'stylized-3d', palette: 'warm-analogous', lineLanguage: 'clean-contour', surface: 'faceted-shading',
+    renderingGuidance: 'Use appealing sculpted proportions, clean bevels, controlled gradients and cohesive stylized lighting.',
+    formGuidance: 'Apply Loomis/Bridgman structure where appropriate, then simplify and exaggerate consistently.',
+    edgeGuidance: 'Protect the outer silhouette; use bevel highlights only where they clarify shape.',
+    materialGuidance: 'Use readable PBR ranges with simplified roughness and restrained texture frequency.',
+    qualityChecks: ['consistent exaggeration across assets', 'clean neutral-light silhouette', 'mobile-friendly geometry and materials'],
+  }},
+  { pattern: /isometric|isometrik/i, profile: {
+    family: 'isometric', palette: 'earth-muted', lineLanguage: 'clean-contour', surface: 'flat-cutout',
+    renderingGuidance: 'Use stable orthographic isometric projection, consistent axis angles and modular forms.',
+    formGuidance: 'Keep verticals consistent and construct objects from shared grid-aligned volumes.',
+    edgeGuidance: 'Maintain clean contact edges and avoid perspective convergence.',
+    materialGuidance: 'Use consistent light direction across modular pieces.',
+    qualityChecks: ['shared projection across assets', 'ground contacts align to grid', 'no perspective drift'],
+  }},
+  { pattern: /comic|graphic.?novel|ink.?drawing|inked/i, profile: {
+    family: 'comic-ink', palette: 'complementary', lineLanguage: 'variable-ink', surface: 'crosshatch',
+    renderingGuidance: 'Use confident contour design, purposeful hatching and graphic value masses.',
+    formGuidance: 'Use gesture and anatomical landmarks to keep action clear beneath stylized contours.',
+    edgeGuidance: 'Prioritize silhouette and focal line weight; keep hatching directional and sparse.',
+    materialGuidance: 'Describe materials with line pattern and value grouping rather than photo texture.',
+    qualityChecks: ['line hierarchy supports focal point', 'hatching follows volume', 'critical forms remain separated'],
+  }},
+  { pattern: /dark.?fantasy|grimdark|gothic/i, profile: {
+    family: 'dark-fantasy', palette: 'low-key-dramatic', lineLanguage: 'painterly-lost-edge', surface: 'dry-brush',
+    renderingGuidance: 'Use restrained saturation, dramatic value grouping, atmospheric depth and selective luminous accents.',
+    formGuidance: 'Keep anatomy and prop construction legible beneath costume complexity and mood.',
+    edgeGuidance: 'Lose non-focal edges into atmosphere while protecting gameplay silhouettes.',
+    materialGuidance: 'Separate dark metals, leather, stone and cloth through distinct roughness and highlights.',
+    qualityChecks: ['gameplay forms visible in dark values', 'accent colors have hierarchy', 'materials distinguishable'],
+  }},
+  { pattern: /vector|flat.?design|flat.?color/i, profile: {
+    family: 'vector-flat', palette: 'limited-accent', lineLanguage: 'clean-contour', surface: 'flat-cutout',
+    renderingGuidance: 'Use clean geometric paths, flat color regions and a consistent stroke policy.',
+    formGuidance: 'Reduce subjects to a small hierarchy of geometric masses and recognizable negative spaces.',
+    edgeGuidance: 'Keep curves smooth and corners intentional.',
+    materialGuidance: 'Represent materials through shape and color blocks rather than texture maps.',
+    qualityChecks: ['clean path joins', 'consistent stroke system', 'legible at small UI scale'],
+  }},
+  { pattern: /clay|claymation|toy.?like|cute.?3d/i, profile: {
+    family: 'clay-toon', palette: 'high-key-pastel', lineLanguage: 'soft-edge', surface: 'soft-airbrush',
+    renderingGuidance: 'Use rounded sculptural forms, soft studio lighting and tactile but controlled surface response.',
+    formGuidance: 'Favor clear primary masses and friendly proportions while preserving structural connections.',
+    edgeGuidance: 'Use soft transitions but keep contact and silhouette edges readable.',
+    materialGuidance: 'Use matte or satin response with subtle roughness variation; avoid plastic glare.',
+    qualityChecks: ['rounded forms remain structurally clear', 'soft light preserves silhouette', 'restrained highlights'],
+  }},
+];
+
+const ADAPTIVE_ART_STYLE_PROFILE: ArtStyleProfile = {
+  family: 'adaptive', palette: 'naturalistic', lineLanguage: 'clean-contour', surface: 'soft-airbrush',
+  renderingGuidance: 'Choose one coherent rendering language from the brief and keep it consistent across all assets.',
+  formGuidance: 'Construct primary masses and perspective before secondary details.',
+  edgeGuidance: 'Use a clear focal edge hierarchy and preserve gameplay silhouette readability.',
+  materialGuidance: 'Separate material identity from lighting and avoid baking shadows into reusable textures.',
+  qualityChecks: ['style consistency', 'clear silhouette', 'coherent value and color hierarchy'],
+};
+
+/** Resolve a named art style into a reusable, testable rendering contract. */
+export function resolveArtStyleProfile(style: string): ArtStyleProfile {
+  const normalized = typeof style === 'string' ? style.normalize('NFC').trim().slice(0, 120) : '';
+  const match = normalized ? ART_STYLE_PROFILES.find((entry) => entry.pattern.test(normalized)) : undefined;
+  const profile = match?.profile ?? ADAPTIVE_ART_STYLE_PROFILE;
+  return { ...profile, qualityChecks: [...profile.qualityChecks] };
 }
 
 function fingerprint(value: string): string {
@@ -346,10 +458,10 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const base = seedHash(`${normalized}|style:${visualStyle.toLowerCase()}|genre:${genre}|role:${assetRole}|seed:${seed}`);
   const requestedCamera = explicitCamera(prompt);
   const camera = requestedCamera ?? pick(CAMERAS, base >>> 3, variation, 1);
-  const style = styleOverrides(visualStyle);
-  const palette = style.palette ?? pick(PALETTES, base >>> 7, variation, 1);
-  const lineLanguage = style.lineLanguage ?? pick(LINES, base >>> 11, variation, 1);
-  const surface = style.surface ?? pick(SURFACES, base >>> 15, variation, 1);
+  const artStyleProfile = resolveArtStyleProfile(visualStyle);
+  const palette = artStyleProfile.family !== 'adaptive' ? artStyleProfile.palette : pick(PALETTES, base >>> 7, variation, 1);
+  const lineLanguage = artStyleProfile.family !== 'adaptive' ? artStyleProfile.lineLanguage : pick(LINES, base >>> 11, variation, 1);
+  const surface = artStyleProfile.family !== 'adaptive' ? artStyleProfile.surface : pick(SURFACES, base >>> 15, variation, 1);
   const composition = pick(COMPOSITIONS, base >>> 19, variation, 1);
   const artDirector = pick(DIRECTORS, base >>> 5, variation, 1);
   const lighting = pick(LIGHTING, base >>> 9, variation, 1);
@@ -415,7 +527,9 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     `GAMEPLAY GENRE: ${genre}. Shape visual language, readability and encounter affordances for this genre.`,
     assetRoleDirective(assetRole),
     `CREATIVE VARIATION ${variationId}: vary the visual solution for this generation, not the requested subject.`,
-    `Art style: ${visualStyle}; camera: ${camera}; palette: ${palette}; line language: ${lineLanguage}; surface: ${surface}; composition: ${composition}.`,
+    `Art style: ${visualStyle} [family: ${artStyleProfile.family}]; camera: ${camera}; palette: ${palette}; line language: ${lineLanguage}; surface: ${surface}; composition: ${composition}.`,
+    `ART STYLE PROFILE: ${artStyleProfile.renderingGuidance} FORM: ${artStyleProfile.formGuidance} EDGES: ${artStyleProfile.edgeGuidance} MATERIALS: ${artStyleProfile.materialGuidance}`,
+    `STYLE QUALITY GATES: ${artStyleProfile.qualityChecks.join('; ')}.`,
     'STYLE COHERENCE: rendering technique, edge treatment and surface response must reinforce the requested style; do not mix incompatible pixel, cel, watercolor and photoreal rendering conventions.',
     `Art direction: ${artDirector}; lighting: ${lighting}; silhouette: ${silhouette}; detail density: ${detailDensity}.`,
     "Preserve the user's subject, action, named entities, explicit colors, framing and exclusions. Never randomize hard constraints.",
@@ -431,6 +545,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     seed,
     variationIndex: variation,
     visualStyle,
+    artStyleProfile,
     genre,
     assetRole,
     camera,
