@@ -2155,3 +2155,10 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Source provenance: `bowoheru37-crypto/MungilEngine` PR #765, head `f7c8a52d8da620ec46f2e0326608314c1cfd06a3`. PR #765 remains Draft and its combined exact-head Android acceptance was not established by this inspection; adapted records are independently tested in QEngine CI before acceptance.
 - Commits: `12e75f428552b5a315a15d37da547ebe2f8d97d6`, `93f674e547232de88184049b86acc0a3a286b8d9`. No new QEngine file, package, dependency, model weight, service or duplicate memory store.
 
+## 2026-12-27 — Exact-head verification for local AI knowledge and prompt refinements
+
+- Exact head `ee182f4b7304718190e2e13f45c546f437239845` on PR #116 completed all 8 check runs: 7 successful and the GitHub Pages deployment/smoke-test job skipped by workflow policy.
+- Successful checks include production build/site artifact, root React TypeScript/build/PWA/lint/security, deterministic planning adapter, world document contracts, offline video kernel, asset manifest/project identity, Docker production smoke test, headless QEngine API, MCP bridge security/bundle, secret/history scan, and Chromium desktop/mobile E2E.
+- Chromium E2E passed project-scoped IndexedDB asset-store tests, legacy PWA browser tests, root React mobile/game/offline E2E, headless Godot 4 export validation, three Lighthouse audits and the enforced Lighthouse/Web Vitals thresholds.
+- This proves CI behavior at the exact commit only. It does not prove physical itel A70 performance, live local diffusion/LLM inference, photorealistic image quality, eight-view pixel identity consistency, or neural video/audio quality. PR #116 remains Draft pending those separate acceptance gates.
+
