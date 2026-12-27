@@ -2726,3 +2726,12 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Local diffusion tag inference now reuses the canonical token-boundary matcher and filters negated preset defaults.
 - Added regression coverage for local diffusion tier, explicit negative exclusions and video tier propagation.
 - Canonical contracts updated in `LOCAL_AI_GENERATION_CONTRACT.md` and `QENGINE_VISUAL_LEXICON_V2.md`. Exact-head CI still required.
+
+
+
+## 2026-12-28 — Online/offline semantic tag alignment
+
+- Extended canonical token-boundary and negation-aware tag inference to `server/creativeVariation.ts` and `src/lib/offlineGameGenerator.ts`, in addition to local diffusion.
+- Explicit negative clauses now override earlier positive mentions for a given tag and prevent contradicted preset defaults from entering the plan.
+- Added focused online/offline regression tests verifying excluded neon/wet features do not leak into visual negative guardrails.
+- Remaining Phase 4: full asset-role matrix and role-specific inclusion/exclusion tests. Exact-head CI is required for the current branch head.
