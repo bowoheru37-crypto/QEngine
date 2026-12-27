@@ -277,7 +277,6 @@ The linked GitHub account exposed 17 repositories under `bowoheru37-crypto` duri
 | `SectIdle` | MIT | Game-specific idle/RPG systems; not a missing local-AI/generator dependency for this slice. |
 | `LiteMber` | Root README/LICENSE not found at inspected paths | No direct code imported; repository content and provenance need a separate targeted audit. |
 | `mungil-web` | Lightweight JavaScript/PWA game generator; root LICENSE not found | Existing app-shell, offline and prompt responsibilities overlap QEngine. No second web shell copied. |
-| `DevMber` | Apache-2.0 | Counted once above; Android-specific audio/physics source only. |
 | `mobiDev` | README contains only the project title; no root LICENSE found | No relevant implementation established; no code imported. |
 | `pijatrefleksiza` | Service/business application; no root LICENSE found | Outside QEngine's generator scope; no code imported. |
 | `pocket-app-studio` | Python app-builder source; no root LICENSE found | Different product/runtime; no code imported into QEngine. |
