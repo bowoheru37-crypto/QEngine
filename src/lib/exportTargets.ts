@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { preparePlayableHtml, type PlayableRuntimeBindingOptions } from './playableHtml';
 import type { GeneratedGame } from '../types/game';
 import type { QEngineAssetRecord } from '../types/assets';
+import { sha256Hex } from './projectAssetBundle';
 import {
   buildGodotPresetMaterialTres,
   buildGodotStandardMaterialTres,
@@ -55,6 +56,7 @@ export function buildGodotPbrMaterialPackageEntries(input: GodotPbrPackageInput)
       || asset.sizeBytes !== blob.size || asset.width !== baked.width || asset.height !== baked.height
       || !/^asset_[a-f0-9]{32}$/i.test(asset.id)
       || !/^[a-f0-9]{64}$/i.test(asset.sha256)
+      || asset.id !== `asset_${asset.sha256.slice(0, 32)}`
       || asset.path !== `assets/image/${asset.id}.${format}`) {
       throw new TypeError('GODOT_PBR_ASSET_RECORD_INVALID');
     }
@@ -123,6 +125,10 @@ export async function downloadGodotPbrMaterialPackage(input: GodotPbrPackageInpu
   fileCount: number;
 }> {
   const entries = buildGodotPbrMaterialPackageEntries(input);
+  for (const name of GODOT_PBR_MAP_NAMES) {
+    const actualChecksum = await sha256Hex(new Uint8Array(await input.encoded.blobs[name].arrayBuffer()));
+    if (actualChecksum !== input.assets[name].sha256) throw new Error('GODOT_PBR_ASSET_CHECKSUM_MISMATCH');
+  }
   const zip = new JSZip();
   for (const entry of entries) zip.file(entry.path, entry.content);
   const blob = await zip.generateAsync({
