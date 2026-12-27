@@ -1,0 +1,322 @@
+import { hashString32 } from './proceduralRefinement.ts';
+import type { VisualTier } from './visualLexicon.ts';
+
+export type ProceduralMaterialKind = 'stone' | 'wood' | 'metal' | 'soil' | 'fabric' | 'organic' | 'generic';
+export interface WeatheringIntensity {
+  edgeWear?: number;
+  rust?: number;
+  grime?: number;
+  dust?: number;
+  wetness?: number;
+}
+export interface BakeTextureOptions {
+  seed: number;
+  tier?: VisualTier;
+  width?: number;
+  height?: number;
+  baseColor?: string;
+  material?: ProceduralMaterialKind;
+  roughness?: number;
+  metallic?: number;
+  normalStrength?: number;
+  weathering?: WeatheringIntensity;
+  signal?: AbortSignal;
+}
+export interface BakedTextureMap {
+  width: number;
+  height: number;
+  channels: 4;
+  data: Uint8ClampedArray;
+  colorSpace: 'srgb' | 'linear';
+  semantic: 'albedo' | 'tangent-normal' | 'orm' | 'curvature' | 'weathering' | 'height';
+  checksum: string;
+}
+export interface BakedTextureSet {
+  schemaVersion: 1;
+  seed: number;
+  tier: VisualTier;
+  material: ProceduralMaterialKind;
+  width: number;
+  height: number;
+  maps: {
+    albedo: BakedTextureMap;
+    normal: BakedTextureMap;
+    orm: BakedTextureMap;
+    curvature: BakedTextureMap;
+    weathering: BakedTextureMap;
+    height: BakedTextureMap;
+  };
+  packing: {
+    orm: { r: 'ambient-occlusion'; g: 'roughness'; b: 'metallic'; a: 'unused' };
+    weathering: { r: 'edge-wear'; g: 'rust'; b: 'grime'; a: 'dust' };
+    albedoColorSpace: 'srgb';
+    dataMapColorSpace: 'linear';
+  };
+}
+const MAX_DIMENSION = 512;
+const MAX_PIXELS = MAX_DIMENSION * MAX_DIMENSION;
+const TIER_SIZE: Record<VisualTier, number> = { potato: 128, balanced: 256, cinematic: 512 };
+const clamp = (v: number, lo = 0, hi = 1): number => Math.min(hi, Math.max(lo, v));
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+const smooth = (t: number): number => { const x = clamp(t); return x * x * (3 - 2 * x); };
+const byte = (v: number): number => Math.round(clamp(v) * 255);
+
+function parseColor(value = '#8b8174'): [number, number, number] {
+  if (!/^#[0-9a-f]{6}$/i.test(value)) throw new TypeError('BAKE_TEXTURE_BASE_COLOR_INVALID');
+  return [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16) / 255) as [number, number, number];
+}
+function seedNoise(x: number, y: number, seed: number): number {
+  let h = (seed ^ Math.imul(x, 0x1f123bb5) ^ Math.imul(y, 0x5f356495)) >>> 0;
+  h ^= h >>> 16; h = Math.imul(h, 0x7feb352d);
+  h ^= h >>> 15; h = Math.imul(h, 0x846ca68b);
+  h ^= h >>> 16;
+  return (h >>> 0) / 0xffffffff;
+}
+function valueNoise(x: number, y: number, seed: number): number {
+  const x0 = Math.floor(x), y0 = Math.floor(y);
+  const tx = smooth(x - x0), ty = smooth(y - y0);
+  const a = mix(seedNoise(x0, y0, seed), seedNoise(x0 + 1, y0, seed), tx);
+  const b = mix(seedNoise(x0, y0 + 1, seed), seedNoise(x0 + 1, y0 + 1, seed), tx);
+  return mix(a, b, ty) * 2 - 1;
+}
+function fbm(x: number, y: number, seed: number, octaves: number): number {
+  let amplitude = 0.5, frequency = 1, total = 0, norm = 0;
+  for (let octave = 0; octave < octaves; octave++) {
+    total += valueNoise(x * frequency, y * frequency, seed + octave * 1013) * amplitude;
+    norm += amplitude; amplitude *= 0.5; frequency *= 2.03;
+  }
+  return norm ? total / norm : 0;
+}
+function materialHeight(u: number, v: number, seed: number, kind: ProceduralMaterialKind, octaves: number): number {
+  const warpX = fbm(u * 2.2 + 7, v * 2.2 + 13, seed ^ 0x51ed270b, 3) * 0.12;
+  const warpY = fbm(u * 2.2 + 19, v * 2.2 + 3, seed ^ 0x68bc21eb, 3) * 0.12;
+  const x = u + warpX, y = v + warpY;
+  const macro = fbm(x * 3.5, y * 3.5, seed, octaves);
+  const micro = fbm(x * 17, y * 17, seed ^ 0x2c1b3c6d, Math.min(3, octaves));
+  let pattern = macro * 0.72 + micro * 0.28;
+  if (kind === 'wood') {
+    const grain = valueNoise(x * 4 + fbm(x * 2, y * 2, seed + 71, 2) * 0.8, y * 36, seed + 17);
+    pattern = pattern * 0.3 + grain * 0.7;
+  } else if (kind === 'metal') {
+    const scratches = valueNoise(x * 54, y * 5, seed + 29);
+    pattern = macro * 0.78 + scratches * 0.22;
+  } else if (kind === 'fabric') {
+    const warp = valueNoise(x * 48, y * 3, seed + 41);
+    const weft = valueNoise(x * 3, y * 48, seed + 43);
+    pattern = macro * 0.35 + (warp + weft) * 0.325;
+  } else if (kind === 'soil') {
+    const ridged = Math.pow(1 - Math.abs(fbm(x * 5, y * 5, seed + 59, octaves)), 2) * 2 - 1;
+    pattern = macro * 0.45 + ridged * 0.55;
+  } else if (kind === 'stone') {
+    const cellular = Math.abs(valueNoise(x * 9, y * 9, seed + 83));
+    pattern = macro * 0.65 + (0.5 - cellular) * 0.35;
+  }
+  return clamp(0.5 + pattern * 0.22, 0, 1);
+}
+function checksum(data: Uint8ClampedArray): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < data.length; i++) {
+    hash ^= data[i]!;
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+function makeMap(width: number, height: number, semantic: BakedTextureMap['semantic'], colorSpace: BakedTextureMap['colorSpace'], data: Uint8ClampedArray): BakedTextureMap {
+  return { width, height, channels: 4, data, colorSpace, semantic, checksum: checksum(data) };
+}
+function abortIfNeeded(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new DOMException('Texture baking cancelled', 'AbortError');
+}
+function intensity(value: number | undefined, fallback: number): number {
+  const result = value ?? fallback;
+  if (!Number.isFinite(result) || result < 0 || result > 1) throw new RangeError('BAKE_TEXTURE_WEATHERING_OUT_OF_RANGE');
+  return result;
+}
+
+/** Deterministic CPU-only PBR map baker. Albedo is unlit sRGB; all data maps are linear. */
+export function bakeProceduralTextures(options: BakeTextureOptions): BakedTextureSet {
+  if (!options || !Number.isSafeInteger(options.seed) || options.seed < 0 || options.seed > 0xffffffff) {
+    throw new RangeError('BAKE_TEXTURE_SEED_INVALID');
+  }
+  const tier = options.tier ?? 'balanced';
+  const width = options.width ?? TIER_SIZE[tier];
+  const height = options.height ?? width;
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 16 || height < 16 ||
+      width > MAX_DIMENSION || height > MAX_DIMENSION || width * height > MAX_PIXELS) {
+    throw new RangeError('BAKE_TEXTURE_DIMENSIONS_OUT_OF_BOUNDS');
+  }
+  const material = options.material ?? 'generic';
+  if (!['stone', 'wood', 'metal', 'soil', 'fabric', 'organic', 'generic'].includes(material)) {
+    throw new TypeError('BAKE_TEXTURE_MATERIAL_INVALID');
+  }
+  const roughness = options.roughness ?? 0.72;
+  const metallic = options.metallic ?? (material === 'metal' ? 0.9 : 0);
+  const normalStrength = options.normalStrength ?? 2.2;
+  if (!Number.isFinite(roughness) || roughness < 0 || roughness > 1 ||
+      !Number.isFinite(metallic) || metallic < 0 || metallic > 1 ||
+      !Number.isFinite(normalStrength) || normalStrength < 0 || normalStrength > 8) {
+    throw new RangeError('BAKE_TEXTURE_MATERIAL_PARAMETER_INVALID');
+  }
+  const weather = {
+    edge: intensity(options.weathering?.edgeWear, 0.55),
+    rust: intensity(options.weathering?.rust, material === 'metal' ? 0.35 : 0),
+    grime: intensity(options.weathering?.grime, 0.45),
+    dust: intensity(options.weathering?.dust, 0.25),
+    wet: intensity(options.weathering?.wetness, 0),
+  };
+  const base = parseColor(options.baseColor);
+  const octaves = tier === 'potato' ? 3 : tier === 'balanced' ? 4 : 5;
+  const pixels = width * height;
+  const heightField = new Float32Array(pixels);
+  const curvatureField = new Float32Array(pixels);
+  const aoField = new Float32Array(pixels);
+  const edgeField = new Float32Array(pixels);
+  const rustField = new Float32Array(pixels);
+  const grimeField = new Float32Array(pixels);
+  const dustField = new Float32Array(pixels);
+  const wetField = new Float32Array(pixels);
+  for (let y = 0; y < height; y++) {
+    abortIfNeeded(options.signal);
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      const u = x / Math.max(1, width - 1), v = y / Math.max(1, height - 1);
+      heightField[i] = materialHeight(u, v, options.seed, material, octaves);
+    }
+  }
+  const at = (x: number, y: number): number => heightField[Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))]!;
+  for (let y = 0; y < height; y++) {
+    abortIfNeeded(options.signal);
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x, center = at(x, y);
+      const left = at(x - 1, y), right = at(x + 1, y), up = at(x, y - 1), down = at(x, y + 1);
+      const dx = (right - left) * 0.5, dy = (down - up) * 0.5;
+      const laplace = left + right + up + down - center * 4;
+      curvatureField[i] = laplace;
+      aoField[i] = clamp(1 - Math.max(0, -laplace) * 3.5 - Math.hypot(dx, dy) * 0.4, 0.55, 1);
+      const noise = seedNoise(x, y, options.seed ^ 0x4cf5ad43);
+      edgeField[i] = clamp((laplace - 0.008) * 38) * weather.edge * (0.55 + noise * 0.45);
+      rustField[i] = material === 'metal' ? smooth((noise - 0.35) * 2.4) * weather.rust : 0;
+      grimeField[i] = clamp((1 - aoField[i]!) * 3.2 + (1 - center) * 0.25) * weather.grime;
+      const upward = clamp(1 - Math.hypot(dx, dy) * 6);
+      dustField[i] = upward * smooth((noise - 0.42) * 2.2) * weather.dust;
+      wetField[i] = weather.wet * smooth((noise - 0.3) * 2.1);
+    }
+  }
+  const albedo = new Uint8ClampedArray(pixels * 4);
+  const normal = new Uint8ClampedArray(pixels * 4);
+  const orm = new Uint8ClampedArray(pixels * 4);
+  const curvature = new Uint8ClampedArray(pixels * 4);
+  const weathering = new Uint8ClampedArray(pixels * 4);
+  const heightMap = new Uint8ClampedArray(pixels * 4);
+  for (let y = 0; y < height; y++) {
+    abortIfNeeded(options.signal);
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x, p = i * 4;
+      const dx = (at(x + 1, y) - at(x - 1, y)) * 0.5;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * 0.5;
+      const nx = -dx * normalStrength, ny = -dy * normalStrength, nz = 1;
+      const inv = 1 / Math.hypot(nx, ny, nz);
+      normal[p] = byte(nx * inv * 0.5 + 0.5);
+      normal[p + 1] = byte(ny * inv * 0.5 + 0.5);
+      normal[p + 2] = byte(nz * inv * 0.5 + 0.5);
+      normal[p + 3] = 255;
+      const ao = aoField[i]!, edge = edgeField[i]!, rust = rustField[i]!, grime = grimeField[i]!, dust = dustField[i]!, wet = wetField[i]!;
+      const surfaceNoise = (heightField[i]! - 0.5) * 0.18;
+      const darken = clamp(grime * 0.62 + rust * 0.18);
+      const lighten = clamp(edge * 0.48 + dust * 0.36);
+      const rustColor: [number, number, number] = [0.42, 0.19, 0.075];
+      const edgeColor: [number, number, number] = [0.62, 0.56, 0.45];
+      const dustColor: [number, number, number] = [0.72, 0.68, 0.58];
+      for (let channel = 0; channel < 3; channel++) {
+        let color = clamp(base[channel]! + surfaceNoise);
+        color = mix(color, edgeColor[channel]!, edge);
+        color = mix(color, rustColor[channel]!, rust);
+        color = mix(color, dustColor[channel]!, dust);
+        color *= 1 - darken;
+        color *= 1 - wet * 0.16;
+        albedo[p + channel] = byte(color);
+      }
+      albedo[p + 3] = 255;
+      orm[p] = byte(ao);
+      orm[p + 1] = byte(clamp(roughness + surfaceNoise * 0.45 + grime * 0.12 - wet * 0.48 + rust * 0.18, 0.04, 1));
+      orm[p + 2] = byte(clamp(metallic * (1 - rust * 0.94)));
+      orm[p + 3] = 255;
+      const convex = clamp(0.5 + curvatureField[i]! * 18);
+      const concave = clamp(0.5 - curvatureField[i]! * 18);
+      curvature[p] = byte(convex);
+      curvature[p + 1] = byte(concave);
+      curvature[p + 2] = byte(1 - ao);
+      curvature[p + 3] = 255;
+      weathering[p] = byte(edge);
+      weathering[p + 1] = byte(rust);
+      weathering[p + 2] = byte(grime);
+      weathering[p + 3] = byte(dust);
+      const h = byte(heightField[i]!);
+      heightMap[p] = h; heightMap[p + 1] = h; heightMap[p + 2] = h; heightMap[p + 3] = 255;
+    }
+  }
+  return {
+    schemaVersion: 1, seed: options.seed >>> 0, tier, material, width, height,
+    maps: {
+      albedo: makeMap(width, height, 'albedo', 'srgb', albedo),
+      normal: makeMap(width, height, 'tangent-normal', 'linear', normal),
+      orm: makeMap(width, height, 'orm', 'linear', orm),
+      curvature: makeMap(width, height, 'curvature', 'linear', curvature),
+      weathering: makeMap(width, height, 'weathering', 'linear', weathering),
+      height: makeMap(width, height, 'height', 'linear', heightMap),
+    },
+    packing: {
+      orm: { r: 'ambient-occlusion', g: 'roughness', b: 'metallic', a: 'unused' },
+      weathering: { r: 'edge-wear', g: 'rust', b: 'grime', a: 'dust' },
+      albedoColorSpace: 'srgb', dataMapColorSpace: 'linear',
+    },
+  };
+}
+
+function safeResourcePath(path: string): string {
+  if (!/^res:\/\/[A-Za-z0-9_./-]+$/.test(path) || path.includes('..') || path.includes('//', 6)) {
+    throw new TypeError('GODOT_TEXTURE_RESOURCE_PATH_INVALID');
+  }
+  return path;
+}
+/** Godot 4 StandardMaterial3D resource with explicit ORM channel mapping and no Forward+-only features. */
+export function buildGodotStandardMaterialTres(options: {
+  resourceName: string;
+  albedoPath: string;
+  normalPath: string;
+  ormPath: string;
+  normalScale?: number;
+}): string {
+  const name = options.resourceName.trim().replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 64);
+  if (!name) throw new TypeError('GODOT_MATERIAL_NAME_INVALID');
+  const normalScale = options.normalScale ?? 1;
+  if (!Number.isFinite(normalScale) || normalScale < 0 || normalScale > 4) throw new RangeError('GODOT_MATERIAL_NORMAL_SCALE_INVALID');
+  const albedo = safeResourcePath(options.albedoPath);
+  const normal = safeResourcePath(options.normalPath);
+  const orm = safeResourcePath(options.ormPath);
+  return [
+    '[gd_resource type="StandardMaterial3D" load_steps=4 format=3]',
+    '',
+    '[ext_resource type="Texture2D" path="' + albedo + '" id="1_albedo"]',
+    '[ext_resource type="Texture2D" path="' + normal + '" id="2_normal"]',
+    '[ext_resource type="Texture2D" path="' + orm + '" id="3_orm"]',
+    '',
+    '[resource]',
+    'resource_name = "' + name + '"',
+    'albedo_color = Color(1, 1, 1, 1)',
+    'albedo_texture = ExtResource("1_albedo")',
+    'metallic = 1.0',
+    'metallic_texture = ExtResource("3_orm")',
+    'metallic_texture_channel = 2',
+    'roughness = 1.0',
+    'roughness_texture = ExtResource("3_orm")',
+    'roughness_texture_channel = 1',
+    'ao_enabled = true',
+    'ao_texture = ExtResource("3_orm")',
+    'ao_texture_channel = 0',
+    'normal_enabled = true',
+    'normal_scale = ' + normalScale.toFixed(3),
+    'normal_texture = ExtResource("2_normal")',
+    '',
+  ].join('\n');
+}
