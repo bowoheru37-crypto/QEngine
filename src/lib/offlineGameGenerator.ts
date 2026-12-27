@@ -11,7 +11,7 @@ import {
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import { hasNegatedPromptMatch, hasPositivePromptMatch, isPromptClauseNegatedAt } from './promptSemantics';
 import { bytesToBase64 } from './gameAssets';
-import { VISUAL_LEXICON, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, visualTierForQualityPreset, type VisualTier } from './visualLexicon.ts';
+import { VISUAL_LEXICON, buildNegative, isVisualTokenNegated, matchesPositiveVisualToken, planRuntime, resolveVisualPreset, selectVisualTerms, visualTierForQualityPreset, type VisualTier } from './visualLexicon.ts';
 import { resolveOfflineMusicMode, synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
 import {
   createCreativeSeed32,
@@ -250,11 +250,13 @@ function inferMemoryPalettePreference(context: string): readonly number[] | unde
 }
 
 function resolveOfflineVisualTags(prompt: string, role: string, presetTags: readonly string[]): string[] {
-  const normalized = prompt.normalize('NFC').toLocaleLowerCase('id');
-  const tags = new Set<string>(['all', role, ...presetTags]);
+  const tags = new Set<string>(['all', role]);
+  for (const tag of presetTags) {
+    if (!isVisualTokenNegated(prompt, tag)) tags.add(tag);
+  }
   for (const term of VISUAL_LEXICON.terms) {
     for (const tag of term.tags) {
-      if (tag !== 'all' && !tags.has(tag) && normalized.includes(tag.toLocaleLowerCase('id'))) tags.add(tag);
+      if (tag !== 'all' && !tags.has(tag) && matchesPositiveVisualToken(prompt, tag)) tags.add(tag);
     }
   }
   return [...tags];
