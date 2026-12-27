@@ -2718,3 +2718,9 @@ The initial role matrix confirmed prop and HUD relevance and isolated one overly
 ## 2026-12-28 — Prompt Studio Visual Lexicon knowledge integration
 
 The existing Prompt Studio built-in skill retrieval now includes a compact Visual Lexicon v2 note. It guides relevant prompts toward the canonical module, shared tier mapping, negation and asset-role rules, and capability honesty without duplicating the lexicon or persisting the note into user memory. Added a retrieval regression test; exact-head CI remains required.
+
+
+
+## 2026-12-28 — Prompt Studio retrieval precision refinement
+
+A focused retrieval regression caught a broad lexical collision: the Visual Lexicon skill note's generic “Map” word caused it to appear for an unrelated coastal puzzle map prompt. Reworded the note to “Profiles” so it remains discoverable for lexicon-specific tasks without polluting unrelated memory context. Exact-head CI pending.
