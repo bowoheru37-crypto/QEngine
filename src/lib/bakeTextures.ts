@@ -211,7 +211,7 @@ export function bakeProceduralTextures(options: BakeTextureOptions): BakedTextur
       const laplace = left + right + up + down - center * 4;
       curvatureField[i] = laplace;
       aoField[i] = clamp(1 - Math.max(0, -laplace) * 3.5 - Math.hypot(dx, dy) * 0.4, 0.55, 1);
-      const noise = seedNoise(x, y, options.seed ^ 0x4cf5ad43);
+      const noise = (periodicValueNoise(x, y, options.seed ^ 0x4cf5ad43, width - 1, height - 1) + 1) * 0.5;
       edgeField[i] = clamp((laplace - 0.008) * 38) * weather.edge * (0.55 + noise * 0.45);
       rustField[i] = material === 'metal' ? smooth((noise - 0.35) * 2.4) * weather.rust : 0;
       grimeField[i] = clamp((1 - aoField[i]!) * 3.2 + (1 - center) * 0.25) * weather.grime;
