@@ -2270,3 +2270,13 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Exact code head `c23c5921d273334c967117dccfcd06fb1ea97142`: all six CI workflow families passed. Planning adapter 315/315; related suites 48/48, 14/14, 2/2 and 69/69. Chromium desktop/mobile E2E, root React mobile/game/offline E2E and headless Godot validation passed.
 - Three Lighthouse runs: Performance 99/98/99 (median 99), Accessibility/Best Practices/SEO 100/100/100; median LCP 1,930.33ms, CLS 0, TBT 0ms; unused JS 50,501 bytes versus 143,445-byte baseline (64.79% reduction); guest-route auth JS 0 bytes.
 - No new QEngine files, packages or runtime dependencies. The mesh remains a stylized low-poly procedural tier; visual artist review and physical target-device profiling remain separate acceptance gates.
+
+## 2026-12-27 — Seeded humanoid geometry diversity
+
+- Extended the existing src/lib/offlineGameGenerator.ts humanoid mesh builder with four deterministic, bounded seed-derived shape factors: width ±6%, height ±3%, shoulder proportion ±4% and head scale ±3%.
+- These values modify generated mesh coordinates and rig rest positions through the existing canonical scale path. The existing semantic body-build, Loomis metrics, bilateral structure, selected gear/hand and shared 29-bone rig continue to apply.
+- Added one regression to the existing src/lib/offlineGameGenerator.test.ts: same prompt+seed yields the same geometry-only mesh hash; a different seed changes the hash; each result's eight 45-degree yaw cells still share exactly one mesh hash.
+- This closes a prior coverage gap where scene/light/audio variations had tests but humanoid source geometry did not have an explicit cross-seed diversity assertion.
+- No new QEngine source/test files, packages, model weights, server components or hosted inference paths.
+- Code/test head: 60e7a0a4bfdf0d2395796dc5f3a0bcaa1802fe3b. Exact-head CI status must be read from that SHA; earlier green runs do not validate this new change.
+- The variation is a controlled procedural silhouette nudge, not new learned anatomy, sculpted micro-detail or photorealistic diffusion output. Human review of the produced turnaround/camera atlas and physical low-entry Android profiling remain open.
