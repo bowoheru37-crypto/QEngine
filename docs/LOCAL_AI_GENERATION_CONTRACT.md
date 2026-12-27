@@ -1251,3 +1251,13 @@ The mainline now contains:
 Verification: exact PR head `6947d562723e1671eb31a2f076a834687f3b2eb2` passed all six PR workflow families. Exact main merge commit `ce2f90000311b090d0bc280105c6b2d86b3af580` passed all four push workflow families, including full browser E2E, Godot 4 headless validation, Lighthouse/Web Vitals and GitHub Pages deploy/smoke-test.
 
 Still not claimed complete: neural frontier parity, live user-owned neural model quality, physical itel A70 profiling, real Godot editor PBR visual round-trip, and perceptual eight-view photorealism. Follow the corresponding open issues rather than treating these as CI-completed tasks.
+
+
+## 10. Visual Lexicon quality profile propagation and exclusion precedence
+
+- The existing QEngine quality profiles map to the shared Visual Lexicon tiers: `low-entry-android → potato`, `mid-mobile → balanced`, `desktop-ultra → cinematic`. Unknown/missing profile input fails toward the conservative `potato` tier in the mapping helper.
+- Online server creative variation and offline game generation use the same mapping. An explicit offline Visual Lexicon tier override takes precedence over the mapped quality profile.
+- Asset Studio passes the selected profile into local image diffusion, video diffusion, eight-view turnaround/regeneration and PBR baking. A detected low-RAM device may conservatively lower PBR baking to `potato` even when the selected profile is higher.
+- Visual Lexicon prompt terms and runtime terms remain separate. Fake, baked, native/real and prompt-only buckets are recorded distinctly; a prompt-only or fake mode must not be described as a native runtime implementation.
+- Preset defaults may enrich a prompt only when they do not contradict an explicit negative clause. Tag matching is token-boundary-aware and uses the shared negation parser; common Indonesian aliases are supported.
+- The bounded plan receipt records lexicon version, selected tier, prompt character count, implementation-mode buckets and runtime cost/budget. It does not persist the full prompt, generated source, credentials or provider payload.
