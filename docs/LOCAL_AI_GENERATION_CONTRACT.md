@@ -1269,3 +1269,9 @@ Still not claimed complete: neural frontier parity, live user-owned neural model
 - Character anatomy terms are only added for explicit character prompts or the character role. Sprite/spritesheet/atlas formats do not automatically imply a humanoid subject.
 - Props, HUD and VFX receive role-appropriate relevance tags. Audio and source-code tasks do not receive visual asset role defaults.
 - Explicit negative clauses filter both prompt-inferred tags and role/preset defaults.
+
+
+## 12. Prompt Studio built-in Visual Lexicon knowledge
+
+- Prompt Studio's immutable built-in skill retrieval includes a compact Visual Lexicon v2 guidance note. It points to the canonical lexicon owner, shared tier mapping, negation/role semantics and the distinction between promptable/runtime-only and fake/baked/real/prompt-only modes.
+- The note is retrieved only when relevant, is not written into user memory storage, and does not replace generation-time plan compilation or runtime capability checks.
