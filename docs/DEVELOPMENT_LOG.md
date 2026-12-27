@@ -2701,3 +2701,13 @@ Scope limitation: this is a classifier correction, not completion of a productio
 - Output summary, controls, engineering prompt and asset manifest now describe the implemented shooter loop rather than claiming a generic arena pulse prototype.
 - Added output-level regression coverage for the supplied Space Boss Shooter brief, including gameplay contract, manual-fire controls, boss state/phase/health, enemy projectiles and generated script syntax parsing via `node:vm`.
 - This is one genre-specific implementation slice, not a universal gameplay compiler. Racing, platformer, puzzle, tower defense, horror/adventure and other genres still need independent mechanic contracts and acceptance fixtures. Issue #118 remains OPEN; physical mobile QA and full browser E2E are required before merge.
+
+
+## 2026-12-28 — Offline game-spec clarification gate
+
+- Added `analyzeOfflineGamePrompt` to the existing offline generator module as the canonical preflight for the static/offline path; no second parser or new dependency was introduced.
+- The preflight distinguishes supported offline genres from missing primary genre and known unsupported genres. Missing or unsupported primary intent now produces a direct clarification instead of silently falling back to generic arena gameplay.
+- The mobile generator screen presents one compact question and a single-choice genre selector. The user's choice is appended as an explicit primary-genre instruction before generation; editing the prompt dismisses the stale clarification.
+- The offline menu advertises only current playable paths: top-down shooter, endless runner, puzzle, tower defense and survival arena. Platformer is no longer described as an endless runner; it is flagged for clarification until its own movement/camera/level runtime exists.
+- Added regression cases for vague prompts, unsupported racing, incidental puzzle/tile wording in a shooter brief, and horror as a theme rather than a genre.
+- Remaining: build separate verified runtimes for additional genres, add structured spec/coverage reporting to generated outputs, test actual runtime state transitions and player outcomes, and complete physical low-end Android usability/performance acceptance. Do not equate this clarification gate with full prompt-to-game completion.
