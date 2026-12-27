@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildCreativeVariationPlan } from './creativeVariation.ts';
+import { buildCreativeVariationPlan, resolveArtStyleProfile } from './creativeVariation.ts';
 
 test('creative variation is reproducible for the same seed and variation index', () => {
   const input = {
@@ -370,4 +370,57 @@ test('character construction exposes deterministic Loomis, contrapposto, Notan a
   }).characterConstruction;
   assert.ok(assassin);
   assert.equal(assassin.jawWedgeRatio, 0.62);
+});
+
+
+test('art style profiles resolve distinct rendering contracts and quality gates', () => {
+  const cases = [
+    ['photorealistic', 'photorealistic', 'micro-detail'],
+    ['semi-realistic fantasy', 'semi-realistic', 'soft-airbrush'],
+    ['anime cel shading', 'anime', 'cel-ramp'],
+    ['16-bit pixel art', 'pixel-art', 'flat-cutout'],
+    ['watercolor concept art', 'watercolor', 'layered-wash'],
+    ['hand-painted game texture', 'hand-painted', 'dry-brush'],
+    ['low-poly 3D', 'low-poly', 'faceted-shading'],
+    ['stylized 3D character', 'stylized-3d', 'faceted-shading'],
+    ['isometric game assets', 'isometric', 'flat-cutout'],
+    ['dark fantasy', 'dark-fantasy', 'dry-brush'],
+    ['comic ink illustration', 'comic-ink', 'crosshatch'],
+    ['vector flat design', 'vector-flat', 'flat-cutout'],
+    ['claymation toy character', 'clay-toon', 'soft-airbrush'],
+  ] as const;
+  for (const [style, family, surface] of cases) {
+    const profile = resolveArtStyleProfile(style);
+    assert.equal(profile.family, family, style);
+    assert.equal(profile.surface, surface, style);
+    assert.ok(profile.renderingGuidance.length > 20);
+    assert.ok(profile.qualityChecks.length >= 3);
+  }
+});
+
+test('creative plan injects style-specific form, edge, material and QA constraints', () => {
+  const pixel = buildCreativeVariationPlan({
+    prompt: 'Create a 16-bit pixel art knight sprite',
+    seed: 120,
+    variationIndex: 0,
+  });
+  assert.equal(pixel.artStyleProfile.family, 'pixel-art');
+  assert.equal(pixel.surface, 'flat-cutout');
+  assert.match(pixel.direction, /ART STYLE PROFILE:/);
+  assert.match(pixel.direction, /pixel clusters/);
+  assert.match(pixel.direction, /STYLE QUALITY GATES:/);
+
+  const painterly = buildCreativeVariationPlan({
+    prompt: 'Create a hand-painted fantasy forest environment',
+    seed: 120,
+    variationIndex: 0,
+  });
+  assert.equal(painterly.artStyleProfile.family, 'hand-painted');
+  assert.match(painterly.direction, /brushwork should describe volume/);
+});
+
+test('unknown styles remain adaptive instead of being silently mislabeled', () => {
+  const profile = resolveArtStyleProfile('experimental mixed-media style');
+  assert.equal(profile.family, 'adaptive');
+  assert.ok(profile.qualityChecks.includes('style consistency'));
 });
