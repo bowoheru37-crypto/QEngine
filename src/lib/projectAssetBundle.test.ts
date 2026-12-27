@@ -355,7 +355,8 @@ describe('project asset ZIP stream cancellation', () => {
   });
 });
 
-test('asset ZIP round-trips the canonical PBR set metadata record with its referenced maps', async () => {
+describe('PBR metadata project asset bundle integration', () => {
+  it('round-trips the canonical PBR set metadata record with its referenced maps', async () => {
   const base = await bundleManifest();
   const mapAsset = base.assets[0];
   const roles = ['albedo', 'normal', 'orm', 'curvature', 'weathering', 'height'];
@@ -407,4 +408,5 @@ test('asset ZIP round-trips the canonical PBR set metadata record with its refer
     () => createProjectAssetBundle(orphanedManifest, new Map([[metadataAsset.id, metadataBlob]])),
     /ASSET_BUNDLE_ASSET_METADATA_MISMATCH/,
   );
+  });
 });
