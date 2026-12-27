@@ -2807,3 +2807,38 @@ Scope limitation: this is a classifier correction, not completion of a productio
 - Internal Firestore diagnostic PII redaction remains open in #106; safe toast/modal mapping does not prove diagnostic payloads/logs are PII-free.
 - Production Express API hosting remains unprovisioned in linked Render/Vercel/Cloudflare accounts; #98 remains open pending explicit host approval and server-only secrets.
 - Live user-owned local neural-model inference and real Godot editor PBR import/save/reopen remain open. Keep PR #119 Draft; do not merge based only on automated/browser evidence.
+
+
+## 2026-12-28 — Firestore diagnostic PII minimization and exact-head acceptance
+
+### Security correction
+- Added pure helper \`src/lib/firestoreDiagnostics.ts\`. It emits only an allowlisted Firestore \`errorCode\`, allowlisted \`operationType\`, bounded first collection segment as \`resourceType\`, and boolean \`signedIn\`.
+- \`src/lib/firestoreErrors.ts\` now logs and throws only this bounded diagnostic record. Raw SDK error messages, full document paths/IDs, UIDs, email, tenant IDs and provider metadata are excluded at the source.
+- Added three regressions in \`src/lib/firestoreDiagnostics.test.ts\` for PII/path exclusion, unsafe error-code rejection, and safe missing-path handling; included them in the canonical planning-adapter test command.
+- The existing \`userFacingErrors.ts\` continues to protect ordinary UI toasts/modals. UI sanitization and source-level diagnostic redaction are now both implemented and tested.
+- No new runtime dependency or parallel Firestore repository/error pipeline was added.
+
+### TDD evidence
+- Test-only commit \`a9621c05afe8046996ca0f2af7de47fcda850980\`: 386 existing tests passed; 3 new diagnostic tests failed because the pure builder did not exist.
+- Implemented builder and source integration on code/test head \`069ecb82806272e7cbe436a7ee2cb986e4515e63\`: planning adapter 389/389.
+
+### Exact-head CI — \`069ecb82806272e7cbe436a7ee2cb986e4515e63\`
+- Compared with main \`d86052716b06577143fcc22fda04293c2aae2529\`: 89 commits ahead / 0 behind; 17 changed files. Main unchanged.
+- All six PR workflow families PASS:
+  - Validate QEngine Web #2158 (run 52179742415)
+  - Chromium desktop/mobile E2E #1912 (run 52179742424)
+  - Agent API Container #1260 (run 52179742367)
+  - MCP Bridge #925 (run 52179742360)
+  - Secret scanning #1991 (run 52179742361)
+  - Build and deploy #1022 (run 52179742376)
+- Test groups: planning adapter 389/389; world documents 48/48; Mungil offline-video 14/14; additional contracts 2/2; asset/project identity 71/71. Root build/typecheck, lint/security, PORT/Docker smoke and Agent API container smoke passed.
+- Browser E2E: Redis shared rate limit, IndexedDB store, legacy PWA, React desktop/mobile/game/offline, Godot 4 headless export, three Lighthouse audits and Web Vitals thresholds all PASS.
+- Lighthouse: Performance 98/99/98 (median 98); Accessibility/Best Practices/SEO 100 across all runs; LCP 1,973.2266 / 1,928.6849 / 2,035.5344 ms; CLS 0 all runs; TBT 1 / 1.5 / 5 ms; unused JavaScript 54,288 bytes vs 143,445 baseline (62.15% reduction); guest-route Firebase Auth bytes/chunks 0.
+- Artifact \`qengine-lighthouse-report\` ID \`18003198060\`, expires 2027-01-10.
+
+### Remaining release gates
+- PII-minimized Firestore diagnostics are now implemented at source and covered by tests; continue a broader audit for any other internal diagnostic/logging path that might retain secrets or personal data.
+- Physical itel A70 RAM/CPU/thermal/touch/cancel/recovery profiling remains unrun.
+- Human gameplay behavior and perceptual visual review plus semantic coverage beyond the shooter/boss-shooter slice remain open under #118.
+- Production Express API host/origin remains unprovisioned in linked Render/Vercel/Cloudflare accounts; owner-approved host and server-only secrets remain prerequisites under #98.
+- Live user-owned local neural model inference and real Godot editor PBR import/save/reopen remain open. PR #119 remains Draft; do not merge based only on automated checks.
