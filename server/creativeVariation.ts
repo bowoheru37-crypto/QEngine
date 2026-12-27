@@ -170,7 +170,7 @@ const DETAIL = ['sparse-focal', 'balanced', 'ornamental', 'micro-dense'] as cons
 
 /** Keep randomly explored rendering dimensions coherent with an explicitly requested art style. */
 const ART_STYLE_PROFILES: ReadonlyArray<{ pattern: RegExp; profile: ArtStyleProfile }> = [
-  { pattern: /photoreal|photo.?real|realism|realistic/i, profile: {
+  { pattern: /^(?!.*semi.?real).*?(?:photoreal|photo.?real|realism|realistic)/i, profile: {
     family: 'photorealistic', palette: 'naturalistic', lineLanguage: 'technical-precision', surface: 'micro-detail',
     renderingGuidance: 'Use physically plausible light, coherent lens response and believable material microstructure.',
     formGuidance: 'Respect observed anatomy, gravity, scale and perspective; construct primary forms before detail.',
