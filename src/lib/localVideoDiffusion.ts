@@ -1,6 +1,8 @@
 import {
   createLocalDiffusionSeed,
   normalizeLocalDiffusionBaseUrl,
+  buildLocalDiffusionVisualDirection,
+  type LocalDiffusionAssetRole,
 } from './localDiffusion';
 import {
   base64ToBytes,
@@ -166,6 +168,14 @@ export async function generateLocalDiffusionVideo(
 ): Promise<LocalVideoDiffusionResult> {
   const base = normalizeLocalDiffusionBaseUrl(options.baseUrl);
   const prompt = options.prompt.normalize('NFC').trim();
+  const role: LocalDiffusionAssetRole = /\\b(character|humanoid|person|warrior|knight|mage|hero|creature|monster)\\b/i.test(prompt)
+    ? 'character'
+    : 'scene';
+  const lexiconBudget = Math.max(0, Math.min(900, MAX_PROMPT_LENGTH - prompt.length - 160));
+  const visualDirection = buildLocalDiffusionVisualDirection(prompt, role, 'balanced', lexiconBudget);
+  const conditionedPrompt = visualDirection.positive
+    ? `${prompt}\\n\\nVisual Lexicon v2 (${visualDirection.presetId ?? 'scene-adaptive'}): ${visualDirection.positive}`
+    : prompt;
   const negativePrompt = (options.negativePrompt ?? '').trim();
   const width = options.width ?? 256;
   const height = options.height ?? 256;
@@ -178,7 +188,7 @@ export async function generateLocalDiffusionVideo(
   const initImage = normalizeVideoImageDataUrl(options.initImageDataUrl, 'init');
   const endImage = normalizeVideoImageDataUrl(options.endImageDataUrl, 'end');
 
-  if (!prompt || prompt.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_VIDEO_PROMPT_INVALID');
+  if (!prompt || conditionedPrompt.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_VIDEO_PROMPT_INVALID');
   if (negativePrompt.length > MAX_NEGATIVE_PROMPT_LENGTH) throw new Error('LOCAL_VIDEO_NEGATIVE_PROMPT_INVALID');
   if (!Number.isInteger(width) || !Number.isInteger(height)
     || width < 128 || height < 128 || width > 512 || height > 512
@@ -216,7 +226,7 @@ export async function generateLocalDiffusionVideo(
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
       prompt: [
-        prompt,
+        conditionedPrompt,
         'Create one coherent temporal shot. Preserve subject identity, silhouette, palette, material response, world layout, camera lens and lighting across frames.',
         'Use clear temporal progression, stable geometry, consistent camera motion, no abrupt scene cuts unless requested, no captions or watermark unless requested.',
       ].join('\n\n'),
