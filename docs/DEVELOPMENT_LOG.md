@@ -2397,3 +2397,19 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Added a fresh exact-head status and handoff to `docs/WEB_EXECUTION_LEDGER.md`. This documentation commit requires its own exact-head CI result; the prior source-head green result must not be transferred to the documentation-updated SHA.
 - No new source/test files, packages, runtime dependencies, model weights, servers, paid-provider dependencies or destructive cleanup were introduced. No Git history was rewritten.
 - Outstanding acceptance: real 8-view visual review; semantic/perceptual prompt-seed corpus; live user-owned local GGUF/diffusion inference; Godot GLB animation playback/round-trip; texture-bake schema and material fallback implementation; physical low-entry Android memory/thermal profiling; issue-specific acceptance evidence.
+
+
+## Visual Lexicon v2 integration checkpoint — 2026-12-27
+
+- Corrected the earlier handoff finding: the three user-supplied Visual Lexicon artifacts were located in conversation uploads/Library. Full sources were retrieved; the TypeScript optimizer attachment was available as a mounted conversation file.
+- Validated the JSON source programmatically: version 2; exactly 170 terms; category totals match all 15 declared categories; 147 promptable and 23 runtime-only; 170 unique IDs; 10 scene presets; 5 conflict groups; tier budgets potato 28, balanced 55, cinematic 110. All term cost/impact values and mode codes were within their declared ranges; no missing required term fields or duplicate IDs were found.
+- Integrated the canonical source and implementation on `feat/art-style-intelligence-foundation`:
+  - `docs/QENGINE_VISUAL_LEXICON_V2.md` — human-readable source reference.
+  - `src/data/visual-lexicon-v2.json` — canonical runtime data.
+  - `src/lib/visualLexicon.ts` — zero-dependency schema validation, prompt-term selection, independent GPU-budget runtime planning, conflict exclusion, negative prompts, scene preset resolution and Godot renderer fallback metadata.
+  - `server/creativeVariation.ts` — creative variation now resolves visual tags/presets, selects prompt tokens within 900 characters, emits tag-specific negative constraints and attaches an independently budgeted runtime plan. Default tier is balanced; callers can choose potato/balanced/cinematic.
+  - `server/creativeVariation.test.ts` — added schema, category/partition, budget, conflict, preset, negative prompt and end-to-end variation-plan assertions.
+  - `docs/INDEX.md` — added the canonical reference to the documentation map.
+- No new package, provider, server, model weight or GPU dependency was added. The three new repository files are intentional source/data/reference artifacts; no duplicate generator, memory store or asset pipeline was introduced. Existing creativeVariation remains the canonical variation owner.
+- Important distinction: the Visual Lexicon is now integrated into prompt orchestration and runtime planning. It does not yet implement the full seeded PBR texture baker or Godot `.tres` material exporter. Those remain the next implementation work package, not completed functionality.
+- CI must be evaluated against the final exact branch head after these changes. Earlier green runs on prior SHAs are not transferable. PR #116 remains Draft until exact-head checks, visual/perceptual tests, real asset review and remaining acceptance evidence pass.
