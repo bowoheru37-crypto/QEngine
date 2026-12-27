@@ -591,3 +591,30 @@ test('offline style inference is deterministic for the same prompt and seed', ()
   const input = { prompt: 'hand-painted forest ranger character', seed: 902 };
   assert.deepEqual(buildOfflineGamePlan(input).artStyleProfile, buildOfflineGamePlan(input).artStyleProfile);
 });
+
+test('offline music and sound effects vary with prompt identity while keeping exact replay deterministic', () => {
+  const firstPrompt = 'A fantasy action arena in a crystal forest with shimmering bells';
+  const secondPrompt = 'A fantasy action arena inside an ancient iron fortress with deep war drums';
+  const first = generateOfflineGame({ prompt: firstPrompt, seed: 818 });
+  const replay = generateOfflineGame({ prompt: firstPrompt, seed: 818 });
+  const second = generateOfflineGame({ prompt: secondPrompt, seed: 818 });
+
+  // Hold the broad gameplay classification constant so this detects fine-grained prompt conditioning.
+  assert.equal(first.genre, second.genre);
+  const audioBytes = (game: ReturnType<typeof generateOfflineGame>) =>
+    (game.bundledAssets ?? [])
+      .filter((asset) => asset.role === 'audio')
+      .map((asset) => Uint8Array.from(
+        atob(asset.dataUrl.split(',', 2)[1] ?? ''),
+        (character) => character.charCodeAt(0),
+      ));
+
+  const firstAudio = audioBytes(first);
+  const replayAudio = audioBytes(replay);
+  const secondAudio = audioBytes(second);
+  assert.equal(firstAudio.length, 2);
+  assert.equal(secondAudio.length, 2);
+  assert.deepEqual(firstAudio, replayAudio, 'same prompt and seed must replay identical BGM and SFX');
+  assert.notDeepEqual(firstAudio[0], secondAudio[0], 'BGM bytes must reflect prompt identity');
+  assert.notDeepEqual(firstAudio[1], secondAudio[1], 'SFX bytes must reflect prompt identity');
+});
