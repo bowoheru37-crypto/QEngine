@@ -1003,3 +1003,11 @@ test('confirmed endless-runner alternative does not inherit unsupported platform
   assert.equal(game.genre, 'Endless Runner');
   assert.match(game.controls.join(' '), /jump/i);
 });
+
+
+test('offline prompt preflight does not mistake an arena setting for an arena game genre', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a heroic knight exploring a forest arena with ancient ruins.');
+  assert.equal(result.status, 'clarify');
+  assert.equal(result.clarification?.reason, 'missing-primary-genre');
+});
