@@ -280,6 +280,18 @@ export function matchesPositiveVisualToken(prompt: string, token: string): boole
 export function isVisualTokenNegated(prompt: string, token: string): boolean {
   return hasNegatedPromptMatch(prompt, buildVisualTokenPattern(token));
 }
+
+export function matchesPositiveVisualTag(prompt: string, tag: string): boolean {
+  if (!tag || tag === 'all') return false;
+  return [tag, ...(VISUAL_TAG_SYNONYMS[tag] ?? [])]
+    .some((candidate) => matchesPositiveVisualToken(prompt, candidate));
+}
+
+export function isVisualTagNegated(prompt: string, tag: string): boolean {
+  if (!tag || tag === 'all') return false;
+  return [tag, ...(VISUAL_TAG_SYNONYMS[tag] ?? [])]
+    .some((candidate) => isVisualTokenNegated(prompt, candidate));
+}
 export function visualTierForQualityPreset(preset?: string): VisualTier {
   if (preset === 'desktop-ultra') return 'cinematic';
   if (preset === 'mid-mobile') return 'balanced';
