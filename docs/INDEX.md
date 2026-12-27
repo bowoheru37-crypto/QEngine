@@ -71,3 +71,10 @@ This index is the navigation map for repository documentation. Keep one canonica
 7. Do not remove files solely because their bytes match. Vendored upstream files, app-specific assets, generated fixtures and platform resources may intentionally be identical.
 8. Preserve QDAS-001 directory layout, vendored Godot provenance, source archives, licenses, and historical Git/PR/issue evidence.
 
+
+
+## Current development continuity — 2026-12-27
+
+- Active implementation and review: [PR #116](../pull/116), branch `feat/art-style-intelligence-foundation`.
+- Start/resume from [Development Log](DEVELOPMENT_LOG.md), [Web Execution Ledger](WEB_EXECUTION_LEDGER.md), [Local AI Generation Contract](LOCAL_AI_GENERATION_CONTRACT.md), and [Open Source Reference Audit](LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md). These records preserve ownership, provenance, exact-head test evidence and remaining acceptance gates.
+- Current handoff: Visual Lexicon v2 source artifacts must be ingested and validated before claiming integration; see the latest checkpoint in the three canonical records above.
