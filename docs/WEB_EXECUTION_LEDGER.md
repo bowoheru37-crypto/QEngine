@@ -2757,3 +2757,14 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Lighthouse: Performance 99/98/99 (median 99); Accessibility/Best Practices/SEO 100/100/100 all runs; LCP 1,886.8333 / 2,122.1139 / 1,891.3769 ms; CLS 0 all runs; TBT 0 all runs; unused JS 54,288 bytes (62.15% below 143,445 baseline); guest Firebase Auth 0 bytes/chunks.
 - Artifact \`qengine-lighthouse-report\` ID \`18003343098\`, expires 2027-01-10.
 - This receipt is exact for the docs head above. The next one-line correction creates a new branch head and requires a fresh exact-head workflow run.
+
+### Confirmed-genre preflight regression repair — `1c533d072e5ca5f0caf78491b5c038dd642ee084`
+
+- Fixed the mismatch where the canonical archetype classifier respected `Primary game genre:` but offline preflight still scanned superseded genre words in the original prompt.
+- Preflight now shares the override extraction and evaluates only the confirmed primary intent for supported/unsupported/conflict checks. Unsupported and unknown explicit genres are clarified, not coerced to arena.
+- Added two focused regression tests. The planning-adapter step completed successfully with those tests included.
+- Exact code/test head is 97 ahead / 0 behind main. Main unchanged; PR #119 remains Draft.
+- Exact-head CI: E2E #1917, Build/Deploy #1027, Agent API #1265, MCP #930 and Secret Scanning #1996 PASS. Validate #2163 passed build/typecheck, lint/security, planning adapter, world documents, Mungil offline-video, asset/project identity and PORT smoke. Docker image build/smoke remained IN PROGRESS at this checkpoint; no full six-family pass is claimed here.
+- Lighthouse artifact `18004906981`; browser E2E and three Lighthouse/Web Vitals audits succeeded. Browser results are not physical-device acceptance.
+- Do not close #118: broad genre/runtime coverage, human gameplay and perceptual review, and physical low-resource Android input/performance/recovery remain open. Keep #98, #106, #107, #109 and #36 open for their independent release gates.
+
