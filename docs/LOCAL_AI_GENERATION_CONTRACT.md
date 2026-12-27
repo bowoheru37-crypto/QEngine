@@ -942,3 +942,48 @@ The existing built-in Prompt Studio knowledge notes now include compact producti
 - tiles: true 2×2 seam inspection and transition direction; only rotate tiles when baked lighting and gravity cues are non-directional.
 
 These are advisory QA rules that complement actual byte/geometry validators. They do not turn procedural drawing into neural image generation and do not claim a rendered asset passed visual inspection.
+
+
+## 2026-12-27 — Development continuity checkpoint (PR #116)
+
+### Repository and review state
+- Canonical workstream: `feat/art-style-intelligence-foundation` → `main`; PR #116 remains OPEN / DRAFT / UNMERGED. Do not promote to main until all exact-head gates pass and human review is complete.
+- Last inspected PR head before this documentation checkpoint: `f56e25f13bf176a250a63ebc501dd075a741049e`.
+- Exact-head checks at inspection: production build/PWA PASS; Prompt Studio static checks PASS; headless API PASS; MCP bridge/security/bundle PASS; repository/history scan PASS; Chromium desktop/mobile E2E IN PROGRESS; Pages deploy SKIPPED by workflow policy. This is a mixed/pending result, not a green release.
+- Main was not modified. Preserve all commit history and continue on the existing feature branch.
+
+### Delivered capabilities already present on the branch
+- Canonical prompt and offline game generation; semantic prompt routing and seed-aware creative variation.
+- Structured art-style profiles integrated into the existing constructive drawing and offline generator owners.
+- Loomis/constructive anatomy guidance and bounded eight-direction character turnaround; separate 96-entry camera descriptor matrix (8 yaw × 3 elevations × 2 projections × 2 orbit modes). Descriptors do not themselves render images.
+- Humanoid rig validation (29-bone contract, bilateral checks), multi-view consistency diagnostics and bounded asset refinement.
+- Prompt-conditioned procedural BGM/SFX variation with same-input/seed replay and prompt-sensitive output tests.
+- Existing local learning memory is user-taught bounded retrieval, not autonomous neural training. Local diffusion remains an optional adapter requiring user-owned local runtime and model weights.
+- Existing docs record selective source/license review; no blanket copying of third-party code, models, datasets or assets.
+
+### Visual Lexicon v2 — source handoff and integration gate
+The user supplied the specification for a 170-term / 15-category visual lexicon, including prompt tokens, GPU cost, impact score, tier mode, scene tags and fake/baked/native implementation modes. The specification is now recorded as a user-provided requirement, but the three named source artifacts (`QEngine-Visual-Lexicon-v2.md`, `visual-lexicon-v2.json`, `visualLexicon.ts`) were not present in the connected Library search or repository tree inspected for this checkpoint. Do not claim their source code was imported or fabricate the 170 complete records from category summaries.
+- Next: ingest the exact artifacts when available; validate 170 unique IDs, 15 category counts (sum 170), 147 prompt-eligible vs 23 runtime-only entries, token budget ≤900 chars, conflict groups, tier budgets (28/55/110), ten scene presets and fallback declarations.
+- Integrate into the existing canonical prompt/art-style resolver and runtime policy; do not create a competing registry or duplicate generator.
+- Add the real seeded texture bake path (albedo, normal, ORM, curvature, weathering masks) only after profiling the existing asset pipeline and choosing its canonical owner. Verify color spaces, deterministic seed replay, output dimensions, memory budget and Godot material compatibility.
+- Godot fallback contract: Forward+ effects must map to baked/probe/fog alternatives for Mobile/Compatibility/Web; no silent loss of critical appearance.
+
+### Current open issues — keep OPEN / PARTIAL
+- #104 eight-direction visual generator/camera/animation: camera descriptors and humanoid turnaround foundations exist; rendered multi-view identity/perceptual review and non-humanoid rigs remain open.
+- #105 procedural asset/audio quality and variation: prompt-conditioned deterministic variation exists; perceptual diversity/fidelity corpus and further asset/audio coverage remain open.
+- #106 integration cleanup/security/mobile QA/production acceptance: cloud checks are not physical-device certification; Android low-memory/thermal/recovery profiling and full acceptance remain open.
+- #109 local AI brain/memory/skills/self-repair: bounded user-taught retrieval and safe capability policies exist; autonomous learning/self-repair is not claimed; model/runtime/evaluation gates remain.
+- #110 2D maps/sprites/animation: existing offline generation and sprite pipeline remain canonical; broader rendered asset validation remains.
+- #111 3D scene/constructive drawing/audio/video: constructive drawing, rig and audio foundations exist; real 3D scene rendering, video model inference and perceptual acceptance remain.
+Issues #104–#106 and #109–#111 must not be closed until their own acceptance criteria have evidence.
+
+### Work ownership and no-repeat handoff
+1. Start from this branch, latest PR head, this log, `docs/WEB_EXECUTION_LEDGER.md`, `docs/LOCAL_AI_GENERATION_CONTRACT.md`, and `docs/LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md`; do not repeat broad source discovery unless a gap or changed upstream revision is recorded.
+2. Before changing code, inspect the current canonical owner and its tests; reuse existing files and APIs. Record exact file paths, commit SHAs, source revisions, license/provenance decisions and test evidence.
+3. Separate prompt-only concepts from runtime features. Separate deterministic replay (same prompt/version/seed) from creative diversity (changed seed or explicit variation index). Never promise different output for identical deterministic inputs.
+4. Track each acceptance gate as PASS / FAIL / PARTIAL / NOT RUN, tied to exact commit SHA. Never transfer a prior SHA's green result to a newer docs or code commit.
+5. No new files, packages, model weights, servers or paid-provider dependencies unless the canonical-owner audit proves they are necessary and records why.
+6. Next sequence: ingest lexicon artifacts → validate/schema/map to canonical resolver → texture bake + Godot material fallback → prompt/seed perceptual corpus → camera/8-view visual review → low-end Android profiling → exact-head CI → update issues/PR.
+
+### Honest capability boundary
+Offline procedural generation, CPU-friendly deterministic transforms and browser-local workflows can be free of provider service fees. Neural image/video/audio quality still depends on compatible model weights, runtime, RAM/compute and licensing. No claim of premium-provider parity, photorealistic artist-level output, autonomous model training, or physical itel A70 performance is accepted without measured evidence.
