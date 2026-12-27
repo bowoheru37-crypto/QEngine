@@ -997,7 +997,7 @@ test('offline prompt preflight treats platformer as unsupported instead of disgu
 
 test('confirmed endless-runner alternative does not inherit unsupported platformer classification', () => {
   const game = generateOfflineGame({
-    prompt: 'Create a platformer game with wall jumps and moving platforms.\\nPrimary game genre: Endless runner. Treat this as the primary requested genre.',
+    prompt: ['Create a platformer game with wall jumps and moving platforms.', 'Primary game genre: Endless runner. Treat this as the primary requested genre.'].join('\\n'),
     seed: 90421,
   });
   assert.equal(game.genre, 'Endless Runner');
