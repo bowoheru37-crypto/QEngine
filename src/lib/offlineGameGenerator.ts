@@ -307,7 +307,7 @@ const OFFLINE_GENRE_CHOICES = [
 export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnalysis {
   const normalized = prompt.normalize('NFC').trim().slice(0, 12_000);
   const supported = inferArchetype(normalized);
-  const supportedIndex = firstPositiveMatchIndex(normalized, /\\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game|puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan|runner|endless run|platformer|platform game|side[ -]?scroller|lompati rintangan|lompat|shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|twin[ -]?stick|shmup|tembak|menembak|survival arena|arena survival|arena|roguelike|roguelite|action rpg)\\b/iu);
+  const supportedIndex = firstPositiveMatchIndex(normalized, /\\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game|puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan|runner|endless run|platformer|platform game|side[ -]?scroller|lompati rintangan|lompat|shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|twin[ -]?stick|shmup|tembak|menembak|survival arena|arena survival|arena|roguelike|roguelite)\\b/iu);
   const unsupportedGenres = [
     { label: 'racing', pattern: /\\b(racing game|race game|racing simulator|game balap|balapan)\\b/iu },
     { label: 'role-playing', pattern: /\\b(rpg game|role[ -]?playing game|action rpg|jrpg|crpg)\\b/iu },
