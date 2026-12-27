@@ -834,12 +834,17 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   await page.getByLabel("Seed (kosong = acak)").fill("4242");
   await page.getByRole("button", { name: "Generate lokal" }).click();
 
-  const generatedAssetRow = page.getByRole("button", { name: "qengine-character-right-90-4242-s8-r6.webp", exact: false }).first();
-  await expect(generatedAssetRow).toBeVisible();
-  await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 base steps \+ 6 second-pass steps · seed 4242/);
+  await expect(page.getByText("Aset character berhasil dibuat secara lokal. Seed: 4242.")).toBeVisible();
   expect(generationRequest).not.toBeNull();
   expect(generationRequest.output_format).toBe("webp");
   expect(generationRequest.size).toBe("512x512");
+
+  // Local diffusion stages generated files in Asset Studio's inspector queue;
+  // it does not silently write them into the separate Project Asset Library.
+  await page.getByRole("button", { name: "Inspektor (1)" }).click();
+  const generatedAssetRow = page.getByRole("button", { name: "qengine-character-right-90-4242-s8-r6.webp", exact: false }).first();
+  await expect(generatedAssetRow).toBeVisible();
+  await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 base steps \+ 6 second-pass steps · seed 4242/);
   expect(generationRequest.prompt).toContain('"seed":4242');
   expect(generationRequest.prompt).toContain('"negative_prompt":"blurry, malformed anatomy, watermark"');
   expect(generationRequest.prompt).toContain("QEngine asset role: character");
