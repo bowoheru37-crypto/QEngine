@@ -8,7 +8,7 @@ import { CAMERA_VIEW_PRESETS, type CameraViewPreset } from './cameraDirections';
 import { createCreativeSeed32, hashString32 } from './proceduralRefinement';
 import { hasPositivePromptMatch } from './promptSemantics';
 import { base64ToBytes, bytesToBase64, MAX_SINGLE_ASSET_BYTES } from './gameAssets';
-import { VISUAL_LEXICON, buildNegative, matchesPositiveVisualToken, resolveVisualPreset, selectVisualTerms, type VisualTier } from './visualLexicon.ts';
+import { VISUAL_LEXICON, buildNegative, isVisualTokenNegated, matchesPositiveVisualToken, resolveVisualPreset, selectVisualTerms, type VisualTier } from './visualLexicon.ts';
 
 export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture' | 'sprite' | 'spritesheet' | 'tile' | 'atlas' | 'vfx';
 
@@ -175,7 +175,10 @@ function buildLocalDiffusionVariationDirective(
 }
 
 function resolveLocalVisualTags(prompt: string, role: LocalDiffusionAssetRole, presetTags: readonly string[]): string[] {
-  const tags = new Set<string>(['all', role, ...presetTags]);
+  const tags = new Set<string>(['all', role]);
+  for (const tag of presetTags) {
+    if (!isVisualTokenNegated(prompt, tag)) tags.add(tag);
+  }
   for (const term of VISUAL_LEXICON.terms) {
     for (const tag of term.tags) {
       if (tag !== 'all' && !tags.has(tag) && matchesPositiveVisualToken(prompt, tag)) tags.add(tag);
