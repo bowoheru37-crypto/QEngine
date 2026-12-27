@@ -888,3 +888,16 @@ The offline humanoid mesh fingerprint is geometry/rig identity, not a material o
 The turnaround invariant is therefore: one character generation has one geometry fingerprint across all eight yaw groups; prompt changes to held gear or anatomical hand selection produce different geometry at a fixed seed. The current regression exercises left/right torch and torch, shield, lantern, spellbook, orb, spear and compass variants. The hash is a structural regression signal only; it does not score image realism, anatomy quality, grip, occlusion or perceptual identity.
 
 At exact code head `c23c5921d273334c967117dccfcd06fb1ea97142`, all six CI workflow families passed; planning adapter 315/315 and Chromium desktop/mobile + Godot headless E2E passed. Three Lighthouse runs: median Performance 99, Accessibility/Best Practices/SEO 100, LCP 1,930.33ms, CLS 0, TBT 0ms, unused JavaScript reduction 64.79%.
+
+## Seeded humanoid silhouette variation — 2026-12-27
+
+The canonical offline humanoid mesh now varies its actual geometry using a prompt-fingerprint + explicit-seed hash. Four bounded parameters affect width (±6%), height (±3%), shoulder proportion (±4%) and head scale (±3%). Existing semantic body-build profiles, Loomis-derived proportion bounds, rig topology, bilateral construction and gear/hand constraints remain authoritative; the variation is not arbitrary per-vertex noise.
+
+Contract:
+- Same normalized prompt and same seed must reproduce the same source-mesh geometry fingerprint.
+- A different variation seed should change the source-mesh fingerprint for the same character brief, while keeping the same semantic body-build category and supported gear selection.
+- Every one of the eight yaw atlas cells must project the same source mesh and carry one shared geometry fingerprint. Camera/elevation/perspective studies remain a separate output.
+- Mesh identity hashing excludes face material colors and includes geometry/rig structure; palette changes alone are not counted as silhouette diversity.
+- These are bounded procedural shape variations. They do not prove semantic likeness, realistic anatomy, photographic materials, artist-level quality or diffusion-equivalent image generation.
+
+The existing src/lib/offlineGameGenerator.ts and src/lib/offlineGameGenerator.test.ts remain the sole implementation/test owners. No new file, package, runtime, server, model weight or provider request is introduced.
