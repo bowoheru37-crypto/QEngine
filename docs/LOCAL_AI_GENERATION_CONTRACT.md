@@ -616,3 +616,39 @@ Before the runtime is installed, `src/lib/localAiRuntimePolicy.ts` provides loca
 These are conservative admission-control heuristics, not measured memory guarantees. Real limits must be tuned from physical-device profiling. Browser-reported memory is approximate and may be unavailable. Runtime code, WASM binaries, model weights, tokenizer and model-specific licenses still require review and local packaging before inference can be marked available.
 
 Model weights have their own license and acceptable-use terms, separate from the Apache-2.0 runtime. Model download can be a one-time user-controlled setup step only if the user chooses it; fully offline operation requires preloading the model and runtime assets locally.
+
+
+## Third-party source intake: Wan2.2 and adjacent local-generation references
+
+### Wan2.2 archive decision (2026-12-27)
+
+The supplied `Wan2.2-main.zip` was inspected (102 archive entries, approximately 8.52 MB). It contains inference source, examples and documentation, but no model checkpoints/weights. Its `LICENSE.txt` is Apache License 2.0. Its Python package requires PyTorch 2.4+, Transformers, Diffusers, Accelerate, OpenCV, FlashAttention and related dependencies; optional speech-to-video adds further dependencies. The prompt-extension implementation has two materially different routes: local Qwen model inference, or DashScope API access requiring a credential. Only the former is compatible with the zero-service-fee/no-provider policy.
+
+**Decision: reference/adaptation candidate; do not vendor the Wan2.2 Python tree or install its dependency stack into the QEngine web application.** Wan2.2 is a video-generation model family, not a general still-image, sprite-sheet, UI, procedural geometry or game-asset generator. The official TI2V-5B path documents a 24 GB GPU requirement for its 720p example. The A14B video/animation variants are substantially more demanding. This is not viable for the target low-entry Android device and does not satisfy the requirement for on-device generation on that device.
+
+The current canonical QEngine video adapter is `src/lib/localVideoDiffusion.ts`, which talks to a separately running loopback `sd-server`-compatible `/sdcpp/v1` job API and validates WebM output, size, cancellation and job state. Wan2.2's Python CLI is not API-compatible with that contract. Do not claim it is connected merely because both projects generate video. A future optional workstation adapter may be considered only after a real local host exposes a documented, authenticated/local-only API that passes the existing capability, output validation, cancellation, CORS/private-network and asset-import contracts. Do not introduce a remote inference fallback.
+
+For QEngine's eight-direction character assets, Wan2.2 may at most provide optional motion/reference footage for offline frame extraction; it does not replace the existing identity-locked image turnaround workflow, orthographic camera contract, per-view validation or sprite-atlas export. No Wan source files, weights, npm packages, Python packages, services, or credentials were added to QEngine in this intake.
+
+### Ten mature open-source reference candidates (not a popularity ranking)
+
+| Repository | Useful capability to study | Integration decision / license caution |
+|---|---|---|
+| [ComfyUI](https://github.com/Comfy-Org/ComfyUI) | Local graph-based image/video/audio/model workflows and API patterns. | Study workflow/API interoperability; GPL-3.0 means do not copy code into differently licensed QEngine files without a deliberate license decision. |
+| [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | Native C/C++ local inference, quantization and low-memory GPU/CPU backends. | Highest-priority runtime reference for the existing local companion boundary; MIT. Verify exact model and endpoint support at runtime. |
+| [InvokeAI](https://github.com/invoke-ai/InvokeAI) | Canvas, inpainting, regional control and workflow UX. | Study interaction patterns; Apache-2.0 repository. Avoid duplicating its whole application/runtime. |
+| [Wan2.2](https://github.com/Wan-Video/Wan2.2) | High-quality text/image-to-video and character motion workflows. | Optional workstation video reference; Apache-2.0 code, but inspect each model/checkpoint and auxiliary asset's terms separately. |
+| [HunyuanVideo-1.5](https://github.com/Tencent-Hunyuan/HunyuanVideo-1.5) | Image/text-to-video and distilled inference paths. | Reference only pending model-specific license review; published minimum is 14 GB NVIDIA GPU memory with offload, so not a low-end/mobile runtime. |
+| [VideoX-Fun](https://github.com/aigc-apps/VideoX-Fun) | Modular image/video training and inference pipelines, including Wan-family workflows. | Study adapters/workflows only; Apache-2.0 repository does not automatically settle every upstream model's license. |
+| [Blender](https://github.com/blender/blender) | Full 3D modeling, rigging, animation, simulation and physically based rendering. | External workstation asset-production tool; GPL-3.0. Do not vendor the application into the browser bundle. |
+| [BlenderProc](https://github.com/DLR-RM/BlenderProc) | Scriptable procedural scenes, camera sampling, physics, PBR and photorealistic dataset/render output. | Strong offline asset/reference-render pipeline; GPL-3.0. Evaluate a separate tool invocation rather than copying its code into QEngine. |
+| [ACE-Step 1.5](https://github.com/ACE-Music/ACE-Step-1.5) | Local music generation and audio editing. | Optional workstation audio candidate; repository MIT, but check each checkpoint/model card and its terms before commercial use. |
+| [AudioCraft](https://github.com/facebookresearch/audiocraft) | MusicGen/AudioGen model architecture and audio tokenization. | Code MIT, published model weights CC-BY-NC 4.0; those weights are not suitable for a blanket commercial-use promise. |
+
+### Assimilation rules
+
+- Prefer adapting stable interfaces, prompt-conditioning ideas, test patterns and workflow schemas over copying entire upstream applications.
+- Keep one canonical QEngine owner per responsibility: `creativeVariation.ts` for structured art direction, `aiLearningMemory.ts` for user-scoped memory, `localDiffusion.ts` / `localVideoDiffusion.ts` for local inference adapters, `offlineGameGenerator.ts` for deterministic procedural assets, and the existing asset import/manifest pipeline for validation and persistence.
+- Every new runtime/model requires separate review of code license, model-weight license, auxiliary assets, hardware floor, runtime format, offline behavior, security boundary, mobile resource budget and repeatable tests.
+- No service fee does not mean zero compute cost, zero hardware requirement, zero storage requirement or automatic commercial rights. Offline model weights must be downloaded/preloaded by the user and remain on their device or local workstation.
+- Never label procedural placeholders as neural outputs, and never claim photorealism, identity consistency, eight-view completeness or rigged 3D from prompt text alone; inspect generated artifacts and run acceptance tests.
