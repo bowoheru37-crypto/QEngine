@@ -804,13 +804,13 @@ export function App() {
         id: 'offline-generation',
         status: 'done',
         label: 'Generator lokal selesai',
-        detail: `Prototipe ${generated.genre} dibuat dengan Canvas 2D dan variasi prosedural. Tidak ada permintaan ke provider AI.`,
+        detail: `Game ${generated.genre} siap dimainkan dan dibuat langsung di perangkat ini.`,
       }]);
       setView('workspace');
       notify('ok', 'Mode offline: prototipe playable dibuat secara lokal tanpa biaya provider AI.');
       return true;
     } catch (error) {
-      notify('err', error instanceof Error ? error.message : 'Generator lokal QEngine gagal.');
+      notify('err', 'Game belum berhasil dibuat. Periksa kembali ide game Anda, lalu coba lagi.');
       setView('home');
       return false;
     }
