@@ -243,7 +243,7 @@ function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genr
     {
       archetype: 'runner',
       genre: 'Platformer',
-      pattern: /\b(platformer|platform game|side[ -]?scroller|lompati rintangan|lompat)\b/iu,
+      pattern: /\b(lompati rintangan|lompat)\b/iu,
       specificity: 2,
     },
     {
