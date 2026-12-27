@@ -34,6 +34,7 @@ This index is the navigation map for repository documentation. Keep one canonica
 | Mungil language development handoff | [Mungil Language Handoff](MUNGIL_LANGUAGE_HANDOFF.md) | Current implementation map, exact-head evidence, active integration PR and remaining reconciliation work. |
 | Typed Mungil functions | [Mungil Typed Functions](MUNGIL_TYPED_FUNCTIONS.md) | Experimental bounded f64/bool typed frontend; interpreter-only and separate from production MGB1/MGB2/WASM32 ABI. |
 | AI providers and ChatGPT | [AI Provider and ChatGPT Integration](AI_PROVIDER_AND_CHATGPT_INTEGRATION.md) | Provider routing, capability boundaries and integration status. |\n| Local AI and generation | [Local AI and Generation Contract](LOCAL_AI_GENERATION_CONTRACT.md) | Prompt/generator ownership, seed semantics, local memory, offline/online boundaries, character/camera constraints and measurable quality gates. |
+| Visual Lexicon v2 | [Visual Lexicon v2](QENGINE_VISUAL_LEXICON_V2.md) | Canonical 170-term visual vocabulary, prompt/runtime partition, conflict groups, tier costs and scene presets. |
 | Agent API schema | [Agent API OpenAPI](QENGINE_AGENT_API_OPENAPI.yaml) | Machine-readable HTTP API contract; update alongside implementation and contract tests. |
 | MCP service | [MCP Deployment](QENGINE_MCP_DEPLOYMENT.md) | Optional MCP deployment reference; not proof of a hosted service. |
 
