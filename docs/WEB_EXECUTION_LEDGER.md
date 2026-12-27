@@ -2236,3 +2236,14 @@ undefined
 - The exact source/test head above is green. These documentation commits advance the branch; validate the final docs-inclusive SHA before closing this tranche.
 - Still open: render/perceptual acceptance for all camera studies, species-specific non-humanoid geometry/rigs, real model-weight inference and physical low-entry Android resource/thermal/recovery tests. A passing CI run is not device certification or proof of photorealism.
 
+
+
+## 2026-12-27 — Camera, local knowledge and archive integration gate
+
+- Existing camera owner: `src/lib/cameraDirections.ts`; regression owner: `src/lib/constructiveDrawing.test.ts`. Portrait orthographic framing preserves full subject width; coverage IDs include normalized orbit azimuth; extreme aspect ratios are rejected. No second camera module exists.
+- Existing local skill/memory owner: `src/lib/aiLearningMemory.ts`; test: `src/lib/aiLearningMemory.test.ts`. Added compact QA retrieval for sprite safe area/pivots/feet, action-sheet separation, 2×2 tile seams, viewer-relative asymmetry, and held-item grip/hand continuity.
+- Offline humanoid geometry variation uses resolved geometry profile + Loomis metrics + explicit seed. Prompt wording alone no longer changes the mesh when resolved geometry profile is identical; seed variation remains bounded. No new generator.
+- Provenance decisions: selected MIT sprite-QA concepts adapted from the user Library's documented agent-sprite-forge source; no generator code imported. Mungil/GenQ archive had no inspected root license/provenance and duplicates current Three.js/server/provider pipeline, so no bulk import. Wan2.2 remains an optional heavy local video companion; no weights/Python/Torch copied. Older QEngine snapshot not merged.
+- No new QEngine files, npm dependencies, runtime servers, model weights or connector dependencies.
+- Previous baseline head `8a710143324cb369ef43b1af769be78d4682dbf8` completed all cloud test groups. Rerun all gates on the new docs-and-code commit before acceptance.
+- Open evidence: actual renderer output for camera matrix, human review of identity/anatomy/weapon grip/seams, non-humanoid species-specific generators, user-run neural image/video outputs and physical itel A70 resource profiling.

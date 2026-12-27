@@ -137,7 +137,7 @@ export function buildCameraCoverageDescriptors(
   if (!Number.isFinite(orbitOffset) || Math.abs(orbitOffset) > 3600) {
     throw new RangeError('CAMERA_COVERAGE_ORBIT_AZIMUTH_INVALID');
   }
-  if (!Number.isFinite(aspectRatio) || aspectRatio <= 0 || aspectRatio > 16) {
+  if (!Number.isFinite(aspectRatio) || aspectRatio < 1 / 16 || aspectRatio > 16) {
     throw new RangeError('CAMERA_COVERAGE_ASPECT_RATIO_INVALID');
   }
   if (!Number.isFinite(focalLengthMm) || focalLengthMm < 1 || focalLengthMm > 1000
@@ -178,7 +178,7 @@ export function buildCameraCoverageDescriptors(
             ? (subjectRadius * framingPadding) / Math.max(0.001, Math.sin(limitingHalfFov))
             : 0;
           const orthographicHeight = projection === 'orthographic'
-            ? subjectRadius * 2 * framingPadding
+            ? subjectRadius * 2 * framingPadding * Math.max(1, 1 / aspectRatio)
             : null;
           const orthographicWidth = orthographicHeight === null
             ? null
@@ -190,6 +190,7 @@ export function buildCameraCoverageDescriptors(
           const coverageId = [
             direction.value,
             'e' + cameraCoverageNumber(elevationDeg),
+            'o' + cameraCoverageNumber(cameraOrbitAzimuthDeg),
             projection,
             cameraOrbitMode,
           ].join('__');

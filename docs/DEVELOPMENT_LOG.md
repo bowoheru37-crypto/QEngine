@@ -2305,3 +2305,15 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Remaining: human review of actual rendered camera studies/character identity, full species-specific rigs, actual local neural image/video inference with user-installed compatible weights, and physical low-entry Android RAM/latency/thermal profiling. The procedural source mesh is not a photorealistic diffusion output or artist-certified anatomy result. The 96 descriptors are not 96 rendered game assets.
 - Documentation commits following the exact source/test head must be validated on their final SHA before treating the whole tranche as final.
 
+
+
+## 2026-12-27 — Camera framing and asset-QA refinement
+
+- Hardened existing `src/lib/cameraDirections.ts`: coverage IDs now encode normalized orbit azimuth, preventing distinct camera offsets from colliding.
+- Orthographic framing preserves the subject's full horizontal diameter on portrait aspect ratios by expanding orthographic height when width is limiting; supported aspect ratio is bounded to 1:16 through 16:1.
+- Extended existing `src/lib/constructiveDrawing.test.ts` to assert distinct IDs for different camera offsets, complete portrait framing, and rejection of unsupported extreme aspect ratios.
+- Adapted the user's MIT-licensed `generate2dsprite` source doctrine into existing `src/lib/aiLearningMemory.ts` notes: safe-area/pivot/feet/cell rules, action-sheet separation, 2×2 tile seam review, viewer-relative asymmetry, same-hand weapon continuity and grip/contact validation. Existing `src/lib/aiLearningMemory.test.ts` asserts prompt-relevant retrieval. No new files, packages, servers, renderers or copied generator code.
+- Corrected geometry variation contract: mesh variations are keyed by resolved character geometry profile and Loomis metrics plus explicit seed, not raw prompt fingerprint. Same resolved profile + seed replays; changing seed creates bounded silhouette variation.
+- Library review: `mungil-genq-merged.zip` has no inspected root license/provenance and duplicates a Three.js/server/provider stack; no bulk copy. `Wan2.2-main.zip` is Apache-2.0 source but its Python/PyTorch and GPU requirements make it an optional companion, not mobile browser baseline. Grok's sprite skill has a MIT source/license manifest; only QA doctrine was adapted.
+- Validation prerequisite: exact head `8a710143324cb369ef43b1af769be78d4682dbf8` passed all eight workflow/check groups, including browser mobile/game/offline E2E, headless Godot and three Lighthouse runs. New commit CI must be read independently.
+- Still unverified: actual rendering of every camera descriptor, human review of anatomy/grip/identity/materials, live user-owned neural inference, and physical target-device RAM/latency/thermal/recovery.

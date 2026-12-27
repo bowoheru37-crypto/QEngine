@@ -64,13 +64,13 @@ const BUILT_IN_AI_SKILL_NOTES: readonly AiLearningNote[] = [
   },
   {
     id: 'skill-image-artifact-qa', kind: 'skill-note', title: 'Image and game-texture artifact QA',
-    content: 'Validate decoded image bytes, MIME signature, dimensions, pixel count, alpha behavior, file size and checksum. Check tile seams, atlas padding, sprite pivots, silhouette readability at target size and texture compression. Keep concept art, gameplay sprites, HUD atlases, tiling textures, masks and PBR maps under their distinct contracts. Metadata alone never proves a valid image.',
-    tags: ['image', 'texture', 'atlas', 'alpha', 'sprite', 'validation', 'seam'], createdAt: 0, updatedAt: 0,
+    content: 'Validate decoded bytes, MIME, dimensions, pixels, alpha, size and checksum. For sprite sheets, check uniform cells, safe-area occupancy, pivot/feet baseline, scale, padding and no dividers or edge clipping; separate action families and assemble atlases only after QC. Test tile seams with a true 2×2 composite and directional transitions; rotate only when lighting/gravity are non-directional. Keep concept art, gameplay sprites, HUD, textures, masks and PBR maps distinct.',
+    tags: ['image', 'texture', 'atlas', 'alpha', 'sprite', 'validation', 'seam', 'safe-area', 'pivot', 'foot', '2x2'], createdAt: 0, updatedAt: 0,
   },
   {
     id: 'skill-character-eight-direction', kind: 'skill-note', title: 'Eight-direction character and camera continuity',
-    content: 'Render eight actual subject-facing views at 0, 45, 90, 135, 180, 225, 270 and 315 degrees from one identity-locked rig. Keep subject yaw independent from camera orbit and expose projection, elevation, focal length, framing and scale. Never fake views by mirroring one sprite. Validate identity anchors, registration, foot contact, clipping, accessories, silhouette and animation timing across views.',
-    tags: ['character', 'turnaround', 'eight-direction', 'camera', 'perspective', 'rig', 'identity', 'animation'], createdAt: 0, updatedAt: 0,
+    content: 'Render eight actual subject-facing views at 0, 45, 90, 135, 180, 225, 270 and 315 degrees from one identity-locked rig. Track asymmetric markers in viewer-relative side maps; keep held items in the same anatomical hand and verify grip/contact in every view. Separate subject yaw from camera orbit; expose projection, elevation, focal length and framing. Validate face, gear, scale, foot anchors, registration, clipping, silhouette and animation continuity.',
+    tags: ['character', 'turnaround', 'eight-direction', 'camera', 'perspective', 'rig', 'identity', 'animation', 'grip', 'asymmetry', 'held-item', 'hand'], createdAt: 0, updatedAt: 0,
   },
   {
     id: 'skill-procedural-scene', kind: 'skill-note', title: 'Procedural scene and level construction',

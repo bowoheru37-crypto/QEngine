@@ -174,6 +174,15 @@ test('camera orbit modes separate fixed world cameras from per-direction turnaro
   assert.ok(fixed.every((view) => view.cameraOrbitAzimuthDeg === 15));
   assert.deepEqual(tracking.map((view) => view.cameraOrbitAzimuthDeg), [15, 60, 105, 150, 195, 240, 285, 330]);
   assert.deepEqual(tracking.map((view) => view.subjectYawDeg), [0, 45, 90, 135, 180, 225, 270, 315]);
+
+  const fixedZero = buildCameraCoverageDescriptors({
+    elevationsDeg: [25], projections: ['orthographic'], cameraOrbitModes: ['fixed'], cameraOrbitAzimuthDeg: 0,
+  });
+  const fixedOffset = buildCameraCoverageDescriptors({
+    elevationsDeg: [25], projections: ['orthographic'], cameraOrbitModes: ['fixed'], cameraOrbitAzimuthDeg: 15,
+  });
+  assert.notEqual(fixedZero[0]!.coverageId, fixedOffset[0]!.coverageId,
+    'different camera orbit offsets must not collide in the coverage identity');
 });
 
 test('camera coverage derives perspective FOV and bounded framing from lens and subject dimensions', () => {
@@ -205,11 +214,22 @@ test('camera coverage derives perspective FOV and bounded framing from lens and 
   assert.equal(orthographic.verticalFovDeg, null);
   assert.equal(orthographic.orthographicHeight, 6);
   assert.equal(orthographic.orthographicWidth, 12);
+
+  const [portraitOrthographic] = buildCameraCoverageDescriptors({
+    elevationsDeg: [25], projections: ['orthographic'], cameraOrbitModes: ['fixed'],
+    aspectRatio: 0.5, subjectRadius: 2, framingPadding: 1.5,
+  });
+  assert.ok(portraitOrthographic);
+  assert.equal(portraitOrthographic.orthographicHeight, 12);
+  assert.equal(portraitOrthographic.orthographicWidth, 6);
+  assert.ok(portraitOrthographic.orthographicWidth >= 2 * 2 * 1.5,
+    'portrait framing must preserve the full subject diameter horizontally');
 });
 
 test('camera coverage rejects unsafe lens, projection, range and descriptor budgets', () => {
   assert.throws(() => buildCameraCoverageDescriptors({ elevationsDeg: [90] }), /CAMERA_COVERAGE_ELEVATIONS_INVALID/);
   assert.throws(() => buildCameraCoverageDescriptors({ aspectRatio: 0 }), /CAMERA_COVERAGE_ASPECT_RATIO_INVALID/);
+  assert.throws(() => buildCameraCoverageDescriptors({ aspectRatio: 0.01 }), /CAMERA_COVERAGE_ASPECT_RATIO_INVALID/);
   assert.throws(() => buildCameraCoverageDescriptors({ focalLengthMm: 0 }), /CAMERA_COVERAGE_LENS_INVALID/);
   assert.throws(() => buildCameraCoverageDescriptors({ verticalFovDeg: 120 }), /CAMERA_COVERAGE_FOV_INVALID/);
   assert.throws(() => buildCameraCoverageDescriptors({ framingPadding: 0.5 }), /CAMERA_COVERAGE_PADDING_INVALID/);

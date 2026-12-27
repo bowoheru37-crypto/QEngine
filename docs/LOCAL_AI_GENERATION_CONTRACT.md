@@ -891,7 +891,7 @@ At exact code head `c23c5921d273334c967117dccfcd06fb1ea97142`, all six CI workfl
 
 ## Seeded humanoid silhouette variation — 2026-12-27
 
-The canonical offline humanoid mesh now varies its actual geometry using a prompt-fingerprint + explicit-seed hash. Four bounded parameters affect width (±6%), height (±3%), shoulder proportion (±4%) and head scale (±3%). Existing semantic body-build profiles, Loomis-derived proportion bounds, rig topology, bilateral construction and gear/hand constraints remain authoritative; the variation is not arbitrary per-vertex noise.
+The canonical offline humanoid mesh varies its actual geometry using a resolved geometry-profile key (semantic body build, hair/headgear/cloak, weapon/hand and Loomis metrics) plus the explicit variation seed. Equivalent resolved character profiles therefore replay the same geometry at a fixed seed even when prompt wording differs. Four bounded parameters affect width (±6%), height (±3%), shoulder proportion (±4%) and head scale (±3%). Existing semantic body-build profiles, Loomis-derived proportion bounds, rig topology, bilateral construction and gear/hand constraints remain authoritative; the variation is not arbitrary per-vertex noise.
 
 Contract:
 - Same normalized prompt and same seed must reproduce the same source-mesh geometry fingerprint.
@@ -926,3 +926,19 @@ This matrix is separate from the canonical eight-view sprite turnaround: the tur
 
 The existing `src/lib/constructiveDrawing.test.ts` owns the camera-matrix regressions and is now included in the `test:planning-adapter` script. Tests cover all 96 unique descriptor combinations, fixed versus per-direction orbit, 50mm/24mm FOV and framing math, orthographic extents, invalid input rejection and the view budget. The helper is plain TypeScript and introduces no Three.js dependency or new file.
 
+
+
+## Camera coverage matrix and renderer boundary — 2026-12-27
+
+The canonical camera module emits a bounded matrix of camera descriptors: eight subject-facing yaw directions × three elevation presets × two projection modes × two orbit modes (96 descriptors at defaults). The function does not render images; an asset renderer must consume the descriptors separately. The eight-direction sprite/mesh atlas remains one identity-locked subject with consistent source mesh, while camera orbit is an independent camera variable.
+
+Perspective framing derives FOV from lens/sensor dimensions. Orthographic framing preserves the full subject bounds for portrait and landscape aspect ratios. Coverage IDs include normalized camera-orbit azimuth so distinct camera positions do not collide. The descriptor budget is capped at 96 and unsupported aspect/lens/elevation/projection options fail before output.
+
+## Engine-ready visual QA rules — adapted from the user's Library skill pack
+
+The existing built-in Prompt Studio knowledge notes now include compact production checks for:
+- sprite cells: uniform geometry, safe area, pivot/feet baseline, consistent subject scale, padding, no divider lines or edge crossing; separate action families and assemble final atlases only after per-sheet QC;
+- character turnarounds: viewer-relative asymmetry map, same anatomical hand for held items, verified grip/contact, genuine yaw rotation, no mirrored-sprite shortcuts;
+- tiles: true 2×2 seam inspection and transition direction; only rotate tiles when baked lighting and gravity cues are non-directional.
+
+These are advisory QA rules that complement actual byte/geometry validators. They do not turn procedural drawing into neural image generation and do not claim a rendered asset passed visual inspection.

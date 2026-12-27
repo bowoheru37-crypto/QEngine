@@ -94,6 +94,22 @@ test('built-in local production skills retrieve relevant guidance without enteri
   const imageQa = buildAiLearningContext(memory, 'Validate image alpha, sprite atlas padding and tile seams.', 2000);
   assert.match(imageQa, /Image and game-texture artifact QA/i);
 
+  const characterQa = buildAiLearningContext(
+    memory,
+    'Create an eight direction character turnaround with asymmetry and a held weapon grip in the same hand.',
+    2000,
+  );
+  assert.match(characterQa, /viewer-relative side maps/i);
+  assert.match(characterQa, /grip\/contact/i);
+
+  const spriteQa = buildAiLearningContext(
+    memory,
+    'Validate sprite sheet safe area, pivot, feet baseline, and a seamless 2x2 tile composite.',
+    2000,
+  );
+  assert.match(spriteQa, /safe-area occupancy/i);
+  assert.match(spriteQa, /true 2×2 composite/i);
+
   const storage = new MemoryStorage();
   assert.ok(saveAiLearningMemory('built-in-skill-test', memory, storage));
   assert.equal(loadAiLearningMemory('built-in-skill-test', storage).notes.length, 0);
