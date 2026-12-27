@@ -751,3 +751,9 @@ Tests in the existing `src/lib/localDiffusion.test.ts` cover determinism, unchan
 
 Palette and style inference must use the canonical positive-prompt semantics helper. A color term inside a negated clause (for example, `without red or blue`) is an exclusion, not a positive palette constraint. The offline generator must preserve the selected art-style palette unless the prompt contains a positive color/style instruction. Explicit prompt constraints remain higher priority than learned memory and creative variation. Regression coverage belongs in the existing offline generator test suite; do not introduce a parallel negation parser.
 
+## 18. Built-in local production skills and user-taught memory
+
+QEngine may ship a small immutable set of original production skill summaries inside the existing `src/lib/aiLearningMemory.ts` retrieval owner. These records are reference knowledge, not user memories: retrieve them only when prompt terms are relevant, label them as built-in, and never write them into user-scoped storage. User-taught preferences, decisions and techniques remain separately scoped, bounded and removable. Explicit prompt constraints outrank both sources. Skill guidance must remain advisory, bounded by the existing context budget, and must not be presented as neural inference or automatic model training.
+
+The user's MungilEngine v1.2.0 knowledge pack is a source reference. Adapt useful workflows selectively; do not transplant its Android `StorageRepository`, `LocalAiCore`, or separate knowledge index into the QEngine web app. Keep one canonical memory/retrieval owner and test relevance, exclusion of unrelated skills, storage isolation and context-size bounds.
+
