@@ -2472,3 +2472,10 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 | Remaining | Bounded PNG/WebP encoding; existing asset-store and project-bundle integration; real Godot import/material round-trip; perceptual image/eight-view review; live local model inference; physical low-end Android resource profiling. |
 
 Resume rule: poll CI for the commit above first. Do not soften seam assertions. If the test passes, continue using the existing `assetManifest`, `assetStore`, `projectAssetBundle`, and GeneratedGame/export owners. Do not add another asset manifest, registry, store, or generator.
+
+## 2026-12-28 — PBR seam correction and exact-head CI
+
+- CI exposed a non-periodic weathering noise field despite the periodic height/noise functions. Fixed the production weathering sampler to wrap on the texture's `width - 1` / `height - 1` periods; kept the strict equality tests.
+- Code head `da182eb06ef14a7b4d243e16221ef45c61321fc7` — deterministic planning adapter PASS; root build/typecheck PASS; Validate PASS; Build/Deploy PASS; Secret Scanning PASS; MCP Bridge PASS; Agent API Container PASS.
+- Chromium desktop/mobile E2E was cancelled before the test job initialized its container and before any test step ran. A job-only retry was also cancelled before execution. Treat E2E as PENDING/UNVERIFIED, not passed or failed by application behavior.
+- The documentation update will trigger a fresh exact-head run. Keep PR #116 Draft until the new E2E and all other required checks finish green.
