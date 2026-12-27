@@ -75,6 +75,23 @@ test('different prompt content produces different archetypes and fingerprints', 
   assert.notEqual(tower.title, puzzle.title);
 });
 
+test('offline humanoid asset routing does not turn non-humanoid subjects into biped rigs', () => {
+  const warriorPlan = buildOfflineGamePlan({ prompt: 'Create a heroic warrior game asset', seed: 301 });
+  const dragonPlan = buildOfflineGamePlan({ prompt: 'Create a dragon boss character with wings', seed: 301 });
+  const wolfPlan = buildOfflineGamePlan({ prompt: 'Create a wolf character companion', seed: 301 });
+
+  assert.equal(warriorPlan.characterAsset, true, 'warrior is a supported humanoid construction subject');
+  assert.equal(dragonPlan.characterAsset, false, 'a dragon must not be exported as a biped humanoid');
+  assert.equal(wolfPlan.characterAsset, false, 'an animal must not be exported as a biped humanoid');
+
+  const warrior = generateOfflineGame({ prompt: 'Create a heroic warrior game asset', seed: 301 });
+  const dragon = generateOfflineGame({ prompt: 'Create a dragon boss character with wings', seed: 301 });
+  assert.ok(warrior.bundledAssets?.some((asset) => asset.id.startsWith('offline-8dir-')));
+  assert.ok(warrior.bundledAssets?.some((asset) => asset.format === 'glb'));
+  assert.equal(dragon.bundledAssets?.some((asset) => asset.id.startsWith('offline-8dir-')), false);
+  assert.equal(dragon.bundledAssets?.some((asset) => asset.format === 'glb'), false);
+});
+
 test('offline humanoid plans apply prompt-conditioned Loomis metrics and eight-direction construction guidance', () => {
   const chibi = buildOfflineGamePlan({ prompt: 'Create a chibi knight character', seed: 81 });
   const heroic = buildOfflineGamePlan({ prompt: 'Create a photorealistic heroic warrior character', seed: 81 });
