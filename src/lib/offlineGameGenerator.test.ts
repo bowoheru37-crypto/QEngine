@@ -1027,3 +1027,28 @@ test('user-confirmed primary genre overrides incidental earlier genre-like words
   assert.match(game.controls.join(' '), /hold the playfield to fire/i);
   assert.match(game.htmlGame, /fireCooldown/);
 });
+
+test('offline prompt preflight honors a confirmed supported genre over superseded unsupported genres', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const prompt = [
+    'Create a racing game with puzzle-like navigation tiles and a neon HUD.',
+    'Primary game genre: Top-down shooter. Treat this as the primary requested genre.',
+  ].join('\\n');
+  const result = analyzeOfflineGamePrompt(prompt);
+  assert.equal(result.status, 'ready');
+  assert.equal(result.archetype, 'arena');
+  assert.equal(result.genre, 'Arena Shooter');
+});
+
+test('offline prompt preflight validates the confirmed genre itself instead of silently accepting unsupported overrides', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const prompt = [
+    'Create a racing game with a neon HUD.',
+    'Primary game genre: Platformer. Treat this as the primary requested genre.',
+  ].join('\\n');
+  const result = analyzeOfflineGamePrompt(prompt);
+  assert.equal(result.status, 'clarify');
+  assert.equal(result.clarification?.reason, 'unsupported-primary-genre');
+  assert.match(result.clarification?.question ?? '', /platformer/i);
+});
+
