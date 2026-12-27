@@ -40,6 +40,7 @@ export type LocalAiCapabilityStatus =
 
 export type LocalAiExecutionBoundary =
   | 'in-process'
+  | 'app-process'
   | 'loopback-companion'
   | 'none';
 
@@ -70,6 +71,8 @@ export interface LocalAiTaskResolution {
 export interface ResolveLocalAiTaskOptions {
   /** Companion processes are opt-in; the default path is strictly in-process. */
   allowLocalCompanion?: boolean;
+  /** App-process code may be remote depending on deployment; it is not part of the strict no-server baseline. */
+  allowAppProcess?: boolean;
 }
 
 export const LOCAL_AI_CAPABILITIES: readonly LocalAiCapability[] = [
@@ -77,14 +80,14 @@ export const LOCAL_AI_CAPABILITIES: readonly LocalAiCapability[] = [
     id: 'deterministic-prompt-analysis',
     tasks: ['reasoning'],
     status: 'built-in',
-    executionBoundary: 'in-process',
+    executionBoundary: 'app-process',
     owner: 'server/conceptIntelligence.ts',
-    description: 'Offline heuristic prompt analysis and constraint extraction; not a frontier LLM.',
+    description: 'Built-in deterministic heuristic prompt analysis in the QEngine app process; not a client-only serverless capability or a frontier LLM.',
     requiresModelWeights: false,
     requiresLocalService: false,
     externalNetworkAllowed: false,
     serviceFee: 'none',
-    evidenceBoundary: 'Deterministic rule-based analysis only; no neural language-model inference is claimed.',
+    evidenceBoundary: 'Runs in the QEngine app process, which may be remote depending on deployment. Deterministic rules only; no neural language-model inference is claimed.',
   },
   {
     id: 'user-scoped-learning-memory',
@@ -104,13 +107,13 @@ export const LOCAL_AI_CAPABILITIES: readonly LocalAiCapability[] = [
     tasks: ['art-direction'],
     status: 'built-in',
     executionBoundary: 'in-process',
-    owner: 'src/lib/constructiveDrawing.ts + server/creativeVariation.ts',
-    description: 'Deterministic construction planning, drawing grammar, style constraints and visual QA criteria.',
+    owner: 'src/lib/constructiveDrawing.ts',
+    description: 'Client-side deterministic construction planning, drawing grammar and anatomy/perspective metrics. Server art-style profiles remain a separate app-process feature.',
     requiresModelWeights: false,
     requiresLocalService: false,
     externalNetworkAllowed: false,
     serviceFee: 'none',
-    evidenceBoundary: 'Produces plans and constraints; does not itself render pixels or prove visual quality.',
+    evidenceBoundary: 'Client-side planner only; does not itself render pixels or prove visual quality. The separate server/creativeVariation.ts profile resolver is not part of the strict no-server path.',
   },
   {
     id: 'procedural-game-assets',
@@ -245,12 +248,17 @@ export function resolveLocalAiTask(
   const capabilityId = TASK_CAPABILITY[task];
   const capability = getLocalAiCapability(capabilityId);
   const companionAllowed = options.allowLocalCompanion === true;
-  const available = capability.status === 'built-in'
+  const available = (capability.status === 'built-in' && capability.executionBoundary === 'in-process')
+    || (capability.status === 'built-in' && capability.executionBoundary === 'app-process' && options.allowAppProcess === true)
     || (capability.status === 'optional-local-companion' && companionAllowed);
 
   let reason: string;
-  if (capability.status === 'built-in') {
+  if (capability.status === 'built-in' && capability.executionBoundary === 'in-process') {
     reason = 'Built-in in-process capability; no external service or network is required.';
+  } else if (capability.status === 'built-in' && capability.executionBoundary === 'app-process' && !options.allowAppProcess) {
+    reason = 'Available only in the QEngine app process; strict no-server mode keeps it disabled.';
+  } else if (capability.status === 'built-in' && capability.executionBoundary === 'app-process') {
+    reason = 'QEngine app-process capability explicitly allowed; deployment may still be remote.';
   } else if (capability.status === 'optional-local-companion' && !companionAllowed) {
     reason = 'Optional local companion is disabled; no remote fallback will be attempted.';
   } else if (capability.status === 'optional-local-companion') {
