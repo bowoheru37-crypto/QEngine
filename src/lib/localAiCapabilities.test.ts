@@ -45,12 +45,19 @@ test('image inference is opt-in and never silently falls back to a remote provid
 });
 
 test('unintegrated model capabilities remain unavailable instead of being simulated', () => {
-  for (const task of ['speech-to-text', 'text-to-speech', 'computer-vision'] as const) {
+  for (const task of ['language-generation', 'speech-to-text', 'text-to-speech', 'computer-vision'] as const) {
     const result = resolveLocalAiTask(task);
     assert.equal(result.available, false, task);
     assert.equal(result.executionBoundary, 'none', task);
     assert.match(result.reason, /not integrated/i);
   }
+});
+
+test('neural language generation remains unavailable until a local runtime and model are installed', () => {
+  const llm = getLocalAiCapability('local-neural-llm');
+  assert.equal(llm.status, 'not-integrated');
+  assert.equal(resolveLocalAiTask('language-generation').available, false);
+  assert.match(llm.evidenceBoundary, /not installed or verified/i);
 });
 
 test('lexical memory is not mislabeled as embedding semantic search', () => {
