@@ -186,7 +186,7 @@ This plan extends the already merged PR #116 foundation. It must not recreate it
 
 ## Exact-head verification — 2026-12-28
 
-<badge>Automated acceptance passed</badge>
+**Automated acceptance passed.**
 
 - Verified branch head: `9cb1e87bd5353e286c2ea5584e559dc02f6b4b66`.
 - Validate QEngine Web — run `52190908590`: success (Prompt Studio static checks; root React production build/PWA, deterministic planning adapter, typecheck/lint and test suites including Visual Lexicon role, negation, tier, receipt and memory retrieval tests; Docker smoke).
