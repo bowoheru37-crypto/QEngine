@@ -2633,3 +2633,32 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - #22: semantic prompt understanding and embedding/retrieval quality.
 - #36: upload/import/preview/asset workspace/export and Godot integration.
 - #103/#108/#112: source assimilation, rights review, integration QA and mobile/security cleanup.
+
+ 
+## 2026-12-28 — PBR main Godot export binding and generator diversity QA
+
+### Implementation completed on the existing canonical modules
+- `src/lib/exportTargets.ts`: added `bindGodotPbrMaterialToScene` for bounded Godot 4 TSCN parsing. It adds the StandardMaterial3D external resource, updates `load_steps`, chooses a collision-free resource ID, binds unassigned MeshInstance3D/MultiMeshInstance3D nodes, preserves existing explicit per-node overrides, and is idempotent. Unsafe material paths, malformed scene headers and invalid load_steps are rejected.
+- `src/lib/godotZip.ts`: main Godot project ZIP now optionally accepts the existing in-memory PBR package; validates six map blobs against persisted SHA-256 records; includes maps, StandardMaterial3D `.tres`, PBR manifest and import README; binds the material into the main scene; protects fixed/asset/PBR archive path collisions; records the binding result in the export manifest and README.
+- `src/components/AssetStudioView.tsx`: passes the current PBR package into the main Godot ZIP action. Downloading the separate PBR material package no longer clears the package, allowing the same baked result to be reused for the main game ZIP. Existing project-change and component-unmount cleanup remains.
+- `src/lib/exportTargets.test.ts`: tests binding, preservation, idempotence/resource ID collisions and invalid input.
+- `server/creativeVariation.test.ts`: tests real seed-based creative dimension variation while retaining hard prompt constraints, plus changed semantic conditioning for materially different prompts under the same seed.
+
+### Exact-head verification — 2026-12-28
+- PR #116 branch head: `02866127e76a61682038bffc8a6fe51f6fc997fd`.
+- Compare against main: 361 commits ahead, 0 behind; 55 changed files; PR open, Draft and mergeable at the checkpoint.
+- All six workflow families passed on this exact code/test head: Validate QEngine Web; QEngine Agent API Container; QEngine MCP Bridge; Secret Scanning; Build and deploy QEngine Web; QEngine Web E2E.
+- Validate included Prompt Studio static checks plus root React production build/PWA checks.
+- E2E: project-scoped IndexedDB asset-store, legacy PWA, root React mobile/game/offline tests, Godot 4 headless project validation, three Lighthouse audits and enforced Web Vitals thresholds all passed.
+- Build and deploy workflow's production build passed; GitHub Pages deploy/smoke sub-job was skipped by repository workflow policy and is not claimed as a deployment smoke pass.
+- This CI proves tested code paths and headless validation only. It does not prove actual desktop Godot editor material import/visual round-trip, visual-art quality, physical itel A70 RAM/thermal profiling, live user-owned neural model quality or frontier-provider equivalence.
+
+### Remaining post-merge acceptance
+1. Import a PBR-enabled main Godot ZIP into the Godot editor; inspect real map loading, StandardMaterial3D appearance and save/reopen round-trip.
+2. Inspect generated eight-direction character artifacts for consistent identity, anatomy, silhouette, scale, occlusion and camera perspective.
+3. Run physical low-end Android CPU/RAM/thermal/cancel/recovery profiling.
+4. Smoke-test user-owned local GGUF/image/audio/video weights and record license, runtime, peak RAM, latency and output quality.
+5. Complete multilingual semantic retrieval/embedding evaluation in #22.
+6. Keep #36, #104, #105, #107 and #109 open until their specific manual/perceptual/local-model acceptance evidence is attached.
+
+No new registry, asset store, generator engine, runtime dependency or parallel source module was added. Main was not changed by this work; merge is handled through PR #116 after final checks.
