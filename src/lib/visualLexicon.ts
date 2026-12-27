@@ -257,7 +257,29 @@ const VISUAL_TAG_SYNONYMS: Record<string, readonly string[]> = {
   wet: ['basah', 'genangan'],
   rain: ['hujan'],
   building: ['bangunan', 'gedung'],
+  metal: ['metallic', 'steel', 'iron', 'logam', 'besi'],
+  wood: ['wooden', 'timber', 'kayu'],
+  stone: ['rock', 'brick', 'batu', 'bata'],
+  glass: ['kaca'],
+  cloth: ['fabric', 'textile', 'kain'],
 };
+const VISUAL_ROLE_TAGS: Record<string, readonly string[]> = {
+  character: ['character', 'portrait', 'cloth', 'hair', 'eye'],
+  prop: ['props'],
+  hud: ['poster', 'dialogue'],
+  parallax: ['landscape', 'terrain', 'sky', 'foliage'],
+  texture: ['texture'],
+  sprite: ['poster'],
+  spritesheet: ['poster'],
+  atlas: ['poster'],
+  tile: ['terrain', 'ground', 'texture'],
+  vfx: ['particles', 'smoke', 'fire', 'explosion'],
+  mesh: ['props', 'terrain'],
+  shader: ['texture'],
+  video: ['video', 'cinematic', 'action'],
+  web: ['poster', 'dialogue'],
+};
+
 const VISUAL_PRESET_EXTRA_TAGS: Record<string, readonly string[]> = {
   villageMarket: ['market', 'pasar'],
   horrorGhost: ['ghost', 'hantu'],
@@ -291,6 +313,15 @@ export function isVisualTagNegated(prompt: string, tag: string): boolean {
   if (!tag || tag === 'all') return false;
   return [tag, ...(VISUAL_TAG_SYNONYMS[tag] ?? [])]
     .some((candidate) => isVisualTokenNegated(prompt, candidate));
+}
+
+export function getVisualRoleTags(role: string, prompt = ''): string[] {
+  const tags = [...(VISUAL_ROLE_TAGS[role] ?? [])];
+  if ((role === 'sprite' || role === 'spritesheet' || role === 'atlas')
+    && matchesPositiveVisualTag(prompt, 'character')) {
+    tags.push('character', 'portrait', 'cloth', 'hair', 'eye');
+  }
+  return [...new Set(tags)].filter((tag) => !isVisualTagNegated(prompt, tag));
 }
 export function visualTierForQualityPreset(preset?: string): VisualTier {
   if (preset === 'desktop-ultra') return 'cinematic';
