@@ -2,6 +2,7 @@ import { VISUAL_LEXICON, type VisualTier } from './visualLexicon.ts';
 import { listStoredAssets, saveStoredAssets } from './assetStore';
 import { inspectProjectAssetFile } from './projectAssetImport';
 import { sha256Hex } from './projectAssetBundle';
+import { serializeAssetManifest } from './assetManifest';
 import type { QEngineAssetRecord } from '../types/assets';
 
 export type ProceduralMaterialKind = 'stone' | 'wood' | 'metal' | 'soil' | 'fabric' | 'organic' | 'generic';
@@ -433,7 +434,6 @@ export async function encodeBakedTextureSet(
   if (!Number.isSafeInteger(maxTotalBytes) || maxTotalBytes < 1 || maxTotalBytes > MAX_ENCODED_TEXTURE_SET_BYTES) {
     throw new RangeError('BAKED_TEXTURE_ENCODE_BUDGET_INVALID');
   }
-  abortIfNeeded(options.signal);
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
     throw new Error('BAKED_TEXTURE_CANVAS_UNAVAILABLE');
   }
@@ -493,9 +493,11 @@ export async function persistBakedTextureSet(
   projectId: string,
   baked: BakedTextureSet,
   encoded: EncodedBakedTextureSet,
-  options: { signal?: AbortSignal } = {},
+  options: { signal?: AbortSignal; ownerId?: string } = {},
 ): Promise<Record<BakedTextureMapName, QEngineAssetRecord>> {
   if (!projectId || !/^[a-zA-Z0-9_-]{1,80}$/.test(projectId)) throw new TypeError('ASSET_PROJECT_ID_INVALID');
+  const ownerId = options.ownerId || projectId;
+  if (!ownerId.trim() || ownerId.length > 128) throw new TypeError('ASSET_OWNER_ID_INVALID');
   const existing = await listStoredAssets(projectId);
   const byChecksum = new Map(existing.map((asset) => [asset.sha256, asset]));
   const newByChecksum = new Map<string, QEngineAssetRecord>();
@@ -548,6 +550,52 @@ export async function persistBakedTextureSet(
     newByChecksum.set(digest, asset);
     entries.push({ asset, blob });
     result[name] = asset;
+  }
+  const uniqueAssets = Array.from(new Map(
+    TEXTURE_MAP_NAMES.map((name) => [result[name].id, result[name]]),
+  ).values());
+  const updatedAt = uniqueAssets.map((asset) => asset.importedAt).sort().at(-1) ?? new Date().toISOString();
+  const manifestJson = serializeAssetManifest({
+    schemaVersion: 'qengine.assets/v1',
+    projectId,
+    updatedAt,
+    assets: uniqueAssets,
+    references: TEXTURE_MAP_NAMES.map((name) => ({
+      assetId: result[name].id,
+      ownerType: 'game' as const,
+      ownerId,
+      role: `pbr.${name}`,
+    })),
+  });
+  const manifestBytes = new TextEncoder().encode(manifestJson);
+  const manifestDigest = await sha256Hex(manifestBytes);
+  const manifestName = `qengine-pbrset-${baked.material}-${preset}-${baked.seed}.json`;
+  const manifestRecord: QEngineAssetRecord = {
+    id: `asset_${manifestDigest.slice(0, 32)}`,
+    name: manifestName,
+    path: `assets/project/asset_${manifestDigest.slice(0, 32)}.json`,
+    kind: 'project',
+    format: 'json',
+    mimeType: 'application/json',
+    sizeBytes: manifestBytes.byteLength,
+    sha256: manifestDigest,
+    importedAt: updatedAt,
+    source: 'generated',
+    validation: 'validated',
+    preview: { available: true, mode: 'json' },
+    dependencies: [],
+  };
+  const cachedManifest = byChecksum.get(manifestDigest) ?? newByChecksum.get(manifestDigest);
+  if (cachedManifest) {
+    if (cachedManifest.kind !== 'project' || cachedManifest.format !== 'json'
+      || cachedManifest.name !== manifestName) {
+      throw new Error('BAKED_TEXTURE_SET_MANIFEST_CONFLICT');
+    }
+  } else {
+    entries.push({
+      asset: manifestRecord,
+      blob: new Blob([manifestBytes], { type: 'application/json' }),
+    });
   }
   abortIfNeeded(options.signal);
   if (entries.length) await saveStoredAssets(projectId, entries, options);
