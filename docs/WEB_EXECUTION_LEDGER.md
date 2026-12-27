@@ -1989,3 +1989,15 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Branch: `feat/art-style-intelligence-foundation`.
 - Verification status: source/test/docs changes committed to the feature branch; CI and type-check results are pending PR execution. No live diffusion render, 3D export, rigging or physical Android result is claimed.
 - Next: run exact-head CI, repair any regression, then inspect the resulting diff and merge readiness before promotion.
+
+
+## Zero-service-cost Local AI capability audit — 2026-12-27
+
+- Audited the existing canonical modules before adding runtime abstractions: `conceptIntelligence.ts` (deterministic prompt analysis), `aiLearningMemory.ts` (bounded user-scoped lexical retrieval), `constructiveDrawing.ts` + `creativeVariation.ts` (constructive art direction), `offlineGameGenerator.ts` (procedural 2D/3D-proxy assets), `offlineMusicSynth.ts` (procedural WAV), and `offlineVideoAnimator.ts` (procedural animation).
+- Confirmed the existing `localDiffusion.ts` adapter targets a separately running user-owned local service. It remains optional and is explicitly not classified as serverless/in-process.
+- Added `src/lib/localAiCapabilities.ts` as the canonical capability inventory and fail-closed task resolver. Built-in capabilities resolve in-process; the diffusion companion is disabled unless explicitly allowed; unintegrated speech, vision and embedding tasks report unavailable.
+- Added `src/lib/localAiCapabilities.test.ts` for capability classification, no-remote-fallback policy and truthful boundaries between lexical memory/heuristic analysis and neural models.
+- Added the new focused test to `test:planning-adapter`; no new dependency, remote API, model download, package, server or credential was added.
+- License policy: runtime source, model weights, tokenizer/voice assets and datasets require separate license/provenance review. No third-party model is claimed as integrated by this change.
+- Verification: source and tests committed on `feat/art-style-intelligence-foundation`; exact-head CI and local execution are still pending. Do not claim the new test passes until it runs.
+- Remaining gaps: in-process LLM, speech recognition/synthesis, full computer vision, embedding/vector retrieval, actual neural image/video inference without a companion server, and physical low-end Android profiling.
