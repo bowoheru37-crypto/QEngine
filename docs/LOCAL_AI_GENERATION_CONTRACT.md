@@ -1108,3 +1108,11 @@ Regression evidence: the previous Validate run found two exact-seam failures in 
 ### Encoder cancellation precedence — 2026-12-28
  
 A pre-aborted signal must be honored before environment capability checks. The encoder now returns the cancellation failure even when called in a non-browser environment without Canvas. This keeps cancellation semantics deterministic and makes browser support errors distinct from cancelled work. Repair commit: 9d4af87763196eca6a79c1fe1a8122b780167110; exact-head CI pending.
+
+
+## Baked texture serialization and persistence — 2026-12-28
+
+- CPU-generated maps are encoded sequentially in the browser to bound transient mobile canvas memory. Albedo defaults to PNG and may opt into WebP; normal, ORM, curvature, weathering and height remain PNG/lossless.
+- Encoded output is bounded by per-map and aggregate byte limits. The encoder checks cancellation before browser capability checks and between maps, validates map dimensions/buffer lengths and MIME, and releases canvas backing stores after each map.
+- Persist through the existing `assetManifest` / `assetStore` path. Stable SHA-256 IDs allow content reuse; encoded bytes are re-inspected before persistence; data maps cannot use lossy encoding. Do not create a second texture registry or store.
+- The asset-store/persistence path is present, but final GeneratedGame/Godot export binding and real Godot import/material round-trip still require acceptance evidence. Latest code commit: `c6d83244ca1c295f39ce231568217666a0401d1c`; exact-head CI was partly in progress and E2E was cancelled before tests at the recorded checkpoint.
