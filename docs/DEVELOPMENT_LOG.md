@@ -2730,3 +2730,9 @@ A focused retrieval regression caught a broad lexical collision: the Visual Lexi
 ## 2026-12-28 — Visual role contract coverage
 
 Added a table-driven contract test for all current visual roles (character, prop, HUD, parallax, texture, sprite/spritesheet/atlas, tile, VFX, mesh, shader, video and web) and verified that audio receives no visual role defaults. Tests also distinguish the sprite-sheet representation from the depicted subject: only explicit character intent enables character anatomy tags. Exact-head CI pending.
+
+
+
+## 2026-12-28 — Audio modality isolation
+
+The online creative variation pipeline now bypasses visual lexicon planning for audio-only asset tasks. It does not inject visual preset terms, negative visual guardrails or visual runtime features into music/SFX prompts. Empty typed receipt fields preserve the current plan shape. Added a focused regression test; exact-head CI pending.
