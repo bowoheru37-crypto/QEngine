@@ -3,6 +3,7 @@ import { isPromptClauseNegatedAt, positivePromptMatch } from '../src/lib/promptS
 import { buildConstructiveDrawingPlan, resolveArtStyleProfile, type RecommendedConstructionMode, type ArtStyleProfile, type ArtStylePalette, type ArtStyleLineLanguage, type ArtStyleSurface } from '../src/lib/constructiveDrawing';
 export type { ArtStyleProfile, ArtStyleFamily } from '../src/lib/constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS, type CameraDirectionName, type OfflineCameraStudyPreset } from '../src/lib/cameraDirections';
+export { resolveArtStyleProfile };
 
 export type CreativeCamera =
   | 'portrait'
