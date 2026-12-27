@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
 import test from 'node:test';
-import { buildOfflineGamePlan, createOfflineSeed, generateOfflineGame } from './offlineGameGenerator.ts';
+import { buildOfflineGamePlan, createOfflineSeed, extractOfflineSemanticFeatures, generateOfflineGame } from './offlineGameGenerator.ts';
 import { sanitizeSvgBytes } from './svgSanitizer.ts';
 
 test('offline game generation works without provider configuration', () => {
@@ -151,6 +151,49 @@ test('negated color words do not disable the selected art-style palette', () => 
     ['#07111f', '#1b1220'].includes(plan.palette[0]),
     'watercolor palette family must remain active when color words are explicitly negated',
   );
+});
+
+
+
+test('local refinement adds supported visual landmarks without overriding explicit user exclusions', () => {
+  const prompt = 'Create a forest platformer without village or waterfall.';
+  const advisory = 'Add a moonlit waterfall, layered fog, village silhouettes and a stone bridge.';
+  assert.deepEqual(
+    extractOfflineSemanticFeatures(prompt, advisory),
+    ['moonlit', 'fog', 'stone', 'bridge'],
+  );
+  const original = buildOfflineGamePlan({ prompt, seed: 88 });
+  const refined = buildOfflineGamePlan({ prompt, seed: 88, localRefinementContext: advisory });
+  assert.ok(refined.semanticFeatures.includes('moonlit'));
+  assert.ok(refined.semanticFeatures.includes('fog'));
+  assert.ok(refined.semanticFeatures.includes('stone'));
+  assert.ok(refined.semanticFeatures.includes('bridge'));
+  assert.equal(refined.semanticFeatures.includes('village'), false);
+  assert.equal(refined.semanticFeatures.includes('waterfall'), false);
+  assert.equal(refined.archetype, original.archetype);
+  assert.equal(refined.genre, original.genre);
+  assert.notEqual(refined.fingerprint, original.fingerprint);
+  assert.deepEqual(refined, buildOfflineGamePlan({ prompt, seed: 88, localRefinementContext: advisory }));
+});
+
+test('local visual refinement respects user-taught palette preference and explicit prompt colors', () => {
+  const prompt = 'Create a fantasy arena game without blue.';
+  const plan = buildOfflineGamePlan({
+    prompt,
+    seed: 202,
+    localMemoryContext: 'User prefers cool palette.',
+    localRefinementContext: 'Use a warm sunset palette and red accents.',
+  });
+  const defaultPlan = buildOfflineGamePlan({ prompt, seed: 202 });
+  const explicitColorPlan = buildOfflineGamePlan({
+    prompt: 'Create a fantasy blue and gold arena game.',
+    seed: 202,
+    localMemoryContext: 'User prefers cool palette.',
+    localRefinementContext: 'Use a warm sunset palette and red accents.',
+  });
+  const explicitOnly = buildOfflineGamePlan({ prompt: 'Create a fantasy blue and gold arena game.', seed: 202 });
+  assert.notDeepEqual(plan.palette, defaultPlan.palette);
+  assert.deepEqual(explicitColorPlan.palette, explicitOnly.palette);
 });
 
 test('supported local archetypes expose appropriate controls and mechanics', () => {

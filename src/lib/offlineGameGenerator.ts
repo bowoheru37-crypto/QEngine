@@ -8,7 +8,7 @@ import {
   type ConstructiveDrawingPlan,
 } from './constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
-import { hasPositivePromptMatch, isPromptClauseNegatedAt } from './promptSemantics';
+import { hasNegatedPromptMatch, hasPositivePromptMatch, isPromptClauseNegatedAt } from './promptSemantics';
 import { bytesToBase64 } from './gameAssets';
 import { resolveOfflineMusicMode, synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
 import {
@@ -27,6 +27,8 @@ export interface OfflineGameOptions {
   seed?: number;
   /** Explicitly taught user knowledge; advisory only. */
   localMemoryContext?: string;
+  /** Model-suggested visual cues; bounded and lower priority than explicit user prompt constraints. */
+  localRefinementContext?: string;
   /** Optional explicit visual style; when absent, style is inferred from the prompt. */
   visualStyle?: string;
 }
@@ -90,10 +92,18 @@ const OFFLINE_SEMANTIC_FEATURE_RULES: readonly {
 ];
 
 /** Extract only supported positive cues; a negated feature never enters the scene plan. */
-export function extractOfflineSemanticFeatures(prompt: string): OfflineSemanticFeature[] {
+export function extractOfflineSemanticFeatures(
+  prompt: string,
+  advisoryContext = '',
+): OfflineSemanticFeature[] {
   const normalized = prompt.normalize('NFC').slice(0, 12_000);
+  const advisory = advisoryContext.normalize('NFC').trim().slice(0, 1_600);
   return OFFLINE_SEMANTIC_FEATURE_RULES
-    .filter(({ pattern }) => hasPositivePromptMatch(normalized, pattern))
+    .filter(({ pattern }) => {
+      if (hasPositivePromptMatch(normalized, pattern)) return true;
+      if (hasNegatedPromptMatch(normalized, pattern)) return false;
+      return advisory.length > 0 && hasPositivePromptMatch(advisory, pattern);
+    })
     .map(({ id }) => id);
 }
 
@@ -225,19 +235,26 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     throw new TypeError('OFFLINE_GAME_PROMPT_INVALID');
   }
   const prompt = input.prompt.normalize('NFC').trim().slice(0, 12_000);
+  const localRefinementContext = typeof input.localRefinementContext === 'string'
+    ? input.localRefinementContext.normalize('NFC').trim().slice(0, 1_600)
+    : '';
+  const variationSource = localRefinementContext
+    ? `${prompt}\\nLOCAL REFINEMENT ADVISORY:\\n${localRefinementContext}`
+    : prompt;
   const seed = input.seed === undefined ? freshSeed() : input.seed;
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
     throw new RangeError('OFFLINE_GAME_SEED_INVALID');
   }
   const archetype = inferArchetype(prompt);
   const theme = inferTheme(prompt);
-  const fingerprint = hash32(prompt.toLocaleLowerCase('id')).toString(16).padStart(8, '0');
-  const mixedSeed = hash32(`${prompt.toLocaleLowerCase('id')}|${seed}`);
+  const fingerprint = hash32(variationSource.toLocaleLowerCase('id')).toString(16).padStart(8, '0');
+  const mixedSeed = hash32(`${variationSource.toLocaleLowerCase('id')}|${seed}`);
   const visualStyle = typeof input.visualStyle === 'string' ? input.visualStyle.normalize('NFC').trim().slice(0, 120) : '';
   const artStyleProfile = resolveArtStyleProfile(visualStyle || prompt);
   const memoryPalette = inferMemoryPalettePreference(
     typeof input.localMemoryContext === 'string' ? input.localMemoryContext : ''
   );
+  const refinementPalette = inferMemoryPalettePreference(localRefinementContext);
   const promptHasPaletteConstraint = hasPositivePromptMatch(
     prompt,
     /\b(red|blue|green|yellow|purple|pink|orange|black|white|brown|gold|silver|cyan|teal|magenta|navy|beige|cream|maroon|turquoise|merah|biru|hijau|kuning|ungu|hitam|putih|cokelat|emas|perak|jingga|krem|monochrome|monokrom|pastel|neon|warm|cool)\b/i,
@@ -249,7 +266,9 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
       ? PALETTES[choose(stylePaletteIndices, mixedSeed)]!
       : memoryPalette
         ? PALETTES[choose(memoryPalette, mixedSeed)]!
-        : choose(PALETTES, mixedSeed);
+        : refinementPalette
+          ? PALETTES[choose(refinementPalette, mixedSeed)]!
+          : choose(PALETTES, mixedSeed);
   const palette = applyExplicitPromptColors(prompt, basePalette);
   const words = prompt.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter((word) => word.length > 3);
   const subject = words.slice(0, 3).map((word) => titleCase(word)).join(' ');
@@ -276,7 +295,7 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     difficulty: 1 + (mixedSeed % 4),
     worldDetail: 3 + ((mixedSeed >>> 5) % 6),
     characterAsset,
-    semanticFeatures: extractOfflineSemanticFeatures(prompt),
+    semanticFeatures: extractOfflineSemanticFeatures(prompt, localRefinementContext),
     constructionPlan,
     artStyleProfile,
   };

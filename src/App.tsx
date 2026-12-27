@@ -148,11 +148,11 @@ export function App() {
   const pendingCloudSaveRef = useRef(false);
   const [pendingGeneration, setPendingGeneration] = useState<{
     prompt: string;
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean };
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean; localRefinementContext?: string };
   } | null>(null);
   const pendingGenerationRef = useRef<{
     prompt: string;
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean };
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean; localRefinementContext?: string };
   } | null>(null);
   const [userApiKeyMeta, setUserApiKeyMeta] = useState<{
     keyPrefix: string;
@@ -771,11 +771,12 @@ export function App() {
   const createOfflineGameAndOpen = async (
     promptToUse: string,
     assets: BundledGameAsset[] = [],
-    localMemoryContext = ''
+    localMemoryContext = '',
+    localRefinementContext = ''
   ): Promise<boolean> => {
     try {
       const { generateOfflineGame } = await import('./lib/offlineGameGenerator');
-      const generated = generateOfflineGame({ prompt: promptToUse, localMemoryContext });
+      const generated = generateOfflineGame({ prompt: promptToUse, localMemoryContext, localRefinementContext });
       generated.projectId = createAssetProjectId();
       const seenAssetIds = new Set<string>();
       generated.bundledAssets = [...assets, ...(generated.bundledAssets ?? [])]
@@ -849,7 +850,7 @@ export function App() {
 
   const runGenerationRequest = useCallback(async (
     promptToUse: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean; localMemoryContext?: string; localOnly?: boolean }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean; localMemoryContext?: string; localOnly?: boolean; localRefinementContext?: string }
   ) => {
     const assetsToUse = options?.assets ?? attachedAssets;
     setActiveTab('generator');
@@ -878,7 +879,7 @@ export function App() {
       });
 
       if (options?.localOnly || isStaticPagesWithoutBackend()) {
-        await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '');
+        await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '', options?.localRefinementContext ?? '');
         return;
       }
 
@@ -910,7 +911,7 @@ export function App() {
           res.status === 429 ||
           (res.status === 503 && /AI_PROVIDER_NOT_CONFIGURED|GEMINI_API_KEY_MISSING|OPENAI_API_KEY_MISSING|provider AI/i.test(providerError));
         if (canUseOfflineFallback) {
-          await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '');
+          await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '', options?.localRefinementContext ?? '');
           return;
         }
         if (res.status === 401 && isFirebaseConfigured()) {
@@ -997,7 +998,7 @@ export function App() {
     } catch (err) {
       const isAbort = err instanceof DOMException && err.name === 'AbortError';
       if (!isAbort && err instanceof TypeError) {
-        await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '');
+        await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '', options?.localRefinementContext ?? '');
       } else {
         notify(
           'err',
@@ -1015,7 +1016,7 @@ export function App() {
 
   const handleGenerate = async (
     overridePrompt?: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean; localRefinementContext?: string }
   ) => {
     const promptToUse = (overridePrompt ?? prompt).trim();
     if (promptToUse.length < 3 || isGenerating) {

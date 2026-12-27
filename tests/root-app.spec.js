@@ -686,14 +686,14 @@ test("Prompt Studio runs local GGUF refinement and routes the reviewed result to
 
   await refineButton.click();
   const candidate = panel.locator("pre");
-  await expect(candidate).toContainText("Local GGUF Refined Game Brief", { timeout: 20_000 });
+  await expect(candidate).toContainText("moonlit waterfall", { timeout: 20_000 });
   expect(completionPayload?.stream).toBe(false);
   expect(completionPayload?.messages?.[1]?.content).toContain("Offline Forest Platformer");
   expect(localRequests.some(request => request.path === "/health" && request.method === "GET")).toBe(true);
   expect(localRequests.some(request => request.path === "/v1/chat/completions" && request.method === "POST")).toBe(true);
   expect(localRequests.some(request => Object.keys(request.headers).some(name => name.toLowerCase() === "authorization"))).toBe(false);
 
-  await panel.getByRole("button", { name: "Gunakan hasil & generate game offline" }).click();
+  await panel.getByRole("button", { name: "Gunakan catatan & generate game offline" }).click();
   await expect(page.getByRole("heading", { name: "Wildwood Local GGUF Refined" })).toBeVisible({ timeout: 30_000 });
   await expect(page.frameLocator("iframe").locator("canvas").first()).toBeVisible();
   expect(hostedGenerationCalls).toBe(0);
