@@ -2518,3 +2518,16 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - E2E run `52150487861` was CANCELLED during container initialization, before checkout or test execution. A targeted rerun was also cancelled at container initialization. This is not a test pass or a code failure; desktop/mobile E2E, IndexedDB/PWA, headless Godot and Lighthouse are therefore unverified on this SHA.
 - This evidence is tied only to `fea489bd9924f2cc9844317fd18a0810d722913c`. This log update creates a newer docs-only head, which requires its own exact-head workflow run. Do not transfer the five passing results to that newer SHA.
 - PR #116 remains Draft/open/unmerged; main unchanged. Next: obtain an uncancelled E2E run, then proceed with bounded texture encoding and asset package integration.
+
+ 
+### 2026-12-28 — Bounded PBR encoding and canonical asset persistence
+ 
+- Continued from the seam-correction head da182eb06ef14a7b4d243e16221ef45c61321fc7; strict seamless-map tests were retained. The periodic weathering-mask correction is now the production sampler.
+- Extended the existing src/lib/bakeTextures.ts owner (no new production file) with sequential browser-canvas encoding for all six maps. PNG is the default and mandatory for normal, ORM, curvature, weathering and height data maps; optional lossy WebP is restricted to albedo so compression artifacts cannot corrupt numeric PBR channels.
+- Encoding checks map dimensions and RGBA byte length, validates canvas context and returned MIME type, rejects empty/oversized maps, caps aggregate output at 12 MiB, checks cancellation between maps, and releases each canvas before encoding the next map.
+- Added persistBakedTextureSet to reuse the existing assetStore IndexedDB owner, projectAssetImport signature/dimension validator, and SHA-256 utility. IDs are content-addressed; existing same-checksum assets are reused; new records are written through the existing atomic saveStoredAssets batch transaction. No parallel manifest, registry, store, or package was added.
+- Added encoder tests to the existing src/lib/bakeTextures.test.ts; no new file or dependency.
+- Commits: 3d45c73d441dd28705212f3a035f9d27c4f0fe45 (encoder + canonical persistence); b9967c0470b936ee758faa28a386837466431b86 (regression tests).
+- Current exact head: b9967c0470b936ee758faa28a386837466431b86. Its six CI workflows were queued at the time of this documentation update; no result is carried forward from earlier heads.
+- Scope boundary: this increment makes encoded maps persistable in the canonical project asset library. It does not yet attach them automatically to a GeneratedGame/scene reference, package them into a Godot .tres/ZIP export, or prove a real Godot import/material round-trip. Those are the next integration gates.
+- PR #116 remains Draft/open/unmerged. main unchanged. Issues #22 and #36 remain open; #22's semantic-embedding/model-quality gates are unaffected, and #36's full export/round-trip/device gates remain open.
