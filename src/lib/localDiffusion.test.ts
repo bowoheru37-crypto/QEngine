@@ -673,3 +673,15 @@ test('local diffusion negative prompts merge user exclusions before lexicon cons
   assert.ok(negative.length <= 1200);
   assert.throws(() => buildLocalDiffusionNegativePrompt('scene', 'scene', '', 'balanced', 9000), /NEGATIVE_BUDGET/);
 });
+
+
+test('local diffusion prompt planning preserves the mapped Visual Lexicon tier', () => {
+  const prompt = 'A rainy neon night city with wet asphalt and reflective vehicles';
+  const potato = buildLocalDiffusionVisualDirection(prompt, 'scene', 'potato');
+  const cinematic = buildLocalDiffusionVisualDirection(prompt, 'scene', 'cinematic');
+  assert.equal(potato.tier, 'potato');
+  assert.equal(cinematic.tier, 'cinematic');
+  assert.notDeepEqual(potato.selectedTermIds, cinematic.selectedTermIds);
+  const promptText = buildLocalDiffusionPrompt(prompt, 'scene', 'front-right-45', 91, prompt, '', 'potato');
+  assert.match(promptText, /Visual Lexicon v2 \(potato;/);
+});
