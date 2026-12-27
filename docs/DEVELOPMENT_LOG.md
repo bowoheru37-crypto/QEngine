@@ -2582,3 +2582,20 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Regression test in tests/root-app.spec.js covers actual PBR bake, persistence, ZIP download, reload and recovery. No new source/test file or runtime dependency was added in this increment.
 - PR #116 remains OPEN, Draft and mergeable; main remains unchanged. Issues #22 and #36 remain OPEN.
 - Remaining acceptance is outside current CI: import the standalone PBR ZIP in the Godot editor and verify real texture loading/material appearance; bind the material automatically to GeneratedGame/scene/map/level references and the main Godot ZIP; run physical low-entry Android memory/CPU/thermal tests; run perceptual material and eight-direction identity/camera corpus; and complete live user-owned local neural model smoke. No physical itel A70 run or frontier-quality neural equivalence is claimed.
+
+## 2026-12-28 — PBR project-graph linkage and six-workflow acceptance
+
+- Closed the asset-persistence-to-project-graph reference gap in the existing canonical PBR pipeline. After all six maps and the internal PBR set record are saved through the existing project asset store, persistBakedTextureSet synchronizes six role references into the existing project graph using expected-revision compare-and-swap with up to three conflict retries.
+- PBR roles are material/preset/seed scoped: pbr.<material>.<preset>.<seed>.<map>. Re-baking one set replaces only that exact set; other material/seed variants remain attached. Legacy pbr.<map> role records are upgraded when the owning game is baked next.
+- Asset-only and project-graph ZIP export/import now accept one strict internal metadata record (kind=project, format=json, assets/project/<id>.json). The embedded asset manifest is parsed as fatal UTF-8, schema-validated, requires six unique map-role suffixes and a single set prefix/owner, and every embedded image id must exist in the enclosing bundle. Arbitrary JSON assets remain rejected.
+- Regression coverage was added to the existing asset-bundle and project-graph-bundle test suites for PBR metadata round-trip, scoped map roles and orphan reference rejection. Existing Asset Studio browser E2E also exercises bake → persist → Godot PBR ZIP download → reload → recover the PBR manifest and map.
+- Security cleanup: replaced the test-only sequential 36-character GitHub-PAT-shaped placeholder in tests/root-app.spec.js with a short synthetic ghp_ guard value. A single exact historical fingerprint was added to .gitleaksignore for the old commit/path/rule/line; Gitleaks remains active for all other findings.
+
+### Exact-head verification
+
+- PR #116 code/test head: 60614bc4e8a73826f74697867e213e55f78a9cd0.
+- All six workflow families passed: Validate QEngine Web; Chromium desktop/mobile E2E; QEngine Agent API Container; QEngine MCP Bridge; Secret Scanning; Build and verify production site.
+- Chromium E2E: root React app mobile/game/offline suite passed; IndexedDB asset-store suite passed; legacy PWA suite passed; Godot 4 headless export validation passed; three-run Lighthouse and Web Vitals thresholds passed.
+- Lighthouse (three root React app runs): Performance 99/99/98; Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100. LCP 1,883.0/1,877.7/2,051.6 ms; CLS 0/0/0; TBT 0/0/0 ms. Median unused root-route JavaScript was 50,719 bytes versus 143,445-byte baseline; Firebase Auth bytes/chunks on the guest route were zero.
+- The production build/verify job passed; the GitHub Pages deploy/smoke job was skipped by workflow policy, so no new public deployment is claimed.
+- PR #116 remains Draft/open/mergeable and main is unchanged. Remaining acceptance: bind the PBR material record automatically to scene/map/level and the main Godot ZIP, real Godot editor material import/round-trip, perceptual multi-view/material/seed review, live user-owned neural model smoke, and physical low-entry Android RAM/CPU/thermal/cancellation profiling.
