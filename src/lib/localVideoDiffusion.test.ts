@@ -235,3 +235,64 @@ test('local video high-noise pass is omitted when the loaded model does not adve
   assert.equal(result.highNoiseRefinementApplied, false);
   assert.equal(submittedBody?.high_noise_sample_params, undefined);
 });
+
+test('local video generation supports capability-gated first/last frame conditioning', async () => {
+  const encodedVideo = Buffer.from(videoBytes()).toString('base64');
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU7sAAAAASUVORK5CYII=';
+  let submittedBody: Record<string, unknown> | undefined;
+  const fetchMock: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith('/sdcpp/v1/capabilities')) return jsonResponse(capability);
+    if (url.endsWith('/sdcpp/v1/vid_gen')) {
+      submittedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return jsonResponse({ id: 'job_i2v', kind: 'vid_gen', status: 'queued' }, 202);
+    }
+    if (url.endsWith('/sdcpp/v1/jobs/job_i2v')) return jsonResponse({
+      id: 'job_i2v',
+      kind: 'vid_gen',
+      status: 'completed',
+      result: {
+        output_format: 'webm',
+        mime_type: 'video/webm',
+        fps: 8,
+        frame_count: 9,
+        b64_json: encodedVideo,
+      },
+    });
+    throw new Error(`Unexpected local URL: ${url}`);
+  };
+  const result = await generateLocalDiffusionVideo({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'A game character turns toward the camera.',
+    initImageDataUrl: png,
+    endImageDataUrl: png,
+    fetchImpl: fetchMock,
+  });
+  assert.equal(submittedBody?.init_image, png);
+  assert.equal(submittedBody?.end_image, png);
+  assert.equal(result.initImageConditioningApplied, true);
+  assert.equal(result.endImageConditioningApplied, true);
+});
+
+test('local video image conditioning fails closed when unsupported or malformed', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU7sAAAAASUVORK5CYII=';
+  await assert.rejects(generateLocalDiffusionVideo({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'A character walks.',
+    initImageDataUrl: png,
+    fetchImpl: async (input) => {
+      const url = String(input);
+      if (url.endsWith('/sdcpp/v1/capabilities')) {
+        return jsonResponse({ ...capability, features_by_mode: { vid_gen: { high_noise: true, init_image: false } } });
+      }
+      throw new Error('Video submission must not start for unsupported image conditioning.');
+    },
+  }), /LOCAL_VIDEO_INIT_IMAGE_UNSUPPORTED/);
+
+  await assert.rejects(generateLocalDiffusionVideo({
+    baseUrl: 'http://127.0.0.1:8368',
+    prompt: 'A character walks.',
+    initImageDataUrl: 'data:image/png;base64,not-valid',
+    fetchImpl: async () => { throw new Error('Invalid image must be rejected before network access.'); },
+  }), /LOCAL_VIDEO_INIT_IMAGE_INVALID/);
+});
