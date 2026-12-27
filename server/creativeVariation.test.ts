@@ -728,3 +728,19 @@ test('Visual Lexicon role vocabulary covers supported visual asset roles without
   assert.ok(!getVisualRoleTags('sprite', 'A gold coin sprite').includes('character'));
   assert.ok(getVisualRoleTags('spritesheet', 'A character sprite sheet').includes('character'));
 });
+
+
+test('audio-only creative tasks do not receive visual lexicon directives or runtime features', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Create a 60-second ambient music soundtrack with warm synths and soft percussion.',
+    assetRole: 'audio',
+    seed: 901,
+    variationIndex: 0,
+  });
+  assert.equal(plan.visualPreset, null);
+  assert.equal(plan.visualPromptTokens, '');
+  assert.equal(plan.visualNegativePrompt, '');
+  assert.equal(plan.visualRuntimePlan.enabledTermIds.length, 0);
+  assert.equal(Object.values(plan.visualImplementationModes).flat().length, 0);
+  assert.doesNotMatch(plan.direction, /VISUAL LEXICON|VISUAL IMPLEMENTATION MODES|VISUAL RUNTIME BUDGET/);
+});
