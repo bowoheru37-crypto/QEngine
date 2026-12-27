@@ -327,7 +327,9 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     ? input.localRefinementContext.normalize('NFC').trim().slice(0, 1_600)
     : '';
   const variationSource = localRefinementContext
-    ? `${prompt}\\nLOCAL REFINEMENT ADVISORY:\\n${localRefinementContext}`
+    ? `${prompt}
+LOCAL REFINEMENT ADVISORY:
+${localRefinementContext}`
     : prompt;
   const seed = input.seed === undefined ? freshSeed() : input.seed;
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
@@ -336,8 +338,8 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
   const archetype = inferArchetype(prompt);
   const bossShooter = archetype.archetype === 'arena' && hasPositivePromptMatch(
     prompt,
-    /\\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\\b/iu,
-  ) && hasPositivePromptMatch(prompt, /\\b(boss|bosses|boss fight|multi[ -]?phase|bos)\\b/iu);
+    /\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\b/iu,
+  ) && hasPositivePromptMatch(prompt, /\b(boss|bosses|boss fight|multi[ -]?phase|bos)\b/iu);
   const theme = inferTheme(prompt);
   const fingerprint = hash32(variationSource.toLocaleLowerCase('id')).toString(16).padStart(8, '0');
   const mixedSeed = hash32(`${prompt.toLocaleLowerCase('id')}|${seed}`);
