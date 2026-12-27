@@ -1,6 +1,7 @@
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
 import {
   buildConstructiveDrawingPlan,
+  inferDrawingCategory,
   resolveArtStyleProfile,
   type ArtStyleProfile,
   type ArtStylePalette,
@@ -282,9 +283,9 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     puzzle: 'Puzzle',
     'tower-defense': 'Defense',
   };
-  const characterAsset = hasPositivePromptMatch(
+  const characterAsset = inferDrawingCategory(prompt) === 'humanoid' && hasPositivePromptMatch(
     prompt,
-    /\b(character|karakter|humanoid|hero|protagonist|npc|monster|creature|avatar|sprite|tokoh|pahlawan|musuh)\b/i,
+    /\b(human|person|man|woman|boy|girl|humanoid|warrior|knight|samurai|mage|wizard|hero|guardian|paladin|hunter|ranger|archer|fighter|soldier|rogue|assassin|character|karakter|protagonist|npc|avatar|sprite|gadis|pria|wanita|pendekar|ksatria|prajurit|pejuang|tokoh|pahlawan|musuh)\b/i,
   );
   const constructionPlan = characterAsset ? buildConstructiveDrawingPlan(prompt, seed, visualStyle) : null;
   return {
