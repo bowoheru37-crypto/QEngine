@@ -2175,3 +2175,12 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Branch: `feat/art-style-intelligence-foundation`; PR #116 Draft/open/unmerged; 131 commits ahead / 0 behind `main` at audited head `7982fc9e7f95f58bfc23c00c8399ae5867c1f5f8`.
 - Six exact-head workflow families passed (Validate, Web E2E, Build/Deploy, Agent API, MCP Bridge, Secret Scanning). A documentation-only commit was subsequently added to the branch; fresh exact-head CI is required for the new head.
 - Release decision: **not merge-ready** until live local model inference, perceptual eight-view/artifact review, deployed-origin loopback permissions/CORS, and physical low-memory Android tests are recorded.
+
+
+## 2026-12-27 — Video conditioning contract update
+
+- Added a bounded, capability-gated local video first/last-frame conditioning path to the existing localVideoDiffusion.ts adapter. It uses native init_image/end_image, not ref_images or VACE control_frames.
+- Inputs are PNG/WebP data URLs with strict base64/signature checks and the existing mobile asset byte ceiling. Unsupported model features and malformed inputs fail closed before generation.
+- Regression tests added to the existing local video test suite. Exact-head CI is pending; do not treat the tests as passed until the new commit SHA has green checks.
+- Current branch comparison: 136 commits ahead / 0 behind main; PR #116 remains Draft/open/unmerged. main and its history are unchanged.
+- Acceptance still requires live compatible Wan model inference, start/end frame visual adherence, temporal quality review and physical low-memory Android profiling.
