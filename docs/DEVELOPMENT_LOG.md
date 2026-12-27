@@ -1983,3 +1983,12 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - **Lighthouse baseline:** Performance 96/96/96, Accessibility/Best Practices/SEO 100, LCP 2,521.6/2,454.8/2,512.8 ms, CLS 0.0077, TBT 3/0/0 ms, unused JS 44,739 bytes. The strict 2,500 ms per-run LCP gate failed. Lighthouse's LCP element is the initial generator H1; the dependency tree shows the 50.6 KB prompt preset catalogue loading on the initial route through the quick-preset component.
 - **Performance correction:** preserve quick preset functionality but load the preset component only after the user explicitly opens the quick-preset control. Add browser coverage proving the preset chunk is absent on initial guest load and fetched on demand.
 - **Verification status:** changes are staged on the existing PR branch; rerun exact-head Validate, full desktop/mobile E2E and three-run Lighthouse. No threshold was relaxed. The baseline failure is not represented as fixed until fresh checks pass.
+
+
+## 2026-12-27 — Second exact-head E2E result and next diagnosis
+
+- Exact head: `8f33ae925bd17a2cc8286c9bc3a107833e508aee`.
+- Validate passed, Secret Scanning passed, MCP Bridge passed, production build passed. The Pages deploy step was skipped on the pull-request event as expected.
+- Lighthouse now passed all three-run thresholds after the initial quick-preset catalogue was moved behind explicit user intent. This verifies the optimization against the workflow's three synthetic runs; it does not establish physical Android field performance.
+- Root E2E improved from 25 passed / 2 failed to 26 passed / 1 failed. The Prompt Studio overlength and Local AI tab-selection failures are no longer reported. The remaining failure is the mocked local-diffusion test: the expected generated asset row was not found after clicking Generate lokal. The test does not yet establish whether the mock request was issued, response parsing failed, asset validation failed, or UI state did not update; inspect the trace, console/network evidence and notification before changing production logic or weakening the assertion.
+- Keep PR #115 Draft and do not merge. Do not label local diffusion accepted; issue #107 remains open pending exact runtime + persistence evidence.
