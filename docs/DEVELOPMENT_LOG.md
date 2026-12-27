@@ -2146,3 +2146,12 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Commits: `f749062619f26fc63bebdd8442b2a85d813cbdc0` (implementation), `d2fb01893fb6ca07b85b19e3f6d59a1dfd7918fa` (test).
 - Exact-head CI for the updated branch must complete before this change is considered verified. No physical Android or live neural inference claim is made.
 
+## 2026-12-27 — Assimilate MungilEngine local production skills into canonical QEngine memory retrieval
+
+- Inspected the user's MungilEngine Draft PR #765, branch `feat/android-ai-approved-learning-memory-latest-sync-2026-12-25`, including `GameDevKnowledgePack3D.kt` v1.2.0 and `LocalAiCore.kt`. The source pack contains concise original production guidance for prompt-to-asset compilation, image artifact QA, eight-direction identity/camera continuity, procedural scenes, audio/video, code generation, responsive HUDs, local model routing and evidence-based repair.
+- Selectively adapted nine compact, immutable skill records into the existing `src/lib/aiLearningMemory.ts` owner. They are ranked with existing lexical retrieval only when relevant, are explicitly labeled as built-in skills, and are never persisted as user-taught memory. Existing user-scoped storage, limits, and user-approval semantics remain intact.
+- Deliberately did not transplant the Android `StorageRepository`, `LocalAiCore`, Kotlin runtime or second knowledge-index implementation into the browser app. Those would duplicate QEngine's existing storage/retrieval owners and cross incompatible runtime boundaries.
+- Added tests in the existing `src/lib/aiLearningMemory.test.ts` for eight-direction and image-QA retrieval and for the guarantee that built-in skills do not enter persisted user memory.
+- Source provenance: `bowoheru37-crypto/MungilEngine` PR #765, head `f7c8a52d8da620ec46f2e0326608314c1cfd06a3`. PR #765 remains Draft and its combined exact-head Android acceptance was not established by this inspection; adapted records are independently tested in QEngine CI before acceptance.
+- Commits: `12e75f428552b5a315a15d37da547ebe2f8d97d6`, `93f674e547232de88184049b86acc0a3a286b8d9`. No new QEngine file, package, dependency, model weight, service or duplicate memory store.
+
