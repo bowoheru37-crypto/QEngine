@@ -2023,3 +2023,13 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Low-RAM regression simulates `navigator.deviceMemory=2` and confirms automatic Low-RAM mode, 4 base steps and refinement off on a narrow mobile viewport. AssetStore quota rollback, project storage bounds and object URL cleanup remain covered.
 - Three Lighthouse runs passed: performance 99 on all runs; LCP 1890.9/1892.4/1909.3 ms; CLS/TBT zero; unused JS 50,304 bytes. This is browser lab evidence, not a hardware benchmark.
 - Physical itel A70 profiling, thermal soak and live local diffusion host/model inference remain unverified. PR #115 remains Draft; no merge was performed.
+
+## Wan2.2 source intake and local-generation ecosystem review — 2026-12-27
+
+- Inspected the user-supplied `Wan2.2-main.zip`: 102 entries, approximately 8.52 MB; Apache-2.0 source license; no model checkpoints included.
+- Confirmed it is a Python/PyTorch video inference stack, not a still-image/game-asset generator. Its local Qwen prompt expander requires local model weights; its DashScope route is provider-backed and excluded from the zero-service-fee/no-provider path.
+- Official Wan2.2 TI2V-5B 720p guidance requires a GPU with at least 24 GB VRAM. Do not target the itel A70 or describe the model as an on-device/mobile runtime.
+- Compared ten reference repositories for potential capability assimilation: ComfyUI, stable-diffusion.cpp, InvokeAI, Wan2.2, HunyuanVideo-1.5, VideoX-Fun, Blender, BlenderProc, ACE-Step 1.5 and AudioCraft. License and model-weight caveats are recorded in `docs/LOCAL_AI_GENERATION_CONTRACT.md`.
+- Integration decision: no Wan2.2 files, checkpoints, dependencies, services or credentials copied into QEngine. Its Python CLI is not compatible with the current `/sdcpp/v1` local video adapter. Any future connection must be a verified local-only workstation adapter that preserves existing capability, cancellation, CORS/private-network, output validation and asset-import contracts.
+- Existing QEngine ownership remains canonical; no duplicate generator, memory store, provider router or asset manifest introduced.
+- Next acceptance work: finish PR #116 exact-head CI and review; separately verify live local image/video inference on a reachable user-owned host and run physical low-RAM Android profiling. Neither is inferred from unit tests or source review.
