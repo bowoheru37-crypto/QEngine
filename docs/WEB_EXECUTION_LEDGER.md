@@ -2752,3 +2752,11 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 
 - Role-matrix test identified an over-specific expectation: a valid conflict-resolved VFX alternative may be selected instead of `softParticles`. The fixture now accepts the eligible VFX term family and continues to assert that character anatomy does not leak into VFX/prop/HUD roles.
 - Current exact-head CI must be rerun after this test correction.
+
+
+
+## 2026-12-28 — Prompt Studio Visual Lexicon knowledge integration
+
+- Added an immutable built-in Visual Lexicon v2 skill note to the existing `aiLearningMemory.ts` built-in reference list. It is retrieved by relevance and never written into user memory storage.
+- The note reinforces canonical ownership, tier mapping, negation/role semantics and truthful distinction between promptable/runtime-only and fake/baked/real/prompt-only capabilities.
+- Added a retrieval regression test. Exact-head CI pending.
