@@ -1425,6 +1425,11 @@ test("Mungil workbench compiles, previews, imports and exports source, bytecode 
 test("offline generator asks for a primary genre instead of silently choosing arena for racing prompts", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => route.fulfill({
+    status: 404,
+    contentType: "application/json",
+    body: JSON.stringify({ error: "not found" }),
+  }));
   await page.goto("/");
   await page.getByPlaceholder("Tulis ide game Anda di sini...").fill(
     "Create a racing game with puzzle-like navigation tiles and a neon HUD."
