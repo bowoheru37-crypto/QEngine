@@ -84,6 +84,13 @@ export function App() {
 
   // Screen 1: Single Prompt + Multi-Format Attached Game Assets
   const [prompt, setPrompt] = useState('');
+  const [gameClarification, setGameClarification] = useState<{
+    prompt: string;
+    question: string;
+    options: string[];
+    selected: string;
+    generationOptions?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean; localRefinementContext?: string };
+  } | null>(null);
   const [submittedPrompt, setSubmittedPrompt] = useState('');
   const [attachedAssets, setAttachedAssets] = useState<BundledGameAsset[]>([]);
 
@@ -1027,6 +1034,19 @@ export function App() {
     }
 
     if (options?.localOnly || isStaticPagesWithoutBackend()) {
+      const { analyzeOfflineGamePrompt } = await import('./lib/offlineGameGenerator');
+      const analysis = analyzeOfflineGamePrompt(promptToUse);
+      if (analysis.status === 'clarify' && analysis.clarification) {
+        setGameClarification({
+          prompt: promptToUse,
+          question: analysis.clarification.question,
+          options: [...analysis.clarification.options],
+          selected: analysis.clarification.options[0] ?? '',
+          generationOptions: options,
+        });
+        return;
+      }
+      setGameClarification(null);
       await runGenerationRequest(promptToUse, options);
       return;
     }
@@ -1613,7 +1633,7 @@ export function App() {
               <textarea
                 rows={3}
                 value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
+                onChange={(e) => { setPrompt(e.target.value); setGameClarification(null); }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -1686,6 +1706,46 @@ export function App() {
                 </div>
               )}
             </form>
+
+            {gameClarification && (
+              <section
+                aria-label="Konfirmasi spesifikasi game"
+                className="rounded-xl border border-amber-300/70 dark:border-amber-700/60 bg-amber-50/80 dark:bg-amber-950/20 p-3 space-y-3"
+              >
+                <p className="text-sm font-semibold leading-snug">{gameClarification.question}</p>
+                <select
+                  value={gameClarification.selected}
+                  onChange={(event) => setGameClarification((current) => current ? { ...current, selected: event.target.value } : current)}
+                  className="w-full min-h-11 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0e1625] px-3 text-sm"
+                  aria-label="Genre offline yang dipilih"
+                >
+                  {gameClarification.options.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGameClarification(null)}
+                    className="min-h-10 flex-1 rounded-lg border border-slate-300 dark:border-slate-700 px-3 text-xs font-semibold"
+                  >
+                    Ubah prompt
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!gameClarification.selected}
+                    onClick={() => {
+                      const clarifiedPrompt = `${gameClarification.prompt}\\n\\nPrimary game genre: ${gameClarification.selected}. Treat this as the primary requested genre.`;
+                      const generationOptions = gameClarification.generationOptions;
+                      setPrompt(clarifiedPrompt);
+                      setGameClarification(null);
+                      void runGenerationRequest(clarifiedPrompt, generationOptions);
+                    }}
+                    className="min-h-10 flex-1 rounded-lg bg-[#a4f36c] px-3 text-xs font-bold text-[#09121e] disabled:opacity-40"
+                  >
+                    Konfirmasi &amp; buat
+                  </button>
+                </div>
+              </section>
+            )}
 
             <div className="flex flex-col items-center justify-center gap-2">
               <button
