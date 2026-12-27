@@ -2040,3 +2040,14 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Added vertical centroid/top alignment, opposing-view silhouette width/height, height coefficient of variation, luminance and Notan light-ratio checks. Updated the existing unit test file to assert failure on injected drift.
 - This keeps one canonical turnaround verifier and adds no files or runtime dependencies.
 - New exact-head CI was triggered after code changes. Await all six workflows before treating the addition as verified. The metric checks require decoded RGBA output; mocked WebP fixture tests do not prove actual model-generated visual quality.
+
+
+## 2026-12-27 — Humanoid rig symmetry gate added to canonical offline generator
+
+- User authorized source reuse/adaptation from their connected GitHub-owned repositories; missing root LICENSE is not a blocker for those repositories alone.
+- Integrated a fail-closed 29-bone rest-pose validation step into existing src/lib/offlineGameGenerator.ts: canonical order/count, unique names, finite positions, parent references, root count and seven bilateral mirrored pairs.
+- Included bone names, parents and rest transforms in the mesh content hash.
+- Added seven-pair GLB translation assertions to existing src/lib/offlineGameGenerator.test.ts.
+- No new files or dependencies. The test validates generated GLB data, not artist-level anatomy or animation deformation.
+- Commits: 19a0147a8248ede155d4e81463a0e07ea896eb22, 2fede9a9fc976cc4893733fc1f4185f603998cef.
+- Exact-head workflows for 2fede9a9fc976cc4893733fc1f4185f603998cef are queued; pending completion.
