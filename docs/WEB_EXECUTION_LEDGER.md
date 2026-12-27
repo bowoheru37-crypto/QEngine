@@ -2632,3 +2632,23 @@ PR #116 remains Draft/open/unmerged and mergeable. main unchanged. Issues #22 an
 - Lighthouse root app metrics: Performance 99/99/98; Accessibility, Best Practices and SEO each 100/100/100; LCP 1,883.0/1,877.7/2,051.6 ms; CLS 0/0/0; TBT 0/0/0 ms. Median unused root-route JavaScript 50,719 bytes (baseline 143,445); guest route loads zero Firebase Auth bytes/chunks.
 
 PR #116 remains Draft/open/unmerged and mergeable; main unchanged. Physical low-entry Android profiling, actual Godot editor .tres import and scene assignment, and perceptual realism/8-direction consistency are not proven by CI.
+
+ 
+## 2026-12-28 — Prompt / Generator / Local AI continuation ledger
+
+| Workstream | Existing canonical implementation | Verified state | Remaining acceptance |
+|---|---|---|---|
+| Visual Lexicon | visual-lexicon-v2.json, visualLexicon.ts and canonical lexicon docs | 170 terms / 15 categories; prompt/runtime separation; 10 presets; conflict and tier budgets | Semantic retrieval and multilingual ambiguity QA |
+| Prompt intelligence | PromptStudioView.tsx, promptSemantics.ts, creativeVariation.ts | Prompt intent, negation-aware cues, style/composition/palette/lighting/silhouette/camera plans | Golden fixtures for semantic distinction, hard-constraint preservation and prompt-output diversity |
+| Local AI | localAiCapabilities.ts, localAiRuntimePolicy.ts, localLlmCompanion.ts, aiLearningMemory.ts | Explicit capability and local-only boundaries; optional loopback GGUF companion; bounded user-scoped lexical memory | Live user-owned model smoke, measured resource budgets, retrieval quality; no hidden remote fallback |
+| Procedural game generation | offlineGameGenerator.ts, proceduralRefinement.ts, constructiveDrawing.ts | Seeded CPU generation, semantic features, art-style and construction planning | Perceptual quality review; improve scene/asset grammar using measured prompt fixtures |
+| Eight-direction/camera | cameraDirections.ts and server creative variation camera-study contract | Eight canonical yaw directions and additional camera/elevation/projection study descriptors | Validate actual rendered artifacts for identity, anatomy, silhouette, occlusion, framing and view consistency |
+| PBR material bake | bakeTextures.ts, existing asset store and project graph | Six maps; deterministic CPU bake; content-addressed persistence; scoped graph roles and validated ZIP metadata | Automatic scene/map/level binding and main Godot ZIP inclusion; Godot editor round-trip |
+| Audio/video | Existing offline audio and local diffusion adapters | CPU audio path and optional local model adapters present | Perceptual audio/video evaluation, live local model smoke and performance measurements |
+| Mobile/performance | Existing CI mobile E2E and Lighthouse gates | Exact PR head fe49ee3eab1d942bb810f519619e817e152e2653: six workflow families passed | Physical low-end Android RAM/CPU/thermal/cancellation/recovery; do not infer device results from CI |
+
+### Exact-head CI checkpoint
+All six workflow families completed successfully for PR #116 head fe49ee3eab1d942bb810f519619e817e152e2653: Validate QEngine Web; QEngine MCP Bridge; Secret Scanning; QEngine Agent API Container; Build and deploy QEngine Web; QEngine Web E2E. A prior run for another head had a cancelled E2E job; it is superseded by this fully successful exact-head run.
+
+### Release discipline
+PR #116 remains Draft/open/mergeable and unmerged. main remains unchanged. Keep work in the existing branch and canonical modules; no duplicate registries, generator engines, stores or packages. Do not close #22/#36 or #104/#105/#107/#109 until their acceptance evidence is attached.
