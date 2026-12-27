@@ -114,3 +114,22 @@ This plan extends the already merged PR #116 foundation. It must not recreate it
 
 - 2026-12-28: Branch created from main SHA `d86052716b06577143fcc22fda04293c2aae2529`.
 - 2026-12-28: Mainline audit completed; confirmed Visual Lexicon v2 foundation and the gaps above. No production code changed yet at this checkpoint.
+
+## Progress update — 2026-12-28
+
+### Implemented; exact-head CI still required
+- Phase 1: strengthened deep validation for term fields/tags, category totals, unique conflict groups and known references, preset shape and fixed tier budgets. Existing v2 data remains the source of truth.
+- Phase 1: preset matching now uses token boundaries and the existing negation parser; Indonesian aliases are supported for common scene tags. No NLP dependency was added.
+- Phase 2: added deterministic profile mapping (low-entry Android → potato, mid-mobile → balanced, desktop-ultra → cinematic); online server creative variation and offline game generation now receive the mapped tier. Explicit offline `visualTier` remains higher priority.
+- Phase 3: online and offline plans now expose bounded receipt metadata: lexicon version, tier, selected term implementation-mode buckets, prompt character count and runtime cost/budget. Runtime/prompt modes are described separately so prompt-only/fake effects are not mislabeled as native runtime features.
+- Regression tests were added before implementation for deep schema failures, negated/sub-string matching, profile mapping and plan receipts.
+
+### CI findings and corrections
+- Earlier exact-head validation exposed malformed import-line separation, then a Unicode regex escaping issue, then a negation-offset issue. Each was traced from the workflow logs and corrected in subsequent commits.
+- The first meaningful test run exposed two expected assertion mismatches: unknown conflict references were not differentiated from malformed groups, and a consumed boundary character prevented the negation parser from seeing the preceding clause. Both were corrected.
+- Do not transfer any earlier failed/cancelled workflow result to the current head. The current exact-head CI receipt must be recorded separately.
+
+### Remaining phases
+- Phase 4: role-aware visual term mapping across scene, character, prop, HUD, tile, spritesheet, texture and VFX, without applying visual lexicon rules to audio or code tasks.
+- Phase 5: perceptual QA manifests and human review for eight-direction identity/anatomy/silhouette/camera; PBR persistence and Godot editor round-trip.
+- Phase 6: full resource/security/mobile regression and exact-head six-workflow CI; physical low-entry Android and live model acceptance remain manual.
