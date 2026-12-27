@@ -730,7 +730,8 @@ function inferOfflineHumanoidProfile(prompt: string, plan: OfflineGamePlan): Off
   const has = (pattern: RegExp) => hasPositivePromptMatch(text, pattern);
   const excludes = (pattern: RegExp) => hasNegatedPromptMatch(text, pattern);
 
-  const excludesArmor = excludes(/\b(?:armou?r(?:ed)?|heavy[- ]armor|heavy[- ]armour|body armor|body armour)\b/i);
+  const excludesArmor = has(/\b(?:unarmou?red|armorless|armourless)\b/i)
+    || excludes(/\b(?:armou?r(?:ed)?|heavy[- ]armor|heavy[- ]armour|body armor|body armour)\b/i);
   const bodyBuild: OfflineHumanoidProfile['bodyBuild'] =
     has(/\b(chibi|mini|cute|mascot|imut)\b/i) ? 'chibi' :
     has(/\b(tall|mystic|wizard|mage|penyihir)\b/i) ? 'tall_mystic' :
