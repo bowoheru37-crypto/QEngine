@@ -61,7 +61,7 @@ import {
   type TurnaroundPixelMetrics,
 } from '../lib/localDiffusionTurnaround';
 import { generateLocalDiffusionVideo } from '../lib/localVideoDiffusion';
-import { createProceduralRefinementSchedule, refineProceduralRgbaTile } from '../lib/proceduralRefinement';
+import { createProceduralRefinementSchedule, refineProceduralRgbaAlphaEdges, refineProceduralRgbaTile } from '../lib/proceduralRefinement';
 import { TurnaroundViewerPanel } from './TurnaroundViewerPanel';
 import {
   DEFAULT_LOCAL_DIFFUSION_URL,
@@ -95,45 +95,87 @@ interface AssetStudioViewProps {
 }
 
 
-interface LocalTileEdgeResult {
+interface LocalImageRefinementResult {
   bytes: Uint8Array;
-  applied: boolean;
+  available: boolean;
+  seamApplied: boolean;
+  alphaEdgeApplied: boolean;
 }
 
-/** Browser-side pixel edge blend for a diffusion-generated tile/texture WebP. */
-async function refineLocalTileWebpEdges(bytes: Uint8Array, seed: number): Promise<LocalTileEdgeResult> {
+interface LocalImageRefinementOptions {
+  seamless: boolean;
+  defringe: boolean;
+}
+
+/** One bounded browser decode/encode pass for tile seams and transparent sprite edges. */
+async function refineLocalImageWebp(
+  bytes: Uint8Array,
+  seed: number,
+  options: LocalImageRefinementOptions
+): Promise<LocalImageRefinementResult> {
+  const unchanged = (available: boolean): LocalImageRefinementResult => ({
+    bytes,
+    available,
+    seamApplied: false,
+    alphaEdgeApplied: false,
+  });
   if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') {
-    return { bytes, applied: false };
+    return unchanged(false);
   }
   let bitmap: ImageBitmap | undefined;
   try {
     const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'image/webp' });
     bitmap = await createImageBitmap(blob);
     if (bitmap.width < 4 || bitmap.height < 4 || bitmap.width > 2048 || bitmap.height > 2048) {
-      return { bytes, applied: false };
+      return unchanged(false);
     }
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
     const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) return { bytes, applied: false };
+    if (!context) return unchanged(false);
     context.drawImage(bitmap, 0, 0);
     const imageData = context.getImageData(0, 0, bitmap.width, bitmap.height);
-    const refined = refineProceduralRgbaTile(
-      imageData.data,
-      bitmap.width,
-      bitmap.height,
-      createProceduralRefinementSchedule({ domain: 'tile', quality: 'balanced', seed })
-    );
-    imageData.data.set(refined);
+    let seamApplied = false;
+    let alphaEdgeApplied = false;
+
+    if (options.defringe) {
+      const refined = refineProceduralRgbaAlphaEdges(
+        imageData.data,
+        bitmap.width,
+        bitmap.height,
+        createProceduralRefinementSchedule({ domain: 'sprite', quality: 'balanced', seed }),
+        4
+      );
+      alphaEdgeApplied = refined.some((value, index) => value !== imageData.data[index]);
+      if (alphaEdgeApplied) imageData.data.set(refined);
+    }
+
+    if (options.seamless) {
+      const refined = refineProceduralRgbaTile(
+        imageData.data,
+        bitmap.width,
+        bitmap.height,
+        createProceduralRefinementSchedule({ domain: 'tile', quality: 'balanced', seed })
+      );
+      seamApplied = refined.some((value, index) => value !== imageData.data[index]);
+      if (seamApplied) imageData.data.set(refined);
+    }
+
+    if (!seamApplied && !alphaEdgeApplied) return unchanged(true);
     context.putImageData(imageData, 0, 0);
     const encoded = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
     if (!encoded || encoded.type !== 'image/webp' || encoded.size === 0 || encoded.size > MAX_SINGLE_ASSET_BYTES) {
-      return { bytes, applied: false };
+      return unchanged(false);
     }
-    return { bytes: new Uint8Array(await encoded.arrayBuffer()), applied: true };
+    return {
+      bytes: new Uint8Array(await encoded.arrayBuffer()),
+      available: true,
+      seamApplied,
+      alphaEdgeApplied,
+    };
   } catch {
-    return { bytes, applied: false };
+    return unchanged(false);
   } finally {
     bitmap?.close();
   }
@@ -878,23 +920,40 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       if (controller.signal.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
       const refinementSuffix = refinement ? `-r${refinement.steps}` : '';
       const needsSeamBlend = diffusionRole === 'tile' || diffusionRole === 'texture';
-      const tileEdgeResult = needsSeamBlend
-        ? await refineLocalTileWebpEdges(generated.bytes, generated.seed)
-        : { bytes: generated.bytes, applied: false };
+      const needsAlphaCleanup = ['character', 'prop', 'hud', 'parallax', 'sprite', 'spritesheet', 'atlas', 'vfx'].includes(diffusionRole);
+      const imageRefinement = needsSeamBlend || needsAlphaCleanup
+        ? await refineLocalImageWebp(generated.bytes, generated.seed, {
+            seamless: needsSeamBlend,
+            defringe: needsAlphaCleanup,
+          })
+        : { bytes: generated.bytes, available: false, seamApplied: false, alphaEdgeApplied: false };
       if (controller.signal.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
+      const refinementTag = [
+        imageRefinement.seamApplied ? 'seam' : '',
+        imageRefinement.alphaEdgeApplied ? 'alpha-clean' : '',
+      ].filter(Boolean).join('-');
       const asset = parseBundledGameAssetBytes(
-        `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}-s${diffusionSteps}${refinementSuffix}${tileEdgeResult.applied ? '-seam' : ''}.webp`,
-        tileEdgeResult.bytes,
+        `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}-s${diffusionSteps}${refinementSuffix}${refinementTag ? `-${refinementTag}` : ''}.webp`,
+        imageRefinement.bytes,
         importedAssets.length
       );
       if (controller.signal.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
-      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · ${diffusionSize}×${diffusionSize} · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} second-pass steps` : ''}${needsSeamBlend ? (tileEdgeResult.applied ? ' · RGBA edge-matching pass applied' : ' · edge-matching pass unavailable; tiling QA required') : ''} · seed ${generated.seed}`;
+      const alphaNote = needsAlphaCleanup
+        ? (imageRefinement.available
+            ? imageRefinement.alphaEdgeApplied ? ' · transparent edge halo cleaned' : ' · transparent edge check found no required RGB correction'
+            : ' · transparent edge pass unavailable; inspect sprite edges')
+        : '';
+      const seamNote = needsSeamBlend
+        ? (imageRefinement.available
+            ? imageRefinement.seamApplied ? ' · RGBA seam-matching pass applied' : ' · no seam correction changed the image; tiling QA still required'
+            : ' · seam-matching pass unavailable; tiling QA required')
+        : '';
+      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · ${diffusionSize}×${diffusionSize} · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} second-pass steps` : ''}${alphaNote}${seamNote} · seed ${generated.seed}`;
       appendParsedAsset(asset);
       setDiffusionLastSeed(generated.seed);
       setDiffusionStatus('connected');
-      onNotify('ok', needsSeamBlend
-        ? `Aset ${diffusionRole} dibuat secara lokal. ${tileEdgeResult.applied ? 'Penyamaan tepi piksel diterapkan.' : 'Penyamaan tepi belum diterapkan; uji tiling sebelum produksi.'} Seed: ${generated.seed}.`
-        : `Aset ${diffusionRole} berhasil dibuat secara lokal. Seed: ${generated.seed}.`);
+      const refinementNote = [imageRefinement.alphaEdgeApplied ? 'Halo tepi transparansi dibersihkan.' : '', imageRefinement.seamApplied ? 'Tepi tile diselaraskan.' : ''].filter(Boolean).join(' ');
+      onNotify('ok', `Aset ${diffusionRole} berhasil dibuat secara lokal.${refinementNote ? ` ${refinementNote}` : ''} Seed: ${generated.seed}.`);
     } catch (error) {
       if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
         onNotify('ok', 'Generasi gambar dibatalkan. Tidak ada aset yang ditambahkan.');
