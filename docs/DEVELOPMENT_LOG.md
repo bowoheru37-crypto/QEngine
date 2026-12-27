@@ -2097,3 +2097,15 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Documentation-updated PR head 01701c1033bff8bc054fb008e6d50b02c394e0a2 completed all six workflow families successfully: Secret scanning, MCP Bridge, Build/Deploy QEngine Web, Validate QEngine Web, QEngine Agent API Container and Chromium desktop/mobile E2E.
 - The E2E job completed the project-scoped IndexedDB tests, legacy PWA browser tests, root React mobile/game/offline E2E, headless Godot validation and three Lighthouse audits; the job concluded success and did not upload a failure report.
 - PR #116 remains Draft/unmerged pending physical low-end Android profiling and actual generated-artifact perceptual review.
+
+
+## 2026-12-27 — Shared art-style intelligence and offline generator integration
+
+- Moved the existing 14-family art-style profile registry/resolver from `server/creativeVariation.ts` into the browser-safe canonical `src/lib/constructiveDrawing.ts` owner.
+- Kept the server module's existing public `resolveArtStyleProfile` export to preserve compatibility for existing consumers/tests; shared palette, line and surface types now derive from the canonical owner.
+- Added optional `visualStyle` to `OfflineGameOptions`; `OfflineGamePlan` now carries the resolved `ArtStyleProfile`.
+- The offline path passes explicit style into constructive character drawing and uses the profile palette family to select the scene's base palette. Explicit prompt colors remain higher priority.
+- Added regression coverage in the existing `src/lib/offlineGameGenerator.test.ts`; no new files, packages, runtime dependencies or provider calls.
+- First exact-head CI detected a compatibility export regression (`server/creativeVariation.test.ts` imported the resolver from the server module). Restored the public export in commit `91f21942381d295040618b3b4c6b88ce1ab5b4df`.
+- On that exact head, Build/Deploy, MCP Bridge and Secret scanning passed; Validate, Agent API and desktop/mobile E2E were still in progress at the last poll. A documentation update requires a fresh exact-head CI run.
+- This is procedural art-direction integration. It does not claim that the SVG generator now produces neural photorealistic output or that local diffusion has been live-tested.
