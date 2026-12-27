@@ -432,7 +432,7 @@ function validateSupportedManifest(manifest: QEngineAssetManifestV1): void {
   }
 }
 
-function validatePersistedPbrSetManifest(bytes: Uint8Array): void {
+function validatePersistedPbrSetManifest(bytes: Uint8Array): QEngineAssetManifestV1 {
   let value: unknown;
   try {
     value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
@@ -457,18 +457,26 @@ function validatePersistedPbrSetManifest(bytes: Uint8Array): void {
     || new Set(references.map((reference) => reference.assetId)).size !== manifest.assets.length) {
     zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
   }
+  return manifest;
 }
 
 /** Validates normal media bytes and the one internally-defined JSON asset type (PBR set metadata). */
-export function assertImportedFileMatchesAsset(asset: QEngineAssetRecord, bytes: Uint8Array): void {
+export function assertImportedFileMatchesAsset(
+  asset: QEngineAssetRecord,
+  bytes: Uint8Array,
+  availableAssetIds?: ReadonlySet<string>,
+): void {
   if (asset.kind === 'project' && asset.format === 'json') {
     if (asset.mimeType !== 'application/json'
-      || !/^qengine-pbrset-[a-z0-9_-]+-[a-z0-9_-]+-\\d+\\.json$/i.test(asset.name)
+      || !/^qengine-pbrset-[a-z0-9_-]+-[a-z0-9_-]+-[0-9]+[.]json$/i.test(asset.name)
       || asset.path !== `assets/project/${asset.id}.json`
       || asset.dependencies.length !== 0) {
       zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
     }
-    validatePersistedPbrSetManifest(bytes);
+    const embedded = validatePersistedPbrSetManifest(bytes);
+    if (availableAssetIds && embedded.assets.some((item) => !availableAssetIds.has(item.id))) {
+      zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
+    }
     return;
   }
   const parsed = inspectProjectAssetFile(asset.name, bytes);
@@ -524,6 +532,7 @@ export async function parseProjectAssetBundle(
 
   if (manifest.assets.length !== metadata.length - 1) zipFail('ASSET_BUNDLE_DIRECTORY_MISMATCH');
   const result: ProjectAssetBundleFile[] = [];
+  const availableAssetIds = new Set(manifest.assets.map((asset) => asset.id));
   for (const asset of manifest.assets) {
     if (options.signal?.aborted) zipFail('ASSET_BUNDLE_ABORTED');
     const entry = entryByName.get(asset.path);
@@ -538,7 +547,7 @@ export async function parseProjectAssetBundle(
       zipFail('ASSET_BUNDLE_CRC_MISMATCH');
     }
     if (await sha256Hex(assetBytes) !== asset.sha256) zipFail('ASSET_CHECKSUM_MISMATCH');
-    assertImportedFileMatchesAsset(asset, assetBytes);
+    assertImportedFileMatchesAsset(asset, assetBytes, availableAssetIds);
     result.push({
       asset: { ...asset, source: 'project-import', importedAt: new Date().toISOString() },
       blob: new Blob([toOwnedArrayBuffer(assetBytes)], { type: asset.mimeType }),
@@ -558,6 +567,7 @@ export async function createProjectAssetBundle(
   validateSupportedManifest(manifest);
   if (manifest.assets.length > MAX_PROJECT_ASSET_COUNT) zipFail('ASSET_BUNDLE_ENTRY_LIMIT');
 
+  const availableAssetIds = new Set(manifest.assets.map((asset) => asset.id));
   const zip = new JSZip();
   const serializedManifest = serializeAssetManifest(manifest);
   if (new TextEncoder().encode(serializedManifest).byteLength > MAX_ASSET_MANIFEST_BYTES) {
@@ -579,7 +589,7 @@ export async function createProjectAssetBundle(
     const bytes = new Uint8Array(await blob.arrayBuffer());
     if (await sha256Hex(bytes) !== asset.sha256) zipFail('ASSET_CHECKSUM_MISMATCH');
     if (options.signal?.aborted) zipFail('ASSET_BUNDLE_ABORTED');
-    assertImportedFileMatchesAsset(asset, bytes);
+    assertImportedFileMatchesAsset(asset, bytes, availableAssetIds);
     totalBytes += bytes.byteLength;
     if (totalBytes > MAX_PROJECT_ASSET_BUNDLE_UNCOMPRESSED_BYTES
       || totalBytes > MAX_PROJECT_ASSET_BYTES) {
