@@ -2710,3 +2710,13 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Branch comparison: 53 ahead / 0 behind main. Main unchanged.
 - Documentation updates below create a new head; exact-head CI must rerun for that SHA. Prior CI is not transferable.
 - #118 remains OPEN: runtime behavior and semantic coverage beyond source/HUD assertions, additional genre-specific contracts/unsupported reports, human visual review and physical low-end Android profiling remain release gates. PR #119 remains Draft.
+
+
+### PR #119 exact-head acceptance — \`3a7f065182d57eb1c25ce3e428a2383e51544002\` (2026-12-28)
+- **PASS all six PR workflow families:** Validate #2147; Chromium desktop/mobile E2E #1901; Agent API Container #1249; MCP Bridge #914; Secret Scanning #1980; Build/Deploy #1011.
+- **Tests/build:** planning adapter 382/382; world documents 48/48; Mungil offline-video 14/14; additional contracts 2/2; asset manifest/project identity 71/71; root build/typecheck, lint/security, PORT smoke and production Docker smoke all pass.
+- **Browser E2E:** Redis cross-instance rate limiting, IndexedDB asset store, legacy PWA, root React mobile/game/offline, Godot 4 headless export, three Lighthouse runs and Web Vitals gates pass.
+- **Lighthouse:** Performance median 99; LCP 1,882.1 / 2,011.9 / 1,895.1 ms (median 1,895.1); CLS 0 / 0 / 0; TBT 0 / 0 / 0 ms; unused JS 51,697 B (63.96% below 143,445 B baseline); guest-route Firebase Auth bytes/chunks 0 in all runs. Artifact \`qengine-lighthouse-report\` ID \`18002093828\`.
+- **Implementation verified in branch:** original prompt/genre/summary/controls are sent to refinement; shared intent resolver retains original gameplay unless explicit English/Indonesian genre change; same gameplay validator is applied to refined HTML; user-facing AI/provider errors and progress no longer expose internal provider exception text; boss defeat no longer increments wave kills artificially.
+- Compared with main \`d86052716b06577143fcc22fda04293c2aae2529\`: 71 ahead / 0 behind; 11 changed files; main unchanged; no new dependency or parallel module.
+- **Remaining manual/release gates:** physical low-entry Android QA, human behavioral playtesting and perceptual output review, genre coverage/unsupported reports beyond the shooter slice, live user-owned neural-model smoke, and real Godot editor PBR import/save/reopen. PR #119 stays Draft; #118 stays OPEN.
