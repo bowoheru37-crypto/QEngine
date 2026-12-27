@@ -2581,3 +2581,31 @@ PR #116 remains Draft/open/unmerged; main is unchanged. E2E cancellation occurre
 3. Bind the material to a generated game asset/scene through the existing canonical project asset graph.
 4. Profile the full bake/encode/store/download path on a physical low-entry Android device, including peak memory and thermal behavior.
 5. Run perceptual corpus tests for material realism, character identity, eight-direction consistency and camera-angle separation.
+
+ 
+## 2026-12-28 — Exact-head PBR persistence and package E2E
+ 
+| Gate | Result on 8089b92287b409909d4a11f5fbb94420789d8428 | Evidence / boundary |
+|---|---|---|
+| Validate QEngine Web | PASS | Prompt Studio static checks, production build and PWA checks |
+| Build and deploy QEngine Web | PASS | Production site build and verification; Pages deploy/smoke sub-job skipped by repository policy |
+| QEngine Agent API Container | PASS | Exact-head workflow success |
+| QEngine MCP Bridge | PASS | Exact-head workflow success |
+| Secret Scanning | PASS | Exact-head workflow success |
+| QEngine Web E2E | PASS | IndexedDB, legacy PWA, root mobile/game/offline, PBR bake/save/ZIP/reload recovery, headless Godot, three Lighthouse audits and Web Vitals thresholds |
+ 
+### PBR end-to-end coverage
+- Asset Studio invokes the existing CPU baker and shared Visual Lexicon resolver; low-RAM mode selects potato tier, otherwise balanced.
+- Six maps are encoded sequentially; data maps remain PNG and optional WebP is restricted to albedo. Bounds, cancellation, MIME, dimensions and file signatures are checked.
+- The canonical asset store holds content-addressed maps plus qengine.assets/v1 project JSON manifest with role references scoped to the active game.
+- Project Asset Library displays the manifest as Data; no second registry/store was created.
+- Godot PBR ZIP contains all six maps, StandardMaterial3D .tres, metadata and import README. The E2E checks the ZIP signature and persistence after reload.
+ 
+### Still open
+1. Godot editor import/material round-trip of this exact standalone PBR ZIP.
+2. Automatic binding from the PBR manifest into GeneratedGame and scene/map/level graph plus main Godot ZIP.
+3. Physical low-entry Android peak RAM, CPU, thermal, cancellation and recovery profiling.
+4. Perceptual material realism and eight-direction identity/camera corpus review.
+5. Live local neural image/video/audio model smoke and semantic-memory/embedding quality gates.
+ 
+PR #116 remains Draft/open/unmerged and mergeable. main unchanged. Issues #22 and #36 remain open for their remaining acceptance criteria.
