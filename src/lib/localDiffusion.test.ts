@@ -431,6 +431,32 @@ test('explicit composition, lighting and material constraints are not replaced b
   assert.match(tile, /if the brief explicitly requires directional light, retain it and require a visual seam check/);
 });
 
+test('local diffusion expands seeded art direction across line, art-director, silhouette and detail axes', () => {
+  const brief = 'A fantasy ranger with silver hair and an emerald cloak';
+  const first = buildLocalDiffusionPrompt(brief, 'character', 'front-right-45', 3101, brief);
+  const replay = buildLocalDiffusionPrompt(brief, 'character', 'front-right-45', 3101, brief);
+  const alternate = buildLocalDiffusionPrompt(brief, 'character', 'front-right-45', 3102, brief);
+  const extractAxes = (value: string) => value.split('\n')
+    .find((line) => line.startsWith('Creative exploration (')) ?? '';
+  assert.equal(extractAxes(first), extractAxes(replay));
+  assert.notEqual(extractAxes(first), extractAxes(alternate));
+  assert.match(first, /line language /);
+  assert.match(first, /art director /);
+  assert.match(first, /silhouette /);
+  assert.match(first, /detail density /);
+});
+
+test('explicit line, art-director, silhouette and detail requests lock the added variation axes', () => {
+  const prompt = 'A silver ranger with expressive gesture linework, cinematic art direction, strong anatomical-flow silhouette and sparse focal detail';
+  const result = buildLocalDiffusionPrompt(prompt, 'character', 'front-0', 991, prompt);
+  const variation = result.split('\n').find((line) => line.startsWith('Creative exploration (')) ?? '';
+  assert.match(variation, /retain the line, contour and edge treatment specified by the user/);
+  assert.match(variation, /retain the artistic direction and visual discipline specified by the user/);
+  assert.match(variation, /retain the silhouette and shape construction specified by the user/);
+  assert.match(variation, /retain the requested detail density and ornament level/);
+  assert.doesNotMatch(variation, /variable ink weight and lost edges/);
+});
+
 test('eight-direction turnaround shares the same creative variation while camera views remain distinct', () => {
   const brief = 'A fantasy ranger with a left-cheek scar and a brass lantern in the right hand';
   const front = buildLocalDiffusionPrompt('View 1/8; front orthographic. ' + brief, 'character', 'front-0', 51, brief);
