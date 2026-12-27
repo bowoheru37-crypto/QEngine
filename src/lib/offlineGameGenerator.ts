@@ -801,9 +801,15 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
   const hair = background;
   const skin = '#e7b995';
   const metal = gold;
-  // Seeded silhouette variation changes actual source geometry, not only palette or metadata.
-  // The bounds are intentionally narrow: semantic body-build and Loomis proportions remain authoritative.
-  const silhouetteSeed = hash32(String(plan.fingerprint) + ':' + String(plan.seed) + ':humanoid-silhouette');
+  // Reproducible silhouette variants are keyed to resolved character semantics, not raw prompt text.
+  // Semantically equivalent paraphrases must keep the same base geometry at a fixed seed.
+  const metrics = plan.constructionPlan?.loomisMetrics;
+  const geometryProfileKey = [
+    profile.bodyBuild, profile.hairStyle, profile.headgear, profile.cloak ? 'cloak' : 'no-cloak',
+    profile.weapon, profile.weaponHand,
+    metrics?.headUnits ?? 7.5, metrics?.shoulderToPelvisRatio ?? 1.22, metrics?.jawWedgeRatio ?? 0.78,
+  ].join(':');
+  const silhouetteSeed = hash32(geometryProfileKey + ':' + String(plan.seed) + ':humanoid-silhouette');
   const variationUnit = (shift: number): number => ((silhouetteSeed >>> shift) & 0xff) / 255;
   const widthVariation = 0.94 + variationUnit(0) * 0.12;
   const heightVariation = 0.97 + variationUnit(8) * 0.06;
@@ -811,7 +817,6 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
   const headVariation = 0.97 + variationUnit(24) * 0.06;
   const widthScale = (profile.bodyBuild === 'armored' ? 1.16 : profile.bodyBuild === 'slim' ? 0.88 : 1) * widthVariation;
   const heightScale = (profile.bodyBuild === 'chibi' ? 0.84 : profile.bodyBuild === 'tall_mystic' ? 1.08 : 1) * heightVariation;
-  const metrics = plan.constructionPlan?.loomisMetrics;
   const plannedHeadScale = metrics ? 1 + ((7.5 / metrics.headUnits) - 1) * 0.2 : 1;
   const headScale = Math.max(0.9, Math.min(1.45, (profile.bodyBuild === 'chibi' ? 1.2 : 1) * plannedHeadScale * headVariation));
   const shoulderBase = metrics ? metrics.shoulderToPelvisRatio / 1.22 : 1;
