@@ -2456,3 +2456,4 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 4. Package the existing .tres builder output with correctly resolved res:// texture paths.
 5. Run headless Godot import and material round-trip tests.
 6. Continue perceptual prompt/seed corpus review, eight-view identity review and physical low-end Android RAM/CPU/thermal profiling.
+- Local diffusion now uses the shared Visual Lexicon for positive prompt tokens and tag-specific negative constraints. The local video job builder uses the same preset/tag resolver, infers scene versus character role from the prompt, and preserves the user negative prompt first. Tests cover local image/video conditioning; live model fidelity and temporal consistency remain unverified without user-owned model inference.
