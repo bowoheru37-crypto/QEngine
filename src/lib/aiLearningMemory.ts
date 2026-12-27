@@ -146,6 +146,12 @@ function tokens(value: string, limit = 48): string[] {
   )].slice(0, limit);
 }
 
+function retrievalTokenSequence(value: string, limit = 128): string[] {
+  return (value.toLocaleLowerCase('id').match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])
+    .filter((token) => !MEMORY_STOP_WORDS.has(token))
+    .slice(0, limit);
+}
+
 function frequencyVector(values: readonly string[]): Map<string, number> {
   const vector = new Map<string, number>();
   for (let index = 0; index < values.length; index += 1) {
@@ -331,7 +337,8 @@ export function rankAiLearningNotes(
   memory: AiLearningMemory,
   prompt: string
 ): AiLearningRetrievalMatch[] {
-  const queryTokens = tokens(cleanText(prompt, 12_000));
+  const queryTerms = retrievalTokenSequence(cleanText(prompt, 12_000), 96);
+  const queryTokens = [...new Set(queryTerms)];
   if (!queryTokens.length) {
     return memory.notes
       .filter((note) => note.kind === 'preference')
@@ -339,19 +346,68 @@ export function rankAiLearningNotes(
       .slice(0, 2)
       .map((note) => ({ note, score: 0.25, reason: 'global-preference' }));
   }
+
   const queryVector = frequencyVector(queryTokens);
   const knowledgeNotes = [...BUILT_IN_AI_SKILL_NOTES, ...memory.notes];
-  const preferences: AiLearningRetrievalMatch[] = [];
-  const relevant: AiLearningRetrievalMatch[] = [];
-  for (const note of knowledgeNotes) {
-    const noteTokens = [...new Set([...note.tags, ...tokens(note.title + ' ' + note.content)])];
-    const score = cosineSimilarity(queryVector, frequencyVector(noteTokens));
-    if (note.kind === 'preference') {
-      preferences.push({ note, score: Math.max(score, 0.25), reason: 'global-preference' });
-    } else if (score >= 0.12) {
-      relevant.push({ note, score, reason: 'prompt-match' });
+  const documents = knowledgeNotes.map((note) => {
+    const terms = retrievalTokenSequence(
+      note.tags.join(' ') + ' ' + note.title + ' ' + note.content,
+      192,
+    );
+    const frequencies = new Map<string, number>();
+    for (const term of terms) frequencies.set(term, (frequencies.get(term) ?? 0) + 1);
+    return { note, terms, frequencies, uniqueTerms: new Set(terms) };
+  });
+  const documentFrequency = new Map<string, number>();
+  let totalDocumentTerms = 0;
+  for (const document of documents) {
+    totalDocumentTerms += document.terms.length;
+    for (const term of document.uniqueTerms) {
+      documentFrequency.set(term, (documentFrequency.get(term) ?? 0) + 1);
     }
   }
+
+  const documentCount = Math.max(1, documents.length);
+  const averageDocumentLength = Math.max(1, totalDocumentTerms / documentCount);
+  const preferences: AiLearningRetrievalMatch[] = [];
+  const relevant: AiLearningRetrievalMatch[] = [];
+  const k1 = 1.2;
+  const b = 0.75;
+
+  for (const document of documents) {
+    let bm25 = 0;
+    for (const term of queryTokens) {
+      const termFrequency = document.frequencies.get(term) ?? 0;
+      if (!termFrequency) continue;
+      const frequency = documentFrequency.get(term) ?? 0;
+      const inverseDocumentFrequency = Math.log(
+        1 + (documentCount - frequency + 0.5) / (frequency + 0.5),
+      );
+      const lengthNormalization = k1 * (
+        1 - b + b * document.terms.length / averageDocumentLength
+      );
+      bm25 += inverseDocumentFrequency
+        * (termFrequency * (k1 + 1))
+        / (termFrequency + lengthNormalization);
+    }
+
+    const cosine = cosineSimilarity(
+      queryVector,
+      frequencyVector([...document.uniqueTerms]),
+    );
+    const normalizedBm25 = bm25 / (1 + bm25);
+    const score = 0.55 * cosine + 0.45 * normalizedBm25;
+    if (document.note.kind === 'preference') {
+      preferences.push({
+        note: document.note,
+        score: Math.max(score, 0.25),
+        reason: 'global-preference',
+      });
+    } else if (score >= 0.12) {
+      relevant.push({ note: document.note, score, reason: 'prompt-match' });
+    }
+  }
+
   preferences.sort((a, b) => b.score - a.score || b.note.updatedAt - a.note.updatedAt);
   relevant.sort((a, b) => b.score - a.score || b.note.updatedAt - a.note.updatedAt);
   return [...preferences.slice(0, 2), ...relevant.slice(0, 3)];

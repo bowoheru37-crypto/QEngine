@@ -196,3 +196,27 @@ test('retrieved memory notes are separated by real newline characters', () => {
   assert.match(context, /\n- \[art-technique\]/);
   assert.doesNotMatch(context, /\\n- \[art-technique\]/);
 });
+
+
+test('hybrid BM25 and cosine retrieval ranks multi-term relevance above repeated-term stuffing', () => {
+  let memory = createEmptyAiLearningMemory(1);
+  memory = addAiLearningNote(memory, {
+    kind: 'art-technique',
+    content: 'Loomis cranial sphere, jaw wedge and facial centerlines guide consistent character head construction.',
+  }, 2).memory;
+  memory = addAiLearningNote(memory, {
+    kind: 'workflow',
+    content: ('sphere '.repeat(36)) + 'unrelated filler words for a long document.',
+  }, 3).memory;
+
+  const matches = rankAiLearningNotes(
+    memory,
+    'Build a character head using Loomis cranial sphere and jaw wedge construction.',
+  );
+  const strong = matches.find((item) => item.note.content.includes('Loomis cranial sphere'));
+  const stuffed = matches.find((item) => item.note.content.includes('unrelated filler words'));
+  assert.ok(strong);
+  assert.ok(stuffed);
+  assert.ok(strong.score > stuffed.score);
+  assert.ok(strong.score >= 0.12 && strong.score <= 1);
+});

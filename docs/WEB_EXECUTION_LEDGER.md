@@ -2372,3 +2372,11 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Desktop/mobile E2E passed IndexedDB asset-store tests, legacy PWA tests, root mobile/game/offline browser tests, headless Godot validation and all three Lighthouse/Web Vitals audits/threshold gates.
 - This evidence is tied only to the exact code/docs head above. The following documentation-only checkpoint, if committed, requires fresh exact-head checks.
 - PR #116 remains Draft/open/unmerged. Main remains unchanged. Remaining non-CI acceptance includes texture PNG/WebP export and asset package wiring, real Godot import/material/animation round-trip, visual/perceptual eight-view review, live local neural model inference and physical low-entry Android RAM/thermal profiling.
+
+
+## Local knowledge retrieval enhancement — 2026-12-27
+
+- Adapted BM25 from the connected MungilEngine LocalAiCore into the canonical QEngine aiLearningMemory retrieval path; blended score is 55% cosine lexical similarity and 45% normalized BM25.
+- Added term-frequency saturation, inverse document frequency and document-length normalization with bounded token/document sizes. Existing user-scoped store and global preference/prompt relevance budgets are preserved.
+- Added regression coverage for multi-term relevant knowledge ranking above repeated-term stuffing. No new file, package, service or model dependency.
+- This is deterministic lexical retrieval only; it is not neural embeddings, model training or autonomous preference learning. Generation events remain neutral; explicit feedback must drive any future preference adaptation.

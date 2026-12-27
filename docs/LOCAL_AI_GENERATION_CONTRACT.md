@@ -1047,3 +1047,10 @@ Important delivery boundary: this first baker returns raw RGBA map buffers and a
 | mungil-genq-merged.zip | User-supplied project archive; no root LICENSE file found in archive. Contains humanoid, prompt director, variation, PBR, asset intake and QA implementations overlapping QEngine modules. | Treat as user-authorized source for selective comparison. Preserve QEngine canonical owners; port only demonstrably missing algorithms with provenance and regression coverage. Do not add duplicate panels, generators, registries or runtime pipelines. |
 
 The current Visual Lexicon and CPU PBR baker are already integrated on PR #116. The baker returns raw RGBA buffers and Godot material text; PNG/WebP encoding, asset-store/package wiring, Godot import validation and visual acceptance remain separate gates. Do not claim full engine-ready texture export from the presence of the baker alone.
+
+## Bounded local knowledge retrieval update — 2026-12-27
+
+- Adapted the BM25 ranking method from the user's connected MungilEngine LocalAiCore LightweightKnowledgeIndex into the existing canonical QEngine aiLearningMemory retrieval function. It is blended with the existing cosine token/bigram/prefix score (55% cosine, 45% normalized BM25); no second knowledge store or index service was introduced.
+- BM25 uses bounded token sequences, per-document term frequencies, document frequency, inverse document frequency and document-length normalization. Retrieval remains local CPU-only and deterministic, with a 64-note memory cap, a 2,000-character context cap, global preferences bounded to two entries and prompt-matched notes bounded to three.
+- Generation exposure is not counted as positive feedback; user-taught knowledge and preferences remain separate from learned quality ratings. This is lexical retrieval, not vector embeddings, neural training or autonomous self-learning.
+- Regression test checks that multi-term relevant Loomis guidance ranks above a long repeated-term stuffing document. Test is registered through the existing planning-adapter test command.

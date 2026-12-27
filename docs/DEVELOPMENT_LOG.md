@@ -2443,3 +2443,11 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - Both production Docker images passed their health smoke tests with `src/data` copied into the runtime image. The Agent API authenticated endpoint and unauthorized 401 behavior passed.
 - Desktop/mobile E2E passed IndexedDB asset-store, legacy PWA, root mobile/game/offline tests, headless Godot validation and three Lighthouse/Web Vitals threshold checks.
 - The exact code/doc head is green; PR #116 remains Draft/unmerged because real Godot material/animation import, PNG/WebP texture export/package wiring, perceptual eight-view review, live local neural inference and physical low-entry Android profiling remain open.
+
+
+## 2026-12-27 — Hybrid BM25 knowledge retrieval
+
+- Audited the connected MungilEngine LocalAiCore and identified a portable BM25 retrieval implementation with document frequency, inverse document frequency, term-frequency saturation and length normalization.
+- Ported the ranking method into the existing src/lib/aiLearningMemory.ts owner and blended normalized BM25 with the existing cosine token/bigram/prefix score. No new store, service, package or runtime dependency was added.
+- Preserved existing bounded retrieval behavior: user-scoped storage, global preference limit, prompt-relevant notes, context character budget and no automatic preference learning from generation exposure.
+- Added a regression test for multi-term relevance versus repeated-term stuffing. Exact-head CI is required before acceptance.
