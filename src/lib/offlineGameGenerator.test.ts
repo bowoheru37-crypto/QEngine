@@ -939,6 +939,8 @@ test('Space Boss Shooter compiles to a manual-fire wave and multi-phase boss gam
   assert.match(game.htmlGame, /hostileShots/);
   assert.match(game.htmlGame, /boss\.phase/);
   assert.match(game.htmlGame, /boss\.maxHp/);
+  assert.match(game.htmlGame, /if\(kills>=wave\*8&&!boss&&!bossSpawned\)/);
+  assert.doesNotMatch(game.htmlGame, /kills\+=12/);
   assert.doesNotMatch(game.controls.join(' '), /matching tiles/i);
 
   const runtime = game.htmlGame.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
