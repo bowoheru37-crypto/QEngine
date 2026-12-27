@@ -347,6 +347,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const [diffusionLastSeed, setDiffusionLastSeed] = useState<number | null>(null);
   const [diffusionStatus, setDiffusionStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
   const [diffusionBusy, setDiffusionBusy] = useState(false);
+  const [localImageGenerationActive, setLocalImageGenerationActive] = useState(false);
   const [diffusionTurnaroundProgress, setDiffusionTurnaroundProgress] = useState(0);
   const [diffusionTurnaroundActive, setDiffusionTurnaroundActive] = useState(false);
   const [diffusionProofReport, setDiffusionProofReport] = useState<LocalDiffusionAcceptanceReport | null>(null);
@@ -847,10 +848,13 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       return;
     }
     const generationSeed = explicitSeed ?? createLocalDiffusionSeed();
+    const controller = new AbortController();
+    diffusionAbortRef.current = controller;
 
     setDiffusionBusy(true);
+    setLocalImageGenerationActive(true);
     try {
-      const capabilities = await checkLocalDiffusionServer(diffusionUrl);
+      const capabilities = await checkLocalDiffusionServer(diffusionUrl, fetch, controller.signal);
       const refinementAvailable = supportsLocalDiffusionRefinement(capabilities);
       setDiffusionRefinementAvailable(refinementAvailable);
       const refinementProfile = refinementAvailable ? diffusionRefinement : 'off';
@@ -869,17 +873,21 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         steps: diffusionSteps,
         refinement,
         seed: generationSeed,
+        signal: controller.signal,
       });
+      if (controller.signal.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
       const refinementSuffix = refinement ? `-r${refinement.steps}` : '';
       const needsSeamBlend = diffusionRole === 'tile' || diffusionRole === 'texture';
       const tileEdgeResult = needsSeamBlend
         ? await refineLocalTileWebpEdges(generated.bytes, generated.seed)
         : { bytes: generated.bytes, applied: false };
+      if (controller.signal.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
       const asset = parseBundledGameAssetBytes(
         `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}-s${diffusionSteps}${refinementSuffix}${tileEdgeResult.applied ? '-seam' : ''}.webp`,
         tileEdgeResult.bytes,
         importedAssets.length
       );
+      if (controller.signal.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
       asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · ${diffusionSize}×${diffusionSize} · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} second-pass steps` : ''}${needsSeamBlend ? (tileEdgeResult.applied ? ' · RGBA edge-matching pass applied' : ' · edge-matching pass unavailable; tiling QA required') : ''} · seed ${generated.seed}`;
       appendParsedAsset(asset);
       setDiffusionLastSeed(generated.seed);
@@ -888,10 +896,16 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         ? `Aset ${diffusionRole} dibuat secara lokal. ${tileEdgeResult.applied ? 'Penyamaan tepi piksel diterapkan.' : 'Penyamaan tepi belum diterapkan; uji tiling sebelum produksi.'} Seed: ${generated.seed}.`
         : `Aset ${diffusionRole} berhasil dibuat secara lokal. Seed: ${generated.seed}.`);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Generasi diffusion lokal gagal.';
-      setDiffusionStatus('error');
-      onNotify('err', message);
+      if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+        onNotify('ok', 'Generasi gambar dibatalkan. Tidak ada aset yang ditambahkan.');
+      } else {
+        const message = error instanceof Error ? error.message : 'Generasi diffusion lokal gagal.';
+        setDiffusionStatus('error');
+        onNotify('err', message);
+      }
     } finally {
+      if (diffusionAbortRef.current === controller) diffusionAbortRef.current = null;
+      setLocalImageGenerationActive(false);
       setDiffusionBusy(false);
     }
   };
@@ -1357,8 +1371,13 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
             <input type="number" min="0" max="4294967295" step="1" value={diffusionSeed} onChange={(event) => setDiffusionSeed(event.target.value)} className="mt-1 w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090d18] px-3 text-xs font-normal" placeholder="Random" />
           </label>
           <button type="button" onClick={() => void handleGenerateLocalDiffusion()} disabled={diffusionBusy || !diffusionPrompt.trim()} className="min-h-[40px] px-4 rounded-lg bg-[#a4f36c] text-[#09121e] text-xs font-bold disabled:opacity-50 inline-flex items-center justify-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" /> {diffusionBusy ? 'Generating…' : 'Generate lokal'}
+            <Sparkles className="w-3.5 h-3.5" /> {localImageGenerationActive ? 'Generating…' : 'Generate lokal'}
           </button>
+          {localImageGenerationActive && (
+            <button type="button" onClick={() => diffusionAbortRef.current?.abort()} className="min-h-[40px] px-3 rounded-lg border border-rose-300 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+              Batalkan generasi gambar
+            </button>
+          )}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[10px] text-slate-500">Video diffusion lokal memakai job asynchronous native; 9 frame diminta, runtime dapat menyelaraskan jumlah frame sesuai model.</p>
