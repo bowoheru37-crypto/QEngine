@@ -546,6 +546,32 @@ test('offline scene semantic conditioning respects negative prompt clauses', () 
   assert.match(svg, /data-qengine-feature="wood"/);
 });
 
+test('offline prompt inference ignores negated genre, theme and character cues', () => {
+  const prompt = 'Create a forest action arena, not a puzzle, without cyberpunk styling and without a character';
+  const plan = buildOfflineGamePlan({ prompt, seed: 73 });
+  assert.equal(plan.archetype, 'arena');
+  assert.equal(plan.genre, 'Survival Arena');
+  assert.equal(plan.theme, 'Wildwood');
+  assert.equal(plan.characterAsset, false);
+  assert.equal(plan.constructionPlan, null);
+});
+
+test('offline scenes render additional positive landmarks and reject their negated counterparts', () => {
+  const positive = getGeneratedSceneSvg('A mountain village beside a waterfall with a windmill and cave entrance');
+  assert.match(positive, /data-qengine-feature="mountain"/);
+  assert.match(positive, /data-qengine-feature="village"/);
+  assert.match(positive, /data-qengine-feature="waterfall"/);
+  assert.match(positive, /data-qengine-feature="windmill"/);
+  assert.match(positive, /data-qengine-feature="cave"/);
+
+  const constrained = getGeneratedSceneSvg('A forest without waterfall, no cave, avoid village; include a mountain and windmill');
+  assert.doesNotMatch(constrained, /data-qengine-feature="waterfall"/);
+  assert.doesNotMatch(constrained, /data-qengine-feature="cave"/);
+  assert.doesNotMatch(constrained, /data-qengine-feature="village"/);
+  assert.match(constrained, /data-qengine-feature="mountain"/);
+  assert.match(constrained, /data-qengine-feature="windmill"/);
+});
+
 test('offline 8-direction character atlas renders Notan-shaded 3D planes and oriented facial landmarks', () => {
   const game = generateOfflineGame({
     prompt: 'A heroic knight character with blue armor and gold trim in a forest arena',
