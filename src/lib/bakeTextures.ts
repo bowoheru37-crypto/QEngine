@@ -432,6 +432,7 @@ export async function encodeBakedTextureSet(
   if (!Number.isSafeInteger(maxTotalBytes) || maxTotalBytes < 1 || maxTotalBytes > MAX_ENCODED_TEXTURE_SET_BYTES) {
     throw new RangeError('BAKED_TEXTURE_ENCODE_BUDGET_INVALID');
   }
+  abortIfNeeded(options.signal);
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
     throw new Error('BAKED_TEXTURE_CANVAS_UNAVAILABLE');
   }
