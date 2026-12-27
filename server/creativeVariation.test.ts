@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { VISUAL_LEXICON, RUNTIME_COST_BUDGET, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, validateVisualLexicon, visualTierForQualityPreset } from '../src/lib/visualLexicon.ts';
+import { VISUAL_LEXICON, RUNTIME_COST_BUDGET, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, getVisualRoleTags, validateVisualLexicon, visualTierForQualityPreset } from '../src/lib/visualLexicon.ts';
 import { bakePresetMaterialTextures, bakeProceduralTextures, buildGodotPresetMaterialTres, buildGodotStandardMaterialTres } from '../src/lib/bakeTextures.ts';
 import { buildCreativeVariationPlan, resolveArtStyleProfile } from './creativeVariation.ts';
 
@@ -701,4 +701,30 @@ test('online creative variation does not reintroduce explicitly negated visual t
   });
   assert.ok(!plan.visualNegativePrompt.includes('flat neon colors'));
   assert.ok(!plan.visualNegativePrompt.includes('mirror-flat surface'));
+});
+
+
+test('Visual Lexicon role vocabulary covers supported visual asset roles without audio leakage', () => {
+  const roles: Array<[string, string]> = [
+    ['character', 'character'],
+    ['prop', 'props'],
+    ['hud', 'poster'],
+    ['parallax', 'landscape'],
+    ['texture', 'texture'],
+    ['sprite', 'poster'],
+    ['spritesheet', 'poster'],
+    ['atlas', 'poster'],
+    ['tile', 'terrain'],
+    ['vfx', 'particles'],
+    ['mesh', 'props'],
+    ['shader', 'texture'],
+    ['video', 'video'],
+    ['web', 'poster'],
+  ];
+  for (const [role, expectedTag] of roles) {
+    assert.ok(getVisualRoleTags(role).includes(expectedTag), `missing role tag ${role} → ${expectedTag}`);
+  }
+  assert.deepEqual(getVisualRoleTags('audio'), []);
+  assert.ok(!getVisualRoleTags('sprite', 'A gold coin sprite').includes('character'));
+  assert.ok(getVisualRoleTags('spritesheet', 'A character sprite sheet').includes('character'));
 });
