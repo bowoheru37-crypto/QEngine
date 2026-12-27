@@ -649,3 +649,11 @@ Next release gates: additional independent genre runtimes; a generated specifica
 Online generation now receives the canonical concept-analysis signals as a structured semantic brief and is explicitly instructed to implement mechanics as real stateful behavior. The server validator receives the original prompt and applies targeted shooter/boss-shooter checks to both first-pass and refinement output, rejecting incompatible genre labels or missing firing/projectile/boss-phase/wave markers. The offline clarification preflight is enforced in direct static generation and both HTTP/network fallback paths. A mobile Playwright test covers unsupported racing intent on an unavailable backend.
 
 Remaining release gates: expand semantic runtime contracts to each supported genre; test real player input, state transitions, objectives and win/loss; inspect output visually on desktop and low-entry Android; and report unsupported features instead of implying they are implemented. Static keyword checks are only a guardrail, not a substitute for playtesting.
+
+## 2026-12-28 — Generator integrity and refinement contract checkpoint
+
+The current delivery adds a refinement semantic guard using the existing gameplay validator and original game brief; explicit genre switches are recognized in English and Indonesian while secondary theme/mechanic requests preserve the current genre. The same branch sanitizes generation errors/progress for end users and fixes the boss-wave kill-threshold progression. No new generator or dependency was introduced.
+
+Exact code/test head \`3a7f065182d57eb1c25ce3e428a2383e51544002\` is 71 commits ahead / 0 behind main and all six PR workflow families pass. Lighthouse median Performance 99, median LCP 1,895.1 ms, CLS/TBT zero, unused JS reduction 63.96%, and guest-route Firebase Auth transfer zero. See the Development Log and Execution Ledger for detailed run IDs and test counts.
+
+Next gates remain: generated gameplay behavioral acceptance and semantic coverage across genres; human visual review; physical low-entry Android profiling; live user-owned model smoke; Godot editor material import/save/reopen. Do not merge or close #118 based only on automated checks.
