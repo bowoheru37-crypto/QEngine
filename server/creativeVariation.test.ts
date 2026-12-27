@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { VISUAL_LEXICON, RUNTIME_COST_BUDGET, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms } from '../src/lib/visualLexicon.ts';
 import { buildCreativeVariationPlan, resolveArtStyleProfile } from './creativeVariation.ts';
 
 test('creative variation is reproducible for the same seed and variation index', () => {
@@ -423,4 +424,54 @@ test('unknown styles remain adaptive instead of being silently mislabeled', () =
   const profile = resolveArtStyleProfile('experimental mixed-media style');
   assert.equal(profile.family, 'adaptive');
   assert.ok(profile.qualityChecks.includes('style consistency'));
+});
+
+
+test('Visual Lexicon v2 validates 170 unique terms across 15 categories and 147/23 prompt-runtime partition', () => {
+  assert.equal(VISUAL_LEXICON.terms.length, 170);
+  assert.equal(Object.keys(VISUAL_LEXICON.categories).length, 15);
+  assert.equal(VISUAL_LEXICON.terms.filter((term) => term.promptable).length, 147);
+  assert.equal(VISUAL_LEXICON.terms.filter((term) => !term.promptable).length, 23);
+  assert.equal(new Set(VISUAL_LEXICON.terms.map((term) => term.id)).size, 170);
+  assert.equal(Object.keys(VISUAL_LEXICON.presets).length, 10);
+});
+
+test('Visual Lexicon prompt selection stays within 900 characters and excludes runtime-only terms', () => {
+  const selection = selectVisualTerms(VISUAL_LEXICON, 'rainy neon street scene', ['night', 'street', 'neon', 'wet', 'rain'], 'balanced', 900);
+  assert.ok(selection.usedChars <= 900);
+  assert.ok(selection.terms.every((term) => term.promptable));
+  assert.ok(selection.terms.some((term) => term.id === 'cloudShadows' || term.id === 'wetness'));
+  assert.ok(selection.runtime.promptOnly.every((id) => selection.terms.some((term) => term.id === id)));
+});
+
+test('Visual Lexicon runtime plans obey tier GPU budgets and never select conflicting alternatives', () => {
+  for (const tier of ['potato', 'balanced', 'cinematic'] as const) {
+    const plan = planRuntime(VISUAL_LEXICON, ['all', 'night', 'water', 'foliage'], tier);
+    assert.ok(plan.totalCost <= RUNTIME_COST_BUDGET[tier]);
+    assert.ok(plan.totalCost <= plan.budget);
+    for (const group of VISUAL_LEXICON.conflicts) {
+      assert.ok(group.filter((id) => plan.enabled.some((term) => term.id === id)).length <= 1);
+    }
+  }
+});
+
+test('Visual Lexicon resolves scene presets and builds tag-specific negative prompts', () => {
+  assert.equal(resolveVisualPreset('Create a rainy neon night city with wet asphalt')?.id, 'neonNightCity');
+  assert.match(buildNegative(['character', 'water']), /plastic skin/);
+  assert.match(buildNegative(['character', 'water']), /solid blue water/);
+});
+
+test('creative variation attaches prompt tokens and a separate runtime plan from the same lexicon', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Create a rainy neon night street scene with wet asphalt and vehicles',
+    seed: 1201,
+    variationIndex: 2,
+    visualTier: 'potato',
+  });
+  assert.equal(plan.visualTier, 'potato');
+  assert.equal(plan.visualPreset, 'neonNightCity');
+  assert.ok(plan.visualPromptTokens.length <= 900);
+  assert.match(plan.visualNegativePrompt, /flat colors/);
+  assert.ok(plan.visualRuntimePlan.totalCost <= plan.visualRuntimePlan.budget);
+  assert.match(plan.direction, /VISUAL LEXICON V2/);
 });
