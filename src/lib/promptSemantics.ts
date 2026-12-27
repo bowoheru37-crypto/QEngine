@@ -31,6 +31,25 @@ export function collectPositivePromptMatches(
   return matches;
 }
 
+export function hasNegatedPromptMatch(
+  prompt: string,
+  pattern: RegExp,
+  maxMatches = 64,
+): boolean {
+  if (!Number.isInteger(maxMatches) || maxMatches < 1 || maxMatches > 256) {
+    throw new Error('PROMPT_MATCH_LIMIT_INVALID');
+  }
+  const flags = pattern.flags.replace(/[gy]/g, '') + 'g';
+  const matcher = new RegExp(pattern.source, flags);
+  let checked = 0;
+  for (const match of prompt.matchAll(matcher)) {
+    if (isPromptClauseNegatedAt(prompt, match.index ?? 0)) return true;
+    checked += 1;
+    if (checked >= maxMatches) break;
+  }
+  return false;
+}
+
 export function positivePromptMatch(prompt: string, pattern: RegExp): RegExpExecArray | null {
   return collectPositivePromptMatches(prompt, pattern, 1)[0] ?? null;
 }

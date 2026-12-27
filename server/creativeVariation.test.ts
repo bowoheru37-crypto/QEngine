@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildCreativeVariationPlan } from './creativeVariation.ts';
+import { VISUAL_LEXICON, RUNTIME_COST_BUDGET, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms } from '../src/lib/visualLexicon.ts';
+import { bakePresetMaterialTextures, bakeProceduralTextures, buildGodotPresetMaterialTres, buildGodotStandardMaterialTres } from '../src/lib/bakeTextures.ts';
+import { buildCreativeVariationPlan, resolveArtStyleProfile } from './creativeVariation.ts';
 
 test('creative variation is reproducible for the same seed and variation index', () => {
   const input = {
@@ -21,6 +23,48 @@ test('a new variation index changes art direction without changing prompt identi
   assert.notEqual(first.direction, second.direction);
   assert.equal(first.constraints.some((item) => item.includes('red')), true);
   assert.equal(first.constraints.some((item) => item.includes('no text')), true);
+});
+
+test('different seeds vary real creative dimensions while retaining prompt identity and hard constraints', () => {
+  const base = {
+    prompt: 'A photorealistic red fantasy warrior character, full-body, no text',
+    visualStyle: 'photorealistic',
+    variationIndex: 3,
+  };
+  const first = buildCreativeVariationPlan({ ...base, seed: 4101 });
+  const second = buildCreativeVariationPlan({ ...base, seed: 4102 });
+  const creativeDimensions = [
+    'camera', 'palette', 'lineLanguage', 'surface', 'composition',
+    'artDirector', 'lighting', 'silhouette', 'detailDensity',
+  ] as const;
+  assert.equal(first.promptFingerprint, second.promptFingerprint);
+  assert.notEqual(first.variationId, second.variationId);
+  assert.ok(creativeDimensions.some((key) => first[key] !== second[key]));
+  assert.ok(first.constraints.some((item) => item.includes('red')));
+  assert.ok(second.constraints.some((item) => item.includes('red')));
+  assert.ok(first.constraints.some((item) => item.includes('no text')));
+  assert.ok(second.constraints.some((item) => item.includes('no text')));
+});
+
+test('materially different prompt intent changes semantic conditioning with the same seed', () => {
+  const desertTemple = buildCreativeVariationPlan({
+    prompt: 'A photorealistic stone temple in a vast desert at sunrise',
+    visualStyle: 'photorealistic',
+    seed: 6502,
+    variationIndex: 0,
+  });
+  const underwaterCity = buildCreativeVariationPlan({
+    prompt: 'A photorealistic glass city underwater at night',
+    visualStyle: 'photorealistic',
+    seed: 6502,
+    variationIndex: 0,
+  });
+  assert.notEqual(desertTemple.promptFingerprint, underwaterCity.promptFingerprint);
+  assert.notDeepEqual(desertTemple.semanticSignals, underwaterCity.semanticSignals);
+  assert.match(desertTemple.direction, /environment:.*desert/i);
+  assert.match(underwaterCity.direction, /environment:.*(underwater|city)/i);
+  assert.match(desertTemple.direction, /sunrise/i);
+  assert.match(underwaterCity.direction, /night/i);
 });
 
 test('explicit camera and visual style remain hard constraints', () => {
@@ -370,4 +414,225 @@ test('character construction exposes deterministic Loomis, contrapposto, Notan a
   }).characterConstruction;
   assert.ok(assassin);
   assert.equal(assassin.jawWedgeRatio, 0.62);
+});
+
+
+test('art style profiles resolve distinct rendering contracts and quality gates', () => {
+  const cases = [
+    ['photorealistic', 'photorealistic', 'micro-detail'],
+    ['semi-realistic fantasy', 'semi-realistic', 'soft-airbrush'],
+    ['anime cel shading', 'anime', 'cel-ramp'],
+    ['16-bit pixel art', 'pixel-art', 'flat-cutout'],
+    ['watercolor concept art', 'watercolor', 'layered-wash'],
+    ['hand-painted game texture', 'hand-painted', 'dry-brush'],
+    ['low-poly 3D', 'low-poly', 'faceted-shading'],
+    ['stylized 3D character', 'stylized-3d', 'faceted-shading'],
+    ['isometric game assets', 'isometric', 'flat-cutout'],
+    ['dark fantasy', 'dark-fantasy', 'dry-brush'],
+    ['comic ink illustration', 'comic-ink', 'crosshatch'],
+    ['vector flat design', 'vector-flat', 'flat-cutout'],
+    ['claymation toy character', 'clay-toon', 'soft-airbrush'],
+  ] as const;
+  for (const [style, family, surface] of cases) {
+    const profile = resolveArtStyleProfile(style);
+    assert.equal(profile.family, family, style);
+    assert.equal(profile.surface, surface, style);
+    assert.ok(profile.renderingGuidance.length > 20);
+    assert.ok(profile.qualityChecks.length >= 3);
+  }
+});
+
+test('creative plan injects style-specific form, edge, material and QA constraints', () => {
+  const pixel = buildCreativeVariationPlan({
+    prompt: 'Create a 16-bit pixel art knight sprite',
+    seed: 120,
+    variationIndex: 0,
+  });
+  assert.equal(pixel.artStyleProfile.family, 'pixel-art');
+  assert.equal(pixel.surface, 'flat-cutout');
+  assert.match(pixel.direction, /ART STYLE PROFILE:/);
+  assert.match(pixel.direction, /pixel clusters/);
+  assert.match(pixel.direction, /STYLE QUALITY GATES:/);
+
+  const painterly = buildCreativeVariationPlan({
+    prompt: 'Create a hand-painted fantasy forest environment',
+    seed: 120,
+    variationIndex: 0,
+  });
+  assert.equal(painterly.artStyleProfile.family, 'hand-painted');
+  assert.match(painterly.direction, /brushwork should describe volume/);
+});
+
+test('unknown styles remain adaptive instead of being silently mislabeled', () => {
+  const profile = resolveArtStyleProfile('experimental mixed-media style');
+  assert.equal(profile.family, 'adaptive');
+  assert.ok(profile.qualityChecks.includes('style consistency'));
+});
+
+
+test('Visual Lexicon v2 validates 170 unique terms across 15 categories and 147/23 prompt-runtime partition', () => {
+  assert.equal(VISUAL_LEXICON.terms.length, 170);
+  assert.equal(Object.keys(VISUAL_LEXICON.categories).length, 15);
+  assert.equal(VISUAL_LEXICON.terms.filter((term) => term.promptable).length, 147);
+  assert.equal(VISUAL_LEXICON.terms.filter((term) => !term.promptable).length, 23);
+  assert.equal(new Set(VISUAL_LEXICON.terms.map((term) => term.id)).size, 170);
+  assert.equal(Object.keys(VISUAL_LEXICON.presets).length, 10);
+});
+
+test('Visual Lexicon prompt selection stays within 900 characters and excludes runtime-only terms', () => {
+  const selection = selectVisualTerms(VISUAL_LEXICON, 'Wetness & Puddles rainy neon street scene', ['night', 'street', 'neon', 'wet', 'rain'], 'balanced', 900);
+  assert.ok(selection.usedChars <= 900);
+  assert.ok(selection.terms.every((term) => term.promptable));
+  assert.ok(selection.terms.some((term) => term.id === 'cloudShadows' || term.id === 'wetness'));
+  assert.ok(selection.implementationModes.promptOnly.every((id) => selection.terms.some((term) => term.id === id)));
+});
+
+test('Visual Lexicon runtime plans obey tier GPU budgets and never select conflicting alternatives', () => {
+  for (const tier of ['potato', 'balanced', 'cinematic'] as const) {
+    const plan = planRuntime(VISUAL_LEXICON, ['all', 'night', 'water', 'foliage'], tier);
+    assert.ok(plan.totalCost <= RUNTIME_COST_BUDGET[tier]);
+    assert.ok(plan.totalCost <= plan.budget);
+    for (const group of VISUAL_LEXICON.conflicts) {
+      assert.ok(group.filter((id) => plan.enabled.some((term) => term.id === id)).length <= 1);
+    }
+  }
+});
+
+test('Visual Lexicon resolves scene presets and builds tag-specific negative prompts', () => {
+  assert.equal(resolveVisualPreset('Create a rainy neon night city with wet asphalt')?.id, 'neonNightCity');
+  assert.match(buildNegative(['character', 'water']), /plastic skin/);
+  assert.match(buildNegative(['character', 'water']), /solid blue water/);
+});
+
+test('creative variation attaches prompt tokens and a separate runtime plan from the same lexicon', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Create a rainy neon night street scene with wet asphalt and vehicles',
+    seed: 1201,
+    variationIndex: 2,
+    visualTier: 'potato',
+  });
+  assert.equal(plan.visualTier, 'potato');
+  assert.equal(plan.visualPreset, 'neonNightCity');
+  assert.ok(plan.visualPromptTokens.length <= 900);
+  assert.match(plan.visualNegativePrompt, /flat colors/);
+  assert.ok(plan.visualRuntimePlan.totalCost <= plan.visualRuntimePlan.budget);
+  assert.match(plan.direction, /VISUAL LEXICON V2/);
+});
+
+
+test('CPU PBR texture baker produces complete, bounded and correctly packed maps', () => {
+  const baked = bakeProceduralTextures({
+    seed: 90210, tier: 'potato', width: 32, height: 32, material: 'metal',
+    baseColor: '#64748b', metallic: 0.9, roughness: 0.68,
+    weathering: { edgeWear: 0.7, rust: 0.4, grime: 0.3, dust: 0.2 },
+  });
+  assert.equal(baked.width, 32);
+  assert.equal(baked.height, 32);
+  assert.equal(baked.maps.albedo.data.length, 32 * 32 * 4);
+  assert.equal(baked.maps.normal.data.length, 32 * 32 * 4);
+  assert.equal(baked.maps.orm.data.length, 32 * 32 * 4);
+  assert.equal(baked.maps.curvature.data.length, 32 * 32 * 4);
+  assert.equal(baked.maps.weathering.data.length, 32 * 32 * 4);
+  assert.equal(baked.maps.height.data.length, 32 * 32 * 4);
+  assert.equal(baked.maps.albedo.colorSpace, 'srgb');
+  assert.equal(baked.maps.normal.colorSpace, 'linear');
+  assert.equal(baked.maps.orm.colorSpace, 'linear');
+  assert.deepEqual(baked.packing.orm, { r: 'ambient-occlusion', g: 'roughness', b: 'metallic', a: 'unused' });
+  assert.deepEqual(baked.packing.weathering, { r: 'edge-wear', g: 'rust', b: 'grime', a: 'dust' });
+  assert.ok(baked.maps.albedo.checksum.length > 0);
+});
+
+test('CPU PBR texture baking is deterministic for a seed and varies for a new seed', () => {
+  const options = { seed: 441, tier: 'potato' as const, width: 24, material: 'stone' as const };
+  const first = bakeProceduralTextures(options);
+  const replay = bakeProceduralTextures(options);
+  const alternate = bakeProceduralTextures({ ...options, seed: 442 });
+  assert.equal(first.maps.albedo.checksum, replay.maps.albedo.checksum);
+  assert.equal(first.maps.normal.checksum, replay.maps.normal.checksum);
+  assert.notEqual(first.maps.albedo.checksum, alternate.maps.albedo.checksum);
+});
+
+test('CPU PBR texture baker rejects unsafe dimensions, colors and material parameters', () => {
+  assert.throws(() => bakeProceduralTextures({ seed: 1, width: 1024 }), /BAKE_TEXTURE_DIMENSIONS_OUT_OF_BOUNDS/);
+  assert.throws(() => bakeProceduralTextures({ seed: 1, baseColor: 'red' }), /BAKE_TEXTURE_BASE_COLOR_INVALID/);
+  assert.throws(() => bakeProceduralTextures({ seed: 1, metallic: 2 }), /BAKE_TEXTURE_MATERIAL_PARAMETER_INVALID/);
+  assert.throws(() => bakeProceduralTextures({ seed: -1 }), /BAKE_TEXTURE_SEED_INVALID/);
+});
+
+test('CPU PBR texture baker supports cancellation before expensive work', () => {
+  const controller = new AbortController();
+  controller.abort();
+  assert.throws(
+    () => bakeProceduralTextures({ seed: 1, width: 32, signal: controller.signal }),
+    (error: unknown) => error instanceof DOMException && error.name === 'AbortError',
+  );
+});
+
+test('Godot StandardMaterial3D template maps ORM channels and rejects unsafe resource paths', () => {
+  const tres = buildGodotStandardMaterialTres({
+    resourceName: 'QEngine Stone',
+    albedoPath: 'res://textures/stone_albedo.png',
+    normalPath: 'res://textures/stone_normal.png',
+    ormPath: 'res://textures/stone_orm.png',
+  });
+  assert.match(tres, /type="StandardMaterial3D"/);
+  assert.match(tres, /metallic_texture_channel = 2/);
+  assert.match(tres, /roughness_texture_channel = 1/);
+  assert.match(tres, /ao_texture_channel = 0/);
+  const presetTres = buildGodotPresetMaterialTres({
+    presetId: 'desertRace',
+    albedoPath: 'res://textures/desert_albedo.png',
+    normalPath: 'res://textures/desert_normal.png',
+    ormPath: 'res://textures/desert_orm.png',
+  });
+  assert.match(presetTres, /resource_name = "desertRace"/);
+  assert.throws(() => buildGodotPresetMaterialTres({
+    presetId: 'unknown', albedoPath: 'res://a.png', normalPath: 'res://n.png', ormPath: 'res://o.png',
+  }), /GODOT_MATERIAL_PRESET_UNKNOWN/);
+  assert.throws(() => buildGodotStandardMaterialTres({
+    resourceName: 'unsafe', albedoPath: 'res://../secrets.png',
+    normalPath: 'res://normal.png', ormPath: 'res://orm.png',
+  }), /GODOT_TEXTURE_RESOURCE_PATH_INVALID/);
+});
+
+
+test('PBR texture baking uses the same scene preset and tiered lexicon bake modes', () => {
+  const baked = bakePresetMaterialTextures({
+    seed: 771, presetId: 'desertRace', tier: 'balanced', width: 24,
+    material: 'metal', baseColor: '#777777',
+  });
+  assert.equal(baked.presetId, 'desertRace');
+  assert.equal(baked.material, 'metal');
+  assert.equal(baked.seed, 771);
+  assert.ok(baked.maps.weathering.data.some((value) => value > 0));
+  assert.equal(
+    bakePresetMaterialTextures({
+      seed: 771, presetId: 'desertRace', tier: 'balanced', width: 24,
+      material: 'metal', baseColor: '#777777',
+    }).maps.albedo.checksum,
+    baked.maps.albedo.checksum,
+  );
+  assert.throws(
+    () => bakePresetMaterialTextures({ seed: 1, presetId: 'not-a-preset' }),
+    /BAKE_TEXTURE_PRESET_UNKNOWN/,
+  );
+});
+
+test('Visual Lexicon knapsack selector chooses the globally higher-utility prompt set', () => {
+  const tinyLexicon = {
+    ...VISUAL_LEXICON,
+    conflicts: [],
+    terms: [
+      { id: 'a', label: 'A', category: 'test', token: 'alphaAAA', cost: 0, impact: 10,
+        modes: { potato: 'p', balanced: 'p', cinematic: 'p' }, tags: ['all', 'scene'], note: 'A', promptable: true },
+      { id: 'b', label: 'B', category: 'test', token: 'brav', cost: 0, impact: 6,
+        modes: { potato: 'p', balanced: 'p', cinematic: 'p' }, tags: ['all'], note: 'B', promptable: true },
+      { id: 'c', label: 'C', category: 'test', token: 'cx', cost: 0, impact: 5,
+        modes: { potato: 'p', balanced: 'p', cinematic: 'p' }, tags: ['all'], note: 'C', promptable: true },
+    ],
+  } as typeof VISUAL_LEXICON;
+  const result = selectVisualTerms(tinyLexicon, 'alphaAAA brav cx', ['scene'], 'balanced', 8);
+  assert.deepEqual(result.terms.map((term) => term.id), ['a']);
+  assert.equal(result.prompt, 'alphaAAA');
+  assert.equal(result.usedChars, 8);
 });

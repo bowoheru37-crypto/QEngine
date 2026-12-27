@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { isPromptClauseNegatedAt, positivePromptMatch } from '../src/lib/promptSemantics';
-import { buildConstructiveDrawingPlan, type RecommendedConstructionMode } from '../src/lib/constructiveDrawing';
+import { buildConstructiveDrawingPlan, resolveArtStyleProfile, type RecommendedConstructionMode, type ArtStyleProfile, type ArtStylePalette, type ArtStyleLineLanguage, type ArtStyleSurface } from '../src/lib/constructiveDrawing';
+export type { ArtStyleProfile, ArtStyleFamily } from '../src/lib/constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS, type CameraDirectionName, type OfflineCameraStudyPreset } from '../src/lib/cameraDirections';
+import { VISUAL_LEXICON, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from '../src/lib/visualLexicon.ts';
+export { resolveArtStyleProfile };
 
 export type CreativeCamera =
   | 'portrait'
@@ -12,34 +15,9 @@ export type CreativeCamera =
   | 'wide-cinematic'
   | 'macro-detail';
 
-export type CreativePalette =
-  | 'warm-analogous'
-  | 'cool-analogous'
-  | 'complementary'
-  | 'earth-muted'
-  | 'high-key-pastel'
-  | 'low-key-dramatic'
-  | 'limited-accent'
-  | 'naturalistic';
-
-export type CreativeLineLanguage =
-  | 'clean-contour'
-  | 'variable-ink'
-  | 'painterly-lost-edge'
-  | 'technical-precision'
-  | 'expressive-gesture'
-  | 'silhouette-first'
-  | 'soft-edge';
-
-export type CreativeSurface =
-  | 'cel-ramp'
-  | 'layered-wash'
-  | 'dry-brush'
-  | 'crosshatch'
-  | 'soft-airbrush'
-  | 'faceted-shading'
-  | 'micro-detail'
-  | 'flat-cutout';
+export type CreativePalette = ArtStylePalette;
+export type CreativeLineLanguage = ArtStyleLineLanguage;
+export type CreativeSurface = ArtStyleSurface;
 
 export type CreativeComposition =
   | 'rule-of-thirds'
@@ -94,6 +72,8 @@ export interface CreativeVariationInput {
   /** Fresh per-request salt. Reuse it to replay the exact same plan. */
   seed: number;
   variationIndex: number;
+  /** Visual feature budget; defaults to balanced and never changes hard prompt constraints. */
+  visualTier?: VisualTier;
 }
 
 export interface CreativeVariationPlan {
@@ -103,6 +83,7 @@ export interface CreativeVariationPlan {
   seed: number;
   variationIndex: number;
   visualStyle: string;
+  artStyleProfile: ArtStyleProfile;
   genre: string;
   assetRole: string;
   camera: CreativeCamera;
@@ -119,6 +100,11 @@ export interface CreativeVariationPlan {
   characterAsset: boolean;
   characterConstruction: CharacterConstructionProfile | null;
   direction: string;
+  visualTier: VisualTier;
+  visualPreset: string | null;
+  visualPromptTokens: string;
+  visualNegativePrompt: string;
+  visualRuntimePlan: { enabledTermIds: string[]; totalCost: number; budget: number };
 }
 
 const CAMERAS: readonly CreativeCamera[] = [
@@ -154,32 +140,6 @@ const SILHOUETTES = [
 const DETAIL = ['sparse-focal', 'balanced', 'ornamental', 'micro-dense'] as const;
 
 /** Keep randomly explored rendering dimensions coherent with an explicitly requested art style. */
-function styleOverrides(style: string): {
-  palette?: CreativePalette;
-  lineLanguage?: CreativeLineLanguage;
-  surface?: CreativeSurface;
-} {
-  const value = style.toLocaleLowerCase('en-US');
-  if (/photo.?real|photoreal|realistic|realism/.test(value)) {
-    return { palette: 'naturalistic', lineLanguage: 'technical-precision', surface: 'micro-detail' };
-  }
-  if (/pixel.?art|pixel art/.test(value)) {
-    return { palette: 'limited-accent', lineLanguage: 'clean-contour', surface: 'flat-cutout' };
-  }
-  if (/watercolor|watercolour|cat air/.test(value)) {
-    return { palette: 'warm-analogous', lineLanguage: 'painterly-lost-edge', surface: 'layered-wash' };
-  }
-  if (/cel.?shad|anime|toon|cartoon/.test(value)) {
-    return { palette: 'complementary', lineLanguage: 'variable-ink', surface: 'cel-ramp' };
-  }
-  if (/low.?poly|faceted/.test(value)) {
-    return { palette: 'limited-accent', lineLanguage: 'clean-contour', surface: 'faceted-shading' };
-  }
-  if (/pencil|charcoal|ink sketch|cross.?hatch/.test(value)) {
-    return { palette: 'earth-muted', lineLanguage: 'expressive-gesture', surface: 'crosshatch' };
-  }
-  return {};
-}
 
 function fingerprint(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex').slice(0, 16);
@@ -293,6 +253,37 @@ function extractSemanticSignals(prompt: string): string[] {
   return signals;
 }
 
+
+function inferVisualTags(prompt: string, genre: string, assetRole: string, presetTags: string[]): string[] {
+  const source = [prompt, genre, assetRole].join(' ').toLowerCase();
+  const patterns: ReadonlyArray<readonly [string, RegExp]> = [
+    ['desert', /\b(desert|canyon|sand|gurun)\b/i],
+    ['vehicle', /\b(vehicle|car|buggy|race|motor|mobil|kendaraan)\b/i],
+    ['outdoor', /\b(outdoor|outside|landscape|open.?air|luar ruang)\b/i],
+    ['sunset', /\b(sunset|sunrise|golden hour|senja|matahari terbenam)\b/i],
+    ['openworld', /\b(open.?world|open world|dunia terbuka)\b/i],
+    ['jungle', /\b(jungle|forest|hutan|rainforest)\b/i],
+    ['village', /\b(village|market|kampung|desa|pasar)\b/i],
+    ['foliage', /\b(foliage|leaf|leaves|grass|tree|daun|pepohonan)\b/i],
+    ['street', /\b(street|road|city|jalan|kota)\b/i],
+    ['character', /\b(character|humanoid|hero|npc|warrior|knight|monster|tokoh|karakter)\b/i],
+    ['building', /\b(building|house|interior|architecture|bangunan|rumah)\b/i],
+    ['horror', /\b(horror|ghost|haunted|seram|hantu)\b/i],
+    ['night', /\b(night|midnight|neon|malam)\b/i],
+    ['interior', /\b(interior|indoors|room|ruangan)\b/i],
+    ['closeup', /\b(close.?up|macro|detail shot)\b/i],
+    ['portrait', /\b(portrait|headshot|wajah|potret)\b/i],
+    ['underwater', /\b(underwater|submarine|bawah air)\b/i],
+    ['water', /\b(water|ocean|river|lake|sea|air|sungai|laut)\b/i],
+    ['neon', /\b(neon|cyberpunk|synthwave)\b/i],
+    ['wet', /\b(wet|rainy|puddle|basah|hujan)\b/i],
+    ['rain', /\b(rain|rainy|storm|hujan)\b/i],
+    ['metal', /\b(metal|steel|iron|metallic|logam|besi)\b/i],
+    ['stone', /\b(stone|rock|brick|batu|bata)\b/i],
+  ];
+  return [...new Set([...presetTags, ...patterns.filter(([, pattern]) => pattern.test(source)).map(([tag]) => tag)])];
+}
+
 function assetRoleDirective(role: string): string {
   const directives: Record<string, string> = {
     character: 'ASSET ROLE: character; prioritize readable anatomy, silhouette, identity, pivot, consistent costume and animation-ready separation.',
@@ -341,15 +332,15 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const seed = input.seed >>> 0;
   const variation = input.variationIndex;
   const visualStyle = (input.visualStyle?.trim() || '').slice(0, 100) ||
-    positivePromptMatch(prompt, /\b(pixel.?art|anime|photorealistic|photoreal|realistic|watercolor|low.?poly|isometric|cyberpunk|cartoon|hand.?drawn)\b/i)?.[0] ||
+    positivePromptMatch(prompt, /\b(pixel.?art|8.?bit|16.?bit|anime|manga|photorealistic|photoreal|realistic|semi.?realistic|watercolor|gouache|hand.?painted|painterly|low.?poly|isometric|cyberpunk|cartoon|stylized.?3d|dark.?fantasy|comic|vector|claymation)\b/i)?.[0] ||
     'provider-neutral art direction';
   const base = seedHash(`${normalized}|style:${visualStyle.toLowerCase()}|genre:${genre}|role:${assetRole}|seed:${seed}`);
   const requestedCamera = explicitCamera(prompt);
   const camera = requestedCamera ?? pick(CAMERAS, base >>> 3, variation, 1);
-  const style = styleOverrides(visualStyle);
-  const palette = style.palette ?? pick(PALETTES, base >>> 7, variation, 1);
-  const lineLanguage = style.lineLanguage ?? pick(LINES, base >>> 11, variation, 1);
-  const surface = style.surface ?? pick(SURFACES, base >>> 15, variation, 1);
+  const artStyleProfile = resolveArtStyleProfile(visualStyle);
+  const palette = artStyleProfile.family !== 'adaptive' ? artStyleProfile.palette : pick(PALETTES, base >>> 7, variation, 1);
+  const lineLanguage = artStyleProfile.family !== 'adaptive' ? artStyleProfile.lineLanguage : pick(LINES, base >>> 11, variation, 1);
+  const surface = artStyleProfile.family !== 'adaptive' ? artStyleProfile.surface : pick(SURFACES, base >>> 15, variation, 1);
   const composition = pick(COMPOSITIONS, base >>> 19, variation, 1);
   const artDirector = pick(DIRECTORS, base >>> 5, variation, 1);
   const lighting = pick(LIGHTING, base >>> 9, variation, 1);
@@ -357,6 +348,13 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const detailDensity = pick(DETAIL, base >>> 17, variation, 1);
   const constraints = extractConstraints(prompt);
   const semanticSignals = extractSemanticSignals(prompt);
+  const visualTier = input.visualTier ?? 'balanced';
+  const visualPreset = resolveVisualPreset(prompt);
+  const visualTags = inferVisualTags(prompt, genre, assetRole, visualPreset?.preset.tags ?? []);
+  const visualScene = [visualPreset?.preset.mood ?? '', visualStyle, genre, assetRole].join(', ');
+  const visualSelection = selectVisualTerms(VISUAL_LEXICON, visualScene, visualTags, visualTier, 900);
+  const runtimeSelection = planRuntime(VISUAL_LEXICON, visualTags, visualTier);
+  const visualNegativePrompt = buildNegative(visualTags);
   const characterAsset = isCharacterAsset(prompt, assetRole);
   const drawingPlan = characterAsset
     ? buildConstructiveDrawingPlan(`${prompt}\n${visualStyle}`, (seed + Math.imul(variation + 1, 0x9e3779b1)) >>> 0)
@@ -415,13 +413,17 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     `GAMEPLAY GENRE: ${genre}. Shape visual language, readability and encounter affordances for this genre.`,
     assetRoleDirective(assetRole),
     `CREATIVE VARIATION ${variationId}: vary the visual solution for this generation, not the requested subject.`,
-    `Art style: ${visualStyle}; camera: ${camera}; palette: ${palette}; line language: ${lineLanguage}; surface: ${surface}; composition: ${composition}.`,
+    `Art style: ${visualStyle} [family: ${artStyleProfile.family}]; camera: ${camera}; palette: ${palette}; line language: ${lineLanguage}; surface: ${surface}; composition: ${composition}.`,
+    `ART STYLE PROFILE: ${artStyleProfile.renderingGuidance} FORM: ${artStyleProfile.formGuidance} EDGES: ${artStyleProfile.edgeGuidance} MATERIALS: ${artStyleProfile.materialGuidance}`,
+    `STYLE QUALITY GATES: ${artStyleProfile.qualityChecks.join('; ')}.`,
     'STYLE COHERENCE: rendering technique, edge treatment and surface response must reinforce the requested style; do not mix incompatible pixel, cel, watercolor and photoreal rendering conventions.',
     `Art direction: ${artDirector}; lighting: ${lighting}; silhouette: ${silhouette}; detail density: ${detailDensity}.`,
     "Preserve the user's subject, action, named entities, explicit colors, framing and exclusions. Never randomize hard constraints.",
     ...constraints,
     ...(semanticSignals.length ? [`SEMANTIC FEATURES: ${semanticSignals.join('; ')}. Use these concrete details to shape the asset rather than treating them as metadata only.`] : []),
     characterDirective,
+    `VISUAL LEXICON V2 / ${visualTier}: ${visualSelection.prompt}`,
+    `NEGATIVE VISUAL GUARDRAILS: ${visualNegativePrompt}`,
   ].filter(Boolean).join('\n');
 
   return {
@@ -431,6 +433,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     seed,
     variationIndex: variation,
     visualStyle,
+    artStyleProfile,
     genre,
     assetRole,
     camera,
@@ -447,5 +450,14 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     characterAsset,
     characterConstruction,
     direction,
+    visualTier,
+    visualPreset: visualPreset?.id ?? null,
+    visualPromptTokens: visualSelection.prompt,
+    visualNegativePrompt,
+    visualRuntimePlan: {
+      enabledTermIds: runtimeSelection.enabled.map((term) => term.id),
+      totalCost: runtimeSelection.totalCost,
+      budget: runtimeSelection.budget,
+    },
   };
 }

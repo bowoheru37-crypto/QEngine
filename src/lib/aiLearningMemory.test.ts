@@ -81,6 +81,40 @@ test('one bounded local memory stores facts, decisions, patterns, pitfalls, refe
   assert.ok(buildAiLearningContext(restored, '8 direction character pose row-major', 2000).includes('[decision]'));
 });
 
+test('built-in local production skills retrieve relevant guidance without entering user memory', () => {
+  const memory = createEmptyAiLearningMemory(1);
+  const turnaround = buildAiLearningContext(
+    memory,
+    'Create an eight-direction character turnaround spritesheet with consistent camera identity.',
+    2000,
+  );
+  assert.match(turnaround, /built-in skill.*Eight-direction character and camera continuity/i);
+  assert.doesNotMatch(turnaround, /Safe source-code asset generation/i);
+
+  const imageQa = buildAiLearningContext(memory, 'Validate image alpha, sprite atlas padding and tile seams.', 2000);
+  assert.match(imageQa, /Image and game-texture artifact QA/i);
+
+  const characterQa = buildAiLearningContext(
+    memory,
+    'Create an eight direction character turnaround with asymmetry and a held weapon grip in the same hand.',
+    2000,
+  );
+  assert.match(characterQa, /viewer-relative side maps/i);
+  assert.match(characterQa, /grip\/contact/i);
+
+  const spriteQa = buildAiLearningContext(
+    memory,
+    'Validate sprite sheet safe area, pivot, feet baseline, and a seamless 2x2 tile composite.',
+    2000,
+  );
+  assert.match(spriteQa, /safe-area occupancy/i);
+  assert.match(spriteQa, /true 2×2 composite/i);
+
+  const storage = new MemoryStorage();
+  assert.ok(saveAiLearningMemory('built-in-skill-test', memory, storage));
+  assert.equal(loadAiLearningMemory('built-in-skill-test', storage).notes.length, 0);
+});
+
 test('invalid or corrupted storage is ignored without throwing', () => {
   const storage = new MemoryStorage();
   storage.values.set(getAiLearningMemoryStorageKey('bad'), '{broken');
@@ -161,4 +195,28 @@ test('retrieved memory notes are separated by real newline characters', () => {
   const context = buildAiLearningContext(memory, 'Create a character head with Loomis construction.');
   assert.match(context, /\n- \[art-technique\]/);
   assert.doesNotMatch(context, /\\n- \[art-technique\]/);
+});
+
+
+test('hybrid BM25 and cosine retrieval ranks multi-term relevance above repeated-term stuffing', () => {
+  let memory = createEmptyAiLearningMemory(1);
+  memory = addAiLearningNote(memory, {
+    kind: 'art-technique',
+    content: 'Loomis cranial sphere, jaw wedge and facial centerlines guide consistent character head construction.',
+  }, 2).memory;
+  memory = addAiLearningNote(memory, {
+    kind: 'workflow',
+    content: ('sphere '.repeat(36)) + 'unrelated filler words for a long document.',
+  }, 3).memory;
+
+  const matches = rankAiLearningNotes(
+    memory,
+    'Build a character head using Loomis cranial sphere and jaw wedge construction.',
+  );
+  const strong = matches.find((item) => item.note.content.includes('Loomis cranial sphere'));
+  const stuffed = matches.find((item) => item.note.content.includes('unrelated filler words'));
+  assert.ok(strong);
+  assert.ok(stuffed);
+  assert.ok(strong.score > stuffed.score);
+  assert.ok(strong.score >= 0.12 && strong.score <= 1);
 });

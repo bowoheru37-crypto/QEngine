@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   collectPositivePromptMatches,
+  hasNegatedPromptMatch,
   hasPositivePromptMatch,
   isPromptClauseNegatedAt,
   positivePromptMatch,
@@ -38,4 +39,13 @@ test('negation is scoped to the current clause and does not swallow not-only phr
 test('invalid matcher bounds fail closed with stable errors', () => {
   assert.throws(() => isPromptClauseNegatedAt('prompt', 0, 0), /PROMPT_LOOKBEHIND_INVALID/);
   assert.throws(() => collectPositivePromptMatches('prompt', /prompt/, 0), /PROMPT_MATCH_LIMIT_INVALID/);
+});
+
+
+test('negative constraint detection is bounded and remains clause-scoped', () => {
+  assert.equal(hasNegatedPromptMatch('A forest without village or waterfall.', /village/i), true);
+  assert.equal(hasNegatedPromptMatch('A forest without village or waterfall.', /waterfall/i), true);
+  assert.equal(hasNegatedPromptMatch('A village beside a waterfall.', /village/i), false);
+  assert.equal(hasNegatedPromptMatch('No dragon in the background; use a dragon hero.', /dragon/i), true);
+  assert.throws(() => hasNegatedPromptMatch('brief', /brief/, 0), /PROMPT_MATCH_LIMIT_INVALID/);
 });

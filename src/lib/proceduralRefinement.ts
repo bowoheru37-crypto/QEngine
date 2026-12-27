@@ -393,6 +393,97 @@ export function refineProceduralParallaxLayers(
 }
 
 /**
+ * Remove background-coloured fringes around existing transparent sprite edges.
+ * RGB from nearby nearly-opaque pixels is propagated outward for a small bounded
+ * radius; alpha is never changed. This is post-processing only: it does not remove
+ * backgrounds, infer masks or replace a model's transparency capability.
+ *
+ * The one-megapixel cap keeps temporary distance/colour buffers bounded on mobile.
+ */
+export function refineProceduralRgbaAlphaEdges(
+  input: Uint8ClampedArray,
+  width: number,
+  height: number,
+  stages: readonly ProceduralRefinementStage[],
+  radius = 4
+): Uint8ClampedArray {
+  if (!(input instanceof Uint8ClampedArray) || !Number.isInteger(width) || !Number.isInteger(height)
+    || width < 4 || height < 4 || width > 1024 || height > 1024
+    || width * height > 1_048_576 || input.length !== width * height * 4) {
+    throw new TypeError('PROCEDURAL_REFINEMENT_RGBA_ALPHA_INVALID');
+  }
+  if (!Number.isInteger(radius) || radius < 1 || radius > 6) {
+    throw new RangeError('PROCEDURAL_REFINEMENT_RGBA_ALPHA_RADIUS_INVALID');
+  }
+  return runProceduralRefinement(new Uint8ClampedArray(input), stages, (current, stage) => {
+    if (stage.id !== 'consistency') return current;
+    const pixelCount = width * height;
+    const distance = new Uint8Array(pixelCount);
+    distance.fill(255);
+    const nearestRgb = new Uint8ClampedArray(pixelCount * 3);
+    let opaqueAnchors = 0;
+    for (let pixel = 0; pixel < pixelCount; pixel += 1) {
+      const rgbaOffset = pixel * 4;
+      if ((current[rgbaOffset + 3] ?? 0) < 240) continue;
+      distance[pixel] = 0;
+      const rgbOffset = pixel * 3;
+      nearestRgb[rgbOffset] = current[rgbaOffset] ?? 0;
+      nearestRgb[rgbOffset + 1] = current[rgbaOffset + 1] ?? 0;
+      nearestRgb[rgbOffset + 2] = current[rgbaOffset + 2] ?? 0;
+      opaqueAnchors += 1;
+    }
+    if (opaqueAnchors === 0) return current;
+
+    for (let step = 1; step <= radius; step += 1) {
+      for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          const pixel = y * width + x;
+          if (distance[pixel] !== 255) continue;
+          let red = 0;
+          let green = 0;
+          let blue = 0;
+          let neighbors = 0;
+          for (let dy = -1; dy <= 1; dy += 1) {
+            const neighborY = y + dy;
+            if (neighborY < 0 || neighborY >= height) continue;
+            for (let dx = -1; dx <= 1; dx += 1) {
+              if (dx === 0 && dy === 0) continue;
+              const neighborX = x + dx;
+              if (neighborX < 0 || neighborX >= width) continue;
+              const neighbor = neighborY * width + neighborX;
+              if (distance[neighbor] !== step - 1) continue;
+              const rgbOffset = neighbor * 3;
+              red += nearestRgb[rgbOffset] ?? 0;
+              green += nearestRgb[rgbOffset + 1] ?? 0;
+              blue += nearestRgb[rgbOffset + 2] ?? 0;
+              neighbors += 1;
+            }
+          }
+          if (neighbors === 0) continue;
+          const rgbOffset = pixel * 3;
+          nearestRgb[rgbOffset] = Math.round(red / neighbors);
+          nearestRgb[rgbOffset + 1] = Math.round(green / neighbors);
+          nearestRgb[rgbOffset + 2] = Math.round(blue / neighbors);
+          distance[pixel] = step;
+        }
+      }
+    }
+
+    for (let pixel = 0; pixel < pixelCount; pixel += 1) {
+      const rgbaOffset = pixel * 4;
+      const alpha = current[rgbaOffset + 3] ?? 0;
+      const edgeDistance = distance[pixel] ?? 255;
+      if (alpha >= 255 || edgeDistance < 1 || edgeDistance > radius) continue;
+      const rgbOffset = pixel * 3;
+      for (let channel = 0; channel < 3; channel += 1) {
+        current[rgbaOffset + channel] = nearestRgb[rgbOffset + channel] ?? 0;
+      }
+    }
+    return current;
+  });
+}
+
+/**
  * Seam refinement for a decoded RGBA tile/texture. Opposite border bands are
  * blended symmetrically so first/last edge pixels match exactly while the
  * interior remains intact. This is a pixel-boundary operation, not semantic

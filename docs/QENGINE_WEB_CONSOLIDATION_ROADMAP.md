@@ -523,3 +523,74 @@ The current `main` ref was compared with PR #77 merge SHA and returned `identica
   - Push workspace commits and obtain exact-head GitHub Actions green status (`Validate`, `E2E` + 3-run Lighthouse, `Pages Deploy`, `Secret Scanning`, `Firebase Rules`).
   - Complete physical `itel A70` Android Chrome retest (live Google redirect/popup login, logout, touch play, reload persistence), full MP4/WebM/FBX geometry decoding + external `.gltf` dependency packaging, production Express/Upstash Redis operations (`W6`), and legacy `apps/qengine-prompt-studio/` retirement sign-off (`W7`).
 
+
+
+## 2026-12-27 — Local language-generation and offline Prompt Studio implementation delta
+
+**Status: implementation partial; exact-head CI accepted, live-model acceptance pending.**
+
+- Added one optional local text-generation route via a user-run llama.cpp GGUF server, with loopback-only addressing and bounded HTTP protocol handling.
+- Reused the canonical local capability registry, `qengine-local-ai-settings-v1` settings record, Prompt Studio, user-taught memory retrieval and offline game generator. The AI assistant never mutates the structured brief automatically; the user reviews the candidate and explicitly chooses local-only generation.
+- Hosted-provider authentication and requests are bypassed on this explicit local-only action. Existing procedural output remains the offline baseline, not a claim of neural image or photorealistic asset generation.
+- Exact code head `68c077b0d06033accca2cb07798a368fb02c615c` passed all six workflow families. The Pages deploy/smoke subjob was skipped by workflow policy.
+- Keep the roadmap's local AI/visual acceptance gates open until real user-owned GGUF/CORS inference, representative prompt-preservation evaluation, actual art/asset review, and physical low-entry Android profiling are documented. Do not claim self-training, autonomous source mutation, zero compute/power cost, complete bug-free state, or parity with paid frontier models.
+
+**Next dependency-ordered work:** verify local server reachability from the deployed browser origin; build and run a small-model preset matrix by RAM/context budget; evaluate candidate-vs-original prompt preservation; then improve modality-specific procedural/renderer QA only where measured visual/audio/video evidence shows a gap. Keep all model files external and avoid adding parallel pipelines.
+
+
+## 2026-12-27 — Hosted-origin local companion browser security gate
+
+A further acceptance gate was identified after the first local GGUF UI E2E: modern Chrome requires user-granted `loopback-network` Local Network Access permission for a public HTTPS origin to connect to a local model server. Prompt Studio now checks permission state without issuing a request during page load, starts the health check only from explicit user action, and provides denied-state remediation. Keep hosted-origin permission/CORS acceptance open until tested against the deployed QEngine HTTPS page. Do not use deprecated PNA preflight headers as a substitute for browser permission.
+
+
+## 2026-12-27 — Integration acceptance update
+
+**Local GGUF prompt-refinement path: application and CI layer accepted; live-model/device layer pending.**
+
+- Prompt Studio supports opt-in local refinement using a user-run GGUF/llama.cpp service. The reviewed result is routed into the existing offline procedural generator with no hosted provider request.
+- The local connection path is loopback-only and now respects current Chrome Local Network Access permission semantics. No network probe occurs on page load; the user initiates the first request; denied permission shows remediation.
+- Exact head `6d5c00b8bd3dcd6bdea436f9f94a33c30c93b45e`: all six workflow families passed. E2E completed 25 steps; Lighthouse median Performance 98 with Accessibility/Best Practices/SEO 100.
+- Remaining roadmap gate: validate a real GGUF model, actual HTTPS deployment origin and browser permissions/CORS, prompt fidelity, real asset outcomes, and physical low-memory Android performance. The local LLM is not a substitute for neural image/video/audio generation or self-training.
+
+
+## 2026-12-27 — Prompt integrity and bounded local visual advisory milestone
+
+**Implementation / CI acceptance: passed at code head `39dca569fd0dfd397041ed4367505c4943ea71cd`. Live model and device acceptance: pending.**
+
+- Local GGUF assistant now returns compact, additive visual suggestions instead of attempting a complete brief rewrite within an insufficient output-token budget.
+- Original brief remains authoritative. Suggestions enter the existing offline generator through one optional `localRefinementContext` field.
+- Suggestions can add supported semantic environment features, visual detail and adaptive palette hints. Explicit negative prompt clauses block conflicting suggestions; explicit colors and user memory win palette decisions.
+- Gameplay identity and difficulty remain governed by the original prompt and seed; visual refinement uses a separate seed/fingerprint.
+- Unit tests cover constraint hierarchy/negation, repeatable visual advisory, palette precedence and unchanged gameplay fields. Chromium E2E verifies the local-only assistant flow and zero hosted-generation calls. Six workflow families passed.
+- Remaining: live GGUF + model/license review, deployed-origin LNA/CORS test, human-scored prompt/visual artifact comparison, true neural image/audio/video models if required, and physical low-end Android profiling. Do not claim frontier-provider parity or photorealistic quality before artifact review.
+
+
+## 2026-12-27 — Local AI generation roadmap gate update
+
+**Implementation/CI foundation:** current audited branch head `7982fc9e7f95f58bfc23c00c8399ae5867c1f5f8` passed all six workflow families. Documentation updates are being added on the existing PR branch; the resulting new head must receive a fresh exact-head run.
+
+### Completed implementation slices
+- Consolidated prompt semantics, creative variation, art-style profiles, constructive drawing, eight-direction/camera planning, local user-taught memory, local capability admission, offline procedural generators and asset refinement into their existing canonical owners.
+- Kept explicit seed replay deterministic while generating fresh seeds for normal repeated generations; preserve prompt hard constraints and negative clauses, and keep visual variation from mutating gameplay identity.
+- Added/retained local-only optional companion adapters for GGUF language assistance and diffusion image/video generation. Model weights remain external; no paid inference provider or hosted fallback is required for strict local mode.
+- Preserved repository hygiene: no duplicate generator/runtime/manifest, no new dependency or model-weight bundle in this audit.
+
+### Remaining release gates (not complete)
+1. Run a real user-owned GGUF model and local image/video model; verify model files, component weights, runtime compatibility and each license.
+2. Verify the deployed HTTPS QEngine origin can access the user-authorized local companion using current browser Local Network Access permission and CORS behavior; confirm strict offline mode never falls back remotely.
+3. Evaluate a representative prompt × seed × asset-role corpus with human/perceptual scoring for semantic adherence, genuine output diversity, visual quality and repeatability.
+4. Review actual eight-view artifacts for identity anchors, anatomy, bilateral consistency, occlusion, silhouette, scale, pivot and camera/projection correctness; reject mirrored/faked views.
+5. Profile physical low-entry Android memory, CPU/GPU latency, thermal behavior, cancellation and graceful procedural fallback.
+6. Re-run all six workflow families on the final documentation/code head before promotion. PR #116 remains Draft; do not merge based on an earlier commit's green checks.
+
+Photorealistic parity with premium hosted models is not claimed. Procedural assets are the zero-cost baseline; neural quality depends on compatible local models, weights and sufficient user-owned hardware.
+
+
+## 2026-12-27 — CPU-first and connector-isolated local AI policy
+
+- Updated the existing `src/lib/localAiRuntimePolicy.ts`: passive device detection no longer calls `GPU.requestAdapter()` by default. An explicit `{ probeWebGpu: true }` option is required for a user-initiated capability probe.
+- Added `preferWebGpu` to local device signals. WebGPU is selected only when explicitly opted in, the adapter is available, data-saver is off, RAM exceeds the existing conservative threshold, and the model is already local and within budget. WASM/CPU is now the default even on WebGPU-capable devices.
+- Updated the existing policy tests to cover zero GPU probes during passive detection, explicit probing, CPU-first default routing, and explicit WebGPU routing. Existing low-RAM rules-only and no-download/no-network tests remain.
+- No new files, dependencies, model weights, background workers, local servers, hosted model calls or connector runtime dependencies. ChatGPT/GitHub connectors remain development-only for source control and cloud CI; QEngine generation has no connector dependency.
+- Code/test commit: `82bdb483e02271398e12b525d0c5756e8140fccd`. Exact-head CI is pending; do not claim tests pass until this commit's workflows complete.
+- This policy reduces unintended GPU activation; it does not make neural inference feasible on low-end phones. Procedural in-process generation remains the no-server/no-heavy-GPU baseline. Live Android profiling remains open.

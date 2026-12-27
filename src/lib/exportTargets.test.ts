@@ -2,12 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildDesktopExportFiles,
+  buildGodotPbrMaterialPackageEntries,
+  bindGodotPbrMaterialToScene,
   buildMobileCapacitorFiles,
   buildPwaExportFiles,
   extractGameWebBundleFiles,
   sanitizeExportSlug,
 } from './exportTargets';
 import type { GeneratedGame } from '../types/game';
+import type { QEngineAssetRecord } from '../types/assets';
+import { bakeProceduralTextures, type BakedTextureMapName, type EncodedBakedTextureSet } from './bakeTextures';
 
 const SAMPLE_GAME: GeneratedGame = {
   id: 'game-export-1',
@@ -139,4 +143,142 @@ test('extractGameWebBundleFiles splits inline style, script, and SVG into multi-
   assert.equal(surroundManifest.capabilities.audioStreamDestination, true);
   assert.equal(surroundManifest.capabilities.webpSupport, true);
   assert.equal(surroundManifest.capabilities.webmMuxSupport, true);
+});
+
+test('Godot PBR package includes every lossless map and a correctly wired StandardMaterial3D resource', () => {
+  const baked = bakeProceduralTextures({ seed: 31, width: 16, height: 16, material: 'stone' });
+  const names: BakedTextureMapName[] = ['albedo', 'normal', 'orm', 'curvature', 'weathering', 'height'];
+  const blobs = Object.fromEntries(names.map((name) => [
+    name,
+    new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }),
+  ])) as EncodedBakedTextureSet['blobs'];
+  const formats = Object.fromEntries(names.map((name) => [name, 'png'])) as EncodedBakedTextureSet['formats'];
+  const assets = Object.fromEntries(names.map((name, index) => {
+    const prefix = (index + 1).toString(16).padStart(32, '0');
+    const digest = `${prefix}${'a'.repeat(32)}`;
+    const id = `asset_${prefix}`;
+    const asset: QEngineAssetRecord = {
+      id,
+      name: `${name}.png`,
+      path: `assets/image/${id}.png`,
+      kind: 'image',
+      format: 'png',
+      mimeType: 'image/png',
+      sizeBytes: 4,
+      sha256: digest,
+      importedAt: '2026-12-28T00:00:00.000Z',
+      source: 'generated',
+      validation: 'validated',
+      preview: { available: true, mode: 'image' },
+      dependencies: [],
+      width: 16,
+      height: 16,
+    };
+    return [name, asset];
+  })) as Record<BakedTextureMapName, QEngineAssetRecord>;
+  const encoded: EncodedBakedTextureSet = { blobs, formats, totalBytes: 24 };
+  const entries = buildGodotPbrMaterialPackageEntries({ baked, encoded, assets });
+  const byPath = new Map(entries.map((entry) => [entry.path, entry.content]));
+  assert.equal(entries.length, 9);
+  assert.ok(byPath.has(assets.albedo.path));
+  assert.ok(byPath.has(assets.normal.path));
+  assert.ok(byPath.has(assets.orm.path));
+  const material = String(byPath.get('materials/qengine-stone-31.tres'));
+  assert.match(material, /type="StandardMaterial3D"/);
+  assert.match(material, /metallic_texture_channel = 2/);
+  assert.match(material, /roughness_texture_channel = 1/);
+  assert.match(material, /ao_texture_channel = 0/);
+  assert.match(material, new RegExp(assets.albedo.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const manifest = JSON.parse(String(byPath.get('qengine-pbr-material.json'))) as {
+    schema: string; seamless: boolean; maps: Record<string, { format: string }>;
+  };
+  assert.equal(manifest.schema, 'qengine.pbr-material-package/v1');
+  assert.equal(manifest.seamless, true);
+  assert.equal(manifest.maps.normal?.format, 'png');
+});
+
+test('Godot PBR package rejects lossy data maps and unsafe asset paths', () => {
+  const baked = bakeProceduralTextures({ seed: 32, width: 16, height: 16, material: 'metal' });
+  const names: BakedTextureMapName[] = ['albedo', 'normal', 'orm', 'curvature', 'weathering', 'height'];
+  const blobs = Object.fromEntries(names.map((name) => [
+    name,
+    new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }),
+  ])) as EncodedBakedTextureSet['blobs'];
+  const formats = Object.fromEntries(names.map((name) => [name, 'png'])) as EncodedBakedTextureSet['formats'];
+  const assets = Object.fromEntries(names.map((name, index) => {
+    const prefix = (index + 101).toString(16).padStart(32, '0');
+    const digest = `${prefix}${'b'.repeat(32)}`;
+    const id = `asset_${prefix}`;
+    return [name, {
+      id, name: `${name}.png`, path: `assets/image/${id}.png`, kind: 'image', format: 'png',
+      mimeType: 'image/png', sizeBytes: 4, sha256: digest, importedAt: '2026-12-28T00:00:00.000Z',
+      source: 'generated', validation: 'validated', preview: { available: true, mode: 'image' },
+      dependencies: [], width: 16, height: 16,
+    } as QEngineAssetRecord];
+  })) as Record<BakedTextureMapName, QEngineAssetRecord>;
+  const encoded: EncodedBakedTextureSet = { blobs, formats, totalBytes: 24 };
+  const lossy = {
+    ...encoded,
+    blobs: { ...encoded.blobs, normal: new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/webp' }) },
+    formats: { ...encoded.formats, normal: 'webp' as const },
+  };
+  const lossyAssets = {
+    ...assets,
+    normal: { ...assets.normal, format: 'webp' as const, mimeType: 'image/webp', path: `assets/image/${assets.normal.id}.webp` },
+  };
+  assert.throws(() => buildGodotPbrMaterialPackageEntries({ baked, encoded: lossy, assets: lossyAssets }), /ASSET_RECORD_INVALID/);
+  const unsafeAssets = {
+    ...assets,
+    albedo: { ...assets.albedo, path: 'assets/image/../../escape.png' },
+  };
+  assert.throws(() => buildGodotPbrMaterialPackageEntries({ baked, encoded, assets: unsafeAssets }), /ASSET_RECORD_INVALID/);
+});
+
+
+test('Godot PBR binding attaches a material to unassigned 3D mesh nodes and preserves explicit overrides', () => {
+  const scene = [
+    '[gd_scene load_steps=2 format=3]',
+    '',
+    '[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]',
+    '',
+    '[node name="Root" type="Node3D"]',
+    '',
+    '[node name="Body" type="MeshInstance3D" parent="."]',
+    'mesh = SubResource("Box")',
+    '',
+    '[node name="Weapon" type="MeshInstance3D" parent="."]',
+    'material_override = SubResource("WeaponMaterial")',
+    '',
+    '[node name="Crowd" type="MultiMeshInstance3D" parent="."]',
+  ].join('\n');
+  const result = bindGodotPbrMaterialToScene(scene, 'materials/qengine-stone-31.tres');
+  assert.equal(result.boundNodeCount, 2);
+  assert.equal(result.skippedNodeCount, 1);
+  assert.equal(result.resourceId, 'qengine_pbr_1');
+  assert.ok(result.scene.includes('[gd_scene load_steps=3 format=3]'));
+  assert.ok(result.scene.includes('[ext_resource type="Material" path="res://materials/qengine-stone-31.tres" id="qengine_pbr_1"]'));
+  assert.ok(result.scene.includes('material_override = ExtResource("qengine_pbr_1")'));
+  assert.ok(result.scene.includes('material_override = SubResource("WeaponMaterial")'));
+});
+
+test('Godot PBR scene binding is idempotent and uses a collision-free resource ID', () => {
+  const scene = [
+    '[gd_scene load_steps=3 format=3]',
+    '[ext_resource type="Script" path="res://scripts/main.gd" id="qengine_pbr_1"]',
+    '[node name="Root" type="Node3D"]',
+    '[node name="Mesh" type="MeshInstance3D" parent="."]',
+  ].join('\n');
+  const first = bindGodotPbrMaterialToScene(scene, 'materials/qengine-stone-32.tres');
+  assert.equal(first.resourceId, 'qengine_pbr_2');
+  assert.equal(first.boundNodeCount, 1);
+  const replay = bindGodotPbrMaterialToScene(first.scene, 'materials/qengine-stone-32.tres');
+  assert.equal(replay.resourceId, 'qengine_pbr_2');
+  assert.equal(replay.boundNodeCount, 1);
+  assert.equal(replay.scene, first.scene);
+});
+
+test('Godot PBR scene binding rejects malformed scene headers and unsafe material paths', () => {
+  assert.throws(() => bindGodotPbrMaterialToScene('[node name="Root" type="Node3D"]', 'materials/a.tres'), /GODOT_PBR_SCENE_HEADER_INVALID/);
+  assert.throws(() => bindGodotPbrMaterialToScene('[gd_scene load_steps=1 format=3]', '../escape.tres'), /GODOT_PBR_MATERIAL_PATH_INVALID/);
+  assert.throws(() => bindGodotPbrMaterialToScene('[gd_scene format=3]', 'materials/a.tres'), /GODOT_PBR_SCENE_LOAD_STEPS_INVALID/);
 });

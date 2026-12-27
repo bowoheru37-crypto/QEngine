@@ -49,6 +49,7 @@ COPY --from=build --chown=bun:bun /app/server.ts ./server.ts
 COPY --from=build --chown=bun:bun /app/server ./server
 # Runtime API modules now import these shared engine/asset contracts.
 COPY --from=build --chown=bun:bun /app/src/lib ./src/lib
+COPY --from=build --chown=bun:bun /app/src/data ./src/data
 COPY --from=build --chown=bun:bun /app/src/types ./src/types
 COPY --from=build --chown=bun:bun /app/engine/godot ./engine/godot
 COPY --from=build --chown=bun:bun /app/dist ./dist

@@ -354,3 +354,59 @@ describe('project asset ZIP stream cancellation', () => {
     assert.equal(paused, true);
   });
 });
+
+describe('PBR metadata project asset bundle integration', () => {
+  it('round-trips the canonical PBR set metadata record with its referenced maps', async () => {
+  const base = await bundleManifest();
+  const mapAsset = base.assets[0];
+  const roles = ['albedo', 'normal', 'orm', 'curvature', 'weathering', 'height'];
+  const embeddedManifest: QEngineAssetManifestV1 = {
+    ...base,
+    references: roles.map((role) => ({
+      assetId: mapAsset.id,
+      ownerType: 'game',
+      ownerId: 'game_pbr_fixture',
+      role: `pbr.stone.desertRace.42.${role}`,
+    })),
+  };
+  const metadataBytes = new TextEncoder().encode(JSON.stringify(embeddedManifest));
+  const metadataSha = await sha256(metadataBytes);
+  const metadataId = `asset_${metadataSha.slice(0, 32)}`;
+  const metadataAsset: QEngineAssetRecord = {
+    id: metadataId,
+    name: 'qengine-pbrset-stone-desertRace-42.json',
+    path: `assets/project/${metadataId}.json`,
+    kind: 'project',
+    format: 'json',
+    mimeType: 'application/json',
+    sizeBytes: metadataBytes.byteLength,
+    sha256: metadataSha,
+    importedAt: NOW,
+    source: 'generated',
+    validation: 'validated',
+    preview: { available: true, mode: 'json' },
+    dependencies: [],
+  };
+  const outerManifest: QEngineAssetManifestV1 = {
+    ...base,
+    assets: [mapAsset, metadataAsset],
+    references: [],
+  };
+  const mapBlob = new Blob([toOwnedArrayBuffer(PNG_BYTES)], { type: 'image/png' });
+  const metadataBlob = new Blob([toOwnedArrayBuffer(metadataBytes)], { type: 'application/json' });
+  const archive = await createProjectAssetBundle(
+    outerManifest,
+    new Map([[mapAsset.id, mapBlob], [metadataAsset.id, metadataBlob]]),
+  );
+  const parsed = await parseProjectAssetBundle(archive);
+  assert.equal(parsed.files.length, 2);
+  assert.ok(parsed.files.some((file) => file.asset.kind === 'project' && file.asset.format === 'json'));
+  assert.equal(parsed.files.find((file) => file.asset.id === metadataAsset.id)?.blob.size, metadataBytes.byteLength);
+
+  const orphanedManifest: QEngineAssetManifestV1 = { ...outerManifest, assets: [metadataAsset] };
+  await assert.rejects(
+    () => createProjectAssetBundle(orphanedManifest, new Map([[metadataAsset.id, metadataBlob]])),
+    /ASSET_BUNDLE_ASSET_METADATA_MISMATCH/,
+  );
+  });
+});

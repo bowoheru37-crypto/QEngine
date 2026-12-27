@@ -40,8 +40,18 @@ export interface TurnaroundPixelMetrics {
   baselineYRatio: number;
   /** Normalized horizontal centroid [0..1]. */
   centroidXRatio: number;
+  /** Normalized vertical centroid [0..1]. */
+  centroidYRatio: number;
+  /** Normalized top edge [0..1]. */
+  topYRatio: number;
+  /** Normalized subject bounding box width [0..1]. */
+  bboxWidthRatio: number;
   /** Average foreground RGB tuple [0..255]. */
   meanRgb: readonly [number, number, number];
+  /** Rec.709 weighted average luminance [0..255]. */
+  meanLuminance: number;
+  /** Fraction of foreground pixels at or above the Notan light threshold [0..1]. */
+  notanLightRatio: number;
 }
 
 export interface LocalDiffusionTurnaroundConsistencyReport {
@@ -60,6 +70,13 @@ export interface LocalDiffusionTurnaroundConsistencyReport {
   baselineDriftRatio: number | null;
   centroidDriftRatio: number | null;
   maxColorDelta: number | null;
+  verticalCentroidDriftRatio: number | null;
+  topAlignmentDriftRatio: number | null;
+  opposingHeightDiffRatio: number | null;
+  opposingWidthDiffRatio: number | null;
+  heightCoefficientOfVariation: number | null;
+  luminanceDrift: number | null;
+  notanRatioSpread: number | null;
   issues: string[];
   passed: boolean;
 }
@@ -112,7 +129,8 @@ export function measureTurnaroundFrameRgba(
   const bgB = corners.reduce((s, c) => s + c[2], 0) / 4;
 
   let minX = safeW, maxX = -1, minY = safeH, maxY = -1;
-  let sumX = 0, count = 0, sumR = 0, sumG = 0, sumB = 0;
+  let sumX = 0, sumY = 0, count = 0, sumR = 0, sumG = 0, sumB = 0;
+  let sumLuminance = 0, lightPixels = 0;
   const stride = safeW * safeH > 65_536 ? 2 : 1;
 
   for (let y = 0; y < safeH; y += stride) {
@@ -131,9 +149,13 @@ export function measureTurnaroundFrameRgba(
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
       sumX += x;
+      sumY += y;
       sumR += r;
       sumG += g;
       sumB += b;
+      const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      sumLuminance += luminance;
+      if (luminance >= 128) lightPixels += 1;
       count += 1;
     }
   }
@@ -148,7 +170,12 @@ export function measureTurnaroundFrameRgba(
       bboxHeightRatio: 0,
       baselineYRatio: 0,
       centroidXRatio: 0.5,
+      centroidYRatio: 0.5,
+      topYRatio: 0,
+      bboxWidthRatio: 0,
       meanRgb: [0, 0, 0],
+      meanLuminance: 0,
+      notanLightRatio: 0,
     };
   }
   return {
@@ -159,11 +186,16 @@ export function measureTurnaroundFrameRgba(
     bboxHeightRatio: Number(((maxY - minY + 1) / safeH).toFixed(4)),
     baselineYRatio: Number(((maxY + 1) / safeH).toFixed(4)),
     centroidXRatio: Number(((sumX / count) / safeW).toFixed(4)),
+    centroidYRatio: Number(((sumY / count) / safeH).toFixed(4)),
+    topYRatio: Number((minY / safeH).toFixed(4)),
+    bboxWidthRatio: Number(((maxX - minX + 1) / safeW).toFixed(4)),
     meanRgb: [
       Math.round(sumR / count),
       Math.round(sumG / count),
       Math.round(sumB / count),
     ],
+    meanLuminance: Number((sumLuminance / count).toFixed(2)),
+    notanLightRatio: Number((lightPixels / count).toFixed(4)),
   };
 }
 
@@ -233,6 +265,13 @@ export function validateLocalDiffusionTurnaround(
   let baselineDriftRatio: number | null = null;
   let centroidDriftRatio: number | null = null;
   let maxColorDelta: number | null = null;
+  let verticalCentroidDriftRatio: number | null = null;
+  let topAlignmentDriftRatio: number | null = null;
+  let opposingHeightDiffRatio: number | null = null;
+  let opposingWidthDiffRatio: number | null = null;
+  let heightCoefficientOfVariation: number | null = null;
+  let luminanceDrift: number | null = null;
+  let notanRatioSpread: number | null = null;
 
   if (pixelMetrics && pixelMetrics.length === frameCount && frameCount > 0) {
     pixelMetricsStatus = 'measured';
@@ -248,6 +287,36 @@ export function validateLocalDiffusionTurnaround(
       Math.hypot(m.meanRgb[0] - ref[0], m.meanRgb[1] - ref[1], m.meanRgb[2] - ref[2])
     )));
 
+    const verticalCentroids = pixelMetrics.map((m) => m.centroidYRatio);
+    const topEdges = pixelMetrics.map((m) => m.topYRatio);
+    const luminances = pixelMetrics.map((m) => m.meanLuminance);
+    const notanRatios = pixelMetrics.map((m) => m.notanLightRatio);
+    verticalCentroidDriftRatio = Number((Math.max(...verticalCentroids) - Math.min(...verticalCentroids)).toFixed(4));
+    topAlignmentDriftRatio = Number((Math.max(...topEdges) - Math.min(...topEdges)).toFixed(4));
+    luminanceDrift = Number((Math.max(...luminances) - Math.min(...luminances)).toFixed(2));
+    notanRatioSpread = Number((Math.max(...notanRatios) - Math.min(...notanRatios)).toFixed(4));
+
+    const opposingPairs = [[0, 4], [2, 6], [1, 7], [3, 5]] as const;
+    let maxOpposingHeight = 0;
+    let maxOpposingWidth = 0;
+    for (const [aIndex, bIndex] of opposingPairs) {
+      const a = pixelMetrics[aIndex];
+      const b = pixelMetrics[bIndex];
+      if (!a || !b) continue;
+      maxOpposingHeight = Math.max(maxOpposingHeight,
+        Math.abs(a.bboxHeightRatio - b.bboxHeightRatio) /
+          Math.max(0.0001, a.bboxHeightRatio, b.bboxHeightRatio));
+      maxOpposingWidth = Math.max(maxOpposingWidth,
+        Math.abs(a.bboxWidthRatio - b.bboxWidthRatio) /
+          Math.max(0.0001, a.bboxWidthRatio, b.bboxWidthRatio));
+    }
+    opposingHeightDiffRatio = Number(maxOpposingHeight.toFixed(4));
+    opposingWidthDiffRatio = Number(maxOpposingWidth.toFixed(4));
+
+    const meanHeight = heights.reduce((sum, value) => sum + value, 0) / heights.length;
+    const heightVariance = heights.reduce((sum, value) => sum + (value - meanHeight) ** 2, 0) / heights.length;
+    heightCoefficientOfVariation = Number((meanHeight > 0 ? Math.sqrt(heightVariance) / meanHeight : 0).toFixed(4));
+
     if (pixelMetrics.some((m) => m.coverageRatio < 0.02)) {
       issues.push('One or more turnaround views appear empty or nearly blank.');
     }
@@ -262,6 +331,27 @@ export function validateLocalDiffusionTurnaround(
     }
     if (maxColorDelta > 65) {
       issues.push(`Palette drift between views exceeds threshold (ΔRGB=${maxColorDelta}).`);
+    }
+    if (verticalCentroidDriftRatio > 0.08) {
+      issues.push(`Vertical subject-centroid drift too high (${Math.round(verticalCentroidDriftRatio * 100)}%).`);
+    }
+    if (topAlignmentDriftRatio > 0.08) {
+      issues.push(`Top/head alignment drift too high (${Math.round(topAlignmentDriftRatio * 100)}%).`);
+    }
+    if (opposingHeightDiffRatio > 0.14) {
+      issues.push(`Opposing-view silhouette height mismatch too high (${Math.round(opposingHeightDiffRatio * 100)}%).`);
+    }
+    if (opposingWidthDiffRatio > 0.25) {
+      issues.push(`Opposing-view silhouette width mismatch too high (${Math.round(opposingWidthDiffRatio * 100)}%).`);
+    }
+    if (heightCoefficientOfVariation > 0.09) {
+      issues.push(`Cross-view silhouette height coefficient of variation too high (${Math.round(heightCoefficientOfVariation * 100)}%).`);
+    }
+    if (luminanceDrift > 36) {
+      issues.push(`Cross-view luminance drift too high (${Math.round(luminanceDrift)}).`);
+    }
+    if (notanRatioSpread > 0.35) {
+      issues.push(`Cross-view Notan light-ratio spread too high (${Math.round(notanRatioSpread * 100)}%).`);
     }
   }
 
@@ -281,6 +371,13 @@ export function validateLocalDiffusionTurnaround(
     baselineDriftRatio,
     centroidDriftRatio,
     maxColorDelta,
+    verticalCentroidDriftRatio,
+    topAlignmentDriftRatio,
+    opposingHeightDiffRatio,
+    opposingWidthDiffRatio,
+    heightCoefficientOfVariation,
+    luminanceDrift,
+    notanRatioSpread,
     issues,
     passed: issues.length === 0,
   };

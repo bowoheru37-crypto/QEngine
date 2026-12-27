@@ -41,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           token='qengine-ci-agent-token-0123456789-abcdef'
-          docker run -d --rm --name qengine-agent-api-test \
+          docker run -d --name qengine-agent-api-test \
             -p 4176:3000 \
             -e PORT=3000 \
             -e QENGINE_AGENT_API_KEY="$token" \
@@ -49,16 +49,30 @@ jobs:
             qengine-agent-api:test
           cleanup() {
             status=$?
-            if [ "$status" -ne 0 ]; then docker logs qengine-agent-api-test || true; fi
-            docker stop qengine-agent-api-test >/dev/null 2>&1 || true
+            if [ "$status" -ne 0 ]; then
+              echo "::group::QEngine Agent API container logs"
+              docker logs qengine-agent-api-test 2>&1 || true
+              docker inspect qengine-agent-api-test --format '{{json .State}}' || true
+              echo "::endgroup::"
+            fi
+            docker rm -f qengine-agent-api-test >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
+          ready=false
           for attempt in $(seq 1 40); do
-            if curl -fsS http://127.0.0.1:4176/api/health >/tmp/qengine-agent-health.json; then
+            if curl -fsS http://127.0.0.1:4176/api/health >/tmp/qengine-agent-health.json 2>/dev/null; then
+              ready=true
               break
+            fi
+            running=$(docker inspect qengine-agent-api-test --format '{{.State.Running}}' 2>/dev/null || echo false)
+            if [ "$running" != "true" ]; then
+              echo "QEngine Agent API container exited before becoming healthy."
+              docker logs qengine-agent-api-test 2>&1 || true
+              exit 1
             fi
             sleep 2
           done
+          test "$ready" = "true"
           unauthorized_status=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4176/api/agent/health)
           test "$unauthorized_status" = "401"
           curl -fsS http://127.0.0.1:4176/api/agent/health \

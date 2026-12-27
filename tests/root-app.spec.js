@@ -610,6 +610,98 @@ test("Prompt Studio hands the complete browser-game engineering brief to the bro
 
 
 
+test("Prompt Studio runs local GGUF refinement and routes the reviewed result to offline generation only", async ({ page }) => {
+  const localRequests = [];
+  let completionPayload;
+  let hostedGenerationCalls = 0;
+  await page.route("http://127.0.0.1:9931/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    localRequests.push({ method: request.method(), path: url.pathname, headers: request.headers() });
+
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({
+        status: 204,
+        headers: {
+          "access-control-allow-origin": "http://127.0.0.1:3000",
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+          "access-control-allow-headers": "content-type",
+          "access-control-max-age": "600"
+        },
+        body: ""
+      });
+      return;
+    }
+
+    if (url.pathname === "/health" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "http://127.0.0.1:3000" },
+        body: JSON.stringify({ status: "ok" })
+      });
+      return;
+    }
+
+    if (url.pathname === "/v1/chat/completions" && request.method() === "POST") {
+      completionPayload = request.postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "http://127.0.0.1:3000" },
+        body: JSON.stringify({
+          model: "qengine-test-gguf",
+          choices: [{
+            message: {
+              role: "assistant",
+              content: "# Add a moonlit waterfall, layered fog, stone bridge and village silhouettes\\n\\nBuild a playable forest platformer with distinct platforms, a moving camera, readable touch controls, and locally generated offline assets. Preserve all project constraints."
+            },
+            finish_reason: "stop"
+          }]
+        })
+      });
+      return;
+    }
+
+    await route.fulfill({ status: 404, headers: { "access-control-allow-origin": "http://127.0.0.1:3000" }, body: "" });
+  });
+  page.on("request", request => {
+    if (request.url().includes("/api/games/generate-stream")
+      || request.url().includes("/api/ai/assist")) hostedGenerationCalls += 1;
+  });
+
+  // Chrome 160 enforces Loopback Network Access. Grant only this test origin so the mocked llama-server can be reached after the explicit button gesture.
+  await page.context().grantPermissions(["local-network-access"], { origin: "http://127.0.0.1:3000" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Prompt Studio" }).click();
+  const panel = page.getByTestId("local-gguf-assistant");
+  await expect(panel).toBeVisible();
+  expect(localRequests).toHaveLength(0); // No local-network requests are made before an explicit button click.
+
+  const refineButton = panel.getByRole("button", { name: "Perkaya prompt secara lokal" });
+  await page.getByLabel("Nama Proyek").fill("ghp_12345678901234567890");
+  await expect(refineButton).toBeDisabled();
+  await page.getByLabel("Nama Proyek").fill("Offline Forest Platformer");
+
+  await panel.getByRole("button", { name: "Periksa model lokal" }).click();
+  await expect(panel.getByText("Model siap")).toBeVisible();
+
+  await refineButton.click();
+  const candidate = panel.locator("pre");
+  await expect(candidate).toContainText("moonlit waterfall", { timeout: 20_000 });
+  expect(completionPayload?.stream).toBe(false);
+  expect(completionPayload?.messages?.[1]?.content).toContain("Offline Forest Platformer");
+  expect(localRequests.some(request => request.path === "/health" && request.method === "GET")).toBe(true);
+  expect(localRequests.some(request => request.path === "/v1/chat/completions" && request.method === "POST")).toBe(true);
+  expect(localRequests.some(request => Object.keys(request.headers).some(name => name.toLowerCase() === "authorization"))).toBe(false);
+
+  await panel.getByRole("button", { name: "Gunakan catatan & generate game offline" }).click();
+  await expect(page.frameLocator("iframe").locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+  expect(hostedGenerationCalls).toBe(0);
+  const settings = await page.evaluate(() => JSON.parse(localStorage.getItem("qengine-local-ai-settings-v1") || "{}"));
+  expect(settings.languageModelBaseUrl).toBe("http://127.0.0.1:9931");
+});
+
 test("Prompt Studio selects verified repository capabilities and hands the compiled brief to the game generator", async ({ page }) => {
   const submitted = [];
   await page.route("**/api/games/generate-stream", async route => {
@@ -886,13 +978,21 @@ test("Asset Studio generates an image through a mocked private local diffusion r
     .filter({ hasText: "qengine-character-right-90-4242-s8-r6.webp" }).first();
   await expect(generatedAssetRow).toBeVisible();
   await expect(generatedAssetRow).toContainText(/Local diffusion · character · right-90 · 512×512 · 8 base steps \+ 6 second-pass steps · seed 4242/);
-  expect(generationRequest.prompt).toContain('"seed":4242');
-  expect(generationRequest.prompt).toContain('"negative_prompt":"blurry, malformed anatomy, watermark"');
+  const extraArgsMatch = generationRequest.prompt.match(/<sd_cpp_extra_args>([\s\S]*?)<\/sd_cpp_extra_args>/);
+  expect(extraArgsMatch).not.toBeNull();
+  const extraArgsText = (extraArgsMatch?.[1] || '').replaceAll('\\"', '"');
+  const extraArgs = JSON.parse(extraArgsText);
+  expect(extraArgs.seed).toBe(4242);
+  expect(extraArgs.negative_prompt).toMatch(/^blurry, malformed anatomy, watermark,/);
+  expect(extraArgs.negative_prompt).toContain('plastic skin');
+  expect(extraArgs.sample_params.sample_steps).toBe(8);
+  expect(extraArgs.hires.enabled).toBe(true);
+  expect(extraArgs.hires.denoising_strength).toBe(0.28);
+  expect(extraArgs.hires.target_width).toBe(512);
+  expect(extraArgs.hires.target_height).toBe(512);
+  expect(extraArgs.hires.steps).toBe(6);
   expect(generationRequest.prompt).toContain("QEngine asset role: character");
   expect(generationRequest.prompt).toContain("right side view, 90 degree yaw");
-  expect(generationRequest.prompt).toContain('"hires":{"enabled":true');
-  expect(generationRequest.prompt).toContain('"denoising_strength":0.28');
-  expect(generationRequest.prompt).toContain('"target_width":512,"target_height":512,"steps":6');
 
   const assetName = "qengine-character-right-90-4242-s8-r6.webp";
   const pendingAssets = page.getByTestId("inspector-pending-assets");
@@ -915,6 +1015,20 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   const expectedWebpBytes = Buffer.from(webp, "base64");
   expect(Buffer.concat(storedChunks).equals(expectedWebpBytes)).toBe(true);
 
+  // The PBR path must bake, validate, persist and export through the same project asset store.
+  await page.getByRole("button", { name: "Ekspor & Budget" }).click();
+  await page.getByRole("button", { name: "Bake & simpan 6 peta PBR" }).click();
+  await expect(page.getByText(/6 peta tersimpan/)).toBeVisible({ timeout: 45000 });
+  const pbrDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Unduh paket Godot PBR + .tres" }).click();
+  const pbrDownload = await pbrDownloadPromise;
+  expect(pbrDownload.suggestedFilename()).toMatch(/-godot-pbr\.zip$/);
+  const pbrZipChunks = [];
+  for await (const chunk of await pbrDownload.createReadStream()) pbrZipChunks.push(chunk);
+  const pbrZipBytes = Buffer.concat(pbrZipChunks);
+  expect(pbrZipBytes.length).toBeGreaterThan(1024);
+  expect(pbrZipBytes.subarray(0, 2).toString()).toBe("PK");
+
   // Full reload, reopen the same local game, then verify persisted metadata, preview and exact Blob bytes.
   await page.reload();
   await page.getByRole("button", { name: "Arcade", exact: true }).click();
@@ -926,6 +1040,14 @@ test("Asset Studio generates an image through a mocked private local diffusion r
   const recoveredLibrary = page.getByTestId("project-asset-library");
   const recoveredRow = recoveredLibrary.getByTestId("project-asset-library-list").locator("li").filter({ hasText: assetName });
   await expect(recoveredRow).toHaveAttribute("data-asset-source", "generated");
+  const recoveredPbrManifest = recoveredLibrary.getByTestId("project-asset-library-list")
+    .locator("li").filter({ hasText: /qengine-pbrset-.*\.json/ }).first();
+  await expect(recoveredPbrManifest).toBeVisible();
+  await expect(recoveredPbrManifest).toContainText("JSON");
+  await expect(recoveredPbrManifest).toContainText("Data");
+  const recoveredPbrMap = recoveredLibrary.getByTestId("project-asset-library-list")
+    .locator("li").filter({ hasText: /qengine-.*-albedo-\d+\.png/ }).first();
+  await expect(recoveredPbrMap).toBeVisible();
   await recoveredRow.getByRole("button").click();
   const recoveredPreview = recoveredLibrary.getByTestId("project-asset-preview");
   await expect(recoveredPreview.locator(`img[alt="${assetName}"]`)).toBeVisible();

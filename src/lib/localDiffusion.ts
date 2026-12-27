@@ -6,7 +6,9 @@
 import { buildConstructiveDrawingPlan } from './constructiveDrawing';
 import { CAMERA_VIEW_PRESETS, type CameraViewPreset } from './cameraDirections';
 import { createCreativeSeed32, hashString32 } from './proceduralRefinement';
+import { hasPositivePromptMatch } from './promptSemantics';
 import { base64ToBytes, bytesToBase64, MAX_SINGLE_ASSET_BYTES } from './gameAssets';
+import { VISUAL_LEXICON, buildNegative, resolveVisualPreset, selectVisualTerms, type VisualTier } from './visualLexicon.ts';
 
 export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture' | 'sprite' | 'spritesheet' | 'tile' | 'atlas' | 'vfx';
 
@@ -68,6 +70,41 @@ const LOCAL_TILE_DISTRIBUTION_VARIATIONS = [
   'use sparse and dense micro-clusters in a balanced field with no isolated focal motif',
 ] as const;
 
+const LOCAL_LINE_LANGUAGE_VARIATIONS = [
+  'use clean controlled contours with selective line-weight changes at focal edges',
+  'use variable ink weight and lost edges to separate near and far forms',
+  'use painterly lost-and-found edges with a few crisp structural accents',
+  'use precise technical contours and restrained internal linework',
+  'use expressive gesture-led strokes while keeping anatomy and silhouette readable',
+  'prioritize a strong outer silhouette and simplify secondary internal marks',
+  'use soft edge transitions with minimal hard outlines except at focal boundaries',
+] as const;
+
+const LOCAL_ART_DIRECTOR_VARIATIONS = [
+  'form-and-gesture direction: prioritize clear construction, rhythm and believable weight',
+  'atelier-painter direction: organize value masses, edge control and material transitions',
+  'cinematic-worldbuilder direction: establish atmosphere, scale cues and a readable focal story',
+  'graphic-designer direction: simplify shape hierarchy, contrast and negative space',
+  'material-sculptor direction: make surface response follow the underlying three-dimensional form',
+  'architectural-draughtsperson direction: emphasize structural rhythm, proportion and perspective',
+] as const;
+
+const LOCAL_SILHOUETTE_VARIATIONS = [
+  'mass contrast: separate primary, secondary and background shapes with clear value groups',
+  'graphic shape language: use simple distinctive masses without changing subject identity',
+  'anatomical flow: align limb, torso and gesture contours with believable form direction',
+  'architectural rhythm: repeat structural masses with controlled spacing and scale',
+  'layered overlap: establish depth through deliberate overlap without hiding required forms',
+  'negative-space design: keep gaps between important forms distinct and readable',
+] as const;
+
+const LOCAL_DETAIL_DENSITY_VARIATIONS = [
+  'sparse focal detail: reserve the finest detail for one or two important areas',
+  'balanced detail: distribute detail according to material and visual hierarchy',
+  'ornamental detail: concentrate decorative motifs at structural and costume boundaries',
+  'micro-dense detail: add fine controlled surface information without noisy uniform texture',
+] as const;
+
 const LOCAL_ROLE_INVARIANTS: Record<LocalDiffusionAssetRole, string> = {
   scene: 'Keep playable paths, landmark readability, horizon and foreground/midground/background order coherent; do not add HUD.',
   character: 'Lock identity, anatomy, pose, silhouette, costume structure, held props, handedness and asymmetric identity markers across views; add no limbs or accessories.',
@@ -97,17 +134,19 @@ function buildLocalDiffusionVariationDirective(
   const choose = <T,>(axis: string, values: readonly T[]): T =>
     values[hashString32(key + '|' + axis) % values.length]!;
 
-  const compositionExplicit = /\b(?:composition|framing|frame layout|centered|centred|symmetr(?:y|ical)|asymmetr(?:y|ical)|rule of thirds|negative space|diagonal layout|left aligned|right aligned|foreground framing|top.?down layout)\b/i.test(prompt);
-  const lightingExplicit = /\b(?:lighting|light source|key light|fill light|rim light|backlight|backlit|side.?lit|shadow|moonlit|daylight|night(?:time)?|sunrise|sunset|dawn|dusk|overcast|softbox|neon lighting)\b/i.test(prompt);
-  const surfaceExplicit = /\b(?:material|roughness|metallic|matte|glossy|weathered|worn|polished|brushed|fabric|cloth|leather|wood|wooden|stone|marble|glass|bronze|steel|copper|fur|feather|scale|skin|patina|seam|embroidery|PBR)\b/i.test(prompt);
+  const explicitlyMatches = (pattern: RegExp): boolean => hasPositivePromptMatch(prompt, pattern);
+  const compositionExplicit = explicitlyMatches(/\b(?:composition|framing|frame layout|centered|centred|symmetr(?:y|ical)|asymmetr(?:y|ical)|rule of thirds|negative space|diagonal layout|left aligned|right aligned|foreground framing|top.?down layout)\b/i);
+  const lightingExplicit = explicitlyMatches(/\b(?:lighting|light source|key light|fill light|rim light|backlight|backlit|side.?lit|shadow|moonlit|daylight|night(?:time)?|sunrise|sunset|dawn|dusk|overcast|softbox|neon lighting)\b/i);
+  const surfaceExplicit = explicitlyMatches(/\b(?:material|roughness|metallic|matte|glossy|weathered|worn|polished|brushed|fabric|cloth|leather|wood|wooden|stone|marble|glass|bronze|steel|copper|fur|feather|scale|skin|patina|seam|embroidery|PBR)\b/i);
+  const lineExplicit = explicitlyMatches(/\b(?:line language|linework|line weight|outline|outlines|contour|contours|ink|stroke|strokes|crosshatch|cross-hatch|no outline|without outline|tanpa garis)\b/i);
+  const directorExplicit = explicitlyMatches(/\b(?:art director|art direction|atelier|cinematic|graphic design|material study|architectural draught|architectural drawing|gesture drawing|form and gesture|painterly)\b/i);
+  const silhouetteExplicit = explicitlyMatches(/\b(?:silhouette|shape language|mass contrast|anatomical flow|negative shape|negative space|readable outline)\b/i);
+  const detailExplicit = explicitlyMatches(/\b(?:detail density|detail level|micro.?detail|micro.?dense|ornamental|sparse focal detail|focal detail|sparse detail|balanced detail|minimal detail|low detail|high detail|fine detail)\b/i);
 
   const tileLike = role === 'texture' || role === 'tile';
   const composition = compositionExplicit
     ? 'retain the composition and framing specified by the user'
-    : choose(
-        'composition',
-        tileLike ? LOCAL_TILE_DISTRIBUTION_VARIATIONS : LOCAL_COMPOSITION_VARIATIONS
-      );
+    : choose('composition', tileLike ? LOCAL_TILE_DISTRIBUTION_VARIATIONS : LOCAL_COMPOSITION_VARIATIONS);
   const lighting = lightingExplicit
     ? 'retain the lighting and time-of-day specified by the user'
     : tileLike
@@ -116,9 +155,80 @@ function buildLocalDiffusionVariationDirective(
   const surface = surfaceExplicit
     ? 'retain the material, finish and surface features specified by the user'
     : choose('surface', LOCAL_SURFACE_VARIATIONS);
+  const lineLanguage = lineExplicit
+    ? 'retain the line, contour and edge treatment specified by the user'
+    : choose('line-language', LOCAL_LINE_LANGUAGE_VARIATIONS);
+  const artDirector = directorExplicit
+    ? 'retain the artistic direction and visual discipline specified by the user'
+    : choose('art-director', LOCAL_ART_DIRECTOR_VARIATIONS);
+  const silhouette = silhouetteExplicit
+    ? 'retain the silhouette and shape construction specified by the user'
+    : choose('silhouette', LOCAL_SILHOUETTE_VARIATIONS);
+  const detailDensity = detailExplicit
+    ? 'retain the requested detail density and ornament level'
+    : choose('detail-density', LOCAL_DETAIL_DENSITY_VARIATIONS);
 
   return 'Creative exploration (deterministic set seed ' + (seed >>> 0) + '): composition ' + composition +
-    '; lighting ' + lighting + '; surface ' + surface + '. ' + LOCAL_ROLE_INVARIANTS[role];
+    '; lighting ' + lighting + '; surface ' + surface + '; line language ' + lineLanguage +
+    '; art director ' + artDirector + '; silhouette ' + silhouette + '; detail density ' + detailDensity +
+    '. ' + LOCAL_ROLE_INVARIANTS[role];
+}
+
+function resolveLocalVisualTags(prompt: string, role: LocalDiffusionAssetRole, presetTags: readonly string[]): string[] {
+  const normalized = prompt.normalize('NFC').toLocaleLowerCase('en-US');
+  const tags = new Set<string>(['all', role, ...presetTags]);
+  for (const term of VISUAL_LEXICON.terms) {
+    for (const tag of term.tags) {
+      if (tag !== 'all' && !tags.has(tag) && normalized.includes(tag.toLocaleLowerCase('en-US'))) tags.add(tag);
+    }
+  }
+  return [...tags];
+}
+
+/** Lexicon guidance is prompt-only; actual effects still depend on the local model/runtime. */
+export function buildLocalDiffusionVisualDirection(
+  prompt: string,
+  role: LocalDiffusionAssetRole,
+  tier: VisualTier = 'balanced',
+  budgetChars = 900,
+): { presetId: string | null; tags: string[]; positive: string; negativePrompt: string; selectedTermIds: string[] } {
+  const preset = resolveVisualPreset(prompt);
+  const tags = resolveLocalVisualTags(prompt, role, preset?.preset.tags ?? []);
+  const selection = selectVisualTerms(VISUAL_LEXICON, [prompt, preset?.preset.mood ?? '', role].join(', '), tags, tier, budgetChars);
+  return {
+    presetId: preset?.id ?? null,
+    tags,
+    positive: selection.prompt,
+    negativePrompt: buildNegative(tags),
+    selectedTermIds: selection.terms.map((term) => term.id),
+  };
+}
+
+/** Merge the user's negative clauses first, then add tag-specific lexicon exclusions. */
+export function buildLocalDiffusionNegativePrompt(
+  prompt: string,
+  role: LocalDiffusionAssetRole,
+  userNegative = '',
+  tier: VisualTier = 'balanced',
+  maxLength = 1200,
+): string {
+  if (!Number.isSafeInteger(maxLength) || maxLength < 0 || maxLength > 6000) {
+    throw new RangeError('LOCAL_DIFFUSION_NEGATIVE_BUDGET_INVALID');
+  }
+  const direction = buildLocalDiffusionVisualDirection(prompt, role, tier, 0);
+  const candidates = [...userNegative.split(/[,;\n]+/), ...direction.negativePrompt.split(',')];
+  const selected: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of candidates) {
+    const phrase = raw.trim().replace(/\s+/g, ' ');
+    const key = phrase.toLocaleLowerCase('en-US');
+    if (!phrase || seen.has(key)) continue;
+    const next = [...selected, phrase].join(', ');
+    if (next.length > maxLength) continue;
+    selected.push(phrase);
+    seen.add(key);
+  }
+  return selected.join(', ');
 }
 
 /** Add role-specific art direction without changing the user's original brief. */
@@ -151,7 +261,12 @@ export function buildLocalDiffusionPrompt(
     ...(construction.photorealismProfile.enabled ? [`Photorealism review: ${construction.photorealismProfile.constructionPasses.slice(0, 6).join(' -> ')}; material channels ${construction.photorealismProfile.materialChannels.slice(0, 3).join(', ')}; evidence boundary=${construction.photorealismProfile.evidenceBoundary}. planner guidance only, not a guarantee of photorealistic output.`] : []),
   ].filter(Boolean).join('\n');
   const extraBlock = cleanExtra ? `\n${cleanExtra}` : '';
-  const result = `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\n${variationDirective}${constructionDirective}${extraBlock}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nPreserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
+  const fixedPromptLength = brief.length + LOCAL_DIFFUSION_ROLE_DIRECTIVES[role].length +
+    variationDirective.length + constructionDirective.length + extraBlock.length + getCameraDirective(cameraView).length + 500;
+  const visualBudget = Math.max(0, Math.min(900, MAX_PROMPT_LENGTH - fixedPromptLength));
+  const visualDirection = buildLocalDiffusionVisualDirection(brief, role, 'balanced', visualBudget);
+  const lexiconDirective = visualDirection.positive ? `\nVisual Lexicon v2 (${visualDirection.presetId ?? 'scene-adaptive'} preset; 900-character token budget): ${visualDirection.positive}. These are conditioning hints, not runtime effects.` : '';
+  const result = `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\n${variationDirective}${constructionDirective}${lexiconDirective}${extraBlock}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nPreserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
   if (result.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_PROMPT_INVALID');
   return result;
 }

@@ -1,0 +1,3342 @@
+{
+  "name": "qengine-visual-lexicon",
+  "version": 2,
+  "totalTerms": 170,
+  "categories": {
+    "material": 22,
+    "lighting": 20,
+    "shadow": 7,
+    "reflection": 6,
+    "water": 9,
+    "atmosphere": 14,
+    "post": 12,
+    "weathering": 8,
+    "nature": 9,
+    "character": 9,
+    "vfx": 9,
+    "camera": 15,
+    "quality": 13,
+    "composition": 9,
+    "noise": 8
+  },
+  "conflicts": [
+    [
+      "acesToneMapping",
+      "agxToneMapping"
+    ],
+    [
+      "shallowDOF",
+      "deepFocus"
+    ],
+    [
+      "anamorphic",
+      "focalLength"
+    ],
+    [
+      "orenNayar",
+      "burleyDiffuse"
+    ],
+    [
+      "fxaa",
+      "smaa",
+      "taa",
+      "msaa"
+    ]
+  ],
+  "presets": {
+    "desertRace": {
+      "tags": [
+        "desert",
+        "vehicle",
+        "outdoor",
+        "sunset"
+      ],
+      "mood": "golden hour desert canyon buggy race, dust in raking sunlight"
+    },
+    "duniakuOpenWorld": {
+      "tags": [
+        "openworld",
+        "jungle",
+        "village",
+        "foliage",
+        "outdoor"
+      ],
+      "mood": "lush Indonesian open world, village paths, rice fields, morning mist"
+    },
+    "villageMarket": {
+      "tags": [
+        "village",
+        "street",
+        "character",
+        "building"
+      ],
+      "mood": "Indonesian traditional market morning, warm practical light, busy depth layers"
+    },
+    "horrorGhost": {
+      "tags": [
+        "horror",
+        "night",
+        "interior",
+        "character"
+      ],
+      "mood": "beautiful ghost encounter, chiaroscuro, cold moonlight rim, dust motes"
+    },
+    "cuteKitten": {
+      "tags": [
+        "character",
+        "closeup",
+        "portrait"
+      ],
+      "mood": "cute kitten close-up, soft window light, creamy background"
+    },
+    "portraitID": {
+      "tags": [
+        "portrait",
+        "character",
+        "closeup"
+      ],
+      "mood": "Indonesian model portrait, rembrandt light, natural skin texture"
+    },
+    "underwater": {
+      "tags": [
+        "underwater",
+        "water"
+      ],
+      "mood": "underwater light shafts, caustics on sand, floating particles"
+    },
+    "neonNightCity": {
+      "tags": [
+        "night",
+        "street",
+        "neon",
+        "wet",
+        "vehicle"
+      ],
+      "mood": "rainy neon street night, wet asphalt reflections, halation"
+    },
+    "cozyInterior": {
+      "tags": [
+        "interior",
+        "night",
+        "character"
+      ],
+      "mood": "cozy wooden interior, warm practical lamps, dust in light shafts"
+    },
+    "rainJungle": {
+      "tags": [
+        "rain",
+        "jungle",
+        "foliage",
+        "water"
+      ],
+      "mood": "tropical rain jungle, wet leaves, mist between trees"
+    }
+  },
+  "terms": [
+    {
+      "id": "proceduralNoise",
+      "label": "Procedural Noise",
+      "category": "material",
+      "token": "procedural noise texture detail, multi-scale surface variation",
+      "cost": 0,
+      "impact": 8,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "bake 256, fBm 3 oktaf, seed deterministik",
+      "promptable": true
+    },
+    {
+      "id": "normalMapping",
+      "label": "Normal Mapping",
+      "category": "material",
+      "token": "normal mapped surface detail, cracked relief",
+      "cost": 1,
+      "impact": 8,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "Sobel dari height, XY saja Z dihitung ulang",
+      "promptable": true
+    },
+    {
+      "id": "roughnessMap",
+      "label": "Roughness Map",
+      "category": "material",
+      "token": "roughness variation, polished beside matte surfaces",
+      "cost": 0,
+      "impact": 8,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "channel G ORM, jangan tekstur terpisah",
+      "promptable": true
+    },
+    {
+      "id": "ambientOcclusion",
+      "label": "Ambient Occlusion",
+      "category": "lighting",
+      "token": "ambient occlusion in crevices, contact grounding",
+      "cost": 0,
+      "impact": 9,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "bake cavity, SSAO dilarang di potato",
+      "promptable": true
+    },
+    {
+      "id": "softShadows",
+      "label": "Soft Directional Shadows",
+      "category": "shadow",
+      "token": "soft directional shadows, long raking light",
+      "cost": 6,
+      "impact": 9,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "outdoor"
+      ],
+      "note": "potato: blob+sprite skew; balanced: 512 PCF4",
+      "promptable": true
+    },
+    {
+      "id": "subsurfaceScattering",
+      "label": "Subsurface Scattering",
+      "category": "lighting",
+      "token": "subsurface scattering, backlit translucency",
+      "cost": 1,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "character",
+        "foliage",
+        "cloth"
+      ],
+      "note": "wrap lighting 0.4-0.6 + tint backlit",
+      "promptable": true
+    },
+    {
+      "id": "planarReflection",
+      "label": "Planar Reflection",
+      "category": "reflection",
+      "token": "planar reflections on water and wet ground",
+      "cost": 10,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "water",
+        "wet"
+      ],
+      "note": "potato: sprite terbalik+distorsi",
+      "promptable": true
+    },
+    {
+      "id": "waterCaustics",
+      "label": "Water Caustics",
+      "category": "water",
+      "token": "water caustics rippling over submerged surfaces",
+      "cost": 2,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "water"
+      ],
+      "note": "tile bake 2 layer additive, hanya piksel air",
+      "promptable": true
+    },
+    {
+      "id": "fresnelRimLight",
+      "label": "Fresnel Rim Light",
+      "category": "lighting",
+      "token": "fresnel rim light tracing silhouettes",
+      "cost": 1,
+      "impact": 8,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "pow(1-NdotV,3), termurah berdampak besar",
+      "promptable": true
+    },
+    {
+      "id": "volumetricFog",
+      "label": "Volumetric Fog",
+      "category": "atmosphere",
+      "token": "volumetric fog, atmosphere matching horizon color",
+      "cost": 9,
+      "impact": 8,
+      "modes": {
+        "potato": "f",
+        "balanced": "f",
+        "cinematic": "f"
+      },
+      "tags": [
+        "outdoor"
+      ],
+      "note": "tidak pernah raymarch di browser: fog jarak+gradien+layer debu",
+      "promptable": true
+    },
+    {
+      "id": "emissiveBloom",
+      "label": "Emissive Bloom",
+      "category": "post",
+      "token": "emissive bloom on flames and neon",
+      "cost": 5,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "fire",
+        "neon",
+        "night"
+      ],
+      "note": "potato: glow sprite additive",
+      "promptable": true
+    },
+    {
+      "id": "acesToneMapping",
+      "label": "ACES Filmic Tone Mapping",
+      "category": "post",
+      "token": "ACES filmic tone mapping, cinematic color grade",
+      "cost": 1,
+      "impact": 10,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "selalu terakhir sebelum sRGB, exposure 1.0-1.15",
+      "promptable": true
+    },
+    {
+      "id": "albedo",
+      "label": "Albedo / Base Color",
+      "category": "material",
+      "token": "clean albedo base color, no baked lighting",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "sRGB, tanpa shadow/highlight terbakar",
+      "promptable": true
+    },
+    {
+      "id": "bumpMap",
+      "label": "Bump Map",
+      "category": "material",
+      "token": "fine bump micro-relief",
+      "cost": 1,
+      "impact": 4,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "pengganti normal untuk detail sangat halus",
+      "promptable": true
+    },
+    {
+      "id": "metallicMap",
+      "label": "Metallic Map",
+      "category": "material",
+      "token": "metallic mask, bare metal versus dielectric",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "r"
+      },
+      "tags": [
+        "metal",
+        "vehicle"
+      ],
+      "note": "channel B ORM, nilai hampir biner 0/1",
+      "promptable": true
+    },
+    {
+      "id": "heightParallax",
+      "label": "Height / Parallax Occlusion",
+      "category": "material",
+      "token": "parallax occlusion depth in stone and brick",
+      "cost": 3,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "stone",
+        "building"
+      ],
+      "note": "potato: offset UV 1 langkah saja",
+      "promptable": true
+    },
+    {
+      "id": "displacement",
+      "label": "Displacement / Tessellation",
+      "category": "material",
+      "token": "displaced geometry silhouette detail",
+      "cost": 8,
+      "impact": 5,
+      "modes": {
+        "potato": "o",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "terrain",
+        "rock"
+      ],
+      "note": "potato off, siluet dari mesh LOD",
+      "promptable": true
+    },
+    {
+      "id": "curvatureMap",
+      "label": "Curvature Map",
+      "category": "material",
+      "token": "curvature-driven edge highlighting",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "mask induk untuk edge wear dan grime",
+      "promptable": true
+    },
+    {
+      "id": "cavityMap",
+      "label": "Cavity Map",
+      "category": "material",
+      "token": "darkened cavities and recesses",
+      "cost": 0,
+      "impact": 5,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "turunan AO radius kecil",
+      "promptable": true
+    },
+    {
+      "id": "thicknessMap",
+      "label": "Thickness Map",
+      "category": "material",
+      "token": "thickness-driven light transmission",
+      "cost": 0,
+      "impact": 5,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "r"
+      },
+      "tags": [
+        "character",
+        "foliage"
+      ],
+      "note": "mengendalikan kuat SSS per area",
+      "promptable": true
+    },
+    {
+      "id": "emissiveMap",
+      "label": "Emissive Map",
+      "category": "material",
+      "token": "emissive map glowing details",
+      "cost": 1,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "neon",
+        "fire",
+        "tech"
+      ],
+      "note": "pasangan wajib bloom/glow sprite",
+      "promptable": true
+    },
+    {
+      "id": "alphaCutout",
+      "label": "Alpha Cutout / Scissor",
+      "category": "material",
+      "token": "alpha cutout foliage and fences",
+      "cost": 2,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "foliage"
+      ],
+      "note": "opaque pipeline, shadow benar, waspada overdraw",
+      "promptable": true
+    },
+    {
+      "id": "detailNormal",
+      "label": "Detail Normal Map",
+      "category": "material",
+      "token": "tileable micro detail normal, skin pores, fabric weave",
+      "cost": 1,
+      "impact": 6,
+      "modes": {
+        "potato": "b",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "character",
+        "cloth",
+        "closeup"
+      ],
+      "note": "tile kecil 128 diulang, fade by distance",
+      "promptable": true
+    },
+    {
+      "id": "triplanar",
+      "label": "Triplanar Mapping",
+      "category": "material",
+      "token": "triplanar rock texturing, no stretched UVs",
+      "cost": 4,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "rock",
+        "terrain"
+      ],
+      "note": "potato: proyeksi sumbu dominan saja",
+      "promptable": true
+    },
+    {
+      "id": "tilingBreakup",
+      "label": "Anti-Tiling Breakup",
+      "category": "material",
+      "token": "non-repeating texture breakup, macro variation",
+      "cost": 1,
+      "impact": 7,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "r"
+      },
+      "tags": [
+        "terrain",
+        "ground"
+      ],
+      "note": "macro noise skala besar di atas tile kecil",
+      "promptable": true
+    },
+    {
+      "id": "edgeWear",
+      "label": "Edge Wear",
+      "category": "weathering",
+      "token": "edge wear revealing bare material on corners",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "metal",
+        "vehicle",
+        "building"
+      ],
+      "note": "mask curvature cembung + chip noise",
+      "promptable": true
+    },
+    {
+      "id": "grimeDirt",
+      "label": "Grime & Dirt",
+      "category": "weathering",
+      "token": "grime collecting in recesses and gravity streaks",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "mask (1-AO) + streak vertikal",
+      "promptable": true
+    },
+    {
+      "id": "rustCorrosion",
+      "label": "Rust & Corrosion",
+      "category": "weathering",
+      "token": "rust patches, pitting, corrosion streaks",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "metal",
+        "vehicle"
+      ],
+      "note": "metallic 0, roughness 0.85 di area karat",
+      "promptable": true
+    },
+    {
+      "id": "dustLayer",
+      "label": "Dust Layer",
+      "category": "weathering",
+      "token": "settled dust on upward facing surfaces",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "r"
+      },
+      "tags": [
+        "desert",
+        "interior"
+      ],
+      "note": "mask normal.y, warna tanah lokal",
+      "promptable": true
+    },
+    {
+      "id": "wetness",
+      "label": "Wetness & Puddles",
+      "category": "weathering",
+      "token": "wet surfaces, puddle reflections, darkened soaked ground",
+      "cost": 3,
+      "impact": 8,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "rain",
+        "street"
+      ],
+      "note": "roughness turun + albedo gelap + refleksi palsu",
+      "promptable": true
+    },
+    {
+      "id": "snowAccumulation",
+      "label": "Snow Accumulation",
+      "category": "weathering",
+      "token": "snow settling on upward surfaces",
+      "cost": 1,
+      "impact": 5,
+      "modes": {
+        "potato": "b",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "winter",
+        "mountain"
+      ],
+      "note": "mask normal.y + noise tepi",
+      "promptable": true
+    },
+    {
+      "id": "mossGrowth",
+      "label": "Moss & Algae Growth",
+      "category": "weathering",
+      "token": "moss in damp shaded crevices",
+      "cost": 0,
+      "impact": 5,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "jungle",
+        "ruin"
+      ],
+      "note": "mask AO + kelembapan + sisi teduh",
+      "promptable": true
+    },
+    {
+      "id": "decals",
+      "label": "Decals",
+      "category": "weathering",
+      "token": "weathering decals, stains, cracks, signage",
+      "cost": 2,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "building",
+        "street"
+      ],
+      "note": "potato: quad datar, bukan proyeksi volume",
+      "promptable": true
+    },
+    {
+      "id": "vertexSplat",
+      "label": "Vertex Paint / Splat Map",
+      "category": "material",
+      "token": "vertex painted material blending, worn paths",
+      "cost": 1,
+      "impact": 7,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "terrain"
+      ],
+      "note": "4 material 1 draw, mask di vertex color",
+      "promptable": true
+    },
+    {
+      "id": "clearcoat",
+      "label": "Clearcoat",
+      "category": "material",
+      "token": "clearcoat lacquer over paint and wet surfaces",
+      "cost": 3,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "vehicle",
+        "character",
+        "eye"
+      ],
+      "note": "potato: specular lobe kedua murah",
+      "promptable": true
+    },
+    {
+      "id": "sheen",
+      "label": "Cloth Sheen",
+      "category": "material",
+      "token": "fabric sheen, velvet rim glow",
+      "cost": 2,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "cloth",
+        "character"
+      ],
+      "note": "Charlie sheen, palsu: fresnel berwarna kain",
+      "promptable": true
+    },
+    {
+      "id": "anisotropic",
+      "label": "Anisotropic Specular",
+      "category": "material",
+      "token": "anisotropic brushed metal and hair highlights",
+      "cost": 3,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "metal",
+        "hair"
+      ],
+      "note": "highlight memanjang mengikuti arah serat",
+      "promptable": true
+    },
+    {
+      "id": "iridescence",
+      "label": "Iridescence",
+      "category": "material",
+      "token": "iridescent oil slick and insect wing sheen",
+      "cost": 2,
+      "impact": 4,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "fantasy",
+        "insect",
+        "tech"
+      ],
+      "note": "geser hue dari fresnel",
+      "promptable": true
+    },
+    {
+      "id": "transmission",
+      "label": "Transmission",
+      "category": "material",
+      "token": "transmissive glass and liquid volume",
+      "cost": 7,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "glass",
+        "water"
+      ],
+      "note": "potato: alpha + refraction offset palsu",
+      "promptable": true
+    },
+    {
+      "id": "hemisphereAmbient",
+      "label": "Hemisphere Ambient Light",
+      "category": "lighting",
+      "token": "hemisphere sky-ground ambient light",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "langit atas, tanah bawah, pengganti ambient flat",
+      "promptable": true
+    },
+    {
+      "id": "imageBasedLighting",
+      "label": "Image-Based Lighting (IBL)",
+      "category": "lighting",
+      "token": "image based lighting from environment panorama",
+      "cost": 2,
+      "impact": 8,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "potato: gradien langit 3 warna sebagai env",
+      "promptable": true
+    },
+    {
+      "id": "skyLight",
+      "label": "Sky Light",
+      "category": "lighting",
+      "token": "soft skylight fill from above",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "outdoor"
+      ],
+      "note": "pasangan matahari keras",
+      "promptable": true
+    },
+    {
+      "id": "bakedLightmap",
+      "label": "Baked Lightmap GI",
+      "category": "lighting",
+      "token": "baked global illumination lightmaps",
+      "cost": 0,
+      "impact": 8,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "interior",
+        "building"
+      ],
+      "note": "GI gratis runtime, bake saat generate",
+      "promptable": true
+    },
+    {
+      "id": "lightProbes",
+      "label": "Light Probes / Irradiance Volume",
+      "category": "lighting",
+      "token": "light probe ambient for moving characters",
+      "cost": 1,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "potato: 1 probe global dari warna langit",
+      "promptable": true
+    },
+    {
+      "id": "colorBleeding",
+      "label": "Color Bleeding",
+      "category": "lighting",
+      "token": "color bleeding bounce light between surfaces",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "b",
+        "cinematic": "r"
+      },
+      "tags": [
+        "interior",
+        "jungle"
+      ],
+      "note": "tint ambient dari warna tanah/dinding dominan",
+      "promptable": true
+    },
+    {
+      "id": "ssao",
+      "label": "SSAO",
+      "category": "lighting",
+      "token": "screen space ambient occlusion",
+      "cost": 6,
+      "impact": 6,
+      "modes": {
+        "potato": "o",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "Godot: Forward+ saja, Mobile/Compatibility tidak",
+      "promptable": true
+    },
+    {
+      "id": "ssgi",
+      "label": "SSIL / SSGI",
+      "category": "lighting",
+      "token": "screen space indirect lighting",
+      "cost": 8,
+      "impact": 5,
+      "modes": {
+        "potato": "o",
+        "balanced": "o",
+        "cinematic": "r"
+      },
+      "tags": [
+        "interior"
+      ],
+      "note": "Godot Forward+ saja",
+      "promptable": true
+    },
+    {
+      "id": "sdfgi",
+      "label": "SDFGI / VoxelGI",
+      "category": "lighting",
+      "token": "real-time signed distance field global illumination",
+      "cost": 9,
+      "impact": 5,
+      "modes": {
+        "potato": "o",
+        "balanced": "o",
+        "cinematic": "p"
+      },
+      "tags": [
+        "openworld"
+      ],
+      "note": "prompt saja di browser, asli hanya desktop Godot",
+      "promptable": true
+    },
+    {
+      "id": "pathTracing",
+      "label": "Path Tracing",
+      "category": "lighting",
+      "token": "path traced global illumination, multi-bounce light",
+      "cost": 10,
+      "impact": 6,
+      "modes": {
+        "potato": "p",
+        "balanced": "p",
+        "cinematic": "p"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "token prompt gambar, tidak pernah runtime",
+      "promptable": true
+    },
+    {
+      "id": "areaLights",
+      "label": "Area Lights",
+      "category": "lighting",
+      "token": "soft area light window glow",
+      "cost": 4,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "interior",
+        "night"
+      ],
+      "note": "potato: quad emissive + point light",
+      "promptable": true
+    },
+    {
+      "id": "lightFalloff",
+      "label": "Physical Light Falloff",
+      "category": "lighting",
+      "token": "inverse square light falloff, practical lamps",
+      "cost": 1,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "night",
+        "interior"
+      ],
+      "note": "lampu terasa nyata, bukan lingkaran flat",
+      "promptable": true
+    },
+    {
+      "id": "bounceFill",
+      "label": "Bounce Fill Light",
+      "category": "lighting",
+      "token": "warm bounce fill from ground",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "outdoor",
+        "character"
+      ],
+      "note": "directional kedua lemah dari bawah",
+      "promptable": true
+    },
+    {
+      "id": "ggxSpecular",
+      "label": "GGX Microfacet Specular",
+      "category": "lighting",
+      "token": "GGX microfacet specular highlight with long tail",
+      "cost": 2,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "potato: Blinn-Phong exponent dari roughness",
+      "promptable": true
+    },
+    {
+      "id": "burleyDiffuse",
+      "label": "Burley / Disney Diffuse",
+      "category": "lighting",
+      "token": "energy conserving rough diffuse, retroreflection",
+      "cost": 1,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "penting untuk tanah/kain kasar",
+      "promptable": true
+    },
+    {
+      "id": "orenNayar",
+      "label": "Oren-Nayar Rough Diffuse",
+      "category": "lighting",
+      "token": "rough diffuse clay and sand shading",
+      "cost": 2,
+      "impact": 4,
+      "modes": {
+        "potato": "f",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "desert",
+        "clay"
+      ],
+      "note": "alternatif Burley, pilih satu",
+      "promptable": true
+    },
+    {
+      "id": "specularOcclusion",
+      "label": "Specular Occlusion",
+      "category": "lighting",
+      "token": "specular occlusion in crevices",
+      "cost": 0,
+      "impact": 5,
+      "modes": {
+        "potato": "b",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "AO juga menekan specular, bukan hanya diffuse",
+      "promptable": true
+    },
+    {
+      "id": "contactShadow",
+      "label": "Contact Shadow",
+      "category": "shadow",
+      "token": "tight contact shadows grounding objects",
+      "cost": 3,
+      "impact": 8,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "potato: blob elips, ini penentu rasa menempel",
+      "promptable": true
+    },
+    {
+      "id": "cascadedShadows",
+      "label": "Cascaded Shadow Maps",
+      "category": "shadow",
+      "token": "cascaded shadow maps crisp near camera",
+      "cost": 7,
+      "impact": 5,
+      "modes": {
+        "potato": "o",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "openworld"
+      ],
+      "note": "potato 1 cascade kecil mengikuti pemain",
+      "promptable": true
+    },
+    {
+      "id": "pcf",
+      "label": "PCF Filtering",
+      "category": "shadow",
+      "token": "percentage closer filtered soft shadow edges",
+      "cost": 2,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "outdoor"
+      ],
+      "note": "4 tap balanced, 9 tap cinematic",
+      "promptable": true
+    },
+    {
+      "id": "pcss",
+      "label": "PCSS Contact Hardening",
+      "category": "shadow",
+      "token": "contact hardening shadows, sharp at touch soft far",
+      "cost": 6,
+      "impact": 6,
+      "modes": {
+        "potato": "o",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "outdoor"
+      ],
+      "note": "penumbra tumbuh dengan jarak caster",
+      "promptable": true
+    },
+    {
+      "id": "shadowBias",
+      "label": "Shadow Bias / Normal Offset",
+      "category": "shadow",
+      "token": "no shadow acne, no peter-panning detachment",
+      "cost": 0,
+      "impact": 5,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "aturan tuning, bukan efek visual",
+      "promptable": false
+    },
+    {
+      "id": "goboDappled",
+      "label": "Gobo / Dappled Light",
+      "category": "shadow",
+      "token": "dappled light through leaves, window gobo patterns",
+      "cost": 1,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "jungle",
+        "interior"
+      ],
+      "note": "tekstur cookie bergerak lambat, sangat murah",
+      "promptable": true
+    },
+    {
+      "id": "ssr",
+      "label": "Screen-Space Reflections",
+      "category": "reflection",
+      "token": "screen space reflections on glossy floors",
+      "cost": 8,
+      "impact": 6,
+      "modes": {
+        "potato": "o",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "wet",
+        "interior"
+      ],
+      "note": "Godot Forward+; potato pakai probe",
+      "promptable": true
+    },
+    {
+      "id": "reflectionProbe",
+      "label": "Reflection Probe Cubemap",
+      "category": "reflection",
+      "token": "reflection probe environment reflections",
+      "cost": 1,
+      "impact": 7,
+      "modes": {
+        "potato": "b",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "cubemap 64 bake, roughness memilih mip",
+      "promptable": true
+    },
+    {
+      "id": "refraction",
+      "label": "Refraction",
+      "category": "reflection",
+      "token": "refraction through glass and water, IOR 1.33-1.5",
+      "cost": 4,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "glass",
+        "water"
+      ],
+      "note": "offset UV dari normal",
+      "promptable": true
+    },
+    {
+      "id": "dispersion",
+      "label": "Chromatic Dispersion",
+      "category": "reflection",
+      "token": "prismatic dispersion in crystal and droplets",
+      "cost": 4,
+      "impact": 4,
+      "modes": {
+        "potato": "f",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "glass",
+        "fantasy"
+      ],
+      "note": "sample RGB offset berbeda",
+      "promptable": true
+    },
+    {
+      "id": "transparentSorting",
+      "label": "Transparency Sorting",
+      "category": "reflection",
+      "token": "correct transparent layering, no sorting artifacts",
+      "cost": 1,
+      "impact": 4,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "aturan pipeline: opaque, cutout, transparan urut jauh-dekat",
+      "promptable": false
+    },
+    {
+      "id": "rayleigh",
+      "label": "Rayleigh Scattering",
+      "category": "atmosphere",
+      "token": "rayleigh blue sky gradient, warm horizon",
+      "cost": 1,
+      "impact": 8,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "outdoor",
+        "sky"
+      ],
+      "note": "gradien 3 stop cukup di potato",
+      "promptable": true
+    },
+    {
+      "id": "mie",
+      "label": "Mie Scattering",
+      "category": "atmosphere",
+      "token": "mie forward scattering halo around sun",
+      "cost": 1,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "outdoor",
+        "sunset"
+      ],
+      "note": "glow matahari dari dot(view,sun) pangkat",
+      "promptable": true
+    },
+    {
+      "id": "aerialPerspective",
+      "label": "Aerial Perspective",
+      "category": "atmosphere",
+      "token": "aerial perspective, distant mountains fade blue",
+      "cost": 1,
+      "impact": 8,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "openworld",
+        "mountain"
+      ],
+      "note": "fog warna langit, bukan putih",
+      "promptable": true
+    },
+    {
+      "id": "heightFog",
+      "label": "Height Fog",
+      "category": "atmosphere",
+      "token": "height fog pooling in valleys",
+      "cost": 2,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "jungle",
+        "valley",
+        "morning"
+      ],
+      "note": "fog kuat di bawah ketinggian tertentu",
+      "promptable": true
+    },
+    {
+      "id": "godRays",
+      "label": "God Rays / Crepuscular Rays",
+      "category": "atmosphere",
+      "token": "crepuscular god rays through canopy and clouds",
+      "cost": 6,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "jungle",
+        "interior",
+        "sunset"
+      ],
+      "note": "potato: quad additive miring dari celah cahaya",
+      "promptable": true
+    },
+    {
+      "id": "sunDisc",
+      "label": "Sun Disc & Halo",
+      "category": "atmosphere",
+      "token": "sun disc with atmospheric halo",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "outdoor",
+        "sky"
+      ],
+      "note": "sprite + halo, jangan bloom saja",
+      "promptable": true
+    },
+    {
+      "id": "cumulusClouds",
+      "label": "Cumulus Clouds",
+      "category": "atmosphere",
+      "token": "volumetric cumulus clouds with silver lining",
+      "cost": 7,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "sky",
+        "outdoor"
+      ],
+      "note": "potato: sprite awan berlapis parallax",
+      "promptable": true
+    },
+    {
+      "id": "cloudShadows",
+      "label": "Cloud Shadows",
+      "category": "atmosphere",
+      "token": "moving cloud shadows over landscape",
+      "cost": 1,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "openworld"
+      ],
+      "note": "noise skala besar menggelapkan tanah, murah sekali",
+      "promptable": true
+    },
+    {
+      "id": "dustMotes",
+      "label": "Dust Motes",
+      "category": "atmosphere",
+      "token": "dust motes floating in light shafts",
+      "cost": 2,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "interior",
+        "jungle"
+      ],
+      "note": "partikel titik additive sangat kecil",
+      "promptable": true
+    },
+    {
+      "id": "rainWeather",
+      "label": "Rain",
+      "category": "atmosphere",
+      "token": "rain streaks, splashes, wet sheen",
+      "cost": 4,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "rain",
+        "street",
+        "jungle"
+      ],
+      "note": "streak sprite miring + splash ring",
+      "promptable": true
+    },
+    {
+      "id": "lightning",
+      "label": "Lightning Flash",
+      "category": "atmosphere",
+      "token": "lightning flash illuminating clouds",
+      "cost": 1,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "storm",
+        "night"
+      ],
+      "note": "ambient flash 80ms + rim",
+      "promptable": true
+    },
+    {
+      "id": "rainbow",
+      "label": "Rainbow / Glory",
+      "category": "atmosphere",
+      "token": "faint rainbow after rain",
+      "cost": 1,
+      "impact": 3,
+      "modes": {
+        "potato": "f",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "rain",
+        "outdoor"
+      ],
+      "note": "busur gradien alpha rendah",
+      "promptable": true
+    },
+    {
+      "id": "starsMoon",
+      "label": "Stars & Moonlight",
+      "category": "atmosphere",
+      "token": "star field, moonlight blue rim",
+      "cost": 1,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "night",
+        "sky"
+      ],
+      "note": "titik bake di sky, cahaya bulan directional biru",
+      "promptable": true
+    },
+    {
+      "id": "gerstnerWaves",
+      "label": "Gerstner Waves",
+      "category": "water",
+      "token": "gerstner waves, sharp crests flat troughs",
+      "cost": 3,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "ocean",
+        "river"
+      ],
+      "note": "3 gelombang potato, 4-8 cinematic",
+      "promptable": true
+    },
+    {
+      "id": "shoreFoam",
+      "label": "Shoreline Foam",
+      "category": "water",
+      "token": "shoreline foam lapping at beach edge",
+      "cost": 2,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "beach",
+        "river"
+      ],
+      "note": "mask kedalaman + noise bergerak",
+      "promptable": true
+    },
+    {
+      "id": "crestFoam",
+      "label": "Whitecap Crest Foam",
+      "category": "water",
+      "token": "whitecap foam on wave crests",
+      "cost": 2,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "ocean"
+      ],
+      "note": "mask Jacobian/ketinggian gelombang",
+      "promptable": true
+    },
+    {
+      "id": "depthAbsorption",
+      "label": "Beer-Lambert Depth Absorption",
+      "category": "water",
+      "token": "depth absorption turquoise shallows to deep navy",
+      "cost": 2,
+      "impact": 8,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "water",
+        "beach"
+      ],
+      "note": "warna dari kedalaman, penentu air meyakinkan",
+      "promptable": true
+    },
+    {
+      "id": "underwaterFog",
+      "label": "Underwater Fog & God Rays",
+      "category": "water",
+      "token": "underwater fog, light shafts, floating particles",
+      "cost": 3,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "underwater"
+      ],
+      "note": "fog teal + partikel plankton",
+      "promptable": true
+    },
+    {
+      "id": "wetSand",
+      "label": "Wet Sand Band",
+      "category": "water",
+      "token": "wet sand dark band at waterline",
+      "cost": 0,
+      "impact": 5,
+      "modes": {
+        "potato": "b",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "beach"
+      ],
+      "note": "pita gelap mengkilap di garis air",
+      "promptable": true
+    },
+    {
+      "id": "ripplesSplash",
+      "label": "Ripples & Splashes",
+      "category": "water",
+      "token": "rain ripples, splash rings, wake foam",
+      "cost": 3,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "rain",
+        "river",
+        "vehicle"
+      ],
+      "note": "ring sprite membesar memudar",
+      "promptable": true
+    },
+    {
+      "id": "waterfallMist",
+      "label": "Waterfall Mist",
+      "category": "water",
+      "token": "waterfall mist spray at plunge pool",
+      "cost": 3,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "waterfall",
+        "jungle"
+      ],
+      "note": "sprite kabut additive di kaki air terjun",
+      "promptable": true
+    },
+    {
+      "id": "terrainHeightmap",
+      "label": "Terrain Heightmap",
+      "category": "nature",
+      "token": "heightmap terrain with carved valleys",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "openworld",
+        "mountain"
+      ],
+      "note": "bake dari ridged fBm + domain warp",
+      "promptable": true
+    },
+    {
+      "id": "hydraulicErosion",
+      "label": "Hydraulic Erosion",
+      "category": "nature",
+      "token": "hydraulic erosion gullies and sediment fans",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "mountain",
+        "desert"
+      ],
+      "note": "simulasi saat generate saja, bukan runtime",
+      "promptable": true
+    },
+    {
+      "id": "foliageCards",
+      "label": "Foliage Alpha Cards",
+      "category": "nature",
+      "token": "alpha card foliage clusters",
+      "cost": 3,
+      "impact": 7,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "jungle",
+        "foliage"
+      ],
+      "note": "waspada overdraw, ini biaya tersembunyi terbesar",
+      "promptable": true
+    },
+    {
+      "id": "windSway",
+      "label": "Wind Sway",
+      "category": "nature",
+      "token": "wind sway bending grass and canopy",
+      "cost": 1,
+      "impact": 7,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "foliage",
+        "grass"
+      ],
+      "note": "vertex bend bobot root-ke-tip",
+      "promptable": true
+    },
+    {
+      "id": "leafTranslucency",
+      "label": "Leaf Translucency",
+      "category": "nature",
+      "token": "backlit leaf translucency, glowing canopy",
+      "cost": 1,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "jungle",
+        "foliage"
+      ],
+      "note": "wrap + tint hijau saat backlit",
+      "promptable": true
+    },
+    {
+      "id": "grassInstancing",
+      "label": "Instanced Grass",
+      "category": "nature",
+      "token": "instanced grass blades, dense ground cover",
+      "cost": 4,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "grass",
+        "field"
+      ],
+      "note": "potato: card rumput chunk, jarak terbatas",
+      "promptable": true
+    },
+    {
+      "id": "impostorLOD",
+      "label": "Impostor / Billboard LOD",
+      "category": "nature",
+      "token": "billboard impostor trees at distance",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "openworld",
+        "forest"
+      ],
+      "note": "LOD jauh 1 quad, hemat draw call",
+      "promptable": true
+    },
+    {
+      "id": "rockScatter",
+      "label": "Rock & Debris Scatter",
+      "category": "nature",
+      "token": "scattered rocks, debris, ground clutter",
+      "cost": 2,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all",
+        "outdoor"
+      ],
+      "note": "instancing, variasi skala rotasi dari seed",
+      "promptable": true
+    },
+    {
+      "id": "pathWear",
+      "label": "Path Wear",
+      "category": "nature",
+      "token": "worn dirt path through grass",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "village",
+        "jungle"
+      ],
+      "note": "splat mask mengikuti spline jalan",
+      "promptable": true
+    },
+    {
+      "id": "skinPores",
+      "label": "Skin Pore Micro-Normal",
+      "category": "character",
+      "token": "skin pore micro texture, natural imperfections",
+      "cost": 1,
+      "impact": 7,
+      "modes": {
+        "potato": "b",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "character",
+        "portrait"
+      ],
+      "note": "tile 128, fade jarak, jangan plastik",
+      "promptable": true
+    },
+    {
+      "id": "dualLobeSkin",
+      "label": "Dual-Lobe Skin Specular",
+      "category": "character",
+      "token": "dual lobe skin specular, oily sheen over soft glow",
+      "cost": 2,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "character",
+        "portrait"
+      ],
+      "note": "dua highlight: tajam + lebar",
+      "promptable": true
+    },
+    {
+      "id": "hairAniso",
+      "label": "Anisotropic Hair Highlight",
+      "category": "character",
+      "token": "anisotropic hair highlight band",
+      "cost": 2,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "character",
+        "portrait"
+      ],
+      "note": "pita highlight mengikuti arah rambut",
+      "promptable": true
+    },
+    {
+      "id": "hairCards",
+      "label": "Hair Cards",
+      "category": "character",
+      "token": "alpha hair cards with strand detail",
+      "cost": 3,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "character"
+      ],
+      "note": "urut transparansi hati-hati",
+      "promptable": true
+    },
+    {
+      "id": "eyeCornea",
+      "label": "Cornea Clearcoat & Catchlight",
+      "category": "character",
+      "token": "wet cornea clearcoat, catchlight in eyes",
+      "cost": 1,
+      "impact": 8,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "character",
+        "portrait"
+      ],
+      "note": "titik catchlight = rasa hidup",
+      "promptable": true
+    },
+    {
+      "id": "irisDetail",
+      "label": "Iris Detail & Limbus Ring",
+      "category": "character",
+      "token": "detailed iris fibers, dark limbus ring",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "character",
+        "portrait"
+      ],
+      "note": "bake tekstur iris prosedural radial",
+      "promptable": true
+    },
+    {
+      "id": "tearLine",
+      "label": "Tear Line Wetness",
+      "category": "character",
+      "token": "wet tear line along lower eyelid",
+      "cost": 1,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "character",
+        "portrait"
+      ],
+      "note": "garis specular tipis",
+      "promptable": true
+    },
+    {
+      "id": "clothWrinkle",
+      "label": "Cloth Wrinkle Normal",
+      "category": "character",
+      "token": "cloth wrinkle normal detail, fabric weave",
+      "cost": 1,
+      "impact": 6,
+      "modes": {
+        "potato": "b",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "character",
+        "cloth"
+      ],
+      "note": "normal tile + wrinkle dari pose",
+      "promptable": true
+    },
+    {
+      "id": "catchlightDesign",
+      "label": "Catchlight Design",
+      "category": "character",
+      "token": "shaped catchlight, window reflection in eyes",
+      "cost": 0,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "portrait"
+      ],
+      "note": "bentuk jendela/ring di mata",
+      "promptable": true
+    },
+    {
+      "id": "softParticles",
+      "label": "Soft Particles",
+      "category": "vfx",
+      "token": "soft particles fading into ground, no hard intersection",
+      "cost": 3,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "smoke",
+        "dust",
+        "fire"
+      ],
+      "note": "potato: fade alpha manual dekat tanah",
+      "promptable": true
+    },
+    {
+      "id": "flipbookSmoke",
+      "label": "Flipbook Smoke & Fire",
+      "category": "vfx",
+      "token": "flipbook smoke and fire sprite animation",
+      "cost": 2,
+      "impact": 7,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "fire",
+        "smoke",
+        "explosion"
+      ],
+      "note": "atlas 4x4 bake prosedural",
+      "promptable": true
+    },
+    {
+      "id": "stretchedSparks",
+      "label": "Stretched Spark Billboards",
+      "category": "vfx",
+      "token": "velocity stretched sparks and embers",
+      "cost": 1,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "fire",
+        "forge",
+        "explosion"
+      ],
+      "note": "billboard memanjang searah gerak",
+      "promptable": true
+    },
+    {
+      "id": "dustPuff",
+      "label": "Dust Puffs",
+      "category": "vfx",
+      "token": "dust puffs kicked up by feet and wheels",
+      "cost": 2,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "desert",
+        "vehicle",
+        "running"
+      ],
+      "note": "sprite lembut alpha rendah, jangan bola krem",
+      "promptable": true
+    },
+    {
+      "id": "embersFireflies",
+      "label": "Embers & Fireflies",
+      "category": "vfx",
+      "token": "drifting embers and fireflies",
+      "cost": 1,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "night",
+        "fire",
+        "jungle"
+      ],
+      "note": "titik additive berkelip",
+      "promptable": true
+    },
+    {
+      "id": "heatHaze",
+      "label": "Heat Haze",
+      "category": "vfx",
+      "token": "heat haze distortion over hot ground and exhaust",
+      "cost": 4,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "desert",
+        "fire",
+        "vehicle"
+      ],
+      "note": "offset UV noise, area kecil saja",
+      "promptable": true
+    },
+    {
+      "id": "trailRibbon",
+      "label": "Trail Ribbons",
+      "category": "vfx",
+      "token": "motion trail ribbons, speed lines",
+      "cost": 2,
+      "impact": 5,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "vehicle",
+        "action"
+      ],
+      "note": "strip mengikuti gerak, fade ekor",
+      "promptable": true
+    },
+    {
+      "id": "debrisChunks",
+      "label": "Debris Chunks",
+      "category": "vfx",
+      "token": "flying debris chunks with rotation",
+      "cost": 2,
+      "impact": 5,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "explosion",
+        "destruction"
+      ],
+      "note": "mesh kecil instanced",
+      "promptable": true
+    },
+    {
+      "id": "shockwave",
+      "label": "Shockwave Ring",
+      "category": "vfx",
+      "token": "shockwave distortion ring",
+      "cost": 3,
+      "impact": 4,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "explosion",
+        "action"
+      ],
+      "note": "ring skala membesar + distorsi",
+      "promptable": true
+    },
+    {
+      "id": "focalLength",
+      "label": "Focal Length Character",
+      "category": "camera",
+      "token": "50mm natural perspective lens",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "p",
+        "balanced": "p",
+        "cinematic": "p"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "24mm ruang luas, 85mm kompresi potret",
+      "promptable": true
+    },
+    {
+      "id": "shallowDOF",
+      "label": "Shallow Depth of Field",
+      "category": "camera",
+      "token": "shallow depth of field, creamy background falloff",
+      "cost": 6,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "portrait",
+        "closeup"
+      ],
+      "note": "potato: blur background layer saja",
+      "promptable": true
+    },
+    {
+      "id": "deepFocus",
+      "label": "Deep Focus",
+      "category": "camera",
+      "token": "deep focus, everything sharp f/11",
+      "cost": 0,
+      "impact": 5,
+      "modes": {
+        "potato": "p",
+        "balanced": "p",
+        "cinematic": "p"
+      },
+      "tags": [
+        "landscape",
+        "openworld"
+      ],
+      "note": "konflik dengan shallow DOF, pilih satu",
+      "promptable": true
+    },
+    {
+      "id": "bokeh",
+      "label": "Bokeh Character",
+      "category": "camera",
+      "token": "creamy bokeh discs, oval anamorphic bokeh",
+      "cost": 5,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "night",
+        "portrait"
+      ],
+      "note": "sprite disc di highlight background",
+      "promptable": true
+    },
+    {
+      "id": "rackFocus",
+      "label": "Rack Focus",
+      "category": "camera",
+      "token": "rack focus shift between subjects",
+      "cost": 4,
+      "impact": 4,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "cinematic",
+        "dialogue"
+      ],
+      "note": "animasi fokus, untuk video",
+      "promptable": true
+    },
+    {
+      "id": "motionBlur",
+      "label": "Motion Blur",
+      "category": "camera",
+      "token": "motion blur, 180 degree shutter",
+      "cost": 5,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "vehicle",
+        "action"
+      ],
+      "note": "potato: streak sprite + blur radial tepi",
+      "promptable": true
+    },
+    {
+      "id": "anamorphic",
+      "label": "Anamorphic Lens",
+      "category": "camera",
+      "token": "anamorphic lens, oval bokeh, horizontal blue flare",
+      "cost": 2,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "f",
+        "cinematic": "r"
+      },
+      "tags": [
+        "cinematic",
+        "night"
+      ],
+      "note": "konflik spherical, pilih satu",
+      "promptable": true
+    },
+    {
+      "id": "lensFlare",
+      "label": "Lens Flare",
+      "category": "camera",
+      "token": "lens flare ghosts and halo",
+      "cost": 2,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "sunset",
+        "night"
+      ],
+      "note": "sprite ghost segaris sumbu matahari",
+      "promptable": true
+    },
+    {
+      "id": "halation",
+      "label": "Halation",
+      "category": "camera",
+      "token": "red-orange halation glow around highlights",
+      "cost": 2,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "night",
+        "portrait",
+        "film"
+      ],
+      "note": "bloom berwarna kemerahan khusus highlight",
+      "promptable": true
+    },
+    {
+      "id": "chromaticAberration",
+      "label": "Chromatic Aberration",
+      "category": "camera",
+      "token": "subtle chromatic aberration at frame edges",
+      "cost": 1,
+      "impact": 4,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "cinematic"
+      ],
+      "note": "offset RGB radial, sangat tipis",
+      "promptable": true
+    },
+    {
+      "id": "vignette",
+      "label": "Vignette",
+      "category": "camera",
+      "token": "gentle vignette darkening frame corners",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "gradien radial, fokus ke tengah",
+      "promptable": true
+    },
+    {
+      "id": "filmGrain",
+      "label": "Film Grain",
+      "category": "camera",
+      "token": "fine film grain, organic texture",
+      "cost": 1,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "cinematic",
+        "night",
+        "portrait"
+      ],
+      "note": "noise per frame alpha 0.03-0.06, menyembunyikan banding",
+      "promptable": true
+    },
+    {
+      "id": "lensDistortion",
+      "label": "Lens Distortion",
+      "category": "camera",
+      "token": "slight barrel distortion wide lens",
+      "cost": 2,
+      "impact": 3,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "wide",
+        "interior"
+      ],
+      "note": "hanya untuk lensa lebar",
+      "promptable": true
+    },
+    {
+      "id": "handheldShake",
+      "label": "Handheld Micro-Shake",
+      "category": "camera",
+      "token": "subtle handheld camera micro movement",
+      "cost": 0,
+      "impact": 4,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "video",
+        "cinematic"
+      ],
+      "note": "noise rotasi sangat kecil, untuk video",
+      "promptable": true
+    },
+    {
+      "id": "blackMist",
+      "label": "Black Mist Diffusion",
+      "category": "camera",
+      "token": "black mist diffusion, soft glowing highlights",
+      "cost": 3,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "portrait",
+        "night"
+      ],
+      "note": "bloom lembut + kontras turun",
+      "promptable": true
+    },
+    {
+      "id": "agxToneMapping",
+      "label": "AgX Tone Mapping",
+      "category": "post",
+      "token": "AgX tone mapping, clean desaturation of bright colors",
+      "cost": 1,
+      "impact": 7,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "alternatif ACES, hue shift lebih kecil; pilih satu",
+      "promptable": true
+    },
+    {
+      "id": "autoExposure",
+      "label": "Auto Exposure / Eye Adaptation",
+      "category": "post",
+      "token": "auto exposure eye adaptation entering dark areas",
+      "cost": 2,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "interior",
+        "cave"
+      ],
+      "note": "lerp exposure lambat",
+      "promptable": true
+    },
+    {
+      "id": "liftGammaGain",
+      "label": "Lift Gamma Gain",
+      "category": "post",
+      "token": "lift gamma gain color balance",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "shadow/midtone/highlight terpisah",
+      "promptable": true
+    },
+    {
+      "id": "splitToning",
+      "label": "Split Toning",
+      "category": "post",
+      "token": "split toning, cool shadows warm highlights",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "cinematic",
+        "sunset"
+      ],
+      "note": "teal-orange versi halus",
+      "promptable": true
+    },
+    {
+      "id": "lutGrade",
+      "label": "3D LUT Grade",
+      "category": "post",
+      "token": "cinematic LUT color grade",
+      "cost": 1,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "LUT 16^3 sebagai tekstur strip",
+      "promptable": true
+    },
+    {
+      "id": "whiteBalance",
+      "label": "White Balance Kelvin",
+      "category": "post",
+      "token": "white balance 5600K daylight, warm practicals",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "suhu warna konsisten antar sumber cahaya",
+      "promptable": true
+    },
+    {
+      "id": "vibrance",
+      "label": "Vibrance over Saturation",
+      "category": "post",
+      "token": "vibrance, protected skin tones",
+      "cost": 0,
+      "impact": 5,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "character",
+        "all"
+      ],
+      "note": "naikkan warna lemah, lindungi kulit",
+      "promptable": true
+    },
+    {
+      "id": "sCurve",
+      "label": "Contrast S-Curve",
+      "category": "post",
+      "token": "filmic S-curve contrast, soft toe and shoulder",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "toe/shoulder lembut, bukan kontras keras",
+      "promptable": true
+    },
+    {
+      "id": "debandDither",
+      "label": "Debanding Dither",
+      "category": "post",
+      "token": "dithered gradients, no color banding",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "sky",
+        "night",
+        "fog"
+      ],
+      "note": "dither 1/255, wajib untuk langit gradien",
+      "promptable": true
+    },
+    {
+      "id": "sharpening",
+      "label": "Sharpening (CAS)",
+      "category": "post",
+      "token": "contrast adaptive sharpening",
+      "cost": 1,
+      "impact": 4,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "setelah upscale, jangan sebelum",
+      "promptable": true
+    },
+    {
+      "id": "fxaa",
+      "label": "FXAA",
+      "category": "quality",
+      "token": "FXAA anti-aliased edges",
+      "cost": 2,
+      "impact": 5,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "termurah, sedikit blur tekstur",
+      "promptable": false
+    },
+    {
+      "id": "smaa",
+      "label": "SMAA",
+      "category": "quality",
+      "token": "SMAA crisp anti-aliased edges",
+      "cost": 3,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "lebih tajam dari FXAA",
+      "promptable": false
+    },
+    {
+      "id": "taa",
+      "label": "TAA Temporal Anti-Aliasing",
+      "category": "quality",
+      "token": "temporal anti-aliasing, stable thin detail",
+      "cost": 4,
+      "impact": 7,
+      "modes": {
+        "potato": "o",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "ghosting pada gerak cepat",
+      "promptable": false
+    },
+    {
+      "id": "msaa",
+      "label": "MSAA",
+      "category": "quality",
+      "token": "MSAA clean geometry edges",
+      "cost": 6,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "potato 2x bila tersedia",
+      "promptable": false
+    },
+    {
+      "id": "dynamicResolution",
+      "label": "Dynamic Resolution Scaling",
+      "category": "quality",
+      "token": "dynamic resolution maintaining frame rate",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "governor menurunkan skala render",
+      "promptable": false
+    },
+    {
+      "id": "fsrUpscale",
+      "label": "Spatial Upscaling (FSR-style)",
+      "category": "quality",
+      "token": "spatial upscaling with edge reconstruction",
+      "cost": 3,
+      "impact": 6,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "render 0.66 lalu upscale+sharpen",
+      "promptable": false
+    },
+    {
+      "id": "mipAniso",
+      "label": "Mipmaps & Anisotropic Filtering",
+      "category": "quality",
+      "token": "anisotropic filtering, sharp ground at grazing angles",
+      "cost": 1,
+      "impact": 7,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "ground",
+        "road"
+      ],
+      "note": "aniso 4x potato, cegah shimmer tanah",
+      "promptable": false
+    },
+    {
+      "id": "textureCompression",
+      "label": "Texture Compression & Atlasing",
+      "category": "quality",
+      "token": "compressed texture atlas, single draw call batches",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "atlas + packing channel",
+      "promptable": false
+    },
+    {
+      "id": "lodSystem",
+      "label": "LOD & HLOD",
+      "category": "quality",
+      "token": "level of detail, distant impostors",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "openworld"
+      ],
+      "note": "tukar mesh by jarak, crossfade",
+      "promptable": false
+    },
+    {
+      "id": "occlusionCulling",
+      "label": "Frustum & Occlusion Culling",
+      "category": "quality",
+      "token": "occlusion culled scene, only visible drawn",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "chunk grid untuk dunia terbuka",
+      "promptable": false
+    },
+    {
+      "id": "instancing",
+      "label": "GPU Instancing",
+      "category": "quality",
+      "token": "instanced repeated props and vegetation",
+      "cost": 0,
+      "impact": 8,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "foliage",
+        "props"
+      ],
+      "note": "satu draw ribuan salinan",
+      "promptable": false
+    },
+    {
+      "id": "overdrawControl",
+      "label": "Overdraw Control",
+      "category": "quality",
+      "token": "minimal transparent overdraw",
+      "cost": 0,
+      "impact": 8,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "musuh utama GPU tile-based mobile",
+      "promptable": false
+    },
+    {
+      "id": "halfPrecision",
+      "label": "Half Precision Shaders",
+      "category": "quality",
+      "token": "mediump half precision fragment math",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "r",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "mediump default, highp hanya posisi/UV/depth",
+      "promptable": false
+    },
+    {
+      "id": "depthLayering",
+      "label": "Foreground-Midground-Background",
+      "category": "composition",
+      "token": "layered depth, foreground framing, distant backdrop",
+      "cost": 0,
+      "impact": 9,
+      "modes": {
+        "potato": "p",
+        "balanced": "p",
+        "cinematic": "p"
+      },
+      "tags": [
+        "all"
+      ],
+      "note": "penentu kedalaman terbesar di prompt",
+      "promptable": true
+    },
+    {
+      "id": "leadingLines",
+      "label": "Leading Lines",
+      "category": "composition",
+      "token": "leading lines guiding eye to subject",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "p",
+        "balanced": "p",
+        "cinematic": "p"
+      },
+      "tags": [
+        "road",
+        "river",
+        "street"
+      ],
+      "note": "jalan/sungai menuju subjek",
+      "promptable": true
+    },
+    {
+      "id": "silhouette",
+      "label": "Silhouette Readability",
+      "category": "composition",
+      "token": "strong silhouette against bright backdrop",
+      "cost": 0,
+      "impact": 8,
+      "modes": {
+        "potato": "p",
+        "balanced": "p",
+        "cinematic": "p"
+      },
+      "tags": [
+        "character",
+        "vehicle",
+        "sunset"
+      ],
+      "note": "subjek terbaca dalam 0.5 detik",
+      "promptable": true
+    },
+    {
+      "id": "goldenHour",
+      "label": "Golden Hour",
+      "category": "composition",
+      "token": "golden hour raking sunlight, long shadows",
+      "cost": 0,
+      "impact": 8,
+      "modes": {
+        "potato": "p",
+        "balanced": "p",
+        "cinematic": "p"
+      },
+      "tags": [
+        "outdoor",
+        "portrait"
+      ],
+      "note": "matahari rendah 10-20 derajat",
+      "promptable": true
+    },
+    {
+      "id": "blueHour",
+      "label": "Blue Hour",
+      "category": "composition",
+      "token": "blue hour twilight, warm practical lights",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "p",
+        "balanced": "p",
+        "cinematic": "p"
+      },
+      "tags": [
+        "night",
+        "village",
+        "street"
+      ],
+      "note": "langit biru + lampu hangat",
+      "promptable": true
+    },
+    {
+      "id": "chiaroscuro",
+      "label": "Chiaroscuro",
+      "category": "composition",
+      "token": "chiaroscuro dramatic light and shadow",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "p",
+        "balanced": "p",
+        "cinematic": "p"
+      },
+      "tags": [
+        "interior",
+        "portrait",
+        "horror"
+      ],
+      "note": "kontras gelap terang dramatis",
+      "promptable": true
+    },
+    {
+      "id": "rembrandt",
+      "label": "Rembrandt Lighting",
+      "category": "composition",
+      "token": "rembrandt triangle light on face",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "p",
+        "balanced": "p",
+        "cinematic": "p"
+      },
+      "tags": [
+        "portrait",
+        "character"
+      ],
+      "note": "segitiga cahaya di pipi teduh",
+      "promptable": true
+    },
+    {
+      "id": "practicalLights",
+      "label": "Practical Lights",
+      "category": "composition",
+      "token": "motivated practical lights visible in frame",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "p",
+        "balanced": "p",
+        "cinematic": "p"
+      },
+      "tags": [
+        "night",
+        "interior",
+        "street"
+      ],
+      "note": "sumber cahaya terlihat, masuk akal",
+      "promptable": true
+    },
+    {
+      "id": "negativeSpace",
+      "label": "Negative Space",
+      "category": "composition",
+      "token": "negative space, subject breathing room",
+      "cost": 0,
+      "impact": 5,
+      "modes": {
+        "potato": "p",
+        "balanced": "p",
+        "cinematic": "p"
+      },
+      "tags": [
+        "portrait",
+        "poster"
+      ],
+      "note": "ruang kosong untuk teks/judul",
+      "promptable": true
+    },
+    {
+      "id": "fbm",
+      "label": "fBm Fractal Noise",
+      "category": "noise",
+      "token": "fractal brownian motion layered detail",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "terrain",
+        "cloud",
+        "texture"
+      ],
+      "note": "oktaf 3 potato, 4 cinematic",
+      "promptable": false
+    },
+    {
+      "id": "ridgedNoise",
+      "label": "Ridged Noise",
+      "category": "noise",
+      "token": "ridged noise sharp mountain crests",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "mountain",
+        "rock"
+      ],
+      "note": "(1-|n|)^2 punggungan tajam",
+      "promptable": false
+    },
+    {
+      "id": "turbulence",
+      "label": "Turbulence / Billow",
+      "category": "noise",
+      "token": "turbulence billowing smoke and cloud forms",
+      "cost": 0,
+      "impact": 5,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "smoke",
+        "cloud",
+        "fire"
+      ],
+      "note": "|noise| lipatan lembah",
+      "promptable": false
+    },
+    {
+      "id": "worley",
+      "label": "Worley / Voronoi Cellular",
+      "category": "noise",
+      "token": "worley cellular cracks, stones, scales",
+      "cost": 0,
+      "impact": 6,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "crack",
+        "stone",
+        "caustics"
+      ],
+      "note": "F2-F1 untuk retakan",
+      "promptable": false
+    },
+    {
+      "id": "domainWarp",
+      "label": "Domain Warping",
+      "category": "noise",
+      "token": "domain warped organic flowing forms",
+      "cost": 0,
+      "impact": 7,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "terrain",
+        "marble",
+        "cloud"
+      ],
+      "note": "fbm(p+fbm(p)) bentuk organik",
+      "promptable": false
+    },
+    {
+      "id": "curlNoise",
+      "label": "Curl Noise Flow",
+      "category": "noise",
+      "token": "curl noise divergence-free flow fields",
+      "cost": 2,
+      "impact": 5,
+      "modes": {
+        "potato": "f",
+        "balanced": "r",
+        "cinematic": "r"
+      },
+      "tags": [
+        "smoke",
+        "water",
+        "particles"
+      ],
+      "note": "aliran tanpa sumber/tenggelam",
+      "promptable": false
+    },
+    {
+      "id": "gaborNoise",
+      "label": "Gabor Noise",
+      "category": "noise",
+      "token": "gabor directional grain, brushed and woven patterns",
+      "cost": 0,
+      "impact": 4,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "metal",
+        "cloth",
+        "wood"
+      ],
+      "note": "grain searah",
+      "promptable": false
+    },
+    {
+      "id": "erosionNoise",
+      "label": "Erosion Noise",
+      "category": "noise",
+      "token": "eroded gullies carved into slopes",
+      "cost": 0,
+      "impact": 5,
+      "modes": {
+        "potato": "b",
+        "balanced": "b",
+        "cinematic": "b"
+      },
+      "tags": [
+        "mountain",
+        "desert"
+      ],
+      "note": "alur erosi mengikuti kemiringan",
+      "promptable": false
+    }
+  ],
+  "runtimeCostBudget": {
+    "potato": 28,
+    "balanced": 55,
+    "cinematic": 110
+  }
+}

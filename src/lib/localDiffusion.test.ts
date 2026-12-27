@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement, refineProceduralSvg, refineProceduralMesh, refineProceduralShader, refineProceduralParallaxLayers, refineProceduralRgbaTile } from './proceduralRefinement.ts';
+import { VISUAL_LEXICON } from './visualLexicon.ts';
+import { createProceduralRefinementSchedule, refineProceduralSignal, runProceduralRefinement, refineProceduralSvg, refineProceduralMesh, refineProceduralShader, refineProceduralParallaxLayers, refineProceduralRgbaAlphaEdges, refineProceduralRgbaTile } from './proceduralRefinement.ts';
 import { CAMERA_ELEVATION_PRESETS, CAMERA_VIEW_PRESETS, EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import {
   buildLocalDiffusionPrompt,
+  buildLocalDiffusionNegativePrompt,
+  buildLocalDiffusionVisualDirection,
   LOCAL_DIFFUSION_CAMERA_VIEWS,
   checkLocalDiffusionServer,
   createLocalDiffusionSeed,
@@ -431,6 +434,32 @@ test('explicit composition, lighting and material constraints are not replaced b
   assert.match(tile, /if the brief explicitly requires directional light, retain it and require a visual seam check/);
 });
 
+test('local diffusion expands seeded art direction across line, art-director, silhouette and detail axes', () => {
+  const brief = 'A fantasy ranger with silver hair and an emerald cloak';
+  const first = buildLocalDiffusionPrompt(brief, 'character', 'front-right-45', 3101, brief);
+  const replay = buildLocalDiffusionPrompt(brief, 'character', 'front-right-45', 3101, brief);
+  const alternate = buildLocalDiffusionPrompt(brief, 'character', 'front-right-45', 3102, brief);
+  const extractAxes = (value: string) => value.split('\n')
+    .find((line) => line.startsWith('Creative exploration (')) ?? '';
+  assert.equal(extractAxes(first), extractAxes(replay));
+  assert.notEqual(extractAxes(first), extractAxes(alternate));
+  assert.match(first, /line language /);
+  assert.match(first, /art director /);
+  assert.match(first, /silhouette /);
+  assert.match(first, /detail density /);
+});
+
+test('explicit line, art-director, silhouette and detail requests lock the added variation axes', () => {
+  const prompt = 'A silver ranger with expressive gesture linework, cinematic art direction, strong anatomical-flow silhouette and sparse focal detail';
+  const result = buildLocalDiffusionPrompt(prompt, 'character', 'front-0', 991, prompt);
+  const variation = result.split('\n').find((line) => line.startsWith('Creative exploration (')) ?? '';
+  assert.match(variation, /retain the line, contour and edge treatment specified by the user/);
+  assert.match(variation, /retain the artistic direction and visual discipline specified by the user/);
+  assert.match(variation, /retain the silhouette and shape construction specified by the user/);
+  assert.match(variation, /retain the requested detail density and ornament level/);
+  assert.doesNotMatch(variation, /variable ink weight and lost edges/);
+});
+
 test('eight-direction turnaround shares the same creative variation while camera views remain distinct', () => {
   const brief = 'A fantasy ranger with a left-cheek scar and a brass lantern in the right hand';
   const front = buildLocalDiffusionPrompt('View 1/8; front orthographic. ' + brief, 'character', 'front-0', 51, brief);
@@ -560,4 +589,87 @@ test('local image generation forwards AbortSignal and stops an in-flight request
   });
   controller.abort();
   await assert.rejects(pending, (error: unknown) => error instanceof DOMException && error.name === 'AbortError');
+});
+
+test('sprite alpha edge refinement removes nearby colour fringe without changing alpha or distant transparent pixels', () => {
+  const width = 7;
+  const height = 7;
+  const input = new Uint8ClampedArray(width * height * 4);
+  for (let pixel = 0; pixel < width * height; pixel += 1) {
+    const offset = pixel * 4;
+    input[offset] = 245;
+    input[offset + 1] = 245;
+    input[offset + 2] = 245;
+    input[offset + 3] = 0;
+  }
+  for (let y = 2; y <= 4; y += 1) {
+    for (let x = 2; x <= 4; x += 1) {
+      const offset = (y * width + x) * 4;
+      input[offset] = 220;
+      input[offset + 1] = 40;
+      input[offset + 2] = 30;
+      input[offset + 3] = 255;
+    }
+  }
+  const softEdgeOffset = (3 * width + 1) * 4;
+  input[softEdgeOffset] = 245;
+  input[softEdgeOffset + 1] = 245;
+  input[softEdgeOffset + 2] = 245;
+  input[softEdgeOffset + 3] = 128;
+  const original = new Uint8ClampedArray(input);
+  const stages = createProceduralRefinementSchedule({ domain: 'sprite', quality: 'balanced', seed: 441 });
+  const refined = refineProceduralRgbaAlphaEdges(input, width, height, stages, 1);
+  const replay = refineProceduralRgbaAlphaEdges(input, width, height, stages, 1);
+
+  assert.deepEqual(refined, replay, 'same image and refinement policy must be deterministic');
+  assert.deepEqual(input, original, 'refinement must not mutate the caller-owned image');
+  assert.deepEqual(Array.from(refined.slice(softEdgeOffset, softEdgeOffset + 4)), [220, 40, 30, 128],
+    'soft-alpha fringe RGB must use nearby foreground colour without changing opacity');
+
+  const distantTransparentOffset = (3 * width) * 4;
+  assert.deepEqual(Array.from(refined.slice(distantTransparentOffset, distantTransparentOffset + 4)), [245, 245, 245, 0],
+    'pixels outside the bounded radius must remain untouched');
+
+  for (let pixel = 0; pixel < width * height; pixel += 1) {
+    assert.equal(refined[pixel * 4 + 3], input[pixel * 4 + 3], 'alpha channel must be preserved exactly');
+  }
+  assert.throws(() => refineProceduralRgbaAlphaEdges(input, width, height, stages, 0), /RGBA_ALPHA_RADIUS_INVALID/);
+  assert.throws(() => refineProceduralRgbaAlphaEdges(input, width, height, stages, 7), /RGBA_ALPHA_RADIUS_INVALID/);
+  assert.throws(() => refineProceduralRgbaAlphaEdges(input, 2048, 2048, stages), /RGBA_ALPHA_INVALID/);
+});
+
+test('local diffusion prompts consume the Visual Lexicon v2 under a bounded conflict-safe budget', () => {
+  const direction = buildLocalDiffusionVisualDirection(
+    'Underwater coral reef scene with clear blue water, sunlight caustics and floating particles',
+    'scene',
+    'balanced',
+  );
+  assert.equal(direction.presetId, 'underwater');
+  assert.ok(direction.selectedTermIds.length > 0);
+  assert.ok(direction.positive.length <= 900);
+  for (const group of VISUAL_LEXICON.conflicts) {
+    assert.ok(group.filter((id) => direction.selectedTermIds.includes(id)).length <= 1,
+      'mutually exclusive lexicon terms must never be selected together');
+  }
+  const prompt = buildLocalDiffusionPrompt(
+    'Underwater coral reef scene with clear blue water and sunlight caustics',
+    'scene',
+    'front-right-45',
+    1402,
+  );
+  assert.match(prompt, /Visual Lexicon v2/);
+  assert.match(prompt, /underwater/i);
+});
+
+test('local diffusion negative prompts merge user exclusions before lexicon constraints', () => {
+  const negative = buildLocalDiffusionNegativePrompt(
+    'A photorealistic fantasy ranger character in a forest',
+    'character',
+    'watermark, subtitles',
+  );
+  assert.ok(negative.startsWith('watermark, subtitles'));
+  assert.match(negative, /plastic skin/i);
+  assert.match(negative, /extra fingers/i);
+  assert.ok(negative.length <= 1200);
+  assert.throws(() => buildLocalDiffusionNegativePrompt('scene', 'scene', '', 'balanced', 9000), /NEGATIVE_BUDGET/);
 });

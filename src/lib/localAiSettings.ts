@@ -15,6 +15,7 @@ import {
 } from './localDiffusion';
 import { CAMERA_VIEW_PRESETS } from './cameraDirections';
 import { MAX_SINGLE_ASSET_BYTES } from './gameAssets';
+import { DEFAULT_LOCAL_LLM_URL, normalizeLocalLlmBaseUrl } from './localLlmCompanion';
 
 export type LocalAiRuntimeMode = 'offline-first' | 'auto' | 'local-diffusion-server';
 export type LocalDiffusionSteps = 4 | 8 | 12 | 20;
@@ -24,6 +25,8 @@ export interface LocalAiSettings {
   schemaVersion: 1;
   mode: LocalAiRuntimeMode;
   diffusionBaseUrl: string;
+  /** Optional local GGUF language model endpoint; loopback only. */
+  languageModelBaseUrl: string;
   lowRamMode: boolean;
   defaultSteps: LocalDiffusionSteps;
   defaultRefinement: LocalDiffusionRefinementMode;
@@ -47,6 +50,7 @@ export interface LocalAiStorageLike {
 
 export const LOCAL_AI_SETTINGS_STORAGE_KEY = 'qengine-local-ai-settings-v1';
 export const DEFAULT_LOCAL_DIFFUSION_URL = 'http://127.0.0.1:8368';
+export const DEFAULT_LOCAL_LANGUAGE_MODEL_URL = DEFAULT_LOCAL_LLM_URL;
 export const DEFAULT_LOCAL_NEGATIVE_PROMPT =
   'blurry, malformed anatomy, extra limbs, fused hands, broken attachments, inconsistent costume, cropped limbs, text, watermark, logo';
 
@@ -100,6 +104,18 @@ export function sanitizeLocalDiffusionUrl(raw: unknown, fallback = DEFAULT_LOCAL
   }
 }
 
+export function sanitizeLocalLanguageModelUrl(
+  raw: unknown,
+  fallback = DEFAULT_LOCAL_LANGUAGE_MODEL_URL,
+): string {
+  if (typeof raw !== 'string' || !raw.trim()) return fallback;
+  try {
+    return normalizeLocalLlmBaseUrl(raw);
+  } catch {
+    return fallback;
+  }
+}
+
 function parseMode(raw: unknown): LocalAiRuntimeMode {
   if (typeof raw === 'string') {
     const normalized = raw.trim().toLowerCase() as LocalAiRuntimeMode;
@@ -137,11 +153,13 @@ export function getDefaultLocalAiSettings(options?: {
   const defaultSteps = parseSteps(env.VITE_LOCAL_DIFFUSION_DEFAULT_STEPS, lowRamMode);
   const maxImageSize = parseMaxImageSize(env.VITE_LOCAL_DIFFUSION_MAX_SIZE, lowRamMode);
   const localMemoryEnabled = env.VITE_LOCAL_AI_MEMORY_ENABLED !== 'false';
+  const languageModelBaseUrl = sanitizeLocalLanguageModelUrl(env.VITE_LOCAL_LLM_URL);
 
   return {
     schemaVersion: 1,
     mode,
     diffusionBaseUrl,
+    languageModelBaseUrl,
     lowRamMode,
     defaultSteps,
     defaultRefinement: lowRamMode ? 'off' : 'balanced',
@@ -196,6 +214,7 @@ export function sanitizeLocalAiSettings(
     schemaVersion: 1,
     mode,
     diffusionBaseUrl: sanitizeLocalDiffusionUrl(obj.diffusionBaseUrl, fallback.diffusionBaseUrl),
+    languageModelBaseUrl: sanitizeLocalLanguageModelUrl(obj.languageModelBaseUrl, fallback.languageModelBaseUrl),
     lowRamMode,
     defaultSteps,
     defaultRefinement,

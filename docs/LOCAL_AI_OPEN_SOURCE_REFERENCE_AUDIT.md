@@ -210,3 +210,221 @@ A focused follow-up search rechecked procedural tile generation, deterministic a
 | [jhodges0845/Asset-Assistant](https://github.com/jhodges0845/Asset-Assistant) | GPL-3.0 Blender add-on, described upstream as pre-alpha with model/motion/playback review still open. | Exclude from the QEngine source tree: GPL boundary, pre-alpha status and overlap with canonical humanoid/asset owners. |
 
 The existing ten-reference baseline above remains the main compatibility matrix. The new candidates do not justify adding packages or copying full projects. Current source/model licenses are separate: a repository's MIT/Apache/GPL code license does not grant rights to its model weights, datasets, generated media or third-party assets.
+
+
+## 2026-12-27 — Connected-repository follow-up and multi-view QA assimilation
+
+### Connected owner repositories inspected
+
+- `MungilEngine` is a large public repository (main README identifies its Web/Android/C99/WASM architecture). Its root `LICENSE` was not found. The inspected `src/engine/multiViewConsistency.ts` (blob `80f0caa25837356c8aa6d0d6ddd462e3634cc783`) implements RGBA turnaround checks for palette, vertical centroid/top alignment, opposing silhouette pairs, height variation, luminance/Notan and humanoid rig symmetry. Because the repository has no root license and the source may include third-party contributions, no code was copied.
+- `graphics-design-editor` README describes a native Android Canvas editor, gesture handling, bitmap LRU, undo/redo, and memory/performance instrumentation. It states "Copyright © 2024 CanvasStyle. All rights reserved."; no root permissive license was found. No source copied.
+- `asset-craft-studio` README describes sprite, spritesheet, tileset, tilemap, atlas and background-removal workflows; no root LICENSE was found. No source copied.
+- `T3d-Engine` README and root LICENSE paths were not available in the inspected default-branch tree. No source copied.
+- The existing source review of `Mungil-engine-prompt-` remains pinned to the MIT generator/character files recorded above. Its large coupled generator suite overlaps QEngine owners; no wholesale port.
+
+### Selective gap adaptation in the existing canonical QEngine owner
+
+QEngine already had `measureTurnaroundFrameRgba` and `validateLocalDiffusionTurnaround` in `src/lib/localDiffusionTurnaround.ts`, including byte budgets, unique frame payloads, dimensions, coverage, scale, baseline, horizontal centering and palette drift. This made a new `multiViewConsistency.ts` file unnecessary.
+
+A measured gap was that the canonical report did not expose vertical centroid/top alignment, opposing-view width/height mismatch, silhouette-height coefficient of variation, mean luminance or Notan light-ratio spread. These metrics were implemented directly in the existing canonical file, with regression tests in its existing test file. This is an original QEngine implementation informed by the gap analysis; no source code was copied from the unlicensed MungilEngine repository.
+
+The checks remain objective pixel statistics, not proof of identity, anatomy correctness, photorealism or artistic quality. Human visual review and real rendered frame inputs are still required. No dependency, new source file, model weight, remote service or second verifier was added.
+
+
+## 2026-12-27 — User-owned repository authorization and new assimilation result
+
+The user confirmed that all GitHub repositories connected to their account are their own projects and authorized selective copy/adaptation into QEngine. Accordingly, missing root LICENSE files in those connected user-owned repositories are not, by themselves, a reason to reject reuse. This authorization does not establish ownership of third-party code, assets, datasets or model weights embedded in those repositories; those still need provenance review.
+
+- MungilEngine/src/engine/multiViewConsistency.ts and src/engine/humanoidGenerator.ts were re-examined. The unique bilateral rig-rest-pose checks were adapted into the existing QEngine offline humanoid generator and test file.
+- The owned Mungil RGBA art-style filter and seeded scene renderer were inspected. Their current output is a bounded raster RGBA buffer and depends on Mungil art-style specifications and image encoding helpers. QEngine's current canonical scene pipeline is SVG-based. No direct renderer transplant was made in this increment because an adapter, output contract, memory budget and visual regression corpus must first be designed against QEngine's existing asset schema.
+- This is a selective adaptation, not a wholesale merge of MungilEngine. No new QEngine source file or dependency was introduced.
+
+## 2026-12-27 — Mature local game-asset pipeline comparison
+
+Inspected MIT-licensed `Noamcelermajer/comfyui-text-to-sprite-mcp` (Sprite Forge), `sprited-ai/sprute`, `JaySpiffy/GameAssetStudio` and `felixturner/hex-map-wfc` README/source/license signals.
+
+- Sprite Forge demonstrates a useful desktop-local 2D post-processing pipeline: alpha cleanup/defringe, real pixel-grid recovery, OKLab palette matching, transparent sprites, sprite atlases, normal maps, multiple candidate ranking and reference-likeness checks. Its source repo is MIT, but models, datasets and bundled assets have separate licenses; its ComfyUI/NVIDIA model workflow is desktop/GPU-oriented and is not a mobile/browser dependency.
+- Sprute demonstrates an 8-direction character + idle/walk/run generation workflow, but its documented Python/ComfyUI/model setup and NVIDIA GPU requirements are far beyond the target low-entry Android browser budget.
+- Spiffy Asset Studio demonstrates a local desktop sprite/world and animation authoring workflow; it is not a lightweight on-device inference runtime.
+- Hex Map WFC demonstrates deterministic constraint-based map generation, but its WebGPU/Three.js renderer would overlap QEngine's scene/runtime ownership and increase GPU dependency surface.
+
+Decision: no repository, application, ComfyUI stack, Python service, package, model weight or duplicate generator was bulk-copied. QEngine already has canonical RGBA tile refinement, asset roles, scene generation, camera/turnaround QA, sprite/atlas schema and local diffusion adapter. Potential future gap work is limited to separately tested pixel-grid, alpha-edge, OKLab palette and normal-map post-processing inside existing canonical asset/refinement owners, with mobile byte/CPU budgets and actual sample assets. No such post-processing is claimed implemented by this comparison.
+
+## 2026-12-27 — RGBA sprite fringe cleanup added to the canonical asset path
+
+A measured QEngine gap was limited RGB de-fringing for images that already contain alpha transparency. This was implemented as an additional domain-native operation in the existing procedural refinement module rather than importing Sprite Forge's ComfyUI/Python pipeline or creating a parallel post-processor.
+
+- Only pixels within the bounded radius of nearly-opaque source pixels receive propagated RGB; alpha remains unchanged.
+- The Asset Studio applies it only to asset roles likely to use transparent cutouts; existing tile/texture seam matching remains a separate option in the same decode/encode pass.
+- A no-op or unavailable browser decoder/encoder preserves the original WebP bytes; this avoids unnecessary lossy re-encoding and keeps the legacy asset summary stable.
+- Exact code head `2bc5ea758fc4383bf138fde70907a32bae679dc0` passed all six workflows. No third-party source code or model weights were copied for this refinement.
+
+## 2026-12-27 — Connected user-repository inventory and selective reuse
+
+The linked GitHub account exposed 17 repositories under `bowoheru37-crypto` during this audit. This is an inventory of accessible repositories, not a claim that every file or contributor dependency has been license-audited. Selection remains based on QEngine's canonical ownership map and the current local-AI/generator scope.
+
+| Repository | Observed source/license status | QEngine disposition |
+|---|---|---|
+| `QEngine` | Active target; PR #116, branch `feat/art-style-intelligence-foundation` | Canonical implementation; preserve `main` and PR history. |
+| `Mungil-engine-prompt-` | MIT; TypeScript engine with generators, art styles, image-to-asset, media processors and procedural systems | Existing shared humanoid geometry and Bytebeat concepts are already represented in QEngine. Art-style, device-profiler, audio and media responsibilities overlap existing QEngine owners; no bulk copy. Raster quantization/background-keying is a possible future gap, subject to pixel-output tests. |
+| `MungilEngine` | Android/Kotlin repository; root LICENSE was not found in this inspection. Draft PR #765 head `f7c8a52d8da620ec46f2e0326608314c1cfd06a3` passed Android JVM/unit, debug/release APK, GLES3 instrumentation API 36, API 21 compatibility, web build/test/security and CodeQL checks; Cloud Run deploy skipped. Physical itel A70 and real GGUF inference remain unverified. | Ten concise skill records selectively adapted into existing QEngine local knowledge retrieval. Android `StorageRepository`, `LocalAiCore`, ViewModel and second index were not copied into the web app. |
+| `Mungil-Engine-v` | React/TypeScript mobile game engine; root LICENSE not found | Audited generator, world variation, device profiler and runtime capabilities. These overlap QEngine prompt/generator/device policy owners; no duplicate module imported. |
+| `DevMber` | Apache-2.0 Android project; includes Bytebeat DSP audio and 2D physics | Bytebeat is already covered by QEngine `src/lib/offlineMusicSynth.ts`; do not add a second synthesizer. Android AudioTrack playback is platform-specific and not copied into the browser path. |
+| `Gengine` | GPL-2.0 | No GPL implementation copied into QEngine. Any future derivative integration requires an explicit copyleft/distribution decision. |
+| `graphics-design-editor` | README states All Rights Reserved; no root LICENSE file found | Android canvas/bitmap editor overlaps asset authoring; no direct code import in this web-focused slice. Review contributor and third-party provenance before reuse. |
+| `asset-craft-studio` | No root LICENSE found; React asset editor | Its sprite/tile/atlas UI overlaps QEngine Asset Studio. No parallel editor or provider path added. |
+| `T3d-Engine` | Android/Gradle and Sketchware project tree; root README/LICENSE not found | No direct code imported; inspect individual module provenance and build evidence before selecting a subsystem. |
+| `SectIdle` | MIT | Game-specific idle/RPG systems; not a missing local-AI/generator dependency for this slice. |
+| `LiteMber` | Root README/LICENSE not found at inspected paths | No direct code imported; repository content and provenance need a separate targeted audit. |
+| `mungil-web` | Lightweight JavaScript/PWA game generator; root LICENSE not found | Existing app-shell, offline and prompt responsibilities overlap QEngine. No second web shell copied. |
+| `mobiDev` | README contains only the project title; no root LICENSE found | No relevant implementation established; no code imported. |
+| `pijatrefleksiza` | Service/business application; no root LICENSE found | Outside QEngine's generator scope; no code imported. |
+| `pocket-app-studio` | Python app-builder source; no root LICENSE found | Different product/runtime; no code imported into QEngine. |
+| `idleSect-Web` | AI Studio/Gemini web shell; no root LICENSE found | No code imported; do not add a Gemini/hosted-provider dependency to the zero-fee local path. |
+| `Saung-sholawat-Abah-Dahlan-` | Root README/LICENSE not found at inspected paths | No relevant implementation established; no code imported. |
+
+The repository list above includes `DevMber` once; the linked account inventory contains 17 distinct repositories. Where root licenses are absent, the user's stated ownership authorizes review of their own source, but it does not replace third-party dependency, contributor, model-weight, dataset, font, texture or media provenance checks. No source repository was bulk-copied. The ten permissive/reference projects in Section 9 remain separate from this user-owned repository inventory.
+
+## 2026-12-27 — ChatGPT Library archive audit and selective assimilation
+
+The ChatGPT Library was enumerated and the following project archives were inspected locally. This corrects the limitation of semantic Library search, which did not return these archives for broad source-code queries.
+
+| Library archive | Relevant contents and provenance | QEngine disposition |
+|---|---|---|
+| `mungil-genq-merged.zip` | GenQ TypeScript references including `src/engine/creativeVariation.ts`, its test file, `generatorQa.ts`, `promptDirector.ts`, and local AI memory/runtime modules. The creative variation plan defines deterministic camera/palette/line/surface/composition/art-director/light/silhouette/detail axes. | Selectively adapted four missing axes (line language, art director, silhouette strategy, detail density) into QEngine's existing `src/lib/localDiffusion.ts`. The existing QEngine variation planner, role registry, seed handling, prompt constraints and turnaround owner remain canonical. No GenQ service, prompt director, memory or package was bulk-copied. |
+| `grok-workspace.zip` | 312-entry skill workspace. `generate2dsprite`, `generate2dmap` and `video2dsprite` source notes identify MIT `0x0funky/agent-sprite-forge` at revision `53dce6055984c610d833e77887939cbd0fb1c92b`. Scripts require Python/Pillow/NumPy/FFmpeg and Grok-specific image/video tool contracts. | Retain the previously adopted model-neutral production rules (identity master, per-action sheets, stable pivot/registration, QA gates, separate game geometry/object layers). Do not copy the Grok tool wrappers, Python processing stack or any paid/subscription inference route into the browser baseline. |
+| `Wan2.2-main.zip` | Wan2.2 upstream Python source with Apache-2.0 `LICENSE.txt`; PyTorch (>=2.4), distributed/FSDP utilities and task-specific checkpoints/components. The inspected archive contains no model weight files. | No Python/Torch/FlashAttention/distributed runtime or weights copied. Current upstream stable-diffusion.cpp documentation supports Wan2.1/Wan2.2 variants through its local video `vid_gen` path. QEngine's existing `localVideoDiffusion.ts` is the single adapter. Added a separate, opt-in `neural-video-generation` capability mapped to this adapter; built-in `video` remains procedural/offline. Weights and per-checkpoint component/model licenses remain separately reviewed. |
+| `QEngine-Repository(1).zip` | 7,073-entry repository snapshot, including a full vendor/engine tree. | Audit snapshot only. Do not merge over current GitHub branch; current repository and PR are authoritative. |
+| `Compressedfile.zip` / `Compressedfile(1).zip` | Godot source snapshots (the larger archive contains thousands of engine files). | QEngine already vendors `engine/godot`. Treat these as overlapping engine copies; do not add a second Godot tree or rewrite Git history. |
+| `mungil-engine.zip` | Claude Code plugin-style skill/command set for performance, assets, security hardening, verification and release operations; no standalone game runtime. | Use its measured-performance, bounded-import, atomic-validation and honest-verification workflow principles; do not import its Claude plugin/MCP configuration or credentials into QEngine. |
+
+### Current QEngine refinements resulting from this archive review
+
+- `src/lib/localDiffusion.ts` now uses seven deterministic art-direction axes: composition, lighting, surface, line language, art director, silhouette strategy and detail density. Explicit positive prompt instructions lock each relevant axis via the canonical `hasPositivePromptMatch`; negative instructions do not masquerade as positive locks.
+- `src/lib/localDiffusionTurnaround.ts` continues to supply a shared set-level variation key and seed to all eight yaw views. Camera prompts and per-view inference seeds remain view-specific. This avoids per-view style drift while keeping genuine camera differences.
+- `src/lib/localAiCapabilities.ts` now separates procedural `video` from opt-in local `neural-video-generation`. The latter maps to the existing local `vid_gen` adapter and is unavailable until explicitly permitted. There is no public/paid provider fallback.
+- Tests are in existing files `src/lib/localDiffusion.test.ts` and `src/lib/localAiCapabilities.test.ts`; no extra engine, package or asset store was created.
+
+**Verification boundary:** the latest code head at this audit stage is `e41af79b9563af63e7af9f14fb83963b904028d9`. Exact-head CI is running. The passing local adapter tests verify prompt determinism, explicit constraint locking and routing policy; they do not prove a Wan checkpoint is loaded, that generated video is visually high quality, or that diffusion inference is practical on an itel A70. QEngine continues to require private/loopback local runtime URLs and externally stored, license-reviewed model weights.
+
+
+
+
+## 2026-12-27 — llama.cpp local GGUF reference and integration disposition
+
+**Reference:** [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp), MIT-licensed C/C++ inference/server source. The upstream server documentation describes the default loopback bind `127.0.0.1:9931`, `GET /health` readiness (503 while loading, 200 with `status: ok` when ready), and the OpenAI-compatible `POST /v1/chat/completions` API. It also documents the configurable CORS origin list and notes that deployments should scope browser origins rather than assume the default policy is safe. See [server API/CORS/quick start](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md).
+
+**Disposition:** selectively integrated the HTTP contract, not the entire inference runtime:
+- `src/lib/localLlmCompanion.ts` is QEngine's single typed adapter; the GGUF, tokenizer and llama-server binary remain user-installed, outside QEngine and separately license-reviewed.
+- The existing local capability registry advertises the model as opt-in only. Existing Local AI settings store the endpoint; Prompt Studio exposes an explicit health check and reviewable brief refinement; accepted results can be sent only to the existing offline procedural game-generation route.
+- The adapter rejects public and LAN endpoints, attaches no auth headers, bounds requests/responses and timeouts, and has no remote fallback. It does not expose tools/MCP or server administration.
+- No llama.cpp source tree, compiled binary, model weights, new npm dependency or duplicate runtime was added. Two new files are justified by distinct ownership: the adapter and its protocol regression tests.
+- Browser integration E2E uses a mocked loopback response. This is evidence of QEngine routing and UI behavior, not a live model run.
+
+**Open gates:** launch a user-owned compatible GGUF/runtime; validate the exact HTTPS QEngine origin's CORS and browser private-network behavior; measure model RAM/latency/thermal load; evaluate preservation of hard prompt constraints; inspect actual asset outputs and test a physical low-entry Android device. The server's source license does not grant rights to any particular GGUF weights/tokenizer.
+
+
+## Browser-local connection security note — 2026-12-27
+
+- Current Chrome Local Network Access restricts a public HTTPS origin from contacting loopback addresses until the user grants `loopback-network`. Prompt Studio now pre-queries permission status, asks for the first connection only after explicit user gesture, exposes denied-state remediation and never probes on page load.
+- Keep llama-server CORS scoped to the exact QEngine page origin. Do not rely on deprecated PNA preflight headers; ordinary CORS plus the browser permission is the current path.
+- Sources: [Chrome Local Network Access implementation guidance](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access), [LNA rollout and permission behavior](https://developer.chrome.com/blog/local-network-access).
+- Browser CI test runs from loopback-to-loopback and cannot prove the public GitHub Pages → local model permission flow; test on the deployed HTTPS origin and the target Android browser.
+
+
+## 2026-12-27 — Exact-head acceptance evidence
+
+- QEngine integration of llama.cpp remains HTTP-adapter-only; source reference is MIT, while model/tokenizer licenses remain separate.
+- New browser LNA handling is permission-state-aware and user-gesture gated. The E2E test proves no automatic localhost calls and the mocked request sequence only; it does not emulate Chrome's actual prompt on public HTTPS origin.
+- Exact head `6d5c00b8bd3dcd6bdea436f9f94a33c30c93b45e`: six workflow families passed, including 25-step Chromium desktop/mobile E2E. Lighthouse median Performance 98, Accessibility/Best Practices/SEO 100; median LCP 1,976.24ms, CLS/TBT 0; unused JS reduced 64.88%.
+- Live inference, target-browser permission, model weight licensing, generated visual assets and physical mobile profiling remain to verify.
+
+## 2026-12-27 — Additional mature repository candidate review
+
+The following repositories were rechecked as possible prompt/generator inputs. They are reference candidates, not dependencies already integrated into QEngine:
+
+| Repository | Verified scope / license signal | Decision for QEngine |
+|---|---|---|
+| [huggingface/diffusers.js](https://github.com/huggingface/diffusers.js) | Apache-2.0 JavaScript diffusion implementation targeting browser WebGPU; upstream describes image, video and music generation. First use can download several gigabytes of model weights, requires HTTPS/localhost and WebGPU, and every checkpoint/adapter has a separate license. | Strong future neural-image/video/music research candidate, but it conflicts with the present CPU-first/no-heavy-GPU/low-entry Android baseline and introduces model/weight/bundle/storage costs. Do not add as a default dependency. Re-evaluate only behind an explicit optional model-capability gate with exact model license, weight size, browser/thermal benchmark and a user-owned model cache. |
+| [mxgmn/WaveFunctionCollapse](https://github.com/mxgmn/WaveFunctionCollapse) | MIT source; classic example-driven bitmap/tilemap generation using pattern observation/propagation. The repository explicitly notes that sample images/tilesets are not included under the code license. | Useful algorithm reference for tile/scene adjacency constraints. Do not add a C# project/runtime to the TypeScript browser path; adapt a small algorithm only if existing map generation demonstrates a measurable gap and fixture-based tests justify it. |
+| [BorisTheBrave/DeBroglie](https://github.com/BorisTheBrave/DeBroglie) | MIT C# Wave Function Collapse library with backtracking, non-local constraints, 2D/hex/3D voxel support. | Strong constraint-solving reference, but a C# runtime is not compatible with the current no-extra-runtime browser target. Keep as reference or port a minimal, independently tested core only if the current tile/map owner cannot meet a defined acceptance case. |
+| [remarkablegames/game-sounds](https://github.com/remarkablegames/game-sounds) | MIT Python-standard-library procedural game SFX generator; seeded reproducible WAV output, 4 styles and artifact checks; Python 3.10+ required. | Useful recipe taxonomy and WAV QA model. QEngine already synthesizes WAV in its existing TypeScript audio owner, so do not bundle Python or a duplicate sound engine. |
+| [bhubbard/sfxr-rs](https://github.com/bhubbard/sfxr-rs) | MIT Rust procedural 8/16-bit SFX synthesizer and WAV serializer, with interactive browser WebAudio demo. | Useful DSP/parameterization reference for a future optional WASM path. Do not add Rust/WASM, a second synthesizer or package until quality/latency comparisons show the current offlineMusicSynth.ts needs a distinct capability. |
+
+Sources inspected: project READMEs and license information for Diffusers.js, WaveFunctionCollapse, DeBroglie, game-sounds, and sfxr-rs. Repository code licenses do not license model weights, adapters, sample images, tilesets or other media by default. No code, package, model weight or asset from these candidates was copied in this pass.
+
+## User Library archive follow-up — camera-coverage algorithm adaptation (2026-12-27)
+
+The user-provided `mungil-genq-merged.zip` archive was re-opened and its `src/engine/humanoidGenerator.ts` camera coverage API reviewed. The reference describes an eight-direction subject set crossed with elevation, perspective/orthographic projection and fixed/per-direction camera-orbit modes. The current QEngine gap was not another renderer; it was a bounded, lightweight way to represent this coverage matrix without importing GenQ's Three.js-bound humanoid renderer, GLTFExporter, animation stack or duplicate asset subsystem.
+
+The compatible camera-planning concept is now represented by `buildCameraCoverageDescriptors()` in the existing `src/lib/cameraDirections.ts` owner. It emits a maximum of 96 plain TypeScript descriptors (8 directions × 3 elevations × 2 projections × 2 orbit modes), calculates perspective FOV/framing and orthographic extents, and validates all budgets. It does not render frames or import Three.js. The existing `constructiveDrawing.test.ts` contains the coverage tests and was added to the existing `test:planning-adapter` command.
+
+The user-provided archive has no root LICENSE file in the inspected contents. This is a selective algorithmic adaptation under the user's instruction, not a claim that the archive is an externally licensed library or a grant to redistribute its full implementation. The 29-bone rig, skin weights, animation clips, GLB exporter and Three.js dependencies remain separate, explicit future work; the current lightweight procedural generator must not be described as a rigged cinematic character generator.
+
+
+
+## 2026-12-27 — User Library archive review and selective adaptation
+
+| User Library source | Source/license evidence inspected | Integration decision |
+|---|---|---|
+| `grok-workspace.zip` → `.grok/skills/generate2dsprite` | `SOURCE.md` identifies [0x0funky/agent-sprite-forge](https://github.com/0x0funky/agent-sprite-forge) at commit `53dce6055984c610d833e77887939cbd0fb1c92b`; included `LICENSE` is MIT (copyright 2026 0x0funky). | Adapted high-level engine-ready QA into existing built-in image/character skill notes. No script or generator code copied. Preserve MIT attribution if substantial source text/code is copied in future. |
+| `grok-workspace.zip` → character consistency, animation, tileset and asset-core notes | User workspace instruction files; the selected sprite skill has a traceable MIT source, while these separate notes do not each include a standalone license file in the archive. | Used concise QA concepts: viewer-relative asymmetry, stable hand/grip, pivot/feet anchors, cell safe area, loop continuity and 2×2 tile-seam tests. No tool-specific Imagine/Grok command, prompt body or script imported. |
+| `mungil-genq-merged.zip` | Approximately 350 entries; no root LICENSE/README provenance file found in inspected archive. Its dependency manifest includes a separate Three.js humanoid generator, React/provider/server packages, and its own memory, routing, QA and asset-pipeline modules. | No bulk import. It would duplicate existing QEngine owners and add heavyweight dependencies/runtime coupling; provenance and redistribution terms need clarification before copying substantial code. Concepts were compared against current source only. |
+| `QEngine-Repository.zip` (older snapshot) | Contains an older Prompt Studio/PWA snapshot, Godot source distribution, and a Mungil plugin archive. Its third-party notices identify the Mungil archive as lacking a license. | Not merged: current branch has newer owners and tests. Preserve notice; do not redistribute the unlicensed plugin archive without permission. |
+| `Wan2.2-main.zip` | Upstream source includes Apache-2.0 `LICENSE.txt`; README specifies PyTorch ≥2.4, describes TI2V-5B at 720p/24fps and an RTX 4090 example, and says the A14B single-GPU path needs at least 80GB VRAM. Checkpoint/model-card terms remain separate. | Keep as an optional user-run video companion, not a mobile/browser dependency. It requires Python/PyTorch, external checkpoints and substantial GPU resources; no weights or Python runtime were copied into QEngine. |
+
+The QEngine baseline remains browser-local procedural generation with explicit offline behavior. User-owned local companions may be connected manually; there is no bundled server, paid provider fallback, automatic model download or new package from this archive review.
+
+## Curated top-10 mature open-source repository fit review — 2026-12-27
+
+This is a shortlist by maturity, relevance and integration fit for QEngine's existing browser-first architecture, not a popularity or star-count ranking. License labels apply to repository source code only unless explicitly stated; model weights, datasets, media, and plugins can have separate terms.
+
+| Candidate | Source/license signal | Capability worth learning from | QEngine decision |
+|---|---|---|---|
+| [Phaser](https://github.com/phaserjs/phaser) | MIT | Mature HTML5 2D game framework, scene lifecycle, input, cameras, animation and asset handling. | Do not add a second game runtime. Adapt test cases or algorithm patterns only where a measurable gap exists in the current scene/game layer. |
+| [PixiJS](https://github.com/pixijs/pixijs) | MIT | High-performance 2D rendering, textures, sprites, filters, masks and text. | Do not bundle beside the current renderer; it adds another rendering owner and relies on accelerated graphics paths that are not the default low-memory baseline. Revisit only for a measured renderer replacement, not an additive dependency. |
+| [Babylon.js](https://github.com/BabylonJS/Babylon.js) | Apache-2.0 | Full 3D scene graph, cameras, materials, animation, physics integration and WebGL/WebGPU rendering. | Keep as a reference for 3D scene contracts. No parallel full 3D engine in the current browser baseline; would add substantial code/GPU/memory cost. |
+| [Tone.js](https://github.com/Tonejs/Tone.js) | MIT | Web Audio graph, synthesis, scheduling, effects and musical timing. | QEngine already has its own offline TypeScript WAV synthesis. Do not add a duplicate audio engine; compare specific DSP techniques against current output before porting small algorithms. |
+| [Hugging Face Diffusers.js](https://github.com/huggingface/diffusers.js) | Apache-2.0 source; checkpoint/adapter licenses are separate | Browser-side model execution for neural image/video/audio workflows with WebGPU. | Keep as an optional user-owned local-model route for capable hardware only. Do not make it the default or claim it works on low-entry Android: model weights can be multi-GB and WebGPU/runtime support is required. |
+| [WaveFunctionCollapse](https://github.com/mxgmn/WaveFunctionCollapse) | MIT source; sample content needs separate checks | Constraint-propagation approach for tilemaps, room layouts and local adjacency rules. | Algorithm reference for tile/scene constraints. Adapt a minimal tested implementation only if existing procedural scene tests reveal a concrete connectivity/seam defect. Do not assume example tilesets share the code license. |
+| [DeBroglie](https://github.com/BorisTheBrave/DeBroglie) | MIT | Mature WFC solver with backtracking, non-local constraints and 2D/hex/3D support. | Strong algorithm reference, but the C# library is not a direct dependency for the current TypeScript/browser runtime. A small port would need a justified fixture and deterministic tests. |
+| [glTF-Transform](https://github.com/donmccurdy/glTF-Transform) | MIT | TypeScript glTF/GLB inspection and processing, transforms, texture handling and mesh compression workflows. | Candidate for an opt-in development/export optimization tool if actual GLB artifacts and profiling justify it. Not added as a runtime dependency. |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | MIT | Geometry, vertex/index/cache and overdraw optimization; C++ core and language bindings. | Candidate for optional build-time optimization after measuring GLB vertex/index bandwidth and WASM/bundle cost. No second mesh runtime added. |
+| [glTF Validator](https://github.com/KhronosGroup/glTF-Validator) | Apache-2.0 | Standards-oriented glTF/GLB validation of JSON, accessors, buffers, references and data URIs. | Candidate for a dev/CI validation step when QEngine's emitted GLB contract needs broader conformance coverage. Not currently installed; do not add a package without an actual failing artifact or acceptance requirement. |
+
+### Integration decision
+
+The top candidates are not automatically dependencies. QEngine already owns prompt semantics, constructive drawing, offline game generation, procedural audio, camera descriptors, local memory, asset contracts, and validation workflows. Adding Phaser/Pixi/Babylon/Tone in parallel would multiply runtime owners; adding model weights or Diffusers.js to the baseline would contradict the CPU-first, no-auto-download mobile path. The best immediate reuse is therefore selective algorithm/QA adaptation, with glTF-Transform, meshoptimizer and glTF Validator reserved as measured build/CI candidates.
+
+No source code, model weights, third-party media, or npm packages from this shortlist were copied or installed in this review. The repositories' upstream licenses and exact revisions must be checked again before any future code import; model cards, checkpoints, plugins, datasets and sample assets require their own review.
+
+
+## Connected owner-repository capability sweep — 2026-12-27
+
+Connected-repository discovery returned 17 repositories. This is a capability-focused search, not a claim that every file in every repository has completed a full provenance review.
+
+| Repository | Relevant evidence / license status | QEngine disposition |
+|---|---|---|
+| `bowoheru37-crypto/QEngine` | Target repository; canonical prompt, local AI, PBR, audio, 3D, asset and runtime owners | Continue here; do not create parallel owners. |
+| `bowoheru37-crypto/MungilEngine` | LocalAiCore includes BM25; procedural PBR, surface materials, image forge, illustration, QA and multi-view modules; no root LICENSE found | Ported BM25 into `aiLearningMemory`; other systems overlap existing QEngine owners and remain reference-only. |
+| `bowoheru37-crypto/Mungil-engine-prompt-` | Prior humanoid/prompt source and license review in earlier integration checkpoint | Reuse only existing canonical adaptations; no duplicate prompt/rig owner. |
+| `bowoheru37-crypto/SectIdle` | Root MIT license; Android Java Canvas procedural textures, voxel meshes, sprite sheets and atlas tools | Reference only in this increment; platform-specific code overlaps CPU PBR/asset owners. |
+| `bowoheru37-crypto/LiteMber` | AutoTileEngine, ProceduralLevelEngine, image sprite and audio engines; no root LICENSE found | No code copied pending provenance review and comparison with QEngine map/audio owners. |
+| `bowoheru37-crypto/DevMber` | Apache-2.0; Android/Bytebeat audio references | Reference only; QEngine already has offline procedural audio. |
+| `bowoheru37-crypto/graphics-design-editor` | All Rights Reserved | Excluded from source copying. |
+| `bowoheru37-crypto/asset-craft-studio` | No root LICENSE found in inspected archive/repository paths | No source copied pending provenance review; asset pipeline responsibilities overlap QEngine. |
+| `bowoheru37-crypto/T3d-Engine` | No root README/LICENSE found in inspected paths | No source copied; requires separate source/provenance audit. |
+| `bowoheru37-crypto/Gengine` | No unique compatible generator identified in capability search | No source copied. |
+| `bowoheru37-crypto/Mungil-Engine-v` | Legacy engine overlap | No parallel runtime or generator copied. |
+| `bowoheru37-crypto/idleSect-Web` | README identifies an AI Studio scaffold; no relevant generator package or root license found in inspected paths | No source copied. |
+| `bowoheru37-crypto/mobiDev`, `mungil-web`, `pocket-app-studio`, `Saung-sholawat-Abah-Dahlan-`, `pijatrefleksiza` | No generator-specific candidate surfaced in the capability search used for this checkpoint | Not imported; deeper file-by-file review remains out of scope until a relevant capability is identified. |
+
+Additional source comparison: MungilEngine's `multiViewConsistency.ts` overlaps QEngine's `localDiffusionTurnaround.ts` and its existing eight-view/camera coverage; the Three.js procedural PBR and illustration modules overlap QEngine's CPU texture baker and offline scene generator. The current QEngine baker still needs periodic/tileable relief and edge-continuity QA; this is a next-stage improvement rather than a reason to import a second texture engine.
+
+Only BM25 retrieval was newly assimilated from a connected owner repository in this increment. No new package, model weight, second memory store, second generator, or new UI panel was introduced.
+
+## ChatGPT Library source search — 2026-12-27
+
+- Searched the user's ChatGPT Library for QEngine source code, local AI/generator modules, procedural assets, Loomis/eight-direction/camera code and offline image/audio/video/3D generators.
+- The relevant Library search surfaced the Visual Lexicon JSON and the two Visual Lexicon Markdown copies; it did not surface additional source-code archives in the searched results. The two Markdown files are byte-identical and treated as one canonical source. Current source archives used for this increment were the six files attached to this conversation and the connected GitHub repositories.
+- Do not claim that all historical Library source code has been exhaustively inventoried; this was a targeted semantic search. If additional named Library files are supplied or found, compare them against the canonical QEngine owners before importing.

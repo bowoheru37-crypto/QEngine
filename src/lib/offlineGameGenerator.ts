@@ -1,13 +1,18 @@
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
 import {
   buildConstructiveDrawingPlan,
+  inferDrawingCategory,
+  resolveArtStyleProfile,
+  type ArtStyleProfile,
+  type ArtStylePalette,
   generateConstructiveFaceLandmarks68,
   type ConstructiveDrawingPlan,
 } from './constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
-import { hasPositivePromptMatch, isPromptClauseNegatedAt } from './promptSemantics';
+import { hasNegatedPromptMatch, hasPositivePromptMatch, isPromptClauseNegatedAt } from './promptSemantics';
 import { bytesToBase64 } from './gameAssets';
-import { synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
+import { VISUAL_LEXICON, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from './visualLexicon.ts';
+import { resolveOfflineMusicMode, synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
 import {
   createCreativeSeed32,
   createProceduralRefinementSchedule,
@@ -24,6 +29,12 @@ export interface OfflineGameOptions {
   seed?: number;
   /** Explicitly taught user knowledge; advisory only. */
   localMemoryContext?: string;
+  /** Model-suggested visual cues; bounded and lower priority than explicit user prompt constraints. */
+  localRefinementContext?: string;
+  /** Optional explicit visual style; when absent, style is inferred from the prompt. */
+  visualStyle?: string;
+  /** Independent prompt/runtime quality tier for the shared visual lexicon. */
+  visualTier?: VisualTier;
 }
 
 export interface OfflineGamePlan {
@@ -42,13 +53,26 @@ export interface OfflineGamePlan {
   semanticFeatures: readonly OfflineSemanticFeature[];
   /** One canonical construction plan shared by the local mesh, camera sheets and prompt evidence. */
   constructionPlan: ConstructiveDrawingPlan | null;
+  /** Canonical style contract shared with online creative variation and drawing construction. */
+  artStyleProfile: ArtStyleProfile;
+  visualLexicon: {
+    presetId: string | null;
+    tier: VisualTier;
+    positivePrompt: string;
+    negativePrompt: string;
+    selectedTermIds: string[];
+    runtimeTermIds: string[];
+    runtimeCost: number;
+    runtimeBudget: number;
+  };
 }
 
 
 export type OfflineSemanticFeature =
   | 'moonlit' | 'fog' | 'rain' | 'snow' | 'sunrise' | 'storm'
   | 'temple' | 'ruins' | 'castle' | 'watchtower' | 'mushroom' | 'crystal'
-  | 'dragon' | 'robot' | 'wood' | 'metal' | 'stone' | 'ship' | 'bridge' | 'glass';
+  | 'dragon' | 'robot' | 'wood' | 'metal' | 'stone' | 'ship' | 'bridge' | 'glass'
+  | 'waterfall' | 'mountain' | 'cave' | 'village' | 'windmill';
 
 const OFFLINE_SEMANTIC_FEATURE_RULES: readonly {
   id: OfflineSemanticFeature;
@@ -74,13 +98,26 @@ const OFFLINE_SEMANTIC_FEATURE_RULES: readonly {
   { id: 'ship', pattern: /\b(ship|boat|vessel|kapal|perahu)\b/iu },
   { id: 'bridge', pattern: /\b(bridge|jembatan)\b/iu },
   { id: 'glass', pattern: /\b(glass|glasslike|glass-like|kaca)\b/iu },
+  { id: 'waterfall', pattern: /\b(waterfall|cascade|air terjun|curug)\b/iu },
+  { id: 'mountain', pattern: /\b(mountain|mountains|mountainous|peak|summit|gunung|pegunungan|puncak)\b/iu },
+  { id: 'cave', pattern: /\b(cave|cavern|grotto|gua|goa)\b/iu },
+  { id: 'village', pattern: /\b(village|hamlet|settlement|kampung|desa|perkampungan)\b/iu },
+  { id: 'windmill', pattern: /\b(windmill|kincir angin|kincir)\b/iu },
 ];
 
 /** Extract only supported positive cues; a negated feature never enters the scene plan. */
-export function extractOfflineSemanticFeatures(prompt: string): OfflineSemanticFeature[] {
+export function extractOfflineSemanticFeatures(
+  prompt: string,
+  advisoryContext = '',
+): OfflineSemanticFeature[] {
   const normalized = prompt.normalize('NFC').slice(0, 12_000);
+  const advisory = advisoryContext.normalize('NFC').trim().slice(0, 1_600);
   return OFFLINE_SEMANTIC_FEATURE_RULES
-    .filter(({ pattern }) => hasPositivePromptMatch(normalized, pattern))
+    .filter(({ pattern }) => {
+      if (hasPositivePromptMatch(normalized, pattern)) return true;
+      if (hasNegatedPromptMatch(normalized, pattern)) return false;
+      return advisory.length > 0 && hasPositivePromptMatch(advisory, pattern);
+    })
     .map(({ id }) => id);
 }
 
@@ -92,6 +129,17 @@ const PALETTES: ReadonlyArray<readonly [string, string, string, string]> = [
   ['#0b1720', '#60a5fa', '#a7f3d0', '#fda4af'],
   ['#18181b', '#e4e4e7', '#facc15', '#a78bfa'],
 ];
+
+const STYLE_PALETTE_INDICES: Readonly<Record<ArtStylePalette, readonly number[]>> = {
+  'warm-analogous': [3, 0],
+  'cool-analogous': [4, 1],
+  complementary: [1, 2],
+  'earth-muted': [2, 5],
+  'high-key-pastel': [3, 4],
+  'low-key-dramatic': [0],
+  'limited-accent': [5],
+  naturalistic: [4, 5],
+};
 
 function hash32(value: string): number {
   return hashString32(value);
@@ -149,34 +197,36 @@ function applyExplicitPromptColors(
 
 function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genre: string } {
   const value = prompt.toLocaleLowerCase('id');
-  if (/tower[ -]?defen[cs]e|tower defense|menara pertahanan|pertahanan menara|td game/.test(value)) {
+  const matches = (pattern: RegExp): boolean => hasPositivePromptMatch(value, pattern);
+  if (matches(/tower[ -]?defen[cs]e|tower defense|menara pertahanan|pertahanan menara|td game/)) {
     return { archetype: 'tower-defense', genre: 'Tower Defense' };
   }
-  if (/puzzle|match[ -]?3|tile|teka[ -]?teki|cocokkan|pencocokan|block puzzle/.test(value)) {
+  if (matches(/puzzle|match[ -]?3|tile|teka[ -]?teki|cocokkan|pencocokan|block puzzle/)) {
     return { archetype: 'puzzle', genre: 'Puzzle' };
   }
-  if (/platformer|platform game|side[ -]?scroller|runner|endless run|lompati rintangan|lompat/.test(value)) {
-    return { archetype: 'runner', genre: /runner|endless run/.test(value) ? 'Endless Runner' : 'Platformer' };
+  if (matches(/platformer|platform game|side[ -]?scroller|runner|endless run|lompati rintangan|lompat/)) {
+    return { archetype: 'runner', genre: matches(/runner|endless run/) ? 'Endless Runner' : 'Platformer' };
   }
-  if (/shooter|shoot[ -]?em[ -]?up|bullet|tembak|survival|arena|roguelike|roguelite|action rpg/.test(value)) {
-    return { archetype: 'arena', genre: /shooter|tembak|bullet/.test(value) ? 'Arena Shooter' : 'Survival Arena' };
+  if (matches(/shooter|shoot[ -]?em[ -]?up|bullet|tembak|survival|arena|roguelike|roguelite|action rpg/)) {
+    return { archetype: 'arena', genre: matches(/shooter|tembak|bullet/) ? 'Arena Shooter' : 'Survival Arena' };
   }
   return { archetype: 'arena', genre: 'Arcade Action' };
 }
 
 function inferTheme(prompt: string): string {
   const value = prompt.toLocaleLowerCase('id');
-  if (/space|spatial|galaxy|planet|star|cosmic|angkasa|luar angkasa|bintang/.test(value)) return 'Cosmic';
-  if (/cyber|neon|hacker|digital|siber|futur/.test(value)) return 'Cyber';
-  if (/forest|jungle|nature|hutan|alam|tumbuhan/.test(value)) return 'Wildwood';
-  if (/horror|ghost|haunted|dark|horor|hantu|seram/.test(value)) return 'Nocturne';
-  if (/fantasy|magic|wizard|dragon|medieval|sihir|naga|kerajaan/.test(value)) return 'Mythic';
-  if (/ocean|underwater|sea|laut|samudra/.test(value)) return 'Abyssal';
-  if (/desert|sand|gurun|pasir/.test(value)) return 'Dune';
-  if (/steampunk|clockwork|brass|airship|mesin uap|roda gigi/.test(value)) return 'Clockwork';
-  if (/volcano|volcanic|lava|magma|gunung berapi|lahar/.test(value)) return 'Volcanic';
-  if (/arctic|ice kingdom|frozen|snow|salju|es abadi|kutub/.test(value)) return 'Frost';
-  if (/cityscape|metropolis|urban|city streets|kota futuristik|gedung pencakar/.test(value)) return 'Urban';
+  const matches = (pattern: RegExp): boolean => hasPositivePromptMatch(value, pattern);
+  if (matches(/space|spatial|galaxy|planet|star|cosmic|angkasa|luar angkasa|bintang/)) return 'Cosmic';
+  if (matches(/cyber|neon|hacker|digital|siber|futur/)) return 'Cyber';
+  if (matches(/forest|jungle|nature|hutan|alam|tumbuhan/)) return 'Wildwood';
+  if (matches(/horror|ghost|haunted|dark|horor|hantu|seram/)) return 'Nocturne';
+  if (matches(/fantasy|magic|wizard|dragon|medieval|sihir|naga|kerajaan/)) return 'Mythic';
+  if (matches(/ocean|underwater|sea|laut|samudra/)) return 'Abyssal';
+  if (matches(/desert|sand|gurun|pasir/)) return 'Dune';
+  if (matches(/steampunk|clockwork|brass|airship|mesin uap|roda gigi/)) return 'Clockwork';
+  if (matches(/volcano|volcanic|lava|magma|gunung berapi|lahar/)) return 'Volcanic';
+  if (matches(/arctic|ice kingdom|frozen|snow|salju|es abadi|kutub/)) return 'Frost';
+  if (matches(/cityscape|metropolis|urban|city streets|kota futuristik|gedung pencakar/)) return 'Urban';
   return 'Prismatic';
 }
 
@@ -194,26 +244,60 @@ function inferMemoryPalettePreference(context: string): readonly number[] | unde
   return undefined;
 }
 
+function resolveOfflineVisualTags(prompt: string, role: string, presetTags: readonly string[]): string[] {
+  const normalized = prompt.normalize('NFC').toLocaleLowerCase('id');
+  const tags = new Set<string>(['all', role, ...presetTags]);
+  for (const term of VISUAL_LEXICON.terms) {
+    for (const tag of term.tags) {
+      if (tag !== 'all' && !tags.has(tag) && normalized.includes(tag.toLocaleLowerCase('id'))) tags.add(tag);
+    }
+  }
+  return [...tags];
+}
+
 export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan {
   if (!input || typeof input.prompt !== 'string' || input.prompt.trim().length < 3) {
     throw new TypeError('OFFLINE_GAME_PROMPT_INVALID');
   }
   const prompt = input.prompt.normalize('NFC').trim().slice(0, 12_000);
+  const localRefinementContext = typeof input.localRefinementContext === 'string'
+    ? input.localRefinementContext.normalize('NFC').trim().slice(0, 1_600)
+    : '';
+  const variationSource = localRefinementContext
+    ? `${prompt}\\nLOCAL REFINEMENT ADVISORY:\\n${localRefinementContext}`
+    : prompt;
   const seed = input.seed === undefined ? freshSeed() : input.seed;
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
     throw new RangeError('OFFLINE_GAME_SEED_INVALID');
   }
   const archetype = inferArchetype(prompt);
   const theme = inferTheme(prompt);
-  const fingerprint = hash32(prompt.toLocaleLowerCase('id')).toString(16).padStart(8, '0');
+  const fingerprint = hash32(variationSource.toLocaleLowerCase('id')).toString(16).padStart(8, '0');
   const mixedSeed = hash32(`${prompt.toLocaleLowerCase('id')}|${seed}`);
+  const refinementSeed = hash32(`${variationSource.toLocaleLowerCase('id')}|${seed}`);
+  const visualStyle = typeof input.visualStyle === 'string' ? input.visualStyle.normalize('NFC').trim().slice(0, 120) : '';
+  const artStyleProfile = resolveArtStyleProfile(visualStyle || prompt);
   const memoryPalette = inferMemoryPalettePreference(
     typeof input.localMemoryContext === 'string' ? input.localMemoryContext : ''
   );
-  const promptHasPaletteConstraint = /\b(red|blue|green|yellow|purple|pink|orange|black|white|brown|gold|silver|cyan|teal|magenta|navy|beige|cream|maroon|turquoise|merah|biru|hijau|kuning|ungu|hitam|putih|cokelat|emas|perak|jingga|krem|monochrome|monokrom|pastel|neon|warm|cool)\b/i.test(prompt);
-  const basePalette = !promptHasPaletteConstraint && memoryPalette
-    ? PALETTES[choose(memoryPalette, mixedSeed)]!
-    : choose(PALETTES, mixedSeed);
+  const refinementPalette = inferMemoryPalettePreference(localRefinementContext);
+  const promptHasPaletteConstraint = hasPositivePromptMatch(
+    prompt,
+    /\b(red|blue|green|yellow|purple|pink|orange|black|white|brown|gold|silver|cyan|teal|magenta|navy|beige|cream|maroon|turquoise|merah|biru|hijau|kuning|ungu|hitam|putih|cokelat|emas|perak|jingga|krem|monochrome|monokrom|pastel|neon|warm|cool)\b/i,
+  );
+  const stylePaletteIndices = STYLE_PALETTE_INDICES[artStyleProfile.palette];
+  const palettePrioritySeed = promptHasPaletteConstraint || artStyleProfile.family !== 'adaptive' || memoryPalette
+    ? hash32(`${prompt.toLocaleLowerCase('id')}|${seed}`)
+    : refinementSeed;
+  const basePalette = promptHasPaletteConstraint
+    ? choose(PALETTES, palettePrioritySeed)
+    : artStyleProfile.family !== 'adaptive'
+      ? PALETTES[choose(stylePaletteIndices, palettePrioritySeed)]!
+      : memoryPalette
+        ? PALETTES[choose(memoryPalette, palettePrioritySeed)]!
+        : refinementPalette
+          ? PALETTES[choose(refinementPalette, refinementSeed)]!
+          : choose(PALETTES, refinementSeed);
   const palette = applyExplicitPromptColors(prompt, basePalette);
   const words = prompt.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter((word) => word.length > 3);
   const subject = words.slice(0, 3).map((word) => titleCase(word)).join(' ');
@@ -223,8 +307,32 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     puzzle: 'Puzzle',
     'tower-defense': 'Defense',
   };
-  const characterAsset = /\b(character|karakter|humanoid|hero|protagonist|npc|monster|creature|avatar|sprite|tokoh|pahlawan|musuh)\b/i.test(prompt);
-  const constructionPlan = characterAsset ? buildConstructiveDrawingPlan(prompt, seed) : null;
+  const characterAsset = inferDrawingCategory(prompt) === 'humanoid' && hasPositivePromptMatch(
+    prompt,
+    /\b(human|person|man|woman|boy|girl|humanoid|warrior|knight|samurai|mage|wizard|hero|guardian|paladin|hunter|ranger|archer|fighter|soldier|rogue|assassin|character|karakter|protagonist|npc|avatar|sprite|gadis|pria|wanita|pendekar|ksatria|prajurit|pejuang|tokoh|pahlawan|musuh)\b/i,
+  );
+  const constructionPlan = characterAsset ? buildConstructiveDrawingPlan(prompt, seed, visualStyle) : null;
+  const visualTier = input.visualTier ?? 'balanced';
+  const visualPreset = resolveVisualPreset(prompt);
+  const visualTags = resolveOfflineVisualTags(prompt, characterAsset ? 'character' : 'scene', visualPreset?.preset.tags ?? []);
+  const visualSelection = selectVisualTerms(
+    VISUAL_LEXICON,
+    [prompt, visualPreset?.preset.mood ?? '', theme, archetype.genre].join(', '),
+    visualTags,
+    visualTier,
+    900,
+  );
+  const visualRuntime = planRuntime(VISUAL_LEXICON, visualTags, visualTier);
+  const visualLexicon = {
+    presetId: visualPreset?.id ?? null,
+    tier: visualTier,
+    positivePrompt: visualSelection.prompt,
+    negativePrompt: buildNegative(visualTags),
+    selectedTermIds: visualSelection.terms.map((term) => term.id),
+    runtimeTermIds: visualRuntime.enabled.map((term) => term.id),
+    runtimeCost: visualRuntime.totalCost,
+    runtimeBudget: visualRuntime.budget,
+  };
   return {
     schemaVersion: 1,
     seed,
@@ -235,10 +343,12 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     title: subject ? `${theme} ${subject}` : `${theme} ${modeLabel[archetype.archetype]}`,
     palette,
     difficulty: 1 + (mixedSeed % 4),
-    worldDetail: 3 + ((mixedSeed >>> 5) % 6),
+    worldDetail: 3 + ((refinementSeed >>> 5) % 6),
     characterAsset,
-    semanticFeatures: extractOfflineSemanticFeatures(prompt),
+    semanticFeatures: extractOfflineSemanticFeatures(prompt, localRefinementContext),
     constructionPlan,
+    artStyleProfile,
+    visualLexicon,
   };
 }
 
@@ -328,6 +438,11 @@ function buildOfflineSceneSvg(plan: OfflineGamePlan): string {
     ship: '<g data-qengine-feature="ship" fill="' + background + '" stroke="' + gold + '" stroke-width="5" opacity=".8"><path d="M560 330H770L730 380H600Z"/><path d="M665 330V180L745 290H665M650 215L590 300H650"/></g>',
     bridge: '<g data-qengine-feature="bridge" fill="none" stroke="' + gold + '" stroke-width="11" opacity=".68"><path d="M90 355Q260 210 430 355M90 355H430M150 315V355M215 270V355M305 270V355M370 315V355"/></g>',
     glass: '<g data-qengine-feature="glass" fill="#bae6fd" stroke="#e0f2fe" stroke-width="3" opacity=".28"><path d="M420 350L455 215L490 350Z"/><path d="M455 215V350M435 300H475"/></g>',
+    waterfall: '<g data-qengine-feature="waterfall" fill="none" stroke="#7dd3fc" stroke-linecap="round"><path d="M470 175Q488 205 478 250T490 350M492 180Q510 215 500 260T512 360M514 190Q532 225 520 270T534 350" stroke-width="12" opacity=".62"/><path d="M452 355Q500 340 552 355" stroke-width="18" opacity=".42"/><path d="M468 345l-18 18m80-18 18 18" stroke-width="5" opacity=".72"/></g>',
+    mountain: '<g data-qengine-feature="mountain" fill="' + background + '" stroke="' + accent + '" stroke-width="5" opacity=".72"><path d="M40 365L190 118L345 365Z"/><path d="M250 365L430 82L610 365Z"/><path d="M540 365L710 142L900 365Z"/><path d="M150 184L190 118L232 185L204 171L190 185L176 170Z" fill="#f8fafc" stroke="none" opacity=".72"/></g>',
+    cave: '<g data-qengine-feature="cave"><path d="M230 370Q240 275 330 245Q420 270 430 370Z" fill="#020617" stroke="' + gold + '" stroke-width="7" opacity=".82"/><path d="M265 370Q275 300 330 285Q385 300 395 370" fill="none" stroke="' + accent + '" stroke-width="5" opacity=".48"/></g>',
+    village: '<g data-qengine-feature="village" stroke="' + gold + '" stroke-width="4" fill="' + background + '" opacity=".82"><path d="M620 365V300L670 258L720 300V365Z"/><path d="M730 365V315L775 278L820 315V365Z"/><path d="M835 365V310L875 278L915 310V365Z"/><path d="M600 300L670 242L740 300M715 315L775 263L835 315M820 310L875 264L930 310"/><path d="M665 365V325H682V365M770 365V330H787V365M868 365V328H882V365" fill="none" stroke="' + accent + '" stroke-width="5"/></g>',
+    windmill: '<g data-qengine-feature="windmill" stroke="' + gold + '" fill="none" stroke-linecap="round" opacity=".8"><path d="M780 365L795 225H825L840 365Z" fill="' + background + '" stroke-width="5"/><circle cx="810" cy="210" r="10" fill="' + gold + '"/><path d="M810 210L810 112M810 210L718 210M810 210L810 302M810 210L902 210" stroke-width="10"/><path d="M810 112L790 130L830 130ZM718 210L736 190L736 230ZM810 302L790 282L830 282ZM902 210L884 190L884 230Z" fill="' + accent + '" stroke-width="3"/></g>',
   };
   const semanticMarkup = plan.semanticFeatures.map((feature) => semanticOverlay[feature]).join('');
 
@@ -460,6 +575,80 @@ function offlineBoneWorldPositions(bones: readonly OfflineHumanoidBone[]): Array
   return world as Array<[number, number, number]>;
 }
 
+const OFFLINE_HUMANOID_SYMMETRIC_BONE_PAIRS = [
+  ['LeftShoulder', 'RightShoulder'],
+  ['LeftUpperArm', 'RightUpperArm'],
+  ['LeftLowerArm', 'RightLowerArm'],
+  ['LeftHand', 'RightHand'],
+  ['LeftUpperLeg', 'RightUpperLeg'],
+  ['LeftLowerLeg', 'RightLowerLeg'],
+  ['LeftFoot', 'RightFoot'],
+] as const;
+
+/**
+ * Fail-closed structural and bilateral-rig check adapted from the owned
+ * MungilEngine verifier. This validates the canonical lightweight rig before
+ * skin weights/GLB serialization; it does not claim pose or visual realism.
+ */
+function validateOfflineHumanoidRig(bones: readonly OfflineHumanoidBone[]): {
+  valid: boolean;
+  boneCount: number;
+  checkedSymmetricPairs: number;
+  maxSymmetryError: number;
+  issues: string[];
+} {
+  const issues: string[] = [];
+  const names = new Set<string>();
+  const availableNames = new Set(bones.map((bone) => bone.name));
+  if (bones.length !== OFFLINE_HUMANOID_BONE_NAMES.length) {
+    issues.push('BONE_COUNT_MISMATCH');
+  }
+  for (let index = 0; index < bones.length; index += 1) {
+    const bone = bones[index]!;
+    if (names.has(bone.name)) issues.push('DUPLICATE_BONE_NAME');
+    names.add(bone.name);
+    if (bone.name !== OFFLINE_HUMANOID_BONE_NAMES[index]) issues.push('NON_CANONICAL_BONE_ORDER');
+    if (!bone.position.every(Number.isFinite)) issues.push('NON_FINITE_BONE_POSITION');
+    if (bone.parent !== null && (bone.parent === bone.name || !availableNames.has(bone.parent))) {
+      issues.push('INVALID_BONE_PARENT');
+    }
+  }
+  if (bones.filter((bone) => bone.parent === null).length !== 1 || bones[0]?.parent !== null) {
+    issues.push('ROOT_HIERARCHY_INVALID');
+  }
+
+  let checkedSymmetricPairs = 0;
+  let maxSymmetryError = 0;
+  const byName = new Map(bones.map((bone) => [bone.name, bone]));
+  for (const [leftName, rightName] of OFFLINE_HUMANOID_SYMMETRIC_BONE_PAIRS) {
+    const left = byName.get(leftName);
+    const right = byName.get(rightName);
+    if (!left || !right) {
+      issues.push('SYMMETRIC_BONE_PAIR_MISSING');
+      continue;
+    }
+    checkedSymmetricPairs += 1;
+    const error = Math.hypot(
+      left.position[0] + right.position[0],
+      left.position[1] - right.position[1],
+      left.position[2] - right.position[2],
+    );
+    maxSymmetryError = Math.max(maxSymmetryError, error);
+  }
+  if (checkedSymmetricPairs !== OFFLINE_HUMANOID_SYMMETRIC_BONE_PAIRS.length) {
+    issues.push('SYMMETRIC_BONE_PAIR_COVERAGE_INCOMPLETE');
+  }
+  if (maxSymmetryError > 0.015) issues.push('BILATERAL_SYMMETRY_TOLERANCE_EXCEEDED');
+
+  return {
+    valid: issues.length === 0,
+    boneCount: bones.length,
+    checkedSymmetricPairs,
+    maxSymmetryError,
+    issues: [...new Set(issues)],
+  };
+}
+
 function distanceSquaredToOfflineBoneSegment(
   point: OfflineMeshVertex,
   start: readonly number[],
@@ -520,12 +709,13 @@ function applyOfflineHumanoidSkinWeights(
   return { normalizedVertices, maxInfluences };
 }
 
-interface OfflineHumanoidProfile {
+export interface OfflineHumanoidProfile {
   bodyBuild: 'armored' | 'slim' | 'chibi' | 'tall_mystic' | 'athletic';
   hairStyle: 'short' | 'ponytail' | 'long_flowing' | 'twin_tails' | 'spiky';
   headgear: 'none' | 'mage_hat' | 'royal_crown' | 'knight_visor';
   cloak: boolean;
-  weapon: 'sword' | 'staff' | 'hammer' | 'bow';
+  weapon: 'sword' | 'staff' | 'hammer' | 'bow' | 'lantern' | 'torch' | 'shield' | 'book' | 'orb' | 'spear' | 'compass' | 'none';
+  weaponHand: 'left' | 'right';
 }
 
 function appendOfflineLoftedLimb(
@@ -582,33 +772,65 @@ function appendOfflineLoftedLimb(
   }
 }
 
-function inferOfflineHumanoidProfile(prompt: string, plan: OfflineGamePlan): OfflineHumanoidProfile {
+export function inferOfflineHumanoidProfile(prompt: string, plan: OfflineGamePlan): OfflineHumanoidProfile {
   const text = (prompt + ' ' + plan.theme + ' ' + plan.title).toLocaleLowerCase('id');
+  const has = (pattern: RegExp) => hasPositivePromptMatch(text, pattern);
+  const excludes = (pattern: RegExp) => hasNegatedPromptMatch(text, pattern);
+
+  const hasExplicitArmor = has(/\b(?:armou?r(?:ed)?|heavy[- ]armor|heavy[- ]armour|body armor|body armour)\b/i);
+  const excludesArmor = !hasExplicitArmor && (
+    has(/\b(?:unarmou?red|armorless|armourless)\b/i)
+    || excludes(/\b(?:armou?r(?:ed)?|heavy[- ]armor|heavy[- ]armour|body armor|body armour)\b/i)
+  );
   const bodyBuild: OfflineHumanoidProfile['bodyBuild'] =
-    /\b(chibi|mini|cute|mascot|imut)\b/.test(text) ? 'chibi' :
-    /\b(tall|mystic|wizard|mage|penyihir)\b/.test(text) ? 'tall_mystic' :
-    /\b(armou?r|knight|guardian|warrior|tank|golem|brute|kesatria)\b/.test(text) ? 'armored' :
-    /\b(assassin|rogue|ranger|slender|slim|pencuri)\b/.test(text) ? 'slim' : 'athletic';
+    has(/\b(chibi|mini|cute|mascot|imut)\b/i) ? 'chibi' :
+    has(/\b(tall|mystic|wizard|mage|penyihir)\b/i) ? 'tall_mystic' :
+    !excludesArmor && has(/\b(armou?r|knight|guardian|warrior|tank|golem|brute|kesatria)\b/i) ? 'armored' :
+    has(/\b(assassin|rogue|ranger|slender|slim|pencuri)\b/i) ? 'slim' : 'athletic';
+
   const hairStyle: OfflineHumanoidProfile['hairStyle'] =
-    /\b(twin.?tail|kuncir.?dua)\b/.test(text) ? 'twin_tails' :
-    /\b(ponytail|kuncir|ikat.?rambut)\b/.test(text) ? 'ponytail' :
-    /\b(long.?hair|long.?flowing|rambut.?panjang)\b/.test(text) ? 'long_flowing' :
-    /\b(spiky|spike|rambut.?runcing)\b/.test(text) ? 'spiky' : 'short';
+    has(/\b(twin.?tail|kuncir.?dua)\b/i) ? 'twin_tails' :
+    has(/\b(ponytail|kuncir|ikat.?rambut)\b/i) ? 'ponytail' :
+    has(/\b(long.?hair|long.?flowing|rambut.?panjang)\b/i) ? 'long_flowing' :
+    has(/\b(spiky|spike|rambut.?runcing)\b/i) ? 'spiky' : 'short';
+
+  const hasExplicitHat = has(/\b(?:mage.?hat|wizard.?hat|witch.?hat|pointed hat|top hat|hat)\b/i);
+  const hasExplicitCrown = has(/\b(crown|diadem|tiara|mahkota)\b/i);
+  const hasExplicitHelmet = has(/\b(helmet|helm|visor|helmets)\b/i);
   const headgear: OfflineHumanoidProfile['headgear'] =
-    /\b(mage|wizard|sorcerer|witch|penyihir)\b/.test(text) ? 'mage_hat' :
-    /\b(crown|king|queen|raja|ratu)\b/.test(text) ? 'royal_crown' :
-    /\b(knight|guardian|kesatria|helm|helmet|visor)\b/.test(text) ? 'knight_visor' : 'none';
+    hasExplicitCrown ? 'royal_crown' :
+    hasExplicitHelmet ? 'knight_visor' :
+    hasExplicitHat ? 'mage_hat' :
+    has(/\b(mage|wizard|sorcerer|witch|penyihir)\b/i) && !excludes(/\b(hat|headgear|hood)\b/i) ? 'mage_hat' :
+    has(/\b(king|queen|raja|ratu)\b/i) && !excludes(/\b(crown|diadem|tiara|mahkota)\b/i) ? 'royal_crown' :
+    has(/\b(knight|guardian|kesatria)\b/i) && !excludes(/\b(helmet|helm|visor|headgear)\b/i) ? 'knight_visor' : 'none';
+
   const weapon: OfflineHumanoidProfile['weapon'] =
-    /\b(staff|wand|tongkat|sihir)\b/.test(text) ? 'staff' :
-    /\b(hammer|maul|palu)\b/.test(text) ? 'hammer' :
-    /\b(bow|archer|panah|busur)\b/.test(text) ? 'bow' : 'sword';
-  return {
-    bodyBuild,
-    hairStyle,
-    headgear,
-    cloak: /\b(cloak|cape|mantle|jubah|guardian|knight|mage|wizard)\b/.test(text),
-    weapon,
-  };
+    has(/\b(lantern|lamp|lentera|lantern-bearer)\b/i) ? 'lantern' :
+    has(/\b(torch|obor|flaming torch)\b/i) ? 'torch' :
+    has(/\b(shield|buckler|perisai)\b/i) ? 'shield' :
+    has(/\b(grimoire|spellbook|tome|book|buku)\b/i) ? 'book' :
+    has(/\b(orb|crystal ball|magic sphere|bola kristal)\b/i) ? 'orb' :
+    has(/\b(compass|kompas)\b/i) ? 'compass' :
+    has(/\b(spear|halberd|lance|tombak|lembing)\b/i) ? 'spear' :
+    has(/\b(staff|wand|tongkat|sihir)\b/i) ? 'staff' :
+    has(/\b(hammer|maul|palu)\b/i) ? 'hammer' :
+    has(/\b(bow|archer|panah|busur)\b/i) ? 'bow' :
+    has(/\b(sword|blade|saber|katana|pedang)\b/i) ? 'sword' :
+    has(/\b(unarmed|weaponless|bare hands|fists only|tanpa senjata|tidak bersenjata)\b/i)
+      || excludes(/\b(weapons?|swords?|blades?|sabers?|katanas?|pedang|staffs?|staves|wands?|hammers?|mauls?|bows?|spears?|shields?|lanterns?|torches?|orbs?|books?|compasses?)\b/i)
+      ? 'none' : 'sword';
+
+  const handHints = [...prompt.matchAll(/\b(left|right)[\s-]+hand(?:ed)?\b/gi)];
+  const weaponHand: OfflineHumanoidProfile['weaponHand'] =
+    handHints.length > 0 && handHints[handHints.length - 1]?.[1]?.toLocaleLowerCase('en-US') === 'left'
+      ? 'left'
+      : 'right';
+  const explicitCloak = has(/\b(cloak|cape|mantle|jubah)\b/i);
+  const cloak: boolean = explicitCloak
+    || (!excludes(/\b(cloak|cape|mantle|jubah)\b/i) && has(/\b(guardian|knight|mage|wizard)\b/i));
+
+  return { bodyBuild, hairStyle, headgear, cloak, weapon, weaponHand };
 }
 
 /**
@@ -625,12 +847,26 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
   const hair = background;
   const skin = '#e7b995';
   const metal = gold;
-  const widthScale = profile.bodyBuild === 'armored' ? 1.16 : profile.bodyBuild === 'slim' ? 0.88 : 1;
-  const heightScale = profile.bodyBuild === 'chibi' ? 0.84 : profile.bodyBuild === 'tall_mystic' ? 1.08 : 1;
+  // Reproducible silhouette variants are keyed to resolved character semantics, not raw prompt text.
+  // Semantically equivalent paraphrases must keep the same base geometry at a fixed seed.
   const metrics = plan.constructionPlan?.loomisMetrics;
+  const geometryProfileKey = [
+    profile.bodyBuild, profile.hairStyle, profile.headgear, profile.cloak ? 'cloak' : 'no-cloak',
+    profile.weapon, profile.weaponHand,
+    metrics?.headUnits ?? 7.5, metrics?.shoulderToPelvisRatio ?? 1.22, metrics?.jawWedgeRatio ?? 0.78,
+  ].join(':');
+  const silhouetteSeed = hash32(geometryProfileKey + ':' + String(plan.seed) + ':humanoid-silhouette');
+  const variationUnit = (shift: number): number => ((silhouetteSeed >>> shift) & 0xff) / 255;
+  const widthVariation = 0.94 + variationUnit(0) * 0.12;
+  const heightVariation = 0.97 + variationUnit(8) * 0.06;
+  const shoulderVariation = 0.96 + variationUnit(16) * 0.08;
+  const headVariation = 0.97 + variationUnit(24) * 0.06;
+  const widthScale = (profile.bodyBuild === 'armored' ? 1.16 : profile.bodyBuild === 'slim' ? 0.88 : 1) * widthVariation;
+  const heightScale = (profile.bodyBuild === 'chibi' ? 0.84 : profile.bodyBuild === 'tall_mystic' ? 1.08 : 1) * heightVariation;
   const plannedHeadScale = metrics ? 1 + ((7.5 / metrics.headUnits) - 1) * 0.2 : 1;
-  const headScale = Math.max(0.9, Math.min(1.45, (profile.bodyBuild === 'chibi' ? 1.2 : 1) * plannedHeadScale));
-  const shoulderScale = metrics ? Math.max(0.88, Math.min(1.15, metrics.shoulderToPelvisRatio / 1.22)) : 1;
+  const headScale = Math.max(0.9, Math.min(1.45, (profile.bodyBuild === 'chibi' ? 1.2 : 1) * plannedHeadScale * headVariation));
+  const shoulderBase = metrics ? metrics.shoulderToPelvisRatio / 1.22 : 1;
+  const shoulderScale = Math.max(0.88, Math.min(1.15, shoulderBase * shoulderVariation));
   const jawScale = metrics ? Math.max(0.82, Math.min(1.12, metrics.jawWedgeRatio / 0.78)) : 1;
   const vertices: OfflineMeshVertex[] = [];
   const triangles: OfflineMeshTriangle[] = [];
@@ -788,10 +1024,80 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
     );
   }
 
-  const handX = 0.36 * widthScale * shoulderScale;
+  // The mesh uses positive X for the canonical Right-side rig; map prompt handedness to that space.
+  const handX = (profile.weaponHand === 'left' ? -1 : 1) * 0.36 * widthScale * shoulderScale;
   const handY = 0.84 * heightScale;
   const handZ = 0.14;
-  if (profile.weapon === 'staff') {
+  if (profile.weapon === 'spear') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY - 0.25, cz: handZ, rx: 0.016, rz: 0.016 },
+      { cx: handX, cy: handY + 0.2, cz: handZ, rx: 0.014, rz: 0.014 },
+      { cx: handX, cy: handY + 0.68, cz: handZ, rx: 0.014, rz: 0.014 },
+      { cx: handX, cy: handY + 0.78, cz: handZ, rx: 0.012, rz: 0.012 },
+    ], 5, secondary, true);
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY + 0.62, cz: handZ, rx: 0.014, rz: 0.014 },
+      { cx: handX, cy: handY + 0.72, cz: handZ, rx: 0.052, rz: 0.052 },
+      { cx: handX, cy: handY + 0.82, cz: handZ, rx: 0.006, rz: 0.006 },
+    ], 5, metal, true);
+  } else if (profile.weapon === 'compass') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY + 0.12, cz: handZ + 0.02, rx: 0.052, rz: 0.018 },
+      { cx: handX, cy: handY + 0.15, cz: handZ + 0.02, rx: 0.082, rz: 0.022 },
+      { cx: handX, cy: handY + 0.24, cz: handZ + 0.02, rx: 0.082, rz: 0.022 },
+      { cx: handX, cy: handY + 0.27, cz: handZ + 0.02, rx: 0.052, rz: 0.018 },
+    ], 7, gold, true);
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY + 0.14, cz: handZ + 0.044, rx: 0.006, rz: 0.006 },
+      { cx: handX + 0.018, cy: handY + 0.21, cz: handZ + 0.046, rx: 0.004, rz: 0.004 },
+      { cx: handX + 0.028, cy: handY + 0.24, cz: handZ + 0.046, rx: 0.002, rz: 0.002 },
+    ], 4, danger, true);
+  } else if (profile.weapon === 'lantern') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY + 0.02, cz: handZ, rx: 0.012, rz: 0.012 },
+      { cx: handX, cy: handY + 0.26, cz: handZ + 0.01, rx: 0.014, rz: 0.014 },
+      { cx: handX, cy: handY + 0.31, cz: handZ + 0.01, rx: 0.045, rz: 0.045 },
+    ], 5, metal, true);
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY + 0.22, cz: handZ + 0.01, rx: 0.064, rz: 0.052 },
+      { cx: handX, cy: handY + 0.29, cz: handZ + 0.01, rx: 0.07, rz: 0.056 },
+      { cx: handX, cy: handY + 0.36, cz: handZ + 0.01, rx: 0.064, rz: 0.052 },
+    ], 6, gold, true);
+  } else if (profile.weapon === 'torch') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY - 0.04, cz: handZ, rx: 0.018, rz: 0.018 },
+      { cx: handX, cy: handY + 0.3, cz: handZ, rx: 0.014, rz: 0.014 },
+      { cx: handX, cy: handY + 0.38, cz: handZ, rx: 0.022, rz: 0.022 },
+    ], 5, secondary, true);
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY + 0.34, cz: handZ, rx: 0.045, rz: 0.045 },
+      { cx: handX, cy: handY + 0.43, cz: handZ, rx: 0.032, rz: 0.032 },
+      { cx: handX, cy: handY + 0.52, cz: handZ, rx: 0.006, rz: 0.006 },
+    ], 5, gold, true);
+  } else if (profile.weapon === 'shield') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY - 0.04, cz: handZ - 0.03, rx: 0.055, rz: 0.035 },
+      { cx: handX, cy: handY + 0.08, cz: handZ - 0.035, rx: 0.13, rz: 0.048 },
+      { cx: handX, cy: handY + 0.24, cz: handZ - 0.04, rx: 0.15, rz: 0.052 },
+      { cx: handX, cy: handY + 0.38, cz: handZ - 0.035, rx: 0.12, rz: 0.045 },
+      { cx: handX, cy: handY + 0.47, cz: handZ - 0.025, rx: 0.025, rz: 0.02 },
+    ], 6, metal, true);
+  } else if (profile.weapon === 'book') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY + 0.02, cz: handZ, rx: 0.075, rz: 0.025 },
+      { cx: handX, cy: handY + 0.12, cz: handZ, rx: 0.1, rz: 0.035 },
+      { cx: handX, cy: handY + 0.3, cz: handZ, rx: 0.1, rz: 0.035 },
+      { cx: handX, cy: handY + 0.4, cz: handZ, rx: 0.075, rz: 0.025 },
+    ], 5, secondary, true);
+  } else if (profile.weapon === 'orb') {
+    appendOfflineLoftedLimb(vertices, triangles, [
+      { cx: handX, cy: handY + 0.12, cz: handZ, rx: 0.025, rz: 0.025 },
+      { cx: handX, cy: handY + 0.19, cz: handZ, rx: 0.07, rz: 0.07 },
+      { cx: handX, cy: handY + 0.28, cz: handZ, rx: 0.088, rz: 0.088 },
+      { cx: handX, cy: handY + 0.37, cz: handZ, rx: 0.07, rz: 0.07 },
+      { cx: handX, cy: handY + 0.44, cz: handZ, rx: 0.025, rz: 0.025 },
+    ], 6, accent, true);
+  } else if (profile.weapon === 'staff') {
     appendOfflineLoftedLimb(vertices, triangles, [
       { cx: handX, cy: 0.18, cz: handZ + 0.04, rx: 0.024, rz: 0.024 },
       { cx: handX, cy: 1.42 * heightScale, cz: handZ + 0.08, rx: 0.026, rz: 0.026 },
@@ -813,7 +1119,7 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
       { cx: handX + 0.12, cy: handY + 0.12, cz: handZ + 0.06, rx: 0.05, rz: 0.025 },
       { cx: handX, cy: handY + 0.48, cz: handZ, rx: 0.018, rz: 0.018 },
     ], 5, accent, true);
-  } else {
+  } else if (profile.weapon === 'sword') {
     appendOfflineLoftedLimb(vertices, triangles, [
       { cx: handX, cy: handY - 0.14, cz: handZ, rx: 0.024, rz: 0.024 },
       { cx: handX, cy: handY + 0.04, cz: handZ + 0.06, rx: 0.075, rz: 0.032 },
@@ -829,9 +1135,16 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
     throw new Error('OFFLINE_HUMANOID_GEOMETRY_BUDGET_OR_TOPOLOGY_INVALID');
   }
   const bones = buildOfflineHumanoidBones(widthScale, heightScale, shoulderScale, headScale);
+  const rigValidation = validateOfflineHumanoidRig(bones);
+  if (!rigValidation.valid) {
+    throw new Error('OFFLINE_HUMANOID_RIG_INVALID:' + rigValidation.issues.join(','));
+  }
   applyOfflineHumanoidSkinWeights(vertices, bones);
+  // This fingerprint measures geometry/rig identity only. Material colors must not
+  // make identical shapes look like different character meshes in turnaround QA.
   const hashInput = vertices.map((vertex) => vertex.x.toFixed(4) + ',' + vertex.y.toFixed(4) + ',' + vertex.z.toFixed(4) + ':' + vertex.jointIndices.join(',') + ':' + vertex.jointWeights.map((weight) => weight.toFixed(4)).join(',')).join(';')
-    + '|' + triangles.map((triangle) => triangle.a + ',' + triangle.b + ',' + triangle.c + ',' + triangle.color).join(';');
+    + '|' + triangles.map((triangle) => triangle.a + ',' + triangle.b + ',' + triangle.c).join(';')
+    + '|rig:' + bones.map((bone) => bone.name + ':' + (bone.parent ?? 'ROOT') + ':' + bone.position.map((value) => value.toFixed(5)).join(',')).join(';');
   return { vertices, triangles, bones, hash: hash32(hashInput).toString(16).padStart(8, '0') };
 }
 
@@ -1092,11 +1405,12 @@ function buildOfflineCameraStudyAtlas(plan: OfflineGamePlan, mesh: OfflineHumano
 }
 
 
-function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
-  const mode = plan.archetype === 'puzzle' ? 'ambient' : plan.archetype === 'arena' ? 'soundtrack' : 'bgm';
+function buildOfflineAudioAsset(plan: OfflineGamePlan, sourcePrompt: string): BundledGameAsset {
+  const fallbackMode = plan.archetype === 'puzzle' ? 'ambient' : plan.archetype === 'arena' ? 'soundtrack' : 'bgm';
+  const mode = resolveOfflineMusicMode(sourcePrompt, fallbackMode);
   const music = synthesizeOfflineMusicWav({
-    prompt: plan.theme + ' ' + plan.genre + ' ' + plan.archetype + ' game soundtrack',
-    seed: hash32(plan.seed + ':audio:' + plan.theme + ':' + plan.archetype),
+    prompt: sourcePrompt + ' ' + plan.theme + ' ' + plan.genre + ' ' + plan.archetype + ' game soundtrack',
+    seed: hash32(plan.fingerprint + ':' + plan.seed + ':audio:' + plan.theme + ':' + plan.archetype),
     mode,
     sampleRate: 22_050,
     durationSec: plan.archetype === 'puzzle' ? 12 : plan.archetype === 'arena' ? 10 : 9,
@@ -1110,16 +1424,26 @@ function buildOfflineAudioAsset(plan: OfflineGamePlan): BundledGameAsset {
     byteLength: music.wavBytes.byteLength,
     dataUrl: music.wavDataUrl,
     godotPath: 'assets/audio/offline_' + plan.fingerprint + '_bgm.wav',
-    summary: music.durationSec + '-second seeded offline music: ' + music.bpm + ' BPM, ' + music.styleId + ' timbre=' + music.timbre + ', ' + music.mood + ' mood, key=' + music.keyLabel + ', ' + music.noteCount + ' note events. No external provider or sample library.',
+    summary: music.durationSec + '-second seeded offline music: mode=' + music.mode + ', ' + music.bpm + ' BPM, ' + music.styleId + ' timbre=' + music.timbre + ', ' + music.mood + ' mood, key=' + music.keyLabel + ', ' + music.noteCount + ' note events. No external provider or sample library.',
     durationSec: music.durationSec,
   };
 }
 
-function buildOfflineSoundEffectAsset(plan: OfflineGamePlan): BundledGameAsset {
-  const formula = plan.archetype === 'runner' ? 'coin' : plan.archetype === 'puzzle' ? 'click' : plan.archetype === 'tower-defense' ? 'arcade-burst' : 'impact';
+function buildOfflineSoundEffectAsset(plan: OfflineGamePlan, sourcePrompt: string): BundledGameAsset {
+  const explicitFormula = hasPositivePromptMatch(sourcePrompt, /\b(coin|coins|collectible|treasure chest|loot pickup)\b/i)
+    ? 'coin'
+    : hasPositivePromptMatch(sourcePrompt, /\b(laser|plasma|energy beam|energy bolt|blaster shot)\b/i)
+      ? 'laser'
+      : hasPositivePromptMatch(sourcePrompt, /\b(menu click|button click|ui click|click sound|tap sound)\b/i)
+        ? 'click'
+        : hasPositivePromptMatch(sourcePrompt, /\b(impact|collision|explosion|crash|heavy strike)\b/i)
+          ? 'impact'
+          : undefined;
+  const fallbackFormula = plan.archetype === 'runner' ? 'coin' : plan.archetype === 'puzzle' ? 'click' : plan.archetype === 'tower-defense' ? 'arcade-burst' : 'impact';
+  const formula = explicitFormula ?? fallbackFormula;
   const effect = synthesizeBytebeatWav({
     formula,
-    seed: hash32(plan.seed + ':sfx:' + plan.theme + ':' + plan.archetype),
+    seed: hash32(plan.fingerprint + ':' + plan.seed + ':sfx:' + plan.theme + ':' + plan.archetype),
     sampleRate: 22_050,
     durationSec: plan.archetype === 'puzzle' ? 0.22 : 0.42,
   });
@@ -1812,8 +2136,8 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
   const sceneSvg = buildOfflineSceneSvg(plan);
   const generatedAssets: BundledGameAsset[] = [
     buildOfflineSceneAsset(plan, sceneSvg),
-    buildOfflineAudioAsset(plan),
-    buildOfflineSoundEffectAsset(plan),
+    buildOfflineAudioAsset(plan, prompt),
+    buildOfflineSoundEffectAsset(plan, prompt),
     buildOfflineTileAsset(plan),
   ];
   if (plan.characterAsset) {
@@ -1857,7 +2181,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     godotAssetsScript: '',
     godotShader: '',
     godotExportPreset: '',
-    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact.${plan.characterAsset ? ` Character sheet yaw views are camera projections of one shared ${(plan.constructionPlan?.loomisMetrics.headUnits ?? 7.5)}-head anatomical mesh: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°. A separate camera matrix reuses the same geometry for orthographic, eye-level/high-angle/low-angle perspective and isometric views. Constructive drawing plan: ${plan.constructionPlan?.promptGuidance ?? ''}. Photorealism evidence boundary: ${plan.constructionPlan?.photorealismProfile.evidenceBoundary ?? 'not-requested'}.` : ''}`,
+    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact. Visual Lexicon v2: preset=${plan.visualLexicon.presetId ?? 'scene-adaptive'}; tier=${plan.visualLexicon.tier}; positive tokens=${plan.visualLexicon.positivePrompt}; negative constraints=${plan.visualLexicon.negativePrompt}; runtime terms=${plan.visualLexicon.runtimeTermIds.join(', ')} (${plan.visualLexicon.runtimeCost}/${plan.visualLexicon.runtimeBudget} GPU budget). Runtime terms are a plan, not proof that this lightweight Canvas renderer implements every effect.${plan.characterAsset ? ` Character sheet yaw views are camera projections of one shared ${(plan.constructionPlan?.loomisMetrics.headUnits ?? 7.5)}-head anatomical mesh: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°. A separate camera matrix reuses the same geometry for orthographic, eye-level/high-angle/low-angle perspective and isometric views. Constructive drawing plan: ${plan.constructionPlan?.promptGuidance ?? ''}. Photorealism evidence boundary: ${plan.constructionPlan?.photorealismProfile.evidenceBoundary ?? 'not-requested'}.` : ''}`,
     godotModules: [],
     promptUsed: prompt,
   };

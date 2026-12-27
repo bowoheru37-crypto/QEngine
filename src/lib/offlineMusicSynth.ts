@@ -93,11 +93,17 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-function inferMode(prompt: string): OfflineMusicMode {
+function inferMode(prompt: string): OfflineMusicMode | null {
   if (hasPositivePromptMatch(prompt, /\b(jingle|menu music|victory|win screen|reward|start screen|success fanfare)\b|musik menu|musik kemenangan|jingle/i)) return 'jingle';
   if (hasPositivePromptMatch(prompt, /\b(ambient|rain|forest ambience|ocean|wind|environmental|hutan|hujan|laut|suasana)\b/i)) return 'ambient';
   if (hasPositivePromptMatch(prompt, /\b(soundtrack|cinematic|boss|battle|combat|epic|pertempuran|pertarungan)\b/i)) return 'soundtrack';
-  return 'bgm';
+  return null;
+}
+
+export function resolveOfflineMusicMode(prompt: string, fallback: OfflineMusicMode = 'bgm'): OfflineMusicMode {
+  if (typeof prompt !== 'string') throw new TypeError('OFFLINE_MUSIC_PROMPT_INVALID');
+  const normalized = prompt.normalize('NFC').slice(0, 4_000);
+  return inferMode(normalized) ?? (isOfflineMusicMode(fallback) ? fallback : 'bgm');
 }
 
 function inferStyle(prompt: string): OfflineMusicStyle {
@@ -170,7 +176,7 @@ function inferTimbre(style: OfflineMusicStyle): OfflineMusicTimbre {
 
 export function planOfflineMusicComposition(input: OfflineMusicSynthInput): OfflineMusicPlan {
   const prompt = input.prompt.normalize('NFC').slice(0, 4_000);
-  const mode = isOfflineMusicMode(input.mode) ? input.mode : inferMode(prompt);
+  const mode = isOfflineMusicMode(input.mode) ? input.mode : resolveOfflineMusicMode(prompt);
   const styleId = isOfflineMusicStyle(input.styleId) ? input.styleId : inferStyle(prompt);
   const mood = inferMood(prompt, input.sourceImage);
   const seed = Number.isSafeInteger(input.seed)

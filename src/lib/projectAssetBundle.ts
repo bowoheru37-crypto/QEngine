@@ -17,7 +17,7 @@ export const MAX_PROJECT_ASSET_BUNDLE_UNCOMPRESSED_BYTES = 18 * 1024 * 1024;
 export const MAX_PROJECT_ASSET_BUNDLE_ENTRIES = MAX_PROJECT_ASSET_COUNT + 2;
 export const MAX_PROJECT_ASSET_BUNDLE_RATIO = 100;
 
-const SUPPORTED_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav']);
+const SUPPORTED_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'json']);
 const FIXED_ZIP_DATE = new Date('2000-01-01T00:00:00.000Z');
 
 export interface ProjectAssetBundleEntry {
@@ -81,7 +81,7 @@ function validateBundlePath(name: string): void {
   const segments = name.split('/');
   if (
     segments.length !== 3 || segments.some((segment) => !segment || segment === '.' || segment === '..')
-    || segments[0] !== 'assets' || !['image', 'audio'].includes(segments[1])
+    || segments[0] !== 'assets' || !['image', 'audio', 'project'].includes(segments[1])
     || !segments[2] || segments[2].length > 240
   ) zipFail('ASSET_BUNDLE_PATH_INVALID');
 }
@@ -424,14 +424,65 @@ function validateSupportedManifest(manifest: QEngineAssetManifestV1): void {
   }
   if (manifest.assets.length > MAX_PROJECT_ASSET_COUNT) zipFail('ASSET_BUNDLE_ENTRY_LIMIT');
   for (const asset of manifest.assets) {
-    if (!SUPPORTED_BUNDLE_FORMATS.has(asset.format) || !['image', 'audio'].includes(asset.kind)) {
+    if (!SUPPORTED_BUNDLE_FORMATS.has(asset.format)
+      || !(['image', 'audio'].includes(asset.kind) || (asset.kind === 'project' && asset.format === 'json'))) {
       zipFail('ASSET_BUNDLE_FORMAT_UNSUPPORTED');
     }
     if (asset.dependencies.length > 0) zipFail('ASSET_BUNDLE_DEPENDENCIES_UNSUPPORTED');
   }
 }
 
-export function assertImportedFileMatchesAsset(asset: QEngineAssetRecord, bytes: Uint8Array): void {
+function validatePersistedPbrSetManifest(bytes: Uint8Array): QEngineAssetManifestV1 {
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
+  }
+  let manifest: QEngineAssetManifestV1;
+  try {
+    manifest = validateAssetManifest(value);
+  } catch {
+    zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
+  }
+  const roles = ['albedo', 'normal', 'orm', 'curvature', 'weathering', 'height'];
+  const references = manifest.references;
+  const roleSuffixes = references.map((reference) => reference.role.slice(reference.role.lastIndexOf('.') + 1));
+  const rolePrefixes = new Set(references.map((reference) => reference.role.slice(0, reference.role.lastIndexOf('.'))));
+  if (manifest.legacyEntries?.length
+    || manifest.assets.length < 1 || manifest.assets.length > roles.length
+    || references.length !== roles.length
+    || references.some((reference) => reference.ownerType !== 'game' || !reference.role.startsWith('pbr.'))
+    || roleSuffixes.some((role) => !roles.includes(role))
+    || new Set(roleSuffixes).size !== roles.length
+    || rolePrefixes.size !== 1
+    || new Set(references.map((reference) => reference.ownerId)).size !== 1
+    || manifest.assets.some((asset) => asset.kind !== 'image' || !['png', 'webp'].includes(asset.format))
+    || new Set(references.map((reference) => reference.assetId)).size !== manifest.assets.length) {
+    zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
+  }
+  return manifest;
+}
+
+/** Validates normal media bytes and the one internally-defined JSON asset type (PBR set metadata). */
+export function assertImportedFileMatchesAsset(
+  asset: QEngineAssetRecord,
+  bytes: Uint8Array,
+  availableAssetIds?: ReadonlySet<string>,
+): void {
+  if (asset.kind === 'project' && asset.format === 'json') {
+    if (asset.mimeType !== 'application/json'
+      || !/^qengine-pbrset-[a-z0-9_-]+-[a-z0-9_-]+-[0-9]+[.]json$/i.test(asset.name)
+      || asset.path !== `assets/project/${asset.id}.json`
+      || asset.dependencies.length !== 0) {
+      zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
+    }
+    const embedded = validatePersistedPbrSetManifest(bytes);
+    if (availableAssetIds && embedded.assets.some((item) => !availableAssetIds.has(item.id))) {
+      zipFail('ASSET_BUNDLE_ASSET_METADATA_MISMATCH');
+    }
+    return;
+  }
   const parsed = inspectProjectAssetFile(asset.name, bytes);
   if (
     parsed.format !== asset.format || parsed.kind !== asset.kind || parsed.mimeType !== asset.mimeType
@@ -485,6 +536,7 @@ export async function parseProjectAssetBundle(
 
   if (manifest.assets.length !== metadata.length - 1) zipFail('ASSET_BUNDLE_DIRECTORY_MISMATCH');
   const result: ProjectAssetBundleFile[] = [];
+  const availableAssetIds = new Set(manifest.assets.map((asset) => asset.id));
   for (const asset of manifest.assets) {
     if (options.signal?.aborted) zipFail('ASSET_BUNDLE_ABORTED');
     const entry = entryByName.get(asset.path);
@@ -499,7 +551,7 @@ export async function parseProjectAssetBundle(
       zipFail('ASSET_BUNDLE_CRC_MISMATCH');
     }
     if (await sha256Hex(assetBytes) !== asset.sha256) zipFail('ASSET_CHECKSUM_MISMATCH');
-    assertImportedFileMatchesAsset(asset, assetBytes);
+    assertImportedFileMatchesAsset(asset, assetBytes, availableAssetIds);
     result.push({
       asset: { ...asset, source: 'project-import', importedAt: new Date().toISOString() },
       blob: new Blob([toOwnedArrayBuffer(assetBytes)], { type: asset.mimeType }),
@@ -519,6 +571,7 @@ export async function createProjectAssetBundle(
   validateSupportedManifest(manifest);
   if (manifest.assets.length > MAX_PROJECT_ASSET_COUNT) zipFail('ASSET_BUNDLE_ENTRY_LIMIT');
 
+  const availableAssetIds = new Set(manifest.assets.map((asset) => asset.id));
   const zip = new JSZip();
   const serializedManifest = serializeAssetManifest(manifest);
   if (new TextEncoder().encode(serializedManifest).byteLength > MAX_ASSET_MANIFEST_BYTES) {
@@ -540,7 +593,7 @@ export async function createProjectAssetBundle(
     const bytes = new Uint8Array(await blob.arrayBuffer());
     if (await sha256Hex(bytes) !== asset.sha256) zipFail('ASSET_CHECKSUM_MISMATCH');
     if (options.signal?.aborted) zipFail('ASSET_BUNDLE_ABORTED');
-    assertImportedFileMatchesAsset(asset, bytes);
+    assertImportedFileMatchesAsset(asset, bytes, availableAssetIds);
     totalBytes += bytes.byteLength;
     if (totalBytes > MAX_PROJECT_ASSET_BUNDLE_UNCOMPRESSED_BYTES
       || totalBytes > MAX_PROJECT_ASSET_BYTES) {

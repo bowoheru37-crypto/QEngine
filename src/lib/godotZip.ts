@@ -2,6 +2,9 @@ import JSZip from 'jszip';
 import { getApiUrl, isStaticPagesWithoutBackend } from './apiBase';
 import { preparePlayableHtml, type PlayableRuntimeBindingOptions } from './playableHtml';
 import type { GeneratedGame } from '../types/game';
+import type { BakedTextureMapName } from './bakeTextures';
+import { sha256Hex } from './projectAssetBundle';
+import { bindGodotPbrMaterialToScene, buildGodotPbrMaterialPackageEntries, type GodotPbrPackageInput } from './exportTargets';
 
 function validateGodotBundle(game: GeneratedGame): void {
   const missing: string[] = [];
@@ -43,7 +46,16 @@ function validateGodotBundle(game: GeneratedGame): void {
   }
 }
 
-export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
+export interface GodotZipDownloadResult {
+  pbrIncluded: boolean;
+  pbrBoundNodeCount: number;
+  pbrPreservedMaterialCount: number;
+}
+
+export async function downloadGodotZip(
+  game: GeneratedGame,
+  pbrPackage?: GodotPbrPackageInput,
+): Promise<GodotZipDownloadResult> {
   validateGodotBundle(game);
   if (isStaticPagesWithoutBackend()) {
     throw new Error(
@@ -75,9 +87,57 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
     throw new Error(modulePayload.error || 'Tidak dapat mengambil 16 file source Godot lengkap dari server.');
   }
 
+  const pbrEntries = pbrPackage ? buildGodotPbrMaterialPackageEntries(pbrPackage) : [];
+  let mainScene = game.godotMainScene;
+  let pbrBinding: { materialResourcePath: string; boundNodeCount: number; skippedNodeCount: number } | null = null;
+  if (pbrPackage) {
+    if (game.dimension !== '3D') throw new Error('GODOT_PBR_REQUIRES_3D_GAME');
+    const mapNames: readonly BakedTextureMapName[] = [
+      'albedo', 'normal', 'orm', 'curvature', 'weathering', 'height',
+    ];
+    for (const name of mapNames) {
+      const blob = pbrPackage.encoded.blobs[name];
+      const asset = pbrPackage.assets[name];
+      if (!(blob instanceof Blob) || !asset) throw new Error('GODOT_PBR_ASSET_RECORD_INVALID');
+      const digest = await sha256Hex(new Uint8Array(await blob.arrayBuffer()));
+      if (digest !== asset.sha256) throw new Error('GODOT_PBR_ASSET_CHECKSUM_MISMATCH');
+    }
+    const materialEntry = pbrEntries.find((entry) =>
+      entry.path.startsWith('materials/') && entry.path.endsWith('.tres') && typeof entry.content === 'string',
+    );
+    if (!materialEntry) throw new Error('GODOT_PBR_MATERIAL_RESOURCE_MISSING');
+    const binding = bindGodotPbrMaterialToScene(mainScene, materialEntry.path);
+    mainScene = binding.scene;
+    pbrBinding = {
+      materialResourcePath: binding.materialResourcePath,
+      boundNodeCount: binding.boundNodeCount,
+      skippedNodeCount: binding.skippedNodeCount,
+    };
+  }
+
   const zip = new JSZip();
+  const occupiedPaths = new Set<string>([
+    'project.godot', 'scenes/main.tscn', 'scripts/main.gd', 'scripts/assets.gd',
+    'shaders/mobile_fx.gdshader', 'export_presets.cfg', 'engine-modules/manifest.json',
+    'README_QENGINE.txt',
+  ]);
+  for (const asset of game.bundledAssets || []) {
+    if (asset.godotPath) {
+      if (occupiedPaths.has(asset.godotPath)) throw new Error('GODOT_BUNDLE_PATH_COLLISION');
+      occupiedPaths.add(asset.godotPath);
+    }
+  }
+  for (const entry of pbrEntries) {
+    if (!/^(?:assets\/image\/[A-Za-z0-9_.-]+|materials\/[A-Za-z0-9_.-]+\.tres|qengine-pbr-material\.json|README_IMPORT_GODOT\.txt)$/.test(entry.path)
+      || occupiedPaths.has(entry.path)) {
+      throw new Error('GODOT_PBR_BUNDLE_PATH_INVALID');
+    }
+    occupiedPaths.add(entry.path);
+    zip.file(entry.path, entry.content);
+  }
+
   zip.file('project.godot', game.godotProject);
-  zip.file('scenes/main.tscn', game.godotMainScene);
+  zip.file('scenes/main.tscn', mainScene);
   zip.file('scripts/main.gd', game.godotMainScript);
   if (game.godotAssetsScript) {
     zip.file('scripts/assets.gd', game.godotAssetsScript);
@@ -110,6 +170,13 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
         godotPath: a.godotPath,
         bytes: a.byteLength,
       })),
+      pbrMaterial: pbrBinding ? {
+        resourcePath: pbrBinding.materialResourcePath,
+        boundGeometryNodes: pbrBinding.boundNodeCount,
+        preservedExplicitMaterials: pbrBinding.skippedNodeCount,
+        autoApplied: pbrBinding.boundNodeCount > 0,
+        includedFiles: pbrEntries.map((entry) => entry.path),
+      } : null,
     }, null, 2)
   );
   zip.file(
@@ -120,6 +187,16 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
       `Genre: ${game.genre}`,
       '',
       `Complete engine/godot/ source files included: ${sourceFiles.length}`,
+      ...(pbrBinding ? [
+        '',
+        'PBR material resource: res://' + pbrBinding.materialResourcePath,
+        'PBR material maps and .tres resource are included in this project archive.',
+        'Automatically assigned to unassigned 3D mesh nodes: ' + pbrBinding.boundNodeCount,
+        'Existing explicit mesh materials preserved: ' + pbrBinding.skippedNodeCount,
+        ...(pbrBinding.boundNodeCount === 0
+          ? ['No unassigned MeshInstance3D/MultiMeshInstance3D nodes were found; assign the resource manually if needed.']
+          : []),
+      ] : []),
       ...[...new Set(game.godotModules)].map((m) => `- ${m}`),
       ...(bundledAssets.length
         ? ['', `Bundled game assets included: ${bundledAssets.length}`, ...bundledAssets.map((a) => `- res://${a.godotPath} (${a.summary})`)]
@@ -146,6 +223,11 @@ export async function downloadGodotZip(game: GeneratedGame): Promise<void> {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return {
+    pbrIncluded: Boolean(pbrBinding),
+    pbrBoundNodeCount: pbrBinding?.boundNodeCount ?? 0,
+    pbrPreservedMaterialCount: pbrBinding?.skippedNodeCount ?? 0,
+  };
 }
 
 export function downloadPlayableHtml(

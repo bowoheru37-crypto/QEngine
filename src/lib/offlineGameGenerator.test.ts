@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { VISUAL_LEXICON } from './visualLexicon.ts';
 import { Script } from 'node:vm';
 import test from 'node:test';
-import { buildOfflineGamePlan, createOfflineSeed, generateOfflineGame } from './offlineGameGenerator.ts';
+import { buildOfflineGamePlan, createOfflineSeed, extractOfflineSemanticFeatures, generateOfflineGame, inferOfflineHumanoidProfile } from './offlineGameGenerator.ts';
 import { sanitizeSvgBytes } from './svgSanitizer.ts';
 
 test('offline game generation works without provider configuration', () => {
@@ -75,6 +76,27 @@ test('different prompt content produces different archetypes and fingerprints', 
   assert.notEqual(tower.title, puzzle.title);
 });
 
+test('offline humanoid asset routing does not turn non-humanoid subjects into biped rigs', () => {
+  const warriorPlan = buildOfflineGamePlan({ prompt: 'Create a heroic warrior game asset', seed: 301 });
+  const dragonPlan = buildOfflineGamePlan({ prompt: 'Create a dragon boss character with wings', seed: 301 });
+  const reversedDragonPlan = buildOfflineGamePlan({ prompt: 'Create a character concept of a dragon with wings', seed: 301 });
+  const wolfPlan = buildOfflineGamePlan({ prompt: 'Create a wolf character companion', seed: 301 });
+  const genericCharacterPlan = buildOfflineGamePlan({ prompt: 'Create a character concept', seed: 301 });
+
+  assert.equal(warriorPlan.characterAsset, true, 'warrior is a supported humanoid construction subject');
+  assert.equal(dragonPlan.characterAsset, false, 'a dragon must not be exported as a biped humanoid');
+  assert.equal(reversedDragonPlan.characterAsset, false, 'a generic character label must not override a dragon subject');
+  assert.equal(wolfPlan.characterAsset, false, 'an animal must not be exported as a biped humanoid');
+  assert.equal(genericCharacterPlan.characterAsset, true, 'a generic character request falls back to the humanoid generator');
+
+  const warrior = generateOfflineGame({ prompt: 'Create a heroic warrior game asset', seed: 301 });
+  const dragon = generateOfflineGame({ prompt: 'Create a dragon boss character with wings', seed: 301 });
+  assert.ok(warrior.bundledAssets?.some((asset) => asset.id.startsWith('offline-8dir-')));
+  assert.ok(warrior.bundledAssets?.some((asset) => asset.format === 'glb'));
+  assert.equal(dragon.bundledAssets?.some((asset) => asset.id.startsWith('offline-8dir-')), false);
+  assert.equal(dragon.bundledAssets?.some((asset) => asset.format === 'glb'), false);
+});
+
 test('offline humanoid plans apply prompt-conditioned Loomis metrics and eight-direction construction guidance', () => {
   const chibi = buildOfflineGamePlan({ prompt: 'Create a chibi knight character', seed: 81 });
   const heroic = buildOfflineGamePlan({ prompt: 'Create a photorealistic heroic warrior character', seed: 81 });
@@ -140,6 +162,76 @@ test('user-taught palette preference influences offline output without overridin
     seed: 202,
   });
   assert.deepEqual(explicitPrompt.palette, noMemoryExplicit.palette);
+});
+
+test('negated color words do not disable the selected art-style palette', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'Create a watercolor forest scene without red or blue',
+    seed: 1,
+  });
+  assert.ok(
+    ['#07111f', '#1b1220'].includes(plan.palette[0]),
+    'watercolor palette family must remain active when color words are explicitly negated',
+  );
+});
+
+
+
+test('local refinement adds supported visual landmarks without overriding explicit user exclusions', () => {
+  const prompt = 'Create a forest platformer without village or waterfall.';
+  const advisory = 'Add a moonlit waterfall, layered fog, village silhouettes and a stone bridge.';
+  assert.deepEqual(
+    extractOfflineSemanticFeatures(prompt, advisory),
+    ['moonlit', 'fog', 'stone', 'bridge'],
+  );
+  const original = buildOfflineGamePlan({ prompt, seed: 88 });
+  const refined = buildOfflineGamePlan({ prompt, seed: 88, localRefinementContext: advisory });
+  assert.ok(refined.semanticFeatures.includes('moonlit'));
+  assert.ok(refined.semanticFeatures.includes('fog'));
+  assert.ok(refined.semanticFeatures.includes('stone'));
+  assert.ok(refined.semanticFeatures.includes('bridge'));
+  assert.equal(refined.semanticFeatures.includes('village'), false);
+  assert.equal(refined.semanticFeatures.includes('waterfall'), false);
+  assert.equal(refined.archetype, original.archetype);
+  assert.equal(refined.genre, original.genre);
+  assert.equal(refined.theme, original.theme);
+  assert.equal(refined.title, original.title);
+  assert.equal(refined.difficulty, original.difficulty);
+  assert.equal(refined.characterAsset, original.characterAsset);
+  assert.deepEqual(refined.constructionPlan, original.constructionPlan);
+  assert.notEqual(refined.fingerprint, original.fingerprint);
+  assert.deepEqual(refined, buildOfflineGamePlan({ prompt, seed: 88, localRefinementContext: advisory }));
+});
+
+test('local visual refinement respects user-taught palette preference and explicit prompt colors', () => {
+  const prompt = 'Create a fantasy arena game without blue.';
+  const plan = buildOfflineGamePlan({
+    prompt,
+    seed: 202,
+    localMemoryContext: 'User prefers cool palette.',
+    localRefinementContext: 'Use a warm sunset palette and red accents.',
+  });
+  const defaultPlan = buildOfflineGamePlan({ prompt, seed: 202 });
+  const memoryOnlyPlan = buildOfflineGamePlan({
+    prompt,
+    seed: 202,
+    localMemoryContext: 'User prefers cool palette.',
+  });
+  const explicitColorPlan = buildOfflineGamePlan({
+    prompt: 'Create a fantasy blue and gold arena game.',
+    seed: 202,
+    localMemoryContext: 'User prefers cool palette.',
+    localRefinementContext: 'Use a warm sunset palette and red accents.',
+  });
+  const explicitOnly = buildOfflineGamePlan({ prompt: 'Create a fantasy blue and gold arena game.', seed: 202 });
+  assert.deepEqual(plan.palette, memoryOnlyPlan.palette);
+  assert.deepEqual(explicitColorPlan.palette, explicitOnly.palette);
+  const refinementOnlyPlan = buildOfflineGamePlan({
+    prompt,
+    seed: 202,
+    localRefinementContext: 'Use a warm sunset palette.',
+  });
+  assert.notDeepEqual(refinementOnlyPlan.palette, defaultPlan.palette);
 });
 
 test('supported local archetypes expose appropriate controls and mechanics', () => {
@@ -233,7 +325,7 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
     meshes?: Array<{ primitives?: Array<{ attributes?: Record<string, number> }> }>;
     materials?: unknown[];
     animations?: Array<{ name?: string; samplers?: Array<{ input: number; output: number; interpolation?: string }>; channels?: Array<{ sampler: number; target: { node: number; path: string } }>; extras?: { loop?: boolean; category?: string } }>;
-    nodes?: Array<{ name?: string; children?: number[]; skin?: number; mesh?: number; extras?: { triangleCount?: number; rigStatus?: string } }>;
+    nodes?: Array<{ name?: string; children?: number[]; skin?: number; mesh?: number; translation?: [number, number, number]; extras?: { triangleCount?: number; rigStatus?: string } }>;
     skins?: Array<{ joints?: number[]; skeleton?: number; inverseBindMatrices?: number }>;
     accessors?: Array<{ bufferView?: number; componentType?: number; count?: number; type?: string }>;
     bufferViews?: Array<{ byteOffset?: number; byteLength?: number }>;
@@ -253,6 +345,23 @@ test('character prompts include an 8-direction orthographic SVG atlas with frame
   assert.equal(gltf.skins?.length, 1);
   const skin = gltf.skins?.[0];
   assert.equal(skin?.joints?.length, 29, 'humanoid must expose the canonical 29-bone rig');
+  const boneNodes = new Map((gltf.nodes ?? []).map((node) => [node.name ?? '', node]));
+  const symmetricPairs = [
+    ['LeftShoulder', 'RightShoulder'],
+    ['LeftUpperArm', 'RightUpperArm'],
+    ['LeftLowerArm', 'RightLowerArm'],
+    ['LeftHand', 'RightHand'],
+    ['LeftUpperLeg', 'RightUpperLeg'],
+    ['LeftLowerLeg', 'RightLowerLeg'],
+    ['LeftFoot', 'RightFoot'],
+  ] as const;
+  for (const [leftName, rightName] of symmetricPairs) {
+    const left = boneNodes.get(leftName)?.translation;
+    const right = boneNodes.get(rightName)?.translation;
+    assert.ok(left && right, leftName + '/' + rightName + ' must exist in the rig');
+    const symmetryError = Math.hypot(left[0] + right[0], left[1] - right[1], left[2] - right[2]);
+    assert.ok(symmetryError <= 0.015, leftName + '/' + rightName + ' must preserve bilateral rest-pose symmetry');
+  }
   assert.equal(skin?.skeleton, 1);
   assert.equal(gltf.nodes?.[0]?.skin, 0);
   assert.equal(gltf.nodes?.length, 30);
@@ -518,6 +627,32 @@ test('offline scene semantic conditioning respects negative prompt clauses', () 
   assert.match(svg, /data-qengine-feature="wood"/);
 });
 
+test('offline prompt inference ignores negated genre, theme and character cues', () => {
+  const prompt = 'Create a forest action arena, not a puzzle, without cyberpunk styling and without a character';
+  const plan = buildOfflineGamePlan({ prompt, seed: 73 });
+  assert.equal(plan.archetype, 'arena');
+  assert.equal(plan.genre, 'Survival Arena');
+  assert.equal(plan.theme, 'Wildwood');
+  assert.equal(plan.characterAsset, false);
+  assert.equal(plan.constructionPlan, null);
+});
+
+test('offline scenes render additional positive landmarks and reject their negated counterparts', () => {
+  const positive = getGeneratedSceneSvg('A mountain village beside a waterfall with a windmill and cave entrance');
+  assert.match(positive, /data-qengine-feature="mountain"/);
+  assert.match(positive, /data-qengine-feature="village"/);
+  assert.match(positive, /data-qengine-feature="waterfall"/);
+  assert.match(positive, /data-qengine-feature="windmill"/);
+  assert.match(positive, /data-qengine-feature="cave"/);
+
+  const constrained = getGeneratedSceneSvg('A forest without waterfall, no cave, avoid village; include a mountain and windmill');
+  assert.doesNotMatch(constrained, /data-qengine-feature="waterfall"/);
+  assert.doesNotMatch(constrained, /data-qengine-feature="cave"/);
+  assert.doesNotMatch(constrained, /data-qengine-feature="village"/);
+  assert.match(constrained, /data-qengine-feature="mountain"/);
+  assert.match(constrained, /data-qengine-feature="windmill"/);
+});
+
 test('offline 8-direction character atlas renders Notan-shaded 3D planes and oriented facial landmarks', () => {
   const game = generateOfflineGame({
     prompt: 'A heroic knight character with blue armor and gold trim in a forest arena',
@@ -555,3 +690,204 @@ test('enriched offline scenes add atmospheric depth and heavy armored/cloaked ch
 });
 
 
+
+
+test('offline plans resolve the shared art-style contract and preserve explicit prompt colors', () => {
+  const photo = buildOfflineGamePlan({ prompt: 'photorealistic red armored knight character', visualStyle: 'photorealistic', seed: 81 });
+  const pixel = buildOfflineGamePlan({ prompt: 'pixel art red armored knight character', visualStyle: 'pixel art', seed: 81 });
+  assert.equal(photo.artStyleProfile.family, 'photorealistic');
+  assert.equal(pixel.artStyleProfile.family, 'pixel-art');
+  assert.notEqual(photo.artStyleProfile.surface, pixel.artStyleProfile.surface);
+  assert.notDeepEqual(photo.palette, pixel.palette, 'explicit art styles must affect rendered scene palette');
+  assert.equal(photo.palette[1], '#ef4444');
+  assert.equal(pixel.palette[1], '#ef4444');
+  assert.ok(photo.constructionPlan?.artDirectionGuide.includes('photorealistic'));
+  assert.ok(pixel.constructionPlan?.artDirectionGuide.includes('pixel-art'));
+});
+
+test('offline style inference is deterministic for the same prompt and seed', () => {
+  const input = { prompt: 'hand-painted forest ranger character', seed: 902 };
+  assert.deepEqual(buildOfflineGamePlan(input).artStyleProfile, buildOfflineGamePlan(input).artStyleProfile);
+});
+
+test('offline music and sound effects vary with prompt identity while keeping exact replay deterministic', () => {
+  const firstPrompt = 'A fantasy action arena with a peaceful forest, watercolor art, ambient music and coin pickup rewards';
+  const secondPrompt = 'A fantasy action arena in an ancient forest with a violent boss battle, pixel-art chiptune soundtrack and laser blast attacks';
+  const firstPlan = buildOfflineGamePlan({ prompt: firstPrompt, seed: 818 });
+  const secondPlan = buildOfflineGamePlan({ prompt: secondPrompt, seed: 818 });
+  const first = generateOfflineGame({ prompt: firstPrompt, seed: 818 });
+  const replay = generateOfflineGame({ prompt: firstPrompt, seed: 818 });
+  const second = generateOfflineGame({ prompt: secondPrompt, seed: 818 });
+
+  // Hold broad game classification constant while checking prompt-specific audio semantics.
+  assert.equal(firstPlan.theme, secondPlan.theme);
+  assert.equal(firstPlan.archetype, secondPlan.archetype);
+  assert.equal(firstPlan.genre, secondPlan.genre);
+  assert.equal(first.genre, second.genre);
+  const audioBytes = (game: ReturnType<typeof generateOfflineGame>) =>
+    (game.bundledAssets ?? [])
+      .filter((asset) => asset.role === 'audio')
+      .map((asset) => Uint8Array.from(
+        atob(asset.dataUrl.split(',', 2)[1] ?? ''),
+        (character) => character.charCodeAt(0),
+      ));
+
+  const firstAudio = audioBytes(first);
+  const replayAudio = audioBytes(replay);
+  const secondAudio = audioBytes(second);
+  const firstBgm = first.bundledAssets?.find((asset) => asset.name.includes('Music.wav'));
+  const secondBgm = second.bundledAssets?.find((asset) => asset.name.includes('Music.wav'));
+  const firstSfx = first.bundledAssets?.find((asset) => asset.name.includes('Sound Effect.wav'));
+  const secondSfx = second.bundledAssets?.find((asset) => asset.name.includes('Sound Effect.wav'));
+  assert.equal(firstAudio.length, 2);
+  assert.equal(secondAudio.length, 2);
+  assert.deepEqual(firstAudio, replayAudio, 'same prompt and seed must replay identical BGM and SFX');
+  assert.notDeepEqual(firstAudio[0], secondAudio[0], 'BGM bytes must reflect prompt identity');
+  assert.notDeepEqual(firstAudio[1], secondAudio[1], 'SFX bytes must reflect prompt identity');
+  assert.match(firstBgm?.summary ?? '', /mode=ambient.*watercolor.*calm mood/i);
+  assert.match(secondBgm?.summary ?? '', /mode=soundtrack.*pixel.*intense mood/i);
+  assert.match(firstSfx?.summary ?? '', /coin sound effect/i);
+  assert.match(secondSfx?.summary ?? '', /laser sound effect/i);
+});
+
+test('offline humanoid geometry follows explicit held-item type and left/right hand prompts', () => {
+  const leftTorch = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a torch in her left hand',
+    seed: 817,
+  });
+  const rightTorch = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a torch in her right hand',
+    seed: 817,
+  });
+  const rightShield = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a shield in her right hand',
+    seed: 817,
+  });
+  const rightLantern = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a lantern in her right hand',
+    seed: 817,
+  });
+  const rightBook = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a spellbook in her right hand',
+    seed: 817,
+  });
+  const rightOrb = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding an orb in her right hand',
+    seed: 817,
+  });
+  const rightSpear = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a spear in her right hand',
+    seed: 817,
+  });
+  const rightCompass = generateOfflineGame({
+    prompt: 'Create a fantasy mage character holding a compass in her right hand',
+    seed: 817,
+  });
+
+  const sharedMeshHash = (game: ReturnType<typeof generateOfflineGame>): string => {
+    const atlas = game.bundledAssets?.find((asset) => asset.role === 'spritesheet');
+    assert.ok(atlas, 'character generation must emit the canonical eight-view atlas');
+    const svg = decodeURIComponent(atlas.dataUrl.split(',', 2)[1] ?? '');
+    const hashes = [...svg.matchAll(/<g data-view="[^"]+"[^>]*data-mesh-hash="([a-f0-9]+)"/g)].map((match) => match[1]);
+    assert.equal(hashes.length, 8, 'each yaw view must carry the source mesh hash');
+    assert.equal(new Set(hashes).size, 1, 'all eight views must share one identity mesh');
+    return hashes[0]!;
+  };
+
+  const propHashes = [
+    sharedMeshHash(leftTorch),
+    sharedMeshHash(rightTorch),
+    sharedMeshHash(rightShield),
+    sharedMeshHash(rightLantern),
+    sharedMeshHash(rightBook),
+    sharedMeshHash(rightOrb),
+    sharedMeshHash(rightSpear),
+    sharedMeshHash(rightCompass),
+  ];
+  assert.notEqual(propHashes[0], propHashes[1], 'explicit hand selection must change actual mesh geometry');
+  assert.equal(new Set(propHashes).size, propHashes.length,
+    'handedness and torch, shield, lantern, spellbook and orb prompts must compile to distinct mesh geometry');
+});
+
+test('resolved character profiles replay across paraphrases and vary by seed with eight-view identity', () => {
+  const prompt = 'Create a fantasy ranger character with a short bow and leather cloak';
+  const paraphrase = 'Generate a fantasy ranger character with a short bow and leather cloak';
+  const sourceMeshHash = (seed: number, promptText = prompt): string => {
+    const game = generateOfflineGame({ prompt: promptText, seed });
+    const atlas = game.bundledAssets?.find((asset) => asset.id.startsWith('offline-8dir-'));
+    assert.ok(atlas, 'character generation must emit an eight-direction atlas');
+    const svg = decodeURIComponent(atlas.dataUrl.slice(atlas.dataUrl.indexOf(',') + 1));
+    const hashes = [...svg.matchAll(/<g data-view="[^"]+"[^>]*data-mesh-hash="([a-f0-9]+)"/g)]
+      .map((match) => match[1]!);
+    assert.equal(hashes.length, 8, 'all canonical yaw views must be present');
+    assert.equal(new Set(hashes).size, 1, 'one generated character must retain a single mesh identity across all yaw views');
+    return hashes[0]!;
+  };
+
+  const first = sourceMeshHash(9120);
+  const replay = sourceMeshHash(9120);
+  const paraphraseReplay = sourceMeshHash(9120, paraphrase);
+  const alternate = sourceMeshHash(9121);
+  assert.equal(first, replay, 'same resolved profile and seed must reproduce the exact humanoid geometry');
+  assert.equal(first, paraphraseReplay, 'wording-only changes with the same resolved geometry profile must not create arbitrary silhouette drift');
+  assert.notEqual(first, alternate, 'a new variation seed must change the actual humanoid silhouette geometry');
+});
+
+test('character semantic traits honor explicit negation and preserve explicit alternatives', () => {
+  const meshHashOf = (prompt: string): string => {
+    const game = generateOfflineGame({ prompt, seed: 1642 });
+    const atlas = game.bundledAssets?.find((asset) => asset.name.startsWith('Offline 8-Direction Character Atlas'));
+    assert.ok(atlas, 'character prompt must produce the canonical eight-direction atlas');
+    const svg = decodeURIComponent(atlas.dataUrl.split(',', 2)[1] ?? '');
+    const match = svg.match(/data-mesh-hash="([a-f0-9]+)"/i);
+    assert.ok(match, 'atlas must expose the source mesh fingerprint');
+    return match[1]!;
+  };
+
+  const helmet = meshHashOf('Create a knight hero character wearing a helmet.');
+  const noHelmet = meshHashOf('Create a knight hero character without a helmet.');
+  assert.notEqual(helmet, noHelmet, 'an explicit helmet exclusion must remove the knight default headgear');
+
+  const cloak = meshHashOf('Create a knight hero character wearing a cloak.');
+  const noCloak = meshHashOf('Create a knight hero character without a cloak.');
+  assert.notEqual(cloak, noCloak, 'an explicit cloak exclusion must remove the knight default cape');
+
+  const armed = meshHashOf('Create an unarmored warrior character with a sword.');
+  const unarmed = meshHashOf('Create an unarmored warrior character, unarmed and with no weapon.');
+  assert.notEqual(armed, unarmed, 'unarmed prompts must not fall through to the default sword geometry');
+
+  const noArmor = meshHashOf('Create a knight character without armor, wearing a crown and holding a staff.');
+  const armored = meshHashOf('Create an armored knight character wearing a crown and holding a staff.');
+  assert.notEqual(noArmor, armored, 'an explicit armor exclusion must override the knight body-build default');
+  const unarmored = meshHashOf('Create an unarmored warrior character without headgear, wearing a cloak.');
+  const armoredWarrior = meshHashOf('Create an armored warrior character without headgear, wearing a cloak.');
+  assert.notEqual(unarmored, armoredWarrior, 'unarmored/unarmoured wording must not inherit a class armor default');
+  const noWeapons = meshHashOf('Create a warrior character without weapons.');
+  const swordOnly = meshHashOf('Create a warrior character with a sword.');
+  assert.notEqual(noWeapons, swordOnly, 'plural weapon exclusions must not fall through to the default sword');
+  const positiveArmorPrompt = 'Create a knight character without armor in the background, but the main hero is fully armored.';
+  const positiveArmorPlan = buildOfflineGamePlan({ prompt: positiveArmorPrompt, seed: 1642 });
+  assert.equal(
+    inferOfflineHumanoidProfile(positiveArmorPrompt, positiveArmorPlan).bodyBuild,
+    'armored',
+    'a later explicit positive armor instruction must override a negated background reference',
+  );
+});
+
+test('Visual Lexicon plan is carried into offline generator artifacts with prompt and runtime budgets', () => {
+  const prompt = 'Underwater coral reef exploration game with a diver character and realistic water';
+  const first = buildOfflineGamePlan({ prompt, seed: 4412, visualTier: 'potato' });
+  const replay = buildOfflineGamePlan({ prompt, seed: 4412, visualTier: 'potato' });
+  assert.equal(first.visualLexicon.presetId, 'underwater');
+  assert.equal(first.visualLexicon.tier, 'potato');
+  assert.ok(first.visualLexicon.positivePrompt.length <= 900);
+  assert.ok(first.visualLexicon.runtimeCost <= first.visualLexicon.runtimeBudget);
+  assert.deepEqual(first.visualLexicon, replay.visualLexicon);
+  for (const group of VISUAL_LEXICON.conflicts) {
+    assert.ok(group.filter((id) => first.visualLexicon.selectedTermIds.includes(id)).length <= 1);
+    assert.ok(group.filter((id) => first.visualLexicon.runtimeTermIds.includes(id)).length <= 1);
+  }
+  const game = generateOfflineGame({ prompt, seed: 4412, visualTier: 'potato' });
+  assert.match(game.engineeringPrompt, /Visual Lexicon v2/);
+  assert.match(game.engineeringPrompt, /runtime terms are a plan/i);
+});

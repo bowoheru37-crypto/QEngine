@@ -39,8 +39,10 @@ import {
   playMidiEventsWithWebAudio,
 } from '../lib/gameAssets';
 import type { BundledGameAsset, GeneratedGame } from '../types/game';
+import type { QEngineAssetRecord } from '../types/assets';
 import {
   buildLocalDiffusionPrompt,
+  buildLocalDiffusionNegativePrompt,
   checkLocalDiffusionServer,
   createLocalDiffusionSeed,
   generateLocalDiffusionImage,
@@ -61,7 +63,17 @@ import {
   type TurnaroundPixelMetrics,
 } from '../lib/localDiffusionTurnaround';
 import { generateLocalDiffusionVideo } from '../lib/localVideoDiffusion';
-import { createProceduralRefinementSchedule, refineProceduralRgbaTile } from '../lib/proceduralRefinement';
+import {
+  bakePresetMaterialTextures,
+  bakeProceduralTextures,
+  encodeBakedTextureSet,
+  persistBakedTextureSet,
+  type BakedTextureMapName,
+  type BakedTextureSet,
+  type EncodedBakedTextureSet,
+} from '../lib/bakeTextures';
+import { resolveVisualPreset } from '../lib/visualLexicon';
+import { createProceduralRefinementSchedule, refineProceduralRgbaAlphaEdges, refineProceduralRgbaTile } from '../lib/proceduralRefinement';
 import { TurnaroundViewerPanel } from './TurnaroundViewerPanel';
 import {
   DEFAULT_LOCAL_DIFFUSION_URL,
@@ -75,6 +87,11 @@ import {
 } from '../lib/localAiSettings';
 
 type AssetStudioTab = 'turntable' | 'local-ai' | 'inspector' | 'export';
+type PbrPackageState = {
+  baked: BakedTextureSet;
+  encoded: EncodedBakedTextureSet;
+  assets: Record<BakedTextureMapName, QEngineAssetRecord>;
+};
 
 function detectLowRamDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -95,45 +112,87 @@ interface AssetStudioViewProps {
 }
 
 
-interface LocalTileEdgeResult {
+interface LocalImageRefinementResult {
   bytes: Uint8Array;
-  applied: boolean;
+  available: boolean;
+  seamApplied: boolean;
+  alphaEdgeApplied: boolean;
 }
 
-/** Browser-side pixel edge blend for a diffusion-generated tile/texture WebP. */
-async function refineLocalTileWebpEdges(bytes: Uint8Array, seed: number): Promise<LocalTileEdgeResult> {
+interface LocalImageRefinementOptions {
+  seamless: boolean;
+  defringe: boolean;
+}
+
+/** One bounded browser decode/encode pass for tile seams and transparent sprite edges. */
+async function refineLocalImageWebp(
+  bytes: Uint8Array,
+  seed: number,
+  options: LocalImageRefinementOptions
+): Promise<LocalImageRefinementResult> {
+  const unchanged = (available: boolean): LocalImageRefinementResult => ({
+    bytes,
+    available,
+    seamApplied: false,
+    alphaEdgeApplied: false,
+  });
   if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') {
-    return { bytes, applied: false };
+    return unchanged(false);
   }
   let bitmap: ImageBitmap | undefined;
   try {
     const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'image/webp' });
     bitmap = await createImageBitmap(blob);
     if (bitmap.width < 4 || bitmap.height < 4 || bitmap.width > 2048 || bitmap.height > 2048) {
-      return { bytes, applied: false };
+      return unchanged(false);
     }
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
     const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) return { bytes, applied: false };
+    if (!context) return unchanged(false);
     context.drawImage(bitmap, 0, 0);
     const imageData = context.getImageData(0, 0, bitmap.width, bitmap.height);
-    const refined = refineProceduralRgbaTile(
-      imageData.data,
-      bitmap.width,
-      bitmap.height,
-      createProceduralRefinementSchedule({ domain: 'tile', quality: 'balanced', seed })
-    );
-    imageData.data.set(refined);
+    let seamApplied = false;
+    let alphaEdgeApplied = false;
+
+    if (options.defringe) {
+      const refined = refineProceduralRgbaAlphaEdges(
+        imageData.data,
+        bitmap.width,
+        bitmap.height,
+        createProceduralRefinementSchedule({ domain: 'sprite', quality: 'balanced', seed }),
+        4
+      );
+      alphaEdgeApplied = refined.some((value, index) => value !== imageData.data[index]);
+      if (alphaEdgeApplied) imageData.data.set(refined);
+    }
+
+    if (options.seamless) {
+      const refined = refineProceduralRgbaTile(
+        imageData.data,
+        bitmap.width,
+        bitmap.height,
+        createProceduralRefinementSchedule({ domain: 'tile', quality: 'balanced', seed })
+      );
+      seamApplied = refined.some((value, index) => value !== imageData.data[index]);
+      if (seamApplied) imageData.data.set(refined);
+    }
+
+    if (!seamApplied && !alphaEdgeApplied) return unchanged(true);
     context.putImageData(imageData, 0, 0);
     const encoded = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
     if (!encoded || encoded.type !== 'image/webp' || encoded.size === 0 || encoded.size > MAX_SINGLE_ASSET_BYTES) {
-      return { bytes, applied: false };
+      return unchanged(false);
     }
-    return { bytes: new Uint8Array(await encoded.arrayBuffer()), applied: true };
+    return {
+      bytes: new Uint8Array(await encoded.arrayBuffer()),
+      available: true,
+      seamApplied,
+      alphaEdgeApplied,
+    };
   } catch {
-    return { bytes, applied: false };
+    return unchanged(false);
   } finally {
     bitmap?.close();
   }
@@ -308,6 +367,10 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const spriteCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const midiStopRef = useRef<{ stop: () => void } | null>(null);
+  const pbrBakeAbortRef = useRef<AbortController | null>(null);
+  const [pbrBakeBusy, setPbrBakeBusy] = useState(false);
+  const [pbrBakeStatus, setPbrBakeStatus] = useState('');
+  const [pbrPackage, setPbrPackage] = useState<PbrPackageState | null>(null);
 
   const initialLocalAi = useMemo(
     () => loadLocalAiSettings({ lowRam: detectLowRamDevice() }),
@@ -576,6 +639,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   );
 
   const hasGame = Boolean(activeGame.htmlGame?.trim());
+  const pbrProjectId = activeGame.projectId || activeGame.id || '';
+  const pbrProjectIdValid = /^[a-zA-Z0-9_-]{1,80}$/.test(pbrProjectId);
 
   const assetItems = useMemo(() => {
     const manifest = activeGame.assetManifest?.length
@@ -867,7 +932,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const generated = await generateLocalDiffusionImage({
         baseUrl: diffusionUrl,
         prompt: buildLocalDiffusionPrompt(diffusionPrompt, diffusionRole, diffusionCameraView, generationSeed),
-        negativePrompt: diffusionNegativePrompt,
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
         width: diffusionSize,
         height: diffusionSize,
         steps: diffusionSteps,
@@ -878,23 +943,40 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       if (controller.signal.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
       const refinementSuffix = refinement ? `-r${refinement.steps}` : '';
       const needsSeamBlend = diffusionRole === 'tile' || diffusionRole === 'texture';
-      const tileEdgeResult = needsSeamBlend
-        ? await refineLocalTileWebpEdges(generated.bytes, generated.seed)
-        : { bytes: generated.bytes, applied: false };
+      const needsAlphaCleanup = ['character', 'prop', 'hud', 'parallax', 'sprite', 'spritesheet', 'atlas', 'vfx'].includes(diffusionRole);
+      const imageRefinement = needsSeamBlend || needsAlphaCleanup
+        ? await refineLocalImageWebp(generated.bytes, generated.seed, {
+            seamless: needsSeamBlend,
+            defringe: needsAlphaCleanup,
+          })
+        : { bytes: generated.bytes, available: false, seamApplied: false, alphaEdgeApplied: false };
       if (controller.signal.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
+      const refinementTag = [
+        imageRefinement.seamApplied ? 'seam' : '',
+        imageRefinement.alphaEdgeApplied ? 'alpha-clean' : '',
+      ].filter(Boolean).join('-');
       const asset = parseBundledGameAssetBytes(
-        `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}-s${diffusionSteps}${refinementSuffix}${tileEdgeResult.applied ? '-seam' : ''}.webp`,
-        tileEdgeResult.bytes,
+        `qengine-${diffusionRole}-${diffusionCameraView}-${generated.seed}-s${diffusionSteps}${refinementSuffix}${refinementTag ? `-${refinementTag}` : ''}.webp`,
+        imageRefinement.bytes,
         importedAssets.length
       );
       if (controller.signal.aborted) throw new DOMException('Image generation cancelled', 'AbortError');
-      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · ${diffusionSize}×${diffusionSize} · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} second-pass steps` : ''}${needsSeamBlend ? (tileEdgeResult.applied ? ' · RGBA edge-matching pass applied' : ' · edge-matching pass unavailable; tiling QA required') : ''} · seed ${generated.seed}`;
+      const alphaNote = needsAlphaCleanup && imageRefinement.available
+        ? (imageRefinement.alphaEdgeApplied
+            ? ' · transparent edge halo cleaned'
+            : ' · transparent edge check found no required RGB correction')
+        : '';
+      const seamNote = needsSeamBlend
+        ? (imageRefinement.available
+            ? imageRefinement.seamApplied ? ' · RGBA seam-matching pass applied' : ' · no seam correction changed the image; tiling QA still required'
+            : ' · seam-matching pass unavailable; tiling QA required')
+        : '';
+      asset.summary = `Local diffusion · ${diffusionRole} · ${diffusionCameraView} · ${diffusionSize}×${diffusionSize} · ${diffusionSteps} base steps${refinement ? ` + ${refinement.steps} second-pass steps` : ''}${alphaNote}${seamNote} · seed ${generated.seed}`;
       appendParsedAsset(asset);
       setDiffusionLastSeed(generated.seed);
       setDiffusionStatus('connected');
-      onNotify('ok', needsSeamBlend
-        ? `Aset ${diffusionRole} dibuat secara lokal. ${tileEdgeResult.applied ? 'Penyamaan tepi piksel diterapkan.' : 'Penyamaan tepi belum diterapkan; uji tiling sebelum produksi.'} Seed: ${generated.seed}.`
-        : `Aset ${diffusionRole} berhasil dibuat secara lokal. Seed: ${generated.seed}.`);
+      const refinementNote = [imageRefinement.alphaEdgeApplied ? 'Halo tepi transparansi dibersihkan.' : '', imageRefinement.seamApplied ? 'Tepi tile diselaraskan.' : ''].filter(Boolean).join(' ');
+      onNotify('ok', `Aset ${diffusionRole} berhasil dibuat secara lokal.${refinementNote ? ` ${refinementNote}` : ''} Seed: ${generated.seed}.`);
     } catch (error) {
       if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
         onNotify('ok', 'Generasi gambar dibatalkan. Tidak ada aset yang ditambahkan.');
@@ -934,7 +1016,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const generated = await generateLocalDiffusionVideo({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
-        negativePrompt: diffusionNegativePrompt,
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
         width: 256,
         height: 256,
         videoFrames: 9,
@@ -1011,7 +1093,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const turnaround = await generateLocalDiffusionTurnaround({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
-        negativePrompt: diffusionNegativePrompt,
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
         width: diffusionSize,
         height: diffusionSize,
         steps: diffusionSteps,
@@ -1079,7 +1161,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const updatedFrame = await regenerateLocalDiffusionTurnaroundView({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
-        negativePrompt: diffusionNegativePrompt,
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
         role: 'character',
         width: diffusionSize,
         height: diffusionSize,
@@ -1177,6 +1259,74 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     setLocalImported((prev) => prev.filter((a) => a.id !== id));
     if (selectedImportedId === id) setSelectedImportedId(null);
   };
+
+
+  const handleBakePbrTextures = async () => {
+    if (!pbrProjectIdValid) {
+      onNotify('err', 'Project ID belum tersedia; simpan project terlebih dahulu.');
+      return;
+    }
+    if (pbrBakeAbortRef.current) return;
+    const controller = new AbortController();
+    pbrBakeAbortRef.current = controller;
+    setPbrBakeBusy(true);
+    setPbrPackage(null);
+    setPbrBakeStatus('Menyiapkan peta material…');
+    try {
+      const promptContext = [activeGame.promptUsed, activeGame.title, activeGame.genre, activeGame.summary].join(' ');
+      const preset = resolveVisualPreset(promptContext);
+      const material: 'wood' | 'metal' | 'stone' | 'soil' | 'fabric' | 'generic' =
+        /\b(wood|wooden|timber|plank)\b/i.test(promptContext) ? 'wood'
+          : /\b(metal|steel|iron|armor|robot|vehicle)\b/i.test(promptContext) ? 'metal'
+          : /\b(stone|rock|marble|brick)\b/i.test(promptContext) ? 'stone'
+          : /\b(soil|dirt|sand|mud)\b/i.test(promptContext) ? 'soil'
+          : /\b(fabric|cloth|textile|garment)\b/i.test(promptContext) ? 'fabric'
+          : 'generic';
+      const tier: 'potato' | 'balanced' = lowRamMode ? 'potato' : 'balanced';
+      const seed = createLocalDiffusionSeed();
+      const bakeOptions = { seed, tier, material, signal: controller.signal } as const;
+      const baked = preset
+        ? bakePresetMaterialTextures({ ...bakeOptions, presetId: preset.id })
+        : bakeProceduralTextures(bakeOptions);
+      setPbrBakeStatus('Mengodekan enam peta secara berurutan…');
+      const encoded = await encodeBakedTextureSet(baked, { signal: controller.signal });
+      setPbrBakeStatus('Memvalidasi dan menyimpan ke pustaka aset project…');
+      const stored = await persistBakedTextureSet(pbrProjectId, baked, encoded, { signal: controller.signal, ownerId: activeGame.id || pbrProjectId });
+      const count = Object.keys(stored).length;
+      setPbrPackage({ baked, encoded, assets: stored });
+      setPbrBakeStatus(`${count} peta tersimpan · ${(encoded.totalBytes / 1024).toFixed(1)} KiB · ${tier} · paket Godot siap diunduh`);
+      onNotify('ok', `${count} peta PBR berhasil disimpan ke pustaka aset project.`);
+    } catch (error) {
+      const message = controller.signal.aborted
+        ? 'Bake PBR dibatalkan.'
+        : error instanceof Error ? error.message : 'PBR_TEXTURE_PIPELINE_FAILED';
+      setPbrBakeStatus(message);
+      onNotify('err', message);
+    } finally {
+      if (pbrBakeAbortRef.current === controller) pbrBakeAbortRef.current = null;
+      setPbrBakeBusy(false);
+    }
+  };
+
+
+  const handleDownloadPbrPackage = async () => {
+    if (!pbrPackage) return;
+    try {
+      const { downloadGodotPbrMaterialPackage } = await import('../lib/exportTargets');
+      const result = await downloadGodotPbrMaterialPackage(pbrPackage);
+      onNotify('ok', `Paket Godot PBR diunduh · ${(result.sizeBytes / 1024).toFixed(1)} KiB · ${result.fileCount} file. Paket tetap tersedia untuk ZIP Godot utama.`);
+    } catch (error) {
+      onNotify('err', error instanceof Error ? error.message : 'GODOT_PBR_PACKAGE_FAILED');
+    }
+  };
+
+  useEffect(() => {
+    setPbrPackage(null);
+  }, [pbrProjectId]);
+
+  useEffect(() => () => {
+    pbrBakeAbortRef.current?.abort();
+  }, []);
 
   const handleExportDna = () => {
     const dna = buildUniversalGameDNAFromGame(activeGame);
@@ -1993,11 +2143,50 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
               </div>
               <button
                 type="button"
+                disabled={!pbrProjectIdValid || pbrBakeBusy}
+                onClick={() => void handleBakePbrTextures()}
+                className="w-full min-h-[40px] px-3 rounded-xl border border-emerald-500/50 bg-emerald-50 dark:bg-emerald-950/30 text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-40"
+              >
+                <Palette className="w-4 h-4" />
+                <span>{pbrBakeBusy ? 'Bake PBR berjalan…' : 'Bake & simpan 6 peta PBR'}</span>
+              </button>
+              {pbrBakeBusy && (
+                <button
+                  type="button"
+                  onClick={() => pbrBakeAbortRef.current?.abort()}
+                  className="w-full min-h-[36px] px-3 rounded-xl border border-rose-300 text-rose-700 dark:text-rose-300 text-xs font-semibold"
+                >
+                  Batalkan proses
+                </button>
+              )}
+              {pbrBakeStatus && (
+                <p role="status" aria-live="polite" className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 break-words">
+                  {pbrBakeStatus}
+                </p>
+              )}
+              {pbrPackage && (
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadPbrPackage()}
+                  disabled={pbrBakeBusy}
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-[#a4f36c] text-[#09121e] text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-40"
+                >
+                  <Archive className="w-4 h-4" />
+                  <span>Unduh paket Godot PBR + .tres</span>
+                </button>
+              )}
+              <button
+                type="button"
                 disabled={!hasGame}
                 onClick={() =>
                   void import('../lib/godotZip')
-                    .then(({ downloadGodotZip }) => downloadGodotZip(activeGame))
-                    .then(() => onNotify('ok', 'Paket Godot 4 (.zip) diunduh.'))
+                    .then(({ downloadGodotZip }) => downloadGodotZip(activeGame, pbrPackage ?? undefined))
+                    .then((result) => onNotify(
+                      'ok',
+                      result.pbrIncluded
+                        ? `Paket Godot 4 + PBR diunduh · ${result.pbrBoundNodeCount} mesh otomatis terhubung · ${result.pbrPreservedMaterialCount} material manual dipertahankan.`
+                        : 'Paket Godot 4 (.zip) diunduh.',
+                    ))
                     .catch((e: unknown) => onNotify('err', e instanceof Error ? e.message : 'Paket Godot belum lengkap.'))
                 }
                 className="w-full min-h-[40px] px-3 rounded-xl bg-[#a4f36c] text-[#09121e] text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-40"

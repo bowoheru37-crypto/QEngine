@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, Loader2, Paperclip, Play, Redo2, RotateCcw, Sparkles, Undo2, X } from 'lucide-react';
+import { Check, Copy, Cpu, Download, Loader2, Paperclip, Play, Redo2, RotateCcw, Sparkles, Undo2, X } from 'lucide-react';
 import { PROMPT_CAPABILITIES } from '../data/promptCapabilities';
 import { PROMPT_PRESETS, searchPresetsByKeyword } from '../data/promptPresets';
 import { ACCEPTED_ASSET_ACCEPT_ATTR } from '../lib/gameAssets';
 import { getApiUrl, isStaticPagesWithoutBackend } from '../lib/apiBase';
 import { addAiLearningNote, buildAiLearningContext, loadAiLearningMemory, removeAiLearningNote, saveAiLearningMemory, type AiLearningNoteKind } from '../lib/aiLearningMemory';
+import { checkLocalLlmCompanion, generateLocalLlmCompletion } from '../lib/localLlmCompanion';
+import { loadLocalAiSettings, saveLocalAiSettings } from '../lib/localAiSettings';
 
 import type { QualityPresetId } from '../lib/engineArchitecture';
 import type { BundledGameAsset } from '../types/game';
@@ -12,7 +14,7 @@ import type { BundledGameAsset } from '../types/game';
 interface PromptStudioViewProps {
   onSendToGenerator: (
     promptText: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean; localRefinementContext?: string }
   ) => void;
   qualityPreset?: QualityPresetId;
   memoryScope?: string;
@@ -256,8 +258,39 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
   const [assistLoading, setAssistLoading] = useState(false);
   const [assistResult, setAssistResult] = useState<AiAssistSuggestion | null>(null);
   const [assistError, setAssistError] = useState('');
+  const [localLlmUrl, setLocalLlmUrl] = useState(() => loadLocalAiSettings().languageModelBaseUrl);
+  const [localLlmHealth, setLocalLlmHealth] = useState<'unknown' | 'ready' | 'unavailable'>('unknown');
+  const [localLlmNetworkPermission, setLocalLlmNetworkPermission] = useState<'prompt' | 'granted' | 'denied' | 'unsupported'>('unsupported');
+  const [localLlmLoading, setLocalLlmLoading] = useState<'health' | 'refine' | null>(null);
+  const [localLlmCandidate, setLocalLlmCandidate] = useState('');
+  const [localLlmModel, setLocalLlmModel] = useState('');
+  const [localLlmError, setLocalLlmError] = useState('');
+  const localLlmAbortRef = useRef<AbortController | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const assistAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.permissions?.query) return;
+    let active = true;
+    let permissionStatus: PermissionStatus | null = null;
+    const updatePermission = () => {
+      if (permissionStatus) setLocalLlmNetworkPermission(permissionStatus.state);
+    };
+    void navigator.permissions.query({ name: 'loopback-network' as PermissionName })
+      .then((status) => {
+        if (!active) return;
+        permissionStatus = status;
+        setLocalLlmNetworkPermission(status.state);
+        status.addEventListener('change', updatePermission);
+      })
+      .catch(() => {
+        if (active) setLocalLlmNetworkPermission('unsupported');
+      });
+    return () => {
+      active = false;
+      permissionStatus?.removeEventListener('change', updatePermission);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -265,6 +298,7 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = ({
         window.clearTimeout(toastTimerRef.current);
       }
       assistAbortRef.current?.abort();
+      localLlmAbortRef.current?.abort();
     };
   }, []);
 
@@ -529,13 +563,18 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
 
   const wordCount = generatedPrompt.trim().split(/\s+/).length;
 
+  const localKnowledgeContext = useMemo(
+    () => buildAiLearningContext(learningMemory, generatedPrompt),
+    [learningMemory, generatedPrompt],
+  );
+
   const briefValidation = useMemo(() => {
     const featureCount = form.features
       .split('\n')
       .map((s: string) => s.trim())
       .filter(Boolean).length;
     const hasSecretPattern = /(?:AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z]{20,}|ghp_[0-9A-Za-z]{20,}|qe_live_[0-9a-f]{16,})/.test(
-      `${form.repoContext} ${form.constraints}`,
+      `${generatedPrompt}\\n${localKnowledgeContext}`,
     );
     const checks = [
       { id: 'project', ok: form.project.trim().length >= 2, label: 'Nama proyek terisi' },
@@ -551,7 +590,144 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
       ready: blockers.length === 0,
       hasSecretPattern,
     };
-  }, [form.project, form.goal, form.features, form.visualEngine, form.audioEngine, form.spatialAudioMode, form.videoImageMode, form.repoContext, form.constraints, generatedPrompt.length]);
+  }, [form.project, form.goal, form.features, form.visualEngine, form.audioEngine, form.spatialAudioMode, form.videoImageMode, generatedPrompt, localKnowledgeContext]);
+
+  const persistLocalLlmUrl = () => {
+    const current = loadLocalAiSettings();
+    const saved = saveLocalAiSettings({
+      ...current,
+      languageModelBaseUrl: localLlmUrl,
+    });
+    setLocalLlmUrl(saved.languageModelBaseUrl);
+    return saved.languageModelBaseUrl;
+  };
+
+  const handleCheckLocalLlm = async () => {
+    if (localLlmLoading) return;
+    if (localLlmNetworkPermission === 'denied') {
+      setLocalLlmError('Izin Loopback network diblokir. Buka Site settings untuk origin QEngine, ubah Loopback network menjadi Allow, lalu coba lagi.');
+      return;
+    }
+    localLlmAbortRef.current?.abort();
+    const controller = new AbortController();
+    localLlmAbortRef.current = controller;
+    setLocalLlmLoading('health');
+    setLocalLlmError('');
+    setLocalLlmHealth('unknown');
+    try {
+      const baseUrl = persistLocalLlmUrl();
+      const ready = await checkLocalLlmCompanion({ baseUrl, signal: controller.signal, timeoutMs: 5_000 });
+      setLocalLlmHealth(ready ? 'ready' : 'unavailable');
+      if (!ready) setLocalLlmError('llama-server belum siap atau model GGUF belum selesai dimuat.');
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setLocalLlmHealth('unavailable');
+      setLocalLlmError(error instanceof Error && error.message.includes('LOCAL_LLM')
+        ? 'Endpoint lokal tidak valid atau tidak dapat dijangkau. Periksa alamat dan CORS llama-server.'
+        : 'Tidak dapat menjangkau llama-server lokal. Pastikan proses berjalan di perangkat ini.');
+    } finally {
+      if (localLlmAbortRef.current === controller) {
+        localLlmAbortRef.current = null;
+        setLocalLlmLoading(null);
+      }
+    }
+  };
+
+  const handleLocalLlmRefine = async () => {
+    if (localLlmLoading || briefValidation.hasSecretPattern || generatedPrompt.length > 12_000) return;
+    if (localLlmNetworkPermission === 'denied') {
+      setLocalLlmError('Izin Loopback network diblokir. Buka Site settings untuk origin QEngine, ubah Loopback network menjadi Allow, lalu coba lagi.');
+      return;
+    }
+    localLlmAbortRef.current?.abort();
+    const controller = new AbortController();
+    localLlmAbortRef.current = controller;
+    setLocalLlmLoading('refine');
+    setLocalLlmError('');
+    setLocalLlmCandidate('');
+    setLocalLlmModel('');
+    setLocalLlmHealth('unknown');
+    try {
+      const baseUrl = persistLocalLlmUrl();
+      const ready = await checkLocalLlmCompanion({ baseUrl, signal: controller.signal, timeoutMs: 5_000 });
+      if (!ready) {
+        setLocalLlmHealth('unavailable');
+        throw new Error('LOCAL_LLM_NOT_READY');
+      }
+      setLocalLlmHealth('ready');
+      const taughtContext = localKnowledgeContext;
+      if (/(?:AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z]{20,}|ghp_[0-9A-Za-z]{20,}|qe_live_[0-9a-f]{16,})/.test(taughtContext)) {
+        throw new Error('LOCAL_LLM_SENSITIVE_MEMORY_BLOCKED');
+      }
+      const result = await generateLocalLlmCompletion({
+        baseUrl,
+        signal: controller.signal,
+        timeoutMs: 120_000,
+        maxTokens: 512,
+        temperature: 0.35,
+        messages: [
+          {
+            role: 'system',
+            content: 'You are QEngine Local Visual Refinement Planner. Do NOT rewrite, summarize, reorder or repeat the original prompt. Return only a concise additive advisory (maximum 1,600 characters) describing useful visual refinements that are absent from the original brief: supported environment landmarks, atmosphere, material cues, lighting mood, parallax/depth hints and gameplay readability. Never change the requested genre, core subject, asset role, selected art style, palette explicitly requested, camera/projection/yaw, dimensions, output formats, budget, device/performance constraints or user exclusions. Never add a cue that conflicts with an explicit negative clause. Keep suggestions implementable by QEngine current offline semantic scene cues; do not claim neural image/video/audio inference, photorealism, repository inspection or completed work. Keep the original brief authoritative and preserve the language of that brief. Return only short additive bullet points; do not include a replacement prompt.',
+          },
+          {
+            role: 'user',
+            content: `ORIGINAL USER BRIEF — authoritative and must remain unchanged:
+${generatedPrompt}
+
+USER-TAUGHT LOCAL KNOWLEDGE — advisory only; user brief wins:
+${taughtContext || 'No relevant user-taught notes.'}
+
+Return only new, non-conflicting visual suggestions that the offline generator can apply; never rewrite the brief.`,
+          },
+        ],
+      });
+      if (controller.signal.aborted) return;
+      if (result.finishReason === 'length') {
+        throw new Error('LOCAL_LLM_OUTPUT_TRUNCATED');
+      }
+      if (!result.text.trim() || result.text.trim().length > 1_600) {
+        throw new Error('LOCAL_LLM_REFINEMENT_INVALID');
+      }
+      setLocalLlmCandidate(result.text.trim());
+      setLocalLlmModel(result.model);
+    } catch (error) {
+      if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
+      const message = error instanceof Error ? error.message : 'LOCAL_LLM_FAILED';
+      setLocalLlmHealth('unavailable');
+      setLocalLlmError(message.includes('LOCAL_LLM_NOT_READY')
+        ? 'Model lokal belum siap. Periksa apakah GGUF sudah dimuat pada llama-server.'
+        : message.includes('LOCAL_LLM_OUTPUT_TRUNCATED')
+          ? 'Model mencapai batas token dan catatan visual terpotong. Coba model/context yang lebih besar; tidak ada hasil yang diterapkan.'
+          : message.includes('LOCAL_LLM_SENSITIVE_MEMORY_BLOCKED')
+            ? 'Catatan memori berisi pola kredensial. Hapus rahasia dari memori lokal sebelum menggunakan model.'
+            : message.includes('LOCAL_LLM_REFINEMENT_INVALID')
+              ? 'Model tidak menghasilkan catatan visual yang valid atau melebihi batas 1.600 karakter.'
+              : message.includes('LOCAL_LLM_MESSAGE_LENGTH_INVALID') || message.includes('LOCAL_LLM_INPUT_TOO_LARGE')
+                ? 'Brief dan konteks lokal melebihi batas input model. Kurangi panjang brief atau konteks memori; brief asli tidak akan dipotong otomatis.'
+                : 'Penyempurnaan lokal gagal. Periksa kapasitas model, endpoint, CORS dan log llama-server.');
+    } finally {
+      if (localLlmAbortRef.current === controller) {
+        localLlmAbortRef.current = null;
+        setLocalLlmLoading(null);
+      }
+    }
+  };
+
+  const sendLocalLlmCandidateToOfflineGenerator = () => {
+    if (!localLlmCandidate) return;
+    if (/(?:AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z]{20,}|ghp_[0-9A-Za-z]{20,}|qe_live_[0-9a-f]{16,})/.test(localLlmCandidate)) {
+      setLocalLlmError('Hasil model berisi pola mirip kredensial dan tidak diteruskan ke generator.');
+      return;
+    }
+    onSendToGenerator(generatedPrompt, {
+      useSearchGrounding: false,
+      assets: attachedAssets,
+      localMemoryContext: localKnowledgeContext,
+      localRefinementContext: localLlmCandidate,
+      localOnly: true,
+    });
+  };
 
   const copyPrompt = async () => {
     try {
@@ -1096,6 +1272,77 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
             <span className="truncate">Download .txt</span>
           </button>
         </div>
+
+        <section data-testid="local-gguf-assistant" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="text-xs font-bold inline-flex items-center gap-1.5"><Cpu className="w-3.5 h-3.5 text-emerald-600 dark:text-[#a4f36c]" /> AI Lokal (GGUF)</h3>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">llama.cpp di perangkat/komputer Anda · tanpa API key atau biaya layanan.</p>
+            </div>
+            <span className={localLlmHealth === 'ready' ? 'text-[10px] font-semibold text-emerald-600 dark:text-[#a4f36c]' : localLlmHealth === 'unavailable' ? 'text-[10px] font-semibold text-rose-500' : 'text-[10px] text-slate-500'}>
+              {localLlmHealth === 'ready' ? 'Model siap' : localLlmHealth === 'unavailable' ? 'Tidak tersedia' : 'Belum diperiksa'}
+            </span>
+          </div>
+          <label htmlFor="qengine-local-llm-url" className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300">Endpoint lokal (loopback saja)</label>
+          <input
+            id="qengine-local-llm-url"
+            type="url"
+            value={localLlmUrl}
+            onChange={(event) => { setLocalLlmUrl(event.target.value); setLocalLlmHealth('unknown'); }}
+            onBlur={persistLocalLlmUrl}
+            maxLength={512}
+            autoComplete="off"
+            spellCheck={false}
+            className="w-full min-h-[38px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={Boolean(localLlmLoading) || localLlmNetworkPermission === 'denied'}
+              onClick={() => void handleCheckLocalLlm()}
+              className="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1625] text-[11px] font-semibold disabled:opacity-50"
+            >
+              {localLlmLoading === 'health' ? 'Memeriksa…' : 'Periksa model lokal'}
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(localLlmLoading) || localLlmNetworkPermission === 'denied' || briefValidation.hasSecretPattern || generatedPrompt.length > 12_000}
+              onClick={() => void handleLocalLlmRefine()}
+              className="min-h-[36px] px-3 rounded-lg bg-[#a4f36c] text-[#09121e] text-[11px] font-bold disabled:opacity-40"
+            >
+              {localLlmLoading === 'refine' ? 'Menyempurnakan…' : 'Perkaya prompt secara lokal'}
+            </button>
+            {localLlmLoading && (
+              <button
+                type="button"
+                onClick={() => localLlmAbortRef.current?.abort()}
+                className="min-h-[36px] px-3 rounded-lg border border-rose-300 text-rose-600 text-[11px] font-semibold"
+              >
+                Batalkan
+              </button>
+            )}
+          </div>
+          <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Brief asli tidak ditulis ulang. Model hanya membuat catatan visual tambahan (maks. 1.600 karakter) yang diteruskan sebagai konteks prioritas rendah; generator tetap mempertahankan genre, karakter, kamera, gaya dan larangan eksplisit dari brief asli. Brief dan catatan memori yang relevan dikirim hanya ke endpoint loopback saat Anda menekan tombol. Pada Chrome, origin HTTPS mungkin meminta izin Loopback network; permintaan pertama dipicu dari tombol ini, bukan otomatis saat halaman dibuka. Jika diblokir, izinkan akses Loopback network di Site settings QEngine. Atur CORS llama-server hanya untuk origin QEngine yang tepat. Model tidak diunduh otomatis.</p>
+          {localLlmNetworkPermission === 'prompt' && <p role="status" className="text-[10px] text-amber-600 dark:text-amber-400">Izin Loopback network diperlukan. Tekan Periksa model lokal dan izinkan akses pada dialog browser.</p>}
+          {localLlmNetworkPermission === 'denied' && <p role="alert" className="text-[10px] text-rose-500">Akses Loopback network diblokir oleh browser. Buka Site settings → Loopback network → Allow, lalu kembali ke sini.</p>}
+          {localLlmError && <p role="status" className="text-[11px] text-rose-500">{localLlmError}</p>}
+          {localLlmCandidate && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                <span className="font-semibold">Catatan visual lokal · {localLlmModel}</span>
+                <span>Brief asli tetap utuh</span>
+              </div>
+              <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-2.5 text-[10px] leading-relaxed">{localLlmCandidate}</pre>
+              <button
+                type="button"
+                onClick={sendLocalLlmCandidateToOfflineGenerator}
+                className="min-h-[38px] w-full rounded-lg bg-[#a4f36c]/20 px-3 text-xs font-bold text-emerald-800 dark:text-[#a4f36c]"
+              >
+                Gunakan catatan &amp; generate game offline
+              </button>
+            </div>
+          )}
+        </section>
 
         {/* Module C: Gemini AI Development Assistant (Prompt-to-Scene & Asset Metadata) */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090d18] p-3.5 space-y-2.5">
