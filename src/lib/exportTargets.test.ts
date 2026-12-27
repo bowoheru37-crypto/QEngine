@@ -250,15 +250,15 @@ test('Godot PBR binding attaches a material to unassigned 3D mesh nodes and pres
     'material_override = SubResource("WeaponMaterial")',
     '',
     '[node name="Crowd" type="MultiMeshInstance3D" parent="."]',
-  ].join('\\n');
+  ].join('\n');
   const result = bindGodotPbrMaterialToScene(scene, 'materials/qengine-stone-31.tres');
   assert.equal(result.boundNodeCount, 2);
   assert.equal(result.skippedNodeCount, 1);
   assert.equal(result.resourceId, 'qengine_pbr_1');
-  assert.match(result.scene, /\\[gd_scene load_steps=3 format=3\\]/);
-  assert.match(result.scene, /\\[ext_resource type="Material" path="res:\\/\\/materials\\/qengine-stone-31\\.tres" id="qengine_pbr_1"\\]/);
-  assert.match(result.scene, /material_override = ExtResource\\("qengine_pbr_1"\\)/);
-  assert.match(result.scene, /material_override = SubResource\\("WeaponMaterial"\\)/);
+  assert.ok(result.scene.includes('[gd_scene load_steps=3 format=3]'));
+  assert.ok(result.scene.includes('[ext_resource type="Material" path="res://materials/qengine-stone-31.tres" id="qengine_pbr_1"]'));
+  assert.ok(result.scene.includes('material_override = ExtResource("qengine_pbr_1")'));
+  assert.ok(result.scene.includes('material_override = SubResource("WeaponMaterial")'));
 });
 
 test('Godot PBR scene binding is idempotent and uses a collision-free resource ID', () => {
@@ -267,7 +267,7 @@ test('Godot PBR scene binding is idempotent and uses a collision-free resource I
     '[ext_resource type="Script" path="res://scripts/main.gd" id="qengine_pbr_1"]',
     '[node name="Root" type="Node3D"]',
     '[node name="Mesh" type="MeshInstance3D" parent="."]',
-  ].join('\\n');
+  ].join('\n');
   const first = bindGodotPbrMaterialToScene(scene, 'materials/qengine-stone-32.tres');
   assert.equal(first.resourceId, 'qengine_pbr_2');
   assert.equal(first.boundNodeCount, 1);
