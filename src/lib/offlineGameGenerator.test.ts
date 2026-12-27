@@ -78,11 +78,15 @@ test('different prompt content produces different archetypes and fingerprints', 
 test('offline humanoid asset routing does not turn non-humanoid subjects into biped rigs', () => {
   const warriorPlan = buildOfflineGamePlan({ prompt: 'Create a heroic warrior game asset', seed: 301 });
   const dragonPlan = buildOfflineGamePlan({ prompt: 'Create a dragon boss character with wings', seed: 301 });
+  const reversedDragonPlan = buildOfflineGamePlan({ prompt: 'Create a character concept of a dragon with wings', seed: 301 });
   const wolfPlan = buildOfflineGamePlan({ prompt: 'Create a wolf character companion', seed: 301 });
+  const genericCharacterPlan = buildOfflineGamePlan({ prompt: 'Create a character concept', seed: 301 });
 
   assert.equal(warriorPlan.characterAsset, true, 'warrior is a supported humanoid construction subject');
   assert.equal(dragonPlan.characterAsset, false, 'a dragon must not be exported as a biped humanoid');
+  assert.equal(reversedDragonPlan.characterAsset, false, 'a generic character label must not override a dragon subject');
   assert.equal(wolfPlan.characterAsset, false, 'an animal must not be exported as a biped humanoid');
+  assert.equal(genericCharacterPlan.characterAsset, true, 'a generic character request falls back to the humanoid generator');
 
   const warrior = generateOfflineGame({ prompt: 'Create a heroic warrior game asset', seed: 301 });
   const dragon = generateOfflineGame({ prompt: 'Create a dragon boss character with wings', seed: 301 });
