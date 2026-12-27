@@ -191,7 +191,7 @@ export function buildLocalDiffusionVisualDirection(
   role: LocalDiffusionAssetRole,
   tier: VisualTier = 'balanced',
   budgetChars = 900,
-): { presetId: string | null; tags: string[]; positive: string; selectedTermIds: string[] } {
+): { presetId: string | null; tags: string[]; positive: string; negativePrompt: string; selectedTermIds: string[] } {
   const preset = resolveVisualPreset(prompt);
   const tags = resolveLocalVisualTags(prompt, role, preset?.preset.tags ?? []);
   const selection = selectVisualTerms(VISUAL_LEXICON, [prompt, preset?.preset.mood ?? '', role].join(', '), tags, tier, budgetChars);
