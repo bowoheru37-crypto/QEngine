@@ -214,8 +214,12 @@ function firstPositiveMatchIndex(prompt: string, pattern: RegExp): number {
  * phrase. Secondary mentions (for example "tile assets" in a shooter brief)
  * must never replace the game's primary genre merely because their regex runs first.
  */
+function extractPrimaryGenreOverride(prompt: string): string | null {
+  return prompt.match(/(?:primary game genre|genre utama)\s*:\s*([^\n.;]+)/iu)?.[1]?.trim() || null;
+}
+
 function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genre: string } {
-  const primaryGenreOverride = prompt.match(/(?:primary game genre|genre utama)\s*:\s*([^\n.;]+)/iu)?.[1]?.trim();
+  const primaryGenreOverride = extractPrimaryGenreOverride(prompt);
   const value = (primaryGenreOverride || prompt).normalize('NFC').toLocaleLowerCase('id');
   const candidates: Array<{
     archetype: OfflineGameArchetype;
@@ -307,8 +311,12 @@ const OFFLINE_GENRE_CHOICES = [
  */
 export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnalysis {
   const normalized = prompt.normalize('NFC').trim().slice(0, 12_000);
+  const primaryGenreOverride = extractPrimaryGenreOverride(normalized);
+  // Once a user explicitly confirms a genre, classify that decision rather than
+  // re-interpreting incidental or superseded genres in the original brief.
+  const intentPrompt = primaryGenreOverride || normalized;
   const supported = inferArchetype(normalized);
-  const supportedIndex = firstPositiveMatchIndex(normalized, /\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game|puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan|runner|endless run|lompati rintangan|lompat|shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|twin[ -]?stick|shmup|tembak|menembak|survival arena|arena survival|action arena|arena game|roguelike|roguelite)\b/iu);
+  const supportedIndex = firstPositiveMatchIndex(intentPrompt, /\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game|puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan|runner|endless run|lompati rintangan|lompat|shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|twin[ -]?stick|shmup|tembak|menembak|survival arena|arena survival|action arena|arena game|roguelike|roguelite)\b/iu);
   const unsupportedGenres = [
     { label: 'platformer', pattern: /\b(platformer|platform game|side[ -]?scroller)\b/iu },
     { label: 'racing', pattern: /\b(racing|race game|racing simulator|game balap|balapan|balap)\b/iu },
@@ -321,7 +329,7 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
     { label: 'stealth', pattern: /\b(stealth game|game stealth)\b/iu },
   ];
   const unsupported = unsupportedGenres
-    .map((item) => ({ ...item, index: firstPositiveMatchIndex(normalized, item.pattern) }))
+    .map((item) => ({ ...item, index: firstPositiveMatchIndex(intentPrompt, item.pattern) }))
     .filter((item) => Number.isFinite(item.index))
     .sort((a, b) => a.index - b.index)[0];
 
@@ -331,7 +339,7 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
     { label: 'Puzzle', pattern: /\b(puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan)\b/iu },
     { label: 'Tower defense', pattern: /\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game)\b/iu },
     { label: 'Survival arena', pattern: /\b(survival arena|arena survival|action arena|arena game|roguelike|roguelite)\b/iu },
-  ].map((item) => ({ ...item, index: firstPositiveMatchIndex(normalized, item.pattern) }))
+  ].map((item) => ({ ...item, index: firstPositiveMatchIndex(intentPrompt, item.pattern) }))
     .filter((item) => Number.isFinite(item.index))
     .sort((a, b) => a.index - b.index);
   const firstMention = supportedMentions[0];
@@ -354,6 +362,21 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
         },
       };
     }
+  }
+
+  if (primaryGenreOverride && !Number.isFinite(supportedIndex) && !unsupported) {
+    const requestedGenre = primaryGenreOverride.replace(/\s+/g, ' ').slice(0, 60);
+    return {
+      status: 'clarify',
+      archetype: null,
+      genre: null,
+      clarification: {
+        status: 'clarify',
+        reason: 'unsupported-primary-genre',
+        question: `Brief utama meminta genre “${requestedGenre}”, tetapi generator offline belum memiliki gameplay khusus untuk genre tersebut. Genre offline mana yang ingin Anda gunakan sebagai pengganti?`,
+        options: OFFLINE_GENRE_CHOICES,
+      },
+    };
   }
 
   if (unsupported && (!Number.isFinite(supportedIndex) || unsupported.index <= supportedIndex)) {
