@@ -11,6 +11,7 @@ import {
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import { hasNegatedPromptMatch, hasPositivePromptMatch, isPromptClauseNegatedAt } from './promptSemantics';
 import { bytesToBase64 } from './gameAssets';
+import { VISUAL_LEXICON, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from './visualLexicon.ts';
 import { resolveOfflineMusicMode, synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
 import {
   createCreativeSeed32,
@@ -32,6 +33,8 @@ export interface OfflineGameOptions {
   localRefinementContext?: string;
   /** Optional explicit visual style; when absent, style is inferred from the prompt. */
   visualStyle?: string;
+  /** Independent prompt/runtime quality tier for the shared visual lexicon. */
+  visualTier?: VisualTier;
 }
 
 export interface OfflineGamePlan {
@@ -52,6 +55,16 @@ export interface OfflineGamePlan {
   constructionPlan: ConstructiveDrawingPlan | null;
   /** Canonical style contract shared with online creative variation and drawing construction. */
   artStyleProfile: ArtStyleProfile;
+  visualLexicon: {
+    presetId: string | null;
+    tier: VisualTier;
+    positivePrompt: string;
+    negativePrompt: string;
+    selectedTermIds: string[];
+    runtimeTermIds: string[];
+    runtimeCost: number;
+    runtimeBudget: number;
+  };
 }
 
 
@@ -231,6 +244,17 @@ function inferMemoryPalettePreference(context: string): readonly number[] | unde
   return undefined;
 }
 
+function resolveOfflineVisualTags(prompt: string, role: string, presetTags: readonly string[]): string[] {
+  const normalized = prompt.normalize('NFC').toLocaleLowerCase('id');
+  const tags = new Set<string>(['all', role, ...presetTags]);
+  for (const term of VISUAL_LEXICON.terms) {
+    for (const tag of term.tags) {
+      if (tag !== 'all' && !tags.has(tag) && normalized.includes(tag.toLocaleLowerCase('id'))) tags.add(tag);
+    }
+  }
+  return [...tags];
+}
+
 export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan {
   if (!input || typeof input.prompt !== 'string' || input.prompt.trim().length < 3) {
     throw new TypeError('OFFLINE_GAME_PROMPT_INVALID');
@@ -288,6 +312,27 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     /\b(human|person|man|woman|boy|girl|humanoid|warrior|knight|samurai|mage|wizard|hero|guardian|paladin|hunter|ranger|archer|fighter|soldier|rogue|assassin|character|karakter|protagonist|npc|avatar|sprite|gadis|pria|wanita|pendekar|ksatria|prajurit|pejuang|tokoh|pahlawan|musuh)\b/i,
   );
   const constructionPlan = characterAsset ? buildConstructiveDrawingPlan(prompt, seed, visualStyle) : null;
+  const visualTier = input.visualTier ?? 'balanced';
+  const visualPreset = resolveVisualPreset(prompt);
+  const visualTags = resolveOfflineVisualTags(prompt, characterAsset ? 'character' : 'scene', visualPreset?.preset.tags ?? []);
+  const visualSelection = selectVisualTerms(
+    VISUAL_LEXICON,
+    [prompt, visualPreset?.preset.mood ?? '', theme, archetype.genre].join(', '),
+    visualTags,
+    visualTier,
+    900,
+  );
+  const visualRuntime = planRuntime(VISUAL_LEXICON, visualTags, visualTier);
+  const visualLexicon = {
+    presetId: visualPreset?.id ?? null,
+    tier: visualTier,
+    positivePrompt: visualSelection.prompt,
+    negativePrompt: buildNegative(visualTags),
+    selectedTermIds: visualSelection.terms.map((term) => term.id),
+    runtimeTermIds: visualRuntime.enabled.map((term) => term.id),
+    runtimeCost: visualRuntime.totalCost,
+    runtimeBudget: visualRuntime.budget,
+  };
   return {
     schemaVersion: 1,
     seed,
@@ -303,6 +348,7 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     semanticFeatures: extractOfflineSemanticFeatures(prompt, localRefinementContext),
     constructionPlan,
     artStyleProfile,
+    visualLexicon,
   };
 }
 
