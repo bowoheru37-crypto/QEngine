@@ -2787,3 +2787,19 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 ## 2026-12-28 — Audio-only empty-plan typing correction
 
 - Exact-head build caught TypeScript's structural-cast warning for the intentionally empty Visual Lexicon selection used by audio-only tasks. Added the explicit safe cast bridge; no runtime behavior changed. Current head requires a fresh full CI run.
+
+
+
+## 2026-12-28 — Exact-head Visual Lexicon CI acceptance
+
+- Branch/PR: `feat/visual-lexicon-ecosystem-v1` / PR #120 (Draft).
+- Exact verified head: `9cb1e87bd5353e286c2ea5584e559dc02f6b4b66`; branch is ahead of main with zero behind at the comparison checkpoint.
+- Validate QEngine Web run `52190908590`: PASS.
+- Agent API Container run `52190908605`: PASS.
+- MCP Bridge run `52190908632`: PASS.
+- Secret Scanning run `52190908580`: PASS.
+- Build and deploy QEngine Web run `52190908706`: production site build PASS; PR deploy step SKIPPED (expected).
+- QEngine Web E2E run `52190908670`: PASS, including mobile/game/offline E2E, Redis, IndexedDB, PWA, Godot 4 headless export, three Lighthouse audits and three-run Web Vitals thresholds.
+- The test suite includes deep lexicon validation, negation/Indonesian aliases, online/offline tier mapping, bounded receipts, local diffusion exclusions, role vocabulary/selection, audio-only isolation and built-in skill retrieval precision.
+- Automated acceptance is complete for this branch head. Manual acceptance remains open: real model inference/visual review, eight-view identity/anatomy quality, Godot editor PBR save/reopen, and physical low-entry Android performance/thermal/memory profiling. Do not mark these complete based on headless CI.
+- Main remains unchanged; PR remains Draft and is not merged.
