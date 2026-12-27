@@ -2766,3 +2766,11 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 ## 2026-12-28 — Prompt Studio retrieval precision refinement
 
 - The built-in Visual Lexicon note initially matched an unrelated coastal puzzle map prompt because of the generic word “Map” in its profile-tier sentence. Reworded it to remove the collision and keep retrieval specific to lexicon/tier/role terms. Current exact-head tests must be rerun.
+
+
+
+## 2026-12-28 — Full visual-role vocabulary coverage
+
+- Added table-driven role-map coverage for all currently supported visual asset roles and a negative assertion that audio receives no visual role defaults.
+- Added explicit subject-vs-format checks: a coin sprite does not receive character anatomy; a character spritesheet does.
+- Exact-head CI is required for the new role contract test.
