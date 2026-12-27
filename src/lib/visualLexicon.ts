@@ -289,7 +289,11 @@ export function visualTierForQualityPreset(preset?: string): VisualTier {
 export function resolveVisualPreset(prompt: string): { id: string; preset: VisualPreset } | null {
   if (!prompt.trim()) return null;
   const explicit = Object.entries(VISUAL_LEXICON.presets)
-    .filter(([id]) => matchesPositiveVisualToken(prompt, id.replace(/([a-z0-9])([A-Z])/g, '$1 $2')))
+    .filter(([id, preset]) => {
+      const presetTokens = [...preset.tags, ...(VISUAL_PRESET_EXTRA_TAGS[id] ?? [])];
+      return matchesPositiveVisualToken(prompt, id.replace(/([a-z0-9])([A-Z])/g, '$1 $2'))
+        && !presetTokens.some((tag) => isVisualTokenNegated(prompt, tag));
+    })
     .sort(([a], [b]) => a.localeCompare(b))[0];
   if (explicit) return { id: explicit[0], preset: explicit[1] };
 
@@ -299,7 +303,10 @@ export function resolveVisualPreset(prompt: string): { id: string; preset: Visua
         ...preset.tags.flatMap((tag) => [tag, ...(VISUAL_TAG_SYNONYMS[tag] ?? [])]),
         ...(VISUAL_PRESET_EXTRA_TAGS[id] ?? []),
       ];
-      const score = new Set(candidates.filter((tag) => matchesPositiveVisualToken(prompt, tag)).map(norm)).size;
+      const contradicted = candidates.some((tag) => isVisualTokenNegated(prompt, tag));
+      const score = contradicted
+        ? -1
+        : new Set(candidates.filter((tag) => matchesPositiveVisualToken(prompt, tag)).map(norm)).size;
       return { id, preset, score };
     })
     .filter((item) => item.score >= 2)
