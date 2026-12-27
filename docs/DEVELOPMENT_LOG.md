@@ -2016,3 +2016,10 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Added semantic test IDs to Inspector collection/rows and scoped the test locator to the generated Inspector record.
 - Added a pre-load `deviceMemory = 2` browser simulation to verify automatic Low-RAM activation on a 390×844 mobile viewport, 4 denoising steps and no second-pass refinement.
 - Exact-head rerun is required before this correction can be marked verified. Physical device acceptance remains separate.
+
+## 2026-12-27 — PR #115 follow-up final automated validation
+- Exact commit `c3198d8baf33d958be3937931c1b3067152b7b09`: all five required workflow families passed (Validate, Secret Scanning, MCP Bridge, Build/Deploy workflow, QEngine Web E2E). The GitHub Pages deploy/smoke job was skipped by the workflow because this was a pull-request event.
+- Chromium desktop/mobile E2E passed including generated Inspector staging, explicit library persistence, `source: generated`, exact downloaded byte equality, full page reload and local project restoration. Runtime 503 and cancellation left Inspector unchanged; only the successful result was persisted.
+- Low-RAM regression simulates `navigator.deviceMemory=2` and confirms automatic Low-RAM mode, 4 base steps and refinement off on a narrow mobile viewport. AssetStore quota rollback, project storage bounds and object URL cleanup remain covered.
+- Three Lighthouse runs passed: performance 99 on all runs; LCP 1890.9/1892.4/1909.3 ms; CLS/TBT zero; unused JS 50,304 bytes. This is browser lab evidence, not a hardware benchmark.
+- Physical itel A70 profiling, thermal soak and live local diffusion host/model inference remain unverified. PR #115 remains Draft; no merge was performed.
