@@ -2086,3 +2086,11 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Failure/unavailable Canvas/ImageBitmap returns original asset bytes without altering the established asset summary. No-op opaque/no-fringe images are not re-encoded.
 - Existing `localDiffusion.test.ts` adds deterministic, bounded, alpha-invariant tests. Exact code head `2bc5ea758fc4383bf138fde70907a32bae679dc0` passed all six workflows, including the repaired desktop/mobile E2E and Lighthouse/Web Vitals gates.
 - No new source/test file, package, dependency, model weight or provider service; main unchanged and PR #116 remains Draft.
+
+## 2026-12-27 — Offline prompt-negation palette regression fix
+
+- Found a mismatch between explicit-color extraction and palette-constraint detection: the former was negation-aware, while the latter treated negated color words as positive palette requests.
+- Reused `hasPositivePromptMatch` from the existing prompt semantics module in `src/lib/offlineGameGenerator.ts`; added one regression to the existing `src/lib/offlineGameGenerator.test.ts`.
+- Commits: `f749062619f26fc63bebdd8442b2a85d813cbdc0`, `d2fb01893fb6ca07b85b19e3f6d59a1dfd7918fa`.
+- No new files, packages, dependencies, runtime, duplicate parser or generator. Await exact-head CI before acceptance.
+
