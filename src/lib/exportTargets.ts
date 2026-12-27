@@ -1,10 +1,142 @@
 import JSZip from 'jszip';
 import { preparePlayableHtml, type PlayableRuntimeBindingOptions } from './playableHtml';
 import type { GeneratedGame } from '../types/game';
+import type { QEngineAssetRecord } from '../types/assets';
+import {
+  buildGodotPresetMaterialTres,
+  buildGodotStandardMaterialTres,
+  type BakedTextureMapName,
+  type BakedTextureSet,
+  type EncodedBakedTextureSet,
+} from './bakeTextures';
 
 export interface ExportFileEntry {
   path: string;
   content: string;
+}
+
+export interface GodotPbrPackageInput {
+  baked: BakedTextureSet;
+  encoded: EncodedBakedTextureSet;
+  assets: Record<BakedTextureMapName, QEngineAssetRecord>;
+}
+export interface GodotPbrPackageEntry {
+  path: string;
+  content: string | Blob;
+}
+const GODOT_PBR_MAP_NAMES: readonly BakedTextureMapName[] = [
+  'albedo', 'normal', 'orm', 'curvature', 'weathering', 'height',
+];
+const MAX_GODOT_PBR_PACKAGE_BYTES = 20 * 1024 * 1024;
+
+/** Builds a self-contained Godot material package from validated canonical project assets. */
+export function buildGodotPbrMaterialPackageEntries(input: GodotPbrPackageInput): GodotPbrPackageEntry[] {
+  const { baked, encoded, assets } = input;
+  if (!baked || baked.schemaVersion !== 1 || baked.seamless !== true
+    || !Number.isSafeInteger(baked.seed) || baked.width < 16 || baked.height < 16) {
+    throw new TypeError('GODOT_PBR_BAKE_RESULT_INVALID');
+  }
+  if (!encoded || !assets || !Number.isSafeInteger(encoded.totalBytes)
+    || encoded.totalBytes < 1 || encoded.totalBytes > 12 * 1024 * 1024) {
+    throw new TypeError('GODOT_PBR_ENCODED_SET_INVALID');
+  }
+
+  const entries = new Map<string, string | Blob>();
+  const mapManifest: Record<string, unknown> = {};
+  let measuredBytes = 0;
+  for (const name of GODOT_PBR_MAP_NAMES) {
+    const asset = assets[name];
+    const blob = encoded.blobs[name];
+    const format = encoded.formats[name];
+    if (!asset || !(blob instanceof Blob) || !['png', 'webp'].includes(format)
+      || (name !== 'albedo' && format !== 'png')
+      || asset.kind !== 'image' || asset.validation !== 'validated'
+      || asset.format !== format || asset.mimeType !== blob.type
+      || asset.sizeBytes !== blob.size || asset.width !== baked.width || asset.height !== baked.height
+      || !/^asset_[a-f0-9]{32}$/i.test(asset.id)
+      || !/^[a-f0-9]{64}$/i.test(asset.sha256)
+      || asset.path !== `assets/image/${asset.id}.${format}`) {
+      throw new TypeError('GODOT_PBR_ASSET_RECORD_INVALID');
+    }
+    measuredBytes += blob.size;
+    const prior = entries.get(asset.path);
+    if (prior && prior instanceof Blob && (prior.size !== blob.size || prior.type !== blob.type)) {
+      throw new TypeError('GODOT_PBR_DUPLICATE_PATH_CONFLICT');
+    }
+    if (!prior) entries.set(asset.path, blob);
+    mapManifest[name] = {
+      assetId: asset.id,
+      path: asset.path,
+      format,
+      sizeBytes: asset.sizeBytes,
+      sha256: asset.sha256,
+      semantic: baked.maps[name].semantic,
+      colorSpace: baked.maps[name].colorSpace,
+    };
+  }
+  if (measuredBytes !== encoded.totalBytes || measuredBytes > 12 * 1024 * 1024) {
+    throw new RangeError('GODOT_PBR_ENCODED_BYTE_COUNT_MISMATCH');
+  }
+
+  const resourceName = `qengine-${baked.material}-${baked.seed}`.slice(0, 64);
+  const materialOptions = {
+    albedoPath: `res://${assets.albedo.path}`,
+    normalPath: `res://${assets.normal.path}`,
+    ormPath: `res://${assets.orm.path}`,
+  };
+  const materialTres = baked.presetId
+    ? buildGodotPresetMaterialTres({ presetId: baked.presetId, ...materialOptions })
+    : buildGodotStandardMaterialTres({ resourceName, ...materialOptions });
+  const materialPath = `materials/${resourceName}.tres`;
+  entries.set(materialPath, materialTres);
+  entries.set('qengine-pbr-material.json', JSON.stringify({
+    schema: 'qengine-pbr-material-package/v1',
+    seed: baked.seed,
+    tier: baked.tier,
+    material: baked.material,
+    presetId: baked.presetId,
+    width: baked.width,
+    height: baked.height,
+    seamless: baked.seamless,
+    packing: baked.packing,
+    maps: mapManifest,
+    godotMaterial: materialPath,
+  }, null, 2));
+  entries.set('README_IMPORT_GODOT.txt', [
+    'QEngine PBR material package',
+    '',
+    'Copy the archive contents into the root of a Godot 4 project.',
+    'Open the file in the materials/ folder to inspect the StandardMaterial3D resource.',
+    'The material references the three required maps using their res:// paths.',
+    'ORM channels: R = ambient occlusion, G = roughness, B = metallic.',
+    'Curvature, weathering and height maps are included for optional custom shaders.',
+    'The material uses Compatibility-safe StandardMaterial3D properties; renderer-specific extras are not enabled.',
+    '',
+  ].join('\\n'));
+  return [...entries].map(([path, content]) => ({ path, content }));
+}
+
+/** Downloads the baked maps and matching .tres as one bounded, self-contained Godot import package. */
+export async function downloadGodotPbrMaterialPackage(input: GodotPbrPackageInput): Promise<{
+  filename: string;
+  sizeBytes: number;
+  fileCount: number;
+}> {
+  const entries = buildGodotPbrMaterialPackageEntries(input);
+  const zip = new JSZip();
+  for (const entry of entries) zip.file(entry.path, entry.content);
+  const blob = await zip.generateAsync({
+    type: 'blob',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 },
+    streamFiles: true,
+  });
+  if (blob.size <= 0 || blob.size > MAX_GODOT_PBR_PACKAGE_BYTES) {
+    throw new RangeError('GODOT_PBR_PACKAGE_SIZE_LIMIT');
+  }
+  const filename = `qengine-${input.baked.material}-${input.baked.seed}-godot-pbr.zip`;
+  triggerZipDownload(blob, filename);
+  return { filename, sizeBytes: blob.size, fileCount: entries.length };
 }
 
 export function sanitizeExportSlug(title: string, fallback = 'qengine-game'): string {
