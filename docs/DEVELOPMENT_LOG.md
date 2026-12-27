@@ -2090,3 +2090,10 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Follow-up cleanup commit 16b7ed6e5a527a4dfe382ef4f4f080aeb63136b3 removed an unused stored rig-validation payload and replaced repeated parent-name scans with a bounded name Set. The validation remains fail-closed and the rig hierarchy remains part of the mesh hash.
 - All six exact-head PR workflows passed on code head 16b7ed6e5a527a4dfe382ef4f4f080aeb63136b3: Validate QEngine Web, QEngine MCP Bridge, Secret scanning, Build/Deploy QEngine Web, QEngine Agent API Container and Chromium desktop/mobile E2E.
 - This verifies the current code head. Subsequent documentation-only commits still require a fresh exact-head CI check before final acceptance.
+
+
+### Final exact-head CI confirmation — 2026-12-27
+
+- Documentation-updated PR head 01701c1033bff8bc054fb008e6d50b02c394e0a2 completed all six workflow families successfully: Secret scanning, MCP Bridge, Build/Deploy QEngine Web, Validate QEngine Web, QEngine Agent API Container and Chromium desktop/mobile E2E.
+- The E2E job completed the project-scoped IndexedDB tests, legacy PWA browser tests, root React mobile/game/offline E2E, headless Godot validation and three Lighthouse audits; the job concluded success and did not upload a failure report.
+- PR #116 remains Draft/unmerged pending physical low-end Android profiling and actual generated-artifact perceptual review.
