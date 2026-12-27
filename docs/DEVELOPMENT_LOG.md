@@ -2742,3 +2742,11 @@ The online creative variation pipeline now bypasses visual lexicon planning for 
 ## 2026-12-28 — Audio-only plan typing correction
 
 Typecheck caught a TypeScript structural-cast warning for the intentionally empty visual selection object on audio-only tasks. The cast now passes through `unknown` before the established selection return type. This is a typing-only correction; exact-head CI is pending.
+
+
+
+## 2026-12-28 — Visual Lexicon v1 exact-head automated acceptance
+
+At branch head `9cb1e87bd5353e286c2ea5584e559dc02f6b4b66` on `feat/visual-lexicon-ecosystem-v1` / PR #120, all six workflow families passed: Validate QEngine Web (`52190908590`), Agent API Container (`52190908605`), MCP Bridge (`52190908632`), Secret Scanning (`52190908580`), production site build (`52190908706`) and QEngine Web E2E (`52190908670`). E2E passed container initialization, Redis, IndexedDB asset-store tests, legacy PWA, root React mobile/game/offline browser tests, Godot 4 headless export, three Lighthouse audits and three-run Web Vitals thresholds. PR deploy was skipped as expected.
+
+The Visual Lexicon implementation phases 1–4 are automated-test complete: deep validation, semantic negation and Indonesian aliases, tier propagation, bounded receipts, role-aware selection and audio-only bypass, plus Prompt Studio skill retrieval. Phase 5 remains open for real visual/model evidence, eight-view identity/anatomy human review, Godot editor PBR save/reopen and physical low-entry Android profiling. Main was not changed or merged.
