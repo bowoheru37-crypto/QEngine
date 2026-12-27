@@ -1116,3 +1116,12 @@ A pre-aborted signal must be honored before environment capability checks. The e
 - Encoded output is bounded by per-map and aggregate byte limits. The encoder checks cancellation before browser capability checks and between maps, validates map dimensions/buffer lengths and MIME, and releases canvas backing stores after each map.
 - Persist through the existing `assetManifest` / `assetStore` path. Stable SHA-256 IDs allow content reuse; encoded bytes are re-inspected before persistence; data maps cannot use lossy encoding. Do not create a second texture registry or store.
 - The asset-store/persistence path is present, but final GeneratedGame/Godot export binding and real Godot import/material round-trip still require acceptance evidence. Latest code commit: `c6d83244ca1c295f39ce231568217666a0401d1c`; exact-head CI was partly in progress and E2E was cancelled before tests at the recorded checkpoint.
+
+## 2026-12-28 — Generation contract clarification
+
+- Prompt selection and runtime selection remain separate: prompt terms are selected under the 900-character cap; runtime features are admitted under tier GPU budgets and conflict constraints. Runtime-only terms never enter image prompts.
+- Variation semantics are explicit: identical prompt + profile + seed + lexicon version is reproducible; a fresh seed explores. Never fake diversity by changing only IDs/metadata. Evaluate rendered pixels/audio and semantic adherence.
+- Eight-direction output means eight distinct camera yaw conditions sharing identity anchors, handedness, pose/wardrobe constraints and framing. Camera coverage descriptors are planning metadata; they do not themselves render images. Perspective, orthographic, isometric, top-down and elevation studies remain separate camera choices.
+- CPU procedural PBR maps and audio have no inference-provider fee. Neural image/video/audio requires a compatible user-owned local host/model; no remote or paid fallback is allowed in strict local-only mode. Do not equate procedural fallbacks with frontier neural quality.
+- Self-learning is bounded user-scoped retrieval and explicit feedback; no neural training, autonomous source-code mutation or model-weight self-learning is claimed. Self-repair must be reviewed, tested, reversible and user-approved.
+- Current open acceptance gates: actual perceptual eight-view and seed-corpus review, GeneratedGame/Godot material binding and import round-trip, live local model smoke, and physical low-entry Android resource profiling.
