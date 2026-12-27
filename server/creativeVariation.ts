@@ -101,6 +101,8 @@ export interface CreativeVariationPlan {
   characterConstruction: CharacterConstructionProfile | null;
   direction: string;
   visualTier: VisualTier;
+  visualLexiconVersion: number;
+  visualImplementationModes: { fake: string[]; baked: string[]; real: string[]; promptOnly: string[] };
   visualPreset: string | null;
   visualPromptTokens: string;
   visualNegativePrompt: string;
@@ -422,7 +424,9 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     ...constraints,
     ...(semanticSignals.length ? [`SEMANTIC FEATURES: ${semanticSignals.join('; ')}. Use these concrete details to shape the asset rather than treating them as metadata only.`] : []),
     characterDirective,
-    `VISUAL LEXICON V2 / ${visualTier}: ${visualSelection.prompt}`,
+    `VISUAL LEXICON V${VISUAL_LEXICON.version} / ${visualTier}: ${visualSelection.prompt}`,
+    `VISUAL IMPLEMENTATION MODES: fake=${visualSelection.implementationModes.fake.join(',') || 'none'}; baked=${visualSelection.implementationModes.baked.join(',') || 'none'}; real=${visualSelection.implementationModes.real.join(',') || 'none'}; prompt-only=${visualSelection.implementationModes.promptOnly.join(',') || 'none'}. Do not claim a prompt-only or fake effect is a native runtime feature.`,
+    `VISUAL RUNTIME BUDGET: ${runtimeSelection.totalCost}/${runtimeSelection.budget}; enabled=${runtimeSelection.enabled.map((term) => term.id).join(',') || 'none'}. Respect the selected target tier and use existing runtime support/fallbacks only.`,
     `NEGATIVE VISUAL GUARDRAILS: ${visualNegativePrompt}`,
   ].filter(Boolean).join('\n');
 
@@ -451,6 +455,8 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     characterConstruction,
     direction,
     visualTier,
+    visualLexiconVersion: VISUAL_LEXICON.version,
+    visualImplementationModes: visualSelection.implementationModes,
     visualPreset: visualPreset?.id ?? null,
     visualPromptTokens: visualSelection.prompt,
     visualNegativePrompt,
