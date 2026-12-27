@@ -175,7 +175,6 @@ function buildLocalDiffusionVariationDirective(
 }
 
 function resolveLocalVisualTags(prompt: string, role: LocalDiffusionAssetRole, presetTags: readonly string[]): string[] {
-  const normalized = prompt.normalize('NFC').toLocaleLowerCase('en-US');
   const tags = new Set<string>(['all', role, ...presetTags]);
   for (const term of VISUAL_LEXICON.terms) {
     for (const tag of term.tags) {
@@ -267,7 +266,7 @@ export function buildLocalDiffusionPrompt(
     variationDirective.length + constructionDirective.length + extraBlock.length + getCameraDirective(cameraView).length + 500;
   const visualBudget = Math.max(0, Math.min(900, MAX_PROMPT_LENGTH - fixedPromptLength));
   const visualDirection = buildLocalDiffusionVisualDirection(brief, role, visualTier, visualBudget);
-  const lexiconDirective = visualDirection.positive ? `\nVisual Lexicon v2 (${visualDirection.presetId ?? 'scene-adaptive'} preset; 900-character token budget): ${visualDirection.positive}. These are conditioning hints, not runtime effects.` : '';
+  const lexiconDirective = visualDirection.positive ? `\nVisual Lexicon v${VISUAL_LEXICON.version} (${visualDirection.tier}; ${visualDirection.presetId ?? 'scene-adaptive'} preset; ${visualBudget}-character token budget): ${visualDirection.positive}. These are conditioning hints, not runtime effects.` : '';
   const result = `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\n${variationDirective}${constructionDirective}${lexiconDirective}${extraBlock}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nPreserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
   if (result.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_PROMPT_INVALID');
   return result;
