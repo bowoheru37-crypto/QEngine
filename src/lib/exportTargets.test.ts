@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   buildDesktopExportFiles,
   buildGodotPbrMaterialPackageEntries,
+  bindGodotPbrMaterialToScene,
   buildMobileCapacitorFiles,
   buildPwaExportFiles,
   extractGameWebBundleFiles,
@@ -231,4 +232,53 @@ test('Godot PBR package rejects lossy data maps and unsafe asset paths', () => {
     albedo: { ...assets.albedo, path: 'assets/image/../../escape.png' },
   };
   assert.throws(() => buildGodotPbrMaterialPackageEntries({ baked, encoded, assets: unsafeAssets }), /ASSET_RECORD_INVALID/);
+});
+
+
+test('Godot PBR binding attaches a material to unassigned 3D mesh nodes and preserves explicit overrides', () => {
+  const scene = [
+    '[gd_scene load_steps=2 format=3]',
+    '',
+    '[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]',
+    '',
+    '[node name="Root" type="Node3D"]',
+    '',
+    '[node name="Body" type="MeshInstance3D" parent="."]',
+    'mesh = SubResource("Box")',
+    '',
+    '[node name="Weapon" type="MeshInstance3D" parent="."]',
+    'material_override = SubResource("WeaponMaterial")',
+    '',
+    '[node name="Crowd" type="MultiMeshInstance3D" parent="."]',
+  ].join('\\n');
+  const result = bindGodotPbrMaterialToScene(scene, 'materials/qengine-stone-31.tres');
+  assert.equal(result.boundNodeCount, 2);
+  assert.equal(result.skippedNodeCount, 1);
+  assert.equal(result.resourceId, 'qengine_pbr_1');
+  assert.match(result.scene, /\\[gd_scene load_steps=3 format=3\\]/);
+  assert.match(result.scene, /\\[ext_resource type="Material" path="res:\\/\\/materials\\/qengine-stone-31\\.tres" id="qengine_pbr_1"\\]/);
+  assert.match(result.scene, /material_override = ExtResource\\("qengine_pbr_1"\\)/);
+  assert.match(result.scene, /material_override = SubResource\\("WeaponMaterial"\\)/);
+});
+
+test('Godot PBR scene binding is idempotent and uses a collision-free resource ID', () => {
+  const scene = [
+    '[gd_scene load_steps=3 format=3]',
+    '[ext_resource type="Script" path="res://scripts/main.gd" id="qengine_pbr_1"]',
+    '[node name="Root" type="Node3D"]',
+    '[node name="Mesh" type="MeshInstance3D" parent="."]',
+  ].join('\\n');
+  const first = bindGodotPbrMaterialToScene(scene, 'materials/qengine-stone-32.tres');
+  assert.equal(first.resourceId, 'qengine_pbr_2');
+  assert.equal(first.boundNodeCount, 1);
+  const replay = bindGodotPbrMaterialToScene(first.scene, 'materials/qengine-stone-32.tres');
+  assert.equal(replay.resourceId, 'qengine_pbr_2');
+  assert.equal(replay.boundNodeCount, 1);
+  assert.equal(replay.scene, first.scene);
+});
+
+test('Godot PBR scene binding rejects malformed scene headers and unsafe material paths', () => {
+  assert.throws(() => bindGodotPbrMaterialToScene('[node name="Root" type="Node3D"]', 'materials/a.tres'), /GODOT_PBR_SCENE_HEADER_INVALID/);
+  assert.throws(() => bindGodotPbrMaterialToScene('[gd_scene load_steps=1 format=3]', '../escape.tres'), /GODOT_PBR_MATERIAL_PATH_INVALID/);
+  assert.throws(() => bindGodotPbrMaterialToScene('[gd_scene format=3]', 'materials/a.tres'), /GODOT_PBR_SCENE_LOAD_STEPS_INVALID/);
 });
