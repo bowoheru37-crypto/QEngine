@@ -109,7 +109,7 @@ const BUILT_IN_AI_SKILL_NOTES: readonly AiLearningNote[] = [
   },
   {
     id: 'skill-visual-lexicon-v2', kind: 'skill-note', title: 'Canonical Visual Lexicon v2 integration',
-    content: 'Use QEngine Visual Lexicon v2 in src/lib/visualLexicon.ts; never duplicate its terms. Match whole tokens and honor negation before preset/role defaults. Map low-entry-android→potato, mid-mobile→balanced, desktop-ultra→cinematic; Low-RAM may lower tier. Separate promptable/runtime-only terms and fake/baked/real/prompt-only modes. Use role-aware terms; sprite-sheet format alone does not imply a humanoid. Verify runtime/model support before claiming effects.',
+    content: 'Use QEngine Visual Lexicon v2 in src/lib/visualLexicon.ts; never duplicate its terms. Match whole tokens and honor negation before preset/role defaults. Profiles: low-entry-android→potato, mid-mobile→balanced, desktop-ultra→cinematic; Low-RAM may lower tier. Separate promptable/runtime-only terms and fake/baked/real/prompt-only modes. Use role-aware terms; sprite-sheet format alone does not imply a humanoid. Verify runtime/model support before claiming effects.',
     tags: ['visual-lexicon', 'role', 'promptable', 'runtime', 'tier', 'negation', 'pbr', 'asset'], createdAt: 0, updatedAt: 0,
   },
 ];
