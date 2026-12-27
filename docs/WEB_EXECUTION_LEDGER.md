@@ -2078,3 +2078,11 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Regression checks use actual WAV bytes, not filenames or metadata alone: same prompt+seed is byte-identical; distinct prompts with the same game theme/archetype/genre differ; summaries expose the inferred mode, style and mood.
 - Exact code/test head 209085bed6c1502855f608e92ef5eccb92a0bb2e passed all six current-head workflow families, including desktop/mobile Chromium E2E and three Lighthouse/Web Vitals audits. The earlier test-fixture theme mismatch was fixed before this accepted head.
 - No new files/dependencies/services/model weights/provider calls; main unchanged, PR #116 Draft and unmerged.
+
+### Transparent sprite RGB edge cleanup — 2026-12-27
+
+- Added bounded RGB-only de-fringing to the existing shared procedural refinement owner; alpha is preserved exactly and the operation is capped at one megapixel/radius six.
+- Integrated into the existing local image post-process for transparent-capable character/prop/HUD/parallax/sprite/spritesheet/atlas/VFX roles; tile/texture seam blending is retained in the same decode/encode pass.
+- Failure/unavailable Canvas/ImageBitmap returns original asset bytes without altering the established asset summary. No-op opaque/no-fringe images are not re-encoded.
+- Existing `localDiffusion.test.ts` adds deterministic, bounded, alpha-invariant tests. Exact code head `2bc5ea758fc4383bf138fde70907a32bae679dc0` passed all six workflows, including the repaired desktop/mobile E2E and Lighthouse/Web Vitals gates.
+- No new source/test file, package, dependency, model weight or provider service; main unchanged and PR #116 remains Draft.
