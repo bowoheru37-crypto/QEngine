@@ -3,6 +3,7 @@ import { isPromptClauseNegatedAt, positivePromptMatch } from '../src/lib/promptS
 import { buildConstructiveDrawingPlan, resolveArtStyleProfile, type RecommendedConstructionMode, type ArtStyleProfile, type ArtStylePalette, type ArtStyleLineLanguage, type ArtStyleSurface } from '../src/lib/constructiveDrawing';
 export type { ArtStyleProfile, ArtStyleFamily } from '../src/lib/constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS, type CameraDirectionName, type OfflineCameraStudyPreset } from '../src/lib/cameraDirections';
+import { VISUAL_LEXICON, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from '../src/lib/visualLexicon.ts';
 export { resolveArtStyleProfile };
 
 export type CreativeCamera =
@@ -71,6 +72,8 @@ export interface CreativeVariationInput {
   /** Fresh per-request salt. Reuse it to replay the exact same plan. */
   seed: number;
   variationIndex: number;
+  /** Visual feature budget; defaults to balanced and never changes hard prompt constraints. */
+  visualTier?: VisualTier;
 }
 
 export interface CreativeVariationPlan {
@@ -97,6 +100,11 @@ export interface CreativeVariationPlan {
   characterAsset: boolean;
   characterConstruction: CharacterConstructionProfile | null;
   direction: string;
+  visualTier: VisualTier;
+  visualPreset: string | null;
+  visualPromptTokens: string;
+  visualNegativePrompt: string;
+  visualRuntimePlan: { enabledTermIds: string[]; totalCost: number; budget: number };
 }
 
 const CAMERAS: readonly CreativeCamera[] = [
@@ -245,6 +253,38 @@ function extractSemanticSignals(prompt: string): string[] {
   return signals;
 }
 
+
+function inferVisualTags(prompt: string, genre: string, assetRole: string, presetTags: string[]): string[] {
+  const source = [prompt, genre, assetRole].join(' ').toLowerCase();
+  const patterns: ReadonlyArray<readonly [string, RegExp]> = [
+    ['desert', /\\b(desert|canyon|sand|gurun)\\b/i],
+    ['vehicle', /\\b(vehicle|car|buggy|race|motor|mobil|kendaraan)\\b/i],
+    ['outdoor', /\\b(outdoor|outside|landscape|open.?air|luar ruang)\\b/i],
+    ['sunset', /\\b(sunset|sunrise|golden hour|senja|matahari terbenam)\\b/i],
+    ['openworld', /\\b(open.?world|open world|dunia terbuka)\\b/i],
+    ['jungle', /\\b(jungle|forest|hutan|rainforest)\\b/i],
+    ['village', /\\b(village|market|kampung|desa|pasar)\\b/i],
+    ['foliage', /\\b(foliage|leaf|leaves|grass|tree|daun|pepohonan)\\b/i],
+    ['street', /\\b(street|road|city|jalan|kota)\\b/i],
+    ['character', /\\b(character|humanoid|hero|npc|warrior|knight|monster|tokoh|karakter)\\b/i],
+    ['building', /\\b(building|house|interior|architecture|bangunan|rumah)\\b/i],
+    ['horror', /\\b(horror|ghost|haunted|seram|hantu)\\b/i],
+    ['night', /\\b(night|midnight|neon|malam)\\b/i],
+    ['interior', /\\b(interior|indoors|room|ruangan)\\b/i],
+    ['closeup', /\\b(close.?up|macro|detail shot)\\b/i],
+    ['portrait', /\\b(portrait|headshot|wajah|potret)\\b/i],
+    ['underwater', /\\b(underwater|submarine|bawah air)\\b/i],
+    ['water', /\\b(water|ocean|river|lake|sea|air|sungai|laut)\\b/i],
+    ['neon', /\\b(neon|cyberpunk|synthwave)\\b/i],
+    ['wet', /\\b(wet|rainy|puddle|basah|hujan)\\b/i],
+    ['rain', /\\b(rain|rainy|storm|hujan)\\b/i],
+    ['metal', /\\b(metal|steel|iron|metallic|logam|besi)\\b/i],
+    ['stone', /\\b(stone|rock|brick|batu|bata)\\b/i],
+    ['foliage', /\\b(foliage|leaf|leaves|grass|tree|daun|pepohonan)\\b/i],
+  ];
+  return [...new Set([...presetTags, ...patterns.filter(([, pattern]) => pattern.test(source)).map(([tag]) => tag)])];
+}
+
 function assetRoleDirective(role: string): string {
   const directives: Record<string, string> = {
     character: 'ASSET ROLE: character; prioritize readable anatomy, silhouette, identity, pivot, consistent costume and animation-ready separation.',
@@ -309,6 +349,13 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const detailDensity = pick(DETAIL, base >>> 17, variation, 1);
   const constraints = extractConstraints(prompt);
   const semanticSignals = extractSemanticSignals(prompt);
+  const visualTier = input.visualTier ?? 'balanced';
+  const visualPreset = resolveVisualPreset(prompt);
+  const visualTags = inferVisualTags(prompt, genre, assetRole, visualPreset?.preset.tags ?? []);
+  const visualScene = [visualPreset?.preset.mood ?? '', visualStyle, genre, assetRole].join(', ');
+  const visualSelection = selectVisualTerms(VISUAL_LEXICON, visualScene, visualTags, visualTier, 900);
+  const runtimeSelection = planRuntime(VISUAL_LEXICON, visualTags, visualTier);
+  const visualNegativePrompt = buildNegative(visualTags);
   const characterAsset = isCharacterAsset(prompt, assetRole);
   const drawingPlan = characterAsset
     ? buildConstructiveDrawingPlan(`${prompt}\n${visualStyle}`, (seed + Math.imul(variation + 1, 0x9e3779b1)) >>> 0)
@@ -402,5 +449,14 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     characterAsset,
     characterConstruction,
     direction,
+    visualTier,
+    visualPreset: visualPreset?.id ?? null,
+    visualPromptTokens: visualSelection.prompt,
+    visualNegativePrompt,
+    visualRuntimePlan: {
+      enabledTermIds: runtimeSelection.enabled.map((term) => term.id),
+      totalCost: runtimeSelection.totalCost,
+      budget: runtimeSelection.budget,
+    },
   };
 }
