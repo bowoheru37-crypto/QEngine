@@ -57,7 +57,7 @@ test('neural language generation remains unavailable until a local runtime and m
   const llm = getLocalAiCapability('local-neural-llm');
   assert.equal(llm.status, 'not-integrated');
   assert.equal(resolveLocalAiTask('language-generation').available, false);
-  assert.match(llm.evidenceBoundary, /not installed or verified/i);
+  assert.match(llm.evidenceBoundary, /Runtime candidate only/i);
 });
 
 test('lexical memory is not mislabeled as embedding semantic search', () => {
