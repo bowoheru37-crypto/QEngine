@@ -389,6 +389,7 @@ interface OfflineHumanoidMesh {
   vertices: OfflineMeshVertex[];
   triangles: OfflineMeshTriangle[];
   bones: OfflineHumanoidBone[];
+  rigValidation: { boneCount: number; checkedSymmetricPairs: number; maxSymmetryError: number };
   hash: string;
 }
 const OFFLINE_HUMANOID_BONE_NAMES = [
@@ -458,6 +459,79 @@ function offlineBoneWorldPositions(bones: readonly OfflineHumanoidBone[]): Array
   };
   for (let index = 0; index < bones.length; index += 1) resolve(index);
   return world as Array<[number, number, number]>;
+}
+
+const OFFLINE_HUMANOID_SYMMETRIC_BONE_PAIRS = [
+  ['LeftShoulder', 'RightShoulder'],
+  ['LeftUpperArm', 'RightUpperArm'],
+  ['LeftLowerArm', 'RightLowerArm'],
+  ['LeftHand', 'RightHand'],
+  ['LeftUpperLeg', 'RightUpperLeg'],
+  ['LeftLowerLeg', 'RightLowerLeg'],
+  ['LeftFoot', 'RightFoot'],
+] as const;
+
+/**
+ * Fail-closed structural and bilateral-rig check adapted from the owned
+ * MungilEngine verifier. This validates the canonical lightweight rig before
+ * skin weights/GLB serialization; it does not claim pose or visual realism.
+ */
+function validateOfflineHumanoidRig(bones: readonly OfflineHumanoidBone[]): {
+  valid: boolean;
+  boneCount: number;
+  checkedSymmetricPairs: number;
+  maxSymmetryError: number;
+  issues: string[];
+} {
+  const issues: string[] = [];
+  const names = new Set<string>();
+  if (bones.length !== OFFLINE_HUMANOID_BONE_NAMES.length) {
+    issues.push('BONE_COUNT_MISMATCH');
+  }
+  for (let index = 0; index < bones.length; index += 1) {
+    const bone = bones[index]!;
+    if (names.has(bone.name)) issues.push('DUPLICATE_BONE_NAME');
+    names.add(bone.name);
+    if (bone.name !== OFFLINE_HUMANOID_BONE_NAMES[index]) issues.push('NON_CANONICAL_BONE_ORDER');
+    if (!bone.position.every(Number.isFinite)) issues.push('NON_FINITE_BONE_POSITION');
+    if (bone.parent !== null && (bone.parent === bone.name || !bones.some((candidate) => candidate.name === bone.parent))) {
+      issues.push('INVALID_BONE_PARENT');
+    }
+  }
+  if (bones.filter((bone) => bone.parent === null).length !== 1 || bones[0]?.parent !== null) {
+    issues.push('ROOT_HIERARCHY_INVALID');
+  }
+
+  let checkedSymmetricPairs = 0;
+  let maxSymmetryError = 0;
+  const byName = new Map(bones.map((bone) => [bone.name, bone]));
+  for (const [leftName, rightName] of OFFLINE_HUMANOID_SYMMETRIC_BONE_PAIRS) {
+    const left = byName.get(leftName);
+    const right = byName.get(rightName);
+    if (!left || !right) {
+      issues.push('SYMMETRIC_BONE_PAIR_MISSING');
+      continue;
+    }
+    checkedSymmetricPairs += 1;
+    const error = Math.hypot(
+      left.position[0] + right.position[0],
+      left.position[1] - right.position[1],
+      left.position[2] - right.position[2],
+    );
+    maxSymmetryError = Math.max(maxSymmetryError, error);
+  }
+  if (checkedSymmetricPairs !== OFFLINE_HUMANOID_SYMMETRIC_BONE_PAIRS.length) {
+    issues.push('SYMMETRIC_BONE_PAIR_COVERAGE_INCOMPLETE');
+  }
+  if (maxSymmetryError > 0.015) issues.push('BILATERAL_SYMMETRY_TOLERANCE_EXCEEDED');
+
+  return {
+    valid: issues.length === 0,
+    boneCount: bones.length,
+    checkedSymmetricPairs,
+    maxSymmetryError,
+    issues: [...new Set(issues)],
+  };
 }
 
 function distanceSquaredToOfflineBoneSegment(
@@ -829,10 +903,15 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
     throw new Error('OFFLINE_HUMANOID_GEOMETRY_BUDGET_OR_TOPOLOGY_INVALID');
   }
   const bones = buildOfflineHumanoidBones(widthScale, heightScale, shoulderScale, headScale);
+  const rigValidation = validateOfflineHumanoidRig(bones);
+  if (!rigValidation.valid) {
+    throw new Error('OFFLINE_HUMANOID_RIG_INVALID:' + rigValidation.issues.join(','));
+  }
   applyOfflineHumanoidSkinWeights(vertices, bones);
   const hashInput = vertices.map((vertex) => vertex.x.toFixed(4) + ',' + vertex.y.toFixed(4) + ',' + vertex.z.toFixed(4) + ':' + vertex.jointIndices.join(',') + ':' + vertex.jointWeights.map((weight) => weight.toFixed(4)).join(',')).join(';')
-    + '|' + triangles.map((triangle) => triangle.a + ',' + triangle.b + ',' + triangle.c + ',' + triangle.color).join(';');
-  return { vertices, triangles, bones, hash: hash32(hashInput).toString(16).padStart(8, '0') };
+    + '|' + triangles.map((triangle) => triangle.a + ',' + triangle.b + ',' + triangle.c + ',' + triangle.color).join(';')
+    + '|rig:' + bones.map((bone) => bone.name + ':' + (bone.parent ?? 'ROOT') + ':' + bone.position.map((value) => value.toFixed(5)).join(',')).join(';');
+  return { vertices, triangles, bones, rigValidation, hash: hash32(hashInput).toString(16).padStart(8, '0') };
 }
 
 function shadeOfflineHexColor(hex: string, lightFactor: number, warmShift = 0): string {
