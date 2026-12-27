@@ -484,13 +484,13 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
       message: 'Output game atau skema JSON dari model AI tidak valid. Silakan coba generate ulang dengan prompt yang lebih jelas.',
     };
   }
-  if (/OPENAI_API_ERROR_(401|403)|PERMISSION_DENIED|API_KEY_INVALID|\\b403\\b|\\b401\\b/i.test(msg)) {
+  if (/OPENAI_API_ERROR_(401|403)|PERMISSION_DENIED|API_KEY_INVALID|\b403\b|\b401\b/i.test(msg)) {
     return {
       status: 403,
       message: 'Layanan AI tidak dapat diakses saat ini. Silakan coba lagi nanti.',
     };
   }
-  if (/OPENAI_API_ERROR_429|RESOURCE_EXHAUSTED|\\b429\\b/i.test(msg)) {
+  if (/OPENAI_API_ERROR_429|RESOURCE_EXHAUSTED|\b429\b/i.test(msg)) {
     return {
       status: 429,
       message: 'Batas penggunaan layanan AI tercapai. Coba kembali setelah jeda atau gunakan generator lokal.',
