@@ -230,7 +230,10 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
   const memoryPalette = inferMemoryPalettePreference(
     typeof input.localMemoryContext === 'string' ? input.localMemoryContext : ''
   );
-  const promptHasPaletteConstraint = /\b(red|blue|green|yellow|purple|pink|orange|black|white|brown|gold|silver|cyan|teal|magenta|navy|beige|cream|maroon|turquoise|merah|biru|hijau|kuning|ungu|hitam|putih|cokelat|emas|perak|jingga|krem|monochrome|monokrom|pastel|neon|warm|cool)\b/i.test(prompt);
+  const promptHasPaletteConstraint = hasPositivePromptMatch(
+    prompt,
+    /\b(red|blue|green|yellow|purple|pink|orange|black|white|brown|gold|silver|cyan|teal|magenta|navy|beige|cream|maroon|turquoise|merah|biru|hijau|kuning|ungu|hitam|putih|cokelat|emas|perak|jingga|krem|monochrome|monokrom|pastel|neon|warm|cool)\b/i,
+  );
   const stylePaletteIndices = STYLE_PALETTE_INDICES[artStyleProfile.palette];
   const basePalette = promptHasPaletteConstraint
     ? choose(PALETTES, mixedSeed)
