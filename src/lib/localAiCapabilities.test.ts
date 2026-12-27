@@ -21,7 +21,7 @@ test('local capability registry distinguishes built-in, companion and missing ru
 });
 
 test('built-in local tasks resolve in-process without model weights or local services', () => {
-  for (const task of ['reasoning', 'memory', 'art-direction', 'procedural-assets', 'audio', 'video'] as const) {
+  for (const task of ['memory', 'art-direction', 'procedural-assets', 'audio', 'video'] as const) {
     const result = resolveLocalAiTask(task);
     assert.equal(result.available, true, task);
     assert.equal(result.executionBoundary, 'in-process', task);
@@ -60,4 +60,16 @@ test('lexical memory is not mislabeled as embedding semantic search', () => {
   assert.equal(embeddings.status, 'not-integrated');
   assert.equal(resolveLocalAiTask('semantic-search').available, false);
   assert.equal(resolveLocalAiTask('memory').available, true);
+});
+
+
+test('app-process analysis is excluded from strict no-server mode unless explicitly allowed', () => {
+  const localOnly = resolveLocalAiTask('reasoning');
+  assert.equal(localOnly.available, false);
+  assert.equal(localOnly.executionBoundary, 'none');
+  assert.match(localOnly.reason, /strict no-server mode/i);
+
+  const appProcess = resolveLocalAiTask('reasoning', { allowAppProcess: true });
+  assert.equal(appProcess.available, true);
+  assert.equal(appProcess.executionBoundary, 'app-process');
 });
