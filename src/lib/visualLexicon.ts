@@ -74,22 +74,71 @@ export function selectVisualTerms(lex:VisualLexicon,scene:string,tags:string[],t
  const tagSet=new Set(tags.map(norm));
  const candidates=lex.terms.filter(t=>t.promptable&&t.modes[tier]!=='o')
   .map(term=>({term,value:score(term,scene,tagSet)}))
-  .sort((a,b)=>b.value-a.value||a.term.id.localeCompare(b.term.id));
- const terms:VisualTerm[]=[];
+  .filter(item=>Number.isFinite(item.value)&&item.value>0);
+
+ // Resolve mutually exclusive rendering choices before optimization. This keeps
+ // the knapsack state compact and guarantees no conflicting pair can be emitted.
+ const excluded=new Set<string>();
+ for(const group of lex.conflicts){
+  const members=candidates.filter(item=>group.includes(item.term.id)&&!excluded.has(item.term.id));
+  if(members.length<2) continue;
+  members.sort((a,b)=>
+   (b.value/(b.term.token.length+2))-(a.value/(a.term.token.length+2)) ||
+   b.value-a.value || a.term.id.localeCompare(b.term.id));
+  for(const loser of members.slice(1)) excluded.add(loser.term.id);
+ }
+ const eligible=candidates.filter(item=>!excluded.has(item.term.id));
+ // Adding two characters per token and two to capacity makes the first item
+ // free of a separator while all later items pay the exact ", " delimiter cost.
+ const capacity=budgetChars+2;
+ const width=capacity+1;
+ const rows=eligible.length+1;
+ const dp=new Float64Array(rows*width);
+ dp.fill(Number.NEGATIVE_INFINITY);
+ dp[0]=0;
+ for(let i=0;i<eligible.length;i++){
+  const {term,value}=eligible[i]!;
+  const cost=term.token.length+2;
+  const previous=i*width;
+  const current=(i+1)*width;
+  for(let used=0;used<=capacity;used++){
+   const without=dp[previous+used]!;
+   dp[current+used]=without;
+   if(used>=cost){
+    const prior=dp[previous+used-cost]!;
+    if(Number.isFinite(prior)&&prior+value>dp[current+used]!+1e-12){
+     dp[current+used]=prior+value;
+    }
+   }
+  }
+ }
+ let bestBudget=0;
+ const finalRow=eligible.length*width;
+ for(let used=1;used<=capacity;used++){
+  if(dp[finalRow+used]!>dp[finalRow+bestBudget]!+1e-12) bestBudget=used;
+ }
+ const chosen:typeof eligible=[];
+ let remaining=bestBudget;
+ for(let i=eligible.length-1;i>=0;i--){
+  const current=(i+1)*width, previous=i*width;
+  if(dp[current+remaining]!>dp[previous+remaining]!+1e-12){
+   const item=eligible[i]!;
+   chosen.push(item);
+   remaining-=item.term.token.length+2;
+  }
+ }
+ chosen.sort((a,b)=>b.value-a.value||a.term.id.localeCompare(b.term.id));
+ const terms=chosen.map(item=>item.term);
+ const prompt=terms.map(term=>term.token).join(', ');
  const implementationModes:VisualRuntimeBuckets={fake:[],baked:[],real:[],promptOnly:[]};
- let usedChars=0;
- for(const {term} of candidates){
-  if(conflicts(term,terms,lex.conflicts)) continue;
-  const n=term.token.length+(terms.length?2:0);
-  if(usedChars+n>budgetChars) continue;
-  terms.push(term); usedChars+=n;
+ for(const term of terms){
   const mode=term.modes[tier];
   if(mode==='f') implementationModes.fake.push(term.id);
   else if(mode==='b') implementationModes.baked.push(term.id);
   else if(mode==='r') implementationModes.real.push(term.id);
   else if(mode==='p') implementationModes.promptOnly.push(term.id);
  }
- return {terms,prompt:terms.map(t=>t.token).join(', '),implementationModes,totalCost:terms.reduce((s,t)=>s+t.cost,0),usedChars};
+ return {terms,prompt,implementationModes,totalCost:terms.reduce((sum,term)=>sum+term.cost,0),usedChars:prompt.length};
 }
 /** Runtime features have an independent GPU budget and enforce the same conflict groups. */
 export function planRuntime(lex:VisualLexicon,tags:string[],tier:VisualTier):VisualRuntimePlan {
