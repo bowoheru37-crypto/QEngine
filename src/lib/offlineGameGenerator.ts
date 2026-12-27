@@ -280,7 +280,7 @@ function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genr
 export interface OfflineGameClarification {
   status: 'clarify';
   question: string;
-  reason: 'missing-primary-genre' | 'unsupported-primary-genre';
+  reason: 'missing-primary-genre' | 'unsupported-primary-genre' | 'conflicting-primary-genres';
   options: readonly string[];
 }
 
@@ -325,11 +325,11 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
     .sort((a, b) => a.index - b.index)[0];
 
   const supportedMentions = [
-    { label: 'Top-down shooter', pattern: /\\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\\b/iu },
-    { label: 'Endless runner', pattern: /\\b(runner|endless run|endless runner)\\b/iu },
-    { label: 'Puzzle', pattern: /\\b(puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan)\\b/iu },
-    { label: 'Tower defense', pattern: /\\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game)\\b/iu },
-    { label: 'Survival arena', pattern: /\\b(survival arena|arena survival|arena|roguelike|roguelite)\\b/iu },
+    { label: 'Top-down shooter', pattern: /\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\b/iu },
+    { label: 'Endless runner', pattern: /\b(runner|endless run|endless runner)\b/iu },
+    { label: 'Puzzle', pattern: /\b(puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan)\b/iu },
+    { label: 'Tower defense', pattern: /\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game)\b/iu },
+    { label: 'Survival arena', pattern: /\b(survival arena|arena survival|arena|roguelike|roguelite)\b/iu },
   ].map((item) => ({ ...item, index: firstPositiveMatchIndex(normalized, item.pattern) }))
     .filter((item) => Number.isFinite(item.index))
     .sort((a, b) => a.index - b.index);
@@ -340,7 +340,7 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
       Math.min(firstMention.index, secondMention.index),
       Math.max(firstMention.index, secondMention.index),
     );
-    if (/\\b(and|or|dan|atau)\\b/iu.test(between)) {
+    if (/\b(and|or|dan|atau)\b/iu.test(between)) {
       return {
         status: 'clarify',
         archetype: null,
