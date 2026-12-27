@@ -808,10 +808,11 @@ test('offline humanoid geometry follows explicit held-item type and left/right h
     'handedness and torch, shield, lantern, spellbook and orb prompts must compile to distinct mesh geometry');
 });
 
-test('same character prompt produces seed-varied geometry with deterministic replay and eight-view identity', () => {
+test('resolved character profiles replay across paraphrases and vary by seed with eight-view identity', () => {
   const prompt = 'Create a fantasy ranger character with a short bow and leather cloak';
-  const sourceMeshHash = (seed: number): string => {
-    const game = generateOfflineGame({ prompt, seed });
+  const paraphrase = 'Generate a fantasy ranger character with a short bow and leather cloak';
+  const sourceMeshHash = (seed: number, promptText = prompt): string => {
+    const game = generateOfflineGame({ prompt: promptText, seed });
     const atlas = game.bundledAssets?.find((asset) => asset.id.startsWith('offline-8dir-'));
     assert.ok(atlas, 'character generation must emit an eight-direction atlas');
     const svg = decodeURIComponent(atlas.dataUrl.slice(atlas.dataUrl.indexOf(',') + 1));
@@ -824,8 +825,10 @@ test('same character prompt produces seed-varied geometry with deterministic rep
 
   const first = sourceMeshHash(9120);
   const replay = sourceMeshHash(9120);
+  const paraphraseReplay = sourceMeshHash(9120, paraphrase);
   const alternate = sourceMeshHash(9121);
-  assert.equal(first, replay, 'same prompt and seed must reproduce the exact humanoid geometry');
+  assert.equal(first, replay, 'same resolved profile and seed must reproduce the exact humanoid geometry');
+  assert.equal(first, paraphraseReplay, 'wording-only changes with the same resolved geometry profile must not create arbitrary silhouette drift');
   assert.notEqual(first, alternate, 'a new variation seed must change the actual humanoid silhouette geometry');
 });
 
