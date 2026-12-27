@@ -350,3 +350,23 @@ export function bakePresetMaterialTextures(
     presetId: options.presetId,
   };
 }
+
+
+/** Preset-aware .tres wrapper; it deliberately emits only Compatibility-safe StandardMaterial3D features. */
+export function buildGodotPresetMaterialTres(options: {
+  presetId: string;
+  albedoPath: string;
+  normalPath: string;
+  ormPath: string;
+  normalScale?: number;
+}): string {
+  const preset = VISUAL_LEXICON.presets[options.presetId];
+  if (!preset) throw new TypeError('GODOT_MATERIAL_PRESET_UNKNOWN');
+  return buildGodotStandardMaterialTres({
+    resourceName: options.presetId,
+    albedoPath: options.albedoPath,
+    normalPath: options.normalPath,
+    ormPath: options.ormPath,
+    normalScale: options.normalScale,
+  });
+}
