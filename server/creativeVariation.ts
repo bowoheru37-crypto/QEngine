@@ -370,7 +370,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     prompt: '',
     usedChars: 0,
     implementationModes: { fake: [], baked: [], real: [], promptOnly: [] },
-  } as ReturnType<typeof selectVisualTerms>;
+  } as unknown as ReturnType<typeof selectVisualTerms>;
   const visualSelection = visualEnabled
     ? selectVisualTerms(VISUAL_LEXICON, visualScene, visualTags, visualTier, 900)
     : emptyVisualSelection;
