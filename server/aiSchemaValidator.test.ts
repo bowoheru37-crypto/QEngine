@@ -5,6 +5,7 @@ import {
   validateAiAssistPayload,
   validateGeneratedGamePayload,
   validateRefinedGamePayload,
+  resolveRefinementValidationPrompt,
 } from './aiSchemaValidator.ts';
 
 test('extractJsonObjectString strips markdown fences and surrounding explanation prose', () => {
@@ -75,6 +76,27 @@ test('validateRefinedGamePayload requires htmlGame and applies safe title/summar
   assert.equal(refined.changeNotes, 'Added double jump');
 });
 
+
+
+test('refinement keeps the original genre contract unless the user explicitly switches genre', () => {
+  const original = 'Create a Space Boss Shooter with waves and a multi-phase boss.';
+  assert.equal(
+    resolveRefinementValidationPrompt(original, 'Add a puzzle-like radar panel and tile-based HUD icons.'),
+    original,
+  );
+  assert.equal(
+    resolveRefinementValidationPrompt(original, 'Change the game genre to a puzzle game.'),
+    'Change the game genre to a puzzle game.',
+  );
+  assert.equal(
+    resolveRefinementValidationPrompt(original, 'Ubah genre menjadi puzzle.'),
+    'Ubah genre menjadi puzzle.',
+  );
+  assert.equal(
+    resolveRefinementValidationPrompt(original, 'Ubah game ini menjadi game balapan.'),
+    'Ubah game ini menjadi game balapan.',
+  );
+});
 
 test('validateRefinedGamePayload preserves the existing shooter genre and combat contract', () => {
   const shooterIntent = {
