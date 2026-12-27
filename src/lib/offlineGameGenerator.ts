@@ -260,12 +260,15 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     /\b(red|blue|green|yellow|purple|pink|orange|black|white|brown|gold|silver|cyan|teal|magenta|navy|beige|cream|maroon|turquoise|merah|biru|hijau|kuning|ungu|hitam|putih|cokelat|emas|perak|jingga|krem|monochrome|monokrom|pastel|neon|warm|cool)\b/i,
   );
   const stylePaletteIndices = STYLE_PALETTE_INDICES[artStyleProfile.palette];
+  const palettePrioritySeed = promptHasPaletteConstraint || artStyleProfile.family !== 'adaptive' || memoryPalette
+    ? hash32(`${prompt.toLocaleLowerCase('id')}|${seed}`)
+    : mixedSeed;
   const basePalette = promptHasPaletteConstraint
-    ? choose(PALETTES, mixedSeed)
+    ? choose(PALETTES, palettePrioritySeed)
     : artStyleProfile.family !== 'adaptive'
-      ? PALETTES[choose(stylePaletteIndices, mixedSeed)]!
+      ? PALETTES[choose(stylePaletteIndices, palettePrioritySeed)]!
       : memoryPalette
-        ? PALETTES[choose(memoryPalette, mixedSeed)]!
+        ? PALETTES[choose(memoryPalette, palettePrioritySeed)]!
         : refinementPalette
           ? PALETTES[choose(refinementPalette, mixedSeed)]!
           : choose(PALETTES, mixedSeed);
