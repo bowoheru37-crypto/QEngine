@@ -891,3 +891,14 @@ test('Visual Lexicon plan is carried into offline generator artifacts with promp
   assert.match(game.engineeringPrompt, /Visual Lexicon v2/);
   assert.match(game.engineeringPrompt, /runtime terms are a plan/i);
 });
+
+
+test('offline Visual Lexicon tier follows the engine quality profile unless explicitly overridden', () => {
+  const prompt = 'A neon night city racing game with wet streets and a futuristic vehicle';
+  assert.equal(buildOfflineGamePlan({ prompt, seed: 810, qualityPreset: 'low-entry-android' }).visualLexicon.tier, 'potato');
+  assert.equal(buildOfflineGamePlan({ prompt, seed: 810, qualityPreset: 'mid-mobile' }).visualLexicon.tier, 'balanced');
+  assert.equal(buildOfflineGamePlan({ prompt, seed: 810, qualityPreset: 'desktop-ultra' }).visualLexicon.tier, 'cinematic');
+  assert.equal(buildOfflineGamePlan({
+    prompt, seed: 810, qualityPreset: 'desktop-ultra', visualTier: 'potato',
+  }).visualLexicon.tier, 'potato');
+});
