@@ -1061,8 +1061,10 @@ function buildOfflineHumanoidMesh(plan: OfflineGamePlan, prompt: string): Offlin
     throw new Error('OFFLINE_HUMANOID_RIG_INVALID:' + rigValidation.issues.join(','));
   }
   applyOfflineHumanoidSkinWeights(vertices, bones);
+  // This fingerprint measures geometry/rig identity only. Material colors must not
+  // make identical shapes look like different character meshes in turnaround QA.
   const hashInput = vertices.map((vertex) => vertex.x.toFixed(4) + ',' + vertex.y.toFixed(4) + ',' + vertex.z.toFixed(4) + ':' + vertex.jointIndices.join(',') + ':' + vertex.jointWeights.map((weight) => weight.toFixed(4)).join(',')).join(';')
-    + '|' + triangles.map((triangle) => triangle.a + ',' + triangle.b + ',' + triangle.c + ',' + triangle.color).join(';')
+    + '|' + triangles.map((triangle) => triangle.a + ',' + triangle.b + ',' + triangle.c).join(';')
     + '|rig:' + bones.map((bone) => bone.name + ':' + (bone.parent ?? 'ROOT') + ':' + bone.position.map((value) => value.toFixed(5)).join(',')).join(';');
   return { vertices, triangles, bones, hash: hash32(hashInput).toString(16).padStart(8, '0') };
 }
