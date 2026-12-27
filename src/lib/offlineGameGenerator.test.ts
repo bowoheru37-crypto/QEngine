@@ -834,4 +834,7 @@ test('character semantic traits honor explicit negation and preserve explicit al
   const noArmor = meshHashOf('Create a knight character without armor, wearing a crown and holding a staff.');
   const armored = meshHashOf('Create an armored knight character wearing a crown and holding a staff.');
   assert.notEqual(noArmor, armored, 'an explicit armor exclusion must override the knight body-build default');
+  const unarmored = meshHashOf('Create an unarmored warrior character without headgear, wearing a cloak.');
+  const armoredWarrior = meshHashOf('Create an armored warrior character without headgear, wearing a cloak.');
+  assert.notEqual(unarmored, armoredWarrior, 'unarmored/unarmoured wording must not inherit a class armor default');
 });
