@@ -268,3 +268,12 @@ Mode: o=off f=fake/palsu b=baked r=real/asli p=prompt-only. Cost & impact 0-10.
 - **neonNightCity**: rainy neon street night, wet asphalt reflections, halation (tags: night, street, neon, wet, vehicle)
 - **cozyInterior**: cozy wooden interior, warm practical lamps, dust in light shafts (tags: interior, night, character)
 - **rainJungle**: tropical rain jungle, wet leaves, mist between trees (tags: rain, jungle, foliage, water)
+
+## Implementation reconciliation — 2026-12-28
+
+- Prompt selection now uses bounded 0/1 knapsack rather than ratio-greedy selection. Utility is relevance × impact normalized by declared term cost; exact token lengths and separators are counted against the character budget. Mutually exclusive groups are resolved before optimization and final ordering is deterministic.
+- The online creative-variation planner remains the canonical online orchestration owner. Local diffusion now consumes the same lexicon preset/tag resolver and selected positive prompt terms after user brief, role constraints, constructive drawing and camera guidance.
+- The offline game plan now stores preset ID, tier, selected prompt tokens, negative constraints and independent runtime term IDs/cost/budget. This is a portable generation contract; the current Canvas prototype does not implement every runtime effect.
+- The existing CPU PBR baker now samples periodic multi-octave noise and wraps derivative lookups so opposite edges match for albedo, normal, ORM, curvature, weathering and height maps. The new test suite covers seven material families.
+- The existing Godot StandardMaterial3D text builder retains ORM mapping (R=AO, G=roughness, B=metallic) and avoids Forward+-only features. Its generated .tres output has not yet been validated by a real Godot import/round-trip in this increment.
+- Still pending: PNG encoding, asset-store/project-bundle wiring, Godot import/material round-trip, perceptual output evaluation and physical low-end Android resource profiling.
