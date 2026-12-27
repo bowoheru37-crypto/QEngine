@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { VISUAL_LEXICON, RUNTIME_COST_BUDGET, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms } from '../src/lib/visualLexicon.ts';
+import { bakeProceduralTextures, buildGodotStandardMaterialTres } from '../src/lib/bakeTextures.ts';
 import { buildCreativeVariationPlan, resolveArtStyleProfile } from './creativeVariation.ts';
 
 test('creative variation is reproducible for the same seed and variation index', () => {
@@ -474,4 +475,70 @@ test('creative variation attaches prompt tokens and a separate runtime plan from
   assert.match(plan.visualNegativePrompt, /flat colors/);
   assert.ok(plan.visualRuntimePlan.totalCost <= plan.visualRuntimePlan.budget);
   assert.match(plan.direction, /VISUAL LEXICON V2/);
+});
+
+
+test('CPU PBR texture baker produces complete, bounded and correctly packed maps', () => {
+  const baked = bakeProceduralTextures({
+    seed: 90210, tier: 'potato', width: 32, height: 32, material: 'metal',
+    baseColor: '#64748b', metallic: 0.9, roughness: 0.68,
+    weathering: { edgeWear: 0.7, rust: 0.4, grime: 0.3, dust: 0.2 },
+  });
+  assert.equal(baked.width, 32);
+  assert.equal(baked.height, 32);
+  assert.equal(baked.maps.albedo.data.length, 32 * 32 * 4);
+  assert.equal(baked.maps.normal.data.length, 32 * 32 * 4);
+  assert.equal(baked.maps.orm.data.length, 32 * 32 * 4);
+  assert.equal(baked.maps.curvature.data.length, 32 * 32 * 4);
+  assert.equal(baked.maps.weathering.data.length, 32 * 32 * 4);
+  assert.equal(baked.maps.height.data.length, 32 * 32 * 4);
+  assert.equal(baked.maps.albedo.colorSpace, 'srgb');
+  assert.equal(baked.maps.normal.colorSpace, 'linear');
+  assert.equal(baked.maps.orm.colorSpace, 'linear');
+  assert.deepEqual(baked.packing.orm, { r: 'ambient-occlusion', g: 'roughness', b: 'metallic', a: 'unused' });
+  assert.deepEqual(baked.packing.weathering, { r: 'edge-wear', g: 'rust', b: 'grime', a: 'dust' });
+  assert.ok(baked.maps.albedo.checksum.length > 0);
+});
+
+test('CPU PBR texture baking is deterministic for a seed and varies for a new seed', () => {
+  const options = { seed: 441, tier: 'potato' as const, width: 24, material: 'stone' as const };
+  const first = bakeProceduralTextures(options);
+  const replay = bakeProceduralTextures(options);
+  const alternate = bakeProceduralTextures({ ...options, seed: 442 });
+  assert.equal(first.maps.albedo.checksum, replay.maps.albedo.checksum);
+  assert.equal(first.maps.normal.checksum, replay.maps.normal.checksum);
+  assert.notEqual(first.maps.albedo.checksum, alternate.maps.albedo.checksum);
+});
+
+test('CPU PBR texture baker rejects unsafe dimensions, colors and material parameters', () => {
+  assert.throws(() => bakeProceduralTextures({ seed: 1, width: 1024 }), /BAKE_TEXTURE_DIMENSIONS_OUT_OF_BOUNDS/);
+  assert.throws(() => bakeProceduralTextures({ seed: 1, baseColor: 'red' }), /BAKE_TEXTURE_BASE_COLOR_INVALID/);
+  assert.throws(() => bakeProceduralTextures({ seed: 1, metallic: 2 }), /BAKE_TEXTURE_MATERIAL_PARAMETER_INVALID/);
+  assert.throws(() => bakeProceduralTextures({ seed: -1 }), /BAKE_TEXTURE_SEED_INVALID/);
+});
+
+test('CPU PBR texture baker supports cancellation before expensive work', () => {
+  const controller = new AbortController();
+  controller.abort();
+  assert.throws(
+    () => bakeProceduralTextures({ seed: 1, width: 32, signal: controller.signal }),
+    (error: unknown) => error instanceof DOMException && error.name === 'AbortError',
+  );
+});
+
+test('Godot StandardMaterial3D template maps ORM channels and rejects unsafe resource paths', () => {
+  const tres = buildGodotStandardMaterialTres({
+    resourceName: 'QEngine Stone',
+    albedoPath: 'res://textures/stone_albedo.png',
+    normalPath: 'res://textures/stone_normal.png',
+    ormPath: 'res://textures/stone_orm.png',
+  });
+  assert.match(tres, /type="StandardMaterial3D"/);
+  assert.match(tres, /metallic_texture_channel = 2/);
+  assert.match(tres, /roughness_texture_channel = 1/);
+  assert.match(tres, /ao_texture_channel = 0/);
+  assert.throws(() => buildGodotStandardMaterialTres({
+    resourceName: 'unsafe', albedoPath: 'res://../secrets.png',
+    normalPath: 'res://normal.png', ormPath: 'res://orm.png',
+  }), /GODOT_TEXTURE_RESOURCE_PATH_INVALID/);
 });
