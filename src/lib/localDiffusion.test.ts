@@ -5,6 +5,7 @@ import { createProceduralRefinementSchedule, refineProceduralSignal, runProcedur
 import { CAMERA_ELEVATION_PRESETS, CAMERA_VIEW_PRESETS, EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import {
   buildLocalDiffusionPrompt,
+  buildLocalDiffusionNegativePrompt,
   buildLocalDiffusionVisualDirection,
   LOCAL_DIFFUSION_CAMERA_VIEWS,
   checkLocalDiffusionServer,
@@ -658,4 +659,17 @@ test('local diffusion prompts consume the Visual Lexicon v2 under a bounded conf
   );
   assert.match(prompt, /Visual Lexicon v2/);
   assert.match(prompt, /underwater/i);
+});
+
+test('local diffusion negative prompts merge user exclusions before lexicon constraints', () => {
+  const negative = buildLocalDiffusionNegativePrompt(
+    'A photorealistic fantasy ranger character in a forest',
+    'character',
+    'watermark, subtitles',
+  );
+  assert.ok(negative.startsWith('watermark, subtitles'));
+  assert.match(negative, /plastic skin/i);
+  assert.match(negative, /extra fingers/i);
+  assert.ok(negative.length <= 1200);
+  assert.throws(() => buildLocalDiffusionNegativePrompt('scene', 'scene', '', 'balanced', 9000), /NEGATIVE_BUDGET/);
 });
