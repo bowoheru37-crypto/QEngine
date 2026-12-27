@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { buildCameraCoverageDescriptors } from './cameraDirections';
 import {
   buildConstructiveDrawingPlan,
   computeLoomisAtelierMetrics,
@@ -131,4 +132,80 @@ test('seeded value noise, FBM and Voronoi fields are bounded and replayable', ()
   assert.ok(fbm >= 0 && fbm <= 1);
   assert.ok(voronoi >= 0 && voronoi <= 1);
   assert.throws(() => sampleConstructiveFbm2D(0, 0, 9, 1), /OCTAVES_OUT_OF_RANGE/);
+});
+
+
+test('camera coverage matrix emits bounded unique 8-direction × elevation × projection × orbit descriptors', () => {
+  const views = buildCameraCoverageDescriptors();
+  assert.equal(views.length, 8 * 3 * 2 * 2);
+  assert.equal(new Set(views.map((view) => view.coverageId)).size, views.length);
+  assert.deepEqual(
+    [...new Set(views.map((view) => view.direction))],
+    ['front', 'front-right', 'right', 'rear-right', 'back', 'rear-left', 'left', 'front-left'],
+  );
+  assert.deepEqual([...new Set(views.map((view) => view.elevationDeg))], [10, 25, 45]);
+  assert.deepEqual([...new Set(views.map((view) => view.projection))], ['perspective', 'orthographic']);
+  assert.deepEqual([...new Set(views.map((view) => view.cameraOrbitMode))], ['fixed', 'per-direction']);
+  assert.ok(views.every((view) => view.target.every(Number.isFinite)
+    && view.cameraPosition.every(Number.isFinite)
+    && view.framingDistance > 0));
+});
+
+test('camera orbit modes separate fixed world cameras from per-direction turnaround coverage', () => {
+  const views = buildCameraCoverageDescriptors({
+    elevationsDeg: [25],
+    projections: ['orthographic'],
+    cameraOrbitModes: ['fixed', 'per-direction'],
+    cameraOrbitAzimuthDeg: 15,
+  });
+  const fixed = views.filter((view) => view.cameraOrbitMode === 'fixed');
+  const tracking = views.filter((view) => view.cameraOrbitMode === 'per-direction');
+  assert.equal(fixed.length, 8);
+  assert.equal(tracking.length, 8);
+  assert.ok(fixed.every((view) => view.cameraOrbitAzimuthDeg === 15));
+  assert.deepEqual(tracking.map((view) => view.cameraOrbitAzimuthDeg), [15, 60, 105, 150, 195, 240, 285, 330]);
+  assert.deepEqual(tracking.map((view) => view.subjectYawDeg), [0, 45, 90, 135, 180, 225, 270, 315]);
+});
+
+test('camera coverage derives perspective FOV and bounded framing from lens and subject dimensions', () => {
+  const [portrait] = buildCameraCoverageDescriptors({
+    elevationsDeg: [25],
+    projections: ['perspective'],
+    cameraOrbitModes: ['fixed'],
+    focalLengthMm: 50,
+    sensorHeightMm: 24,
+    aspectRatio: 1,
+    subjectRadius: 2,
+    framingPadding: 1.5,
+  });
+  assert.ok(portrait);
+  assert.ok(Math.abs((portrait.verticalFovDeg ?? 0) - 26.99146656) < 0.001);
+  assert.ok(portrait.framingDistance > 2 * 1.5);
+  assert.equal(portrait.orthographicHeight, null);
+  assert.equal(portrait.orthographicWidth, null);
+
+  const [orthographic] = buildCameraCoverageDescriptors({
+    elevationsDeg: [25],
+    projections: ['orthographic'],
+    cameraOrbitModes: ['fixed'],
+    aspectRatio: 2,
+    subjectRadius: 2,
+    framingPadding: 1.5,
+  });
+  assert.ok(orthographic);
+  assert.equal(orthographic.verticalFovDeg, null);
+  assert.equal(orthographic.orthographicHeight, 6);
+  assert.equal(orthographic.orthographicWidth, 12);
+});
+
+test('camera coverage rejects unsafe lens, projection, range and descriptor budgets', () => {
+  assert.throws(() => buildCameraCoverageDescriptors({ elevationsDeg: [90] }), /CAMERA_COVERAGE_ELEVATIONS_INVALID/);
+  assert.throws(() => buildCameraCoverageDescriptors({ aspectRatio: 0 }), /CAMERA_COVERAGE_ASPECT_RATIO_INVALID/);
+  assert.throws(() => buildCameraCoverageDescriptors({ focalLengthMm: 0 }), /CAMERA_COVERAGE_LENS_INVALID/);
+  assert.throws(() => buildCameraCoverageDescriptors({ verticalFovDeg: 120 }), /CAMERA_COVERAGE_FOV_INVALID/);
+  assert.throws(() => buildCameraCoverageDescriptors({ framingPadding: 0.5 }), /CAMERA_COVERAGE_PADDING_INVALID/);
+  assert.throws(() => buildCameraCoverageDescriptors({ subjectRadius: Number.NaN }), /CAMERA_COVERAGE_SUBJECT_RADIUS_INVALID/);
+  assert.throws(() => buildCameraCoverageDescriptors({ maxViews: 8 }), /CAMERA_COVERAGE_VIEW_BUDGET_EXCEEDED/);
+  assert.throws(() => buildCameraCoverageDescriptors({ projections: ['fisheye' as never] }), /CAMERA_COVERAGE_PROJECTIONS_INVALID/);
+  assert.throws(() => buildCameraCoverageDescriptors({ cameraOrbitModes: ['automatic' as never] }), /CAMERA_COVERAGE_ORBIT_MODES_INVALID/);
 });
