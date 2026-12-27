@@ -700,3 +700,12 @@ The source generator exports a broad suite, but its imports include `artStyles.t
 ### Outcome
 
 No source code was copied from these two files in this pass. This is a deliberate no-duplication decision after file-level review, not a claim that all user-owned repositories have been fully audited. The MIT license is recorded; any future substantial code reuse must retain its copyright and license notice. Remaining candidate repositories and their individual files still require their own provenance, license, overlap and test review.
+
+
+## 2026-12-27 — Additional rig validation and source-authorization update
+
+The user confirmed that all connected GitHub repositories are their own projects and authorized selective source reuse. Missing root LICENSE files in those connected repositories alone are not a blocker; third-party content embedded within a repository still requires separate provenance review.
+
+QEngine's existing offlineGameGenerator.ts now validates the canonical 29-bone rest rig before skin-weight generation, including canonical order/count, unique names, finite transforms, valid parent references, one root and seven bilateral mirror pairs. Bone names, parents and transforms are included in the mesh content hash. The existing generator test parses the generated GLB and checks the seven pairs. No second humanoid generator or new file was added.
+
+The owned Mungil RGBA art-style/scene renderer remains an evaluated candidate, not an integrated feature. Its raster output and encoding path need a compatible QEngine asset contract, bounded mobile memory profile and perceptual regression tests before adoption.
