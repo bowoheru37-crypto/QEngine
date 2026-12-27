@@ -2774,3 +2774,10 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Added table-driven role-map coverage for all currently supported visual asset roles and a negative assertion that audio receives no visual role defaults.
 - Added explicit subject-vs-format checks: a coin sprite does not receive character anatomy; a character spritesheet does.
 - Exact-head CI is required for the new role contract test.
+
+
+
+## 2026-12-28 — Audio modality isolation
+
+- Online creative variation now skips Visual Lexicon preset, prompt-term, negative-guardrail and runtime-feature planning for audio-only asset roles. This prevents visual terms from leaking into music/SFX prompts while preserving the existing response shape with empty receipt fields.
+- Added a regression test for audio-only isolation; exact-head CI pending.
