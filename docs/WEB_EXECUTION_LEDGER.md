@@ -2702,3 +2702,11 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Updated the offline generation progress detail to user-facing language and replaced raw exception-message display with a safe, actionable message. Internal exception identifiers must not leak into ordinary UI notifications.
 - Changes are on the existing PR #119 branch; no parallel generator, dependency, branch or store was introduced. Exact-head CI must rerun after these commits; no test result is inferred from the code edit.
 - Remaining: inspect any new CI failure at source, verify actual shooter behavior beyond the HUD, continue semantic coverage and output acceptance work in #118, audit all user-facing technical copy/error paths, and complete low-end Android/device profiling. Main remains unchanged.
+
+
+### PR #119 semantic-fidelity exact-head checkpoint — 2026-12-28
+- Pre-documentation code/test head `a13c13c2d96b5785dea10083a723d6b4f7596535`: all six PR workflow families PASS (Validate, Chromium desktop/mobile E2E, Agent API Container, MCP Bridge, Secret Scanning, Build/Deploy).
+- Chromium E2E passed root production build/bundle analysis, Redis cross-instance rate-limit verification, IndexedDB asset-store, legacy PWA, root mobile/game/offline browser tests, Godot 4 headless export, three Lighthouse audits and Web Vitals gates.
+- Branch comparison: 53 ahead / 0 behind main. Main unchanged.
+- Documentation updates below create a new head; exact-head CI must rerun for that SHA. Prior CI is not transferable.
+- #118 remains OPEN: runtime behavior and semantic coverage beyond source/HUD assertions, additional genre-specific contracts/unsupported reports, human visual review and physical low-end Android profiling remain release gates. PR #119 remains Draft.
