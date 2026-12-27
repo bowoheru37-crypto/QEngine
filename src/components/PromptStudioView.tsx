@@ -545,7 +545,7 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
       .map((s: string) => s.trim())
       .filter(Boolean).length;
     const hasSecretPattern = /(?:AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z]{20,}|ghp_[0-9A-Za-z]{20,}|qe_live_[0-9a-f]{16,})/.test(
-      `${form.repoContext} ${form.constraints}`,
+      generatedPrompt,
     );
     const checks = [
       { id: 'project', ok: form.project.trim().length >= 2, label: 'Nama proyek terisi' },
@@ -561,7 +561,7 @@ Laporkan ringkasan perubahan, file yang disentuh, keputusan arsitektur, acceptan
       ready: blockers.length === 0,
       hasSecretPattern,
     };
-  }, [form.project, form.goal, form.features, form.visualEngine, form.audioEngine, form.spatialAudioMode, form.videoImageMode, form.repoContext, form.constraints, generatedPrompt.length]);
+  }, [form.project, form.goal, form.features, form.visualEngine, form.audioEngine, form.spatialAudioMode, form.videoImageMode, generatedPrompt]);
 
   const persistLocalLlmUrl = () => {
     const current = loadLocalAiSettings();

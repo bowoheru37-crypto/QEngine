@@ -610,6 +610,96 @@ test("Prompt Studio hands the complete browser-game engineering brief to the bro
 
 
 
+test("Prompt Studio runs local GGUF refinement and routes the reviewed result to offline generation only", async ({ page }) => {
+  const localRequests = [];
+  let completionPayload;
+  let hostedGenerationCalls = 0;
+  await page.route("http://127.0.0.1:9931/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    localRequests.push({ method: request.method(), path: url.pathname, headers: request.headers() });
+
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({
+        status: 204,
+        headers: {
+          "access-control-allow-origin": "http://127.0.0.1:3000",
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+          "access-control-allow-headers": "content-type",
+          "access-control-allow-private-network": "true",
+          "access-control-max-age": "600"
+        },
+        body: ""
+      });
+      return;
+    }
+
+    if (url.pathname === "/health" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "http://127.0.0.1:3000" },
+        body: JSON.stringify({ status: "ok" })
+      });
+      return;
+    }
+
+    if (url.pathname === "/v1/chat/completions" && request.method() === "POST") {
+      completionPayload = request.postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "http://127.0.0.1:3000" },
+        body: JSON.stringify({
+          model: "qengine-test-gguf",
+          choices: [{
+            message: {
+              role: "assistant",
+              content: "# Local GGUF Refined Game Brief\\n\\nBuild a playable forest platformer with distinct platforms, a moving camera, readable touch controls, and locally generated offline assets. Preserve all project constraints."
+            },
+            finish_reason: "stop"
+          }]
+        })
+      });
+      return;
+    }
+
+    await route.fulfill({ status: 404, headers: { "access-control-allow-origin": "http://127.0.0.1:3000" }, body: "" });
+  });
+  page.on("request", request => {
+    if (request.url().includes("/api/games/generate-stream")
+      || request.url().includes("/api/ai/assist")) hostedGenerationCalls += 1;
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Prompt Studio" }).click();
+  const panel = page.getByTestId("local-gguf-assistant");
+  await expect(panel).toBeVisible();
+
+  const refineButton = panel.getByRole("button", { name: "Perkaya prompt secara lokal" });
+  await page.getByLabel("Nama Proyek").fill("ghp_123456789012345678901234567890123456");
+  await expect(refineButton).toBeDisabled();
+  await page.getByLabel("Nama Proyek").fill("Offline Forest Platformer");
+
+  await panel.getByRole("button", { name: "Periksa model lokal" }).click();
+  await expect(panel.getByText("Model siap")).toBeVisible();
+
+  await refineButton.click();
+  const candidate = panel.locator("pre");
+  await expect(candidate).toContainText("Local GGUF Refined Game Brief", { timeout: 20_000 });
+  expect(completionPayload?.stream).toBe(false);
+  expect(completionPayload?.messages?.[1]?.content).toContain("Offline Forest Platformer");
+  expect(localRequests.some(request => request.path === "/health" && request.method === "GET")).toBe(true);
+  expect(localRequests.some(request => request.path === "/v1/chat/completions" && request.method === "POST")).toBe(true);
+  expect(localRequests.some(request => Object.keys(request.headers).some(name => name.toLowerCase() === "authorization"))).toBe(false);
+
+  await panel.getByRole("button", { name: "Gunakan hasil & generate game offline" }).click();
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible({ timeout: 30_000 });
+  expect(hostedGenerationCalls).toBe(0);
+  const settings = await page.evaluate(() => JSON.parse(localStorage.getItem("qengine-local-ai-settings-v1") || "{}"));
+  expect(settings.languageModelBaseUrl).toBe("http://127.0.0.1:9931");
+});
+
 test("Prompt Studio selects verified repository capabilities and hands the compiled brief to the game generator", async ({ page }) => {
   const submitted = [];
   await page.route("**/api/games/generate-stream", async route => {

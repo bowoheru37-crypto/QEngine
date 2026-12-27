@@ -308,3 +308,17 @@ The ChatGPT Library was enumerated and the following project archives were inspe
 **Verification boundary:** the latest code head at this audit stage is `e41af79b9563af63e7af9f14fb83963b904028d9`. Exact-head CI is running. The passing local adapter tests verify prompt determinism, explicit constraint locking and routing policy; they do not prove a Wan checkpoint is loaded, that generated video is visually high quality, or that diffusion inference is practical on an itel A70. QEngine continues to require private/loopback local runtime URLs and externally stored, license-reviewed model weights.
 
 
+
+
+## 2026-12-27 — llama.cpp local GGUF reference and integration disposition
+
+**Reference:** [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp), MIT-licensed C/C++ inference/server source. The upstream server documentation describes the default loopback bind `127.0.0.1:9931`, `GET /health` readiness (503 while loading, 200 with `status: ok` when ready), and the OpenAI-compatible `POST /v1/chat/completions` API. It also documents the configurable CORS origin list and notes that deployments should scope browser origins rather than assume the default policy is safe. See [server API/CORS/quick start](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md).
+
+**Disposition:** selectively integrated the HTTP contract, not the entire inference runtime:
+- `src/lib/localLlmCompanion.ts` is QEngine's single typed adapter; the GGUF, tokenizer and llama-server binary remain user-installed, outside QEngine and separately license-reviewed.
+- The existing local capability registry advertises the model as opt-in only. Existing Local AI settings store the endpoint; Prompt Studio exposes an explicit health check and reviewable brief refinement; accepted results can be sent only to the existing offline procedural game-generation route.
+- The adapter rejects public and LAN endpoints, attaches no auth headers, bounds requests/responses and timeouts, and has no remote fallback. It does not expose tools/MCP or server administration.
+- No llama.cpp source tree, compiled binary, model weights, new npm dependency or duplicate runtime was added. Two new files are justified by distinct ownership: the adapter and its protocol regression tests.
+- Browser integration E2E uses a mocked loopback response. This is evidence of QEngine routing and UI behavior, not a live model run.
+
+**Open gates:** launch a user-owned compatible GGUF/runtime; validate the exact HTTPS QEngine origin's CORS and browser private-network behavior; measure model RAM/latency/thermal load; evaluate preservation of hard prompt constraints; inspect actual asset outputs and test a physical low-entry Android device. The server's source license does not grant rights to any particular GGUF weights/tokenizer.

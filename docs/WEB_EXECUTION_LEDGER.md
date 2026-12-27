@@ -2118,3 +2118,14 @@ This entry supersedes older live-status snapshots below it or above it when they
 - Audited Library archives and added dispositions: GenQ creative variation ideas adapted into canonical code; Grok/Agent Sprite Forge skills remain workflow references; Wan2.2 Python/Torch runtime not copied, with local stable-diffusion.cpp `vid_gen` as the supported local video boundary; duplicated Godot source snapshots and full QEngine ZIP snapshot were not merged.
 - No new source file or runtime package was added. Model weights remain external and need exact checkpoint/component license review. Live model inference and low-entry physical device tests remain unverified.
 
+
+
+## 2026-12-27 — Local GGUF / Prompt Studio integration checkpoint
+
+- Working branch: `feat/art-style-intelligence-foundation`; base `main`; PR #116 remains Draft/open/unmerged. No direct mainline write, force-push or history rewrite.
+- Latest accepted code head: `68c077b0d06033accca2cb07798a368fb02c615c` (branch 122 commits ahead / 0 behind at this checkpoint).
+- Changes: new loopback-only `src/lib/localLlmCompanion.ts` adapter + mocked tests; existing capability inventory and Local AI settings extended; Prompt Studio local model health/refinement panel; explicit local-only route to the existing procedural offline game generator; full composed-prompt secret scan; dedicated browser E2E for model health/chat, secret blocking and no hosted generation call.
+- No new production npm dependency, model weight, runtime binary, duplicate prompt/memory/generator store, or second engine tree.
+- Exact-head CI: all six workflow families passed. `Validate QEngine Web` passed both Prompt Studio static checks and root React production/PWA build/typecheck/tests; `QEngine Web E2E` passed Chromium desktop/mobile, root app flows, headless Godot and existing Lighthouse/Web Vitals gates; production site artifact, Agent API, MCP Bridge and Secret Scanning passed. GitHub Pages deploy/smoke subjob skipped by workflow policy.
+- A TypeScript option mismatch on intermediate commit `dd397bd99eaa5252055dbd32622bc232a939765f` was caught by build and corrected in `68c077b0d06033accca2cb07798a368fb02c615c`; only the corrected head is the accepted code checkpoint.
+- Acceptance status: adapter contract is mocked-test proven; UI flow is covered by browser E2E; actual GGUF loading, HTTPS Pages-to-loopback CORS/PNA, model prompt quality, live neural media generation and physical itel A70/other low-memory device performance are not verified. Keep PR #116 Draft until those are evidenced.

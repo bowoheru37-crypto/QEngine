@@ -523,3 +523,16 @@ The current `main` ref was compared with PR #77 merge SHA and returned `identica
   - Push workspace commits and obtain exact-head GitHub Actions green status (`Validate`, `E2E` + 3-run Lighthouse, `Pages Deploy`, `Secret Scanning`, `Firebase Rules`).
   - Complete physical `itel A70` Android Chrome retest (live Google redirect/popup login, logout, touch play, reload persistence), full MP4/WebM/FBX geometry decoding + external `.gltf` dependency packaging, production Express/Upstash Redis operations (`W6`), and legacy `apps/qengine-prompt-studio/` retirement sign-off (`W7`).
 
+
+
+## 2026-12-27 — Local language-generation and offline Prompt Studio implementation delta
+
+**Status: implementation partial; exact-head CI accepted, live-model acceptance pending.**
+
+- Added one optional local text-generation route via a user-run llama.cpp GGUF server, with loopback-only addressing and bounded HTTP protocol handling.
+- Reused the canonical local capability registry, `qengine-local-ai-settings-v1` settings record, Prompt Studio, user-taught memory retrieval and offline game generator. The AI assistant never mutates the structured brief automatically; the user reviews the candidate and explicitly chooses local-only generation.
+- Hosted-provider authentication and requests are bypassed on this explicit local-only action. Existing procedural output remains the offline baseline, not a claim of neural image or photorealistic asset generation.
+- Exact code head `68c077b0d06033accca2cb07798a368fb02c615c` passed all six workflow families. The Pages deploy/smoke subjob was skipped by workflow policy.
+- Keep the roadmap's local AI/visual acceptance gates open until real user-owned GGUF/CORS inference, representative prompt-preservation evaluation, actual art/asset review, and physical low-entry Android profiling are documented. Do not claim self-training, autonomous source mutation, zero compute/power cost, complete bug-free state, or parity with paid frontier models.
+
+**Next dependency-ordered work:** verify local server reachability from the deployed browser origin; build and run a small-model preset matrix by RAM/context budget; evaluate candidate-vs-original prompt preservation; then improve modality-specific procedural/renderer QA only where measured visual/audio/video evidence shows a gap. Keep all model files external and avoid adding parallel pipelines.
