@@ -168,3 +168,8 @@ This plan extends the already merged PR #116 foundation. It must not recreate it
 
 ### Prompt Studio retrieval precision refinement — 2026-12-28
 - The first built-in Visual Lexicon note retrieval test found that a generic word ("map") caused the note to appear in an unrelated coastal puzzle query. The note wording was narrowed to avoid that lexical collision while retaining the specific lexicon/tier/role terms. Exact-head retrieval tests must be rerun.
+
+
+### Complete visual-role vocabulary fixture — 2026-12-28
+- Added a table-driven contract test for all current visual asset roles (character, prop, HUD, parallax, texture, sprite, spritesheet, atlas, tile, VFX, mesh, shader, video, web) and explicit exclusion of audio from visual role defaults.
+- Added fixtures proving sprite/spritesheet file representation does not imply a humanoid unless the prompt identifies a character.
