@@ -731,8 +731,11 @@ function inferOfflineHumanoidProfile(prompt: string, plan: OfflineGamePlan): Off
   const has = (pattern: RegExp) => hasPositivePromptMatch(text, pattern);
   const excludes = (pattern: RegExp) => hasNegatedPromptMatch(text, pattern);
 
-  const excludesArmor = has(/\b(?:unarmou?red|armorless|armourless)\b/i)
-    || excludes(/\b(?:armou?r(?:ed)?|heavy[- ]armor|heavy[- ]armour|body armor|body armour)\b/i);
+  const hasExplicitArmor = has(/\b(?:armou?r(?:ed)?|heavy[- ]armor|heavy[- ]armour|body armor|body armour)\b/i);
+  const excludesArmor = !hasExplicitArmor && (
+    has(/\b(?:unarmou?red|armorless|armourless)\b/i)
+    || excludes(/\b(?:armou?r(?:ed)?|heavy[- ]armor|heavy[- ]armour|body armor|body armour)\b/i)
+  );
   const bodyBuild: OfflineHumanoidProfile['bodyBuild'] =
     has(/\b(chibi|mini|cute|mascot|imut)\b/i) ? 'chibi' :
     has(/\b(tall|mystic|wizard|mage|penyihir)\b/i) ? 'tall_mystic' :
@@ -769,7 +772,7 @@ function inferOfflineHumanoidProfile(prompt: string, plan: OfflineGamePlan): Off
     has(/\b(bow|archer|panah|busur)\b/i) ? 'bow' :
     has(/\b(sword|blade|saber|katana|pedang)\b/i) ? 'sword' :
     has(/\b(unarmed|weaponless|bare hands|fists only|tanpa senjata|tidak bersenjata)\b/i)
-      || excludes(/\b(weapon|sword|blade|saber|katana|pedang|staff|wand|hammer|maul|bow|spear|shield|lantern|torch|orb|book|compass)\b/i)
+      || excludes(/\b(weapons?|swords?|blades?|sabers?|katanas?|pedang|staffs?|staves|wands?|hammers?|mauls?|bows?|spears?|shields?|lanterns?|torches?|orbs?|books?|compasses?)\b/i)
       ? 'none' : 'sword';
 
   const handHints = [...prompt.matchAll(/\b(left|right)[\s-]+hand(?:ed)?\b/gi)];
