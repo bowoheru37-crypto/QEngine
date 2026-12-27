@@ -2,6 +2,7 @@ import {
   createLocalDiffusionSeed,
   normalizeLocalDiffusionBaseUrl,
   buildLocalDiffusionVisualDirection,
+  buildLocalDiffusionNegativePrompt,
   type LocalDiffusionAssetRole,
 } from './localDiffusion';
 import {
@@ -176,7 +177,7 @@ export async function generateLocalDiffusionVideo(
   const conditionedPrompt = visualDirection.positive
     ? `${prompt}\n\nVisual Lexicon v2 (${visualDirection.presetId ?? 'scene-adaptive'}): ${visualDirection.positive}`
     : prompt;
-  const negativePrompt = (options.negativePrompt ?? '').trim();
+  const negativePrompt = buildLocalDiffusionNegativePrompt(prompt, role, options.negativePrompt ?? '', 'balanced', MAX_NEGATIVE_PROMPT_LENGTH);
   const width = options.width ?? 256;
   const height = options.height ?? 256;
   const videoFrames = options.videoFrames ?? 9;
