@@ -2750,3 +2750,9 @@ Typecheck caught a TypeScript structural-cast warning for the intentionally empt
 At branch head `9cb1e87bd5353e286c2ea5584e559dc02f6b4b66` on `feat/visual-lexicon-ecosystem-v1` / PR #120, all six workflow families passed: Validate QEngine Web (`52190908590`), Agent API Container (`52190908605`), MCP Bridge (`52190908632`), Secret Scanning (`52190908580`), production site build (`52190908706`) and QEngine Web E2E (`52190908670`). E2E passed container initialization, Redis, IndexedDB asset-store tests, legacy PWA, root React mobile/game/offline browser tests, Godot 4 headless export, three Lighthouse audits and three-run Web Vitals thresholds. PR deploy was skipped as expected.
 
 The Visual Lexicon implementation phases 1–4 are automated-test complete: deep validation, semantic negation and Indonesian aliases, tier propagation, bounded receipts, role-aware selection and audio-only bypass, plus Prompt Studio skill retrieval. Phase 5 remains open for real visual/model evidence, eight-view identity/anatomy human review, Godot editor PBR save/reopen and physical low-entry Android profiling. Main was not changed or merged.
+
+
+
+## 2026-12-28 — Latest documentation head reverified
+
+The documentation-only follow-up head `81355e2597048dc66eb379ad84c9178474e2c677` passed all six workflow families again: Validate `52191253980`, Agent API `52191254015`, MCP `52191254004`, Secret Scanning `52191254050`, production site build `52191253985`, and desktop/mobile E2E `52191253965`. The E2E run passed mobile/game/offline, Godot headless export, three Lighthouse audits and Web Vitals thresholds. Manual real-model, perceptual, editor and physical low-entry Android acceptance remains open.
