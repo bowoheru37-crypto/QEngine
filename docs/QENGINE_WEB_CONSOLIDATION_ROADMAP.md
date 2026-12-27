@@ -657,3 +657,12 @@ The current delivery adds a refinement semantic guard using the existing gamepla
 Exact code/test head \`3a7f065182d57eb1c25ce3e428a2383e51544002\` is 71 commits ahead / 0 behind main and all six PR workflow families pass. Lighthouse median Performance 99, median LCP 1,895.1 ms, CLS/TBT zero, unused JS reduction 63.96%, and guest-route Firebase Auth transfer zero. See the Development Log and Execution Ledger for detailed run IDs and test counts.
 
 Next gates remain: generated gameplay behavioral acceptance and semantic coverage across genres; human visual review; physical low-entry Android profiling; live user-owned model smoke; Godot editor material import/save/reopen. Do not merge or close #118 based only on automated checks.
+
+
+## 2026-12-28 — UI error safety and ecosystem continuation
+
+A single pure user-facing error mapper now protects ordinary UI notifications from structured Firestore JSON, SDK codes, stack traces, document paths, auth metadata and raw provider errors. The App's asset/runtime/generation/refinement/cloud/profile/export paths use this shared boundary. Four regression tests are part of the existing planning-adapter suite. Internal Firestore diagnostic payload PII redaction remains a distinct follow-up; the UI mapper is not a substitute for fixing diagnostic logging at source.
+
+Exact code/test head \`ad5895c99f0da19c61c187eb1abeb02bc8f35697\` passed all six PR workflows. Planning tests 386/386; world docs 48/48; Mungil offline-video 14/14; extra contracts 2/2; asset identity 71/71. Lighthouse Performance median 99, median LCP 1,917.6 ms, CLS/TBT zero, unused JS reduced 62.15%, and guest-route Firebase Auth transfer zero.
+
+Next gates remain: redact PII in diagnostic logs; physical low-entry Android profiling; gameplay behavior/perceptual review and broader genre semantic coverage; approved production API host and deployment; live user-owned local-model inference; real Godot editor PBR round-trip. Keep release gates distinct from CI evidence.
