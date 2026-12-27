@@ -190,10 +190,11 @@ export function buildLocalDiffusionVisualDirection(
   prompt: string,
   role: LocalDiffusionAssetRole,
   tier: VisualTier = 'balanced',
+  budgetChars = 900,
 ): { presetId: string | null; tags: string[]; positive: string; selectedTermIds: string[] } {
   const preset = resolveVisualPreset(prompt);
   const tags = resolveLocalVisualTags(prompt, role, preset?.preset.tags ?? []);
-  const selection = selectVisualTerms(VISUAL_LEXICON, [prompt, preset?.preset.mood ?? '', role].join(', '), tags, tier, 900);
+  const selection = selectVisualTerms(VISUAL_LEXICON, [prompt, preset?.preset.mood ?? '', role].join(', '), tags, tier, budgetChars);
   return {
     presetId: preset?.id ?? null,
     tags,
@@ -219,7 +220,6 @@ export function buildLocalDiffusionPrompt(
   const cleanExtra = extraDirective.trim().replace(/\s+/g, ' ');
   const construction = buildConstructiveDrawingPlan(brief, constructionSeed);
   const variationDirective = buildLocalDiffusionVariationDirective(brief, role, constructionSeed, variationKey);
-  const visualDirection = buildLocalDiffusionVisualDirection(brief, role, 'balanced');
   const metrics = construction.loomisMetrics;
   const directionContract = role === 'character' || role === 'spritesheet'
     ? `Direction order: ${construction.photorealismProfile.directionalViews.map((view) => view.direction).join(' -> ')}; elev ${construction.photorealismProfile.cameraSystem.orbitElevationDeg.join('/')}deg; ${construction.photorealismProfile.cameraSystem.perspectiveFocalLengthMm}mm; ortho sheets=${construction.photorealismProfile.cameraSystem.orthographicForSpriteSheets}.`
@@ -233,6 +233,10 @@ export function buildLocalDiffusionPrompt(
     ...(construction.photorealismProfile.enabled ? [`Photorealism review: ${construction.photorealismProfile.constructionPasses.slice(0, 6).join(' -> ')}; material channels ${construction.photorealismProfile.materialChannels.slice(0, 3).join(', ')}; evidence boundary=${construction.photorealismProfile.evidenceBoundary}. planner guidance only, not a guarantee of photorealistic output.`] : []),
   ].filter(Boolean).join('\n');
   const extraBlock = cleanExtra ? `\n${cleanExtra}` : '';
+  const fixedPromptLength = brief.length + LOCAL_DIFFUSION_ROLE_DIRECTIVES[role].length +
+    variationDirective.length + constructionDirective.length + extraBlock.length + getCameraDirective(cameraView).length + 320;
+  const visualBudget = Math.max(0, Math.min(900, MAX_PROMPT_LENGTH - fixedPromptLength));
+  const visualDirection = buildLocalDiffusionVisualDirection(brief, role, 'balanced', visualBudget);
   const lexiconDirective = visualDirection.positive ? `\nVisual Lexicon v2 (${visualDirection.presetId ?? 'scene-adaptive'} preset; 900-character token budget): ${visualDirection.positive}. These are conditioning hints, not runtime effects.` : '';
   const result = `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\n${variationDirective}${constructionDirective}${lexiconDirective}${extraBlock}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nPreserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
   if (result.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_PROMPT_INVALID');
