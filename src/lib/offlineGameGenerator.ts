@@ -255,7 +255,7 @@ function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genr
     {
       archetype: 'arena',
       genre: 'Survival Arena',
-      pattern: /\b(survival arena|arena survival|arena|roguelike|roguelite|action rpg)\b/iu,
+      pattern: /\b(survival arena|arena survival|action arena|arena game|roguelike|roguelite)\b/iu,
       specificity: 2,
     },
   ];
@@ -307,7 +307,7 @@ const OFFLINE_GENRE_CHOICES = [
 export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnalysis {
   const normalized = prompt.normalize('NFC').trim().slice(0, 12_000);
   const supported = inferArchetype(normalized);
-  const supportedIndex = firstPositiveMatchIndex(normalized, /\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game|puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan|runner|endless run|lompati rintangan|lompat|shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|twin[ -]?stick|shmup|tembak|menembak|survival arena|arena survival|arena|roguelike|roguelite)\b/iu);
+  const supportedIndex = firstPositiveMatchIndex(normalized, /\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game|puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan|runner|endless run|lompati rintangan|lompat|shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|twin[ -]?stick|shmup|tembak|menembak|survival arena|arena survival|action arena|arena game|roguelike|roguelite)\b/iu);
   const unsupportedGenres = [
     { label: 'platformer', pattern: /\b(platformer|platform game|side[ -]?scroller)\b/iu },
     { label: 'racing', pattern: /\b(racing|race game|racing simulator|game balap|balapan|balap)\b/iu },
@@ -329,7 +329,7 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
     { label: 'Endless runner', pattern: /\b(runner|endless run|endless runner)\b/iu },
     { label: 'Puzzle', pattern: /\b(puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan)\b/iu },
     { label: 'Tower defense', pattern: /\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game)\b/iu },
-    { label: 'Survival arena', pattern: /\b(survival arena|arena survival|arena|roguelike|roguelite)\b/iu },
+    { label: 'Survival arena', pattern: /\b(survival arena|arena survival|action arena|arena game|roguelike|roguelite)\b/iu },
   ].map((item) => ({ ...item, index: firstPositiveMatchIndex(normalized, item.pattern) }))
     .filter((item) => Number.isFinite(item.index))
     .sort((a, b) => a.index - b.index);
