@@ -670,3 +670,33 @@ Rules for this intake:
 - Before copying any file, record exact source path, commit SHA, license, copyright notices, dependencies, target QEngine owner, required modifications and tests.
 - Prefer small algorithmic adaptations and contract-compatible interfaces; do not copy complete parallel engines, asset stores, prompt builders, caches or memory systems.
 - No code from these repositories was copied in this README-level pass. No dependency or new runtime was added.
+
+
+## 11. File-level assimilation review — Mungil-engine-prompt- (2026-12-27)
+
+Reviewed source files at pinned Git blobs:
+- `src/engine/generators.ts` — blob `3c3215fea0792f1a310ab7a606867dce374115db` (1,695 lines; 62,673 characters).
+- `src/engine/characterParts.ts` — blob `4a3681628b2dcd1b2eda168b9cc0065e7a39a9cd` (884 lines; 30,213 characters).
+- Root `LICENSE` — blob `89b0b045fd8339210a552754dc760d88df3932b8`; MIT license, copyright notice must accompany copied substantial portions.
+
+### Adoption matrix
+
+| Source area | Existing QEngine owner / overlap | Decision |
+|---|---|---|
+| Seeded character generation, traits, palettes and archetypes in `generators.ts` | `offlineGameGenerator.ts`, `creativeVariation.ts`, `constructiveDrawing.ts`, `promptSemantics.ts` | Do not copy the generator. Existing canonical path already combines semantic prompt features, explicit seeds, art direction and shared humanoid construction. |
+| Music tracker / SFX / cutscene / terrain / prop / UI / scene generation in `generators.ts` | `offlineMusicSynth.ts`, `offlineVideoAnimator.ts`, `offlineGameGenerator.ts`, existing asset and world-document contracts | Do not import the suite wholesale. It is coupled to eight sibling modules in the source repository and would introduce a second set of generators and schemas. Each candidate must be compared against its existing QEngine owner before any selective algorithm port. |
+| Character metrics and Canvas 2D accessory layers in `characterParts.ts` | QEngine's canonical humanoid mesh, SVG projection and skinned GLB output in `offlineGameGenerator.ts` | No direct transplant. The source is a stylized Canvas 2D renderer; it is not a photorealistic renderer or a replacement for QEngine's shared 3D mesh. Its accessory ideas may inform later visual QA, but code adoption is not justified without an identified missing feature and rendered-artifact comparison. |
+| Uploaded-image cache / perspective ground marker | Existing asset import, preview and camera contracts | No copy: source cache and preview behavior must not create a parallel image cache or bypass QEngine's validated asset pipeline. |
+
+The source generator exports a broad suite, but its imports include `artStyles.ts`, `binaryFoundation.ts`, `catalogs.ts`, `dimensionEngine.ts`, `githubConnectors.ts`, `humanoid3d.ts`, `qolbuSpace3d.ts` and `traitOptions.ts`. Copying only the top-level file would be incomplete; copying all dependencies would duplicate substantial existing QEngine responsibilities.
+
+### Verified QEngine baseline relevant to this comparison
+
+- `offlineGameGenerator.ts` is the canonical offline asset/game generator and already creates semantic scene assets, a shared humanoid mesh, an eight-direction orthographic atlas and separate camera-study atlas.
+- Its existing tests verify same-prompt/same-seed replay, changed-seed and changed-prompt scene output, actual SVG data URL differences, sanitized SVG, shared mesh hashes across all eight yaw views, and GLB structure with a 29-bone skin and 19 animation clips.
+- `constructiveDrawing.ts` owns the drawing construction planner and the Loomis, Vilppu, Reilly, Bridgman, Asaro, Hogarth and architectural method guidance. These are planning constraints and must not be described as proof of photorealistic pixels.
+- `aiLearningMemory.ts` remains explicit user-taught, bounded lexical retrieval; it is not neural model training or autonomous self-learning.
+
+### Outcome
+
+No source code was copied from these two files in this pass. This is a deliberate no-duplication decision after file-level review, not a claim that all user-owned repositories have been fully audited. The MIT license is recorded; any future substantial code reuse must retain its copyright and license notice. Remaining candidate repositories and their individual files still require their own provenance, license, overlap and test review.
