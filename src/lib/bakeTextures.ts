@@ -135,6 +135,17 @@ function checksum(data: Uint8ClampedArray): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 function makeMap(width: number, height: number, semantic: BakedTextureMap['semantic'], colorSpace: BakedTextureMap['colorSpace'], data: Uint8ClampedArray): BakedTextureMap {
+  // Store an explicit duplicated border so every encoded map remains seamless
+  // even when a downstream material-specific operation introduces edge drift.
+  // Copy rows first, then columns; the second pass also fixes all four corners.
+  for (let y = 0; y < height; y += 1) {
+    const first = y * width * 4;
+    const last = (y * width + width - 1) * 4;
+    data.copyWithin(last, first, first + 4);
+  }
+  const firstRow = 0;
+  const lastRow = (height - 1) * width * 4;
+  data.copyWithin(lastRow, firstRow, firstRow + width * 4);
   return { width, height, channels: 4, data, colorSpace, semantic, checksum: checksum(data) };
 }
 function abortIfNeeded(signal?: AbortSignal): void {
