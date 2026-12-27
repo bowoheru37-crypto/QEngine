@@ -2739,3 +2739,28 @@ Scope limitation: this is a classifier correction, not completion of a productio
 - The existing PR #119 branch now contains a targeted offline shooter/boss-shooter gameplay contract, manual touch/Space firing, bounded projectiles, enemy waves, collision/score progression and three boss attack phases; unsupported/missing offline genre intent is clarified rather than silently substituted. These implementation claims are backed by regression coverage and browser E2E, but are not a claim of complete multi-genre gameplay compiler acceptance.
 - Remaining P0 acceptance in #118: independently test generated gameplay state transitions/player outcomes and semantic coverage; add/verify distinct supported genre contracts or explicit unsupported reporting; review user-facing UI/error copy; run physical low-entry Android RAM/CPU/thermal/touch/cancel/recovery profiling. Keep #118 open and PR #119 Draft until all required evidence is accepted.
 - No new generator, registry, asset store, dependency or parallel prompt parser was introduced. Main and Git history remain unchanged.
+
+
+## 2026-12-28 — PR #119 refinement-contract, UX redaction and gameplay progression acceptance
+
+### Implementation on the existing canonical modules
+- \`src/App.tsx\` now sends the active game's original prompt, genre, summary and controls with the refinement request, in addition to the existing HTML/Godot payload. No second prompt store or generator was added.
+- \`server/aiSchemaValidator.ts\` exposes the shared \`resolveRefinementValidationPrompt\` policy: keep the original gameplay intent unless the user explicitly asks to change genre. English and Indonesian change requests are covered; mere secondary-theme/mechanic mentions (for example a puzzle-like HUD in a shooter) do not replace the genre. Existing \`validateRequestedGameplayIntent\` is reused for refined HTML output.
+- Regression tests cover preservation of the original shooter loop, explicit English/Indonesian genre changes, rejected downgraded puzzle output and an accepted refined shooter contract.
+- \`server.ts\` now gives user-safe Indonesian messages for provider/configuration, gameplay-contract, rate-limit and unknown generation failures. Raw provider exceptions, provider queue labels and raw refinement exception details are no longer sent through progress/toast paths. Retry behavior itself is unchanged.
+- The offline boss-shooter progression no longer awards artificial kill-count increments on boss defeat; the next boss requires the next wave's actual enemy-kill threshold. A regression assertion protects the progression gate.
+
+### Exact-head verification — code/test head \`3a7f065182d57eb1c25ce3e428a2383e51544002\`
+- Compared with main \`d86052716b06577143fcc22fda04293c2aae2529\`: 71 commits ahead / 0 behind; 11 changed files; no new dependencies or source modules. Main remained unchanged.
+- All six PR workflows passed on this exact head: Validate QEngine Web #2147 (run 52176913030), Chromium desktop/mobile E2E #1901 (run 52176912994), Agent API Container #1249 (run 52176912974), MCP Bridge #914 (run 52176912972), Secret Scanning #1980 (run 52176912985), and Build/Deploy #1011 (run 52176912969).
+- Validation: planning-adapter 382/382; world-document contracts 48/48; Mungil offline-video kernel 14/14; additional 2/2 contract tests; asset manifest/project identity 71/71. Root React build/typecheck, repository lint/security checks, PORT smoke and production Docker build/smoke passed.
+- Browser E2E: Redis cross-instance rate-limit check, IndexedDB asset-store, legacy PWA, root React desktop/mobile/game/offline, Godot 4 headless export, three Lighthouse audits and Web Vitals gates passed.
+- Lighthouse (3 runs): Performance median 99; LCP 1,882.1 / 2,011.9 / 1,895.1 ms (median 1,895.1 ms); CLS 0 in all runs; TBT 0 ms in all runs; unused root-route JS 51,697 bytes versus 143,445-byte baseline (63.96% reduction); Firebase Auth bytes/chunks on guest route 0 in all runs.
+- E2E Lighthouse artifact: \`qengine-lighthouse-report\`, artifact ID \`18002093828\`.
+
+### Release boundaries — remain open
+- These results establish the exact code/test head, not physical device acceptance. No physical itel A70 CPU/RAM/thermal/touch/cancellation/recovery profile was run.
+- Shooter runtime still needs independent behavioral playtesting across state transitions and player outcomes; source-level contract tests and browser smoke do not replace human playtesting.
+- The universal multi-genre compiler, structured capability/coverage report, separate verified runtimes or explicit unsupported outcomes for additional genres, and perceptual visual review remain open under #118.
+- No actual local neural model quality/parity, live user-owned GGUF/image/audio inference or Godot desktop-editor PBR save/reopen acceptance is claimed here.
+- Keep PR #119 Draft/open and Issue #118 open until these remaining gates are evidenced. Do not merge or close tracking items from CI evidence alone.
