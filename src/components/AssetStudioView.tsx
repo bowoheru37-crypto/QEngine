@@ -1314,8 +1314,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     try {
       const { downloadGodotPbrMaterialPackage } = await import('../lib/exportTargets');
       const result = await downloadGodotPbrMaterialPackage(pbrPackage);
-      setPbrPackage(null);
-      onNotify('ok', `Paket Godot PBR diunduh · ${(result.sizeBytes / 1024).toFixed(1)} KiB · ${result.fileCount} file.`);
+      onNotify('ok', `Paket Godot PBR diunduh · ${(result.sizeBytes / 1024).toFixed(1)} KiB · ${result.fileCount} file. Paket tetap tersedia untuk ZIP Godot utama.`);
     } catch (error) {
       onNotify('err', error instanceof Error ? error.message : 'GODOT_PBR_PACKAGE_FAILED');
     }
@@ -2181,8 +2180,13 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
                 disabled={!hasGame}
                 onClick={() =>
                   void import('../lib/godotZip')
-                    .then(({ downloadGodotZip }) => downloadGodotZip(activeGame))
-                    .then(() => onNotify('ok', 'Paket Godot 4 (.zip) diunduh.'))
+                    .then(({ downloadGodotZip }) => downloadGodotZip(activeGame, pbrPackage ?? undefined))
+                    .then((result) => onNotify(
+                      'ok',
+                      result.pbrIncluded
+                        ? `Paket Godot 4 + PBR diunduh · ${result.pbrBoundNodeCount} mesh otomatis terhubung · ${result.pbrPreservedMaterialCount} material manual dipertahankan.`
+                        : 'Paket Godot 4 (.zip) diunduh.',
+                    ))
                     .catch((e: unknown) => onNotify('err', e instanceof Error ? e.message : 'Paket Godot belum lengkap.'))
                 }
                 className="w-full min-h-[40px] px-3 rounded-xl bg-[#a4f36c] text-[#09121e] text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-40"
