@@ -543,3 +543,11 @@ The Android device is the client/control surface, not the assumed diffusion comp
 For each run attach: date/time; tested commit SHA; browser/device/OS; runtime/model/license/checksum; hardware/quantization; exact prompts and negative prompts; master and derived seeds; capability JSON with private details redacted; all eight original outputs; contact sheet; per-dimension score sheet; generation and UI metrics; import/reload result; console/network errors; CI run URLs; reviewer and final pass/fail decision.
 
 Do not mark live diffusion, photorealism, eight-view identity, GLB animation or low-end Android as accepted based on mocked unit tests, prompt inspection, procedural SVG output, or workflow status alone.
+
+
+### 20.4 Inspector persistence and image cancellation
+- Local single-image generation now owns an AbortController from capability negotiation through the image request. The UI exposes an explicit cancel action and checks the signal again after optional pixel refinement and before staging the result.
+- An aborted request must not append an Inspector item. Runtime failure and malformed or oversized output must likewise leave the Inspector queue and Project Asset Library unchanged.
+- Generated Inspector assets remain temporary until the user chooses **Simpan … ke pustaka**. This explicit action feeds the existing byte/signature inspector, SVG sanitizer, checksum builder, storage limits and IndexedDB write transaction; the canonical asset record records `source: generated`.
+- Acceptance requires exact byte and SHA recovery after a full browser reload and reopening the same local project. A successful Inspector-stage assertion alone is not durable persistence evidence.
+- Browser automation may verify AbortSignal behavior, IndexedDB persistence, the 384px/4-step Low-RAM policy and Lighthouse thresholds. It does not replace a physical itel A70 RAM/thermal/long-soak run or live diffusion model inference.
