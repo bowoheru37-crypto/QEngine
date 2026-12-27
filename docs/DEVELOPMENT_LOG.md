@@ -2691,3 +2691,13 @@ Patch in `fix/prompt-to-game-semantic-fidelity`:
 - Add regression fixtures for the supplied Space Boss Shooter brief with incidental puzzle/tile asset mentions, and for a negated puzzle/platformer clause.
 
 Scope limitation: this is a classifier correction, not completion of a production boss-shooter gameplay loop. The existing offline arena implementation still uses generic auto-target pulse combat and does not yet satisfy multi-phase boss acceptance. Issue #118 remains open until genre-specific gameplay contracts, actual boss phases/projectiles/waves, output coverage validation and mobile runtime QA are implemented and tested. Do not mark this workstream complete from a classifier fix alone.
+
+
+## 2026-12-28 — P0 gameplay compiler slice: manual shooter / boss-shooter
+
+- The offline generator now resolves explicit shooter intent separately from generic arena action and carries a `shooter` / `bossShooter` gameplay contract into the generated HTML runtime.
+- Shooter controls are active player input: touch pointer hold / Space fires bounded player projectiles; drag / WASD steers. The old auto-target pulse loop remains only for generic arena action, not for an explicit shooter brief.
+- Shooter runtime adds enemy wave spawning, projectile collision and damage, kill/score progression, boss encounter admission, boss health, three health-driven attack phases and bounded hostile projectile patterns. Mobile input remains pointer-based and the renderer stays Canvas 2D / CPU-friendly.
+- Output summary, controls, engineering prompt and asset manifest now describe the implemented shooter loop rather than claiming a generic arena pulse prototype.
+- Added output-level regression coverage for the supplied Space Boss Shooter brief, including gameplay contract, manual-fire controls, boss state/phase/health, enemy projectiles and generated script syntax parsing via `node:vm`.
+- This is one genre-specific implementation slice, not a universal gameplay compiler. Racing, platformer, puzzle, tower defense, horror/adventure and other genres still need independent mechanic contracts and acceptance fixtures. Issue #118 remains OPEN; physical mobile QA and full browser E2E are required before merge.
