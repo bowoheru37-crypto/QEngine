@@ -2240,3 +2240,13 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - GitHub content API accepted code and test commits 01eaf84fe23d359f6b8551d80d8443e93e987c88 and 620fd5cbc7df0d4c99e8d91a0bea597c2d7620f2; branch comparison now reports 136 commits ahead / 0 behind.
 - Exact-head CI for the resulting branch head must be checked before claiming validation. The added tests have not been executed in this environment; a malformed PNG fixture or upstream capability mismatch must be corrected if CI exposes one.
 - Live Wan I2V/T2V generation, actual first/last-frame adherence, video quality/temporal consistency and physical low-end Android inference remain unverified. PR #116 remains Draft and unmerged.
+
+
+## 2026-12-27 — CPU-first serverless baseline
+
+- Local model policy now avoids WebGPU adapter probing during ordinary device detection; explicit user-initiated probing is opt-in.
+- CPU/WASM is the default execution provider. WebGPU requires an explicit `preferWebGpu` decision plus existing memory, local-model and data-saver gates.
+- The strict no-server path is the existing browser in-process procedural stack. GGUF/diffusion/Wan remain optional local companion workflows, not serverless capabilities.
+- ChatGPT/GitHub connectors are development control-plane tools only; no QEngine runtime dependency or connector-backed inference is introduced.
+- Regression tests added to the existing local runtime policy suite. Exact-head CI pending for `82bdb483e02271398e12b525d0c5756e8140fccd`.
+- No new files or dependencies; mainline untouched.
