@@ -679,7 +679,7 @@ test("Prompt Studio runs local GGUF refinement and routes the reviewed result to
   expect(localRequests).toHaveLength(0); // No local-network requests are made before an explicit button click.
 
   const refineButton = panel.getByRole("button", { name: "Perkaya prompt secara lokal" });
-  await page.getByLabel("Nama Proyek").fill("Unconfigured Project");
+  await page.getByLabel("Nama Proyek").fill("ghp_12345678901234567890");
   await expect(refineButton).toBeDisabled();
   await page.getByLabel("Nama Proyek").fill("Offline Forest Platformer");
 
