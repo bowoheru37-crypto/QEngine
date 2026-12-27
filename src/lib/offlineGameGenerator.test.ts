@@ -902,3 +902,20 @@ test('offline Visual Lexicon tier follows the engine quality profile unless expl
     prompt, seed: 810, qualityPreset: 'desktop-ultra', visualTier: 'potato',
   }).visualLexicon.tier, 'potato');
 });
+
+
+test('offline generation exposes a bounded versioned Visual Lexicon receipt', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'A rainy neon night city racing game with wet asphalt',
+    seed: 722,
+    qualityPreset: 'low-entry-android',
+  });
+  assert.equal(plan.visualLexicon.lexiconVersion, 2);
+  assert.equal(plan.visualLexicon.tier, 'potato');
+  assert.ok(plan.visualLexicon.promptCharCount <= 900);
+  assert.ok(plan.visualLexicon.runtimeCost <= plan.visualLexicon.runtimeBudget);
+  assert.deepEqual(
+    Object.keys(plan.visualLexicon.implementationModes).sort(),
+    ['baked', 'fake', 'promptOnly', 'real'].sort(),
+  );
+});
