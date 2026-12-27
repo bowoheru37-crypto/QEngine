@@ -2693,3 +2693,12 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Exact pre-merge PR head `6947d562723e1671eb31a2f076a834687f3b2eb2` had all six PR workflow families green.
 - Main is now the source of truth. PR #116 is Closed/Merged. The nine/related issue threads received completion notes; outstanding manual/perceptual/local-model work remains OPEN in #22/#36/#104/#105/#107/#109/#112 (plus broader #103/#108/#110/#111/#106).
 - The successful CI validates code/browser/headless paths, not physical Android behavior or human-perceived photorealistic quality. Keep those acceptance gates separate and evidence-based.
+
+## 2026-12-28 — Offline GGUF handoff E2E diagnosis and frontend copy cleanup
+
+- Rechecked PR #119 exact-head CI. Four workflow families passed; Chromium desktop/mobile E2E failed only in the Local GGUF → offline-generation test at the canvas assertion.
+- Root cause: the test fixture's reviewed local candidate explicitly requested a `forest platformer`, while the current offline preflight correctly treats platformer as unsupported and requires the user to choose a supported playable genre. The old test expected immediate game creation and therefore no longer represented the intended product behavior. This is a test-flow mismatch, not evidence that the clarification gate should be bypassed.
+- Updated the existing Playwright test to assert the unsupported-genre clarification, explicitly select `Top-down shooter`, confirm, then assert a Canvas game and shooter HUD. It continues to assert that the local GGUF request has no Authorization header and no hosted generation/assist request occurs.
+- Updated the offline generation progress detail to user-facing language and replaced raw exception-message display with a safe, actionable message. Internal exception identifiers must not leak into ordinary UI notifications.
+- Changes are on the existing PR #119 branch; no parallel generator, dependency, branch or store was introduced. Exact-head CI must rerun after these commits; no test result is inferred from the code edit.
+- Remaining: inspect any new CI failure at source, verify actual shooter behavior beyond the HUD, continue semantic coverage and output acceptance work in #118, audit all user-facing technical copy/error paths, and complete low-end Android/device profiling. Main remains unchanged.
