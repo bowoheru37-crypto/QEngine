@@ -2743,9 +2743,17 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 
 ### Firestore diagnostic PII redaction — exact code/test head \`069ecb82806272e7cbe436a7ee2cb986e4515e63\`
 - Added \`firestoreDiagnostics.ts\` pure builder and three tests. \`firestoreErrors.ts\` now logs/throws only allowlisted error code, allowlisted operation, bounded collection name and signed-in boolean. No raw message, full path/document ID, UID, email, tenant ID or provider data.
-- TDD RED: \`a9621c05afe8046996ca1c05afe8046996ca1c05\`? (test-only head \`a9621c05afe8046996ca0f2af7de47fcda850980\`) had 386 old tests passing and 3 new diagnostic tests failing. GREEN code/test head \`069ecb82806272e7cbe436a7ee2cb986e4515e63\`: 389/389 planning adapter.
+- TDD RED: test-only head \`a9621c05afe8046996ca0f2af7de47fcda850980\` had 386 old tests passing and 3 new diagnostic tests failing. GREEN code/test head \`069ecb82806272e7cbe436a7ee2cb986e4515e63\`: 389/389 planning adapter.
 - All six exact-head PR workflow families PASS: Validate #2158, E2E #1912, Agent API #1260, MCP #925, Secret Scanning #1991, Build/Deploy #1022.
 - Additional tests: world docs 48/48; Mungil offline-video 14/14; contracts 2/2; asset/project identity 71/71. Root build/typecheck, lint/security, PORT/Docker smoke and full desktop/mobile E2E pass.
 - Lighthouse: Performance 98/99/98 (median 98); LCP 1,973.23 / 1,928.68 / 2,035.53 ms; CLS 0; TBT 1 / 1.5 / 5 ms; unused JS 54,288 B (62.15% reduction); guest Firebase Auth 0 bytes/chunks. Artifact ID \`18003198060\`.
 - Main \`d86052716b06577143fcc22fda04293c2aae2529\` unchanged; branch at this code/test receipt 89 ahead / 0 behind, 17 changed files.
 - Manual release gates remain: physical low-end Android profiling; human gameplay/perceptual/genre coverage; approved production API host (#98); user-owned local neural model smoke; Godot editor PBR round-trip. Keep PR #119 Draft and #118/#98/#106 open as relevant.
+
+
+### Documentation-head acceptance receipt — \`f373e22793a0c74d4e11f770991f10612510b302\`
+- The documentation-updated head itself passed all six PR workflow families: Validate #2160 / run 52180201704; E2E #1914 / run 52180201689; Agent API #1262 / run 52180201675; MCP #927 / run 52180201703; Secret scanning #1993 / run 52180201702; Build/Deploy #1024 / run 52180201759.
+- Browser E2E passed IndexedDB, legacy PWA, React desktop/mobile/game/offline, Godot 4 headless, three Lighthouse audits and Web Vitals thresholds.
+- Lighthouse: Performance 99/98/99 (median 99); Accessibility/Best Practices/SEO 100/100/100 all runs; LCP 1,886.8333 / 2,122.1139 / 1,891.3769 ms; CLS 0 all runs; TBT 0 all runs; unused JS 54,288 bytes (62.15% below 143,445 baseline); guest Firebase Auth 0 bytes/chunks.
+- Artifact \`qengine-lighthouse-report\` ID \`18003343098\`, expires 2027-01-10.
+- This receipt is exact for the docs head above. The next one-line correction creates a new branch head and requires a fresh exact-head workflow run.
