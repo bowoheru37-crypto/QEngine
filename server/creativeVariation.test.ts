@@ -575,3 +575,22 @@ test('PBR texture baking uses the same scene preset and tiered lexicon bake mode
     /BAKE_TEXTURE_PRESET_UNKNOWN/,
   );
 });
+
+test('Visual Lexicon knapsack selector chooses the globally higher-utility prompt set', () => {
+  const tinyLexicon = {
+    ...VISUAL_LEXICON,
+    conflicts: [],
+    terms: [
+      { id: 'a', label: 'A', category: 'test', token: 'alphaAAA', cost: 0, impact: 10,
+        modes: { potato: 'p', balanced: 'p', cinematic: 'p' }, tags: ['all', 'scene'], note: 'A', promptable: true },
+      { id: 'b', label: 'B', category: 'test', token: 'brav', cost: 0, impact: 6,
+        modes: { potato: 'p', balanced: 'p', cinematic: 'p' }, tags: ['all'], note: 'B', promptable: true },
+      { id: 'c', label: 'C', category: 'test', token: 'cx', cost: 0, impact: 5,
+        modes: { potato: 'p', balanced: 'p', cinematic: 'p' }, tags: ['all'], note: 'C', promptable: true },
+    ],
+  } as typeof VISUAL_LEXICON;
+  const result = selectVisualTerms(tinyLexicon, 'alphaAAA brav cx', ['scene'], 'balanced', 8);
+  assert.deepEqual(result.terms.map((term) => term.id), ['a']);
+  assert.equal(result.prompt, 'alphaAAA');
+  assert.equal(result.usedChars, 8);
+});
