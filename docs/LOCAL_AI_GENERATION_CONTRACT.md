@@ -1036,3 +1036,14 @@ License guardrails:
 - `buildGodotPresetMaterialTres` creates a Compatibility-safe StandardMaterial3D template with explicit ORM channel mapping.
 
 Important delivery boundary: this first baker returns raw RGBA map buffers and a .tres resource string. PNG/WebP encoding, wiring those files into GeneratedGame/bundledAssets, writing a complete Godot project folder, Godot import validation and actual visual review are not yet complete. Do not mark the export pipeline as finished until those gates pass.
+
+
+## Supplied archive compatibility review — 2026-12-27
+
+| Supplied archive | Evidence observed | QEngine decision |
+|---|---|---|
+| Wan2.2-main.zip | Apache License 2.0 code; PyTorch, torchvision, diffusers, transformers, accelerate, OpenCV and flash-attn dependencies; dedicated video diffusion pipelines | Retain as optional workstation reference only. It cannot meet the no-heavy-GPU / low-end Android / browser-offline target; do not add its dependency stack or model weights to core. Code license does not establish checkpoint, dataset or sample-asset rights. |
+| grok-workspace.zip | No root license file found in archive; individual skill folders include MIT notices. Asset-core, sprite, map and video-to-sprite workflows depend on Grok Build Imagine tools and xAI server credentials. | Adapt platform-neutral QC ideas (identity anchor, locked camera, consistent frame bounds, tile seam checks, crop/pivot validation, explicit capability gates). Do not import Grok-only API calls, assume free inference, or copy the entire workspace. |
+| mungil-genq-merged.zip | User-supplied project archive; no root LICENSE file found in archive. Contains humanoid, prompt director, variation, PBR, asset intake and QA implementations overlapping QEngine modules. | Treat as user-authorized source for selective comparison. Preserve QEngine canonical owners; port only demonstrably missing algorithms with provenance and regression coverage. Do not add duplicate panels, generators, registries or runtime pipelines. |
+
+The current Visual Lexicon and CPU PBR baker are already integrated on PR #116. The baker returns raw RGBA buffers and Godot material text; PNG/WebP encoding, asset-store/package wiring, Godot import validation and visual acceptance remain separate gates. Do not claim full engine-ready texture export from the presence of the baker alone.

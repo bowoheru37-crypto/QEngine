@@ -2426,3 +2426,13 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - The current PBR baker returns raw pixel buffers and .tres text only. PNG/WebP encoding, GeneratedGame asset packaging, Godot folder/export integration, Godot import validation and visual/perceptual acceptance remain open.
 - External reference audit is recorded in `docs/LOCAL_AI_GENERATION_CONTRACT.md`: Material Maker (MIT), Infinigen (BSD-3-Clause), THREE.Terrain (MIT), ZzFXM (MIT), ComfyUI (GPL-3.0), Hugging Face Diffusers (Apache-2.0), Open-Sora (Apache-2.0), FastVideo (Apache-2.0), ACE Music V1 Flash (Apache-2.0), HeartMuLa/heartlib (Apache-2.0). No external code/package was copied in this pass; model weights and assets need separate license review.
 - PR #116 remains Draft/open/unmerged. Do not promote to main until final exact-head CI, texture export integration, real Godot validation, visual quality review and device profiling pass.
+
+
+## 2026-12-27 — Docker runtime packaging defect and supplied archive audit
+
+- Reproduced latest PR #116 CI disposition: 4 workflow families passed; Validate Web and Agent API Container failed in Docker runtime smoke tests, while earlier static/typecheck/lint/planning tests in Validate had passed.
+- Traced both runtime failures to the same omitted runtime asset directory: server/creativeVariation.ts → src/lib/visualLexicon.ts → src/data/visual-lexicon-v2.json. Docker runtime stages did not copy src/data, despite copying the shared library. Added the missing data copy to web and headless agent runtime images.
+- Hardened the Agent API smoke test so failed containers remain inspectable until logs/state are captured, and startup failure is detected immediately.
+- Audited the three newly attached source archives. Wan2.2 is Apache-2.0 source but depends on heavyweight PyTorch/video-model infrastructure; Grok workspace skills are platform-specific and invoke xAI/Grok Imagine; Mungil/GenQ source overlaps existing QEngine owners. No wholesale archive import, dependency, model weights, duplicate generator or new UI panel was added.
+- Revalidated supplied lexicon JSON: 170 unique terms, 15 matching category counts, 147 promptable, 23 runtime-only, 10 presets and 5 conflicts.
+- Verification remains pending until new commit exact-head workflows finish. Do not transfer prior green results to a new SHA.
