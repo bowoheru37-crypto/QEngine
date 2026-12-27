@@ -666,3 +666,12 @@ A single pure user-facing error mapper now protects ordinary UI notifications fr
 Exact code/test head \`ad5895c99f0da19c61c187eb1abeb02bc8f35697\` passed all six PR workflows. Planning tests 386/386; world docs 48/48; Mungil offline-video 14/14; extra contracts 2/2; asset identity 71/71. Lighthouse Performance median 99, median LCP 1,917.6 ms, CLS/TBT zero, unused JS reduced 62.15%, and guest-route Firebase Auth transfer zero.
 
 Next gates remain: redact PII in diagnostic logs; physical low-entry Android profiling; gameplay behavior/perceptual review and broader genre semantic coverage; approved production API host and deployment; live user-owned local-model inference; real Godot editor PBR round-trip. Keep release gates distinct from CI evidence.
+
+
+## 2026-12-28 — Firestore diagnostic source redaction and verification
+
+The Firestore diagnostic source no longer serializes raw SDK exception text, full document path/IDs, UID, email, tenant IDs or provider metadata. The pure canonical builder emits allowlisted error/operation codes, bounded collection type and a signed-in boolean. Three regression tests are part of the existing planning-adapter suite. This complements the previously integrated user-facing error mapper; no duplicate pipeline or dependency was added.
+
+Exact code/test head \`069ecb82806272e7cbe436a7ee2cb986e4515e63\` passed all six PR workflow families: planning adapter 389/389, world documents 48/48, Mungil offline-video 14/14, contracts 2/2, asset identity 71/71, plus desktop/mobile E2E and Godot headless. Lighthouse Performance median 98, median LCP 1,973.2 ms, CLS zero, TBT max 5 ms, unused JS reduction 62.15%, guest-route Firebase Auth transfer zero.
+
+Remaining: broad secret/PII logging audit; physical low-end Android acceptance; human gameplay and visual/perceptual/genre acceptance; owner-approved production API hosting; local neural model smoke; Godot editor PBR round-trip. Do not merge on CI evidence alone.
