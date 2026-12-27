@@ -2694,3 +2694,9 @@ Exact-head CI initially exposed source formatting, regex escaping and negation-o
 ## 2026-12-28 — Asset Studio Visual Lexicon integration
 
 The shared QEngine quality profile now propagates into Asset Studio local image diffusion, video diffusion, eight-direction turnaround/regeneration and PBR baking. The local diffusion tag resolver reuses the canonical Visual Lexicon token-boundary/negation matcher so explicit negative clauses are not reintroduced by scene presets. Low-RAM detection can lower PBR bake quality to potato; it cannot silently increase the user's selected tier. Focused tests cover image prompt tier, exclusions and video tier propagation. Current exact-head CI remains pending; manual image-model, Godot editor and physical-device acceptance remain separate.
+
+
+
+## 2026-12-28 — Cross-path Visual Lexicon semantic alignment
+
+Online creative variation, offline game planning and local diffusion now reuse the canonical Visual Lexicon token matcher for tag extraction. Explicit negative clauses override earlier positive mentions and contradicted preset defaults are excluded. Added tests for online/offline negative-tag handling. Next is role-matrix coverage across scene, character, prop, HUD, tile, spritesheet, texture, VFX and non-visual tasks, followed by exact-head CI and manual perceptual/device acceptance.
