@@ -2064,3 +2064,9 @@ This entry supersedes older live-status snapshots below it or above it when they
 
 - PR #116 head 01701c1033bff8bc054fb008e6d50b02c394e0a2 passed all six workflow families, including Chromium desktop/mobile E2E and Lighthouse gates.
 - This confirms the documentation-updated head. No changes were merged to main. Remaining acceptance is physical itel A70 profiling, real visual artifact review and local neural inference validation.
+
+### Prompt-conditioned offline audio diversity — 2026-12-27
+
+- Corrected BGM and SFX seed derivation to include OfflineGamePlan.fingerprint, not only theme/archetype and user seed.
+- Added actual WAV-byte regression coverage for same-seed distinct briefs and exact replay of same-brief generation.
+- Exact-head CI for the code/test commits is required before this ledger entry can be marked accepted. main remains unchanged; no PR merge performed.
