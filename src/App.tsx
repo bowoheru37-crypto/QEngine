@@ -1810,6 +1810,7 @@ export function App() {
               />
               <AssetStudioView
                 activeGame={activeGame}
+                qualityPreset={engineSettings.qualityPreset}
                 onLoadStarter={() => loadStarterIntoState(false)}
                 onNotify={notify}
                 attachedAssets={attachedAssets}
