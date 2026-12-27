@@ -1132,3 +1132,31 @@ A pre-aborted signal must be honored before environment capability checks. The e
 - Data maps (normal, ORM, curvature, weathering, height) are PNG-only and lossless; albedo may use PNG or WebP. Cancellation and per-project persistence remain explicit.
 - The Godot package action emits a ZIP with all six maps, one StandardMaterial3D .tres, JSON metadata and an import README. Paths must match canonical asset IDs, and SHA-256 is revalidated before download.
 - The package is portable but does not automatically bind the material to a generated scene. A real Godot editor import/material round-trip is still required before declaring end-to-end asset integration complete.
+
+ 
+## Persistent PBR set and export contract — 2026-12-28
+ 
+- Each bake persists the six content-addressed image records through the existing project asset store, then writes one qengine.assets/v1 project JSON manifest containing deduplicated asset records and six role references scoped to the active game ID.
+- Repeated map content may share one asset ID; the manifest references the same ID under distinct roles. This is why the set manifest is required and must not be replaced by filename parsing or a second registry.
+- Project Asset Library treats project JSON as metadata/Data, not audio or image media.
+- The standalone Godot PBR ZIP is built from the validated in-memory package input and includes six maps, a Compatibility-safe StandardMaterial3D .tres, channel/colour-space metadata and an import README. It does not automatically assign the material to a generated scene.
+- Exact-head CI on 8089b92287b409909d4a11f5fbb94420789d8428 passed all six workflow families, including actual browser PBR bake/save/download/reload recovery and headless Godot project validation. The separate Godot PBR ZIP still needs a Godot editor import/material round-trip.
+ 
+## External repository shortlist and license gate — 2026-12-28
+ 
+The following ten repositories were screened as candidate references. This is a shortlist, not a claim that their code or model weights were copied into QEngine:
+ 
+1. JesseRWeigel/sfxforge — MIT; procedural CPU sound effects, promising for low-cost audio algorithm adaptation.
+2. remarkablegames/game-sounds — MIT; procedural game sound generation reference.
+3. PrayerT/retro-sfx-gen — MIT; compact retro sound effects reference.
+4. crgimenes/gion — MIT; procedural audio/DSP reference, but Go-specific implementation should be ported selectively.
+5. Jaysmito101/TerraForge3D — MIT; procedural terrain reference, not a direct QEngine runtime dependency.
+6. ModelTC/LightX2V — Apache-2.0; video-generation research/framework, but model compute and memory requirements are not low-end Android suitable.
+7. osfv/talus — Apache-2.0; procedural texture/material reference with a neural model path; keep as optional workstation-local research, not a mobile default.
+8. manankarnik/bevy_generative — dual Apache-2.0/MIT source licensing; Bevy-specific dependencies should not be imported into the QEngine browser runtime.
+9. r2d2m/godot-procedural-generation — README describes MIT code and CC-BY 4.0 assets, but a root license file was not independently confirmed in this screen; do not copy assets/code until file-level license verification and attribution review.
+10. JaySpiffy/GameAssetStudio — repository API reports no SPDX license assertion despite README licensing claims; model/weight licenses are separate and must be checked individually before any reuse.
+ 
+- License applies separately to source code, assets, checkpoints, model weights, fonts and datasets. A repository-level MIT/Apache license does not automatically license bundled third-party weights/assets.
+- No external repository code, model weights or assets were bulk-copied in this increment. The next selective candidates are the MIT procedural audio algorithms (SFXForge, game-sounds, retro-sfx-gen, gion) after file-level review, then adapt only compatible algorithms into the existing canonical QEngine audio generator.
+- Talus and LightX2V remain optional external-host/workstation candidates; they are not a no-GPU mobile solution. Do not promise frontier neural image/video/audio quality from CPU procedural fallbacks.
