@@ -855,3 +855,14 @@ Input images are restricted to PNG/WebP data URLs, strict base64 syntax, validat
 This enables a documented I2V-capable path for compatible local Wan recipes, but it does not guarantee every Wan checkpoint supports both start and end frames. Check the active model's capabilities and exact recipe/component requirements. In particular, control-frame arrays remain a separate VACE path and are not substituted for ordinary Wan initial-frame conditioning.
 
 Source contract checked 2026-12-27: https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/api.md (video request fields and image encoding) and https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/wan.md. Unit tests cover capability gating, request mapping and malformed-input rejection; live Wan inference and perceptual video QA remain open.
+
+
+## CPU-first serverless execution and connector isolation — 2026-12-27
+
+The browser-local model admission policy is CPU/WASM-first. Ordinary device detection must not call `GPU.requestAdapter()` or otherwise probe/activate a GPU. `detectLocalAiDeviceSignals()` therefore performs passive hardware inspection by default; a caller may request a capability probe explicitly after a user action with `{ probeWebGpu: true }`. Even when WebGPU is available, `resolveLocalAiExecutionPlan()` selects WASM/CPU unless the caller explicitly sets `preferWebGpu: true`, the model is already local, the resource budget passes, and data-saver mode is off. Devices reporting 2 GiB or less remain rules-only for neural inference under the current conservative policy.
+
+The no-server baseline is limited to existing in-process browser capabilities: constructive art direction, procedural 2D/3D-proxy assets, bounded local memory, procedural audio and procedural animation. Neural GGUF/image/video companions remain opt-in and require a separately running user-owned process; they are not part of the serverless baseline. No model downloads, remote model loading, paid provider fallback, or external-network inference is allowed in strict local-only mode.
+
+ChatGPT/GitHub connector use is a development-time control plane only: repository reads/writes, issue/PR updates and CI inspection. QEngine runtime does not import, invoke, depend on, or route generation through ChatGPT connector plugins. Connector calls are not part of user-device generation or application performance. Cloud CI may validate builds/tests, but generated application features must remain usable without the connector, cloud inference, or a QEngine backend. Cloud CI compute is not represented as user-device inference or as zero-energy computation.
+
+Regression tests verify passive detection (zero GPU probes by default), explicit opt-in probing, CPU/WASM default routing even when WebGPU exists, and explicit WebGPU selection only when requested. These policy tests do not prove physical-device performance; Android RAM, thermal and latency profiling remains required.
