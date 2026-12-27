@@ -469,7 +469,6 @@ export function refineProceduralRgbaAlphaEdges(
       }
     }
 
-    let changed = false;
     for (let pixel = 0; pixel < pixelCount; pixel += 1) {
       const rgbaOffset = pixel * 4;
       const alpha = current[rgbaOffset + 3] ?? 0;
@@ -477,14 +476,10 @@ export function refineProceduralRgbaAlphaEdges(
       if (alpha >= 255 || edgeDistance < 1 || edgeDistance > radius) continue;
       const rgbOffset = pixel * 3;
       for (let channel = 0; channel < 3; channel += 1) {
-        const value = nearestRgb[rgbOffset + channel] ?? 0;
-        if (current[rgbaOffset + channel] !== value) {
-          current[rgbaOffset + channel] = value;
-          changed = true;
-        }
+        current[rgbaOffset + channel] = nearestRgb[rgbOffset + channel] ?? 0;
       }
     }
-    return changed ? current : current;
+    return current;
   });
 }
 
