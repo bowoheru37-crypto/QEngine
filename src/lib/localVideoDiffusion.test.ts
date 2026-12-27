@@ -9,7 +9,7 @@ const capability = {
   model: { name: 'local-wan-test' },
   supported_modes: ['img_gen', 'vid_gen'],
   output_formats_by_mode: { img_gen: ['webp'], vid_gen: ['webm'] },
-  features_by_mode: { vid_gen: { init_image: true, high_noise: true } },
+  features_by_mode: { vid_gen: { init_image: true, end_image: true, high_noise: true } },
 };
 
 function videoBytes(): Uint8Array {
