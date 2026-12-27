@@ -216,11 +216,11 @@ export function buildLocalDiffusionNegativePrompt(
     throw new RangeError('LOCAL_DIFFUSION_NEGATIVE_BUDGET_INVALID');
   }
   const direction = buildLocalDiffusionVisualDirection(prompt, role, tier, 0);
-  const candidates = [...userNegative.split(/[,;\\n]+/), ...direction.negativePrompt.split(',')];
+  const candidates = [...userNegative.split(/[,;\n]+/), ...direction.negativePrompt.split(',')];
   const selected: string[] = [];
   const seen = new Set<string>();
   for (const raw of candidates) {
-    const phrase = raw.trim().replace(/\\s+/g, ' ');
+    const phrase = raw.trim().replace(/\s+/g, ' ');
     const key = phrase.toLocaleLowerCase('en-US');
     if (!phrase || seen.has(key)) continue;
     const next = [...selected, phrase].join(', ');
