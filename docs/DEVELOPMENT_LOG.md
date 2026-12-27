@@ -2661,7 +2661,7 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 5. Complete multilingual semantic retrieval/embedding evaluation in #22.
 6. Keep #36, #104, #105, #107 and #109 open until their specific manual/perceptual/local-model acceptance evidence is attached.
 
-No new registry, asset store, generator engine, runtime dependency or parallel source module was added. Main was not changed by this work; merge is handled through PR #116 after final checks.
+No new registry, asset store, generator engine, runtime dependency or parallel source module was added. This checkpoint was written on the feature branch before merge; PR #116 was subsequently merged to main. See the 2026-12-28 mainline merge receipt immediately below.
 
  
 ## 2026-12-28 — PR #116 mainline merge receipt
