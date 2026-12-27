@@ -81,6 +81,24 @@ test('one bounded local memory stores facts, decisions, patterns, pitfalls, refe
   assert.ok(buildAiLearningContext(restored, '8 direction character pose row-major', 2000).includes('[decision]'));
 });
 
+test('built-in local production skills retrieve relevant guidance without entering user memory', () => {
+  const memory = createEmptyAiLearningMemory(1);
+  const turnaround = buildAiLearningContext(
+    memory,
+    'Create an eight-direction character turnaround spritesheet with consistent camera identity.',
+    2000,
+  );
+  assert.match(turnaround, /built-in skill.*Eight-direction character and camera continuity/i);
+  assert.doesNotMatch(turnaround, /Safe source-code asset generation/i);
+
+  const imageQa = buildAiLearningContext(memory, 'Validate image alpha, sprite atlas padding and tile seams.', 2000);
+  assert.match(imageQa, /Image and game-texture artifact QA/i);
+
+  const storage = new MemoryStorage();
+  assert.ok(saveAiLearningMemory('built-in-skill-test', memory, storage));
+  assert.equal(loadAiLearningMemory('built-in-skill-test', storage).notes.length, 0);
+});
+
 test('invalid or corrupted storage is ignored without throwing', () => {
   const storage = new MemoryStorage();
   storage.values.set(getAiLearningMemoryStorageKey('bad'), '{broken');
