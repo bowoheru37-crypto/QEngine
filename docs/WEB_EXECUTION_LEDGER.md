@@ -2051,3 +2051,10 @@ This entry supersedes older live-status snapshots below it or above it when they
 - No new files or dependencies. The test validates generated GLB data, not artist-level anatomy or animation deformation.
 - Commits: 19a0147a8248ede155d4e81463a0e07ea896eb22, 2fede9a9fc976cc4893733fc1f4185f603998cef.
 - Exact-head workflows for 2fede9a9fc976cc4893733fc1f4185f603998cef are queued; pending completion.
+
+
+### Verified code checkpoint — 2026-12-27
+
+- Current code head 16b7ed6e5a527a4dfe382ef4f4f080aeb63136b3 passed all six PR workflow families, including Chromium desktop/mobile E2E.
+- Humanoid rig QA cleanup: no unused report object retained on the mesh, parent validation uses a precomputed name Set, and bone hierarchy/rest transforms remain included in the mesh hash.
+- Documentation commits following this checkpoint must be checked on their own exact head.
