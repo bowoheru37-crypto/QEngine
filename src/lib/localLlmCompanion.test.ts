@@ -138,3 +138,28 @@ test('local model server failures are explicit and never trigger retries or remo
   }), /LOCAL_LLM_HTTP_503/);
   assert.equal(calls, 1);
 });
+
+
+test('bounded local completion accepts a brief plus advisory context while retaining the per-message cap', async () => {
+  let requestBody: Record<string, unknown> | undefined;
+  const result = await generateLocalLlmCompletion({
+    messages: [
+      { role: 'system', content: 'Preserve the user brief.' },
+      { role: 'user', content: 'Original brief. ' + 'x'.repeat(13_500) + '\\nAdvisory local context. ' + 'y'.repeat(400) },
+    ],
+    fetchImpl: async (_input, init) => {
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({
+        model: 'local-qengine-model',
+        choices: [{ message: { role: 'assistant', content: 'Add only non-conflicting visual detail.' }, finish_reason: 'stop' }],
+      }), { status: 200 });
+    },
+  });
+  assert.match(result.text, /non-conflicting/);
+  assert.equal(Array.isArray(requestBody?.messages), true);
+
+  await assert.rejects(generateLocalLlmCompletion({
+    messages: [{ role: 'user', content: 'x'.repeat(16_001) }],
+    fetchImpl: async () => { throw new Error('NETWORK_MUST_NOT_BE_CALLED'); },
+  }), /LOCAL_LLM_MESSAGE_LENGTH_INVALID/);
+});

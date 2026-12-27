@@ -40,7 +40,7 @@ export interface LocalLlmCompletion {
 }
 
 const MAX_MESSAGES = 24;
-const MAX_MESSAGE_CHARS = 12_000;
+const MAX_MESSAGE_CHARS = 16_000;
 const MAX_TOTAL_INPUT_CHARS = 24_000;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const MAX_OUTPUT_CHARS = 48_000;

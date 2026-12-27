@@ -703,7 +703,9 @@ Return only new, non-conflicting visual suggestions that the offline generator c
             ? 'Catatan memori berisi pola kredensial. Hapus rahasia dari memori lokal sebelum menggunakan model.'
             : message.includes('LOCAL_LLM_REFINEMENT_INVALID')
               ? 'Model tidak menghasilkan catatan visual yang valid atau melebihi batas 1.600 karakter.'
-              : 'Penyempurnaan lokal gagal. Periksa kapasitas model, endpoint, CORS dan log llama-server.');
+              : message.includes('LOCAL_LLM_MESSAGE_LENGTH_INVALID') || message.includes('LOCAL_LLM_INPUT_TOO_LARGE')
+                ? 'Brief dan konteks lokal melebihi batas input model. Kurangi panjang brief atau konteks memori; brief asli tidak akan dipotong otomatis.'
+                : 'Penyempurnaan lokal gagal. Periksa kapasitas model, endpoint, CORS dan log llama-server.');
     } finally {
       if (localLlmAbortRef.current === controller) {
         localLlmAbortRef.current = null;
