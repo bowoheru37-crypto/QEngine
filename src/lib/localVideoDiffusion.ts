@@ -168,7 +168,7 @@ export async function generateLocalDiffusionVideo(
 ): Promise<LocalVideoDiffusionResult> {
   const base = normalizeLocalDiffusionBaseUrl(options.baseUrl);
   const prompt = options.prompt.normalize('NFC').trim();
-  const role: LocalDiffusionAssetRole = /\b(character|humanoid|person|warrior|knight|mage|hero|creature|monster)\b/i.test(prompt)
+  const role: LocalDiffusionAssetRole = /\b(character|humanoid|person|warrior|knight|mage|hero|ranger|archer|paladin|assassin|npc|avatar|creature|monster)\b/i.test(prompt)
     ? 'character'
     : 'scene';
   const lexiconBudget = Math.max(0, Math.min(900, MAX_PROMPT_LENGTH - prompt.length - 160));
