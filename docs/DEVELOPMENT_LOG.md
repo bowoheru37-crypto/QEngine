@@ -2010,3 +2010,9 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Added AbortController ownership and a visible cancel action for single-image local diffusion. Capability negotiation, image generation fetch and final Inspector append now honor the same abort lifecycle; cancellation cannot append a late result after optional tile refinement.
 - Added focused adapter unit coverage for already-aborted and in-flight image requests, plus browser acceptance for runtime 503 failure, cancellation, Inspector-to-library transfer, provenance, exact Blob bytes and recovery after full page reload and reopening the saved local project.
 - Synthetic browser and CI evidence is not a substitute for live local model inference or physical low-entry Android memory/thermal profiling; those remain separate acceptance gates.
+
+## 2026-12-27 — Inspector E2E locator correction and Low-RAM simulation
+- Reviewed the Playwright failure artifact and screenshot. Local image generation, 503 failure handling and cancellation reached their intended states; the test failed because it treated the Inspector card as a button and matched the newly added Project Asset Library save button instead.
+- Added semantic test IDs to Inspector collection/rows and scoped the test locator to the generated Inspector record.
+- Added a pre-load `deviceMemory = 2` browser simulation to verify automatic Low-RAM activation on a 390×844 mobile viewport, 4 denoising steps and no second-pass refinement.
+- Exact-head rerun is required before this correction can be marked verified. Physical device acceptance remains separate.
