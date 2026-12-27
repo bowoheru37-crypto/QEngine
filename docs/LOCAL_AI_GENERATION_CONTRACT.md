@@ -1103,3 +1103,8 @@ Regression evidence: the previous Validate run found two exact-seam failures in 
 - The encoder/persistence functions are available in the existing src/lib/bakeTextures.ts; they do not create a second generator, asset manifest or storage subsystem.
 - This contract does not claim automatic scene/game reference assignment, Godot ZIP export, .tres import success, lossless perceptual quality for WebP albedo, or device-level memory performance. These require separate integration and acceptance evidence.
 - Commits: 3d45c73d441dd28705212f3a035f9d27c4f0fe45 and b9967c0470b936ee758faa28a386837466431b86. Exact-head CI is pending for the latter; do not infer success from earlier commits.
+
+ 
+### Encoder cancellation precedence — 2026-12-28
+ 
+A pre-aborted signal must be honored before environment capability checks. The encoder now returns the cancellation failure even when called in a non-browser environment without Canvas. This keeps cancellation semantics deterministic and makes browser support errors distinct from cancelled work. Repair commit: 9d4af87763196eca6a79c1fe1a8122b780167110; exact-head CI pending.
