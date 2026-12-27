@@ -584,3 +584,13 @@ A further acceptance gate was identified after the first local GGUF UI E2E: mode
 6. Re-run all six workflow families on the final documentation/code head before promotion. PR #116 remains Draft; do not merge based on an earlier commit's green checks.
 
 Photorealistic parity with premium hosted models is not claimed. Procedural assets are the zero-cost baseline; neural quality depends on compatible local models, weights and sufficient user-owned hardware.
+
+
+## 2026-12-27 — CPU-first and connector-isolated local AI policy
+
+- Updated the existing `src/lib/localAiRuntimePolicy.ts`: passive device detection no longer calls `GPU.requestAdapter()` by default. An explicit `{ probeWebGpu: true }` option is required for a user-initiated capability probe.
+- Added `preferWebGpu` to local device signals. WebGPU is selected only when explicitly opted in, the adapter is available, data-saver is off, RAM exceeds the existing conservative threshold, and the model is already local and within budget. WASM/CPU is now the default even on WebGPU-capable devices.
+- Updated the existing policy tests to cover zero GPU probes during passive detection, explicit probing, CPU-first default routing, and explicit WebGPU routing. Existing low-RAM rules-only and no-download/no-network tests remain.
+- No new files, dependencies, model weights, background workers, local servers, hosted model calls or connector runtime dependencies. ChatGPT/GitHub connectors remain development-only for source control and cloud CI; QEngine generation has no connector dependency.
+- Code/test commit: `82bdb483e02271398e12b525d0c5756e8140fccd`. Exact-head CI is pending; do not claim tests pass until this commit's workflows complete.
+- This policy reduces unintended GPU activation; it does not make neural inference feasible on low-end phones. Procedural in-process generation remains the no-server/no-heavy-GPU baseline. Live Android profiling remains open.
