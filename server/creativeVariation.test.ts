@@ -441,7 +441,7 @@ test('Visual Lexicon prompt selection stays within 900 characters and excludes r
   assert.ok(selection.usedChars <= 900);
   assert.ok(selection.terms.every((term) => term.promptable));
   assert.ok(selection.terms.some((term) => term.id === 'cloudShadows' || term.id === 'wetness'));
-  assert.ok(selection.runtime.promptOnly.every((id) => selection.terms.some((term) => term.id === id)));
+  assert.ok(selection.implementationModes.promptOnly.every((id) => selection.terms.some((term) => term.id === id)));
 });
 
 test('Visual Lexicon runtime plans obey tier GPU budgets and never select conflicting alternatives', () => {
