@@ -277,3 +277,10 @@ Mode: o=off f=fake/palsu b=baked r=real/asli p=prompt-only. Cost & impact 0-10.
 - The existing CPU PBR baker now samples periodic multi-octave noise and wraps derivative lookups so opposite edges match for albedo, normal, ORM, curvature, weathering and height maps. The new test suite covers seven material families.
 - The existing Godot StandardMaterial3D text builder retains ORM mapping (R=AO, G=roughness, B=metallic) and avoids Forward+-only features. Its generated .tres output has not yet been validated by a real Godot import/round-trip in this increment.
 - Still pending: PNG encoding, asset-store/project-bundle wiring, Godot import/material round-trip, perceptual output evaluation and physical low-end Android resource profiling.
+
+## Local multimodal conditioning and seam regression — 2026-12-28
+
+- Local image, turnaround and video prompt paths now use the shared lexicon preset/tag resolver for positive terms. Tag-specific negative constraints are merged after user-authored negative clauses, which retain priority within the existing bounded prompt lengths.
+- Local video infers a character versus scene role and adds the corresponding lexicon direction. This is prompt conditioning only; temporal consistency and model fidelity require a live local model and perceptual evaluation.
+- CI caught and drove a repair to the weathering mask: all map noise, including weathering variation, now uses periodic sampling. Exact opposing-edge tests remain strict.
+- Exact code head `da182eb06ef14a7b4d243e16221ef45c61321fc7` passed the deterministic planning-adapter step and five workflow families; Chromium E2E was cancelled before job initialization and remains unverified.
