@@ -50,6 +50,64 @@ export const AI_LEARNING_NOTE_MAX_CHARS = 480;
 export const AI_LEARNING_CONTEXT_MAX_CHARS = 2000;
 const MAX_TAGS = 8;
 const MAX_STORED_CHARS = 48_000;
+
+/**
+ * Compact built-in production skills adapted from the user's MungilEngine
+ * knowledge pack. These are immutable reference records, never user memory.
+ * They are retrieved only when prompt terms are relevant and are not persisted.
+ */
+const BUILT_IN_AI_SKILL_NOTES: readonly AiLearningNote[] = [
+  {
+    id: 'skill-prompt-asset-contract', kind: 'skill-note', title: 'Prompt-to-asset compilation contract',
+    content: 'Keep the source brief immutable. Separate hard constraints, positive art direction, inferred hints and negative constraints. Compile one bounded task per modality with subject/action, identity anchors, camera, composition, style, materials, lighting, target platform, format and acceptance checks. Vary only unlocked creative dimensions. A prompt or variation ID is not an artifact; validate returned bytes and provenance.',
+    tags: ['prompt', 'compiler', 'constraints', 'multimodal', 'provenance', 'variation'], createdAt: 0, updatedAt: 0,
+  },
+  {
+    id: 'skill-image-artifact-qa', kind: 'skill-note', title: 'Image and game-texture artifact QA',
+    content: 'Validate decoded image bytes, MIME signature, dimensions, pixel count, alpha behavior, file size and checksum. Check tile seams, atlas padding, sprite pivots, silhouette readability at target size and texture compression. Keep concept art, gameplay sprites, HUD atlases, tiling textures, masks and PBR maps under their distinct contracts. Metadata alone never proves a valid image.',
+    tags: ['image', 'texture', 'atlas', 'alpha', 'sprite', 'validation', 'seam'], createdAt: 0, updatedAt: 0,
+  },
+  {
+    id: 'skill-character-eight-direction', kind: 'skill-note', title: 'Eight-direction character and camera continuity',
+    content: 'Render eight actual subject-facing views at 0, 45, 90, 135, 180, 225, 270 and 315 degrees from one identity-locked rig. Keep subject yaw independent from camera orbit and expose projection, elevation, focal length, framing and scale. Never fake views by mirroring one sprite. Validate identity anchors, registration, foot contact, clipping, accessories, silhouette and animation timing across views.',
+    tags: ['character', 'turnaround', 'eight-direction', 'camera', 'perspective', 'rig', 'identity', 'animation'], createdAt: 0, updatedAt: 0,
+  },
+  {
+    id: 'skill-procedural-scene', kind: 'skill-note', title: 'Procedural scene and level construction',
+    content: 'Derive scene layout from gameplay navigation, sightlines, traversal, collision and landmark readability. Use seeded noise or constraint-based placement for terrain, rooms and props; preserve explicit level rules and bounded generation budgets. Separate parallax depth layers from gameplay collision geometry. Validate connectivity, spawn safety, tile seams, bounds and deterministic replay.',
+    tags: ['scene', 'environment', 'terrain', 'parallax', 'isometric', 'procedural', 'navigation', 'collision'], createdAt: 0, updatedAt: 0,
+  },
+  {
+    id: 'skill-audio-production', kind: 'skill-note', title: 'Game music, ambience and SFX production',
+    content: 'Plan music, ambience, voice and sound effects as separate tasks. Specify tempo, meter, tonal center, timbre, intensity, duration, loop behavior, sample rate and channels. Synthesize real PCM and encode a real audio artifact. Validate container structure, codec, duration, peak/clipping, silence, channel layout and loop seam; a theme label or prompt is not audio output.',
+    tags: ['audio', 'music', 'ambience', 'voice', 'sfx', 'wav', 'loop'], createdAt: 0, updatedAt: 0,
+  },
+  {
+    id: 'skill-video-production', kind: 'skill-note', title: 'Video and animation artifact validation',
+    content: 'Specify subject identity, action, camera path, framing, duration, aspect ratio, resolution, frame rate and transitions. Preserve identity, materials, lighting and temporal continuity. Decode the actual output and validate codec, dimensions, timestamps, frame count, duration, dropped/corrupt frames, flicker, identity drift, audio sync and loop seams. A storyboard or task ID is not a finished video.',
+    tags: ['video', 'animation', 'frame', 'codec', 'temporal', 'continuity', 'sync'], createdAt: 0, updatedAt: 0,
+  },
+  {
+    id: 'skill-source-code-generation', kind: 'skill-note', title: 'Safe source-code asset generation',
+    content: 'Start from canonical typed contracts and the declared target runtime. Bound module size, inputs, outputs and dependencies; preserve existing owners instead of creating parallel systems. Treat generated code as untrusted: parse, type-check, reject undeclared imports and privileged operations, compile only in an isolated bounded environment, then run deterministic tests and inspect artifacts.',
+    tags: ['source', 'code', 'typescript', 'rust', 'wasm', 'compiler', 'sandbox', 'tests'], createdAt: 0, updatedAt: 0,
+  },
+  {
+    id: 'skill-responsive-hud-web', kind: 'skill-note', title: 'Responsive HUD and web-game layout',
+    content: 'Define hierarchy, safe areas, touch targets, contrast, focus/disabled/loading/error states and localization before layout. Prefer responsive constraints and flexible flow over fixed overlapping coordinates. Validate portrait and landscape, narrow and wide screens, keyboard and touch input, text scaling, clipping, occlusion and scroll reachability.',
+    tags: ['hud', 'web', 'ui', 'responsive', 'accessibility', 'touch', 'layout'], createdAt: 0, updatedAt: 0,
+  },
+  {
+    id: 'skill-evidence-based-repair', kind: 'skill-note', title: 'Evidence-based local AI self-repair',
+    content: 'Diagnose from reproducible failures, source provenance, logs and test evidence. Propose the smallest repair against the canonical owner; never mutate source, user memory, credentials or model weights autonomously. Validate in isolation, run regression and security checks, preserve rollback history, and require explicit approval before applying learned design patterns or promoting code.',
+    tags: ['repair', 'diagnostics', 'validation', 'evidence', 'approval', 'rollback', 'tests'], createdAt: 0, updatedAt: 0,
+  },
+  {
+    id: 'skill-local-model-routing', kind: 'skill-note', title: 'Offline-first local model routing',
+    content: 'Route by task capability, model availability, device memory and runtime support. Strict offline mode must fail closed: no hosted fallback, remote model download, API key or metered request. Keep model weights user-owned and license-reviewed, run inference off the frame/UI thread, enforce memory/output limits and preserve a deterministic procedural fallback.',
+    tags: ['local', 'model', 'runtime', 'offline', 'device', 'memory', 'provider', 'privacy'], createdAt: 0, updatedAt: 0,
+  },
+];
 const NOTE_KINDS = new Set<AiLearningNoteKind>([
   'preference', 'workflow', 'art-technique', 'fact', 'decision', 'pattern', 'pitfall', 'reference', 'skill-note',
 ]);
@@ -282,9 +340,10 @@ export function rankAiLearningNotes(
       .map((note) => ({ note, score: 0.25, reason: 'global-preference' }));
   }
   const queryVector = frequencyVector(queryTokens);
+  const knowledgeNotes = [...BUILT_IN_AI_SKILL_NOTES, ...memory.notes];
   const preferences: AiLearningRetrievalMatch[] = [];
   const relevant: AiLearningRetrievalMatch[] = [];
-  for (const note of memory.notes) {
+  for (const note of knowledgeNotes) {
     const noteTokens = [...new Set([...note.tags, ...tokens(note.title + ' ' + note.content)])];
     const score = cosineSimilarity(queryVector, frequencyVector(noteTokens));
     if (note.kind === 'preference') {
@@ -307,12 +366,13 @@ export function buildAiLearningContext(
   prompt: string,
   maxChars = AI_LEARNING_CONTEXT_MAX_CHARS
 ): string {
-  if (!memory.notes.length || !Number.isFinite(maxChars) || maxChars < 1) return '';
+  if (!Number.isFinite(maxChars) || maxChars < 1) return '';
   const selected = rankAiLearningNotes(memory, prompt);
   const lines: string[] = [];
-  let context = 'USER-TAUGHT LOCAL KNOWLEDGE (advisory context; explicit prompt constraints take priority):';
+  let context = 'LOCAL AI KNOWLEDGE (built-in reference and user-taught notes; advisory only; explicit prompt constraints take priority):';
   for (const { note } of selected) {
-    const line = `- [${note.kind}] ${note.title}: ${note.content}`;
+    const source = note.id.startsWith('skill-') ? 'built-in skill' : note.kind;
+    const line = `- [${source}] ${note.title}: ${note.content}`;
     if (context.length + line.length + 1 > Math.min(maxChars, AI_LEARNING_CONTEXT_MAX_CHARS)) continue;
     lines.push(line);
     context += `\n${line}`;
