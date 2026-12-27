@@ -2280,3 +2280,13 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - No new QEngine source/test files, packages, model weights, server components or hosted inference paths.
 - Code/test head: 60e7a0a4bfdf0d2395796dc5f3a0bcaa1802fe3b. Exact-head CI status must be read from that SHA; earlier green runs do not validate this new change.
 - The variation is a controlled procedural silhouette nudge, not new learned anatomy, sculpted micro-detail or photorealistic diffusion output. Human review of the produced turnaround/camera atlas and physical low-entry Android profiling remain open.
+
+## 2026-12-27 — Prompt subject classification and humanoid asset guard
+
+- Updated the existing `src/lib/constructiveDrawing.ts` category resolver to use the earliest positive specific subject span through the shared negation-aware prompt matcher. Generic `character/karakter` is a humanoid fallback only when no specific subject category was identified.
+- Updated the existing `src/lib/offlineGameGenerator.ts` routing so its 29-bone humanoid GLB and canonical eight-direction humanoid atlas are emitted only for positively identified humanoid requests. Explicit warriors/knights can use the humanoid path without the generic word "character"; dragon and wolf requests no longer receive a misleading biped rig.
+- Added regressions to the existing constructive-drawing and offline-generator test files for dragon/animal precedence, reversed generic-label phrasing, knight companion phrasing, generic-character fallback, negation, and output format routing.
+- Updated `docs/LOCAL_AI_GENERATION_CONTRACT.md` to record the capability boundary. No new source/test/docs files, packages, neural weights, provider integrations, servers, or runtime dependencies were added.
+- Exact-source validation at `ea1122a735f5cd3f65de922d67333521c60609fd`: planning adapter 318/318; typed Mungil 48/48; world documents 14/14; supplemental world/validation tests 2/2; asset-manifest suites 69/69. Root production/PWA build, Prompt Studio static checks, MCP Bridge, Agent API container, Secret Scanning and Chromium desktop/mobile E2E passed.
+- The documentation-only follow-up commits are not covered by the previous exact-source CI result; rerun the required gates against the final docs-inclusive SHA before considering this tranche fully validated.
+- Open: non-humanoid species-specific geometry/rigs; human perceptual review of anatomy/identity/materials; live local diffusion/model weight validation; physical low-entry Android RAM/latency/thermal profiling. Loomis/atelier logic is construction guidance, not a photorealism guarantee.
