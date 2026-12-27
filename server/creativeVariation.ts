@@ -453,7 +453,7 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const seed = input.seed >>> 0;
   const variation = input.variationIndex;
   const visualStyle = (input.visualStyle?.trim() || '').slice(0, 100) ||
-    positivePromptMatch(prompt, /\b(pixel.?art|anime|photorealistic|photoreal|realistic|watercolor|low.?poly|isometric|cyberpunk|cartoon|hand.?drawn)\b/i)?.[0] ||
+    positivePromptMatch(prompt, /\b(pixel.?art|8.?bit|16.?bit|anime|manga|photorealistic|photoreal|realistic|semi.?realistic|watercolor|gouache|hand.?painted|painterly|low.?poly|isometric|cyberpunk|cartoon|stylized.?3d|dark.?fantasy|comic|vector|claymation)\b/i)?.[0] ||
     'provider-neutral art direction';
   const base = seedHash(`${normalized}|style:${visualStyle.toLowerCase()}|genre:${genre}|role:${assetRole}|seed:${seed}`);
   const requestedCamera = explicitCamera(prompt);
