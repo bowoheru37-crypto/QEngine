@@ -480,5 +480,10 @@ This section supersedes older checkpoints above where branch/PR state differs.
 - [ ] **Remaining Complex Media Decoders**: Complete full MP4/WebM/FBX geometry decoding beyond container headers and external `.gltf` `.bin`/texture dependency resolution.
 - [ ] **Production Operations & Legacy Retirement (W6–W7)**: Provision external production backend secrets/Upstash Redis (if serving API endpoints alongside Pages), backup/restore/monitoring runbooks, WCAG assistive-tech audit, and formal sign-off before retiring `apps/qengine-prompt-studio/`.
 
+## 2026-12-28 — Latest continuation checkpoint (PR #119)
 
-
+- Current work remains on the existing governed branch `fix/prompt-to-game-semantic-fidelity` / PR #119; `main` baseline remains `d86052716b06577143fcc22fda04293c2aae2529` at the last verified repository read.
+- E2E diagnosis: the local GGUF test's refined candidate requests an unsupported offline platformer. The product correctly displays the offline genre clarification; the previous test incorrectly expected immediate generation. Test now selects Top-down shooter, confirms, and asserts canvas + shooter HUD while preserving local-only/no-auth/no-hosted-call assertions.
+- Frontend local-generation status now uses user-facing language and does not expose raw exception text.
+- Status: IMPLEMENTED; exact-head CI pending. This checkpoint is not acceptance evidence. Re-fetch PR head and all required workflow results before changing status to TESTED or ACCEPTED.
+- Main is not modified. Preserve current canonical generator, prompt preflight and test ownership; do not introduce duplicate implementations.
