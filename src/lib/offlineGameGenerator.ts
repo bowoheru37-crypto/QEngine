@@ -1199,7 +1199,7 @@ function buildOfflineCameraStudyAtlas(plan: OfflineGamePlan, mesh: OfflineHumano
 
 function buildOfflineAudioAsset(plan: OfflineGamePlan, sourcePrompt: string): BundledGameAsset {
   const fallbackMode = plan.archetype === 'puzzle' ? 'ambient' : plan.archetype === 'arena' ? 'soundtrack' : 'bgm';
-  const hasExplicitMode = hasPositivePromptMatch(sourcePrompt, /\\b(ambient|soundtrack|soundtrack music|jingle|short theme|background music|bgm)\\b/i);
+  const hasExplicitMode = hasPositivePromptMatch(sourcePrompt, /\b(ambient|soundtrack|soundtrack music|jingle|short theme|background music|bgm)\b/i);
   const music = synthesizeOfflineMusicWav({
     prompt: sourcePrompt + ' ' + plan.theme + ' ' + plan.genre + ' ' + plan.archetype + ' game soundtrack',
     seed: hash32(plan.fingerprint + ':' + plan.seed + ':audio:' + plan.theme + ':' + plan.archetype),
@@ -1222,13 +1222,13 @@ function buildOfflineAudioAsset(plan: OfflineGamePlan, sourcePrompt: string): Bu
 }
 
 function buildOfflineSoundEffectAsset(plan: OfflineGamePlan, sourcePrompt: string): BundledGameAsset {
-  const explicitFormula = hasPositivePromptMatch(sourcePrompt, /\\b(coin|coins|collectible|treasure chest|loot pickup)\\b/i)
+  const explicitFormula = hasPositivePromptMatch(sourcePrompt, /\b(coin|coins|collectible|treasure chest|loot pickup)\b/i)
     ? 'coin'
-    : hasPositivePromptMatch(sourcePrompt, /\\b(laser|plasma|energy beam|energy bolt|blaster shot)\\b/i)
+    : hasPositivePromptMatch(sourcePrompt, /\b(laser|plasma|energy beam|energy bolt|blaster shot)\b/i)
       ? 'laser'
-      : hasPositivePromptMatch(sourcePrompt, /\\b(menu click|button click|ui click|click sound|tap sound)\\b/i)
+      : hasPositivePromptMatch(sourcePrompt, /\b(menu click|button click|ui click|click sound|tap sound)\b/i)
         ? 'click'
-        : hasPositivePromptMatch(sourcePrompt, /\\b(impact|collision|explosion|crash|heavy strike)\\b/i)
+        : hasPositivePromptMatch(sourcePrompt, /\b(impact|collision|explosion|crash|heavy strike)\b/i)
           ? 'impact'
           : undefined;
   const fallbackFormula = plan.archetype === 'runner' ? 'coin' : plan.archetype === 'puzzle' ? 'click' : plan.archetype === 'tower-defense' ? 'arcade-burst' : 'impact';
