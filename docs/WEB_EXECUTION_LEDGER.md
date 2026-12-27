@@ -2555,3 +2555,29 @@ Do not claim the E2E suite passed. Current work still requires a non-cancelled b
 | CI | Four workflow families passed at head 546bfbaaae2932819245d4ef0ed86f4240a240a5; Validate in progress; E2E cancelled before checkout/tests | Obtain a non-cancelled exact-head E2E run |
 
 PR #116 remains Draft/open/unmerged; main is unchanged. E2E cancellation occurred during container initialization before any browser test started; it is infrastructure-unverified, not an application pass or test failure. Issue checkpoints were appended to #22/#36/#104/#105/#106/#107/#109/#110/#111; all remain open.
+
+## 2026-12-28 — Asset Studio PBR pipeline completion checkpoint
+
+| Stage | Current implementation | Verification / remaining gate |
+|---|---|---|
+| Procedural bake | CPU, seeded, multi-material, seamless six-map output | Strict opposite-edge regression tests pass in planning adapter |
+| Encode | Sequential browser canvas encoding; albedo may use WebP, all data maps stay lossless PNG; total-byte cap and cancellation | Encoder tests pass; real-device memory/thermal profiling remains open |
+| Persist | Content-addressed records in the existing project-scoped IndexedDB asset store | Existing asset-store regression suite passes; no duplicate registry |
+| Godot package | Six textures + StandardMaterial3D .tres + JSON manifest + README in one ZIP; safe res:// paths and SHA revalidation | Package-entry tests pass; Godot editor import/round-trip of this exact ZIP remains open |
+| Studio UI | Bake/save action and separate package-download action | Root build/typecheck passes; user-driven physical device acceptance remains open |
+
+### Exact-head CI — 74fcda5b7b8c760bb6fc6d512c109f620d525a68
+- PASS: Validate QEngine Web, including deterministic planning adapter and root build/typecheck.
+- PASS: QEngine Agent API Container.
+- PASS: QEngine MCP Bridge.
+- PASS: Secret Scanning.
+- PASS: Build and deploy QEngine Web workflow; GitHub Pages deploy/smoke sub-job skipped by repository policy.
+- CANCELLED before browser job initialization: QEngine Web E2E. Do not count this as pass or application test failure.
+- Earlier code head 454a60098c7da3823289d5c0144825c75fcc758b did execute root mobile/game/offline E2E, headless Godot and Lighthouse successfully, but its legacy PWA browser test step was cancelled. Keep this as partial historical evidence only.
+
+### Next acceptance gates
+1. Obtain a complete latest-head Chromium E2E run, including the legacy PWA browser test.
+2. Import the generated ZIP into Godot 4 and verify all three material texture references plus optional maps.
+3. Bind the material to a generated game asset/scene through the existing canonical project asset graph.
+4. Profile the full bake/encode/store/download path on a physical low-entry Android device, including peak memory and thermal behavior.
+5. Run perceptual corpus tests for material realism, character identity, eight-direction consistency and camera-angle separation.
