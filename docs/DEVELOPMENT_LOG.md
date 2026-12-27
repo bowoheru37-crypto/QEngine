@@ -2064,3 +2064,10 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Extended that existing canonical owner with normalized vertical centroid, top alignment, bounding-box width, luminance and Notan metrics, plus opposing-view height/width mismatch and silhouette-height coefficient-of-variation checks.
 - Added regression coverage to the existing `src/lib/localDiffusionTurnaround.test.ts` for vertical/top drift, opposing width mismatch, luminance and Notan failures. No new files, packages, dependencies or server processes.
 - Current code commits are on PR #116 only. Exact-head CI has been triggered and is pending; do not claim the new code has passed until all six workflows complete on the new head.
+
+
+### CI-driven fixture correction — 2026-12-27
+
+- The first exact-head run for the added turnaround metrics found one failing assertion (290/291 planning-adapter tests passed). The implementation checks were exercised; the failure was in the new test fixture: its baseline silhouette used a luminance above the Notan threshold for every pixel, so the injected frame with a light ratio of 1.0 did not create a Notan spread.
+- Corrected the injected test frame to a 0.0 light ratio so the test genuinely creates the intended contrast. No production threshold was weakened.
+- New head: `8a84b49bdc639410e1ebc41fe24ede8cefcd25ce`; all six workflows have been queued/pending for this exact head. Acceptance remains pending until they complete.
