@@ -264,21 +264,10 @@ const VISUAL_PRESET_EXTRA_TAGS: Record<string, readonly string[]> = {
 };
 
 function matchesPositiveVisualToken(prompt: string, token: string): boolean {
-  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\export function resolveVisualPreset(prompt:string):{id:string;preset:VisualPreset}|null {
- const s=norm(prompt);
- const exact=Object.entries(VISUAL_LEXICON.presets).find(([id])=>s.includes(norm(id))||s.includes(norm(id.replace(/([A-Z])/g,' $1'))));
- if(exact) return {id:exact[0],preset:exact[1]};
- let best:{id:string;preset:VisualPreset;score:number}|null=null;
- for(const [id,preset] of Object.entries(VISUAL_LEXICON.presets)){
-  const n=preset.tags.filter(tag=>s.includes(norm(tag))).length;
-  if(n>=2&&(!best||n>best.score)) best={id,preset,score:n};
- }
- return best?{id:best.id,preset:best.preset}:null;
-}').replace(/\\s+/g, '\\s+');
+  const escaped = token.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&').replace(/\\s+/g, '\\s+');
   const pattern = new RegExp(`(?:^|[^\\p{L}\\p{N}_])${escaped}(?:$|[^\\p{L}\\p{N}_])`, 'iu');
   return hasPositivePromptMatch(prompt, pattern);
 }
-
 export function visualTierForQualityPreset(preset?: string): VisualTier {
   if (preset === 'desktop-ultra') return 'cinematic';
   if (preset === 'mid-mobile') return 'balanced';
