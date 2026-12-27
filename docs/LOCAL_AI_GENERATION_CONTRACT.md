@@ -1063,3 +1063,14 @@ The current Visual Lexicon and CPU PBR baker are already integrated on PR #116. 
 - Local GGUF companion input limits: per-message 16,000 characters; total input remains 24,000 characters. This accommodates a bounded original brief plus up to 2,000 characters of advisory local memory without truncating the original brief. Oversized input is rejected with a clear UI explanation; no remote fallback.
 - Chrome E2E grants local-network-access only to the isolated test origin. Production still requires explicit user permission for loopback requests. The model endpoint remains loopback-only and sends no provider API key.
 - Latest exact code head passed all six workflow families, including local GGUF browser refinement, offline handoff and Lighthouse gates.
+
+## 2026-12-28 — Visual Lexicon / generator status and acceptance boundary
+
+- Current implementation baseline is PR #116 code head `aaf5bc3c4598e11d576db0dab28cc1d2a6493626`. Its six required workflow families passed. The documentation changes appended in this checkpoint require a new exact-head run.
+- Prompt generation and runtime rendering remain separate responsibilities: prompt tokens are optimized by relevance/impact/character budget; runtime features are selected by GPU tier and engine capability. Never pass runtime-only terms as image-model instructions.
+- Variation must be intentional and testable. Same prompt + same engine version + same seed should be reproducible for deterministic paths; a changed seed should alter controlled composition/material/detail parameters; changed semantic intent must alter the blueprint. Do not add random noise merely to claim diversity, and do not promise every output is unique.
+- Generator routing must report capability truthfully: procedural CPU output, local neural inference, optional connected provider, or unavailable. Offline mode must not silently call a remote provider. A free software license does not mean model weights, hardware or inference are cost-free.
+- Local memory retrieval is bounded lexical/BM25 retrieval, not neural embeddings, fine-tuning or autonomous self-learning. User feedback must be explicit and quality-scored; generation exposure alone is not positive feedback.
+- Eight-direction output is a production contract, not an automatic guarantee of a photorealistic turnaround. Require identity anchors, consistent anatomy/wardrobe/materials, fixed frame bounds, view labels, camera model, scale/pivot metadata and cross-view QA before marking an asset game-ready.
+- CPU PBR baking is implemented, but PNG/WebP encoding, asset-store/package wiring and real Godot import/round-trip remain incomplete. Do not claim complete export until those gates pass.
+- Target-device readiness remains unverified until physical low-entry Android profiling records peak memory, CPU time, thermal behavior and cancellation/recovery. CI/browser emulation is not a substitute for device evidence.
