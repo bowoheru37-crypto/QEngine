@@ -164,3 +164,7 @@ This plan extends the already merged PR #116 foundation. It must not recreate it
 ### Prompt Studio knowledge retrieval integration
 - Added a compact immutable built-in skill note for Visual Lexicon v2 in the existing `aiLearningMemory.ts` owner. Prompt Studio retrieves it only for relevant prompt context; it is not persisted as user memory.
 - Added a focused retrieval test to ensure the note is discoverable for Visual Lexicon/tier/role/negation tasks.
+
+
+### Prompt Studio retrieval precision refinement — 2026-12-28
+- The first built-in Visual Lexicon note retrieval test found that a generic word ("map") caused the note to appear in an unrelated coastal puzzle query. The note wording was narrowed to avoid that lexical collision while retaining the specific lexicon/tier/role terms. Exact-head retrieval tests must be rerun.
