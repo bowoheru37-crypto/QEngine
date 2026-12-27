@@ -945,3 +945,34 @@ test('Space Boss Shooter compiles to a manual-fire wave and multi-phase boss gam
   assert.ok(runtime, 'generated game must include its executable runtime');
   assert.doesNotThrow(() => new Script(runtime), 'generated shooter runtime must parse before it is delivered');
 });
+
+
+test('offline prompt preflight asks for a primary genre instead of silently defaulting to arena', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a fun and polished browser game with great visuals.');
+  assert.equal(result.status, 'clarify');
+  assert.equal(result.clarification?.reason, 'missing-primary-genre');
+  assert.ok(result.clarification?.options.includes('Top-down shooter'));
+});
+
+test('offline prompt preflight blocks unsupported racing genre before incidental supported mechanics', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a racing game with puzzle-like navigation tiles and a neon HUD.');
+  assert.equal(result.status, 'clarify');
+  assert.equal(result.clarification?.reason, 'unsupported-primary-genre');
+  assert.match(result.clarification?.question ?? '', /racing/i);
+});
+
+test('offline prompt preflight preserves a supported shooter with incidental tile asset wording', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a Space Boss Shooter, top-down combat with enemy waves. Use tile assets for the HUD inventory.');
+  assert.equal(result.status, 'ready');
+  assert.equal(result.genre, 'Arena Shooter');
+});
+
+test('offline prompt preflight does not confuse a horror-themed shooter with unsupported horror game genre', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a horror-themed top-down shooter with enemy waves.');
+  assert.equal(result.status, 'ready');
+  assert.equal(result.genre, 'Arena Shooter');
+});
