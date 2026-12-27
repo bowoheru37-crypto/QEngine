@@ -1307,6 +1307,10 @@ export function App() {
           assets: assetsToUse,
           currentGame: {
             title: activeGame.title,
+            genre: activeGame.genre,
+            summary: activeGame.summary,
+            controls: activeGame.controls,
+            promptUsed: activeGame.promptUsed,
             htmlGame: activeGame.htmlGame,
             godotMainScene: activeGame.godotMainScene,
             godotMainScript: activeGame.godotMainScript,
