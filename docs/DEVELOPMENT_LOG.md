@@ -2509,3 +2509,12 @@ Offline procedural generation, CPU-friendly deterministic transforms and browser
 - QEngine Web E2E was cancelled before its Chromium job steps started; the job log reports runner cancellation during container initialization, not an application assertion failure. A job-only rerun was also cancelled before test execution. E2E remains an unverified gate and must be retried on the documentation-updated head.
 - Local image, turnaround and video generation now share lexicon positive and negative conditioning. User negative clauses are preserved first, then tag-specific exclusions are appended within the existing cap. Video role inference adds character construction constraints for character-like prompts.
 - No physical Android test, live local model inference, PNG export, asset-store package wiring or Godot material round-trip is claimed.
+
+
+### 2026-12-28 — Exact-head CI result after PBR seam repair
+
+- Tested docs-inclusive head: `fea489bd9924f2cc9844317fd18a0810d722913c` (includes implementation commit `1848bf0773f00c10d8fae67bb1690a05642a3131`).
+- PASS: Validate QEngine Web (run `52150487905`), QEngine Agent API Container (`52150487885`), Build and deploy QEngine Web (`52150487845`), QEngine MCP Bridge (`52150487856`), Secret scanning (`52150487843`). Validate's root production build/typecheck, lint, deterministic planning adapter (including PBR seam tests), world-document contracts, adapted offline video kernel, asset manifest/project identity tests, platform PORT smoke and production Docker smoke all completed successfully.
+- E2E run `52150487861` was CANCELLED during container initialization, before checkout or test execution. A targeted rerun was also cancelled at container initialization. This is not a test pass or a code failure; desktop/mobile E2E, IndexedDB/PWA, headless Godot and Lighthouse are therefore unverified on this SHA.
+- This evidence is tied only to `fea489bd9924f2cc9844317fd18a0810d722913c`. This log update creates a newer docs-only head, which requires its own exact-head workflow run. Do not transfer the five passing results to that newer SHA.
+- PR #116 remains Draft/open/unmerged; main unchanged. Next: obtain an uncancelled E2E run, then proceed with bounded texture encoding and asset package integration.
