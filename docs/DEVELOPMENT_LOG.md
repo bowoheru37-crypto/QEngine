@@ -2262,3 +2262,11 @@ The initial post-merge query showed Web E2E still running; a subsequent refresh 
 - Three-run Lighthouse result: Performance 99/99/98 (median 99), Accessibility 100/100/100, Best Practices 100/100/100, SEO 100/100/100; median LCP 1,728.18ms, CLS 0, TBT 0ms; unused JS 50,501 bytes versus 143,445-byte baseline (64.79% reduction); guest-route auth JS 0 bytes.
 - This is improved prompt-to-procedural-mesh variation, not photorealistic image generation. The mesh remains a stylized low-poly proxy; live local diffusion, model-specific reference adherence, artist-reviewed anatomy/occlusion/grip, and physical low-memory Android RAM/latency/thermal acceptance remain open.
 - No new QEngine files or npm dependencies. PR #116 remains Draft/open/unmerged; `main` remains untouched.
+
+## 2026-12-27 — Geometry-only humanoid turnaround fingerprint hardening
+
+- Refined the existing `OfflineHumanoidMesh.hash` in `src/lib/offlineGameGenerator.ts`: the fingerprint now excludes triangle material colors and hashes vertex positions, skin joint indices/weights, triangle topology and bone names/parents/transforms. A palette-only change can no longer masquerade as a different mesh geometry.
+- This strengthens the held-item regression: left/right hand selection and the eight tested gear variants must produce distinct geometry fingerprints at a fixed seed, while all eight yaw views from one generation must carry the same fingerprint.
+- Exact code head `c23c5921d273334c967117dccfcd06fb1ea97142`: all six CI workflow families passed. Planning adapter 315/315; related suites 48/48, 14/14, 2/2 and 69/69. Chromium desktop/mobile E2E, root React mobile/game/offline E2E and headless Godot validation passed.
+- Three Lighthouse runs: Performance 99/98/99 (median 99), Accessibility/Best Practices/SEO 100/100/100; median LCP 1,930.33ms, CLS 0, TBT 0ms; unused JS 50,501 bytes versus 143,445-byte baseline (64.79% reduction); guest-route auth JS 0 bytes.
+- No new QEngine files, packages or runtime dependencies. The mesh remains a stylized low-poly procedural tier; visual artist review and physical target-device profiling remain separate acceptance gates.
