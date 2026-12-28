@@ -908,6 +908,11 @@ test('primary genre wins over incidental secondary asset and mechanic mentions',
   const puzzle = buildOfflineGamePlan({ prompt: puzzleBrief, seed: 90210 });
   assert.equal(puzzle.archetype, 'puzzle');
   assert.equal(puzzle.genre, 'Puzzle');
+  assert.equal(puzzle.shooter, false, 'visual shooter wording must not activate shooter controls for a puzzle genre');
+  assert.equal(puzzle.bossShooter, false, 'visual boss/shooter wording must not activate a boss combat contract for a puzzle genre');
+  const puzzleGame = generateOfflineGame({ prompt: puzzleBrief, seed: 90210 });
+  assert.match(puzzleGame.controls.join(' '), /matching tiles/i);
+  assert.doesNotMatch(puzzleGame.controls.join(' '), /hold.*fire|shoot/i);
 });
 
 test('negated genre mentions cannot become the primary offline archetype', () => {
