@@ -3018,3 +3018,15 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Lighthouse on the preceding code/test head passed all three runs: Performance 99/99/99; Accessibility/Best Practices/SEO 100 each; LCP 1,894.8/1,880.4/1,901.6 ms; CLS/TBT 0; unused JS 54,318 B (62.13% below baseline); Firebase Auth guest-route transfer 0 B. These results are historical for that SHA and are not a substitute for the pending exact-head rerun.
 - AAC scope is raw ADTS `.aac`; MP4/M4A AAC is not included. Browser/device codec playback remains unverified. MIDI remains separate and is not yet supported by Project Asset Library or project ZIP.
 - Do not close issue #36 or claim universal asset support. Continue with exact-head CI, update issue #36 with evidence, then implement MIDI as a separate bounded format slice using the canonical SMF parser/validator.
+
+
+## 2026-12-28 — AAC ADTS exact code/test head verified
+
+- Exact code/test/documentation head tested: `1f01afd9bc760595e6b1162a64b1426cde88d24f` (PR #122, branch `integration/qengine-pr119-pr120-reconcile`). All six GitHub Actions workflows passed on this same SHA: Validate QEngine Web `52278320412`; Chromium desktop/mobile E2E `52278320380`; Build and deploy QEngine Web `52278320400`; Agent API Container `52278320406`; MCP Bridge `52278320408`; Secret Scanning `52278320425`.
+- Chromium E2E: 29 passed; project-scoped IndexedDB asset-store tests passed; root React mobile/game/offline E2E passed; Godot 4.8 headless export validation passed.
+- Three-run Lighthouse acceptance passed: Performance 98/97/99 (median 98); Accessibility 100/100/100; Best Practices 100/100/100; SEO 100/100/100; LCP 2,052.3/2,131.9/1,896.9 ms (median 2,052.3 ms); CLS 0/0/0; TBT 0/102/0 ms; unused JS 54,318 B (62.13% below 143,445 B baseline); guest-route Firebase Auth transfer 0 B.
+- Production site build succeeded. GitHub Pages deployment step was skipped by the PR workflow; no production deployment is claimed.
+- AAC ADTS Project Asset Library import, manifest MIME/kind and ZIP byte-for-byte round-trip regression tests passed as part of the canonical asset-manifest validation. The two stale mobile E2E picker assertions were updated to the canonical `.aac` allowlist; all 29 E2E tests now pass.
+- Remaining AAC acceptance gap: real playback compatibility on browser/device codec combinations, especially low-end Android, is not established by header/ZIP tests. MIDI SMF remains a separate future slice; do not mark it supported by Project Asset Library until structural validation and round-trip tests exist.
+- PR #122 remains Draft/open and mergeable; branch is 151 commits ahead of `main`, 0 behind. `main` unchanged; issue #36 remains open. No merge or promotion performed.
+- This ledger/log update is documentation-only; it will trigger a fresh PR workflow set. Treat the new documentation head as the current exact-head checkpoint and verify its checks before any merge decision.
