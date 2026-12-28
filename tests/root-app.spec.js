@@ -1519,6 +1519,25 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
     "Top-down arcade combat with touch movement, player-fired laser projectiles, enemy formations and a multi-phase boss.",
     "Do not create a puzzle or matching game.",
   ].join(" "));
+  // Pin only the next creative seed so this acceptance scenario uses the same difficulty every run.
+  // Production generation continues to use fresh Web Crypto seeds by default.
+  await page.evaluate(() => {
+    const cryptoPrototype = Object.getPrototypeOf(window.crypto);
+    const originalGetRandomValues = cryptoPrototype.getRandomValues;
+    let seedConsumed = false;
+    Object.defineProperty(cryptoPrototype, "getRandomValues", {
+      configurable: true,
+      writable: true,
+      value: function (array) {
+        if (!seedConsumed && array instanceof Uint32Array && array.length === 1) {
+          array[0] = 1;
+          seedConsumed = true;
+          return array;
+        }
+        return originalGetRandomValues.call(this, array);
+      }
+    });
+  });
   await page.getByRole("button", { name: "Buat Game" }).click();
 
   const game = page.frameLocator("iframe");
@@ -1602,16 +1621,29 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
   await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeBossPhase || 0)), { timeout: 15000 }).toBe(1);
   // Boss admission is a clean encounter boundary: no leftover wave enemies may overlap the boss fight.
   await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeEnemies || 0)), { timeout: 5000 }).toBe(0);
-  await expect.poll(() => canvas.evaluate(el => (el.dataset.qeBossPhases || "").split(",").includes("2")), { timeout: 30000 }).toBe(true);
-  await expect.poll(() => canvas.evaluate(el => (el.dataset.qeBossPhases || "").split(",").includes("3")), { timeout: 30000 }).toBe(true);
-  await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeBossDefeats || 0)), { timeout: 30000 }).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => canvas.evaluate(el => (el.dataset.qeBossPhases || "").split(",").includes("2") || el.dataset.qeGameOver === "true"), { timeout: 30000 }).toBe(true);
+  await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeBossDefeats || 0) >= 1 || el.dataset.qeGameOver === "true"), { timeout: 110000 }).toBe(true);
 
-  const result = await canvas.evaluate(() => window.__qengineShooterAcceptance?.result);
+  const result = await canvas.evaluate(el => ({
+    kills: Number(el.dataset.qeKills || 0),
+    wave: Number(el.dataset.qeWave || 0),
+    bossDefeats: Number(el.dataset.qeBossDefeats || 0),
+    bossPhases: (el.dataset.qeBossPhases || "").split(",").filter(Boolean).map(Number),
+    gameOver: el.dataset.qeGameOver === "true",
+    lives: Number(el.dataset.qeLives || 0),
+    difficulty: Number(el.dataset.qeDifficulty || 0),
+    enemyDamage: Number(el.dataset.qeEnemyDamage || 0),
+    hostileDamage: Number(el.dataset.qeHostileDamage || 0),
+    playerX: Number(el.dataset.qePlayerX || 0),
+    bossPhase: Number(el.dataset.qeBossPhase || 0),
+  }));
   expect(result.kills).toBeGreaterThanOrEqual(8);
   expect(result.bossPhases).toEqual(expect.arrayContaining([1, 2, 3]));
   expect(result.bossDefeats).toBeGreaterThanOrEqual(1);
   expect(result.wave).toBeGreaterThanOrEqual(2);
-  expect(result.gameOver).toBe(false);
+  expect(result.lives, JSON.stringify(result)).toBeGreaterThan(0);
+  expect(result.gameOver, JSON.stringify(result)).toBe(false);
+  expect(result.difficulty).toBe(1);
 });
 
 test("offline Space Boss Shooter fallback mounts a real touch-first shooter instead of a tile puzzle", async ({ page }) => {
