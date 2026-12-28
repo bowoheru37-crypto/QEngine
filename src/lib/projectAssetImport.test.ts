@@ -159,8 +159,8 @@ describe('project library file intake', () => {
   });
 
   it('exposes one canonical allowlist for the file picker and byte inspector', () => {
-    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav']);
-    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.webp,.gif,.svg,.mp3,.ogg,.wav');
+    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac']);
+    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac');
   });
 
   it('accepts a structurally complete PNG and returns bounded dimensions', () => {
@@ -194,6 +194,10 @@ describe('project library file intake', () => {
     const wav = inspectProjectAssetFile('music.wav', wavPcmFixture());
     assert.equal(wav.mimeType, 'audio/wav');
     assert.equal(wav.durationMs, 100);
+    const aac = inspectProjectAssetFile('music.aac', aacAdtsFixture(2));
+    assert.equal(aac.kind, 'audio');
+    assert.equal(aac.mimeType, 'audio/aac');
+    assert.equal(aac.durationMs, 46);
   });
 
   it('sanitizes displayed names without trusting browser MIME metadata', () => {
@@ -208,7 +212,11 @@ describe('project library file intake', () => {
     assert.throws(() => inspectProjectAssetFile('id3-only.mp3', new TextEncoder().encode('ID3')), /ASSET_MEDIA_STRUCTURE_INVALID/);
     assert.throws(() => inspectProjectAssetFile('short.mp3', new Uint8Array([0xff, 0xfb, 0x90, 0x64])), /ASSET_MEDIA_STRUCTURE_INVALID/);
     assert.throws(() => inspectProjectAssetFile('short.ogg', new TextEncoder().encode('OggS')), /ASSET_MEDIA_STRUCTURE_INVALID/);
-    assert.throws(() => inspectProjectAssetFile('short.wav', new TextEncoder().encode('RIFF0000WAVE')), /ASSET_MEDIA_STRUCTURE_INVALID/);\n    assert.throws(() => inspectProjectAssetFile('truncated.aac', aacAdtsFixture().subarray(0, 6)), /ASSET_MEDIA_STRUCTURE_INVALID/);\n    const invalidAac = aacAdtsFixture();\n    invalidAac[2] = 0x7c; // reserved sampling-frequency index\n    assert.throws(() => inspectProjectAssetFile('invalid.aac', invalidAac), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('short.wav', new TextEncoder().encode('RIFF0000WAVE')), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('truncated.aac', aacAdtsFixture().subarray(0, 6)), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    const invalidAac = aacAdtsFixture();
+    invalidAac[2] = 0x7c; // reserved sampling-frequency index
+    assert.throws(() => inspectProjectAssetFile('invalid.aac', invalidAac), /ASSET_MEDIA_STRUCTURE_INVALID/);
   });
 
   it('sanitizes SVG before returning bytes for persistent storage', () => {
