@@ -836,7 +836,14 @@ test("Project Asset Library imports MIDI as event data and preserves it in a ZIP
   await expect(row).toBeVisible();
   await expect(row).toContainText("Musik MIDI");
   await row.click();
-  await expect(page.getByText("File MIDI tersimpan sebagai data not dan tempo. Pemutaran langsung belum tersedia.")).toBeVisible();
+  await expect(page.getByText("Pratinjau nada sintetis sederhana · maksimal 30 detik.")).toBeVisible();
+  const playPreview = page.getByRole("button", { name: "Putar pratinjau" });
+  await expect(playPreview).toBeEnabled();
+  await playPreview.click();
+  const stopPreview = page.getByRole("button", { name: "Hentikan pratinjau" });
+  await expect(stopPreview).toBeVisible();
+  await stopPreview.click();
+  await expect(page.getByRole("button", { name: "Putar pratinjau" })).toBeVisible();
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Ekspor aset ZIP" }).click();
