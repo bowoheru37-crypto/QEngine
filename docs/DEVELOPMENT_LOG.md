@@ -3050,3 +3050,14 @@ PR #120 current implementation head `fe46f58264aa0204ee1017f70986e60340cb9f31` p
 - E2E assertion repair is committed in `tests/root-app.spec.js`; updated exact head before this documentation checkpoint: `28c80a1e6e79d4c8f4e45c848ab30be76f4f65cb`. Full six-workflow exact-head rerun remains required; no earlier CI result is carried forward.
 - `main` remains unchanged; PR #122 remains Draft/open. AAC is implemented and covered by targeted tests, but do not mark the whole format ACCEPTED until the final exact-head CI and real browser/device playback review pass. MIDI remains a separate unimplemented Project Asset Library format because its SMF event structure requires its own bounded validation and round-trip acceptance.
 - Next: complete exact-head CI; update issue #36 with evidence; then stage MIDI independently using the existing MIDI parser as canonical owner, without conflating note/event data with encoded audio.
+
+
+## 2026-12-28 — AAC ADTS integration: exact code/test head passed
+
+Exact SHA `1f01afd9bc760595e6b1162a64b1426cde88d24f` on PR #122 passed all six GitHub Actions workflows: Validate `52278320412`, Chromium desktop/mobile E2E `52278320380`, Build/Deploy `52278320400`, Agent API `52278320406`, MCP Bridge `52278320408`, Secret Scanning `52278320425`.
+
+- E2E: 29 passed; IndexedDB asset-store, mobile/game/offline root React, and Godot 4.8 headless export checks passed.
+- Lighthouse (three runs): Performance 98/97/99 (median 98); Accessibility/Best Practices/SEO all 100 in all runs; LCP 2,052.3/2,131.9/1,896.9 ms; CLS 0/0/0; TBT 0/102/0 ms; unused JS 54,318 B, 62.13% below 143,445 B baseline; guest-route Firebase Auth transfer 0 B.
+- AAC ADTS intake, manifest contract and ZIP round-trip tests passed. Browser/device codec playback still requires real-device validation; MIDI remains separate and unimplemented in Project Asset Library.
+- Production build passed; GitHub Pages deploy step was skipped by PR policy. No production promotion.
+- PR #122 remains Draft/open; `main` unchanged; issue #36 open. This is the last verified code/test head; this documentation-only update triggers a new exact-head workflow set, which must be checked before merge.
