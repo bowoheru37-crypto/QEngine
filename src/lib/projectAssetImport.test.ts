@@ -7,7 +7,7 @@ import {
   PROJECT_ASSET_LIBRARY_ACCEPT,
   PROJECT_ASSET_LIBRARY_FORMATS,
 } from './projectAssetImport.ts';
-import { sliceEightDirectionSpriteSheetRgba, sliceSpriteSheetRgba } from './gameAssets.ts';
+import { parseMidiSmf, sliceEightDirectionSpriteSheetRgba, sliceSpriteSheetRgba } from './gameAssets.ts';
 
 const PNG_1X1_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
@@ -115,6 +115,16 @@ function gifFixture(width = 1, height = 1): Uint8Array {
 }
 
 describe('project library file intake', () => {
+  it('parses validated MIDI event data into a bounded browser preview sequence', () => {
+    const inspected = inspectProjectAssetFile('score.mid', midiSmfFixture());
+    const parsed = parseMidiSmf(midiSmfFixture());
+    assert.equal(inspected.kind, 'midi');
+    assert.ok(parsed);
+    assert.equal(parsed.events.length, 1);
+    assert.deepEqual(parsed.events[0], [0, 60, 0.5, 0.79]);
+    assert.equal(parsed.durationSec, 0.5);
+  });
+
   it('slices RGBA sprite sheets in canonical eight-direction row-major order', () => {
     const width = 8;
     const height = 4;
