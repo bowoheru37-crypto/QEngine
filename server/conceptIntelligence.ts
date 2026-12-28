@@ -337,11 +337,17 @@ export function analyzeConceptPrompt(rawPrompt: string): ConceptAnalysis {
   ];
   const gameDimensionPair = collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s*(?:and|or|dan|atau|\/)\s*(2[.,]5d|2d|3d)\s+(?:game|gameplay|world|level|environment)\b/giu, 16);
   for (const match of gameDimensionPair) gameDimensionTokens.push(match[1]!, match[2]!);
-  const sceneDimensions = unique(collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s+(?:scene|map|room|area|dungeon|stage|environment)\b/giu, 32).map((match) => toDimension(match[1]!)));
-  const modelDimensions = unique(collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s+(?:model|mesh|character|asset|sprite|rig|prop|object|avatar|creature|npc)\b/giu, 32).map((match) => toDimension(match[1]!)));
+  const sceneDimensionTokens = collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s+(?:scene|map|room|area|dungeon|stage|environment)\b/giu, 32).map((match) => match[1]!);
+  const sceneDimensionPairs = collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s*(?:and|or|dan|atau|\/)\s*(2[.,]5d|2d|3d)\s+(?:scenes|maps|rooms|areas|dungeons|stages)\b/giu, 16);
+  for (const match of sceneDimensionPairs) sceneDimensionTokens.push(match[1]!, match[2]!);
+  const sceneDimensions = unique(sceneDimensionTokens.map(toDimension));
+  const modelDimensionTokens = collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s+(?:model|mesh|character|asset|sprite|rig|prop|object|avatar|creature|npc|humanoid)\b/giu, 32).map((match) => match[1]!);
+  const modelDimensionPairs = collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s*(?:and|or|dan|atau|\/)\s*(2[.,]5d|2d|3d)\s+(?:models|meshes|characters|assets|sprites)\b/giu, 16);
+  for (const match of modelDimensionPairs) modelDimensionTokens.push(match[1]!, match[2]!);
+  const modelDimensions = unique(modelDimensionTokens.map(toDimension));
   const uniqueGameDimensions = unique(gameDimensionTokens.map(toDimension));
   const gameDimension: ConceptDimension | 'mixed' | null = uniqueGameDimensions.length > 1 ? 'mixed' :
-    uniqueGameDimensions[0] ?? (dimensions.length === 1 && sceneDimensions.length === 0 && modelDimensions.length === 0 ? dimensions[0]! :
+    uniqueGameDimensions[0] ?? (dimensions.length === 1 && intent !== 'character' && sceneDimensions.length === 0 && modelDimensions.length === 0 ? dimensions[0]! :
       dimensions.length > 1 && sceneDimensions.length === 0 && modelDimensions.length === 0 ? 'mixed' : null);
 
   const fpsMatch = positivePromptMatch(boundedPrompt, /\b(24|30|60|90|120|144|165|240)\s*fps\b/i);
@@ -404,6 +410,9 @@ export function analyzeConceptPrompt(rawPrompt: string): ConceptAnalysis {
     constraints: {
       platforms,
       dimensions,
+      gameDimension,
+      sceneDimensions,
+      modelDimensions,
       offlineRequired,
       targetFps: fpsMatch ? Number(fpsMatch[1]) : null,
     },
