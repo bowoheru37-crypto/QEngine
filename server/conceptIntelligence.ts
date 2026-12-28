@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { hasPositivePromptMatch, positivePromptMatch } from '../src/lib/promptSemantics';
+import { collectPositivePromptMatches, hasPositivePromptMatch, positivePromptMatch } from '../src/lib/promptSemantics';
 import {
   createEmptyUniversalGameDNA,
   validateUniversalGameDNA,
@@ -30,6 +30,9 @@ export interface ConceptSignal {
 export interface ConceptConstraints {
   platforms: string[];
   dimensions: ConceptDimension[];
+  gameDimension: ConceptDimension | 'mixed' | null;
+  sceneDimensions: ConceptDimension[];
+  modelDimensions: ConceptDimension[];
   offlineRequired: boolean | null;
   targetFps: number | null;
 }
@@ -324,10 +327,22 @@ export function analyzeConceptPrompt(rawPrompt: string): ConceptAnalysis {
         characterScore > 0 ? 'character' : 'unknown';
 
   const platforms = unique(PLATFORM_TERMS.filter(({ term }) => hasPositivePromptMatch(boundedPrompt, new RegExp('\\b' + term + '\\b', 'iu'))).map(({ platform }) => platform));
-  const dimensions: ConceptDimension[] = [];
-  if (hasPositivePromptMatch(boundedPrompt, /\b2d\b/i)) dimensions.push('2D');
-  if (hasPositivePromptMatch(boundedPrompt, /\b2[.,]5d\b/i)) dimensions.push('2.5D');
-  if (hasPositivePromptMatch(boundedPrompt, /\b3d\b/i)) dimensions.push('3D');
+  const dimensionToken = /\b(2[.,]5d|2d|3d)\b/iu;
+  const toDimension = (token: string): ConceptDimension =>
+    /^2[.,]5d$/iu.test(token) ? '2.5D' : /^2d$/iu.test(token) ? '2D' : '3D';
+  const dimensions = unique(collectPositivePromptMatches(boundedPrompt, dimensionToken, 32).map((match) => toDimension(match[1]!)));
+  const gameDimensionTokens = [
+    ...collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s+(?:game|gameplay|world|level|environment|experience|permainan|dunia)\b/giu, 32).map((match) => match[1]!),
+    ...collectPositivePromptMatches(boundedPrompt, /\b(?:game|gameplay|world|level|environment|experience|permainan|dunia)\s+(?:(?:in|as|mode|berdimensi|dalam)\s+)?(2[.,]5d|2d|3d)\b/giu, 32).map((match) => match[1]!),
+  ];
+  const gameDimensionPair = collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s*(?:and|or|dan|atau|\/)\s*(2[.,]5d|2d|3d)\s+(?:game|gameplay|world|level|environment)\b/giu, 16);
+  for (const match of gameDimensionPair) gameDimensionTokens.push(match[1]!, match[2]!);
+  const sceneDimensions = unique(collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s+(?:scene|map|room|area|dungeon|stage|environment)\b/giu, 32).map((match) => toDimension(match[1]!)));
+  const modelDimensions = unique(collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s+(?:model|mesh|character|asset|sprite|rig|prop|object|avatar|creature|npc)\b/giu, 32).map((match) => toDimension(match[1]!)));
+  const uniqueGameDimensions = unique(gameDimensionTokens.map(toDimension));
+  const gameDimension: ConceptDimension | 'mixed' | null = uniqueGameDimensions.length > 1 ? 'mixed' :
+    uniqueGameDimensions[0] ?? (dimensions.length === 1 && sceneDimensions.length === 0 && modelDimensions.length === 0 ? dimensions[0]! :
+      dimensions.length > 1 && sceneDimensions.length === 0 && modelDimensions.length === 0 ? 'mixed' : null);
 
   const fpsMatch = positivePromptMatch(boundedPrompt, /\b(24|30|60|90|120|144|165|240)\s*fps\b/i);
   const offlineRequired = hasPositivePromptMatch(boundedPrompt, /\boffline\b|tanpa internet|tanpa koneksi/i)
