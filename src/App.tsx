@@ -471,15 +471,20 @@ export function App() {
       activeTab === 'arcade' ||
       activeTab === 'engine';
 
+    let deferredAuthTimer: number | null = null;
     if (needsImmediateAuth) {
-      // Firebase is not needed to render the guest generator or use offline
-      // procedural generation. Load it only for persisted sessions, redirects,
-      // or an explicit auth-gated workflow such as opening the Studio menu or entering Arcade/Engine.
+      // Explicit account workflows and known sessions take priority.
       startAuth();
+    } else if (isFirebaseConfigured()) {
+      // Restore Firebase's own persisted SDK session even when the non-secret
+      // UI snapshot is missing (for example after storage cleanup or upgrade).
+      // Keep the initial guest shell unblocked and the SDK in its own chunk.
+      deferredAuthTimer = window.setTimeout(startAuth, 1800);
     }
 
     return () => {
       cancelled = true;
+      if (deferredAuthTimer !== null) window.clearTimeout(deferredAuthTimer);
     };
   }, [authModalOpen, menuOpen, activeTab, view, authRedirectPending, persistedSession, pendingGeneration, notify]);
 
