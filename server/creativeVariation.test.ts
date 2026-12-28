@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { VISUAL_LEXICON, RUNTIME_COST_BUDGET, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms } from '../src/lib/visualLexicon.ts';
+import { VISUAL_LEXICON, RUNTIME_COST_BUDGET, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, getVisualRoleTags, validateVisualLexicon, visualTierForQualityPreset } from '../src/lib/visualLexicon.ts';
 import { bakePresetMaterialTextures, bakeProceduralTextures, buildGodotPresetMaterialTres, buildGodotStandardMaterialTres } from '../src/lib/bakeTextures.ts';
 import { buildCreativeVariationPlan, resolveArtStyleProfile } from './creativeVariation.ts';
 
@@ -635,4 +635,122 @@ test('Visual Lexicon knapsack selector chooses the globally higher-utility promp
   assert.deepEqual(result.terms.map((term) => term.id), ['a']);
   assert.equal(result.prompt, 'alphaAAA');
   assert.equal(result.usedChars, 8);
+});
+
+
+test('Visual Lexicon deep validation rejects malformed nested records and references', () => {
+  const malformedTags = structuredClone(VISUAL_LEXICON);
+  malformedTags.terms[0]!.tags = ['valid', 42] as unknown as string[];
+  assert.throws(() => validateVisualLexicon(malformedTags), /VISUAL_LEXICON_TERM_TAGS_INVALID/);
+
+  const malformedPreset = structuredClone(VISUAL_LEXICON);
+  malformedPreset.presets.neonNightCity!.mood = '' as string;
+  assert.throws(() => validateVisualLexicon(malformedPreset), /VISUAL_LEXICON_PRESET_FIELDS_INVALID/);
+
+  const duplicateConflict = structuredClone(VISUAL_LEXICON);
+  duplicateConflict.conflicts[0]!.push(duplicateConflict.conflicts[0]![0]!);
+  assert.throws(() => validateVisualLexicon(duplicateConflict), /VISUAL_LEXICON_CONFLICT_GROUP_INVALID/);
+
+  const unknownConflict = structuredClone(VISUAL_LEXICON);
+  unknownConflict.conflicts[0]![0] = 'missing-term';
+  assert.throws(() => validateVisualLexicon(unknownConflict), /VISUAL_LEXICON_CONFLICT_REFERENCE_INVALID/);
+});
+
+test('Visual Lexicon preset resolution respects token boundaries and prompt negation', () => {
+  assert.equal(resolveVisualPreset('A nightmare portrait with a quiet indoor background'), null);
+  assert.equal(resolveVisualPreset('A rainy neon night city with wet asphalt')?.id, 'neonNightCity');
+  assert.equal(resolveVisualPreset('A neon night city, but no neon'), null);
+  assert.equal(resolveVisualPreset('No neon, no wet asphalt; make a calm daytime village market')?.id, 'villageMarket');
+  assert.equal(resolveVisualPreset('bukan hutan hujan, buat kota siang yang bersih'), null);
+  assert.equal(resolveVisualPreset('kota malam')?.id, 'neonNightCity');
+  assert.equal(resolveVisualPreset('pasar desa')?.id, 'villageMarket');
+});
+
+test('quality presets map to deterministic Visual Lexicon tiers', () => {
+  assert.equal(visualTierForQualityPreset('low-entry-android'), 'potato');
+  assert.equal(visualTierForQualityPreset('mid-mobile'), 'balanced');
+  assert.equal(visualTierForQualityPreset('desktop-ultra'), 'cinematic');
+});
+
+
+test('creative variation exposes a bounded versioned Visual Lexicon receipt', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'A rainy neon night city racing game with wet asphalt',
+    seed: 721,
+    variationIndex: 2,
+    visualTier: 'potato',
+  });
+  assert.equal(plan.visualLexiconVersion, 2);
+  assert.equal(plan.visualTier, 'potato');
+  assert.ok(plan.visualPromptTokens.length <= 900);
+  assert.ok(plan.visualRuntimePlan.totalCost <= plan.visualRuntimePlan.budget);
+  assert.deepEqual(
+    Object.keys(plan.visualImplementationModes).sort(),
+    ['baked', 'fake', 'promptOnly', 'real'].sort(),
+  );
+  const selected = Object.values(plan.visualImplementationModes).flat();
+  assert.ok(selected.every((id) => id.length > 0));
+});
+
+
+test('online creative variation does not reintroduce explicitly negated visual tags', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'A neon night city, but no neon and no wet asphalt',
+    seed: 811,
+    variationIndex: 1,
+  });
+  assert.ok(!plan.visualNegativePrompt.includes('flat neon colors'));
+  assert.ok(!plan.visualNegativePrompt.includes('mirror-flat surface'));
+});
+
+
+
+test('Visual Lexicon excludes explicitly negated terms from prompt and runtime plans without dropping positive shared tags', () => {
+  const prompt = 'Outdoor forest environment, no volumetric fog and no ambient occlusion.';
+  const plan = buildCreativeVariationPlan({ prompt, seed: 9271, variationIndex: 2 });
+  assert.ok(!plan.visualPromptTokens.toLocaleLowerCase('en-US').includes('volumetric fog'));
+  assert.ok(!plan.visualPromptTokens.toLocaleLowerCase('en-US').includes('ambient occlusion'));
+  assert.ok(!plan.visualRuntimePlan.enabledTermIds.includes('volumetricFog'));
+  assert.ok(!plan.visualRuntimePlan.enabledTermIds.includes('ambientOcclusion'));
+  assert.ok(plan.visualRuntimePlan.enabledTermIds.includes('softShadows'), 'the positive outdoor tag must still select compatible lighting');
+});
+test('Visual Lexicon role vocabulary covers supported visual asset roles without audio leakage', () => {
+  const roles: Array<[string, string]> = [
+    ['character', 'character'],
+    ['prop', 'props'],
+    ['hud', 'poster'],
+    ['parallax', 'landscape'],
+    ['texture', 'texture'],
+    ['sprite', 'poster'],
+    ['spritesheet', 'poster'],
+    ['atlas', 'poster'],
+    ['tile', 'terrain'],
+    ['vfx', 'particles'],
+    ['mesh', 'props'],
+    ['shader', 'texture'],
+    ['video', 'video'],
+    ['web', 'poster'],
+  ];
+  for (const [role, expectedTag] of roles) {
+    assert.ok(getVisualRoleTags(role).includes(expectedTag), `missing role tag ${role} → ${expectedTag}`);
+  }
+  assert.deepEqual(getVisualRoleTags('audio'), []);
+  assert.ok(!getVisualRoleTags('sprite', 'A gold coin sprite').includes('character'));
+  assert.ok(getVisualRoleTags('spritesheet', 'A character sprite sheet').includes('character'));
+});
+
+
+test('audio-only creative tasks do not receive visual lexicon directives or runtime features', () => {
+  const plan = buildCreativeVariationPlan({
+    prompt: 'Create a 60-second ambient music soundtrack with warm synths and soft percussion.',
+    assetRole: 'audio',
+    seed: 901,
+    variationIndex: 0,
+  });
+  assert.equal(plan.visualPreset, null);
+  assert.equal(plan.visualPromptTokens, '');
+  assert.equal(plan.visualNegativePrompt, '');
+  assert.equal(plan.visualRuntimePlan.enabledTermIds.length, 0);
+  assert.equal(Object.values(plan.visualImplementationModes).flat().length, 0);
+  assert.doesNotMatch(plan.direction, /VISUAL LEXICON|VISUAL IMPLEMENTATION MODES|VISUAL RUNTIME BUDGET/);
 });
