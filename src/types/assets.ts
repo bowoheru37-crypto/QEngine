@@ -18,7 +18,7 @@ export type QEngineAssetFormat =
 
 export type QEngineAssetSource = 'user-import' | 'project-import' | 'generated';
 export type QEngineAssetValidation = 'validated' | 'partial';
-export type QEngineAssetPreviewMode = 'image' | 'audio' | 'video' | 'json' | '3d' | 'none';
+export type QEngineAssetPreviewMode = 'image' | 'audio' | 'midi' | 'video' | 'json' | '3d' | 'none';
 
 export const ASSET_FORMAT_TO_MIME = {
   png: 'image/png',
