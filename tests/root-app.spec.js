@@ -1527,10 +1527,9 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
   await expect(canvas).toBeVisible();
   await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeEnemies || 0)), { timeout: 5000 }).toBeGreaterThan(0);
 
-  const playLoop = canvas.evaluate(async el => {
+  await canvas.evaluate(el => {
     const rect = el.getBoundingClientRect();
-    // Synthetic pointer events keep this acceptance test deterministic while
-    // exercising the same production pointer handlers used by touch input.
+    // Synthetic pointer events exercise the same production handlers used by touch.
     el.setPointerCapture = () => {};
     const send = (type, x, y, buttons) => el.dispatchEvent(new PointerEvent(type, {
       bubbles: true, cancelable: true, pointerId: 19, pointerType: "touch",
@@ -1538,31 +1537,40 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
       button: 0, buttons,
     }));
     const y = rect.height * 0.78;
-    send("pointerdown", rect.width * 0.5, y, 1);
+    const state = { result: null };
+    window.__qengineShooterAcceptance = state;
     const deadline = performance.now() + 110000;
-    while (
-      performance.now() < deadline &&
-      Number(el.dataset.qeBossDefeats || 0) < 1 &&
-      el.dataset.qeGameOver !== "true"
-    ) {
+    const finish = () => {
+      send("pointerup", rect.width * 0.5, y, 0);
+      state.result = {
+        kills: Number(el.dataset.qeKills || 0),
+        wave: Number(el.dataset.qeWave || 0),
+        bossDefeats: Number(el.dataset.qeBossDefeats || 0),
+        bossPhases: (el.dataset.qeBossPhases || "").split(",").filter(Boolean).map(Number),
+        gameOver: el.dataset.qeGameOver === "true",
+      };
+    };
+    const tick = () => {
+      if (
+        performance.now() >= deadline ||
+        Number(el.dataset.qeBossDefeats || 0) >= 1 ||
+        el.dataset.qeGameOver === "true"
+      ) {
+        finish();
+        return;
+      }
       const bossAim = Number(el.dataset.qeBossAimX);
       const enemyAim = Number(el.dataset.qeEnemyAimX);
-      const targetX = Number.isFinite(bossAim) && el.dataset.qeBossAimX !== ""
+      const targetX = el.dataset.qeBossAimX !== "" && Number.isFinite(bossAim)
         ? bossAim
-        : Number.isFinite(enemyAim) && el.dataset.qeEnemyAimX !== ""
+        : el.dataset.qeEnemyAimX !== "" && Number.isFinite(enemyAim)
           ? enemyAim
           : rect.width * 0.5;
       send("pointermove", Math.max(18, Math.min(rect.width - 18, targetX)), y, 1);
-      await new Promise(resolve => setTimeout(resolve, 24));
-    }
-    send("pointerup", rect.width * 0.5, y, 0);
-    return {
-      kills: Number(el.dataset.qeKills || 0),
-      wave: Number(el.dataset.qeWave || 0),
-      bossDefeats: Number(el.dataset.qeBossDefeats || 0),
-      bossPhases: (el.dataset.qeBossPhases || "").split(",").filter(Boolean).map(Number),
-      gameOver: el.dataset.qeGameOver === "true",
+      window.setTimeout(tick, 24);
     };
+    send("pointerdown", rect.width * 0.5, y, 1);
+    tick();
   });
 
   await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeKills || 0)), { timeout: 45000 }).toBeGreaterThanOrEqual(8);
@@ -1571,7 +1579,7 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
   await expect.poll(() => canvas.evaluate(el => (el.dataset.qeBossPhases || "").split(",").includes("3")), { timeout: 30000 }).toBe(true);
   await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeBossDefeats || 0)), { timeout: 30000 }).toBeGreaterThanOrEqual(1);
 
-  const result = await playLoop;
+  const result = await canvas.evaluate(() => window.__qengineShooterAcceptance?.result);
   expect(result.kills).toBeGreaterThanOrEqual(8);
   expect(result.bossPhases).toEqual(expect.arrayContaining([1, 2, 3]));
   expect(result.bossDefeats).toBeGreaterThanOrEqual(1);
