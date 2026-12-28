@@ -15,7 +15,7 @@ import {
   getAiClient,
   getTtsClient,
 } from './server/geminiClient.ts';
-import { analyzeConceptPrompt } from './server/conceptIntelligence.ts';
+import { analyzeConceptPrompt, compileConceptToUniversalGameDNA } from './server/conceptIntelligence.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
 import { buildCreativeVariationPlan } from './server/creativeVariation.ts';
 import { visualTierForQualityPreset } from './src/lib/visualLexicon.ts';
@@ -549,7 +549,7 @@ const MAX_ASSIST_CACHE_ENTRIES = 32;
 const ASSIST_CACHE_TTL_MS = 10 * 60_000;
 const assistCache = new Map<
   string,
-  { mode: string; concept: ReturnType<typeof analyzeConceptPrompt>; suggestion: Record<string, unknown>; expiresAt: number }
+  { mode: string; concept: ReturnType<typeof analyzeConceptPrompt>; gameDNA: ReturnType<typeof compileConceptToUniversalGameDNA>['dna']; semanticCoverage: ReturnType<typeof compileConceptToUniversalGameDNA>['coverage']; suggestion: Record<string, unknown>; expiresAt: number }
 >();
 
 function getCachedAssist(key: string) {
@@ -566,7 +566,7 @@ function getCachedAssist(key: string) {
 
 function setCachedAssist(
   key: string,
-  entry: { mode: string; concept: ReturnType<typeof analyzeConceptPrompt>; suggestion: Record<string, unknown> }
+  entry: { mode: string; concept: ReturnType<typeof analyzeConceptPrompt>; gameDNA: ReturnType<typeof compileConceptToUniversalGameDNA>['dna']; semanticCoverage: ReturnType<typeof compileConceptToUniversalGameDNA>['coverage']; suggestion: Record<string, unknown> }
 ) {
   if (assistCache.has(key)) assistCache.delete(key);
   assistCache.set(key, { ...entry, expiresAt: Date.now() + ASSIST_CACHE_TTL_MS });
@@ -1602,6 +1602,7 @@ app.post(
     }
 
     const concept = analyzeConceptPrompt(prompt);
+    const compiledConcept = compileConceptToUniversalGameDNA(concept);
     const dim = concept.constraints.dimensions.includes('3D') || attachedAssets.some((a) => a.role === 'model-3d')
       ? '3D'
       : '2D';
@@ -1632,6 +1633,8 @@ app.post(
       res.json({
         mode: cachedAssist.mode,
         concept: cachedAssist.concept,
+        gameDNA: cachedAssist.gameDNA,
+        semanticCoverage: cachedAssist.semanticCoverage,
         suggestion: cachedAssist.suggestion,
         cached: true,
       });
@@ -1645,6 +1648,8 @@ app.post(
       res.json({
         mode: 'concept-heuristic',
         concept,
+        gameDNA: compiledConcept.dna,
+        semanticCoverage: compiledConcept.coverage,
         suggestion: buildHeuristicSuggestion(),
         cached: false,
       });
@@ -1657,6 +1662,8 @@ app.post(
         `Prompt: ${prompt}`,
         `Include Godot 4 architecture: ${includeGodot ? 'yes' : 'no'}`,
         `Concept analysis intent=${concept.intent}, score=${concept.qualityScore}%`,
+        `Validated canonical Game DNA (heuristic evidence only): ${JSON.stringify(compiledConcept.dna)}`,
+        `Semantic coverage: ${compiledConcept.coverage.observed.join(', ')}; unresolved: ${compiledConcept.coverage.unresolved.join('; ')}`,
         qualityDirective,
         assetCtx.promptSection,
         indexed ? `Matched Godot modules: ${indexed.subsystems.map((s) => s.name).join(', ')}` : '',
@@ -1685,12 +1692,16 @@ app.post(
       setCachedAssist(assistCacheKey, {
         mode: 'gemini-4-hydrogen',
         concept,
+        gameDNA: compiledConcept.dna,
+        semanticCoverage: compiledConcept.coverage,
         suggestion: parsed as unknown as Record<string, unknown>,
       });
       if (!assistSignal.aborted && !res.destroyed) {
         res.json({
           mode: 'gemini-4-hydrogen',
           concept,
+          gameDNA: compiledConcept.dna,
+          semanticCoverage: compiledConcept.coverage,
           suggestion: parsed,
           cached: false,
         });
@@ -1702,6 +1713,8 @@ app.post(
         res.json({
           mode: 'concept-heuristic-fallback',
           concept,
+          gameDNA: compiledConcept.dna,
+          semanticCoverage: compiledConcept.coverage,
           suggestion: buildHeuristicSuggestion(),
           cached: false,
         });
