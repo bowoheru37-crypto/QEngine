@@ -2809,3 +2809,8 @@ The documentation-only follow-up head `81355e2597048dc66eb379ad84c9178474e2c677`
 - Added regression tests for Indonesian prompts retrieving the correct built-in character-turnaround, image/texture QA and audio-production skills while excluding unrelated audio guidance from the turnaround query.
 - Alias mapping affects retrieval terms only; it does not rewrite the user's brief, override explicit constraints, modify model weights or introduce an embedding/network dependency.
 - Exact-head CI and documentation updates are pending; keep PR #120 Draft and `main` unchanged until the full branch and cross-PR acceptance gates pass.
+
+
+## 2026-12-28 — Visual Lexicon current-head verification
+
+PR #120 current implementation head `fe46f58264aa0204ee1017f70986e60340cb9f31` passed all six workflow families: Validate (`52219419123`), Web E2E (`52219418998`), Agent API Container (`52219419004`), MCP Bridge (`52219419210`), Secret Scanning (`52219419266`) and Build/Deploy (`52219419078`). The run set includes the latest bilingual lexical skill-retrieval changes. A PR comment records the exact-head evidence and manual gates. The ledger was updated. Automated CI does not replace live local-model inference, bilingual retrieval evaluation, eight-view human review, Godot editor PBR round-trip or physical low-entry Android profiling. PR #120 remains Draft; main unchanged.
