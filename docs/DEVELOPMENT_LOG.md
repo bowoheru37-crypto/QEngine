@@ -3215,3 +3215,14 @@ Exact SHA `1f01afd9bc760595e6b1162a64b1426cde88d24f` on PR #122 passed all six G
 - E2E job `161992577621`: PWA 38/38 and root React mobile/game/offline suite 32/32 passed; Godot 4.8 headless fixture smoke passed. Space Boss Shooter browser acceptance covers the actual generated runtime and verifies firing, wave/boss progression, phases, boss defeat and wave advance.
 - Three-run Lighthouse: Performance 98/99/98; Accessibility/Best Practices/SEO 100; median LCP 1,971.84 ms; CLS/TBT 0; unused JS 54,265 B (62.17% below baseline); Guest route Firebase Auth transfer 0 B.
 - P0 is **automated-code/browser verified**, not yet fully device-accepted. Issue #118 stays OPEN pending physical low-entry Android/itel A70 touch, memory, frame pacing, thermal and lifecycle/recovery checks. PR #122 stays Draft/open; `main` unchanged. Do not claim physical-device acceptance or merge before evidence.
+
+
+## 2026-12-29 — Prompt-to-Game full-domain semantic bridge
+
+- Added genre and hybrid-genre recognition plus objective, scene, audio, camera, physics, AI/NPC, HUD, UI and IO signal extraction.
+- Added independent `gameDimension`, `sceneDimensions` and `modelDimensions` so asset/scene dimensions do not overwrite the requested gameplay dimension. Added 2D/3D model intent to Game DNA.
+- Added typed scene graph, camera behavior, interface input/output and model-dimension validation. Voice commands are input; haptics are output.
+- Compiled semantic analysis into canonical Universal Game DNA and injected it into AI Assist and the primary generation prompt for browser and Godot paths. Conflicting primary game dimensions are rejected with a clarification response instead of guessed.
+- Offline preflight now explicitly clarifies newly recognized unsupported genres; existing supported offline archetypes remain unchanged.
+- Source commit verified: `32aa394166d2555aaef0570123f6b9c3e33bc7eb`. Exact-head CI: 6/6 workflows PASS; IndexedDB 10/10, PWA 38/38, root React E2E 32/32, Godot 4.8 headless PASS; Lighthouse median Performance 99, LCP 1,907.53 ms, CLS/TBT 0, unused JS reduction 62.17%.
+- This is semantic-contract and pipeline integration evidence, **not** proof that every genre or every generated 2D/3D runtime is accepted. Keep the remaining runtime, asset-quality, low-end Android and human gameplay gates open.
