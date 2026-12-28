@@ -3167,3 +3167,11 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Verification: Build/Deploy `52315726840`, MCP Bridge `52315726927`, and Secret Scanning `52315726810` passed on earlier source/test head `853181f909ee1572ac7f1a0baaf91017da647fea`. Validate `52315726875` and Agent API `52315726898` were still running at last inspection; E2E `52315726876` was cancelled during runner setup. The final docs-inclusive head will require its own complete six-workflow run; no exact-head pass is claimed here.
 - Remaining #96 acceptance: verify configured Firebase startup with a real persisted SDK session, Android OAuth redirect completion, signed-in generation and Guest gating; physical-device behavior remains unverified. Keep issue #96 open until evidence is recorded.
 - Current source/test head before this documentation update: `6d07a6ced434c2ec191cfc42e69176ed522eed99`. PR #122 remains Draft/open; `main` unchanged. No merge or production deployment.
+
+
+## 2026-12-29 — Boss Shooter acceptance-driver correction (Issue #118)
+
+- Previous exact head `f88e7b75c65e6df14d3b7b1dc3867f1c9d058c5b`, run `52340928778`: 5/6 workflow families passed; the single failure was the root-mobile Space Boss Shooter acceptance. IndexedDB, PWA, security, build, MCP bridge, agent API, validation and three-run Lighthouse gates passed in that run.
+- Playwright telemetry recorded `kills=8`, `bossPhases=[1,2,3]`, `bossDefeats=0`, `lives=0`, `enemyDamage=0`, `hostileDamage=3`, `difficulty=1`. Screenshot showed the test driver at the arena edge, outside the boss hitbox.
+- Corrective test commit `54ed166754ac6b965fcdff3d1767b795b48b9a1a`: move test actor to 45% arena height and preserve the boss firing lane whenever a candidate stays outside the 20px collision envelope; only use an out-of-lane dodge when all boss lanes are unsafe. No victory requirement changed and no production damage tuning was made.
+- Current status: this new head must complete its own exact-head six-workflow CI. Keep PR #122 Draft/open; leave `main` untouched; issue #118 OPEN until boss defeat, wave 2, remaining lives and no game-over are all observed.
