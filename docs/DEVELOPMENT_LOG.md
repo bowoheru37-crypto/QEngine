@@ -3027,5 +3027,13 @@ PR #120 current implementation head `fe46f58264aa0204ee1017f70986e60340cb9f31` p
 - Created `integration/qengine-pr119-pr120-reconcile` from the latest PR #119 branch head.
 - Reconciled overlapping files by preserving both feature sets: gameplay intent/refinement and shooter runtime from PR #119; Visual Lexicon tier/tag/role/runtime-budget integration from PR #120. Shared quality preset is propagated through online creative variation, offline generation and Asset Studio.
 - Copied PR #120's non-overlapping canonical modules/tests/docs and retained PR #119's safe error handling, offline genre clarification, shooter mechanics, and concise Mungil Workbench status copy.
-- PR #121 is only a conflict probe and is not the delivery PR. A combined Draft PR against main will be created after the integration tree is verified. Do not merge parent PRs independently.
+- PR #121 was a conflict probe and is closed without merge. The combined delivery is Draft PR #122 against `main`; do not merge parent PRs #119/#120 independently.
 - No change to main. Exact-head six-workflow CI and focused regression tests are mandatory before promotion.
+
+
+## 2026-12-28 — Mungil user-facing status and asset-format audit
+
+- Diagnosed PR #122's previous Chromium E2E failure: stale test expectations asserted internal MGB1/MGB2 diagnostics after successful runtime values had already been produced. Updated tests to assert the concise user-facing status while retaining runtime result and import/export checks.
+- Simplified ordinary Mungil success statuses for source, bytecode, WASM, typed JSON and minification. Removed raw byte counts, instruction counts, compiler labels and WebAssembly implementation wording from the ordinary status surface. Detailed developer inspection and secure WASM import restrictions remain unchanged.
+- Audited current asset capability boundaries across legacy game attachment, typed asset records, Project Asset Library and project ZIP. Documented the mismatch in `docs/QENGINE_ASSET_FORMAT_ACCEPTANCE_MATRIX.md` and issue #36; no allowlist was widened in this pass.
+- CI status must be checked against the final exact PR #122 head after this documentation update. No merge, issue closure or physical-device acceptance is implied.
