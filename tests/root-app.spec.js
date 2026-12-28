@@ -308,7 +308,7 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
     "base64"
   );
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
-  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.svg,.mp3,.ogg,.wav");
+  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac");
 
   // Browser accept filters are only a UX hint: a crafted file selection must
   // still be rejected by byte-level format inspection before IndexedDB writes.
@@ -845,7 +845,7 @@ test("Project Asset Studio remains usable on a narrow mobile viewport and detect
     "base64"
   );
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
-  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.svg,.mp3,.ogg,.wav");
+  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac");
   await input.setInputFiles({ name: "mobile.png", mimeType: "image/png", buffer: png });
   await expect(page.getByRole("button", { name: "mobile.png" })).toBeVisible();
   await expect(page.locator('img[alt="mobile.png"]')).toBeVisible();
