@@ -18,6 +18,7 @@ import {
 import { analyzeConceptPrompt } from './server/conceptIntelligence.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
 import { buildCreativeVariationPlan } from './server/creativeVariation.ts';
+import { visualTierForQualityPreset } from './src/lib/visualLexicon.ts';
 import { createProceduralRefinementSchedule, refineProceduralShader } from './src/lib/proceduralRefinement.ts';
 import { buildFrontierRefinementPrompt, FRONTIER_REFINEMENT_SYSTEM_INSTRUCTION, getFrontierRefinementPasses } from './server/frontierRefinement.ts';
 import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isGeminiAllowed, isGeminiFreeTierConfirmed, isOpenAIAllowed } from './server/aiProvider.ts';
@@ -857,11 +858,13 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
   });
   // Each generation gets a fresh bounded art-direction salt. The plan is replayable
   // when its seed/index are retained, while explicit user constraints stay locked.
+  const activeQualityPreset = parseQualityPreset(input.qualityPreset);
   const creativeVariation = buildCreativeVariationPlan({
     prompt: input.prompt,
     visualStyle: input.visualStyle,
     seed: randomInt(0, 0x7fffffff),
     variationIndex: randomInt(0, 1_000_000),
+    visualTier: visualTierForQualityPreset(activeQualityPreset),
   });
 
   // Reuse the canonical concept analyzer in the online path so genre/mechanic
@@ -880,7 +883,6 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
     'HONESTY RULE: Do not claim a mechanic, mode, multiplayer feature, progression system, or asset pipeline that is not actually implemented in the delivered runtime. Surface unavoidable assumptions and limitations in the game summary.',
   ].join('\\n');
 
-  const activeQualityPreset = parseQualityPreset(input.qualityPreset);
   const qualityDirective = buildGeminiQualityPresetDirective(activeQualityPreset, dimension, input.targetFps);
   const bundledAssets = input.assets || [];
   const assetPromptCtx = buildGeminiAssetPromptContext(bundledAssets);
