@@ -197,7 +197,7 @@ export const MungilWorkbenchView: React.FC = () => {
         setSurroundWavBytes(nextSurroundWavBytes);
         setPngBytes(nextPngBytes);
         setResult(runMungilBytecode(output.bytecode, { params }));
-        setDiagnostic(`Compile berhasil · ${output.instructionCount} instruksi · bytecode MGB${output.bytecodeVersion} · WASM MVP + Audio 3D HRTF + WebGL 2D/3D + WebP/WebM siap.`);
+        setDiagnostic('Program berhasil dijalankan.');
         void verifyWasmParity(output.wasm, params);
       } else {
         const compiledProgram = compileMungilTypedProgramSource(typedSource);
@@ -222,8 +222,8 @@ export const MungilWorkbenchView: React.FC = () => {
         });
         setDiagnostic(
           nativeBridge.ok && nativeBridge.nativeCompile
-            ? `Compile Typed IR berhasil · ${compiledProgram.optimizedProgram.functions.length} fungsi · tipe ${execResult.type} · MGB2 ${nativeBridge.nativeCompile.compactBytecode.byteLength} B · WASM ${nativeBridge.nativeCompile.wasmBytes} B.`
-            : `Compile Typed IR berhasil · ${compiledProgram.optimizedProgram.functions.length} fungsi · tipe ${execResult.type} · ${execResult.steps} langkah VM.`
+            ? 'Program berhasil diperiksa dan dijalankan.'
+            : 'Program berhasil diperiksa dan dijalankan.'
         );
       }
     } catch (error) {
@@ -240,7 +240,7 @@ export const MungilWorkbenchView: React.FC = () => {
         setTypedProgram(null);
         setTypedResult(null);
       }
-      setDiagnostic(error instanceof Error ? error.message : 'Compile gagal.');
+      setDiagnostic('Program belum dapat dijalankan. Periksa sintaks lalu coba lagi.');
     } finally {
       setBusy(false);
     }
@@ -262,7 +262,7 @@ export const MungilWorkbenchView: React.FC = () => {
       setWasmResult(null);
       setDiagnostic(`Source diperkecil dari ${before} B menjadi ${after} B (${before > 0 ? Math.round(((before - after) / before) * 100) : 0}% lebih ringkas).`);
     } catch (error) {
-      setDiagnostic(error instanceof Error ? error.message : 'Minify source gagal.');
+      setDiagnostic('Program belum dapat diringkas. Periksa sintaks lalu coba lagi.');
     }
   };
 
@@ -278,7 +278,7 @@ export const MungilWorkbenchView: React.FC = () => {
     setPngBytes(null);
     setResult(null);
     setWasmResult(null);
-    setDiagnostic(`Preset ${label} dimuat. Klik Compile & Run untuk verifikasi MGB2, WASM32, C99, WebGL 2D/3D, WAV, PNG & WebVTT.`);
+    setDiagnostic(`Contoh ${label} siap. Jalankan untuk melihat hasilnya.`);
   };
 
   const importFile = async (file?: File) => {
@@ -358,7 +358,7 @@ export const MungilWorkbenchView: React.FC = () => {
         setTypedProgram(null);
         setTypedResult(null);
       }
-      setDiagnostic(error instanceof Error ? error.message : 'Import gagal.');
+      setDiagnostic('File belum dapat dibuka. Periksa format dan isinya lalu coba lagi.');
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -369,8 +369,8 @@ export const MungilWorkbenchView: React.FC = () => {
     setMode(nextMode);
     setDiagnostic(
       nextMode === 'bytecode'
-        ? 'Mode Bytecode VM & WASM aktif. Klik Compile & Run untuk menghasilkan MGB1/MGB2, WASM32, dan C99.'
-        : 'Mode Typed Functions (f64/bool) & JSON IR aktif. Klik Compile & Run untuk memvalidasi tipe dan menurunkan ke MGB2/WASM32.'
+        ? 'Mode program dasar aktif. Jalankan untuk melihat hasilnya.'
+        : 'Mode fungsi bertipe aktif. Jalankan untuk memeriksa program.'
     );
   };
 
@@ -799,9 +799,9 @@ export const MungilWorkbenchView: React.FC = () => {
                           png: pngBytes ?? undefined,
                         })
                       )
-                      .then(() => setDiagnostic('Paket 15-file Audio 3D, WebP/WebM & WebGL (.zip) berhasil diunduh.'))
+                      .then(() => setDiagnostic('Paket berhasil diunduh.'))
                       .catch((error: unknown) =>
-                        setDiagnostic(error instanceof Error ? error.message : 'Gagal mengekspor paket Web AV.')
+                        setDiagnostic('Paket belum dapat diekspor. Coba lagi.')
                       );
                   }}
                   className="flex min-h-10 items-center justify-between rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 text-xs font-bold text-sky-700 dark:text-sky-300 disabled:opacity-40"
