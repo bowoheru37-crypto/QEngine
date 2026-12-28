@@ -1,4 +1,4 @@
-import { hasPositivePromptMatch } from '../src/lib/promptSemantics.ts';
+import { collectPositivePromptMatches, hasPositivePromptMatch } from '../src/lib/promptSemantics.ts';
 
 export interface ValidatedGeneratedGamePayload {
   title: string;
@@ -138,12 +138,46 @@ function readCleanStringArray(
   return result;
 }
 
+const PRIMARY_GENRE_CONTRACTS = [
+  { id: 'shooter', request: /\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|penembak|menembak)\b/iu, output: /\b(shooter|shmup|bullet hell)\b/iu },
+  { id: 'puzzle', request: /\b(puzzle game|match[ -]?3 game|tile[ -]?matching game|logic game|teka[ -]?teki)\b/iu, output: /\b(puzzle|match[ -]?3|logic)\b/iu },
+  { id: 'runner', request: /\b(endless runner|runner game|game pelari)\b/iu, output: /\b(runner|endless run)\b/iu },
+  { id: 'tower-defense', request: /\b(tower[ -]?defen[cs]e|pertahanan menara)\b/iu, output: /\b(tower[ -]?defen[cs]e)\b/iu },
+  { id: 'survival-arena', request: /\b(survival arena|arena survival|action arena)\b/iu, output: /\b(survival arena|arena survival|action arena)\b/iu },
+  { id: 'platformer', request: /\b(platformer game|platform game)\b/iu, output: /\b(platformer|platform game)\b/iu },
+  { id: 'racing', request: /\b(racing game|race game|kart racer)\b/iu, output: /\b(racing|racer)\b/iu },
+  { id: 'sports', request: /\b(sports game|football game|soccer game|basketball game|tennis game)\b/iu, output: /\b(sports|football|soccer|basketball|tennis)\b/iu },
+  { id: 'fighting', request: /\b(fighting game|arena fighter|beat[ -]?em[ -]?up)\b/iu, output: /\b(fighting|fighter|beat[ -]?em[ -]?up)\b/iu },
+  { id: 'stealth', request: /\b(stealth game|stealth action game|infiltration game)\b/iu, output: /\b(stealth|infiltration)\b/iu },
+  { id: 'horror', request: /\b(horror game|survival horror game|game horor)\b/iu, output: /\b(horror|horor)\b/iu },
+  { id: 'adventure', request: /\b(adventure game|point[ -]?and[ -]?click adventure|game petualangan)\b/iu, output: /\b(adventure|petualangan)\b/iu },
+  { id: 'strategy', request: /\b(strategy game|real[ -]?time strategy|rts game|turn[ -]?based strategy)\b/iu, output: /\b(strategy|strategi|rts|tactics)\b/iu },
+  { id: 'city-builder', request: /\b(city[ -]?builder game|tycoon game|base[ -]?building game)\b/iu, output: /\b(city[ -]?builder|tycoon|management)\b/iu },
+  { id: 'card-battler', request: /\b(card battler|deck[ -]?builder|collectible card game)\b/iu, output: /\b(card|deck[ -]?builder)\b/iu },
+  { id: 'visual-novel', request: /\b(visual novel|interactive fiction)\b/iu, output: /\b(visual novel|interactive fiction|narrative)\b/iu },
+  { id: 'rhythm', request: /\b(rhythm game|music game|game ritme)\b/iu, output: /\b(rhythm|music)\b/iu },
+  { id: 'moba', request: /\b(moba game|multiplayer online battle arena)\b/iu, output: /\b(moba|multiplayer online battle arena)\b/iu },
+  { id: 'battle-royale', request: /\b(battle royale game)\b/iu, output: /\b(battle royale)\b/iu },
+  { id: 'party', request: /\b(party game|social deduction game)\b/iu, output: /\b(party|social deduction)\b/iu },
+  { id: 'idle', request: /\b(idle game|incremental game|clicker game)\b/iu, output: /\b(idle|incremental|clicker)\b/iu },
+  { id: 'simulation', request: /\b(simulation game|simulator game|game simulasi)\b/iu, output: /\b(simulation|simulator)\b/iu },
+] as const;
 function validateRequestedGameplayIntent(
   prompt: string,
   output: { genre: string; summary: string; controls: string[]; htmlGame: string },
 ): void {
-  const requestsShooter = hasPositivePromptMatch(
-    prompt,
+  const explicitGenreMatches = PRIMARY_GENRE_CONTRACTS.flatMap((contract) =>
+    collectPositivePromptMatches(prompt, contract.request, 1).map((match) => ({
+      contract,
+      index: match.index ?? Number.MAX_SAFE_INTEGER,
+    })),
+  ).sort((left, right) => left.index - right.index);
+  const primaryGenreContract = explicitGenreMatches[0]?.contract;
+  if (primaryGenreContract && !primaryGenreContract.output.test(output.genre)) {
+    throw new Error('GENERATED_GAMEPLAY_GENRE_MISMATCH');
+  }
+
+  const requestsShooter = hasPositivePromptMatch(    prompt,
     /\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\b/iu,
   );
   if (!requestsShooter) return;
