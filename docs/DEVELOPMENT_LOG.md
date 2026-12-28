@@ -2814,3 +2814,11 @@ The documentation-only follow-up head `81355e2597048dc66eb379ad84c9178474e2c677`
 ## 2026-12-28 — Visual Lexicon current-head verification
 
 PR #120 current implementation head `fe46f58264aa0204ee1017f70986e60340cb9f31` passed all six workflow families: Validate (`52219419123`), Web E2E (`52219418998`), Agent API Container (`52219419004`), MCP Bridge (`52219419210`), Secret Scanning (`52219419266`) and Build/Deploy (`52219419078`). The run set includes the latest bilingual lexical skill-retrieval changes. A PR comment records the exact-head evidence and manual gates. The ledger was updated. Automated CI does not replace live local-model inference, bilingual retrieval evaluation, eight-view human review, Godot editor PBR round-trip or physical low-entry Android profiling. PR #120 remains Draft; main unchanged.
+
+
+## 2026-12-28 — PR #120 exact-head CI completed; merge coordination required
+
+- PR #120 head `e42a1c160a92b7291b9d32e886d12e7d45f0c92b`: all six workflows PASS — Validate `52221348243`, Web E2E `52221348174`, Agent API `52221348178`, MCP Bridge `52221348231`, Secret Scanning `52221348189`, Build/Deploy `52221348157`.
+- PR #119 head `c0b3035370ad005af22b5855292f5d86e68917c9`: all six workflow families also PASS. Both PRs remain Draft/unmerged; `main` is unchanged.
+- Reviewed the changed-file sets: both PRs touch shared integration files (`server.ts`, `src/App.tsx`, offline generator and tests, development log and execution ledger). Merge order must not be guessed. Reconcile both changes on a dedicated integration branch and rerun the complete suite on the combined head before promotion.
+- No further source change was made from this pass: automated tests are green, and no additional defect was independently established by the reviewed patches. Remaining proof is live local model inference, perceptual quality/turnaround consistency, Godot PBR round-trip, Web IDE persistence/cancellation/mobile lifecycle, and physical low-entry Android profiling.
