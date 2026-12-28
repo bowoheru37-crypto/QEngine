@@ -102,3 +102,24 @@ test('integration helper fails open on malformed prompts and preserves explicit 
   assert.equal(getOptionalBrowserPlanningGuidance('   ', { enabled: true, includeGodot: false }), null);
   assert.equal(getOptionalBrowserPlanningGuidance(null as unknown as string, { enabled: true, includeGodot: false }), null);
 });
+
+test('browser planning passes validated semantic coverage for all prompt domains into generation guidance', () => {
+  const prompt = 'Build a 2D horror stealth adventure with a forest scene, side-view camera, collision physics, enemy and NPC behavior trees, ambient audio and music, health HUD, inventory menu, touch and keyboard controls, survive and rescue the villagers.';
+  const result = createBrowserPlanningResult(prompt);
+  assert.equal(result.eligible, true);
+  assert.ok(result.scenes.includes('forest'));
+  assert.ok(result.camera.includes('side_view'));
+  assert.ok(result.physics.includes('collision'));
+  assert.ok(result.ai.includes('enemy_ai'));
+  assert.ok(result.ai.includes('npc'));
+  assert.ok(result.audio.includes('ambience'));
+  assert.ok(result.hud.includes('health'));
+  assert.ok(result.ui.includes('inventory'));
+  assert.ok(result.io.includes('touch'));
+  assert.ok(result.objectives.includes('survive'));
+  assert.equal(result.gameDNA.schema, 'qengine.universal-game-dna/v1');
+  assert.ok(result.semanticCoverage.observed.includes('dimension:2D'));
+  for (const signal of ['scenes: forest', 'camera: side_view', 'AI/NPC: enemy_ai', 'HUD: health', 'input/output: keyboard']) {
+    assert.ok(result.guidance.includes(signal), `Missing generation guidance: ${signal}`);
+  }
+});
