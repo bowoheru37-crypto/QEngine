@@ -1,3 +1,15 @@
+## 2026-12-28 — Reconcile stale completion-checklist authority
+
+- Scope: documentation consistency only; align the completion checklist with current PR #122 governance.
+- Files changed: `docs/QENGINE_WEB_COMPLETION_CHECKLIST.md`.
+- Commit: `bc29d34787a6f4462db3b26e7969569b439f4e86`.
+- Tests: documentation-only change; final exact-head CI must be rechecked after all documentation writes.
+- Runtime/source implementation: unchanged in this session.
+- Production deployment/device acceptance: not performed or claimed.
+- Next: verify final PR head and all six workflows; continue unresolved format, gameplay, local-model, Firebase/API and physical low-RAM Android acceptance gates.
+
+---
+
 # QEngine Web Development Log
 
 This file is the persistent handoff record for future QEngine work. Update it after every meaningful repository change, test, deployment attempt, or decision. Read this file before starting a new development session to avoid repeating completed work.
