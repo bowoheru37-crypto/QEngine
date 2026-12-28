@@ -243,7 +243,7 @@ describe('QEngine project asset bundle import/export', () => {
       importedAt: NOW,
       source: 'user-import',
       validation: 'validated',
-      preview: { available: true, mode: 'audio' },
+      preview: { available: true, mode: 'midi' },
       dependencies: [],
     };
     const manifest: QEngineAssetManifestV1 = {
@@ -299,7 +299,7 @@ describe('QEngine project asset bundle import/export', () => {
     const parsed = await parseProjectAssetBundle(archive);
     assert.equal(parsed.files[0].asset.kind, 'midi');
     assert.equal(parsed.files[0].asset.format, 'midi');
-    assert.deepEqual(parsed.files[0].asset.preview, { available: true, mode: 'audio' });
+    assert.deepEqual(parsed.files[0].asset.preview, { available: true, mode: 'midi' });
     assert.equal(parsed.files[0].blob.type, 'audio/midi');
     assert.deepEqual(
       Array.from(new Uint8Array(await parsed.files[0].blob.arrayBuffer())),
