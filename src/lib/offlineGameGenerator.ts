@@ -331,7 +331,22 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
     { label: 'fighting', pattern: /\b(fighting game|game fighting|beat[ -]?em[ -]?up)\b/iu },
     { label: 'sports', pattern: /\b(sports game|football game|soccer game|basketball game|game olahraga)\b/iu },
     { label: 'simulation', pattern: /\b(simulation game|simulator game|game simulasi|farming game|city[ -]?builder)\b/iu },
-    { label: 'stealth', pattern: /\b(stealth game|game stealth)\b/iu },
+    { label: 'stealth', pattern: /\b(stealth|game stealth)\b/iu },
+    { label: 'horror', pattern: /\b(horror|horor|survival horror)\b/iu },
+    { label: 'rhythm', pattern: /\b(rhythm|ritme|music game|game musik)\b/iu },
+    { label: 'real-time strategy', pattern: /\b(real[ -]?time strategy|rts game|rts)\b/iu },
+    { label: 'turn-based strategy', pattern: /\b(turn[ -]?based strategy|4x strategy)\b/iu },
+    { label: 'card battler', pattern: /\b(card battler|deck[ -]?builder|collectible card game|ccg)\b/iu },
+    { label: 'visual novel', pattern: /\b(visual novel|interactive fiction|branching narrative)\b/iu },
+    { label: 'MOBA', pattern: /\b(moba|multiplayer online battle arena)\b/iu },
+    { label: 'battle royale', pattern: /\b(battle royale)\b/iu },
+    { label: 'party game', pattern: /\b(party game|social deduction|deduction game)\b/iu },
+    { label: 'idle game', pattern: /\b(idle game|incremental game|clicker game|idle clicker)\b/iu },
+    { label: 'sandbox', pattern: /\b(sandbox game|creative sandbox|open[ -]?ended sandbox)\b/iu },
+    { label: 'city builder', pattern: /\b(city[ -]?builder|base building|tycoon)\b/iu },
+    { label: 'metroidvania', pattern: /\b(metroidvania)\b/iu },
+    { label: 'survival', pattern: /\b(survival game|survival crafting)\b/iu },
+    { label: 'strategy', pattern: /\b(strategy game|strategi game)\b/iu },
   ];
   const unsupported = unsupportedGenres
     .map((item) => ({ ...item, index: firstPositiveMatchIndex(intentPrompt, item.pattern) }))
