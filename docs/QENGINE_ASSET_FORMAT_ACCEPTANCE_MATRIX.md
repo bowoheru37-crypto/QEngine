@@ -1,12 +1,16 @@
 # QEngine asset-format acceptance matrix
 
-**Audit date:** 2026-12-28  
+**Audit date:** 2026-12-29  
 **Branch:** `integration/qengine-pr119-pr120-reconcile`  
 **Delivery:** Draft PR #122  
-**Scope:** Existing browser/web asset paths only. This matrix distinguishes format recognition from validated end-to-end support.
-**Current verified code/test checkpoint:** `8e347595c0cf62ae7dd3918cbd2ccac3ce5511d4`; MIDI SMF 0/1 PPQN import, event parsing, bounded browser oscillator preview (maximum 30 seconds / 128 note events), explicit canonical `midi` preview mode, and exact-byte ZIP round-trip are implemented. This is not General MIDI/soundfont playback, MIDI editing, SMPTE timing or SMF format 2 support.
-**Latest exact-head verification:** source/test head `8e347595c0cf62ae7dd3918cbd2ccac3ce5511d4` passed all six workflows (Validate `52291002978`, Build/Deploy artifact `52291002813`, Secret Scanning `52291002827`, MCP `52291003069`, Agent API `52291002973`, E2E `52291002958`). Browser checks: IndexedDB 10/10, legacy PWA 38/38, root React 30/30, Godot 4.8 headless and shared-Redis integration passed. Lighthouse three-run medians: Performance 99, LCP 1,932.839 ms, CLS 0, TBT 0 ms; Accessibility/Best Practices/SEO 100; unused JS 54,318 B (62.13% reduction). Pages artifact built/uploaded; deploy/smoke intentionally skipped by PR policy. This is CI evidence only, not production or physical-device acceptance.
-**Current delivery authority:** PR #122 remains Draft/open at source/test head `8e347595c0cf62ae7dd3918cbd2ccac3ce5511d4`; `main` is unchanged. This documentation synchronization creates a new head that must pass the six workflows again.
+**Scope:** Existing browser/web asset paths only. This matrix distinguishes format recognition from validated end-to-end support.  
+**Current source/test checkpoint:** `5595be6e48ee3e0e4e75e93567a92e58fbc784d6`.  
+**Current asset contract:** Project Asset Library intake is still limited to PNG, WebP, GIF, SVG, MP3, OGG, WAV, ADTS AAC, and bounded SMF 0/1 PPQN MIDI. Project ZIP bundle additionally accepts validated project JSON. JPEG, WebM/MP4, GLB/glTF/FBX and standalone TSCN import are not yet end-to-end Project Asset Library capabilities.  
+**Current MIDI boundary:** MIDI remains event data, not recorded audio. The browser preview is a bounded simple Web Audio oscillator (maximum 30 seconds / 128 note events), not a General MIDI/soundfont engine. ZIP round-trip preserves source bytes; editing, SMPTE timing and SMF format 2 are unsupported.  
+**Exact-head CI:** all six workflows passed on `5595be6e48ee3e0e4e75e93567a92e58fbc784d6`: Build/Deploy artifact `52358701365`; Validate `52358701381`; Secret Scanning `52358701497`; MCP Bridge `52358701350`; Agent API Container `52358701432`; Chromium E2E `52358701579`. Build/Deploy's GitHub Pages deployment/smoke stage was skipped by the PR policy; this is not a live production deployment.  
+**Browser/runtime evidence:** root React mobile/game/offline E2E 32/32; IndexedDB asset-store and legacy PWA browser test steps passed; Godot 4.8 headless fixture smoke passed without script/runtime error. The Space Boss Shooter scenario now records a boss defeat, transitions to the next wave and retains its unchanged survival/no-game-over assertions. This CI evidence does not establish physical Android acceptance or Godot Editor visual/material/animation round-trip.  
+**Lighthouse (three runs):** Performance 98/99/99 (median 99); Accessibility/Best Practices/SEO 100 each; LCP 1,984.96/1,878.97/1,879.22 ms (median 1,879.22 ms); CLS 0; TBT 0 ms; unused JavaScript 54,265 B (62.17% below 143,445 B baseline); guest-route Firebase Auth transfer 0 B.  
+**Delivery status:** PR #122 remains Draft/open and mergeable; `main` remains unchanged. This matrix records the verified intake boundary, not full coverage of every typed format.
 
 ## Current implementation boundaries
 
