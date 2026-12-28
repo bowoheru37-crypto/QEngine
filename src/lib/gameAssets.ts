@@ -1169,6 +1169,8 @@ export function playMidiEventsWithWebAudio(events: MidiNoteTuple[]): { stop: () 
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx || !events.length) return { stop: () => {} };
   const ctx = new AudioCtx();
+  // Called directly from the user's Play action so mobile browsers can unlock audio.
+  void ctx.resume().catch(() => {});
   const base = ctx.currentTime + 0.04;
   const activeOscs: OscillatorNode[] = [];
 
