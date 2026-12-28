@@ -2866,3 +2866,9 @@ Scope limitation: this is a classifier correction, not completion of a productio
 - Cleaned the ordinary Mungil Workbench status surface: successful compile/run, mode changes, preset selection, import/export and failures now use short Indonesian user-facing messages rather than exposing implementation strings or raw exceptions.
 - Kept technical inspection in the existing developer workbench/preview areas; did not remove the compiler's diagnostics data or add another diagnostic subsystem.
 - Commit `2a2ae2f7df232697cc0b423267456a5764e2957e` on PR #119. Full six-workflow exact-head CI is required after this UI-only source change; main remains unchanged.
+
+
+## 2026-12-28 — Mungil Workbench UI cleanup regression and repair
+
+- The initial concise status-copy change triggered Validate failure TS6133 because three catch bindings and the export rejection callback were no longer used after raw exception rendering was removed.
+- Fixed the unused bindings in `10240dc42af09656e6d0aada97637c930a87dfa7`. No compiler or runtime contract changed. Record the exact-head rerun separately; prior green CI is not transferable.
