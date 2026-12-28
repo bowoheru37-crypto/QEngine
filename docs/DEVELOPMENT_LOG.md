@@ -2800,3 +2800,12 @@ The documentation-only follow-up head `81355e2597048dc66eb379ad84c9178474e2c677`
 - This exact head verifies deterministic single-view seed replay and term-level Visual Lexicon exclusions across online, offline and local diffusion planning. Negative term constraints do not remove unrelated positive role tags such as `outdoor`.
 - The automated gates are complete for this head. Manual acceptance remains open: real user-owned local image/video model inference and visual review; actual eight-view identity/anatomy/silhouette/occlusion/camera inspection; Godot editor PBR save/reopen/export; physical low-entry Android RAM/frame-time/thermal/cancellation/recovery profiling.
 - Main remains unchanged; PR #120 remains Draft. Do not close linked issues or claim frontier-model/photorealistic parity from CI.
+
+
+## 2026-12-28 — Bilingual local AI skill retrieval
+
+- Added a bounded Indonesian-to-English alias normalization layer to the existing lexical retrieval path in `src/lib/aiLearningMemory.ts`; the canonical memory store and BM25/cosine ranking remain unchanged.
+- Covered production vocabulary for eight-direction/camera/perspective/handedness, silhouette, lighting, texture/tile/sprite-sheet/seam, environment, music, sound and animation.
+- Added regression tests for Indonesian prompts retrieving the correct built-in character-turnaround, image/texture QA and audio-production skills while excluding unrelated audio guidance from the turnaround query.
+- Alias mapping affects retrieval terms only; it does not rewrite the user's brief, override explicit constraints, modify model weights or introduce an embedding/network dependency.
+- Exact-head CI and documentation updates are pending; keep PR #120 Draft and `main` unchanged until the full branch and cross-PR acceptance gates pass.

@@ -261,3 +261,13 @@ The documentation/status follow-up head `81355e2597048dc66eb379ad84c9178474e2c67
 - This exact head verifies deterministic single-view seed replay and term-level Visual Lexicon exclusions across online, offline and local diffusion planning. Negative term constraints do not remove unrelated positive role tags such as `outdoor`.
 - The automated gates are complete for this head. Manual acceptance remains open: real user-owned local image/video model inference and visual review; actual eight-view identity/anatomy/silhouette/occlusion/camera inspection; Godot editor PBR save/reopen/export; physical low-entry Android RAM/frame-time/thermal/cancellation/recovery profiling.
 - Main remains unchanged; PR #120 remains Draft. Do not close linked issues or claim frontier-model/photorealistic parity from CI.
+
+
+## Continuation — bilingual local skill retrieval
+
+- [x] Add bounded Indonesian lexical aliases to the existing local AI retrieval path.
+- [x] Add focused retrieval tests for turnaround, image/texture and audio skill notes.
+- [x] Document that aliases affect retrieval only and never rewrite prompt constraints.
+- [ ] Run exact-head validation, build, API/MCP, secret scan and desktop/mobile E2E.
+- [ ] Recheck PR #119 overlap before any integration or promotion.
+- [ ] Keep live model, perceptual eight-view and physical low-end Android acceptance open.

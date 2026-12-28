@@ -228,3 +228,29 @@ test('hybrid BM25 and cosine retrieval ranks multi-term relevance above repeated
   assert.ok(strong.score > stuffed.score);
   assert.ok(strong.score >= 0.12 && strong.score <= 1);
 });
+
+
+test('built-in production skills retrieve from Indonesian visual-production prompts', () => {
+  const memory = createEmptyAiLearningMemory(1);
+  const turnaround = buildAiLearningContext(
+    memory,
+    'Buat delapan arah karakter dengan kamera perspektif konsisten, pertahankan siluet dan tangan kiri.',
+    2000,
+  );
+  assert.match(turnaround, /Eight-direction character and camera continuity/i);
+  assert.doesNotMatch(turnaround, /Game music, ambience and SFX production/i);
+
+  const image = buildAiLearningContext(
+    memory,
+    'Buat lembar sprite dan tekstur ubin seamless tanpa jahitan, dengan pencahayaan merata.',
+    2000,
+  );
+  assert.match(image, /Image and game-texture artifact QA/i);
+
+  const audio = buildAiLearningContext(
+    memory,
+    'Buat musik dan suara efek untuk animasi game.',
+    2000,
+  );
+  assert.match(audio, /Game music, ambience and SFX production/i);
+});

@@ -151,8 +151,31 @@ function tokens(value: string, limit = 48): string[] {
   )].slice(0, limit);
 }
 
+const RETRIEVAL_TOKEN_ALIASES: Readonly<Record<string, string>> = {
+  arah: 'direction',
+  delapan: 'eight',
+  kamera: 'camera',
+  perspektif: 'perspective',
+  tangan: 'hand',
+  kiri: 'left',
+  kanan: 'right',
+  konsisten: 'consistent',
+  siluet: 'silhouette',
+  pencahayaan: 'lighting',
+  tekstur: 'texture',
+  ubin: 'tile',
+  lembar: 'sheet',
+  jahitan: 'seam',
+  bayangan: 'shadow',
+  musik: 'music',
+  suara: 'sound',
+  animasi: 'animation',
+  lingkungan: 'environment',
+};
+
 function retrievalTokenSequence(value: string, limit = 128): string[] {
   return (value.toLocaleLowerCase('id').match(/[\p{L}\p{N}]{2,}/gu) ?? [])
+    .map((token) => RETRIEVAL_TOKEN_ALIASES[token] ?? token)
     .filter((token) => !MEMORY_STOP_WORDS.has(token))
     .slice(0, limit);
 }
