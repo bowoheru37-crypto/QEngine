@@ -2865,3 +2865,14 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Added regression tests for Indonesian prompts retrieving the correct built-in character-turnaround, image/texture QA and audio-production skills while excluding unrelated audio guidance from the turnaround query.
 - Alias mapping affects retrieval terms only; it does not rewrite the user's brief, override explicit constraints, modify model weights or introduce an embedding/network dependency.
 - Exact-head CI and documentation updates are pending; keep PR #120 Draft and `main` unchanged until the full branch and cross-PR acceptance gates pass.
+
+
+## 2026-12-28 — Current-head CI and local-AI retrieval checkpoint
+
+- PR #120 / branch `feat/visual-lexicon-ecosystem-v1`; verified implementation head before this documentation checkpoint: `fe46f58264aa0204ee1017f70986e60340cb9f31`; base `main`: `d86052716b06577143fcc22fda04293c2aae2529`.
+- All six workflow families passed on that exact implementation head: Validate `52219419123`; E2E `52219418998`; Agent API Container `52219419004`; MCP Bridge `52219419210`; Secret Scanning `52219419266`; Build/Deploy `52219419078`.
+- This includes the bilingual Indonesian-to-English lexical retrieval alias changes in the existing AI learning-memory path. Automated tests do not establish embedding/retrieval quality on real user prompts or real neural image/video output.
+- PR #120 remains Draft and unmerged. Main was not modified. A verification comment with run IDs and remaining acceptance gates was added to PR #120.
+- Remaining P0/manual acceptance: user-owned local model inference and output review; measured bilingual semantic retrieval precision/recall; human eight-view identity/anatomy/silhouette/occlusion/framing/camera review; Godot editor PBR import/save/reopen/export; physical low-entry Android RAM/frame-time/thermal/cancellation/recovery profiling.
+- Cross-PR coordination remains required with PR #119 (gameplay intent, user-facing error sanitization and diagnostic PII redaction). Do not transfer #119 CI receipts to a later SHA or merge either PR based on unrelated passing workflows.
+- Next action: use a representative Indonesian/English prompt evaluation set and the actual configured local model; record model/runtime/device identity, seeds, outputs, resource measurements and reviewer findings without storing credentials or raw diagnostic PII. Keep strict local-only routing fail-closed; no silent remote fallback.
