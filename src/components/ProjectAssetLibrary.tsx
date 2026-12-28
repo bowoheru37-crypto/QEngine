@@ -224,7 +224,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           note,
           Math.max(0.05, Math.min(4, duration, 30 - start)),
           velocity,
-        ]);
+        ] as MidiNoteTuple);
       if (previewEvents.length === 0) {
         setError('Tidak ada not yang dapat diputar pada pratinjau ini.');
         return;
