@@ -46,6 +46,7 @@ export interface CameraProfile {
   projection: CameraProjection;
   fov?: number;
   follow?: 'none' | 'target' | 'spring' | 'rail' | 'scripted';
+  behaviors?: string[];
   smoothing?: number;
   lookAhead?: number;
   collisionAvoidance?: boolean;
@@ -340,6 +341,7 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   else {
     if (!['first-person', 'third-person', 'top-down', 'isometric', 'side-view', 'fixed', 'free', 'hybrid', 'unspecified'].includes(String(camera.view))) add('camera.view', 'camera.view.invalid', 'Unsupported camera view.');
     if (!['perspective', 'orthographic', 'hybrid', 'unspecified'].includes(String(camera.projection))) add('camera.projection', 'camera.projection.invalid', 'Unsupported camera projection.');
+    if (camera.behaviors !== undefined && (!Array.isArray(camera.behaviors) || camera.behaviors.some((item) => !isNonEmptyString(item)))) add('camera.behaviors', 'camera.behaviors.invalid', 'Camera behaviors must be an array of non-empty strings.');
     if (camera.fov !== undefined && (!isFiniteNumber(camera.fov) || camera.fov <= 0 || camera.fov >= 180)) add('camera.fov', 'number.range', 'FOV must be greater than 0 and less than 180 degrees.');
     if (camera.zoomRange !== undefined && (!Array.isArray(camera.zoomRange) || camera.zoomRange.length !== 2 || !camera.zoomRange.every(isFiniteNumber) || camera.zoomRange[0] > camera.zoomRange[1])) add('camera.zoomRange', 'range.invalid', 'Zoom range must be an ordered pair of finite numbers.');
   }
