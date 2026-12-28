@@ -673,3 +673,50 @@ test('local diffusion negative prompts merge user exclusions before lexicon cons
   assert.ok(negative.length <= 1200);
   assert.throws(() => buildLocalDiffusionNegativePrompt('scene', 'scene', '', 'balanced', 9000), /NEGATIVE_BUDGET/);
 });
+
+
+test('local diffusion prompt planning preserves the mapped Visual Lexicon tier', () => {
+  const prompt = 'A rainy neon night city with wet asphalt and reflective vehicles';
+  const potato = buildLocalDiffusionVisualDirection(prompt, 'scene', 'potato');
+  const cinematic = buildLocalDiffusionVisualDirection(prompt, 'scene', 'cinematic');
+  assert.equal(potato.tier, 'potato');
+  assert.equal(cinematic.tier, 'cinematic');
+  const promptText = buildLocalDiffusionPrompt(prompt, 'scene', 'front-right-45', 91, prompt, '', 'potato');
+  assert.match(promptText, /Visual Lexicon v2 \(potato;/);
+});
+
+
+test('local diffusion Visual Lexicon tags do not reintroduce negated preset features', () => {
+  const direction = buildLocalDiffusionVisualDirection(
+    'A rainy neon night city, but no neon, no rain and no wet street reflections.',
+    'scene',
+    'balanced',
+  );
+  assert.ok(!direction.tags.includes('neon'));
+  assert.ok(!direction.tags.includes('rain'));
+  assert.ok(!direction.tags.includes('wet'));
+  assert.ok(direction.tags.includes('night'));
+});
+
+
+test('Visual Lexicon role tags prioritize props, HUD and VFX without leaking character anatomy', () => {
+  const prop = buildLocalDiffusionVisualDirection('A scratched steel key prop with a wooden handle', 'prop', 'balanced');
+  assert.ok(prop.tags.includes('props'));
+  assert.ok(prop.tags.includes('metal'));
+  assert.ok(prop.selectedTermIds.includes('edgeWear'));
+  assert.ok(!prop.selectedTermIds.includes('skinPores'));
+
+  const hud = buildLocalDiffusionVisualDirection('A health bar and inventory panel HUD', 'hud', 'balanced');
+  assert.ok(hud.tags.includes('poster'));
+  assert.ok(hud.selectedTermIds.includes('negativeSpace'));
+  assert.ok(!hud.selectedTermIds.includes('skinPores'));
+
+  const vfx = buildLocalDiffusionVisualDirection('A smoke explosion with sparks', 'vfx', 'balanced');
+  assert.ok(vfx.tags.includes('particles'));
+  assert.ok(vfx.selectedTermIds.some((id) => ['softParticles', 'flipbookSmoke', 'stretchedSparks', 'shockwave', 'debrisChunks'].includes(id)));
+  assert.ok(!vfx.selectedTermIds.includes('skinPores'));
+
+  const sprite = buildLocalDiffusionVisualDirection('A gold coin sprite', 'sprite', 'balanced');
+  assert.ok(!sprite.tags.includes('character'));
+  assert.ok(!sprite.selectedTermIds.includes('skinPores'));
+});
