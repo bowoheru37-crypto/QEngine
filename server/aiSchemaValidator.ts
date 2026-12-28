@@ -139,10 +139,10 @@ function readCleanStringArray(
 }
 
 const PRIMARY_GENRE_CONTRACTS = [
-  { id: 'shooter', request: /\b(shooter\b(?!\s+(?:mechanics?|style|like|inspired|hud|theme))|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|penembak(?: game)?|game menembak)\b/iu, output: /\b(shooter|shmup|bullet hell)\b/iu },
+  { id: 'shooter', request: /\b(shooter\b(?![\s-]+(?:mechanics?|style|like|inspired|hud|theme))|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|penembak(?: game)?|game menembak)\b/iu, output: /\b(shooter|shmup|bullet hell)\b/iu },
   { id: 'puzzle', request: /\b(puzzle game|match[ -]?3 game|tile[ -]?matching game|logic game|teka[ -]?teki)\b/iu, output: /\b(puzzle|match[ -]?3|logic)\b/iu },
   { id: 'runner', request: /\b(endless runner|runner game|game pelari)\b/iu, output: /\b(runner|endless run)\b/iu },
-  { id: 'tower-defense', request: /\b(tower[ -]?defen[cs]e|pertahanan menara)\b/iu, output: /\b(tower[ -]?defen[cs]e)\b/iu },
+  { id: 'tower-defense', request: /\b(tower[ -]?defen[cs]e\b(?!\s+(?:hud|theme|inspired|mechanics?|style|assets?))|pertahanan menara)\b/iu, output: /\b(tower[ -]?defen[cs]e)\b/iu },
   { id: 'survival-arena', request: /\b(survival arena|arena survival|action arena)\b/iu, output: /\b(survival arena|arena survival|action arena)\b/iu },
   { id: 'platformer', request: /\b(platformer game|platform game)\b/iu, output: /\b(platformer|platform game)\b/iu },
   { id: 'racing', request: /\b(racing game|race game|kart racer)\b/iu, output: /\b(racing|racer)\b/iu },
