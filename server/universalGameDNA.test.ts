@@ -274,3 +274,16 @@ test('validates art model-dimension intent records', () => {
   dna.art.modelDimensions[0]!.dimension = '4D' as never;
   assert.ok(validateUniversalGameDNA(dna).issues.some((issue) => issue.code === 'art.model_dimension.invalid'));
 });
+
+ 
+test('validates cross-device input bindings and multimodal output channels', () => {
+  const dna = createEmptyUniversalGameDNA('io-contract', 'IO contract', 'checksum');
+  dna.interface.input = [{ action: 'move', devices: ['keyboard', 'touch'], bindings: ['WASD', 'virtual-joystick'] }];
+  dna.interface.output = [
+    { channel: 'audio', action: 'play-impact-sfx' },
+    { channel: 'haptics', action: 'vibrate-on-impact' },
+  ];
+  assert.equal(validateUniversalGameDNA(dna).valid, true);
+  dna.interface.output[1]!.channel = 'midi' as never;
+  assert.ok(validateUniversalGameDNA(dna).issues.some((issue) => issue.code === 'interface.output.channel.invalid'));
+});
