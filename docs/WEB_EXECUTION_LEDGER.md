@@ -3175,3 +3175,15 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Playwright telemetry recorded `kills=8`, `bossPhases=[1,2,3]`, `bossDefeats=0`, `lives=0`, `enemyDamage=0`, `hostileDamage=3`, `difficulty=1`. Screenshot showed the test driver at the arena edge, outside the boss hitbox.
 - Corrective test commit `54ed166754ac6b965fcdff3d1767b795b48b9a1a`: move test actor to 45% arena height and preserve the boss firing lane whenever a candidate stays outside the 20px collision envelope; only use an out-of-lane dodge when all boss lanes are unsafe. No victory requirement changed and no production damage tuning was made.
 - Current status: this new head must complete its own exact-head six-workflow CI. Keep PR #122 Draft/open; leave `main` untouched; issue #118 OPEN until boss defeat, wave 2, remaining lives and no game-over are all observed.
+
+
+## 2026-12-29 — Boss Shooter E2E acceptance and asset matrix update
+
+- Verified code/test head: `5595be6e48ee3e0e4e75e93567a92e58fbc784d6`.
+- All six exact-head workflows passed: Build/Deploy artifact `52358701365`; Validate `52358701381`; Secret Scanning `52358701497`; MCP Bridge `52358701350`; Agent API Container `52358701432`; Chromium E2E `52358701579`.
+- Browser acceptance: root React desktop/mobile/game/offline suite 32/32; IndexedDB asset-store and PWA browser test steps passed; Godot 4.8 headless fixture smoke passed without script/runtime error. Space Boss Shooter phase 1/2/3, boss defeat, wave advance, remaining lives and no-game-over now pass with the original acceptance assertions preserved.
+- Lighthouse (three runs): Performance 98/99/99 (median 99); Accessibility/Best Practices/SEO 100; LCP median 1,879.22 ms (runs 1,984.96/1,878.97/1,879.22 ms); CLS/TBT 0; unused JS 54,265 B (62.17% below baseline); guest-route Auth 0 B.
+- Test-driver correction commit: `54ed166754ac6b965fcdff3d1767b795b48b9a1a`. Failure telemetry previously showed the player outside the boss hitbox; the driver now keeps the firing lane unless every candidate is within the actual 20px collision envelope. No production difficulty/health/damage tuning or test waiver.
+- Updated `docs/QENGINE_ASSET_FORMAT_ACCEPTANCE_MATRIX.md` in commit `88d713a97a384ff0157ce508c05012ecbdbb2f42`. It now records exact-head evidence and retains the truthful intake limits: PNG/WebP/GIF/SVG/MP3/OGG/WAV/ADTS AAC/MIDI; JSON project bundle metadata only; no JPEG/video/3D/TSCN end-to-end Project Asset Library claim.
+- **Next exact-head gate:** the matrix, development log and this ledger update create a new docs-inclusive branch tip. Re-run six workflows on that final tip. Do not carry prior CI forward.
+- Keep PR #122 Draft/open and `main` unchanged. Issue #118 remains OPEN for physical Android testing; #36 remains OPEN for incomplete import/preview/round-trip formats. No production deployment or issue closure.
