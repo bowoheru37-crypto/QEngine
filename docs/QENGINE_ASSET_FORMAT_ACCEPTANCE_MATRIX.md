@@ -4,7 +4,7 @@
 **Branch:** `integration/qengine-pr119-pr120-reconcile`  
 **Delivery:** Draft PR #122  
 **Scope:** Existing browser/web asset paths only. This matrix distinguishes format recognition from validated end-to-end support.
-**Current code/test checkpoint:** `0e834e03bb5e812fb468042a972d807af9fec95d`; MIDI SMF import and ZIP round-trip are implemented with fresh unit/Chromium coverage; exact-head CI is pending. Do not interpret implementation as final acceptance until that run and manual/device gates pass.
+**Current verified code/test checkpoint:** `9e91c2e4aafdfd671637c679ac4ac6d96960f089`; all six exact-head workflows passed. MIDI SMF import and ZIP round-trip are accepted at the structural/browser contract layer; playback/synthesis is not included.
 
 ## Current implementation boundaries
 
@@ -59,3 +59,12 @@ Limits are distinct by workflow and must not be silently merged or relaxed. Re-e
 - No claim of live local AI/media inference from source presence alone.
 
 **Tracking:** Issue #36 (asset import/preview/workspace/export), #110 (2D assets), #111 (3D/audio/video), #30 (Mungil and Web IDE lifecycle). Draft PR #122 is the combined current integration surface; `main` remains unchanged.
+
+
+## Standards and implementation references
+
+- [MIDI Association — Standard MIDI Files](https://midi.org/standard-midi-files): official SMF interchange purpose and specification entry point. This implementation accepts a bounded subset (format 0/1, PPQN) and explicitly rejects format 2 and SMPTE timing.
+- [MIDI Association — About MIDI, Part 4: MIDI Files](https://midi.org/about-midi-part-4midi-files): explains that SMF stores time-stamped MIDI instructions/events rather than recorded audio; playback requires a player/sound engine. This is why QEngine stores MIDI as event data and does not expose an HTML audio player.
+- [Khronos — glTF 2.0 Specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html): authoritative GLB/glTF scene, buffer, material, skin and animation structure. External URI dependencies must be resolved or safely rejected before ZIP acceptance.
+- [Godot — Asset import process](https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/import_process.html): imported resource handling and runtime loading constraints.
+- [Godot — TSCN file format](https://docs.godotengine.org/en/stable/engine_details/file_formats/tscn.html): scene text format; parsing must validate resource paths, external resources and allowed node/property types rather than trusting arbitrary text.

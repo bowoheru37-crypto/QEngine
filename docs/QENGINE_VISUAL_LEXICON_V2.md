@@ -1,6 +1,6 @@
 # QEngine Visual Lexicon v2 — 170 istilah
 
-> **Integration status — 2026-12-28:** v2 is integrated across online creative variation, offline game planning, Asset Studio local image/video conditioning, eight-view turnaround and PBR paths in combined Draft PR #122. Negative constraints, role-aware tags, audio-task bypass and device-tier budgets are preserved. Exact-head CI and manual perceptual/local-model/low-end Android acceptance remain tracked in `docs/WEB_EXECUTION_LEDGER.md`.
+> **Integration status — 2026-12-28:** v2 is integrated across online creative variation, offline game planning, Asset Studio local image/video conditioning, eight-view turnaround and PBR paths in combined Draft PR #122. Negative constraints, role-aware tags, audio-task bypass and device-tier budgets are preserved. Exact-head CI passed on `9e91c2e4aafdfd671637c679ac4ac6d96960f089`; manual perceptual/local-model/low-end Android acceptance remain tracked in `docs/WEB_EXECUTION_LEDGER.md`.
 
 
 Mode: o=off f=fake/palsu b=baked r=real/asli p=prompt-only. Cost & impact 0-10.

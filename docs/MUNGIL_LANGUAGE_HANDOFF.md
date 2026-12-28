@@ -3,7 +3,7 @@
 > Current continuation point for Mungil work in QEngine. Use the canonical toolchain, typed-functions contract, execution ledger and chronological log below. Do not revive or copy older branch implementations without a file- and behavior-level comparison.
 
 - Repository: https://github.com/bowoheru37-crypto/QEngine
-- Current repository authority: `main`; current integration review surface is Draft PR [#122](../pull/122), branch `integration/qengine-pr119-pr120-reconcile` (see the Web Execution Ledger for exact-head CI and release state).
+- Current repository authority: `main`; current integration review surface is Draft PR [#122](../pull/122), branch `integration/qengine-pr119-pr120-reconcile`, code/test head `9e91c2e4aafdfd671637c679ac4ac6d96960f089` (six exact-head workflows passed; see the Web Execution Ledger for release gates).
 - There is no standalone Mungil PR. Mungil UI continuity and related integration checks are included in the combined PR #122; the previously merged PR [#79 — Mungil Workbench](../pull/79) remains the production workbench baseline.
 - Historical source PR: [#38 — Mungil VM and Workbench](../pull/38) (closed unmerged; retain as historical evidence, not an active integration gate).
 - Tracking issue: [#30 — Mungil Language/WASM toolchain](../issues/30) remains OPEN for the remaining module/import, source-map debugging and external host capability ABI work.

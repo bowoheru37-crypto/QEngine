@@ -1,12 +1,14 @@
 # Current acceptance snapshot — 2026-12-28
 
-- Current combined review PR: #122, Draft/open on `integration/qengine-pr119-pr120-reconcile`; code/test SHA `0e834e03bb5e812fb468042a972d807af9fec95d`; 159 ahead / 0 behind `main`; no merge or production deployment.
-- PRs #119 and #120 are closed as superseded by #122; source branches and history are retained.
-- MIDI SMF format 0/1 import, typed `midi` asset kind, `audio/midi` MIME, `.mid`/`.midi` picker support, non-playable event-data preview state and ZIP round-trip have been implemented. Unit/contract and Chromium E2E coverage has been added; exact-head CI is pending at this snapshot.
-- The full asset pipeline remains PARTIAL: AAC playback compatibility, MIDI playback, video and 3D Project Library import/preview, glTF dependencies, TSCN import, low-end physical Android, cancellation/recovery/quota, and editor/runtime binding still require evidence.
-- Visual Lexicon v2 and prompt-to-game fidelity work are integrated in the combined PR; live local diffusion, perceptual output quality, broad multi-genre behavioral playtests, Godot editor PBR round-trip, production API hosting and physical Firebase auth recovery remain open.
+- Current combined review PR: #122, Draft/open on `integration/qengine-pr119-pr120-reconcile`; code/test SHA `9e91c2e4aafdfd671637c679ac4ac6d96960f089`; 162 ahead / 0 behind `main`; mergeable; no merge/deployment.
+- PRs #119 and #120 closed as superseded; their source branches and commit history are retained.
+- Exact-head CI passed all six workflows: Validate `52284689506`; Build/Deploy `52284689365`; Secret Scanning `52284689352`; MCP `52284689299`; Agent API `52284689291`; Chromium E2E `52284689287`.
+- E2E evidence: IndexedDB asset store 10/10, legacy PWA 38/38, root React 30/30 including MIDI intake/ZIP export, Godot 4.8 headless validation passed.
+- Lighthouse: Performance 99/99/98 (median 99); Accessibility/Best Practices/SEO 100; LCP 1,900.5/1,932.8/2,094.9 ms; CLS 0; TBT 0.5/3/0 ms; unused JS 54,318 B (62.13% reduction); guest Auth transfer 0 B.
+- MIDI SMF 0/1 + PPQN intake, typed kind/MIME, `.mid`/`.midi`, safe non-playable event-data state, ZIP round-trip and browser E2E are implemented and exact-head CI passed. Playback/synthesis/editing remain unsupported.
+- Full asset pipeline remains PARTIAL: AAC playback compatibility, GLB/glTF/FBX Project Library preview/dependencies, WebM/MP4 import, safe TSCN import, physical Android low-memory/thermal testing, cancellation/recovery and scene/runtime binding remain open.
+- Visual Lexicon and prompt-to-game fidelity are integrated; local diffusion live inference/perceptual quality, broader genre playtesting, Godot editor material round-trip, production API hosting and physical Firebase session recovery remain open.
 - Only ACCEPTED counts as complete. This snapshot does not authorize merge, deployment, issue closure, branch deletion or destructive cleanup.
-
 ---
 
 # Latest audit reconciliation — 2026-12-15
