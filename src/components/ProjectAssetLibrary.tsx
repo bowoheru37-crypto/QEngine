@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { dataUrlToBytes } from '../lib/gameAssets';
-import type { BundledGameAsset } from '../types/game';
+import { dataUrlToBytes, parseMidiSmf, playMidiEventsWithWebAudio } from '../lib/gameAssets';
+import type { BundledGameAsset, MidiNoteTuple } from '../types/game';
 import {
   deleteStoredAsset,
   getAssetStorageEstimate,
@@ -140,7 +140,7 @@ function errorMessage(error: unknown): string {
     PROJECT_GRAPH_BUNDLE_ID_COLLISION: 'ID aset pada graph ZIP sudah digunakan untuk konten berbeda di proyek ini.',
     PROJECT_GRAPH_NOT_FOUND: 'Snapshot graph proyek belum tersedia. Simpan graph terlebih dahulu.',
   };
-  return messages[code] || code;
+  return messages[code] || 'Terjadi kendala saat memproses aset. File yang sudah tersimpan tetap aman; coba lagi atau pilih file lain.';
 }
 
 export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId, projectId: explicitProjectId, legacyAssetManifest, onRepairLegacyAssetReference, pendingAssets = [] }) => {
@@ -157,6 +157,10 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
   const [legacySelections, setLegacySelections] = useState<Record<number, string>>({});
   const abortRef = useRef<AbortController | null>(null);
   const pendingDownloadUrlsRef = useRef<Map<string, number>>(new Map());
+  const [midiEvents, setMidiEvents] = useState<MidiNoteTuple[] | null>(null);
+  const [midiPlaying, setMidiPlaying] = useState(false);
+  const midiPlaybackRef = useRef<{ stop: () => void } | null>(null);
+  const midiStopTimerRef = useRef<number | null>(null);
 
   const refresh = useCallback(async () => {
     if (!projectId) return;
@@ -198,6 +202,73 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
   }, [projectId]);
 
   const selected = assets.find((asset) => asset.id === selectedId) || null;
+
+  const stopMidiPlayback = useCallback(() => {
+    if (midiStopTimerRef.current !== null) window.clearTimeout(midiStopTimerRef.current);
+    midiStopTimerRef.current = null;
+    midiPlaybackRef.current?.stop();
+    midiPlaybackRef.current = null;
+    setMidiPlaying(false);
+  }, []);
+
+  const playMidiPreview = useCallback(() => {
+    if (!midiEvents?.length) return;
+    stopMidiPlayback();
+    try {
+      // Keep the preview responsive on low-memory devices and bound scheduled audio.
+      const previewEvents: MidiNoteTuple[] = midiEvents
+        .filter(([start]) => Number.isFinite(start) && start >= 0 && start < 30)
+        .slice(0, 128)
+        .map(([start, note, duration, velocity]) => [
+          start,
+          note,
+          Math.max(0.05, Math.min(4, duration, 30 - start)),
+          velocity,
+        ]);
+      if (previewEvents.length === 0) {
+        setError('Tidak ada not yang dapat diputar pada pratinjau ini.');
+        return;
+      }
+      const handle = playMidiEventsWithWebAudio(previewEvents);
+      midiPlaybackRef.current = handle;
+      setMidiPlaying(true);
+      const durationMs = Math.max(...previewEvents.map(([start, , duration]) => (start + duration) * 1000)) + 300;
+      midiStopTimerRef.current = window.setTimeout(() => {
+        if (midiPlaybackRef.current === handle) {
+          handle.stop();
+          midiPlaybackRef.current = null;
+          setMidiPlaying(false);
+        }
+        midiStopTimerRef.current = null;
+      }, Math.min(30_500, Math.max(300, durationMs)));
+    } catch {
+      setError('Browser tidak dapat memutar pratinjau MIDI ini.');
+      setMidiPlaying(false);
+    }
+  }, [midiEvents, stopMidiPlayback]);
+
+
+  useEffect(() => {
+    let active = true;
+    setMidiEvents(null);
+    stopMidiPlayback();
+    if (!projectId || selected?.kind !== 'midi') {
+      return () => { active = false; };
+    }
+    void getStoredAsset(projectId, selected.id).then(async (stored) => {
+      if (!stored) throw new Error('MIDI_ASSET_NOT_FOUND');
+      const bytes = new Uint8Array(await stored.blob.arrayBuffer());
+      const parsed = parseMidiSmf(bytes);
+      if (!parsed?.events.length) throw new Error('MIDI_PREVIEW_UNAVAILABLE');
+      if (active) setMidiEvents(parsed.events);
+    }).catch(() => {
+      if (active) setError('Pratinjau MIDI tidak tersedia untuk file ini.');
+    });
+    return () => {
+      active = false;
+      stopMidiPlayback();
+    };
+  }, [projectId, selected?.id, selected?.kind, stopMidiPlayback]);
 
   useEffect(() => {
     let active = true;
@@ -827,7 +898,13 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><h3 className="truncate text-sm font-semibold">{selected.name}</h3><p className="text-[10px] text-slate-500">{selected.format.toUpperCase()} · {formatBytes(selected.sizeBytes)}</p></div><div className="flex gap-2"><button type="button" onClick={() => { void downloadSelected(); }} className="min-h-9 rounded-lg border px-3 text-xs font-semibold">Unduh</button><button type="button" onClick={() => { void removeSelected(); }} className="min-h-9 rounded-lg border border-rose-300 px-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Hapus</button></div></div>
             {previewUrl && selected.kind === 'image' && <img src={previewUrl} alt={selected.name} onError={() => setError("Browser gagal mendekode pratinjau gambar. File tetap tersimpan; unduh untuk pemeriksaan lanjutan.")} className="mt-3 max-h-52 max-w-full rounded-lg object-contain" />}
             {previewUrl && selected.kind === 'audio' && <audio className="mt-3 w-full" controls preload="metadata" src={previewUrl} onError={() => setError("Browser gagal mendekode audio ini. File tetap tersimpan; coba pemutar lain.")} />}
-            {selected.kind === 'midi' && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300">File MIDI tersimpan sebagai data not dan tempo. Pemutaran langsung belum tersedia.</p>}
+            {selected.kind === 'midi' && <div className="mt-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900">
+              <p className="text-xs text-slate-600 dark:text-slate-300">Pratinjau nada sintetis sederhana · maksimal 30 detik.</p>
+              <button type="button" onClick={midiPlaying ? stopMidiPlayback : playMidiPreview} disabled={!midiEvents?.length}
+                className="mt-3 min-h-10 rounded-lg border border-emerald-600 px-4 text-xs font-semibold text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-emerald-300">
+                {midiPlaying ? 'Hentikan pratinjau' : midiEvents ? 'Putar pratinjau' : 'Memuat pratinjau…'}
+              </button>
+            </div>}
             {selected.kind === 'project' && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-[11px] text-slate-600 dark:bg-slate-900 dark:text-slate-300">Manifest JSON project: berisi metadata dan referensi aset, bukan media yang dapat diputar. Gunakan Unduh untuk memeriksa berkas.</p>}
           </> : <p className="text-xs text-slate-500">Pilih aset untuk melihat pratinjau dan tindakan.</p>}
         </div>
