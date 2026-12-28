@@ -81,7 +81,7 @@ function validateBundlePath(name: string): void {
   const segments = name.split('/');
   if (
     segments.length !== 3 || segments.some((segment) => !segment || segment === '.' || segment === '..')
-    || segments[0] !== 'assets' || !['image', 'audio', 'project'].includes(segments[1])
+    || segments[0] !== 'assets' || !['image', 'audio', 'midi', 'project'].includes(segments[1])
     || !segments[2] || segments[2].length > 240
   ) zipFail('ASSET_BUNDLE_PATH_INVALID');
 }
