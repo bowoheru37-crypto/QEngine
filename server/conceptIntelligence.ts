@@ -347,7 +347,7 @@ export function analyzeConceptPrompt(rawPrompt: string): ConceptAnalysis {
   const modelDimensions = unique(modelDimensionTokens.map(toDimension));
   const uniqueGameDimensions = unique(gameDimensionTokens.map(toDimension));
   const gameDimension: ConceptDimension | 'mixed' | null = uniqueGameDimensions.length > 1 ? 'mixed' :
-    uniqueGameDimensions[0] ?? (dimensions.length === 1 && intent !== 'character' && sceneDimensions.length === 0 && modelDimensions.length === 0 ? dimensions[0]! :
+    uniqueGameDimensions[0] ?? (dimensions.length === 1 && (intent === 'game' || intent === 'hybrid') && sceneDimensions.length === 0 && modelDimensions.length === 0 ? dimensions[0]! :
       dimensions.length > 1 && sceneDimensions.length === 0 && modelDimensions.length === 0 ? 'mixed' : null);
 
   const fpsMatch = positivePromptMatch(boundedPrompt, /\b(24|30|60|90|120|144|165|240)\s*fps\b/i);
@@ -449,6 +449,13 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
   dna.experience.genres = signals.genre.map((item) => ({ id: item.id, weight: weight(signals.genre.length) }));
   dna.experience.moods = signals.visualStyle.map((item) => ({ id: item.id, weight: weight(signals.visualStyle.length) }));
   dna.art.style = signals.visualStyle.map((item) => ({ id: item.id, weight: weight(signals.visualStyle.length) }));
+  if (analysis.constraints.modelDimensions.length) {
+    dna.art.modelDimensions = analysis.constraints.modelDimensions.map((dimension, index) => ({
+      id: `model-${index + 1}`,
+      role: signals.character.length ? 'character-model' : 'game-model-asset',
+      dimension,
+    }));
+  }
   dna.world.themes = signals.scenes.map((item) => item.id);
   dna.world.spatialScale = signals.scenes.some((item) => item.id === 'open_world') ? 'open-world' :
     signals.scenes.some((item) => item.id === 'arena' || item.id === 'dungeon') ? 'level' : undefined;
@@ -501,12 +508,12 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
       fallback: 'bounded-deterministic-local',
     }));
   }
-  if (signals.physics.length || signals.character.length || analysis.constraints.modelDimensions.length) {
+  if (signals.physics.length || signals.character.length) {
     const physicsMode = signals.physics.some((item) => item.id === 'rigid_body') ? 'rigid-body' as const :
       signals.physics.some((item) => item.id === 'platform_physics' || item.id === 'vehicle') ? 'kinematic' as const :
       signals.physics.some((item) => item.id === 'fluid' || item.id === 'collision') ? 'custom' as const : 'arcade' as const;
-    const modelDimension = analysis.constraints.modelDimensions.length > 1 ? 'mixed' :
-      analysis.constraints.modelDimensions[0];
+    const modelDimension = signals.character.length ? (analysis.constraints.modelDimensions.length > 1 ? 'mixed' :
+      analysis.constraints.modelDimensions[0]) : undefined;
     dna.characters = [{
       id: signals.character.length ? 'primary-character' : 'player',
       ...(signals.character.length ? { archetype: signals.character.map((item) => item.id).join('+') } : {}),
@@ -528,7 +535,7 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
       purpose: 'prompt-inferred-scene',
       environment: item.id,
       ...(analysis.constraints.sceneDimensions.length === 1 ? { dimension: analysis.constraints.sceneDimensions[0] } :
-        gameDimension && gameDimension !== 'mixed' ? { dimension: gameDimension } : {}),
+        analysis.constraints.sceneDimensions.length === 0 && gameDimension && gameDimension !== 'mixed' ? { dimension: gameDimension } : {}),
     }));
   }
   const hud = signals.hud.map((item, index) => ({ id: item.id, purpose: item.label, priority: index + 1, adaptive: true }));
