@@ -166,3 +166,14 @@ test('recognizes a broad compositional genre vocabulary without collapsing hybri
     'battle_royale', 'party', 'idle',
   ]) assert.ok(ids.has(id), `Missing genre signal: ${id}`);
 });
+
+ 
+test('keeps camera perspective separate from camera motion and maps physics intent precisely', () => {
+  const analysis = analyzeConceptPrompt('Create a 3D third-person action game with a follow camera, camera shake and rigid-body physics.');
+  const compiled = compileConceptToUniversalGameDNA(analysis);
+  assert.equal(compiled.dna.camera.view, 'third-person');
+  assert.equal(compiled.dna.camera.follow, 'target');
+  assert.ok(compiled.dna.camera.behaviors?.includes('camera_shake'));
+  assert.equal(compiled.dna.characters[0]?.physics?.mode, 'rigid-body');
+  assert.equal(compiled.validation.valid, true);
+});
