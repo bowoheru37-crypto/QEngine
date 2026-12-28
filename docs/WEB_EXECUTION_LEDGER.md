@@ -2988,3 +2988,12 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - The PR file review confirms Visual Lexicon integration now carries negative constraints, role-aware tags, tier selection from existing quality profiles, and explicit implementation-mode metadata. This remains planning/conditioning metadata unless the actual renderer/runtime supports the effect; do not surface prompt-only/fake modes as real capabilities.
 - Automated CI is not acceptance for live local diffusion/video inference, perceptual output quality, 8-view identity/anatomy/camera consistency, Godot editor PBR save/reopen/export, or physical low-entry Android RAM/frame-time/thermal profiling. These remain open acceptance gates under issues #104, #105, #107 and #36. Mungil issue #30 remains open for staged Web IDE lifecycle and toolchain gaps.
 - Main remains unchanged. No PR or issue is closed by this checkpoint.
+
+
+## 2026-12-28 — Combined PR #119 / #120 integration branch
+
+- Integration branch: `integration/qengine-pr119-pr120-reconcile`, based on PR #119's gameplay-intent work and now carrying PR #120's Visual Lexicon changes.
+- Reconciled shared source contracts: `server.ts` now retains safe gameplay-refinement validation and uses the same engine quality profile to select online Visual Lexicon tier; `src/App.tsx` retains offline genre clarification and safe user-facing errors while passing the quality profile into offline generation and Asset Studio; `offlineGameGenerator.ts` retains manual shooter/boss-shooter mechanics while integrating negation-aware role tags, quality-tier mapping and bounded Visual Lexicon receipts.
+- Preserved both test suites in `src/lib/offlineGameGenerator.test.ts`; copied the PR #120 non-overlapping canonical modules, tests, Asset Studio integration and documentation into the integration branch.
+- PR #121 was a mergeability probe with PR #120 as head and the integration branch as base; GitHub reported conflicts. Do not merge it. The combined tree is being assembled explicitly on the integration branch and will be validated as a single new Draft PR against main.
+- Main remains unchanged. The combined branch must pass all six workflow families on its exact head before it can be considered for promotion. Manual gates remain open for real model output, perceptual 8-view quality, Godot PBR round-trip and physical low-entry Android profiling.
