@@ -1,3 +1,17 @@
+## Latest continuation — prompt genre preflight hardening — 2026-12-28
+
+- Branch: `integration/qengine-pr119-pr120-reconcile`; PR #122 remains the sole active combined review, OPEN/DRAFT, targeting `main`. Current source/test head: `028d6dade911f43a28032150daeb4579e5ba9d81`. Main remains `d86052716b06577143fcc22fda04293c2aae2529`.
+- Fixed a false conflict in `analyzeOfflineGamePrompt`: a distant secondary “puzzle-like” UI mention no longer conflicts with the primary shooter genre merely because an unrelated “and/dan” appears between the words. Closely coordinated primary pairs (“shooter and puzzle game”) still require clarification.
+- Added two regression tests: secondary puzzle-like HUD/UI in a Space Boss Shooter brief stays `Arena Shooter`; an explicit coordinated shooter-and-puzzle primary request remains `conflicting-primary-genres`.
+- Exact-head Validate `52295725224` PASS. Planning adapter **410/410**, world-document contracts **48/48**, offline-video kernel **14/14**, Gemini client **2/2**, canonical asset/identity/import/bundle/graph/references **78/78**. The new tests are explicitly logged as passing subtests 381 and 382.
+- Exact-head Build/Pages artifact `52295725078`, Secret Scanning `52295725106`, MCP Bridge `52295725124`, and Agent API Container `52295725196` PASS. Pages deployment/smoke is SKIPPED by PR policy.
+- Chromium E2E `52295725127` was cancelled before test steps started, including after retry. It is not a pass; browser-level regression, Godot browser validation and Lighthouse have not been re-established for this head.
+- Issue #118 and PR #122 received progress comments with exact evidence and explicit remaining gates. #118 stays OPEN. All 24 non-PR issues remain open pending their individual acceptance.
+- No merge, production deployment, physical Android acceptance, local model inference/perceptual acceptance, issue closure, branch deletion or history rewrite.
+- Next: resolve the E2E run cancellation at workflow/runner level, obtain a successful exact-head browser run, then continue issue #96 Firebase session recovery and remaining asset-format/runtime gates.
+
+---
+
 ## Source and asset-preview continuation — 2026-12-28
 
 - Repository: `bowoheru37-crypto/QEngine`; branch: `integration/qengine-pr119-pr120-reconcile`; verified source/test head before this documentation sync: `8e347595c0cf62ae7dd3918cbd2ccac3ce5511d4`.
