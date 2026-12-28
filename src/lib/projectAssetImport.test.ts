@@ -10,7 +10,7 @@ import {
 import { parseMidiSmf, sliceEightDirectionSpriteSheetRgba, sliceSpriteSheetRgba } from './gameAssets.ts';
 
 const PNG_1X1_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
-const JPEG_1X1_BASE64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAABv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJQBwKP/2Q==';
+const JPEG_1X1_BASE64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCYAUEw/9k=';
 
 function jpegFixture(width = 1, height = 1): Uint8Array {
   const bytes = Uint8Array.from(Buffer.from(JPEG_1X1_BASE64, 'base64'));
@@ -215,8 +215,8 @@ describe('project library file intake', () => {
   });
 
   it('exposes one canonical allowlist for the file picker and byte inspector', () => {
-    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac', 'midi']);
-    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac,.mid,.midi');
+    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'jpeg', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac', 'midi']);
+    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.jpg,.jpeg,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac,.mid,.midi');
   });
 
   it('accepts a structurally complete PNG and returns bounded dimensions', () => {
