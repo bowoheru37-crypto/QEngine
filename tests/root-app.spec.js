@@ -1503,6 +1503,82 @@ test("offline generator asks for a primary genre instead of silently choosing ar
   await expect(page.locator("iframe")).toHaveCount(0);
 });
 
+test("Space Boss Shooter runtime clears enemy waves, changes boss phases and records a boss defeat", async ({ page }) => {
+  test.setTimeout(150000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => route.fulfill({
+    status: 404,
+    contentType: "application/json",
+    body: JSON.stringify({ error: "not found" }),
+  }));
+
+  await page.goto("/");
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill([
+    "Create a Space Boss Shooter.",
+    "Top-down arcade combat with touch movement, player-fired laser projectiles, enemy formations and a multi-phase boss.",
+    "Do not create a puzzle or matching game.",
+  ].join(" "));
+  await page.getByRole("button", { name: "Buat Game" }).click();
+
+  const game = page.frameLocator("iframe");
+  await expect(game.locator("#mode")).toHaveText("Arena Shooter");
+  const canvas = game.locator("#game");
+  await expect(canvas).toBeVisible();
+  await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeEnemies || 0)), { timeout: 5000 }).toBeGreaterThan(0);
+
+  const playLoop = canvas.evaluate(async el => {
+    const rect = el.getBoundingClientRect();
+    // Synthetic pointer events keep this acceptance test deterministic while
+    // exercising the same production pointer handlers used by touch input.
+    el.setPointerCapture = () => {};
+    const send = (type, x, y, buttons) => el.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, pointerId: 19, pointerType: "touch",
+      isPrimary: true, clientX: rect.left + x, clientY: rect.top + y,
+      button: 0, buttons,
+    }));
+    const y = rect.height * 0.78;
+    send("pointerdown", rect.width * 0.5, y, 1);
+    const deadline = performance.now() + 110000;
+    while (
+      performance.now() < deadline &&
+      Number(el.dataset.qeBossDefeats || 0) < 1 &&
+      el.dataset.qeGameOver !== "true"
+    ) {
+      const bossAim = Number(el.dataset.qeBossAimX);
+      const enemyAim = Number(el.dataset.qeEnemyAimX);
+      const targetX = Number.isFinite(bossAim) && el.dataset.qeBossAimX !== ""
+        ? bossAim
+        : Number.isFinite(enemyAim) && el.dataset.qeEnemyAimX !== ""
+          ? enemyAim
+          : rect.width * 0.5;
+      send("pointermove", Math.max(18, Math.min(rect.width - 18, targetX)), y, 1);
+      await new Promise(resolve => setTimeout(resolve, 24));
+    }
+    send("pointerup", rect.width * 0.5, y, 0);
+    return {
+      kills: Number(el.dataset.qeKills || 0),
+      wave: Number(el.dataset.qeWave || 0),
+      bossDefeats: Number(el.dataset.qeBossDefeats || 0),
+      bossPhases: (el.dataset.qeBossPhases || "").split(",").filter(Boolean).map(Number),
+      gameOver: el.dataset.qeGameOver === "true",
+    };
+  });
+
+  await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeKills || 0)), { timeout: 45000 }).toBeGreaterThanOrEqual(8);
+  await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeBossPhase || 0)), { timeout: 15000 }).toBe(1);
+  await expect.poll(() => canvas.evaluate(el => (el.dataset.qeBossPhases || "").split(",").includes("2")), { timeout: 30000 }).toBe(true);
+  await expect.poll(() => canvas.evaluate(el => (el.dataset.qeBossPhases || "").split(",").includes("3")), { timeout: 30000 }).toBe(true);
+  await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeBossDefeats || 0)), { timeout: 30000 }).toBeGreaterThanOrEqual(1);
+
+  const result = await playLoop;
+  expect(result.kills).toBeGreaterThanOrEqual(8);
+  expect(result.bossPhases).toEqual(expect.arrayContaining([1, 2, 3]));
+  expect(result.bossDefeats).toBeGreaterThanOrEqual(1);
+  expect(result.wave).toBeGreaterThanOrEqual(2);
+  expect(result.gameOver).toBe(false);
+});
+
 test("offline Space Boss Shooter fallback mounts a real touch-first shooter instead of a tile puzzle", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await mockExternalServices(page);
