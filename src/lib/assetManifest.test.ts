@@ -71,6 +71,12 @@ describe('QEngine versioned asset manifest', () => {
     assert.equal(validated.references[0].assetId, validated.assets[0].id);
   });
 
+  it('accepts AAC only as an audio asset with its canonical MIME type', () => {
+    assert.equal(isValidAssetKindFormatCombination('audio', 'aac'), true);
+    assert.equal(isValidAssetKindFormatCombination('image', 'aac'), false);
+    assert.equal(getAssetMimeType('aac'), 'audio/aac');
+  });
+
   it('rejects unknown keys to keep the cloud/archive contract bounded', () => {
     assert.throws(() => validateAssetManifest({ ...manifest(), arbitraryPayload: 'unexpected' }), /ASSET_MANIFEST_UNKNOWN_FIELD/);
     assert.throws(() => validateAssetManifest({ ...manifest(), assets: [asset({ execute: true })] }), /ASSET_RECORD_UNKNOWN_FIELD/);
