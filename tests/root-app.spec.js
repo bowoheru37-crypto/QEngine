@@ -1570,7 +1570,10 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
         // Stay inside the boss hitbox while choosing the lane furthest from
         // hostile projectiles projected to the player's current Y position.
         const threats = (el.dataset.qeHostileThreatXs || "")
-          .split(",").map(Number).filter(Number.isFinite);
+          .split(",").map(value => value.trim())
+          .filter(value => value.length > 0)
+          .map(Number)
+          .filter(Number.isFinite);
         const clearance = x => threats.length
           ? Math.min(...threats.map(threat => Math.abs(x - threat)))
           : Infinity;
