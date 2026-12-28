@@ -12,7 +12,7 @@ const MAX_IMAGE_DIMENSION = 16_384;
 const MAX_IMAGE_PIXELS = 64_000_000;
 
 /** Single source of truth for formats accepted by Project Asset Library intake. */
-export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav'] as const satisfies readonly QEngineAssetFormat[];
+export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac'] as const satisfies readonly QEngineAssetFormat[];
 
 /** File-picker hint derived from the validated intake allowlist (not a security boundary). */
 export const PROJECT_ASSET_LIBRARY_ACCEPT = PROJECT_ASSET_LIBRARY_FORMATS.map((format) => `.${format}`).join(',');
@@ -354,6 +354,47 @@ function isOggAudioPayload(bytes: Uint8Array): boolean {
   const isOggFlac = body[0] === 0x7f && ascii(body, 1, 4) === 'FLAC' && body.byteLength >= 9;
   return isOpus || isVorbis || isOggFlac;
 }
+ 
+/** Bounded ADTS frame walk; rejects truncated frames, reserved sample rates and mixed-rate streams. */
+function inspectAacAdts(bytes: Uint8Array): { durationMs: number } | null {
+  const sampleRates = [96_000, 88_200, 64_000, 48_000, 44_100, 32_000, 24_000, 22_050, 16_000, 12_000, 11_025, 8_000, 7_350];
+  let offset = 0;
+  let frameCount = 0;
+  let totalSamples = 0;
+  let streamSampleRate = 0;
+
+  while (offset < bytes.byteLength) {
+    if (frameCount >= 100_000 || offset + 7 > bytes.byteLength) return null;
+    const b0 = bytes[offset];
+    const b1 = bytes[offset + 1];
+    const b2 = bytes[offset + 2];
+    const b3 = bytes[offset + 3];
+    const b4 = bytes[offset + 4];
+    const b5 = bytes[offset + 5];
+    const b6 = bytes[offset + 6];
+    if (b0 !== 0xff || (b1 & 0xf6) !== 0xf0) return null;
+
+    const sampleRateIndex = (b2 >>> 2) & 0x0f;
+    const sampleRate = sampleRates[sampleRateIndex];
+    const channelConfig = ((b2 & 0x01) << 2) | (b3 >>> 6);
+    const headerBytes = (b1 & 0x01) !== 0 ? 7 : 9;
+    const frameLength = ((b3 & 0x03) << 11) | (b4 << 3) | (b5 >>> 5);
+    const samplesInFrame = 1024 * ((b6 & 0x03) + 1);
+
+    if (!sampleRate || channelConfig > 7 || frameLength < headerBytes || offset + frameLength > bytes.byteLength) return null;
+    if (streamSampleRate !== 0 && streamSampleRate !== sampleRate) return null;
+    streamSampleRate = sampleRate;
+    totalSamples += samplesInFrame;
+    if (!Number.isSafeInteger(totalSamples)) return null;
+
+    offset += frameLength;
+    frameCount += 1;
+  }
+
+  if (frameCount === 0 || offset !== bytes.byteLength || streamSampleRate === 0) return null;
+  return { durationMs: Math.max(1, Math.round((totalSamples / streamSampleRate) * 1000)) };
+}
+
 
 /**
  * Validates project-library files without invoking the Generator's 350 KB
@@ -433,6 +474,6 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
     format: detected.format as QEngineAssetFormat,
     mimeType,
     kind,
-    ...(wav ? { durationMs: wav.durationMs } : {}),
+    ...(wav ? { durationMs: wav.durationMs } : aac ? { durationMs: aac.durationMs } : {}),
   };
 }
