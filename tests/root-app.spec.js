@@ -824,6 +824,7 @@ test("Project Asset Library imports MIDI as event data and preserves it in a ZIP
   await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
   await page.getByRole("button", { name: "Buat game baru" }).click();
   await page.getByRole("button", { name: "Asset Studio" }).click();
+  await expect(page.getByText("Tambahkan gambar, audio, atau MIDI ke pustaka proyek. Pratinjau MIDI tersedia secara sederhana.")).toBeVisible();
 
   const midi = Buffer.from([
     0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0,
