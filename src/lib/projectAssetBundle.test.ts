@@ -221,6 +221,44 @@ describe('bounded project asset ZIP preflight', () => {
 });
 
 describe('QEngine project asset bundle import/export', () => {
+  it('round-trips validated AAC audio through the project ZIP bundle', async () => {
+    const aacBytes = new Uint8Array([0xff, 0xf1, 0x50, 0x80, 0x00, 0xff, 0xfc]);
+    const audioAsset: QEngineAssetRecord = {
+      id: ASSET_ID,
+      name: 'music.aac',
+      path: `assets/audio/${ASSET_ID}.aac`,
+      kind: 'audio',
+      format: 'aac',
+      mimeType: 'audio/aac',
+      sizeBytes: aacBytes.byteLength,
+      sha256: await sha256(aacBytes),
+      importedAt: NOW,
+      source: 'user-import',
+      validation: 'validated',
+      preview: { available: true, mode: 'audio' },
+      dependencies: [],
+    };
+    const manifest: QEngineAssetManifestV1 = {
+      schemaVersion: 'qengine.assets/v1',
+      projectId: 'project_aac_roundtrip',
+      updatedAt: NOW,
+      assets: [audioAsset],
+      references: [],
+    };
+    const archive = await createProjectAssetBundle(
+      manifest,
+      new Map([[ASSET_ID, new Blob([toOwnedArrayBuffer(aacBytes)], { type: 'audio/aac' })]]),
+    );
+    const parsed = await parseProjectAssetBundle(archive);
+    assert.equal(parsed.files.length, 1);
+    assert.equal(parsed.files[0].asset.format, 'aac');
+    assert.equal(parsed.files[0].blob.type, 'audio/aac');
+    assert.deepEqual(
+      Array.from(new Uint8Array(await parsed.files[0].blob.arrayBuffer())),
+      Array.from(aacBytes),
+    );
+  });
+
   it('imports a standard DEFLATE archive emitted by JSZip', async () => {
     const manifest = await bundleManifest();
     const zip = new JSZip();
