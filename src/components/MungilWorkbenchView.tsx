@@ -226,7 +226,7 @@ export const MungilWorkbenchView: React.FC = () => {
             : 'Program berhasil diperiksa dan dijalankan.'
         );
       }
-    } catch (error) {
+    } catch {
       if (mode === 'bytecode') {
         setCompiled(null);
         setC99Source(null);
@@ -261,7 +261,7 @@ export const MungilWorkbenchView: React.FC = () => {
       setResult(null);
       setWasmResult(null);
       setDiagnostic(`Source diperkecil dari ${before} B menjadi ${after} B (${before > 0 ? Math.round(((before - after) / before) * 100) : 0}% lebih ringkas).`);
-    } catch (error) {
+    } catch {
       setDiagnostic('Program belum dapat diringkas. Periksa sintaks lalu coba lagi.');
     }
   };
@@ -348,7 +348,7 @@ export const MungilWorkbenchView: React.FC = () => {
       } else {
         throw new Error('Format tidak didukung. Gunakan .mungil, .mgl, .mbc, .wasm, atau .typed-ir.json.');
       }
-    } catch (error) {
+    } catch {
       if (mode === 'bytecode') {
         setCompiled(null);
         setC99Source(null);
@@ -800,7 +800,7 @@ export const MungilWorkbenchView: React.FC = () => {
                         })
                       )
                       .then(() => setDiagnostic('Paket berhasil diunduh.'))
-                      .catch((error: unknown) =>
+                      .catch(() =>
                         setDiagnostic('Paket belum dapat diekspor. Coba lagi.')
                       );
                   }}
