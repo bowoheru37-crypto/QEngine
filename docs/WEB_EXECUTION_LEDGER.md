@@ -1,3 +1,18 @@
+## Source and asset-preview continuation — 2026-12-28
+
+- Repository: `bowoheru37-crypto/QEngine`; branch: `integration/qengine-pr119-pr120-reconcile`; verified source/test head before this documentation sync: `8e347595c0cf62ae7dd3918cbd2ccac3ce5511d4`.
+- Added Project Asset Library MIDI preview by reusing canonical `parseMidiSmf` and `playMidiEventsWithWebAudio`; bounded preview to 30 seconds / 128 note events; resume AudioContext from user interaction; stop playback on selection change/unmount.
+- Added canonical `midi` preview mode to asset type and manifest validation so the capability is represented explicitly rather than mislabelled as native audio. Project bundle preserves MIDI source bytes and `midi` preview metadata. MIDI source remains event data, not recorded audio or a General MIDI/soundfont instrument.
+- Added parser contract coverage, bundle round-trip coverage and browser E2E assertions for Play/Stop and preview metadata. Replaced unknown raw internal asset error-code fallback with user-facing safe text.
+- Exact-head workflow set on `8e347595c0cf62ae7dd3918cbd2ccac3ce5511d4`: Validate `52291002978` PASS; Build/Deploy artifact `52291002813` PASS; Secret Scanning `52291002827` PASS; MCP `52291003069` PASS; Agent API `52291002973` PASS; Chromium E2E `52291002958` PASS.
+- Tests: planning adapter 408; world documents 48; offline-video kernel 14; Gemini client 2; asset manifest/project identity/import/bundle/graph/references 78; IndexedDB 10/10; legacy PWA 38/38; root React desktop/mobile/game/offline 30/30; Godot 4.8 headless passed; Redis cross-instance rate-limit passed.
+- Lighthouse three-run: Performance 98/99/99 (median 99); Accessibility/Best Practices/SEO 100; LCP median 1,932.839 ms; CLS/TBT 0; unused JS 54,318 B (62.13% below baseline); all configured thresholds passed.
+- Pages build/artifact succeeded; deployment/smoke was skipped by PR policy. No live production deployment, physical Android test, local model inference or full format acceptance is claimed.
+- The current doc-only synchronization must receive its own six-workflow exact-head verification. PR #122 remains Draft; all 24 non-PR issues remain open pending issue-specific functional/manual acceptance. Main unchanged at `d86052716b06577143fcc22fda04293c2aae2529`.
+- Next: verify the doc-sync head; then continue WebM/MP4 intake and safe preview, glTF/FBX dependency-aware preview, safe TSCN, audio playback compatibility, local inference quality, prompt-to-game genre acceptance, Mungil compiler/IDE parity, Firebase/device recovery and production operations. Preserve branch/commit history.
+
+---
+
 ## Verification checkpoint — 2026-12-28 (exact-head CI and acceptance reconciliation)
 
 - Repository: `bowoheru37-crypto/QEngine`; integration branch: `integration/qengine-pr119-pr120-reconcile`.

@@ -1,3 +1,17 @@
+## 2026-12-28 — MIDI preview integration and exact-head CI
+
+- Added Project Asset Library MIDI preview using existing parser/Web Audio helper; bounded to 30 seconds and 128 note events; user-gesture AudioContext resume; cleanup on asset change/unmount.
+- Added canonical `midi` preview mode in asset type/manifest validator, preserved it in ZIP bundle, and added parser, manifest, bundle and browser E2E coverage. Kept MIDI event-data distinct from native audio and General MIDI/soundfont playback.
+- Replaced raw unknown asset error-code fallback with user-facing text.
+- Source/test head: `8e347595c0cf62ae7dd3918cbd2ccac3ce5511d4`; PR #122 remains Draft/open, 184 commits ahead / 0 behind `main`; main unchanged.
+- Six exact-head workflows passed: Validate `52291002978`, Build/Deploy artifact `52291002813`, Secret Scanning `52291002827`, MCP `52291003069`, Agent API `52291002973`, Chromium E2E `52291002958`.
+- Tests: 408 planning adapter, 48 world documents, 14 offline-video kernel, 2 Gemini client, 78 asset-manifest/identity/import/bundle/graph/references; IndexedDB 10/10; PWA 38/38; root React E2E 30/30; Godot headless; shared Redis; all Lighthouse/Web Vitals thresholds.
+- Lighthouse: Performance 98/99/99 (median 99); Accessibility/Best Practices/SEO 100; LCP median 1,932.839 ms; CLS/TBT 0; unused JS 54,318 B (62.13% below baseline).
+- Pages artifact built; deployment/smoke skipped by PR policy. No production deployment, physical device acceptance, or all-issues completion claimed.
+- Docs synchronization is a new head and needs exact-head CI before promotion. All 24 non-PR issues remain open pending acceptance.
+
+---
+
 ## 2026-12-28 — Exact-head CI verification and release-gate reconciliation
 
 - Verified pre-documentation integration head: `d89d8e7c0c66d566f97d4c73ac257a4f457f1623` on `integration/qengine-pr119-pr120-reconcile`; PR #122 remains Draft/open, 168 ahead / 0 behind `main`, mergeable. Main remains `d86052716b06577143fcc22fda04293c2aae2529`.
