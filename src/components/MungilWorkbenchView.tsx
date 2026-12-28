@@ -220,11 +220,7 @@ export const MungilWorkbenchView: React.FC = () => {
           irJson,
           nativeBridge,
         });
-        setDiagnostic(
-          nativeBridge.ok && nativeBridge.nativeCompile
-            ? 'Program berhasil diperiksa dan dijalankan.'
-            : 'Program berhasil diperiksa dan dijalankan.'
-        );
+        setDiagnostic('Program berhasil diperiksa dan dijalankan.');
       }
     } catch {
       if (mode === 'bytecode') {
@@ -260,7 +256,7 @@ export const MungilWorkbenchView: React.FC = () => {
       setPngBytes(null);
       setResult(null);
       setWasmResult(null);
-      setDiagnostic(`Source diperkecil dari ${before} B menjadi ${after} B (${before > 0 ? Math.round(((before - after) / before) * 100) : 0}% lebih ringkas).`);
+      setDiagnostic('Program berhasil diringkas.');
     } catch {
       setDiagnostic('Program belum dapat diringkas. Periksa sintaks lalu coba lagi.');
     }
@@ -284,7 +280,7 @@ export const MungilWorkbenchView: React.FC = () => {
   const importFile = async (file?: File) => {
     if (!file) return;
     if (file.size > MAX_IMPORT_BYTES) {
-      setDiagnostic('File terlalu besar. Batas import adalah 64 KiB.');
+      setDiagnostic('File terlalu besar untuk diimpor.');
       return;
     }
     setBusy(true);
@@ -304,7 +300,7 @@ export const MungilWorkbenchView: React.FC = () => {
         setWavBytes(emitMungilWebWavBytes(text, { mod: params[1] ?? 0.75 }));
         setPngBytes(emitMungilWebPngBytes(text, { mod: params[1] ?? 0.8 }));
         setResult(runMungilBytecode(output.bytecode, { params }));
-        setDiagnostic(`Import source berhasil: ${file.name}. Compile dan preview berhasil.`);
+        setDiagnostic('File berhasil dimuat dan dijalankan.');
       } else if (ext === 'mbc' || ext === 'mgb2' || ext === 'mgb1') {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const params = parseHostParams(hostParamsInput);
@@ -314,7 +310,7 @@ export const MungilWorkbenchView: React.FC = () => {
         setC99Source(null);
         setWasmResult(null);
         setResult(inspected.result);
-        setDiagnostic(`Import bytecode tervalidasi: ${inspected.instructionCount} instruksi. Source tidak tersedia dari bytecode.`);
+        setDiagnostic('File program berhasil diperiksa.');
       } else if (ext === 'wasm') {
         const bytes = await file.arrayBuffer();
         await WebAssembly.compile(bytes);
@@ -323,7 +319,7 @@ export const MungilWorkbenchView: React.FC = () => {
         setC99Source(null);
         setWasmResult(null);
         setResult(null);
-        setDiagnostic('Modul WASM berhasil divalidasi oleh WebAssembly.compile. Preview eksekusi file WASM impor dinonaktifkan demi keamanan.');
+        setDiagnostic('File berhasil diperiksa.');
       } else if (ext === 'json') {
         const text = await file.text();
         const parsed = deserializeTypedProgram(text);
@@ -342,9 +338,7 @@ export const MungilWorkbenchView: React.FC = () => {
           irJson: canonicalJson,
           nativeBridge,
         });
-        setDiagnostic(
-          `Import Typed JSON IR berhasil: ${parsed.program.functions.length} fungsi · hasil ${String(execResult.value)} (${execResult.type}).`
-        );
+        setDiagnostic('File berhasil dimuat dan dijalankan.');
       } else {
         throw new Error('Format tidak didukung. Gunakan .mungil, .mgl, .mbc, .wasm, atau .typed-ir.json.');
       }
