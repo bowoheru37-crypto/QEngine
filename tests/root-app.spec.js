@@ -845,14 +845,25 @@ test("Project Asset Library imports MIDI as event data and preserves it in a ZIP
   await stopPreview.click();
   await expect(page.getByRole("button", { name: "Putar pratinjau" })).toBeVisible();
 
+  const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAABv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJQBwKP/2Q==", "base64");
+  await input.setInputFiles({ name: "portrait.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  const jpegRow = page.getByRole("button", { name: /portrait\\.jpg/ });
+  await expect(jpegRow).toBeVisible();
+  await jpegRow.click();
+  await expect(page.locator('img[alt="portrait.jpg"]')).toBeVisible();
+
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Ekspor aset ZIP" }).click();
   const download = await downloadPromise;
   const archive = await JSZip.loadAsync(await readFile(await download.path()));
   const manifest = JSON.parse(await archive.file("qengine-assets.json").async("string"));
-  expect(manifest.assets).toHaveLength(1);
-  expect(manifest.assets[0]).toMatchObject({ kind: "midi", format: "midi", mimeType: "audio/midi", preview: { available: true, mode: "midi" } });
-  expect(Buffer.from(await archive.file(manifest.assets[0].path).async("uint8array"))).toEqual(midi);
+  expect(manifest.assets).toHaveLength(2);
+  const midiRecord = manifest.assets.find(asset => asset.name === "score.mid");
+  const jpegRecord = manifest.assets.find(asset => asset.name === "portrait.jpg");
+  expect(midiRecord).toMatchObject({ kind: "midi", format: "midi", mimeType: "audio/midi", preview: { available: true, mode: "midi" } });
+  expect(jpegRecord).toMatchObject({ kind: "image", format: "jpeg", mimeType: "image/jpeg", preview: { available: true, mode: "image" }, width: 1, height: 1 });
+  expect(Buffer.from(await archive.file(midiRecord.path).async("uint8array"))).toEqual(midi);
+  expect(Buffer.from(await archive.file(jpegRecord.path).async("uint8array"))).toEqual(jpeg);
 });
 
 test("Project Asset Studio remains usable on a narrow mobile viewport and detects Low-RAM devices", async ({ page }) => {
