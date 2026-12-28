@@ -243,7 +243,7 @@ describe('QEngine project asset bundle import/export', () => {
       importedAt: NOW,
       source: 'user-import',
       validation: 'validated',
-      preview: { available: true, mode: 'midi' },
+      preview: { available: true, mode: 'audio' },
       dependencies: [],
     };
     const manifest: QEngineAssetManifestV1 = {
@@ -281,7 +281,7 @@ describe('QEngine project asset bundle import/export', () => {
       importedAt: NOW,
       source: 'user-import',
       validation: 'validated',
-      preview: { available: true, mode: 'audio' },
+      preview: { available: true, mode: 'midi' },
       dependencies: [],
       durationMs: 500,
     };
