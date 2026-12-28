@@ -15,7 +15,7 @@ const MAX_IMAGE_PIXELS = 64_000_000;
 export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac', 'midi'] as const satisfies readonly QEngineAssetFormat[];
 
 /** File-picker hint derived from the validated intake allowlist (not a security boundary). */
-export const PROJECT_ASSET_LIBRARY_ACCEPT = PROJECT_ASSET_LIBRARY_FORMATS.map((format) => `.${format}`).join(',');
+export const PROJECT_ASSET_LIBRARY_ACCEPT = PROJECT_ASSET_LIBRARY_FORMATS.flatMap((format) => format === 'midi' ? ['.mid', '.midi'] : [`.${format}`]).join(',');
 
 const SUPPORTED_FORMATS = new Set<GameAssetFormat>(PROJECT_ASSET_LIBRARY_FORMATS);
 
@@ -499,6 +499,7 @@ function inspectMidiSmf(bytes: Uint8Array): { durationMs: number } | null {
       if (totalEvents > MAX_EVENTS) return null;
     }
     if (!sawEndOfTrack) return null;
+    offset = end;
     maxTick = Math.max(maxTick, tick);
   }
   if (offset !== bytes.byteLength) return null;
