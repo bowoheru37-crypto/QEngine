@@ -993,6 +993,22 @@ test('offline prompt preflight asks the user to choose when two primary genres a
   assert.match(result.clarification?.question ?? '', /Top-down shooter.*Puzzle/i);
 });
 
+test('offline prompt preflight ignores secondary puzzle-like UI mentions in a shooter brief', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt(
+    'Create a Space Boss Shooter with enemy patterns and a multi-phase boss. Use a puzzle-like navigation panel as optional HUD only.',
+  );
+  assert.equal(result.status, 'ready');
+  assert.equal(result.genre, 'Arena Shooter');
+});
+
+test('offline prompt preflight still clarifies closely coordinated primary genre alternatives', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a shooter and puzzle game.');
+  assert.equal(result.status, 'clarify');
+  assert.equal(result.clarification?.reason, 'conflicting-primary-genres');
+});
+
 test('offline prompt preflight treats platformer as unsupported instead of disguising endless runner', async () => {
   const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
   const result = analyzeOfflineGamePrompt('Create a platformer game with wall jumps and moving platforms.');
