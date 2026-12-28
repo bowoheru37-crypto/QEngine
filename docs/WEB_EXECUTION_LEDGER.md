@@ -1,3 +1,13 @@
+## Continuation session — 2026-12-28 (documentation authority reconciliation)
+
+- Corrected the Web completion checklist's stale historical header so it explicitly points to the sole current integration PR #122 and the current release gates.
+- Change commit: `bc29d34787a6f4462db3b26e7969569b439f4e86`; branch: `integration/qengine-pr119-pr120-reconcile`.
+- This is a documentation-only update; it does not claim new runtime capability, production deployment, physical-device testing, or closure of any issue.
+- Re-run all six workflows on the final resulting PR head before using this snapshot as current evidence.
+- Preserve #122 as Draft until the manual acceptance items in this ledger and the asset-format matrix are evidenced. Do not merge or close issues based on documentation changes.
+
+---
+
 ## Current integration checkpoint — 2026-12-28 11:31 UTC
 
 - **Repository:** `bowoheru37-crypto/QEngine`; default branch `main` is unchanged.
