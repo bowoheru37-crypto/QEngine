@@ -228,7 +228,7 @@ function midiSmfBundleFixture(): Uint8Array {
   ]);
 }
 
-describe('QEngine project asset bundle import/export', () =>
+describe('QEngine project asset bundle import/export', () => {
   it('round-trips validated AAC audio through the project ZIP bundle', async () => {
     const aacBytes = new Uint8Array([0xff, 0xf1, 0x50, 0x80, 0x00, 0xff, 0xfc]);
     const audioAsset: QEngineAssetRecord = {
