@@ -1,3 +1,16 @@
+## 2026-12-28 — Exact-head CI verification and release-gate reconciliation
+
+- Verified pre-documentation integration head: `d89d8e7c0c66d566f97d4c73ac257a4f457f1623` on `integration/qengine-pr119-pr120-reconcile`; PR #122 remains Draft/open, 168 ahead / 0 behind `main`, mergeable. Main remains `d86052716b06577143fcc22fda04293c2aae2529`.
+- All six exact-head workflows passed: Validate `52287334008`; Build/Deploy artifact `52287334052`; Secret Scanning `52287333978`; MCP Bridge `52287333958`; Agent API Container `52287334005`; Chromium E2E `52287333860`.
+- Browser and runtime checks: IndexedDB 10/10, legacy PWA 38/38, root React 30/30, Godot 4.8 headless validation; shared Redis rate-limit integration across two app instances passed.
+- Lighthouse (three runs): Performance 99/98/99 (median 99); Accessibility, Best Practices and SEO 100; LCP median 1,873.17 ms; CLS/TBT 0; unused JS 54,318 B, 62.13% below baseline.
+- Build and GitHub Pages artifact succeeded; deploy/smoke stage was skipped by PR policy. This does not establish live deployment or production API availability.
+- Issue state: 24 non-PR issues remain open pending their own acceptance; PRs #119/#120 are closed unmerged as superseded; #122 remains the only open PR and stays Draft. No merge, issue closure, branch deletion, or physical-device acceptance.
+- Remaining manual/functionality gates are enumerated in `docs/WEB_EXECUTION_LEDGER.md` and `docs/QENGINE_ASSET_FORMAT_ACCEPTANCE_MATRIX.md`; the matrix explicitly distinguishes MIDI event-data import from playback and format recognition from supported Project Library intake.
+- This is a documentation-only continuation. It does not add runtime code. The resulting documentation commit must receive its own exact-head CI before merge consideration.
+
+---
+
 ## 2026-12-28 — Reconcile stale completion-checklist authority
 
 - Scope: documentation consistency only; align the completion checklist with current PR #122 governance.

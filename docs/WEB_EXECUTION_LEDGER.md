@@ -1,3 +1,20 @@
+## Verification checkpoint — 2026-12-28 (exact-head CI and acceptance reconciliation)
+
+- Repository: `bowoheru37-crypto/QEngine`; integration branch: `integration/qengine-pr119-pr120-reconcile`.
+- Verified pre-documentation head: `d89d8e7c0c66d566f97d4c73ac257a4f457f1623` (PR #122, 168 ahead / 0 behind `main`, mergeable). Main ref remains `d86052716b06577143fcc22fda04293c2aae2529`.
+- PR state: #122 remains OPEN/DRAFT; it is the sole open PR. PRs #119 and #120 remain CLOSED/UNMERGED as superseded; branch and commit history retained.
+- Exact-head workflow results on `d89d8e7c0c66d566f97d4c73ac257a4f457f1623`: Validate QEngine Web PASS (`52287334008`); Build and deploy QEngine Web PASS for build/artifact (`52287334052`); Secret Scanning PASS (`52287333978`); QEngine MCP Bridge PASS (`52287333958`); QEngine Agent API Container PASS (`52287334005`); QEngine Web E2E PASS (`52287333860`).
+- Validation included JavaScript syntax, manifest/app-shell validation, root PWA checks, production build/typecheck, lint/security scripts, deterministic planning adapter, world-document contracts, adapted Mungil offline-video kernel, canonical asset-manifest/project-identity contracts, production PORT/Docker smoke, MCP protocol/security/Worker bundle and API health/secured-agent smoke.
+- Browser evidence: project IndexedDB asset-store 10/10; legacy PWA 38/38; root React desktop/mobile/game/offline E2E 30/30; Godot 4.8 headless project validation passed. Shared Redis rate-limit integration passed across two QEngine instances (8 allowed, ninth blocked).
+- Three-run Lighthouse: Performance scores 99/98/99 (median 99); Accessibility/Best Practices/SEO 100 each; LCP 1,873.1248 / 2,012.904 / 1,873.1727 ms (median 1,873.1727 ms); CLS 0 in all runs; TBT 0 ms in all runs; unused JavaScript 54,318 B (62.13% below 143,445 B baseline). All configured threshold assertions passed.
+- Build/deploy nuance: production site build and Pages artifact upload passed; deploy/smoke job was SKIPPED by PR policy. No live Pages deployment or production API operation is claimed.
+- Tracking: 24 non-PR issues remain OPEN, with issue-specific status notes already recorded. Do not close any issue solely because CI passed.
+- Remaining release blockers: physical low-entry Android (RAM/frame time/thermal/lifecycle/recovery), live local model inference and perceptual output review, full eight-view identity/anatomy/camera acceptance, MIDI/AAC actual playback, WebM/MP4 Project Library intake/preview, GLB/glTF/FBX preview/dependency packaging, safe TSCN import, Godot editor PBR save/reopen/material assignment, Firebase physical-device session restoration, production API hosting/monitoring/rollback, and remaining scene/runtime/asset binding acceptance.
+- This entry records the pre-documentation head. The documentation-only sync containing this entry is a new commit and must receive its own exact-head CI before any merge consideration.
+- No runtime source was changed in this documentation reconciliation; no issue was closed, no PR merged, and no deployment performed.
+
+---
+
 ## Continuation session — 2026-12-28 (documentation authority reconciliation)
 
 - Corrected the Web completion checklist's stale historical header so it explicitly points to the sole current integration PR #122 and the current release gates.

@@ -4,7 +4,9 @@
 **Branch:** `integration/qengine-pr119-pr120-reconcile`  
 **Delivery:** Draft PR #122  
 **Scope:** Existing browser/web asset paths only. This matrix distinguishes format recognition from validated end-to-end support.
-**Current verified code/test checkpoint:** `9e91c2e4aafdfd671637c679ac4ac6d96960f089`; all six exact-head workflows passed. Documentation follow-up `c90da2fb7509040aac9d8cbb2769b5c9c2f0ab45` also passed all six workflows. MIDI SMF import and ZIP round-trip are accepted at the structural/browser contract layer; playback/synthesis is not included.
+**Current verified code/test checkpoint:** `9e91c2e4aafdfd671637c679ac4ac6d96960f089`; MIDI SMF import and ZIP round-trip are accepted at the structural/browser contract layer; playback/synthesis is not included.
+**Latest exact-head verification:** documentation-integrated head `d89d8e7c0c66d566f97d4c73ac257a4f457f1623` passed all six workflows (Validate `52287334008`, Build/Deploy artifact `52287334052`, Secret Scanning `52287333978`, MCP `52287333958`, Agent API `52287334005`, E2E `52287333860`). Browser checks: IndexedDB 10/10, legacy PWA 38/38, root React 30/30, Godot 4.8 headless and shared-Redis integration passed. Lighthouse three-run medians: Performance 99, LCP 1,873.17 ms, CLS 0, TBT 0 ms; Accessibility/Best Practices/SEO 100; unused JS 54,318 B (62.13% reduction). Pages artifact built/uploaded; deploy/smoke intentionally skipped by PR policy. This is CI evidence only, not production or physical-device acceptance.
+**Current delivery authority:** PR #122 remains Draft/open; `main` is unchanged. The current documentation sync creates a new head that must pass the six workflows again.
 
 ## Current implementation boundaries
 
