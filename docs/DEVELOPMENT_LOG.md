@@ -3207,3 +3207,11 @@ Exact SHA `1f01afd9bc760595e6b1162a64b1426cde88d24f` on PR #122 passed all six G
 - Asset matrix synchronized in commit `88d713a97a384ff0157ce508c05012ecbdbb2f42`: active Project Library intake remains PNG/WebP/GIF/SVG/MP3/OGG/WAV/ADTS AAC/bounded MIDI; project JSON is bundle metadata; JPEG/video/3D/TSCN import remain unsupported end-to-end.
 - The documentation change forms a new exact-head checkpoint. Re-run all six workflows on the final docs-inclusive head before treating this checkpoint as current-release verified.
 - PR #122 remains Draft/open; issue #118 remains OPEN because physical low-entry Android QA is still outstanding. Issue #36 remains OPEN because several typed formats are not yet implemented end-to-end. `main` is unchanged; no merge or production deployment.
+
+
+## 2026-12-29 — P0 Prompt-to-Game exact-head CI verified
+
+- PR #122 head `3cac4ef0cfda9c15964e6014016a72252ac62d7e`: all six workflow families passed. Build artifact, Validate, Secret Scanning, MCP Bridge, Agent API Container, and Chromium desktop/mobile E2E are green; Pages deploy is skipped by PR policy.
+- E2E job `161992577621`: PWA 38/38 and root React mobile/game/offline suite 32/32 passed; Godot 4.8 headless fixture smoke passed. Space Boss Shooter browser acceptance covers the actual generated runtime and verifies firing, wave/boss progression, phases, boss defeat and wave advance.
+- Three-run Lighthouse: Performance 98/99/98; Accessibility/Best Practices/SEO 100; median LCP 1,971.84 ms; CLS/TBT 0; unused JS 54,265 B (62.17% below baseline); Guest route Firebase Auth transfer 0 B.
+- P0 is **automated-code/browser verified**, not yet fully device-accepted. Issue #118 stays OPEN pending physical low-entry Android/itel A70 touch, memory, frame pacing, thermal and lifecycle/recovery checks. PR #122 stays Draft/open; `main` unchanged. Do not claim physical-device acceptance or merge before evidence.
