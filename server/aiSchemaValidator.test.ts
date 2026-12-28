@@ -283,3 +283,50 @@ test('genre fidelity keeps a racing game primary when puzzle is only a UI theme'
   });
   assert.equal(valid.genre, 'Kart Racing');
 });
+
+
+test('rejects a genre label that lacks the requested puzzle gameplay loop', () => {
+  const payload = {
+    title: 'Puzzle Board',
+    dimension: '2D',
+    genre: 'Puzzle',
+    summary: 'A generic arcade game with a player and score counter.',
+    controls: ['Move with arrows'],
+    htmlGame: '<!doctype html><html><body><canvas></canvas><script>let player={x:0,y:0}; let score=0; function update(){}</script></body></html>',
+  };
+  assert.throws(
+    () => validateGeneratedGamePayload(JSON.stringify(payload), { includeGodot: false, prompt: 'Create a puzzle game.' }),
+    /GENERATED_GAMEPLAY_MECHANICS_MISSING/,
+  );
+});
+
+test('requires genre-appropriate controls for racing gameplay', () => {
+  const payload = {
+    title: 'Neon Circuit',
+    dimension: '2D',
+    genre: 'Kart Racing',
+    summary: 'Race around a track, complete laps and avoid collisions.',
+    controls: ['Press Enter to start'],
+    htmlGame: '<!doctype html><html><body><canvas></canvas><script>const track=[]; let lap=0; function steer(){} function accelerate(){}</script></body></html>',
+  };
+  assert.throws(
+    () => validateGeneratedGamePayload(JSON.stringify(payload), { includeGodot: false, prompt: 'Create a racing game.' }),
+    /GENERATED_GAMEPLAY_CONTROLS_MISSING/,
+  );
+});
+
+test('shooter mechanics mentioned as a secondary feature do not override a horror game primary genre', () => {
+  const payload = {
+    title: 'Dark Passage',
+    dimension: '2D',
+    genre: 'Horror Adventure',
+    summary: 'Explore dark rooms, manage fear and avoid a pursuing enemy with a flashlight.',
+    controls: ['Move', 'Hide', 'Interact'],
+    htmlGame: '<!doctype html><html><body><canvas></canvas><script>let fear=100; const flashlight={}; function chaseEnemy(){} function hide(){}</script></body></html>',
+  };
+  const valid = validateGeneratedGamePayload(JSON.stringify(payload), {
+    includeGodot: false,
+    prompt: 'Create a horror game with shooter mechanics mentioned only as an optional secondary feature.',
+  });
+  assert.equal(valid.genre, 'Horror Adventure');
+});
