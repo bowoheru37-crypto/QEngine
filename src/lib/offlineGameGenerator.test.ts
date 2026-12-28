@@ -1052,3 +1052,51 @@ test('offline prompt preflight validates the confirmed genre itself instead of s
   assert.match(result.clarification?.question ?? '', /platformer/i);
 });
 
+test('offline Visual Lexicon excludes term-level negative constraints from prompt and runtime plans', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'Outdoor forest runner game, no volumetric fog and no ambient occlusion.',
+    seed: 9272,
+    visualTier: 'balanced',
+  });
+  assert.ok(!plan.visualLexicon.selectedTermIds.includes('volumetricFog'));
+  assert.ok(!plan.visualLexicon.selectedTermIds.includes('ambientOcclusion'));
+  assert.ok(!plan.visualLexicon.runtimeTermIds.includes('volumetricFog'));
+  assert.ok(!plan.visualLexicon.runtimeTermIds.includes('ambientOcclusion'));
+});
+test('offline Visual Lexicon tier follows the engine quality profile unless explicitly overridden', () => {
+  const prompt = 'A neon night city racing game with wet streets and a futuristic vehicle';
+  assert.equal(buildOfflineGamePlan({ prompt, seed: 810, qualityPreset: 'low-entry-android' }).visualLexicon.tier, 'potato');
+  assert.equal(buildOfflineGamePlan({ prompt, seed: 810, qualityPreset: 'mid-mobile' }).visualLexicon.tier, 'balanced');
+  assert.equal(buildOfflineGamePlan({ prompt, seed: 810, qualityPreset: 'desktop-ultra' }).visualLexicon.tier, 'cinematic');
+  assert.equal(buildOfflineGamePlan({
+    prompt, seed: 810, qualityPreset: 'desktop-ultra', visualTier: 'potato',
+  }).visualLexicon.tier, 'potato');
+});
+
+
+test('offline generation exposes a bounded versioned Visual Lexicon receipt', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'A rainy neon night city racing game with wet asphalt',
+    seed: 722,
+    qualityPreset: 'low-entry-android',
+  });
+  assert.equal(plan.visualLexicon.lexiconVersion, 2);
+  assert.equal(plan.visualLexicon.tier, 'potato');
+  assert.ok(plan.visualLexicon.promptCharCount <= 900);
+  assert.ok(plan.visualLexicon.runtimeCost <= plan.visualLexicon.runtimeBudget);
+  assert.deepEqual(
+    Object.keys(plan.visualLexicon.implementationModes).sort(),
+    ['baked', 'fake', 'promptOnly', 'real'].sort(),
+  );
+});
+
+
+test('offline Visual Lexicon tag inference honors explicit visual exclusions', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'A neon night city racing game, but no neon and no wet asphalt',
+    seed: 812,
+    qualityPreset: 'low-entry-android',
+  });
+  assert.ok(!plan.visualLexicon.negativePrompt.includes('flat neon colors'));
+  assert.ok(!plan.visualLexicon.negativePrompt.includes('mirror-flat surface'));
+});
