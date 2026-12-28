@@ -1603,7 +1603,7 @@ app.post(
 
     const concept = analyzeConceptPrompt(prompt);
     const compiledConcept = compileConceptToUniversalGameDNA(concept);
-    const dim = concept.constraints.dimensions.includes('3D') || attachedAssets.some((a) => a.role === 'model-3d')
+    const dim = concept.constraints.gameDimension === '3D' || concept.constraints.gameDimension === '2.5D'
       ? '3D'
       : '2D';
     const targetFps = body.targetFps === 30 || body.targetFps === 60 ? body.targetFps : undefined;
