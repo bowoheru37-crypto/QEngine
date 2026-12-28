@@ -466,6 +466,8 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
   if (detected.format === 'ogg' && !isOggAudioPayload(bytes)) {
     throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
   }
+  const aac = detected.format === 'aac' ? inspectAacAdts(bytes) : null;
+  if (detected.format === 'aac' && !aac) throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
   const wav = detected.format === 'wav' ? inspectWav(bytes) : null;
   if (detected.format === 'wav' && !wav) throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
 
