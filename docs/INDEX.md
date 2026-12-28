@@ -56,7 +56,7 @@ This index is the navigation map for repository documentation. Keep one canonica
 
 - [ADR-0001 — Preserve Directory Layout](adr/0001-preserve-directory-layout.md): accepted QDAS-001 decision; do not restructure `src/`, `apps/` or `engine/` for cosmetic reasons.
 - [ChatGPT–QEngine integration design](superpowers/specs/2026-12-15-chatgpt-qengine-integration-design.md): design specification.
-- [ChatGPT–QEngine integration plan](superpowers/plans/2026-12-15-qengine-chatgpt-integration.md): execution plan derived from that specification.
+- [ChatGPT–QEngine integration plan](superpowers/plans/2026-12-15-qengine-chatgpt-integration.md): execution plan derived from that specification.\n- [Visual Lexicon Ecosystem v1 execution plan](superpowers/plans/2026-12-28-visual-lexicon-ecosystem-v1.md): staged implementation, integration, test and acceptance plan; the live status remains in the Web Execution Ledger.
 
 ## Reuse and compatibility evidence
 
