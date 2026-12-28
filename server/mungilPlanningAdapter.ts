@@ -81,10 +81,10 @@ function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
     eligibilityReason = 'unsupported-2d5d';
   } else if (gameDimension === '3D') {
     eligibilityReason = 'unsupported-3d';
-  } else if (gameDimension === null) {
-    eligibilityReason = 'dimension-unspecified';
   } else if (analysis.intent !== 'game' && analysis.intent !== 'hybrid') {
     eligibilityReason = 'unsupported-intent';
+  } else if (gameDimension === null) {
+    eligibilityReason = 'dimension-unspecified';
   } else if (analysis.conflicts.length > 0) {
     eligibilityReason = 'conflicting-constraints';
   } else {
