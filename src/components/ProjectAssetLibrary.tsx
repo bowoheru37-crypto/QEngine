@@ -324,7 +324,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           importedAt: new Date().toISOString(),
           source,
           validation: 'partial',
-          preview: { available: true, mode: kind === 'image' ? 'image' : 'audio' },
+          preview: { available: true, mode: kind === 'image' ? 'image' : kind === 'midi' ? 'midi' : 'audio' },
           dependencies: [],
           ...(parsed.width ? { width: parsed.width, height: parsed.height } : {}),
           ...(parsed.durationMs ? { durationMs: parsed.durationMs } : {}),
