@@ -1561,11 +1561,25 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
       }
       const bossAim = Number(el.dataset.qeBossAimX);
       const enemyAim = Number(el.dataset.qeEnemyAimX);
-      const targetX = el.dataset.qeBossAimX !== "" && Number.isFinite(bossAim)
+      let targetX = el.dataset.qeBossAimX !== "" && Number.isFinite(bossAim)
         ? bossAim
         : el.dataset.qeEnemyAimX !== "" && Number.isFinite(enemyAim)
           ? enemyAim
           : rect.width * 0.5;
+      if (el.dataset.qeBossAimX !== "" && Number.isFinite(bossAim)) {
+        // Stay inside the boss hitbox while choosing the lane furthest from
+        // hostile projectiles projected to the player's current Y position.
+        const threats = (el.dataset.qeHostileThreatXs || "")
+          .split(",").map(Number).filter(Number.isFinite);
+        const candidates = [-60, -45, -30, 30, 45, 60]
+          .map(offset => Math.max(18, Math.min(rect.width - 18, bossAim + offset)));
+        targetX = candidates.sort((a, b) => {
+          const clearance = x => threats.length
+            ? Math.min(...threats.map(threat => Math.abs(x - threat)))
+            : Infinity;
+          return clearance(b) - clearance(a);
+        })[0];
+      }
       send("pointermove", Math.max(18, Math.min(rect.width - 18, targetX)), y, 1);
       window.setTimeout(tick, 24);
     };
