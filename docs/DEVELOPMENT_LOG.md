@@ -3233,3 +3233,10 @@ Exact SHA `1f01afd9bc760595e6b1162a64b1426cde88d24f` on PR #122 passed all six G
 Added generated-payload validation for explicit primary genre labels across the recognized genre catalogue. It rejects a generated output labelled as a different genre and protects theme/mechanic mentions from overriding the explicit primary genre (e.g. horror-themed shooter; puzzle-themed racing HUD). Shooter remains the only genre with deeper runtime evidence checks at this checkpoint; other genre runtime/mechanics acceptance is still open.
 
 Verified source head `3f29bfabcf44d9cf9083b597244b7df1b280302d`: 6/6 CI workflows PASS; IndexedDB 10/10; PWA 38/38; root React E2E 32/32; Godot 4.8 headless PASS; Lighthouse median Performance 99, LCP 1,898.19 ms, CLS 0, TBT approximately 0 ms, unused JS reduction 62.17%.
+
+
+### Follow-up — genre-specific gameplay contracts
+
+Extended generated-payload validation from genre labels to minimum runtime evidence and control evidence across the recognized genre catalogue. Added representative acceptance tests for puzzle, racing, tower defense, horror/shooter priority, action RPG, roguelike, sandbox and co-op. Fixed the Space Boss Shooter E2E driver so dodging does not move the player outside the boss hitbox; production combat settings were unchanged.
+
+Verified source head `5b5eac0ccacee002e6b4e5824e633dd0f619d721`: 6/6 CI workflows PASS; IndexedDB 10/10; PWA 38/38; root React E2E 32/32; Godot 4.8 headless PASS; Lighthouse median Performance 99, LCP 1,899.12 ms, CLS/TBT 0, unused JS reduction 62.17%. Marker-based evidence is not a substitute for full gameplay simulation and device acceptance.
