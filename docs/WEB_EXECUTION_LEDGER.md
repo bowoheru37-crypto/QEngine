@@ -1,3 +1,13 @@
+## 2026-12-28 — Chromium boss-dodge test driver correction
+
+- Exact-head CI on `6027453b97c624178d75803770012bb215c7feae` completed with 5/6 workflows passing. Production build, Validate, Secret Scanning, MCP Bridge and Agent API Container passed; Chromium E2E failed only in the Space Boss Shooter full encounter scenario. IndexedDB 10/10 and legacy PWA 38/38 passed; root React had 31 passing and the single gameplay scenario failure.
+- Inspected the uploaded Playwright screenshot and error context: the shooter reached BOSS phase 3 but the test player was defeated before boss defeat; the gameplay HUD showed Score 80, Wave 1 and Lives 0.
+- Root cause in the E2E dodge driver: parsing an empty comma-separated threat string with `split(',').map(Number)` converted the empty token to numeric zero. This fabricated a projectile threat at x=0 and biased the dodge target toward the far-right edge. The production runtime's threat projection was not the source of this false threat.
+- Corrected `tests/root-app.spec.js` to trim and discard empty tokens before numeric conversion. The test still requires kill progression, boss phases 1/2/3, boss defeat, wave advancement and no game-over; acceptance has not been weakened.
+- Next: run all six workflows on the new final exact head, inspect full browser evidence, then continue the remaining gameplay and manual device gates. PR #122 stays Draft/open; issue #118 stays open; no merge or deployment.
+
+---
+
 ## Latest continuation — prompt genre preflight hardening — 2026-12-28
 
 - Branch: `integration/qengine-pr119-pr120-reconcile`; PR #122 remains the sole active combined review, OPEN/DRAFT, targeting `main`. Current source/test head: `028d6dade911f43a28032150daeb4579e5ba9d81`. Main remains `d86052716b06577143fcc22fda04293c2aae2529`.
