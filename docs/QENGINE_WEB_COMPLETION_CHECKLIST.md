@@ -1,3 +1,9 @@
+# QEngine Web Completion Checklist
+
+> **Current authority — 2026-12-28:** This snapshot supersedes historical dates, branches and status statements further below. The sole active integration review is Draft PR [#122](../pull/122), branch `integration/qengine-pr119-pr120-reconcile`, against `main`. The current PR head is `7c572ba953019b2175ae6dd294e228ff88121fce` (165 commits ahead, 0 behind; mergeable). All six workflows passed on this exact head. The detailed current evidence and manual blockers live in [WEB_EXECUTION_LEDGER.md](WEB_EXECUTION_LEDGER.md) and [QENGINE_ASSET_FORMAT_ACCEPTANCE_MATRIX.md](QENGINE_ASSET_FORMAT_ACCEPTANCE_MATRIX.md). PRs #119/#120 are superseded and their histories are retained. No production deployment or physical-device acceptance is claimed.
+>
+> **Release rule:** only mark an item ACCEPTED when its implementation, exact-head automated tests, relevant adversarial/recovery tests and applicable manual/device verification are evidenced. CI success alone does not close the manual gates. Keep #122 Draft and keep dependent issues open until those gates pass.
+
 # Current acceptance snapshot — 2026-12-28
 
 - Current combined review PR: #122, Draft/open on `integration/qengine-pr119-pr120-reconcile`; code/test SHA `9e91c2e4aafdfd671637c679ac4ac6d96960f089`; 162 ahead / 0 behind `main`; mergeable; no merge/deployment.
