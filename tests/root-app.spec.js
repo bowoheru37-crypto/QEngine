@@ -1597,6 +1597,8 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
 
   await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeKills || 0)), { timeout: 45000 }).toBeGreaterThanOrEqual(8);
   await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeBossPhase || 0)), { timeout: 15000 }).toBe(1);
+  // Boss admission is a clean encounter boundary: no leftover wave enemies may overlap the boss fight.
+  await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeEnemies || 0)), { timeout: 5000 }).toBe(0);
   await expect.poll(() => canvas.evaluate(el => (el.dataset.qeBossPhases || "").split(",").includes("2")), { timeout: 30000 }).toBe(true);
   await expect.poll(() => canvas.evaluate(el => (el.dataset.qeBossPhases || "").split(",").includes("3")), { timeout: 30000 }).toBe(true);
   await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeBossDefeats || 0)), { timeout: 30000 }).toBeGreaterThanOrEqual(1);
