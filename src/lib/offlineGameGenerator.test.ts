@@ -893,6 +893,18 @@ test('Visual Lexicon plan is carried into offline generator artifacts with promp
 });
 
 
+
+test('offline Visual Lexicon excludes term-level negative constraints from prompt and runtime plans', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'Outdoor forest runner game, no volumetric fog and no ambient occlusion.',
+    seed: 9272,
+    visualTier: 'balanced',
+  });
+  assert.ok(!plan.visualLexicon.selectedTermIds.includes('volumetricFog'));
+  assert.ok(!plan.visualLexicon.selectedTermIds.includes('ambientOcclusion'));
+  assert.ok(!plan.visualLexicon.runtimeTermIds.includes('volumetricFog'));
+  assert.ok(!plan.visualLexicon.runtimeTermIds.includes('ambientOcclusion'));
+});
 test('offline Visual Lexicon tier follows the engine quality profile unless explicitly overridden', () => {
   const prompt = 'A neon night city racing game with wet streets and a futuristic vehicle';
   assert.equal(buildOfflineGamePlan({ prompt, seed: 810, qualityPreset: 'low-entry-android' }).visualLexicon.tier, 'potato');

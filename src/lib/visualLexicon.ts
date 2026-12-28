@@ -130,6 +130,13 @@ export const RUNTIME_COST_BUDGET=VISUAL_LEXICON.runtimeCostBudget;
 function conflicts(term:VisualTerm,chosen:readonly VisualTerm[],groups:string[][]):boolean {
  return groups.some(g=>g.includes(term.id)&&chosen.some(t=>g.includes(t.id)));
 }
+function isVisualTermNegated(prompt: string, term: VisualTerm): boolean {
+ if (!prompt.trim()) return false;
+ const identifier = term.id.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+ const labelWords = term.label.split(/[\s/:-]+/).filter((word) => word.length >= 3);
+ const descriptors = [identifier, term.label, ...labelWords, ...term.tags.filter((tag) => tag !== 'all')];
+ return descriptors.some((descriptor) => isVisualTokenNegated(prompt, descriptor));
+}
 function score(term:VisualTerm,scene:string,tags:Set<string>):number {
  const s=norm(scene);
  const hit=term.tags.filter(t=>t==='all'||tags.has(t)).length;
@@ -137,10 +144,10 @@ function score(term:VisualTerm,scene:string,tags:Set<string>):number {
  return (hit?1+hit*.75:(term.tags.includes('all')?.35:.08))*term.impact/(term.cost+1);
 }
 /** Image-prompt candidates are separate from runtime candidates and bounded by characters. */
-export function selectVisualTerms(lex:VisualLexicon,scene:string,tags:string[],tier:VisualTier,budgetChars=900):VisualSelection {
+export function selectVisualTerms(lex:VisualLexicon,scene:string,tags:string[],tier:VisualTier,budgetChars=900,constraintPrompt=scene):VisualSelection {
  if(!Number.isSafeInteger(budgetChars)||budgetChars<0||budgetChars>6000) throw new RangeError('VISUAL_PROMPT_BUDGET_INVALID');
  const tagSet=new Set(tags.map(norm));
- const candidates=lex.terms.filter(t=>t.promptable&&t.modes[tier]!=='o')
+ const candidates=lex.terms.filter(t=>t.promptable&&t.modes[tier]!=='o'&&!isVisualTermNegated(constraintPrompt,t))
   .map(term=>({term,value:score(term,scene,tagSet)}))
   .filter(item=>Number.isFinite(item.value)&&item.value>0);
 
@@ -209,10 +216,10 @@ export function selectVisualTerms(lex:VisualLexicon,scene:string,tags:string[],t
  return {terms,prompt,implementationModes,totalCost:terms.reduce((sum,term)=>sum+term.cost,0),usedChars:prompt.length};
 }
 /** Runtime features have an independent GPU budget and enforce the same conflict groups. */
-export function planRuntime(lex:VisualLexicon,tags:string[],tier:VisualTier):VisualRuntimePlan {
+export function planRuntime(lex:VisualLexicon,tags:string[],tier:VisualTier,constraintPrompt=''):VisualRuntimePlan {
  const tagSet=new Set(tags.map(norm));
  const candidates=lex.terms.filter(t=>['f','b','r'].includes(t.modes[tier]))
-  .filter(t=>t.tags.includes('all')||t.tags.some(tag=>tagSet.has(tag)))
+  .filter(t=>(t.tags.includes('all')||t.tags.some(tag=>tagSet.has(tag)))&&!isVisualTermNegated(constraintPrompt,t))
   .sort((a,b)=>b.impact/(b.cost+1)-a.impact/(a.cost+1)||a.id.localeCompare(b.id));
  const enabled:VisualTerm[]=[]; let totalCost=0; const budget=lex.runtimeCostBudget[tier];
  for(const term of candidates){

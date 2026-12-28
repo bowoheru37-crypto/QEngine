@@ -372,10 +372,10 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     implementationModes: { fake: [], baked: [], real: [], promptOnly: [] },
   } as unknown as ReturnType<typeof selectVisualTerms>;
   const visualSelection = visualEnabled
-    ? selectVisualTerms(VISUAL_LEXICON, visualScene, visualTags, visualTier, 900)
+    ? selectVisualTerms(VISUAL_LEXICON, visualScene, visualTags, visualTier, 900, prompt)
     : emptyVisualSelection;
   const runtimeSelection = visualEnabled
-    ? planRuntime(VISUAL_LEXICON, visualTags, visualTier)
+    ? planRuntime(VISUAL_LEXICON, visualTags, visualTier, prompt)
     : { enabled: [], totalCost: 0, budget: VISUAL_LEXICON.runtimeCostBudget[visualTier] } as ReturnType<typeof planRuntime>;
   const visualNegativePrompt = visualEnabled ? buildNegative(visualTags) : '';
   const characterAsset = isCharacterAsset(prompt, assetRole);

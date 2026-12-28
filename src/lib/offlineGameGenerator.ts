@@ -328,8 +328,9 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     visualTags,
     visualTier,
     900,
+    prompt,
   );
-  const visualRuntime = planRuntime(VISUAL_LEXICON, visualTags, visualTier);
+  const visualRuntime = planRuntime(VISUAL_LEXICON, visualTags, visualTier, prompt);
   const visualLexicon = {
     lexiconVersion: VISUAL_LEXICON.version,
     promptCharCount: visualSelection.usedChars,

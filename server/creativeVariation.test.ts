@@ -704,6 +704,16 @@ test('online creative variation does not reintroduce explicitly negated visual t
 });
 
 
+
+test('Visual Lexicon excludes explicitly negated terms from prompt and runtime plans without dropping positive shared tags', () => {
+  const prompt = 'Outdoor forest environment, no volumetric fog and no ambient occlusion.';
+  const plan = buildCreativeVariationPlan({ prompt, seed: 9271, variationIndex: 2 });
+  assert.ok(!plan.visualPromptTokens.toLocaleLowerCase('en-US').includes('volumetric fog'));
+  assert.ok(!plan.visualPromptTokens.toLocaleLowerCase('en-US').includes('ambient occlusion'));
+  assert.ok(!plan.visualRuntimePlan.enabledTermIds.includes('volumetricFog'));
+  assert.ok(!plan.visualRuntimePlan.enabledTermIds.includes('ambientOcclusion'));
+  assert.ok(plan.visualRuntimePlan.enabledTermIds.includes('softShadows'), 'the positive outdoor tag must still select compatible lighting');
+});
 test('Visual Lexicon role vocabulary covers supported visual asset roles without audio leakage', () => {
   const roles: Array<[string, string]> = [
     ['character', 'character'],

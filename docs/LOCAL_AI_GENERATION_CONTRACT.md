@@ -1275,3 +1275,12 @@ Still not claimed complete: neural frontier parity, live user-owned neural model
 
 - Prompt Studio's immutable built-in skill retrieval includes a compact Visual Lexicon v2 guidance note. It points to the canonical lexicon owner, shared tier mapping, negation/role semantics and the distinction between promptable/runtime-only and fake/baked/real/prompt-only modes.
 - The note is retrieved only when relevant, is not written into user memory storage, and does not replace generation-time plan compilation or runtime capability checks.
+
+## 2026-12-28 — Visual Lexicon term-level negative constraint enforcement
+
+- Added a shared term-level exclusion check to the canonical Visual Lexicon selector and runtime planner. Explicit negative clauses can now exclude a named term (including its label words and role tags) even when another positive/shared tag, such as outdoor, would otherwise select it.
+- The online creative-variation path, offline game planner and local diffusion selector pass the original user prompt as the exclusion source. Runtime plans apply the same exclusion rule as prompt-term plans.
+- Added online and offline regression coverage for 'no volumetric fog' and 'no ambient occlusion' while retaining valid outdoor lighting terms.
+- No schema version, registry, asset store or runtime dependency was added.
+- Previous exact-head verification on 716d0dade88b53f061d293697cf0499808c2b66d: Validate `52211824874` PASS; E2E `52211824865` PASS; Build/Deploy `52211824851` PASS; Agent API `52211824999` PASS; MCP `52211824886` PASS; Secret Scanning `52211824904` PASS.
+- New term-level negative implementation is committed separately and requires a fresh exact-head CI run. Preserve manual live-model, perceptual, Godot editor and physical low-entry Android acceptance gates.
