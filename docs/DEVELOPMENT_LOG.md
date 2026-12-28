@@ -3020,3 +3020,12 @@ PR #120 current implementation head `fe46f58264aa0204ee1017f70986e60340cb9f31` p
 - PR #119 head `c0b3035370ad005af22b5855292f5d86e68917c9`: all six workflow families also PASS. Both PRs remain Draft/unmerged; `main` is unchanged.
 - Reviewed the changed-file sets: both PRs touch shared integration files (`server.ts`, `src/App.tsx`, offline generator and tests, development log and execution ledger). Merge order must not be guessed. Reconcile both changes on a dedicated integration branch and rerun the complete suite on the combined head before promotion.
 - No further source change was made from this pass: automated tests are green, and no additional defect was independently established by the reviewed patches. Remaining proof is live local model inference, perceptual quality/turnaround consistency, Godot PBR round-trip, Web IDE persistence/cancellation/mobile lifecycle, and physical low-entry Android profiling.
+
+
+## 2026-12-28 — PR #119/#120 combined tree reconciliation
+
+- Created `integration/qengine-pr119-pr120-reconcile` from the latest PR #119 branch head.
+- Reconciled overlapping files by preserving both feature sets: gameplay intent/refinement and shooter runtime from PR #119; Visual Lexicon tier/tag/role/runtime-budget integration from PR #120. Shared quality preset is propagated through online creative variation, offline generation and Asset Studio.
+- Copied PR #120's non-overlapping canonical modules/tests/docs and retained PR #119's safe error handling, offline genre clarification, shooter mechanics, and concise Mungil Workbench status copy.
+- PR #121 is only a conflict probe and is not the delivery PR. A combined Draft PR against main will be created after the integration tree is verified. Do not merge parent PRs independently.
+- No change to main. Exact-head six-workflow CI and focused regression tests are mandatory before promotion.
