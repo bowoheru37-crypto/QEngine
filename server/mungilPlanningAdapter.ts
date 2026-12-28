@@ -46,6 +46,7 @@ export interface BrowserPlanningResult {
   io: string[];
   gameDNA: ReturnType<typeof compileConceptToUniversalGameDNA>['dna'];
   semanticCoverage: ReturnType<typeof compileConceptToUniversalGameDNA>['coverage'];
+  gameDNAValid: boolean;
   platforms: string[];
   constraints: string[];
   targetFps: number | null;
@@ -115,6 +116,7 @@ function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
     objectives, scenes, audio, camera, physics, ai, hud, ui, io,
     gameDNA: compiled.dna,
     semanticCoverage: compiled.coverage,
+    gameDNAValid: compiled.validation.valid,
     platforms: analysis.constraints.platforms,
     constraints,
     targetFps: analysis.constraints.targetFps,
@@ -138,13 +140,14 @@ function createGuidance(result: ReturnType<typeof mapConceptAnalysis>): string {
     `- Objectives: ${result.objectives.join(', ') || 'unspecified'}; mechanics: ${result.mechanics.join(', ') || 'unspecified'}.`,
     `- Audio: ${result.audio.join(', ') || 'unspecified'}; physics: ${result.physics.join(', ') || 'unspecified'}; AI/NPC: ${result.ai.join(', ') || 'unspecified'}.`,
     `- HUD: ${result.hud.join(', ') || 'unspecified'}; UI: ${result.ui.join(', ') || 'unspecified'}; input/output: ${result.io.join(', ') || 'unspecified'}.`,
-    `- Canonical Game DNA validation: ${result.gameDNA.schema === 'qengine.universal-game-dna/v1' ? 'schema-valid' : 'schema-invalid'}; observed signals: ${result.semanticCoverage.observed.length}; analyzer: ${result.semanticCoverage.analyzer}.`,
+    `- Canonical Game DNA validation: ${result.gameDNAValid ? 'valid' : 'invalid'}; observed signals: ${result.semanticCoverage.observed.length}; analyzer: ${result.semanticCoverage.analyzer}.`,
     `- Explicit platform mentions: ${result.platforms.join(', ') || 'none'}; do not override QEngine's selected target platform.`,
     `- Constraints: ${result.constraints.join(', ') || 'none detected'}.`,
     `- Heuristic completeness/quality: ${result.completenessScore}/100 and ${result.qualityScore}/100; these are signals, not validation scores.`,
     ...result.ambiguities.map((item) => `- Ambiguity: ${item}`),
     ...result.conflicts.map((item) => `- Conflict: ${item}`),
     ...result.missingInformation.map((item) => `- Missing information: ${item}`),
+    `- Unresolved user decisions: ${result.semanticCoverage.unresolved.join('; ') || 'none detected'}.`,
     '- Do not invent missing requirements, silently resolve conflicts, or change the selected target platform/dimension.',
     '- This is planning metadata only: it does not represent executed tasks, generated assets, validated files, or a playable artifact.',
     '- QEngine remains responsible for generation, output validation, preview, refinement, and export.',
