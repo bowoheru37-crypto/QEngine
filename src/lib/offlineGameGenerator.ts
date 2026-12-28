@@ -11,7 +11,7 @@ import {
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import { hasNegatedPromptMatch, hasPositivePromptMatch, isPromptClauseNegatedAt } from './promptSemantics';
 import { bytesToBase64 } from './gameAssets';
-import { VISUAL_LEXICON, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from './visualLexicon.ts';
+import { VISUAL_LEXICON, buildNegative, getVisualRoleTags, isVisualTagNegated, matchesPositiveVisualTag, planRuntime, resolveVisualPreset, selectVisualTerms, visualTierForQualityPreset, type VisualTier } from './visualLexicon.ts';
 import { resolveOfflineMusicMode, synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
 import {
   createCreativeSeed32,
@@ -35,6 +35,8 @@ export interface OfflineGameOptions {
   visualStyle?: string;
   /** Independent prompt/runtime quality tier for the shared visual lexicon. */
   visualTier?: VisualTier;
+  /** Existing engine performance profile; mapped to the shared visual tier when no override is supplied. */
+  qualityPreset?: 'low-entry-android' | 'mid-mobile' | 'desktop-ultra';
 }
 
 export interface OfflineGamePlan {
@@ -59,6 +61,9 @@ export interface OfflineGamePlan {
   /** Canonical style contract shared with online creative variation and drawing construction. */
   artStyleProfile: ArtStyleProfile;
   visualLexicon: {
+    lexiconVersion: number;
+    promptCharCount: number;
+    implementationModes: { fake: string[]; baked: string[]; real: string[]; promptOnly: string[] };
     presetId: string | null;
     tier: VisualTier;
     positivePrompt: string;
@@ -442,11 +447,13 @@ function inferMemoryPalettePreference(context: string): readonly number[] | unde
 }
 
 function resolveOfflineVisualTags(prompt: string, role: string, presetTags: readonly string[]): string[] {
-  const normalized = prompt.normalize('NFC').toLocaleLowerCase('id');
-  const tags = new Set<string>(['all', role, ...presetTags]);
+  const tags = new Set<string>(['all', role, ...getVisualRoleTags(role, prompt)]);
+  for (const tag of presetTags) {
+    if (!isVisualTagNegated(prompt, tag)) tags.add(tag);
+  }
   for (const term of VISUAL_LEXICON.terms) {
     for (const tag of term.tags) {
-      if (tag !== 'all' && !tags.has(tag) && normalized.includes(tag.toLocaleLowerCase('id'))) tags.add(tag);
+      if (tag !== 'all' && !tags.has(tag) && matchesPositiveVisualTag(prompt, tag)) tags.add(tag);
     }
   }
   return [...tags];
@@ -516,7 +523,7 @@ ${localRefinementContext}`
     /\b(human|person|man|woman|boy|girl|humanoid|warrior|knight|samurai|mage|wizard|hero|guardian|paladin|hunter|ranger|archer|fighter|soldier|rogue|assassin|character|karakter|protagonist|npc|avatar|sprite|gadis|pria|wanita|pendekar|ksatria|prajurit|pejuang|tokoh|pahlawan|musuh)\b/i,
   );
   const constructionPlan = characterAsset ? buildConstructiveDrawingPlan(prompt, seed, visualStyle) : null;
-  const visualTier = input.visualTier ?? 'balanced';
+  const visualTier = input.visualTier ?? visualTierForQualityPreset(input.qualityPreset);
   const visualPreset = resolveVisualPreset(prompt);
   const visualTags = resolveOfflineVisualTags(prompt, characterAsset ? 'character' : 'scene', visualPreset?.preset.tags ?? []);
   const visualSelection = selectVisualTerms(
@@ -525,9 +532,13 @@ ${localRefinementContext}`
     visualTags,
     visualTier,
     900,
+    prompt,
   );
-  const visualRuntime = planRuntime(VISUAL_LEXICON, visualTags, visualTier);
+  const visualRuntime = planRuntime(VISUAL_LEXICON, visualTags, visualTier, prompt);
   const visualLexicon = {
+    lexiconVersion: VISUAL_LEXICON.version,
+    promptCharCount: visualSelection.usedChars,
+    implementationModes: visualSelection.implementationModes,
     presetId: visualPreset?.id ?? null,
     tier: visualTier,
     positivePrompt: visualSelection.prompt,
@@ -2404,7 +2415,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     godotAssetsScript: '',
     godotShader: '',
     godotExportPreset: '',
-    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; gameplay=${plan.bossShooter ? 'boss-shooter' : plan.shooter ? 'shooter' : 'archetype-default'}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact. Visual Lexicon v2: preset=${plan.visualLexicon.presetId ?? 'scene-adaptive'}; tier=${plan.visualLexicon.tier}; positive tokens=${plan.visualLexicon.positivePrompt}; negative constraints=${plan.visualLexicon.negativePrompt}; runtime terms=${plan.visualLexicon.runtimeTermIds.join(', ')} (${plan.visualLexicon.runtimeCost}/${plan.visualLexicon.runtimeBudget} GPU budget). Runtime terms are a plan, not proof that this lightweight Canvas renderer implements every effect.${plan.characterAsset ? ` Character sheet yaw views are camera projections of one shared ${(plan.constructionPlan?.loomisMetrics.headUnits ?? 7.5)}-head anatomical mesh: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°. A separate camera matrix reuses the same geometry for orthographic, eye-level/high-angle/low-angle perspective and isometric views. Constructive drawing plan: ${plan.constructionPlan?.promptGuidance ?? ''}. Photorealism evidence boundary: ${plan.constructionPlan?.photorealismProfile.evidenceBoundary ?? 'not-requested'}.` : ''}`,
+    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; gameplay=${plan.bossShooter ? 'boss-shooter' : plan.shooter ? 'shooter' : 'archetype-default'}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact. Visual Lexicon v2: preset=${plan.visualLexicon.presetId ?? 'scene-adaptive'}; tier=${plan.visualLexicon.tier}; positive tokens=${plan.visualLexicon.positivePrompt}; implementation modes=${JSON.stringify(plan.visualLexicon.implementationModes)}; negative constraints=${plan.visualLexicon.negativePrompt}; runtime terms=${plan.visualLexicon.runtimeTermIds.join(', ')} (${plan.visualLexicon.runtimeCost}/${plan.visualLexicon.runtimeBudget} GPU budget). Runtime terms are a plan, not proof that this lightweight Canvas renderer implements every effect.${plan.characterAsset ? ` Character sheet yaw views are camera projections of one shared ${(plan.constructionPlan?.loomisMetrics.headUnits ?? 7.5)}-head anatomical mesh: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°. A separate camera matrix reuses the same geometry for orthographic, eye-level/high-angle/low-angle perspective and isometric views. Constructive drawing plan: ${plan.constructionPlan?.promptGuidance ?? ''}. Photorealism evidence boundary: ${plan.constructionPlan?.photorealismProfile.evidenceBoundary ?? 'not-requested'}.` : ''}`,
     godotModules: [],
     promptUsed: prompt,
   };
