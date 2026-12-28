@@ -2872,3 +2872,151 @@ Scope limitation: this is a classifier correction, not completion of a productio
 
 - The initial concise status-copy change triggered Validate failure TS6133 because three catch bindings and the export rejection callback were no longer used after raw exception rendering was removed.
 - Fixed the unused bindings in `10240dc42af09656e6d0aada97637c930a87dfa7`. No compiler or runtime contract changed. Record the exact-head rerun separately; prior green CI is not transferable.
+
+## 2026-12-28 — Visual Lexicon ecosystem continuation started
+
+A dedicated continuation branch `feat/visual-lexicon-ecosystem-v1` was created from main `d86052716b06577143fcc22fda04293c2aae2529`. The implementation plan is `docs/superpowers/plans/2026-12-28-visual-lexicon-ecosystem-v1.md`, indexed from `docs/INDEX.md`.
+
+The baseline audit confirmed the merged v2 lexicon and its existing integrations. Work will improve the current canonical owner `src/lib/visualLexicon.ts`, not create a parallel lexicon. First implementation batch is deep schema validation and deterministic, negation-aware preset matching with test-first coverage. Later phases will align quality tiers across online/offline generation, add bounded plan provenance, verify role-aware asset integration, and build perceptual/device acceptance evidence. Main remains unchanged; no merge is authorized.
+
+
+
+## 2026-12-28 — Visual Lexicon implementation batch
+
+On `feat/visual-lexicon-ecosystem-v1` / PR #120, the first implementation batch now strengthens the canonical lexicon validator, makes preset matching token-boundary- and negation-aware with common Indonesian aliases, and maps the existing engine quality profiles into Visual Lexicon tiers across online and offline generation. Online/offline planning also emits bounded, versioned implementation-mode and runtime-budget receipts. Tests were written first for malformed records, negation, quality-tier propagation and receipts.
+
+Exact-head CI initially exposed source formatting, regex escaping and negation-offset defects; these were corrected using workflow log evidence. The first semantic test run also identified an error-classification mismatch and a boundary-offset bug; both have been corrected. Current-head CI must be checked independently before declaring the batch verified. Remaining work covers role-aware mapping, perceptual QA, real model output, Godot editor round-trip and physical low-end Android acceptance.
+
+
+
+## 2026-12-28 — Asset Studio Visual Lexicon integration
+
+The shared QEngine quality profile now propagates into Asset Studio local image diffusion, video diffusion, eight-direction turnaround/regeneration and PBR baking. The local diffusion tag resolver reuses the canonical Visual Lexicon token-boundary/negation matcher so explicit negative clauses are not reintroduced by scene presets. Low-RAM detection can lower PBR bake quality to potato; it cannot silently increase the user's selected tier. Focused tests cover image prompt tier, exclusions and video tier propagation. Current exact-head CI remains pending; manual image-model, Godot editor and physical-device acceptance remain separate.
+
+
+
+## 2026-12-28 — Cross-path Visual Lexicon semantic alignment
+
+Online creative variation, offline game planning and local diffusion now reuse the canonical Visual Lexicon token matcher for tag extraction. Explicit negative clauses override earlier positive mentions and contradicted preset defaults are excluded. Added tests for online/offline negative-tag handling. Next is role-matrix coverage across scene, character, prop, HUD, tile, spritesheet, texture, VFX and non-visual tasks, followed by exact-head CI and manual perceptual/device acceptance.
+
+
+
+## 2026-12-28 — Role-aware Visual Lexicon batch
+
+The canonical lexicon now maps existing tags to asset roles across prop, HUD, parallax, texture, sprite/spritesheet/atlas, tile, VFX, mesh, shader, video and web. Online/offline/local diffusion paths share the same role tags. Sprite file format alone no longer implies humanoid anatomy; explicit character intent is required. Added tests for prop wear/materials, HUD negative space, VFX particles and coin sprite anatomy isolation. Previous head `6b73ef4` passed validation, API container, MCP, secret scan and site build; E2E was cancelled before tests began during container initialization. New role-matrix head still requires exact-head CI.
+
+
+
+## 2026-12-28 — Role-matrix test refinement
+
+The initial role matrix confirmed prop and HUD relevance and isolated one overly specific VFX test assertion: the lexicon's conflict resolver may choose a valid VFX alternative rather than `softParticles`. The test now accepts the valid VFX family. No production logic was changed for this test adjustment; exact-head CI must be rerun.
+
+
+
+## 2026-12-28 — Prompt Studio Visual Lexicon knowledge integration
+
+The existing Prompt Studio built-in skill retrieval now includes a compact Visual Lexicon v2 note. It guides relevant prompts toward the canonical module, shared tier mapping, negation and asset-role rules, and capability honesty without duplicating the lexicon or persisting the note into user memory. Added a retrieval regression test; exact-head CI remains required.
+
+
+
+## 2026-12-28 — Prompt Studio retrieval precision refinement
+
+A focused retrieval regression caught a broad lexical collision: the Visual Lexicon skill note's generic “Map” word caused it to appear for an unrelated coastal puzzle map prompt. Reworded the note to “Profiles” so it remains discoverable for lexicon-specific tasks without polluting unrelated memory context. Exact-head CI pending.
+
+
+
+## 2026-12-28 — Visual role contract coverage
+
+Added a table-driven contract test for all current visual roles (character, prop, HUD, parallax, texture, sprite/spritesheet/atlas, tile, VFX, mesh, shader, video and web) and verified that audio receives no visual role defaults. Tests also distinguish the sprite-sheet representation from the depicted subject: only explicit character intent enables character anatomy tags. Exact-head CI pending.
+
+
+
+## 2026-12-28 — Audio modality isolation
+
+The online creative variation pipeline now bypasses visual lexicon planning for audio-only asset tasks. It does not inject visual preset terms, negative visual guardrails or visual runtime features into music/SFX prompts. Empty typed receipt fields preserve the current plan shape. Added a focused regression test; exact-head CI pending.
+
+
+
+## 2026-12-28 — Audio-only plan typing correction
+
+Typecheck caught a TypeScript structural-cast warning for the intentionally empty visual selection object on audio-only tasks. The cast now passes through `unknown` before the established selection return type. This is a typing-only correction; exact-head CI is pending.
+
+
+
+## 2026-12-28 — Visual Lexicon v1 exact-head automated acceptance
+
+At branch head `9cb1e87bd5353e286c2ea5584e559dc02f6b4b66` on `feat/visual-lexicon-ecosystem-v1` / PR #120, all six workflow families passed: Validate QEngine Web (`52190908590`), Agent API Container (`52190908605`), MCP Bridge (`52190908632`), Secret Scanning (`52190908580`), production site build (`52190908706`) and QEngine Web E2E (`52190908670`). E2E passed container initialization, Redis, IndexedDB asset-store tests, legacy PWA, root React mobile/game/offline browser tests, Godot 4 headless export, three Lighthouse audits and three-run Web Vitals thresholds. PR deploy was skipped as expected.
+
+The Visual Lexicon implementation phases 1–4 are automated-test complete: deep validation, semantic negation and Indonesian aliases, tier propagation, bounded receipts, role-aware selection and audio-only bypass, plus Prompt Studio skill retrieval. Phase 5 remains open for real visual/model evidence, eight-view identity/anatomy human review, Godot editor PBR save/reopen and physical low-entry Android profiling. Main was not changed or merged.
+
+
+
+## 2026-12-28 — Latest documentation head reverified
+
+The documentation-only follow-up head `81355e2597048dc66eb379ad84c9178474e2c677` passed all six workflow families again: Validate `52191253980`, Agent API `52191254015`, MCP `52191254004`, Secret Scanning `52191254050`, production site build `52191253985`, and desktop/mobile E2E `52191253965`. The E2E run passed mobile/game/offline, Godot headless export, three Lighthouse audits and Web Vitals thresholds. Manual real-model, perceptual, editor and physical low-entry Android acceptance remains open.
+
+
+## 2026-12-28 — Exact current-head continuation verification
+
+- Rechecked PR #120 current head `70729e45b9ebd3d8635d2660aa4968837632c67b` on `feat/visual-lexicon-ecosystem-v1` against `main`; all six workflow families completed successfully on this exact SHA.
+- Validate QEngine Web: `52191587163` PASS; QEngine Web E2E: `52191587153` PASS; Agent API Container: `52191587168` PASS; MCP Bridge: `52191587183` PASS; Secret scanning: `52191587198` PASS; Build/deploy: `52191587189` PASS.
+- This supersedes the earlier note that exact-head CI was being refreshed. Automated CI is green; it does not close manual acceptance.
+- Remaining P0 acceptance: run a compatible user-owned local image/video model and inspect actual output; review all eight yaw views for identity/anatomy/silhouette/occlusion/camera continuity; verify Godot editor PBR material save/reopen/export; profile physical low-entry Android RAM, frame time, thermal behavior, cancellation and recovery.
+- Keep PR #120 Draft and main unchanged. Do not close #22/#36/#104/#105/#107/#109/#112 based on CI alone.
+
+## 2026-12-28 — Deterministic single-view turnaround regeneration fix
+
+- Fixed regenerateLocalDiffusionTurnaroundView: when viewSeed is omitted, derive it from the shared turnaround set seed and canonical yaw index using the same deriveViewSeed schedule as full 8-view generation.
+- Explicit viewSeed remains an intentional override for a deliberate reroll; reference conditioning and shared creative-art-direction seed are unchanged.
+- Added regression coverage proving that the same set seed + view produces the same derived view seed, a changed set seed changes it, and the existing explicit-seed override path remains covered.
+- This is a deterministic seed-contract fix, not proof of identity-consistent neural outputs. Live-model image review and measured pixel metrics remain required.
+
+## 2026-12-28 — Turnaround regeneration test fixture correction
+
+- The first validation run for the deterministic single-view regeneration change caught an over-escaped regular expression in the newly added test fixture at TypeScript typecheck; the production seed change was not the failure.
+- Corrected the fixture to use the same valid extra-args envelope matcher as existing turnaround tests. All prior implementation and regression assertions are retained.
+- Fresh exact-head CI is required; no result from the preceding SHA is carried forward.
+
+## 2026-12-28 — Visual Lexicon term-level negative constraint enforcement
+
+- Added a shared term-level exclusion check to the canonical Visual Lexicon selector and runtime planner. Explicit negative clauses can now exclude a named term (including its label words and role tags) even when another positive/shared tag, such as outdoor, would otherwise select it.
+- The online creative-variation path, offline game planner and local diffusion selector pass the original user prompt as the exclusion source. Runtime plans apply the same exclusion rule as prompt-term plans.
+- Added online and offline regression coverage for 'no volumetric fog' and 'no ambient occlusion' while retaining valid outdoor lighting terms.
+- No schema version, registry, asset store or runtime dependency was added.
+- Previous exact-head verification on 716d0dade88b53f061d293697cf0499808c2b66d: Validate `52211824874` PASS; E2E `52211824865` PASS; Build/Deploy `52211824851` PASS; Agent API `52211824999` PASS; MCP `52211824886` PASS; Secret Scanning `52211824904` PASS.
+- New term-level negative implementation is committed separately and requires a fresh exact-head CI run. Preserve manual live-model, perceptual, Godot editor and physical low-entry Android acceptance gates.
+
+## 2026-12-28 — Exact-head acceptance: Visual Lexicon term-level negative constraints
+
+- Code/test head: `3fc251bdd03feb65a832a7e8fce23a9e35a1e126` on `feat/visual-lexicon-ecosystem-v1` / PR #120.
+- Validate QEngine Web — run `52212452142`: PASS (production build/typecheck, deterministic planning adapter and repository checks).
+- QEngine Web E2E — run `52212452202`: PASS (Redis, IndexedDB, legacy PWA, React mobile/game/offline browser tests, Godot 4 headless validation, three Lighthouse audits and Web Vitals thresholds).
+- Build and deploy QEngine Web — run `52212452225`: production build PASS; Pages deploy/smoke step SKIPPED by the workflow's expected PR policy.
+- QEngine Agent API Container — run `52212452167`: PASS.
+- QEngine MCP Bridge — run `52212452140`: PASS.
+- Secret scanning — run `52212452155`: PASS.
+- This exact head verifies deterministic single-view seed replay and term-level Visual Lexicon exclusions across online, offline and local diffusion planning. Negative term constraints do not remove unrelated positive role tags such as `outdoor`.
+- The automated gates are complete for this head. Manual acceptance remains open: real user-owned local image/video model inference and visual review; actual eight-view identity/anatomy/silhouette/occlusion/camera inspection; Godot editor PBR save/reopen/export; physical low-entry Android RAM/frame-time/thermal/cancellation/recovery profiling.
+- Main remains unchanged; PR #120 remains Draft. Do not close linked issues or claim frontier-model/photorealistic parity from CI.
+
+
+## 2026-12-28 — Bilingual local AI skill retrieval
+
+- Added a bounded Indonesian-to-English alias normalization layer to the existing lexical retrieval path in `src/lib/aiLearningMemory.ts`; the canonical memory store and BM25/cosine ranking remain unchanged.
+- Covered production vocabulary for eight-direction/camera/perspective/handedness, silhouette, lighting, texture/tile/sprite-sheet/seam, environment, music, sound and animation.
+- Added regression tests for Indonesian prompts retrieving the correct built-in character-turnaround, image/texture QA and audio-production skills while excluding unrelated audio guidance from the turnaround query.
+- Alias mapping affects retrieval terms only; it does not rewrite the user's brief, override explicit constraints, modify model weights or introduce an embedding/network dependency.
+- Exact-head CI and documentation updates are pending; keep PR #120 Draft and `main` unchanged until the full branch and cross-PR acceptance gates pass.
+
+
+## 2026-12-28 — Visual Lexicon current-head verification
+
+PR #120 current implementation head `fe46f58264aa0204ee1017f70986e60340cb9f31` passed all six workflow families: Validate (`52219419123`), Web E2E (`52219418998`), Agent API Container (`52219419004`), MCP Bridge (`52219419210`), Secret Scanning (`52219419266`) and Build/Deploy (`52219419078`). The run set includes the latest bilingual lexical skill-retrieval changes. A PR comment records the exact-head evidence and manual gates. The ledger was updated. Automated CI does not replace live local-model inference, bilingual retrieval evaluation, eight-view human review, Godot editor PBR round-trip or physical low-entry Android profiling. PR #120 remains Draft; main unchanged.
+
+
+## 2026-12-28 — PR #120 exact-head CI completed; merge coordination required
+
+- PR #120 head `e42a1c160a92b7291b9d32e886d12e7d45f0c92b`: all six workflows PASS — Validate `52221348243`, Web E2E `52221348174`, Agent API `52221348178`, MCP Bridge `52221348231`, Secret Scanning `52221348189`, Build/Deploy `52221348157`.
+- PR #119 head `c0b3035370ad005af22b5855292f5d86e68917c9`: all six workflow families also PASS. Both PRs remain Draft/unmerged; `main` is unchanged.
+- Reviewed the changed-file sets: both PRs touch shared integration files (`server.ts`, `src/App.tsx`, offline generator and tests, development log and execution ledger). Merge order must not be guessed. Reconcile both changes on a dedicated integration branch and rerun the complete suite on the combined head before promotion.
+- No further source change was made from this pass: automated tests are green, and no additional defect was independently established by the reviewed patches. Remaining proof is live local model inference, perceptual quality/turnaround consistency, Godot PBR round-trip, Web IDE persistence/cancellation/mobile lifecycle, and physical low-entry Android profiling.
