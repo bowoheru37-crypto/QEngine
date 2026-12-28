@@ -154,3 +154,15 @@ test('negated scene, audio, camera, AI and input terms do not become requirement
   assert.equal(analysis.signals.camera.some((item) => item.id === 'top_down'), true);
   assert.equal(analysis.signals.io.some((item) => item.id === 'touch'), true);
 });
+
+
+test('recognizes a broad compositional genre vocabulary without collapsing hybrid genres', () => {
+  const analysis = analyzeConceptPrompt('Build a hybrid horror survival metroidvania roguelike rhythm puzzle racing sports fighting stealth sandbox city builder RTS turn-based strategy card battler visual novel MOBA battle royale party and idle game.');
+  const ids = new Set(analysis.signals.genre.map((item) => item.id));
+  for (const id of [
+    'horror', 'survival', 'metroidvania', 'roguelike', 'rhythm', 'puzzle',
+    'racing', 'sports', 'fighting', 'stealth', 'sandbox', 'city_builder',
+    'rts', 'turn_based_strategy', 'card_battler', 'visual_novel', 'moba',
+    'battle_royale', 'party', 'idle',
+  ]) assert.ok(ids.has(id), `Missing genre signal: ${id}`);
+});
