@@ -335,7 +335,7 @@ export function analyzeConceptPrompt(rawPrompt: string): ConceptAnalysis {
     ...collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s+(?:[\p{L}\p{N}-]+\s+){0,2}(?:game|gameplay|world|level|environment|experience|permainan|dunia)\b/giu, 32).map((match) => match[1]!),
     ...collectPositivePromptMatches(boundedPrompt, /\b(?:game|gameplay|world|level|environment|experience|permainan|dunia)\s+(?:(?:in|as|mode|berdimensi|dalam)\s+)?(2[.,]5d|2d|3d)\b/giu, 32).map((match) => match[1]!),
   ];
-  const gameDimensionPair = collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s*(?:and|or|dan|atau|\/)\s*(2[.,]5d|2d|3d)\s+(?:game|gameplay|world|level|environment)\b/giu, 16);
+  const gameDimensionPair = collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s*(?:and|or|dan|atau|\/)\s*(2[.,]5d|2d|3d)\s+(?:[\p{L}\p{N}-]+\s+){0,2}(?:game|gameplay|world|level|environment)\b/giu, 16);
   for (const match of gameDimensionPair) gameDimensionTokens.push(match[1]!, match[2]!);
   const reverseGameDimensionPairs = collectPositivePromptMatches(boundedPrompt, /\b(?:game|gameplay|world|level|environment)\s+(2[.,]5d|2d|3d)\s*(?:and|or|dan|atau|\/)\s*(2[.,]5d|2d|3d)\b/giu, 16);
   for (const match of reverseGameDimensionPairs) gameDimensionTokens.push(match[1]!, match[2]!);
