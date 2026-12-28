@@ -1,3 +1,12 @@
+## 2026-12-28 — Boss shooter E2E deterministic seed and damage diagnostics
+
+- Exact-head run on `02775eb7991439612734e5b466be7b709f6a9ffc`: Build, Validate, Secret Scanning, MCP Bridge and Agent API Container passed; Chromium E2E still failed the Space Boss Shooter full encounter. IndexedDB 10/10 and legacy PWA 38/38 passed; root React had 31 passes and one gameplay failure. Lighthouse three-run thresholds passed.
+- The updated Playwright run now confirms the clean boss-entry boundary and phase 2, but the player still reaches game-over before phase 3. The screenshot shows BOSS · PHASE 2 and Lives 0; the previous empty-threat parser fix alone was insufficient.
+- Next diagnostic step: publish hidden runtime counters for enemy-contact versus hostile-projectile damage, player lane and resolved difficulty. Pin the next creative seed to `1` in this one E2E scenario only, where the prompt hash resolves to the lowest difficulty tier; production seed generation remains fresh/random. Change the test to stop promptly on boss defeat or game-over and include telemetry in assertion output. Keep actual boss phase 3, boss defeat, wave advancement and survival assertions unchanged.
+- No gameplay balance change has been made until the damage source is measured. PR #122 remains Draft/open; issue #118 remains open; main is unchanged.
+
+---
+
 ## 2026-12-28 — Chromium boss-dodge test driver correction
 
 - Exact-head CI on `6027453b97c624178d75803770012bb215c7feae` completed with 5/6 workflows passing. Production build, Validate, Secret Scanning, MCP Bridge and Agent API Container passed; Chromium E2E failed only in the Space Boss Shooter full encounter scenario. IndexedDB 10/10 and legacy PWA 38/38 passed; root React had 31 passing and the single gameplay scenario failure.
