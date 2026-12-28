@@ -177,3 +177,19 @@ test('keeps camera perspective separate from camera motion and maps physics inte
   assert.equal(compiled.dna.characters[0]?.physics?.mode, 'rigid-body');
   assert.equal(compiled.validation.valid, true);
 });
+
+ 
+test('separates 2D game dimension from 3D scene and character-model dimensions', () => {
+  const analysis = analyzeConceptPrompt('Create a 2D game with 3D character models and a 3D forest scene.');
+  assert.deepEqual(analysis.constraints.dimensions, ['2D', '3D']);
+  assert.equal(analysis.constraints.gameDimension, '2D');
+  assert.deepEqual(analysis.constraints.modelDimensions, ['3D']);
+  assert.deepEqual(analysis.constraints.sceneDimensions, ['3D']);
+  assert.equal(analysis.conflicts.some((item) => item.includes('dimensi game')), false);
+  const compiled = compileConceptToUniversalGameDNA(analysis);
+  assert.equal(compiled.validation.valid, true, JSON.stringify(compiled.validation.issues));
+  assert.equal(compiled.dna.runtime.dimension, '2D');
+  assert.equal(compiled.dna.characters[0]?.modelDimension, '3D');
+  assert.equal(compiled.dna.art.modelDimensions?.[0]?.dimension, '3D');
+  assert.equal(compiled.dna.world.scenes?.[0]?.dimension, '3D');
+});
