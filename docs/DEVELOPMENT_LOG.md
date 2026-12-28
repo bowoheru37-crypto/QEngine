@@ -2859,3 +2859,10 @@ Scope limitation: this is a classifier correction, not completion of a productio
 - Validate QEngine Web #2163 (run `52182042184`): root PWA/build/typecheck, lint/security checks, planning-adapter (including the two new preflight regressions), world documents, Mungil offline-video, asset/project identity and production PORT smoke all passed. Docker build/smoke was still in progress at this checkpoint; do not mark the six-workflow acceptance complete until that final step succeeds.
 - PR #119 remains Draft. Issue #118 remains OPEN for additional genre coverage/behavioral acceptance, capability reporting, perceptual review and physical low-entry Android QA. Production API host (#98), live local model/memory (#107/#109), wider diagnostic/mobile acceptance (#106), and real Godot editor PBR round-trip (#36) remain independent gates.
 
+
+
+## 2026-12-28 — Mungil Workbench status copy refinement
+
+- Cleaned the ordinary Mungil Workbench status surface: successful compile/run, mode changes, preset selection, import/export and failures now use short Indonesian user-facing messages rather than exposing implementation strings or raw exceptions.
+- Kept technical inspection in the existing developer workbench/preview areas; did not remove the compiler's diagnostics data or add another diagnostic subsystem.
+- Commit `2a2ae2f7df232697cc0b423267456a5764e2957e` on PR #119. Full six-workflow exact-head CI is required after this UI-only source change; main remains unchanged.
