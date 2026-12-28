@@ -567,6 +567,28 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
     });
   }
   if (!isRecord(value.interface)) add('interface', 'interface.required', 'Interface profile is required.');
+  else {
+    if (value.interface.input !== undefined) {
+      const devices = ['keyboard', 'pointer', 'touch', 'gamepad', 'virtual'];
+      if (!Array.isArray(value.interface.input)) add('interface.input', 'interface.input.invalid', 'Input bindings must be an array.');
+      else value.interface.input.forEach((binding, index) => {
+        if (!isRecord(binding) || !isNonEmptyString(binding.action) || !Array.isArray(binding.devices) ||
+          binding.devices.length === 0 || binding.devices.some((device) => !devices.includes(String(device))) ||
+          (binding.bindings !== undefined && (!Array.isArray(binding.bindings) || binding.bindings.some((item) => !isNonEmptyString(item))))) {
+          add(`interface.input[${index}]`, 'interface.input.binding.invalid', 'Each input binding requires an action and supported devices.');
+        }
+      });
+    }
+    if (value.interface.output !== undefined) {
+      const channels = ['audio', 'voice', 'haptics', 'visual'];
+      if (!Array.isArray(value.interface.output)) add('interface.output', 'interface.output.invalid', 'Output channels must be an array.');
+      else value.interface.output.forEach((output, index) => {
+        if (!isRecord(output) || !channels.includes(String(output.channel)) || !isNonEmptyString(output.action)) {
+          add(`interface.output[${index}]`, 'interface.output.channel.invalid', 'Each output channel requires a supported channel and action.');
+        }
+      });
+    }
+  }
   if (!isRecord(value.runtime)) add('runtime', 'runtime.required', 'Runtime target is required.');
   else {
     if (!['web', 'pwa', 'desktop', 'mobile', 'console', 'unspecified'].includes(String(value.runtime.platform))) add('runtime.platform', 'runtime.platform.invalid', 'Unsupported runtime platform.');
