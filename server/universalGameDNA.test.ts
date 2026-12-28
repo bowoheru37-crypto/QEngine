@@ -265,3 +265,12 @@ test('validates world scene identities, dimensions and transition references', (
   const invalid = validateUniversalGameDNA(dna);
   assert.ok(invalid.issues.some((issue) => issue.code === 'world.scene.transition.reference.invalid'));
 });
+
+ 
+test('validates art model-dimension intent records', () => {
+  const dna = createEmptyUniversalGameDNA('model-dimension', 'Model dimension', 'checksum');
+  dna.art.modelDimensions = [{ id: 'hero-model', role: 'character-model', dimension: '3D' }];
+  assert.equal(validateUniversalGameDNA(dna).valid, true);
+  dna.art.modelDimensions[0]!.dimension = '4D' as never;
+  assert.ok(validateUniversalGameDNA(dna).issues.some((issue) => issue.code === 'art.model_dimension.invalid'));
+});
