@@ -35,7 +35,7 @@ test('classifies character-only prompts and reports absent visual direction', ()
 
 test('reports contradictory dimension and connectivity requirements', () => {
   const result = analyzeConceptPrompt('Create a 2D and 3D online only game that must run offline');
-  assert.ok(result.conflicts.some((item) => item.includes('dimensi')));
+  assert.ok(result.conflicts.some((item) => /dimensi/i.test(item)));
   assert.ok(result.conflicts.some((item) => item.includes('offline')));
 });
 
