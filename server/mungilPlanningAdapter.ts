@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   analyzeConceptPrompt,
+  compileConceptToUniversalGameDNA,
   type ConceptAnalysis,
   type ConceptDimension,
   type ConceptIntent,
@@ -34,6 +35,17 @@ export interface BrowserPlanningResult {
   genres: string[];
   mechanics: string[];
   visualStyles: string[];
+  objectives: string[];
+  scenes: string[];
+  audio: string[];
+  camera: string[];
+  physics: string[];
+  ai: string[];
+  hud: string[];
+  ui: string[];
+  io: string[];
+  gameDNA: ReturnType<typeof compileConceptToUniversalGameDNA>['dna'];
+  semanticCoverage: ReturnType<typeof compileConceptToUniversalGameDNA>['coverage'];
   platforms: string[];
   constraints: string[];
   targetFps: number | null;
@@ -80,6 +92,16 @@ function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
   const genres = analysis.signals.genre.map((signal) => signal.id);
   const mechanics = analysis.signals.mechanics.map((signal) => signal.id);
   const visualStyles = analysis.signals.visualStyle.map((signal) => signal.id);
+  const objectives = analysis.signals.objectives.map((signal) => signal.id);
+  const scenes = analysis.signals.scenes.map((signal) => signal.id);
+  const audio = analysis.signals.audio.map((signal) => signal.id);
+  const camera = analysis.signals.camera.map((signal) => signal.id);
+  const physics = analysis.signals.physics.map((signal) => signal.id);
+  const ai = analysis.signals.ai.map((signal) => signal.id);
+  const hud = analysis.signals.hud.map((signal) => signal.id);
+  const ui = analysis.signals.ui.map((signal) => signal.id);
+  const io = analysis.signals.io.map((signal) => signal.id);
+  const compiled = compileConceptToUniversalGameDNA(analysis);
 
   return {
     analysisChecksum: analysis.checksum,
@@ -90,6 +112,9 @@ function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
     genres,
     mechanics,
     visualStyles,
+    objectives, scenes, audio, camera, physics, ai, hud, ui, io,
+    gameDNA: compiled.dna,
+    semanticCoverage: compiled.coverage,
     platforms: analysis.constraints.platforms,
     constraints,
     targetFps: analysis.constraints.targetFps,
@@ -109,6 +134,11 @@ function createGuidance(result: ReturnType<typeof mapConceptAnalysis>): string {
     `- Detected genre signals: ${result.genres.join(', ') || 'none'}.`,
     `- Detected gameplay mechanics: ${result.mechanics.join(', ') || 'none'}.`,
     `- Detected visual styles: ${result.visualStyles.join(', ') || 'none'}.`,
+    `- Dimension: ${result.gameDNA.runtime.dimension}; camera: ${result.camera.join(', ') || 'unspecified'}; scenes: ${result.scenes.join(', ') || 'unspecified'}.`,
+    `- Objectives: ${result.objectives.join(', ') || 'unspecified'}; mechanics: ${result.mechanics.join(', ') || 'unspecified'}.`,
+    `- Audio: ${result.audio.join(', ') || 'unspecified'}; physics: ${result.physics.join(', ') || 'unspecified'}; AI/NPC: ${result.ai.join(', ') || 'unspecified'}.`,
+    `- HUD: ${result.hud.join(', ') || 'unspecified'}; UI: ${result.ui.join(', ') || 'unspecified'}; input/output: ${result.io.join(', ') || 'unspecified'}.`,
+    `- Canonical Game DNA validation: ${result.gameDNA.schema === 'qengine.universal-game-dna/v1' ? 'schema-valid' : 'schema-invalid'}; observed signals: ${result.semanticCoverage.observed.length}; analyzer: ${result.semanticCoverage.analyzer}.`,
     `- Explicit platform mentions: ${result.platforms.join(', ') || 'none'}; do not override QEngine's selected target platform.`,
     `- Constraints: ${result.constraints.join(', ') || 'none detected'}.`,
     `- Heuristic completeness/quality: ${result.completenessScore}/100 and ${result.qualityScore}/100; these are signals, not validation scores.`,
