@@ -8,6 +8,7 @@
 - MIDI SMF 0/1 + PPQN intake, typed kind/MIME, `.mid`/`.midi`, safe non-playable event-data state, ZIP round-trip and browser E2E are implemented and exact-head CI passed. Playback/synthesis/editing remain unsupported.
 - Full asset pipeline remains PARTIAL: AAC playback compatibility, GLB/glTF/FBX Project Library preview/dependencies, WebM/MP4 import, safe TSCN import, physical Android low-memory/thermal testing, cancellation/recovery and scene/runtime binding remain open.
 - Visual Lexicon and prompt-to-game fidelity are integrated; local diffusion live inference/perceptual quality, broader genre playtesting, Godot editor material round-trip, production API hosting and physical Firebase session recovery remain open.
+- Documentation-only head `c90da2fb7509040aac9d8cbb2769b5c9c2f0ab45` also passed all six workflows: Validate `52285445679`, Build/Deploy `52285445693`, Secret Scanning `52285445716`, MCP `52285445650`, Agent API `52285445740`, E2E `52285445783`. Its browser tests were 10/10 IndexedDB, 38/38 legacy PWA, 30/30 root React; Godot 4.8 headless passed. Lighthouse Performance 98/99/98; Accessibility/Best Practices/SEO 100; LCP 2,051.3/1,896.2/1,983.1 ms; CLS/TBT 0; unused JS reduction 62.13%; guest Auth bytes 0.
 - Only ACCEPTED counts as complete. This snapshot does not authorize merge, deployment, issue closure, branch deletion or destructive cleanup.
 ---
 

@@ -1,4 +1,4 @@
-## Current integration checkpoint — 2026-12-28 11:26 UTC
+## Current integration checkpoint — 2026-12-28 11:31 UTC
 
 - **Repository:** `bowoheru37-crypto/QEngine`; default branch `main` is unchanged.
 - **Single active PR:** [#122](../pull/122), Draft/open, branch `integration/qengine-pr119-pr120-reconcile`; current code/test head at this checkpoint: `9e91c2e4aafdfd671637c679ac4ac6d96960f089`. Code/test head compare: 162 commits ahead / 0 behind `main`; mergeable, no merge performed.
@@ -9,9 +9,11 @@
 - **Exact-head CI:** all six workflows passed on code/test SHA `9e91c2e4aafdfd671637c679ac4ac6d96960f089`: Validate QEngine Web `52284689506`; Build and deploy QEngine Web `52284689365`; Secret scanning `52284689352`; QEngine MCP Bridge `52284689299`; QEngine Agent API Container `52284689291`; QEngine Web E2E `52284689287`.
 - **Browser evidence:** project-scoped IndexedDB asset-store tests 10/10; legacy PWA browser tests 38/38; root React desktop/mobile/game/offline E2E 30/30 (includes MIDI Asset Library import and ZIP export); Godot 4.8 headless project validation passed.
 - **Lighthouse (three runs):** Performance 99/99/98 (median 99); Accessibility, Best Practices and SEO 100 in every run; LCP 1,900.5/1,932.8/2,094.9 ms (median 1,932.8 ms); CLS 0/0/0; TBT 0.5/3/0 ms; unused JS 54,318 B (62.13% below 143,445 B baseline); guest-route Firebase Auth transfer 0 B.
+- **Documentation-head CI:** all six workflows also passed on documentation head `c90da2fb7509040aac9d8cbb2769b5c9c2f0ab45`: Validate `52285445679`; Build/Deploy `52285445693`; Secret Scanning `52285445716`; MCP `52285445650`; Agent API `52285445740`; E2E `52285445783`.
+- **Documentation-head browser evidence:** IndexedDB 10/10; legacy PWA 38/38; root React 30/30; Godot 4.8 headless validation passed. Lighthouse: Performance 98/99/98 (median 98); Accessibility/Best Practices/SEO 100; LCP 2,051.3/1,896.2/1,983.1 ms (median 1,983.1 ms); CLS 0; TBT 0/0/0 ms; unused JS 54,318 B (62.13% below 143,445 B baseline); guest-route Auth bytes 0.
 - **Production build:** build/deploy workflow passed, but GitHub Pages deployment step was skipped by PR policy. No production deployment or production API availability is claimed.
 - **Still not accepted:** AAC device/browser playback; MIDI synthesis/playback; GLB/glTF/FBX Project Library preview/dependency resolution; WebM/MP4 import/preview; safe TSCN import; physical itel A70 low-RAM, thermal and recovery QA; real user-owned local diffusion inference; perceptual eight-view/animation review; Godot editor PBR/material save-reopen; production Express API hosting/health/monitoring/rollback; Firebase session restoration on physical Android.
-- **Next:** re-run the required six-workflow set on the documentation-only follow-up head; then continue physical Android/import-recovery and remaining format acceptance. Keep PR #122 Draft until manual gates are evidenced. Do not merge, deploy, delete branches or remove history.
+- **Next:** continue physical Android/import-recovery and remaining format acceptance; keep PR #122 Draft until manual gates are evidenced. This documentation-only commit triggers another exact-head CI set. Do not merge, deploy, delete branches or remove history.
 
 ---
 

@@ -2,7 +2,7 @@
 
 This file is the persistent handoff record for future QEngine work. Update it after every meaningful repository change, test, deployment attempt, or decision. Read this file before starting a new development session to avoid repeating completed work.
 
-## Current integration checkpoint — 2026-12-28 11:26 UTC
+## Current integration checkpoint — 2026-12-28 11:31 UTC
 
 - **Repository:** `bowoheru37-crypto/QEngine`; default branch `main` unchanged.
 - **Single active PR:** [#122](../pull/122), Draft/open, branch `integration/qengine-pr119-pr120-reconcile`; verified code/test head `9e91c2e4aafdfd671637c679ac4ac6d96960f089`. Branch is 162 commits ahead / 0 behind `main`; mergeable; no merge performed.
@@ -12,6 +12,8 @@ This file is the persistent handoff record for future QEngine work. Update it af
 - **Exact-head CI:** all six passed on `9e91c2e4aafdfd671637c679ac4ac6d96960f089`: Validate `52284689506`, Build/Deploy `52284689365`, Secret Scanning `52284689352`, MCP `52284689299`, Agent API `52284689291`, E2E `52284689287`.
 - **Browser tests:** IndexedDB 10/10; legacy PWA 38/38; root React 30/30; Godot 4.8 headless export validation passed.
 - **Lighthouse:** Performance 99/99/98; Accessibility/Best Practices/SEO all 100; LCP 1,900.5/1,932.8/2,094.9 ms; CLS 0; TBT 0.5/3/0 ms; unused JS 54,318 B (62.13% reduction); guest-route Auth bytes 0.
+- **Documentation-head CI:** all six workflows also passed on documentation head `c90da2fb7509040aac9d8cbb2769b5c9c2f0ab45`: Validate `52285445679`; Build/Deploy `52285445693`; Secret Scanning `52285445716`; MCP `52285445650`; Agent API `52285445740`; E2E `52285445783`.
+- **Documentation-head browser evidence:** IndexedDB 10/10; legacy PWA 38/38; root React 30/30; Godot 4.8 headless validation passed. Lighthouse: Performance 98/99/98 (median 98); Accessibility/Best Practices/SEO 100; LCP 2,051.3/1,896.2/1,983.1 ms (median 1,983.1 ms); CLS 0; TBT 0/0/0 ms; unused JS 54,318 B (62.13% below 143,445 B baseline); guest-route Auth bytes 0.
 - **Production boundary:** build succeeded; Pages deploy step skipped by PR policy. No production deployment or live Express API is claimed.
 - **Remaining acceptance:** AAC real playback; MIDI player/synthesis; GLB/glTF/FBX Project Library preview/dependency packaging; WebM/MP4 import; safe TSCN parser; physical itel A70 low-RAM/thermal/recovery; local diffusion live model/perceptual quality; Godot editor PBR save/reopen; Firebase physical Android session recovery; production API hosting/monitoring/rollback.
 - **Next:** keep PR #122 Draft; implement only evidence-backed missing asset capabilities; add adversarial and mobile recovery tests; do not merge, deploy, delete branches or remove history.
