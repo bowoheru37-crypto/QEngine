@@ -230,3 +230,56 @@ test('validateGeneratedGamePayload accepts a shooter runtime that exposes projec
   const game = validateGeneratedGamePayload(raw, { includeGodot: false, prompt: 'Create a Space Boss Shooter with waves and a multi-phase boss.' });
   assert.equal(game.genre, 'Top-down Shooter');
 });
+
+
+test('validateGeneratedGamePayload enforces explicit primary genres beyond shooter', () => {
+  const base = {
+    title: 'Fortress Lines',
+    dimension: '2D',
+    genre: 'Puzzle',
+    summary: 'Place defensive towers along an enemy path and survive escalating waves.',
+    controls: ['Tap to place towers', 'Select tower to upgrade'],
+    htmlGame: '<!doctype html><html><body><canvas></canvas><script>const towers=[]; const enemyWaves=[]; const enemyPath=[]; function placeTower(){} function spawnWave(){}</script></body></html>',
+  };
+  assert.throws(
+    () => validateGeneratedGamePayload(JSON.stringify(base), { includeGodot: false, prompt: 'Create a tower defense game.' }),
+    /GENERATED_GAMEPLAY_GENRE_MISMATCH/,
+  );
+  const valid = validateGeneratedGamePayload(JSON.stringify({ ...base, genre: 'Tower Defense' }), {
+    includeGodot: false,
+    prompt: 'Create a tower defense game.',
+  });
+  assert.equal(valid.genre, 'Tower Defense');
+});
+
+test('horror theme does not override an explicitly requested shooter primary genre', () => {
+  const payload = {
+    title: 'Night Watch',
+    dimension: '2D',
+    genre: 'Top-down Shooter',
+    summary: 'A horror-themed shooter with manual firing and projectile combat.',
+    controls: ['WASD to move', 'Hold Space to fire'],
+    htmlGame: '<!doctype html><html><body><canvas></canvas><script>const projectiles=[]; function fire(){ projectiles.push({x:0,y:0}); }</script></body></html>',
+  };
+  const valid = validateGeneratedGamePayload(JSON.stringify(payload), {
+    includeGodot: false,
+    prompt: 'Create a horror-themed shooter game.',
+  });
+  assert.equal(valid.genre, 'Top-down Shooter');
+});
+
+test('genre fidelity keeps a racing game primary when puzzle is only a UI theme', () => {
+  const payload = {
+    title: 'Neon Circuit',
+    dimension: '2D',
+    genre: 'Kart Racing',
+    summary: 'A racing game with puzzle-inspired dashboard icons.',
+    controls: ['Steer', 'Accelerate', 'Brake'],
+    htmlGame: '<!doctype html><html><body><canvas></canvas><script>const track=[]; let lap=0; function steer(){} function accelerate(){}</script></body></html>',
+  };
+  const valid = validateGeneratedGamePayload(JSON.stringify(payload), {
+    includeGodot: false,
+    prompt: 'Create a racing game with puzzle-inspired dashboard icons.',
+  });
+  assert.equal(valid.genre, 'Kart Racing');
+});
