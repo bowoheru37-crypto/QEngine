@@ -1502,3 +1502,53 @@ test("offline generator asks for a primary genre instead of silently choosing ar
   await expect(clarification.getByRole("button", { name: "Konfirmasi & buat" })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
 });
+
+test("offline Space Boss Shooter fallback mounts a real touch-first shooter instead of a tile puzzle", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => route.fulfill({
+    status: 404,
+    contentType: "application/json",
+    body: JSON.stringify({ error: "not found" }),
+  }));
+
+  await page.goto("/");
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill([
+    "Create a Space Boss Shooter.",
+    "Top-down arcade combat with touch movement, player-fired laser projectiles, enemy formations, power-ups and a multi-phase boss.",
+    "Use small tile assets only for the HUD inventory; do not create a puzzle or matching game.",
+  ].join(" "));
+  await page.getByRole("button", { name: "Buat Game" }).click();
+
+  const game = page.frameLocator("iframe");
+  await expect(game.locator("#mode")).toHaveText("Arena Shooter");
+  await expect(game.locator("#hint")).toContainText("Hold touch or Space to fire");
+  await expect(game.locator("#hint")).toContainText("multi-phase boss");
+  const canvas = game.locator("#game");
+  await expect(canvas).toBeVisible();
+  await canvas.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const pointer = (type, x, y, buttons) => element.dispatchEvent(new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 7,
+      pointerType: "touch",
+      isPrimary: true,
+      clientX: rect.left + x,
+      clientY: rect.top + y,
+      buttons,
+    }));
+    pointer("pointerdown", rect.width * 0.5, rect.height * 0.72, 1);
+    pointer("pointermove", rect.width * 0.62, rect.height * 0.64, 1);
+    pointer("pointerup", rect.width * 0.62, rect.height * 0.64, 0);
+  });
+  await game.locator("body").evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
+  });
+  await expect(game.locator("#mode")).toHaveText("Arena Shooter");
+  await expect(game.locator("#hint")).not.toContainText("matching tiles");
+  const dimensions = await canvas.evaluate(element => ({ width: element.width, height: element.height }));
+  expect(dimensions.width).toBeGreaterThan(0);
+  expect(dimensions.height).toBeGreaterThan(0);
+});
