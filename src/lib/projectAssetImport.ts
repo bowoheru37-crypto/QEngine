@@ -12,10 +12,12 @@ const MAX_IMAGE_DIMENSION = 16_384;
 const MAX_IMAGE_PIXELS = 64_000_000;
 
 /** Single source of truth for formats accepted by Project Asset Library intake. */
-export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac', 'midi'] as const satisfies readonly QEngineAssetFormat[];
+export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'jpeg', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac', 'midi'] as const satisfies readonly QEngineAssetFormat[];
 
 /** File-picker hint derived from the validated intake allowlist (not a security boundary). */
-export const PROJECT_ASSET_LIBRARY_ACCEPT = PROJECT_ASSET_LIBRARY_FORMATS.flatMap((format) => format === 'midi' ? ['.mid', '.midi'] : [`.${format}`]).join(',');
+export const PROJECT_ASSET_LIBRARY_ACCEPT = PROJECT_ASSET_LIBRARY_FORMATS.flatMap((format) =>
+  format === 'midi' ? ['.mid', '.midi'] : format === 'jpeg' ? ['.jpg', '.jpeg'] : [`.${format}`],
+).join(',');
 
 const SUPPORTED_FORMATS = new Set<GameAssetFormat>(PROJECT_ASSET_LIBRARY_FORMATS);
 
@@ -46,6 +48,101 @@ function uint32be(bytes: Uint8Array, offset: number): number {
 function uint32le(bytes: Uint8Array, offset: number): number {
   if (offset < 0 || offset + 4 > bytes.byteLength) return -1;
   return new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0, true);
+}
+
+
+/**
+ * Bounded JPEG marker walker. It validates frame dimensions, scan structure,
+ * entropy-byte escaping/restart markers and a terminal EOI. Pixel decoding is
+ * left to the existing browser image-preview path.
+ */
+function inspectJpeg(bytes: Uint8Array): { width: number; height: number } | null {
+  if (
+    bytes.byteLength < 16
+    || bytes[0] !== 0xff || bytes[1] !== 0xd8
+    || bytes[bytes.byteLength - 2] !== 0xff || bytes[bytes.byteLength - 1] !== 0xd9
+  ) return null;
+
+  let offset = 2;
+  let markerCount = 0;
+  let width = 0;
+  let height = 0;
+  let sawFrame = false;
+  let sawScan = false;
+  let inEntropyData = false;
+
+  while (offset < bytes.byteLength && markerCount < 4096) {
+    if (inEntropyData) {
+      let markerStart = -1;
+      while (offset < bytes.byteLength) {
+        if (bytes[offset] !== 0xff) {
+          offset += 1;
+          continue;
+        }
+        const candidate = offset;
+        offset += 1;
+        while (offset < bytes.byteLength && bytes[offset] === 0xff) offset += 1;
+        if (offset >= bytes.byteLength) return null;
+        const code = bytes[offset];
+        if (code === 0x00 || (code >= 0xd0 && code <= 0xd7)) {
+          offset += 1;
+          continue;
+        }
+        markerStart = candidate;
+        break;
+      }
+      if (markerStart < 0) return null;
+      offset = markerStart;
+      inEntropyData = false;
+    }
+
+    if (bytes[offset] !== 0xff) return null;
+    while (offset < bytes.byteLength && bytes[offset] === 0xff) offset += 1;
+    if (offset >= bytes.byteLength) return null;
+    const marker = bytes[offset++];
+    markerCount += 1;
+
+    if (marker === 0xd9) {
+      return sawFrame && sawScan && offset === bytes.byteLength ? { width, height } : null;
+    }
+    if (marker === 0xd8 || marker === 0x00 || (marker >= 0xd0 && marker <= 0xd7)) return null;
+    if (marker === 0x01) continue;
+
+    if (offset + 2 > bytes.byteLength) return null;
+    const segmentLength = (bytes[offset] << 8) | bytes[offset + 1];
+    if (segmentLength < 2 || offset + segmentLength > bytes.byteLength) return null;
+    const dataOffset = offset + 2;
+    const dataLength = segmentLength - 2;
+    const isStartOfFrame = (
+      (marker >= 0xc0 && marker <= 0xc3)
+      || (marker >= 0xc5 && marker <= 0xc7)
+      || (marker >= 0xc9 && marker <= 0xcb)
+      || (marker >= 0xcd && marker <= 0xcf)
+    );
+    if (isStartOfFrame) {
+      if (sawFrame || dataLength < 6) return null;
+      const precision = bytes[dataOffset];
+      height = (bytes[dataOffset + 1] << 8) | bytes[dataOffset + 2];
+      width = (bytes[dataOffset + 3] << 8) | bytes[dataOffset + 4];
+      const components = bytes[dataOffset + 5];
+      if (
+        (precision !== 8 && precision !== 12)
+        || width <= 0 || height <= 0
+        || components < 1 || components > 4
+        || dataLength !== 6 + (3 * components)
+      ) return null;
+      sawFrame = true;
+    } else if (marker === 0xda) {
+      if (!sawFrame || dataLength < 4) return null;
+      const components = bytes[dataOffset];
+      if (components < 1 || components > 4 || dataLength !== 4 + (2 * components)) return null;
+      sawScan = true;
+      inEntropyData = true;
+    }
+    offset += segmentLength;
+  }
+
+  return null;
 }
 
 function inspectPng(bytes: Uint8Array): { width: number; height: number } | null {
@@ -549,13 +646,15 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
   const normalizedBytes = detected.format === 'svg' ? sanitizeSvgBytes(bytes) : undefined;
   const mimeType = getAssetMimeType(detected.format);
   if (!mimeType) throw new Error('ASSET_FORMAT_UNSUPPORTED');
-  const kind: QEngineAssetKind = (detected.format === 'png' || detected.format === 'webp' || detected.format === 'gif' || detected.format === 'svg')
+  const kind: QEngineAssetKind = (detected.format === 'png' || detected.format === 'jpeg' || detected.format === 'webp' || detected.format === 'gif' || detected.format === 'svg')
     ? 'image'
     : detected.format === 'midi' ? 'midi' : 'audio';
 
-  if (detected.format === 'png' || detected.format === 'webp' || detected.format === 'gif') {
+  if (detected.format === 'png' || detected.format === 'jpeg' || detected.format === 'webp' || detected.format === 'gif') {
     const dimensions = detected.format === 'png'
       ? inspectPng(bytes)
+      : detected.format === 'jpeg'
+      ? inspectJpeg(bytes)
       : detected.format === 'webp'
       ? inspectWebp(bytes)
       : inspectGif(bytes);
