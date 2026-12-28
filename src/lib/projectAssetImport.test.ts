@@ -10,6 +10,23 @@ import {
 import { parseMidiSmf, sliceEightDirectionSpriteSheetRgba, sliceSpriteSheetRgba } from './gameAssets.ts';
 
 const PNG_1X1_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+const JPEG_1X1_BASE64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAABv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJQBwKP/2Q==';
+
+function jpegFixture(width = 1, height = 1): Uint8Array {
+  const bytes = Uint8Array.from(Buffer.from(JPEG_1X1_BASE64, 'base64'));
+  let frameOffset = -1;
+  for (let index = 0; index + 8 < bytes.byteLength; index += 1) {
+    if (bytes[index] === 0xff && bytes[index + 1] === 0xc0) {
+      frameOffset = index;
+      break;
+    }
+  }
+  if (frameOffset < 0) throw new Error('JPEG fixture has no baseline frame header');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  view.setUint16(frameOffset + 5, height, false);
+  view.setUint16(frameOffset + 7, width, false);
+  return bytes;
+}
 
 function pngFixture(width = 1, height = 1): Uint8Array {
   const bytes = Uint8Array.from(Buffer.from(PNG_1X1_BASE64, 'base64'));
@@ -115,6 +132,27 @@ function gifFixture(width = 1, height = 1): Uint8Array {
 }
 
 describe('project library file intake', () => {
+  it('imports structurally validated JPEG/JPG images with bounded dimensions and the shared image contract', () => {
+    const inspected = inspectProjectAssetFile('portrait.jpg', jpegFixture());
+    assert.equal(inspected.format, 'jpeg');
+    assert.equal(inspected.kind, 'image');
+    assert.equal(inspected.mimeType, 'image/jpeg');
+    assert.equal(inspected.width, 1);
+    assert.equal(inspected.height, 1);
+    assert.ok(PROJECT_ASSET_LIBRARY_FORMATS.includes('jpeg'));
+    assert.ok(PROJECT_ASSET_LIBRARY_ACCEPT.split(',').includes('.jpg'));
+    assert.ok(PROJECT_ASSET_LIBRARY_ACCEPT.split(',').includes('.jpeg'));
+    assert.equal(inspectProjectAssetFile('portrait.jpeg', jpegFixture()).format, 'jpeg');
+  });
+
+  it('rejects truncated, malformed and oversized JPEG structures', () => {
+    const valid = jpegFixture();
+    assert.throws(() => inspectProjectAssetFile('truncated.jpg', valid.subarray(0, valid.byteLength - 2)), /ASSET_SIGNATURE_MISMATCH/);
+    assert.throws(() => inspectProjectAssetFile('missing-frame.jpg', new Uint8Array([0xff, 0xd8, 0xff, 0xd9])), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('mismatch.jpg', pngFixture()), /ASSET_SIGNATURE_MISMATCH/);
+    assert.throws(() => inspectProjectAssetFile('huge.jpg', jpegFixture(16_385, 1)), /ASSET_IMAGE_DIMENSIONS_INVALID/);
+  });
+
   it('parses validated MIDI event data into a bounded browser preview sequence', () => {
     const inspected = inspectProjectAssetFile('score.mid', midiSmfFixture());
     const parsed = parseMidiSmf(midiSmfFixture());
