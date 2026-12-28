@@ -453,10 +453,15 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
 
   const npcSignal = signals.ai.some((item) => ['npc', 'companion', 'dialogue_ai'].includes(item.id));
   if (npcSignal || signals.ai.length) {
-    dna.ai = signals.ai.slice(0, 16).map((item) => ({
+    const actorSignals = signals.ai.filter((item) => ['npc', 'enemy_ai', 'companion', 'director'].includes(item.id));
+    const approach = signals.ai.some((item) => item.id === 'behavior_tree') ? 'behavior-tree' as const :
+      signals.ai.some((item) => item.id === 'goap') ? 'goap' as const : 'scripted' as const;
+    dna.ai = actorSignals.slice(0, 16).map((item) => ({
       id: item.id,
-      actor: item.id === 'companion' ? 'companion' as const : item.id === 'director' ? 'director' as const : 'npc' as const,
-      approach: item.id === 'behavior_tree' ? 'behavior-tree' as const : item.id === 'goap' ? 'goap' as const : 'scripted' as const,
+      actor: item.id === 'enemy_ai' ? 'enemy' as const :
+        item.id === 'companion' ? 'companion' as const :
+        item.id === 'director' ? 'director' as const : 'npc' as const,
+      approach,
       fallback: 'bounded-deterministic-local',
     }));
   }
@@ -465,7 +470,6 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
       signals.physics.some((item) => item.id === 'platform_physics' || item.id === 'vehicle') ? 'kinematic' as const : 'arcade' as const;
     dna.characters = [{
       id: 'player',
-      movement: { modes: ['grounded', 'airborne'] },
       physics: { mode: physicsMode, determinism: 'best-effort' },
     }];
   }
@@ -492,7 +496,13 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
       item.id === 'touch' ? 'touch' : item.id === 'gamepad' ? 'gamepad' : null;
     return device ? [{ action: item.id, devices: [device as 'keyboard' | 'pointer' | 'touch' | 'gamepad'] }] : [];
   });
-  if (hud.length || surfaces.length || inputDevices.length) dna.interface = { hud, surfaces, input: inputDevices };
+  const outputDevices = signals.io.flatMap((item) => {
+    const channel = item.id === 'voice' ? 'voice' : item.id === 'haptics' ? 'haptics' : null;
+    return channel ? [{ channel: channel as 'voice' | 'haptics', action: item.label }] : [];
+  });
+  if (hud.length || surfaces.length || inputDevices.length || outputDevices.length) {
+    dna.interface = { hud, surfaces, input: inputDevices, output: outputDevices };
+  }
   const observed = [
     ...signals.genre.map((item) => `genre:${item.id}`),
     ...signals.mechanics.map((item) => `mechanic:${item.id}`),
