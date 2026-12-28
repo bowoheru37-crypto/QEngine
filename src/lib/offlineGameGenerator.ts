@@ -354,7 +354,16 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
       Math.min(firstMention.index, secondMention.index),
       Math.max(firstMention.index, secondMention.index),
     );
-    if (/\b(and|or|dan|atau)\b/iu.test(between)) {
+    const join = /\b(and|or|dan|atau)\b/iu.exec(between);
+    const beforeJoin = join ? between.slice(0, join.index).trim() : '';
+    const afterJoin = join ? between.slice(join.index + join[0].length).trim() : '';
+    const isCoordinatedGenrePair = Boolean(
+      join
+      && !/[.!?;]/u.test(between)
+      && beforeJoin.length <= 12
+      && afterJoin.length <= 12,
+    );
+    if (isCoordinatedGenrePair) {
       return {
         status: 'clarify',
         archetype: null,
