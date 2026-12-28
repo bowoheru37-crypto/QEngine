@@ -185,6 +185,7 @@ export interface InterfaceProfile {
   hud?: Array<{ id: string; purpose: string; priority: number; context?: string; adaptive?: boolean }>;
   surfaces?: Array<{ id: string; purpose: string; modal?: boolean }>;
   input?: Array<{ action: string; devices: Array<'keyboard' | 'pointer' | 'touch' | 'gamepad' | 'virtual'>; bindings?: string[] }>;
+  output?: Array<{ channel: 'audio' | 'voice' | 'haptics' | 'visual'; action: string }>;
   accessibility?: {
     reducedMotion?: boolean; highContrast?: boolean; scalableText?: boolean;
     remappableInput?: boolean; captions?: boolean; colorIndependentSignals?: boolean;
