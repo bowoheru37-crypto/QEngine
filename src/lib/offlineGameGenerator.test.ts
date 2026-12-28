@@ -1121,3 +1121,29 @@ test('offline Visual Lexicon tag inference honors explicit visual exclusions', (
   assert.ok(!plan.visualLexicon.negativePrompt.includes('flat neon colors'));
   assert.ok(!plan.visualLexicon.negativePrompt.includes('mirror-flat surface'));
 });
+
+
+test('offline preflight reports newly recognized but unsupported genres explicitly', () => {
+  const prompts = [
+    ['rhythm game', 'rhythm'],
+    ['turn-based strategy game', 'turn-based strategy'],
+    ['RTS game', 'real-time strategy'],
+    ['card battler deckbuilder', 'card battler'],
+    ['visual novel', 'visual novel'],
+    ['MOBA game', 'MOBA'],
+    ['battle royale game', 'battle royale'],
+    ['party game', 'party game'],
+    ['idle clicker game', 'idle game'],
+    ['sandbox game', 'sandbox'],
+    ['city builder game', 'city builder'],
+    ['metroidvania game', 'metroidvania'],
+    ['horror game', 'horror'],
+    ['stealth game', 'stealth'],
+  ] as const;
+  for (const [prompt, expected] of prompts) {
+    const result = analyzeOfflineGamePrompt(prompt);
+    assert.equal(result.status, 'clarify', prompt);
+    assert.equal(result.clarification?.reason, 'unsupported-primary-genre', prompt);
+    assert.match(result.clarification?.question ?? '', new RegExp(expected, 'i'));
+  }
+});
