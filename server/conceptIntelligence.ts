@@ -544,11 +544,11 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
   const surfaces = signals.ui.map((item) => ({ id: item.id, purpose: item.label }));
   const inputDevices = signals.io.flatMap((item) => {
     const device = item.id === 'keyboard' ? 'keyboard' : item.id === 'pointer' ? 'pointer' :
-      item.id === 'touch' ? 'touch' : item.id === 'gamepad' ? 'gamepad' : null;
+      item.id === 'touch' ? 'touch' : item.id === 'gamepad' ? 'gamepad' : item.id === 'voice' ? 'voice' : null;
     return device ? [{ action: item.id, devices: [device as 'keyboard' | 'pointer' | 'touch' | 'gamepad'] }] : [];
   });
   const outputDevices = signals.io.flatMap((item) => {
-    const channel = item.id === 'voice' ? 'voice' : item.id === 'haptics' ? 'haptics' : null;
+    const channel = item.id === 'haptics' ? 'haptics' : null;
     return channel ? [{ channel: channel as 'voice' | 'haptics', action: item.label }] : [];
   });
   if (hud.length || surfaces.length || inputDevices.length || outputDevices.length) {
