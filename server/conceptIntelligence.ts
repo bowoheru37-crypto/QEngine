@@ -337,7 +337,7 @@ export function analyzeConceptPrompt(rawPrompt: string): ConceptAnalysis {
   ];
   const gameDimensionPair = collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s*(?:and|or|dan|atau|\/)\s*(2[.,]5d|2d|3d)\s+(?:game|gameplay|world|level|environment)\b/giu, 16);
   for (const match of gameDimensionPair) gameDimensionTokens.push(match[1]!, match[2]!);
-  const sceneDimensionTokens = collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s+(?:scene|map|room|area|dungeon|stage|environment)\b/giu, 32).map((match) => match[1]!);
+  const sceneDimensionTokens = collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s+(?:[\p{L}\p{N}-]+\s+){0,2}(?:scene|map|room|area|dungeon|stage|environment)\b/giu, 32).map((match) => match[1]!);
   const sceneDimensionPairs = collectPositivePromptMatches(boundedPrompt, /\b(2[.,]5d|2d|3d)\s*(?:and|or|dan|atau|\/)\s*(2[.,]5d|2d|3d)\s+(?:scenes|maps|rooms|areas|dungeons|stages)\b/giu, 16);
   for (const match of sceneDimensionPairs) sceneDimensionTokens.push(match[1]!, match[2]!);
   const sceneDimensions = unique(sceneDimensionTokens.map(toDimension));
