@@ -815,7 +815,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           </button>
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">Format aktif: PNG, WebP, GIF, SVG, MP3, OGG, WAV, AAC, dan MIDI. MIDI disimpan sebagai data musik; pemutaran langsung belum tersedia.</p>
+      <p className="mt-2 text-[11px] text-slate-500">Tambahkan gambar, audio, atau MIDI ke pustaka proyek. Pratinjau MIDI tersedia secara sederhana.</p>
 
       {pendingAssets.length > 0 && (
         <section data-testid="inspector-pending-assets" className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-900 dark:bg-indigo-950/20">
