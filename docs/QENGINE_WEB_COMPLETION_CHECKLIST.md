@@ -1,3 +1,14 @@
+# Current acceptance snapshot — 2026-12-28
+
+- Current combined review PR: #122, Draft/open on `integration/qengine-pr119-pr120-reconcile`; code/test SHA `0e834e03bb5e812fb468042a972d807af9fec95d`; 159 ahead / 0 behind `main`; no merge or production deployment.
+- PRs #119 and #120 are closed as superseded by #122; source branches and history are retained.
+- MIDI SMF format 0/1 import, typed `midi` asset kind, `audio/midi` MIME, `.mid`/`.midi` picker support, non-playable event-data preview state and ZIP round-trip have been implemented. Unit/contract and Chromium E2E coverage has been added; exact-head CI is pending at this snapshot.
+- The full asset pipeline remains PARTIAL: AAC playback compatibility, MIDI playback, video and 3D Project Library import/preview, glTF dependencies, TSCN import, low-end physical Android, cancellation/recovery/quota, and editor/runtime binding still require evidence.
+- Visual Lexicon v2 and prompt-to-game fidelity work are integrated in the combined PR; live local diffusion, perceptual output quality, broad multi-genre behavioral playtests, Godot editor PBR round-trip, production API hosting and physical Firebase auth recovery remain open.
+- Only ACCEPTED counts as complete. This snapshot does not authorize merge, deployment, issue closure, branch deletion or destructive cleanup.
+
+---
+
 # Latest audit reconciliation — 2026-12-15
 
 - Audited main: `0a66dab0ebbb48fc8105384098adc4ff5158248c`.

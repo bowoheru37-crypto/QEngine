@@ -1,7 +1,7 @@
 # QEngine Web Consolidation Roadmap
 
 **Status:** Web-only delivery is the sole active scope. Incremental merges are permitted per independently accepted work unit; W0–W7 remain the overall production-readiness gates. Historical implementation/CI milestones are retained as evidence, not as proof of current production readiness.
-**Active Web delivery path:** reuse `integration/asset-workspace-mainline`; keep one Web PR open at a time, merge bounded accepted units, then synchronize this branch to the new `main` before opening the next meaningful PR. PR #37 is closed without merge and retained as historical evidence. Do not create parallel Web branches.
+**Active Web delivery path (2026-12-28):** single combined Draft PR #122 on `integration/qengine-pr119-pr120-reconcile`. Standalone PRs #119/#120 are closed as superseded; branches and commit history are retained. Do not merge parent branches separately. Keep `main` unchanged until combined exact-head CI and manual release gates pass. Do not revive the historical `integration/asset-workspace-mainline` path without a new explicit reconciliation.
 **Primary application:** root Vite/React application, with `src/` as the maintained web application source; `apps/qengine-prompt-studio/` remains a legacy static PWA pending explicit parity and retirement gates.
 
 ## Product and architecture decisions

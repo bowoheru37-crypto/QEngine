@@ -4,6 +4,7 @@
 **Branch:** `integration/qengine-pr119-pr120-reconcile`  
 **Delivery:** Draft PR #122  
 **Scope:** Existing browser/web asset paths only. This matrix distinguishes format recognition from validated end-to-end support.
+**Current code/test checkpoint:** `0e834e03bb5e812fb468042a972d807af9fec95d`; MIDI SMF import and ZIP round-trip are implemented with fresh unit/Chromium coverage; exact-head CI is pending. Do not interpret implementation as final acceptance until that run and manual/device gates pass.
 
 ## Current implementation boundaries
 

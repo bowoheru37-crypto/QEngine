@@ -2,6 +2,21 @@
 
 This file is the persistent handoff record for future QEngine work. Update it after every meaningful repository change, test, deployment attempt, or decision. Read this file before starting a new development session to avoid repeating completed work.
 
+## Current integration checkpoint — 2026-12-28 11:20 UTC
+
+- **Repository:** `bowoheru37-crypto/QEngine`; default branch `main` is unchanged.
+- **Single active PR:** [#122](../pull/122), Draft/open, branch `integration/qengine-pr119-pr120-reconcile`; current code/test head at this checkpoint: `0e834e03bb5e812fb468042a972d807af9fec95d`. Compare: 159 commits ahead / 0 behind `main`; mergeable, no merge performed.
+- **PR consolidation:** standalone PRs #119 and #120 are closed as superseded by #122. Their branches and commit histories are preserved. #122 is the sole combined review surface.
+- **Issue tracking:** all 24 open non-PR issues received an issue-specific status comment on 2026-12-28; issue #36 body was updated with the MIDI and remaining-format acceptance matrix. Issues remain open where independent acceptance gates remain.
+- **MIDI SMF slice:** canonical `kind=midi`, `format=midi`, MIME `audio/midi`; both `.mid` and `.midi` are accepted. The bounded inspector accepts SMF format 0/1 with PPQN timing, validates header/track/event/VLQ/tempo boundaries, and rejects format 2/SMPTE timing and malformed streams. MIDI is event data, not browser-playable encoded audio; preview/playback is explicitly unavailable. ZIP byte-for-byte round-trip, manifest/MIME, malformed-file tests and a Chromium import/export test were added.
+- **Frontend cleanup:** the Project Asset Library now presents a short format summary, identifies MIDI as music data, avoids claiming MIDI playback, and no longer displays the selected asset's raw checksum in the primary preview header.
+- **Verification:** the latest code/test head `0e834e03bb5e812fb468042a972d807af9fec95d` has a fresh six-workflow GitHub Actions set in progress/queued. Prior-head results are not carried forward. Update this record only with exact-head run IDs/conclusions after completion.
+- **Still not accepted:** AAC device/browser playback; MIDI synthesis/playback; GLB/glTF/FBX Project Library preview/dependency resolution; WebM/MP4 import/preview; safe TSCN import; physical itel A70 low-RAM, thermal and recovery QA; real user-owned local diffusion inference; perceptual eight-view/animation review; Godot editor PBR/material save-reopen; production Express API hosting/health/monitoring/rollback; Firebase session restoration on physical Android.
+- **Next:** finish exact-head CI and fix only evidence-backed failures; then verify import/reload/cancel/recovery and ZIP on desktop/mobile, update capability docs, and keep PR #122 Draft until manual gates are evidenced. Do not merge, deploy, delete branches or remove history.
+
+---
+
+
 ## Project focus and working rules
 
 - Active scope (2026-12-14): QEngine Web Asset Pipeline / Project Asset Library in the root Vite/React application, including project graph persistence and transfer. Keep Prompt Studio and PWA regression coverage intact.

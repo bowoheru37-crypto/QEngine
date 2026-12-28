@@ -2,6 +2,8 @@
 
 This index is the navigation map for repository documentation. Keep one canonical owner for each subject; update the owning document instead of creating another status, architecture, policy, or checklist file.
 
+**Live handoff (2026-12-28):** PR #122 is the only open integration PR; branch `integration/qengine-pr119-pr120-reconcile`; code/test checkpoint `0e834e03bb5e812fb468042a972d807af9fec95d`; exact-head CI pending. PRs #119/#120 closed as superseded with history retained. `main` unchanged. The Web Execution Ledger is authoritative for current evidence and blockers.
+
 ## Current operating authority
 
 | Purpose | Canonical document | Ownership boundary |
