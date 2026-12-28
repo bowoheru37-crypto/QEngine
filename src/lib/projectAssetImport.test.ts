@@ -58,6 +58,13 @@ function oggOpusFixture(): Uint8Array {
   return bytes;
 }
 
+function aacAdtsFixture(frameCount = 1): Uint8Array {
+  const frame = new Uint8Array([0xff, 0xf1, 0x50, 0x80, 0x00, 0xff, 0xfc]);
+  const bytes = new Uint8Array(frame.byteLength * frameCount);
+  for (let index = 0; index < frameCount; index += 1) bytes.set(frame, index * frame.byteLength);
+  return bytes;
+}
+
 function wavPcmFixture(dataBytes = 8_820): Uint8Array {
   const paddedDataBytes = dataBytes + (dataBytes & 1);
   const bytes = new Uint8Array(12 + 24 + 8 + paddedDataBytes);
@@ -201,7 +208,7 @@ describe('project library file intake', () => {
     assert.throws(() => inspectProjectAssetFile('id3-only.mp3', new TextEncoder().encode('ID3')), /ASSET_MEDIA_STRUCTURE_INVALID/);
     assert.throws(() => inspectProjectAssetFile('short.mp3', new Uint8Array([0xff, 0xfb, 0x90, 0x64])), /ASSET_MEDIA_STRUCTURE_INVALID/);
     assert.throws(() => inspectProjectAssetFile('short.ogg', new TextEncoder().encode('OggS')), /ASSET_MEDIA_STRUCTURE_INVALID/);
-    assert.throws(() => inspectProjectAssetFile('short.wav', new TextEncoder().encode('RIFF0000WAVE')), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('short.wav', new TextEncoder().encode('RIFF0000WAVE')), /ASSET_MEDIA_STRUCTURE_INVALID/);\n    assert.throws(() => inspectProjectAssetFile('truncated.aac', aacAdtsFixture().subarray(0, 6)), /ASSET_MEDIA_STRUCTURE_INVALID/);\n    const invalidAac = aacAdtsFixture();\n    invalidAac[2] = 0x7c; // reserved sampling-frequency index\n    assert.throws(() => inspectProjectAssetFile('invalid.aac', invalidAac), /ASSET_MEDIA_STRUCTURE_INVALID/);
   });
 
   it('sanitizes SVG before returning bytes for persistent storage', () => {
