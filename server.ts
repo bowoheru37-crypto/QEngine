@@ -468,6 +468,12 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
       message: 'Hasil game belum sesuai dengan genre dan mekanik yang diminta. Silakan coba lagi atau perjelas instruksi permainan.',
     };
   }
+  if (msg === 'PROMPT_DIMENSION_CONFLICT') {
+    return {
+      status: 422,
+      message: 'Dimensi game utama belum jelas. Tentukan apakah gameplay utama 2D, 2.5D, atau 3D; dimensi model dan scene dapat ditentukan terpisah.',
+    };
+  }
   if (msg === 'GENERATED_GODOT_INVALID') {
     return {
       status: 502,
@@ -618,6 +624,7 @@ async function runGameGenerationPipeline(
   let subsystems: Awaited<ReturnType<typeof matchGodotSubsystems>>['subsystems'] = [];
   let embeddingMethod = 'not used (browser-only generation)';
   const semanticConcept = analyzeConceptPrompt(input.prompt);
+  if (semanticConcept.constraints.gameDimension === 'mixed') throw new Error('PROMPT_DIMENSION_CONFLICT');
   const semanticGameDNA = compileConceptToUniversalGameDNA(semanticConcept);
   const requestedGameDimension = semanticConcept.constraints.gameDimension;
   let dimension: '2D' | '3D' = requestedGameDimension === '3D' || requestedGameDimension === '2.5D' ? '3D' : '2D';
