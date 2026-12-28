@@ -121,7 +121,7 @@ test('browser planning passes validated semantic coverage for all prompt domains
   assert.ok(result.objectives.includes('survive'));
   assert.equal(result.gameDNA.schema, 'qengine.universal-game-dna/v1');
   assert.ok(result.semanticCoverage.observed.includes('game-dimension:2D'));
-  for (const signal of ['scenes: forest', 'camera: side_view', 'AI/NPC: npc', 'HUD: health', 'input/output: keyboard']) {
+  for (const signal of ['scenes: forest', 'Camera: side_view', 'AI/NPC: npc', 'HUD: health', 'input/output: keyboard']) {
     assert.ok(result.guidance.includes(signal), `Missing generation guidance: ${signal}`);
   }
 });
