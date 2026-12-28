@@ -353,7 +353,7 @@ export function analyzeConceptPrompt(rawPrompt: string): ConceptAnalysis {
   const conflicts: string[] = [];
   const missingInformation: string[] = [];
   if (intent === 'unknown') ambiguities.push('Prompt belum cukup jelas untuk mengidentifikasi apakah yang diminta game atau karakter.');
-  if (dimensions.length > 1) conflicts.push(`Beberapa dimensi disebut bersamaan: ${dimensions.join(', ')}. Tentukan apakah ini target multi-output atau konflik.`);
+  if (gameDimension === 'mixed') conflicts.push(`Dimensi game utama ambigu: ${dimensions.join(', ')}. Tentukan apakah game menggunakan satu dimensi atau target multi-dimensi.`);
   if (hasPositivePromptMatch(boundedPrompt, /\b(offline|tanpa internet)\b/i) && hasPositivePromptMatch(boundedPrompt, /\b(online only|wajib online|always online)\b/i)) {
     conflicts.push('Persyaratan offline dan online-only saling bertentangan.');
   }
@@ -381,6 +381,9 @@ export function analyzeConceptPrompt(rawPrompt: string): ConceptAnalysis {
     constraints: {
       platforms,
       dimensions,
+      gameDimension,
+      sceneDimensions,
+      modelDimensions,
       offlineRequired,
       targetFps: fpsMatch ? Number(fpsMatch[1]) : null,
     },
@@ -456,7 +459,8 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
   if (signals.camera.some((item) => item.id === 'camera_follow')) dna.camera.follow = 'target';
 
   const dimensions = analysis.constraints.dimensions;
-  dna.runtime.dimension = dimensions.length > 1 ? 'mixed' : dimensions[0] ?? 'unspecified';
+  const gameDimension = analysis.constraints.gameDimension;
+  dna.runtime.dimension = gameDimension ?? 'unspecified';
   const platform = analysis.constraints.platforms;
   dna.runtime.platform = platform.some((item) => ['android', 'ios'].includes(item)) ? 'mobile' :
     platform.some((item) => ['windows', 'linux', 'macos', 'desktop'].includes(item)) ? 'desktop' :
@@ -488,13 +492,17 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
       fallback: 'bounded-deterministic-local',
     }));
   }
-  if (signals.physics.length) {
+  if (signals.physics.length || signals.character.length || analysis.constraints.modelDimensions.length) {
     const physicsMode = signals.physics.some((item) => item.id === 'rigid_body') ? 'rigid-body' as const :
       signals.physics.some((item) => item.id === 'platform_physics' || item.id === 'vehicle') ? 'kinematic' as const :
       signals.physics.some((item) => item.id === 'fluid' || item.id === 'collision') ? 'custom' as const : 'arcade' as const;
+    const modelDimension = analysis.constraints.modelDimensions.length > 1 ? 'mixed' :
+      analysis.constraints.modelDimensions[0];
     dna.characters = [{
-      id: 'player',
-      physics: { mode: physicsMode, determinism: 'best-effort' },
+      id: signals.character.length ? 'primary-character' : 'player',
+      ...(signals.character.length ? { archetype: signals.character.map((item) => item.id).join('+') } : {}),
+      ...(modelDimension ? { modelDimension } : {}),
+      ...(signals.physics.length ? { physics: { mode: physicsMode, determinism: 'best-effort' } } : {}),
     }];
   }
   if (signals.audio.length) {
@@ -510,7 +518,8 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
       name: item.label,
       purpose: 'prompt-inferred-scene',
       environment: item.id,
-      ...(dimensions.length === 1 ? { dimension: dimensions[0] } : {}),
+      ...(analysis.constraints.sceneDimensions.length === 1 ? { dimension: analysis.constraints.sceneDimensions[0] } :
+        gameDimension && gameDimension !== 'mixed' ? { dimension: gameDimension } : {}),
     }));
   }
   const hud = signals.hud.map((item, index) => ({ id: item.id, purpose: item.label, priority: index + 1, adaptive: true }));
@@ -539,7 +548,10 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
     ...signals.hud.map((item) => `hud:${item.id}`),
     ...signals.ui.map((item) => `ui:${item.id}`),
     ...signals.io.map((item) => `io:${item.id}`),
-    ...(dimensions.length ? [`dimension:${dimensions.join('+')}`] : []),
+    ...(gameDimension ? [`game-dimension:${gameDimension}`] : []),
+    ...analysis.constraints.sceneDimensions.map((item) => `scene-dimension:${item}`),
+    ...analysis.constraints.modelDimensions.map((item) => `model-dimension:${item}`),
+    ...(dimensions.length ? [`dimension-mentions:${dimensions.join('+')}`] : []),
   ];
   const unresolved = [
     ...analysis.ambiguities,
