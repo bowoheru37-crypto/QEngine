@@ -1566,8 +1566,8 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
       isPrimary: true, clientX: rect.left + x, clientY: rect.top + y,
       button: 0, buttons,
     }));
-    // Use the full 2-axis touch control: move closer to the boss to shorten hostile-projectile travel and widen dodge windows.
-    const y = rect.height * 0.45;
+    // Keep the player lower on screen to widen reaction time against descending boss projectiles.
+    const y = rect.height * 0.62;
     const state = { result: null };
     window.__qengineShooterAcceptance = state;
     const deadline = performance.now() + 110000;
@@ -1608,7 +1608,7 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
         const clearance = x => threats.length
           ? Math.min(...threats.map(threat => Math.abs(x - threat)))
           : Infinity;
-        const bossLanes = [-60, -45, -30, 30, 45, 60]
+        const bossLanes = [-60, -45, -30, -15, 0, 15, 30, 45, 60]
           .map(offset => Math.max(18, Math.min(rect.width - 18, bossAim + offset)))
           .sort((a, b) => clearance(b) - clearance(a));
         const safestBossLane = bossLanes[0];
@@ -1617,7 +1617,8 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
         const safestScreenLane = Array.from(
           { length: Math.ceil((rect.width - 36) / 12) + 1 },
           (_, i) => Math.min(rect.width - 18, 18 + i * 12),
-        ).sort((a, b) => clearance(b) - clearance(a))[0];
+        ).filter(x => x >= bossAim - 60 && x <= bossAim + 60)
+          .sort((a, b) => clearance(b) - clearance(a))[0] ?? safestBossLane;
         targetX = threats.length && clearance(safestBossLane) < 20
           ? safestScreenLane
           : safestBossLane;
