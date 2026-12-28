@@ -104,7 +104,7 @@ test('integration helper fails open on malformed prompts and preserves explicit 
 });
 
 test('browser planning passes validated semantic coverage for all prompt domains into generation guidance', () => {
-  const prompt = 'Build a 2D horror stealth adventure with a forest scene, side-view camera, collision physics, enemy and NPC behavior trees, ambient audio and music, health HUD, inventory menu, touch and keyboard controls, survive and rescue the villagers.';
+  const prompt = 'Build a 2D horror stealth adventure with a forest scene, side-view camera, collision physics, enemy AI and NPC behavior trees, ambient sound and music, health HUD, inventory menu, touch and keyboard controls, survive and rescue the villagers.';
   const result = createBrowserPlanningResult(prompt);
   assert.equal(result.eligible, true);
   assert.ok(result.scenes.includes('forest'));
@@ -112,6 +112,8 @@ test('browser planning passes validated semantic coverage for all prompt domains
   assert.ok(result.physics.includes('collision'));
   assert.ok(result.ai.includes('enemy_ai'));
   assert.ok(result.ai.includes('npc'));
+  assert.ok(result.gameDNA.ai.some((agent) => agent.actor === 'enemy'));
+  assert.equal(result.gameDNAValid, true);
   assert.ok(result.audio.includes('ambience'));
   assert.ok(result.hud.includes('health'));
   assert.ok(result.ui.includes('inventory'));
