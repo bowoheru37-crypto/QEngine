@@ -58,6 +58,14 @@ function oggOpusFixture(): Uint8Array {
   return bytes;
 }
 
+function midiSmfFixture(): Uint8Array {
+  return new Uint8Array([
+    0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 13,
+    0, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0, 0, 0xff, 0x2f, 0,
+  ]);
+}
+
 function aacAdtsFixture(frameCount = 1): Uint8Array {
   const frame = new Uint8Array([0xff, 0xf1, 0x50, 0x80, 0x00, 0xff, 0xfc]);
   const bytes = new Uint8Array(frame.byteLength * frameCount);
@@ -159,8 +167,8 @@ describe('project library file intake', () => {
   });
 
   it('exposes one canonical allowlist for the file picker and byte inspector', () => {
-    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac']);
-    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac');
+    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac', 'midi']);
+    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac,.mid,.midi');
   });
 
   it('accepts a structurally complete PNG and returns bounded dimensions', () => {
@@ -198,6 +206,30 @@ describe('project library file intake', () => {
     assert.equal(aac.kind, 'audio');
     assert.equal(aac.mimeType, 'audio/aac');
     assert.equal(aac.durationMs, 46);
+  });
+
+  it('accepts bounded SMF MIDI as event data without claiming native audio playback', () => {
+    const result = inspectProjectAssetFile('score.mid', midiSmfFixture());
+    assert.equal(result.kind, 'midi');
+    assert.equal(result.format, 'midi');
+    assert.equal(result.mimeType, 'audio/midi');
+    assert.equal(result.durationMs, 500);
+  });
+
+  it('rejects malformed MIDI headers, unsupported timing, truncated tracks and invalid event data', () => {
+    const valid = midiSmfFixture();
+    assert.throws(() => inspectProjectAssetFile('short.mid', valid.subarray(0, 20)), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    const badDivision = valid.slice();
+    badDivision[12] = 0x80;
+    assert.throws(() => inspectProjectAssetFile('smpte.mid', badDivision), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    const truncatedTrack = valid.slice(0, -1);
+    assert.throws(() => inspectProjectAssetFile('truncated.mid', truncatedTrack), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    const badStatus = valid.slice();
+    badStatus[25] = 0xf1;
+    assert.throws(() => inspectProjectAssetFile('bad-event.mid', badStatus), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    const formatTwo = valid.slice();
+    formatTwo[9] = 2;
+    assert.throws(() => inspectProjectAssetFile('format-two.mid', formatTwo), /ASSET_MEDIA_STRUCTURE_INVALID/);
   });
 
   it('sanitizes displayed names without trusting browser MIME metadata', () => {

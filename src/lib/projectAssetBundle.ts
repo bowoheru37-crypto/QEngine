@@ -17,7 +17,7 @@ export const MAX_PROJECT_ASSET_BUNDLE_UNCOMPRESSED_BYTES = 18 * 1024 * 1024;
 export const MAX_PROJECT_ASSET_BUNDLE_ENTRIES = MAX_PROJECT_ASSET_COUNT + 2;
 export const MAX_PROJECT_ASSET_BUNDLE_RATIO = 100;
 
-const SUPPORTED_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac', 'json']);
+const SUPPORTED_BUNDLE_FORMATS = new Set<QEngineAssetFormat>(['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac', 'midi', 'json']);
 const FIXED_ZIP_DATE = new Date('2000-01-01T00:00:00.000Z');
 
 export interface ProjectAssetBundleEntry {
@@ -425,7 +425,7 @@ function validateSupportedManifest(manifest: QEngineAssetManifestV1): void {
   if (manifest.assets.length > MAX_PROJECT_ASSET_COUNT) zipFail('ASSET_BUNDLE_ENTRY_LIMIT');
   for (const asset of manifest.assets) {
     if (!SUPPORTED_BUNDLE_FORMATS.has(asset.format)
-      || !(['image', 'audio'].includes(asset.kind) || (asset.kind === 'project' && asset.format === 'json'))) {
+      || !(['image', 'audio', 'midi'].includes(asset.kind) || (asset.kind === 'project' && asset.format === 'json'))) {
       zipFail('ASSET_BUNDLE_FORMAT_UNSUPPORTED');
     }
     if (asset.dependencies.length > 0) zipFail('ASSET_BUNDLE_DEPENDENCIES_UNSUPPORTED');

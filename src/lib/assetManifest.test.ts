@@ -71,6 +71,23 @@ describe('QEngine versioned asset manifest', () => {
     assert.equal(validated.references[0].assetId, validated.assets[0].id);
   });
 
+  it('accepts MIDI only as a non-audio-preview MIDI asset with its canonical MIME type', () => {
+    assert.equal(isValidAssetKindFormatCombination('midi', 'midi'), true);
+    assert.equal(isValidAssetKindFormatCombination('audio', 'midi'), false);
+    assert.equal(getAssetMimeType('midi'), 'audio/midi');
+    const midiAsset = asset({
+      name: 'score.mid',
+      path: 'assets/midi/asset_12345678-1234-1234-1234-123456789012.midi',
+      kind: 'midi',
+      format: 'midi',
+      mimeType: 'audio/midi',
+      preview: { available: false, mode: 'none', reason: 'SMF event data; playback renderer not enabled.' },
+      durationMs: 500,
+    });
+    const midiManifest = validateAssetManifest({ ...manifest(), assets: [midiAsset], references: [] });
+    assert.equal(midiManifest.assets[0].kind, 'midi');
+  });
+
   it('accepts AAC only as an audio asset with its canonical MIME type', () => {
     assert.equal(isValidAssetKindFormatCombination('audio', 'aac'), true);
     assert.equal(isValidAssetKindFormatCombination('image', 'aac'), false);

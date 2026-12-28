@@ -220,7 +220,15 @@ describe('bounded project asset ZIP preflight', () => {
   });
 });
 
-describe('QEngine project asset bundle import/export', () => {
+function midiSmfBundleFixture(): Uint8Array {
+  return new Uint8Array([
+    0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 13,
+    0, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0, 0, 0xff, 0x2f, 0,
+  ]);
+}
+
+describe('QEngine project asset bundle import/export', () =>
   it('round-trips validated AAC audio through the project ZIP bundle', async () => {
     const aacBytes = new Uint8Array([0xff, 0xf1, 0x50, 0x80, 0x00, 0xff, 0xfc]);
     const audioAsset: QEngineAssetRecord = {
@@ -256,6 +264,46 @@ describe('QEngine project asset bundle import/export', () => {
     assert.deepEqual(
       Array.from(new Uint8Array(await parsed.files[0].blob.arrayBuffer())),
       Array.from(aacBytes),
+    );
+  });
+
+  it('round-trips validated Standard MIDI File event data without marking it playable audio', async () => {
+    const midiBytes = midiSmfBundleFixture();
+    const midiAsset: QEngineAssetRecord = {
+      id: ASSET_ID,
+      name: 'score.mid',
+      path: `assets/midi/${ASSET_ID}.midi`,
+      kind: 'midi',
+      format: 'midi',
+      mimeType: 'audio/midi',
+      sizeBytes: midiBytes.byteLength,
+      sha256: await sha256(midiBytes),
+      importedAt: NOW,
+      source: 'user-import',
+      validation: 'validated',
+      preview: { available: false, mode: 'none', reason: 'SMF event data; playback renderer not enabled.' },
+      dependencies: [],
+      durationMs: 500,
+    };
+    const manifest: QEngineAssetManifestV1 = {
+      schemaVersion: 'qengine.assets/v1',
+      projectId: 'project_midi_roundtrip',
+      updatedAt: NOW,
+      assets: [midiAsset],
+      references: [],
+    };
+    const archive = await createProjectAssetBundle(
+      manifest,
+      new Map([[ASSET_ID, new Blob([toOwnedArrayBuffer(midiBytes)], { type: 'audio/midi' })]]),
+    );
+    const parsed = await parseProjectAssetBundle(archive);
+    assert.equal(parsed.files[0].asset.kind, 'midi');
+    assert.equal(parsed.files[0].asset.format, 'midi');
+    assert.equal(parsed.files[0].asset.preview.available, false);
+    assert.equal(parsed.files[0].blob.type, 'audio/midi');
+    assert.deepEqual(
+      Array.from(new Uint8Array(await parsed.files[0].blob.arrayBuffer())),
+      Array.from(midiBytes),
     );
   });
 

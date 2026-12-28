@@ -20,7 +20,7 @@ AAC Project Asset Library support is limited to structurally validated ADTS stre
 | WAV | Recognized | Yes | Yes | Yes | Procedural WAV generation and import exist; validate duration/size and playback lifecycle. |
 | OGG | Recognized | Yes | Yes | Yes | Import/preview round-trip requires fixtures. |
 | AAC (ADTS) | Recognized | Yes | Yes | Yes | Canonical `audio/aac` contract; bounded ADTS frame walk derives duration and rejects truncated frames, reserved sample-rate indices and mixed-rate streams. Project Library and ZIP round-trip tests added. This is raw ADTS AAC only, not MP4/M4A AAC; browser/device playback compatibility still needs acceptance. |
-| MIDI / MID | Recognized, separate MIDI parser | **No** | No | No | Keep as event/note data; do not conflate with encoded audio. Validate SMF structure, event count and duration. |
+| MIDI / MID | Recognized, separate MIDI parser | **Yes** | **Yes** | **Yes** | Project Asset Library now accepts bounded Standard MIDI File format 0/1 with strict chunk, VLQ, channel/meta/SysEx event and timing checks. Stored as `kind=midi`, MIME `audio/midi`, no native audio preview claim. ZIP round-trip preserves exact bytes. SMPTE timing, SMF format 2, playback/synthesis and editing remain unsupported. |
 | WebM | Recognized by legacy parser | Yes | No | No | Container may carry audio and/or video; classify tracks/codecs instead of assuming audio. |
 | MP4 | Recognized by legacy parser | Yes | No | No | Video container inspection exists; Project Library and ZIP path absent. |
 | GLB | Recognized by legacy parser | Yes | No | No | Preview summary exists; full model parse/render, bounds and mobile memory acceptance remain separate. |

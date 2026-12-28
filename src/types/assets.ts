@@ -7,11 +7,11 @@
 
 export type QEngineAssetKind =
   | 'image' | 'audio' | 'video' | 'model-3d'
-  | 'scene' | 'map' | 'level' | 'project';
+  | 'scene' | 'map' | 'level' | 'project' | 'midi';
 
 export type QEngineAssetFormat =
   | 'png' | 'jpeg' | 'webp' | 'gif' | 'svg'
-  | 'mp3' | 'wav' | 'ogg' | 'aac'
+  | 'mp3' | 'wav' | 'ogg' | 'aac' | 'midi'
   | 'mp4' | 'webm'
   | 'glb' | 'gltf' | 'fbx'
   | 'json';
@@ -30,6 +30,7 @@ export const ASSET_FORMAT_TO_MIME = {
   wav: 'audio/wav',
   ogg: 'audio/ogg',
   aac: 'audio/aac',
+  midi: 'audio/midi',
   mp4: 'video/mp4',
   webm: 'video/webm',
   glb: 'model/gltf-binary',
@@ -42,6 +43,7 @@ export const ASSET_FORMAT_TO_MIME = {
 export const ASSET_KIND_TO_FORMATS = {
   image: ['png', 'jpeg', 'webp', 'gif', 'svg'],
   audio: ['mp3', 'wav', 'ogg', 'aac'],
+  midi: ['midi'],
   video: ['mp4', 'webm'],
   'model-3d': ['glb', 'gltf', 'fbx'],
   scene: ['json'],

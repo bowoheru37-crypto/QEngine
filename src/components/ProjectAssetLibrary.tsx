@@ -253,7 +253,9 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           importedAt: new Date().toISOString(),
           source,
           validation: 'partial',
-          preview: { available: true, mode: kind === 'image' ? 'image' : 'audio' },
+          preview: kind === 'midi'
+            ? { available: false, mode: 'none', reason: 'Data event MIDI; pemutar belum diaktifkan.' }
+            : { available: true, mode: kind === 'image' ? 'image' : 'audio' },
           dependencies: [],
           ...(parsed.width ? { width: parsed.width, height: parsed.height } : {}),
           ...(parsed.durationMs ? { durationMs: parsed.durationMs } : {}),
@@ -813,7 +815,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
                   <button type="button" onClick={() => setSelectedId(asset.id)} aria-pressed={selectedId === asset.id}
                     className={`flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left ${selectedId === asset.id ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-900'}`}>
                     <span className="min-w-0"><span className="block truncate text-xs font-semibold">{asset.name}</span><span className="block text-[10px] text-slate-500">{asset.format.toUpperCase()} · {formatBytes(asset.sizeBytes)}</span></span>
-                    <span className="shrink-0 text-[10px] text-slate-500">{asset.kind === 'image' ? 'Gambar' : asset.kind === 'audio' ? 'Audio' : 'Data'}</span>
+                    <span className="shrink-0 text-[10px] text-slate-500">{asset.kind === 'image' ? 'Gambar' : asset.kind === 'audio' ? 'Audio' : asset.kind === 'midi' ? 'Musik MIDI' : 'Data'}</span>
                   </button>
                 </li>
               ))}
@@ -825,6 +827,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><h3 className="truncate text-sm font-semibold">{selected.name}</h3><p className="text-[10px] text-slate-500">{selected.sha256.slice(0, 16)}… · {formatBytes(selected.sizeBytes)}</p></div><div className="flex gap-2"><button type="button" onClick={() => { void downloadSelected(); }} className="min-h-9 rounded-lg border px-3 text-xs font-semibold">Unduh</button><button type="button" onClick={() => { void removeSelected(); }} className="min-h-9 rounded-lg border border-rose-300 px-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Hapus</button></div></div>
             {previewUrl && selected.kind === 'image' && <img src={previewUrl} alt={selected.name} onError={() => setError("Browser gagal mendekode pratinjau gambar. File tetap tersimpan; unduh untuk pemeriksaan lanjutan.")} className="mt-3 max-h-52 max-w-full rounded-lg object-contain" />}
             {previewUrl && selected.kind === 'audio' && <audio className="mt-3 w-full" controls preload="metadata" src={previewUrl} onError={() => setError("Browser gagal mendekode audio ini. File tetap tersimpan; coba pemutar lain.")} />}
+            {selected.kind === 'midi' && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300">File MIDI tersimpan sebagai data not dan tempo. Pemutaran langsung belum tersedia.</p>}
             {selected.kind === 'project' && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-[11px] text-slate-600 dark:bg-slate-900 dark:text-slate-300">Manifest JSON project: berisi metadata dan referensi aset, bukan media yang dapat diputar. Gunakan Unduh untuk memeriksa berkas.</p>}
           </> : <p className="text-xs text-slate-500">Pilih aset untuk melihat pratinjau dan tindakan.</p>}
         </div>

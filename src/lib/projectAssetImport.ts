@@ -12,7 +12,7 @@ const MAX_IMAGE_DIMENSION = 16_384;
 const MAX_IMAGE_PIXELS = 64_000_000;
 
 /** Single source of truth for formats accepted by Project Asset Library intake. */
-export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac'] as const satisfies readonly QEngineAssetFormat[];
+export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac', 'midi'] as const satisfies readonly QEngineAssetFormat[];
 
 /** File-picker hint derived from the validated intake allowlist (not a security boundary). */
 export const PROJECT_ASSET_LIBRARY_ACCEPT = PROJECT_ASSET_LIBRARY_FORMATS.map((format) => `.${format}`).join(',');
@@ -396,6 +396,131 @@ function inspectAacAdts(bytes: Uint8Array): { durationMs: number } | null {
 }
 
 
+/** Strict, bounded Standard MIDI File (SMF) structure inspection; no playback or script execution. */
+function inspectMidiSmf(bytes: Uint8Array): { durationMs: number } | null {
+  const MAX_TRACKS = 256;
+  const MAX_EVENTS = 200_000;
+  const MAX_TEMPO_EVENTS = 8_192;
+  if (bytes.byteLength < 22 || ascii(bytes, 0, 4) !== 'MThd') return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const headerLength = view.getUint32(4, false);
+  const format = view.getUint16(8, false);
+  const trackCount = view.getUint16(10, false);
+  const division = view.getUint16(12, false);
+  if (headerLength < 6 || headerLength > 1024 || 8 + headerLength > bytes.byteLength
+    || format > 1 || trackCount < 1 || trackCount > MAX_TRACKS
+    || (format === 0 && trackCount !== 1)
+    || division === 0 || (division & 0x8000) !== 0) return null;
+
+  const ticksPerQuarter = division;
+  const tempos: Array<{ tick: number; microsPerQuarter: number }> = [{ tick: 0, microsPerQuarter: 500_000 }];
+  let offset = 8 + headerLength;
+  let totalEvents = 0;
+  let maxTick = 0;
+
+  const readVlq = (end: number): number | null => {
+    let value = 0;
+    for (let count = 0; count < 4; count += 1) {
+      if (offset >= end) return null;
+      const byte = bytes[offset++];
+      value = (value << 7) | (byte & 0x7f);
+      if ((byte & 0x80) === 0) return value;
+    }
+    return null;
+  };
+
+  for (let track = 0; track < trackCount; track += 1) {
+    if (offset + 8 > bytes.byteLength || ascii(bytes, offset, 4) !== 'MTrk') return null;
+    const chunkLength = view.getUint32(offset + 4, false);
+    const start = offset + 8;
+    const end = start + chunkLength;
+    if (chunkLength < 1 || !Number.isSafeInteger(end) || end > bytes.byteLength) return null;
+    offset = end;
+    let cursor = start;
+    let tick = 0;
+    let runningStatus = 0;
+    let sawEndOfTrack = false;
+
+    while (cursor < end) {
+      offset = cursor;
+      const delta = readVlq(end);
+      if (delta === null) return null;
+      cursor = offset;
+      tick += delta;
+      if (!Number.isSafeInteger(tick) || tick > 0x7fffffff) return null;
+      if (cursor >= end) return null;
+
+      let status = bytes[cursor];
+      if (status >= 0x80) {
+        cursor += 1;
+        if (status >= 0x80 && status <= 0xef) runningStatus = status;
+      } else {
+        if (runningStatus === 0) return null;
+        status = runningStatus;
+      }
+
+      if (status === 0xff) {
+        if (cursor >= end) return null;
+        const metaType = bytes[cursor++];
+        offset = cursor;
+        const length = readVlq(end);
+        if (length === null) return null;
+        cursor = offset;
+        if (cursor + length > end) return null;
+        if (metaType === 0x51) {
+          if (length !== 3 || tempos.length >= MAX_TEMPO_EVENTS) return null;
+          const microsPerQuarter = (bytes[cursor] << 16) | (bytes[cursor + 1] << 8) | bytes[cursor + 2];
+          if (microsPerQuarter <= 0) return null;
+          tempos.push({ tick, microsPerQuarter });
+        }
+        if (metaType === 0x2f) {
+          if (length !== 0 || cursor + length !== end) return null;
+          sawEndOfTrack = true;
+          cursor = end;
+        } else {
+          cursor += length;
+        }
+      } else if (status === 0xf0 || status === 0xf7) {
+        offset = cursor;
+        const length = readVlq(end);
+        if (length === null) return null;
+        cursor = offset + length;
+        if (cursor > end) return null;
+      } else if (status >= 0x80 && status <= 0xef) {
+        const messageType = status & 0xf0;
+        const dataLength = messageType === 0xc0 || messageType === 0xd0 ? 1 : 2;
+        if (cursor + dataLength > end) return null;
+        for (let i = 0; i < dataLength; i += 1) if (bytes[cursor + i] >= 0x80) return null;
+        cursor += dataLength;
+      } else {
+        return null;
+      }
+      totalEvents += 1;
+      if (totalEvents > MAX_EVENTS) return null;
+    }
+    if (!sawEndOfTrack) return null;
+    maxTick = Math.max(maxTick, tick);
+  }
+  if (offset !== bytes.byteLength) return null;
+
+  tempos.sort((a, b) => a.tick - b.tick);
+  let elapsedMicros = 0;
+  let lastTick = 0;
+  let currentTempo = 500_000;
+  for (const tempo of tempos) {
+    if (tempo.tick > maxTick) break;
+    if (tempo.tick > lastTick) {
+      elapsedMicros += ((tempo.tick - lastTick) / ticksPerQuarter) * currentTempo;
+      lastTick = tempo.tick;
+    }
+    currentTempo = tempo.microsPerQuarter;
+  }
+  elapsedMicros += ((maxTick - lastTick) / ticksPerQuarter) * currentTempo;
+  const durationMs = Math.round(elapsedMicros / 1000);
+  if (!Number.isFinite(durationMs) || durationMs <= 0 || durationMs > 7 * 24 * 60 * 60 * 1000) return null;
+  return { durationMs };
+}
+
 /**
  * Validates project-library files without invoking the Generator's 350 KB
  * Base64/data-URI attachment parser. This checks bounded container/header
@@ -425,7 +550,7 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
   if (!mimeType) throw new Error('ASSET_FORMAT_UNSUPPORTED');
   const kind: QEngineAssetKind = (detected.format === 'png' || detected.format === 'webp' || detected.format === 'gif' || detected.format === 'svg')
     ? 'image'
-    : 'audio';
+    : detected.format === 'midi' ? 'midi' : 'audio';
 
   if (detected.format === 'png' || detected.format === 'webp' || detected.format === 'gif') {
     const dimensions = detected.format === 'png'
@@ -470,12 +595,14 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
   if (detected.format === 'aac' && !aac) throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
   const wav = detected.format === 'wav' ? inspectWav(bytes) : null;
   if (detected.format === 'wav' && !wav) throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
+  const midi = detected.format === 'midi' ? inspectMidiSmf(bytes) : null;
+  if (detected.format === 'midi' && !midi) throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
 
   return {
     name: safeName,
     format: detected.format as QEngineAssetFormat,
     mimeType,
     kind,
-    ...(wav ? { durationMs: wav.durationMs } : aac ? { durationMs: aac.durationMs } : {}),
+    ...(wav ? { durationMs: wav.durationMs } : aac ? { durationMs: aac.durationMs } : midi ? { durationMs: midi.durationMs } : {}),
   };
 }
