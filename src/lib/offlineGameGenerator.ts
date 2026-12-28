@@ -326,7 +326,7 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
     { label: 'platformer', pattern: /\b(platformer|platform game|side[ -]?scroller)\b/iu },
     { label: 'racing', pattern: /\b(racing|race game|racing simulator|game balap|balapan|balap)\b/iu },
     { label: 'role-playing', pattern: /\b(rpg game|role[ -]?playing game|action rpg|jrpg|crpg)\b/iu },
-    { label: 'adventure', pattern: /\b(adventure game|game petualangan|point[ -]?and[ -]?click)\b/iu },
+    { label: 'adventure', pattern: /\b(adventure|game petualangan|point[ -]?and[ -]?click)\b/iu },
     { label: 'horror survival', pattern: /\b(survival horror|horror game|game horor|game horror)\b/iu },
     { label: 'fighting', pattern: /\b(fighting game|game fighting|beat[ -]?em[ -]?up)\b/iu },
     { label: 'sports', pattern: /\b(sports game|football game|soccer game|basketball game|game olahraga)\b/iu },
