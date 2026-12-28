@@ -1,3 +1,13 @@
+## 2026-12-28 — Boss-phase-3 dodge coverage and diagnostic assertion
+
+- Exact-head run on `fff0441361673cae4269993560f8198a02badb26` passed Validate, Build/Deploy artifact, Secret Scanning, MCP Bridge and Agent API Container. Chromium Root React E2E had 31/32 passing; IndexedDB 10/10, legacy PWA 38/38, Lighthouse three-run thresholds passed.
+- Updated evidence: with deterministic seed the full encounter reaches boss phase 3, but boss defeat is not recorded before the player is defeated. The visual artifact shows the boss remains alive in phase 3 while the player is at the bottom lane.
+- The acceptance driver had held the player at 78% arena height throughout the boss fight. Since the production touch control supports both axes, the next E2E iteration moves to 62% arena height during the encounter, shortening projectile travel and testing vertical as well as horizontal dodge behavior. The boss defeat assertion now embeds the measured runtime telemetry (difficulty, enemy/projectile damage counts, player X/lives) in its failure message.
+- This changes only the test driver and diagnostic message; it does not lower phase, boss-health, defeat, wave or survival acceptance. No runtime damage tuning is made without the next measured result.
+- PR #122 remains Draft/open; issue #118 remains open; main is unchanged.
+
+---
+
 ## 2026-12-28 — Boss shooter E2E deterministic seed and damage diagnostics
 
 - Exact-head run on `02775eb7991439612734e5b466be7b709f6a9ffc`: Build, Validate, Secret Scanning, MCP Bridge and Agent API Container passed; Chromium E2E still failed the Space Boss Shooter full encounter. IndexedDB 10/10 and legacy PWA 38/38 passed; root React had 31 passes and one gameplay failure. Lighthouse three-run thresholds passed.
