@@ -883,6 +883,7 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
     'GAME DIMENSION: ' + (semanticConcept.constraints.gameDimension ?? 'unspecified') + ' (render target: ' + dimension + ')',
     'SCENE DIMENSIONS: ' + (semanticConcept.constraints.sceneDimensions.join(', ') || 'unspecified'),
     'MODEL/ASSET DIMENSIONS: ' + (semanticConcept.constraints.modelDimensions.join(', ') || 'unspecified'),
+    'DIMENSION INTEGRATION RULE: Preserve game dimension as the gameplay/runtime plane. In 2D games, integrate requested 3D models as sprite atlases or bounded 3D viewports without converting core gameplay to 3D; in 3D games, integrate 2D sprites as billboards or textures; in 2.5D, constrain movement and camera to the requested plane. Keep scene dimensions separate from game dimensions.',
     'EXPLICIT GENRE SIGNALS: ' + semanticConcept.signals.genre.map((signal) => signal.label).join(', '),
     'EXPLICIT GAMEPLAY MECHANICS: ' + semanticConcept.signals.mechanics.map((signal) => signal.label).join(', '),
     'EXPLICIT OBJECTIVES: ' + semanticConcept.signals.objectives.map((signal) => signal.label).join(', '),
