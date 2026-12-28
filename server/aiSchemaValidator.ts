@@ -139,7 +139,7 @@ function readCleanStringArray(
 }
 
 const PRIMARY_GENRE_CONTRACTS = [
-  { id: 'shooter', request: /\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|penembak|menembak)\b/iu, output: /\b(shooter|shmup|bullet hell)\b/iu },
+  { id: 'shooter', request: /\b(shooter\b(?!\s+(?:mechanics?|style|like|inspired|hud|theme))|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|penembak(?: game)?|game menembak)\b/iu, output: /\b(shooter|shmup|bullet hell)\b/iu },
   { id: 'puzzle', request: /\b(puzzle game|match[ -]?3 game|tile[ -]?matching game|logic game|teka[ -]?teki)\b/iu, output: /\b(puzzle|match[ -]?3|logic)\b/iu },
   { id: 'runner', request: /\b(endless runner|runner game|game pelari)\b/iu, output: /\b(runner|endless run)\b/iu },
   { id: 'tower-defense', request: /\b(tower[ -]?defen[cs]e|pertahanan menara)\b/iu, output: /\b(tower[ -]?defen[cs]e)\b/iu },
@@ -162,6 +162,31 @@ const PRIMARY_GENRE_CONTRACTS = [
   { id: 'idle', request: /\b(idle game|incremental game|clicker game)\b/iu, output: /\b(idle|incremental|clicker)\b/iu },
   { id: 'simulation', request: /\b(simulation game|simulator game|game simulasi)\b/iu, output: /\b(simulation|simulator)\b/iu },
 ] as const;
+
+const GAMEPLAY_RUNTIME_CONTRACTS: Record<string, { runtime: RegExp[]; controls: RegExp[]; minimumRuntimeSignals: number; minimumControlSignals: number }> = {
+  puzzle: { runtime: [/grid|board/iu, /tile|match|swap/iu, /moves?|goal|solve/iu], controls: [/tap|select|swap|drag/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  runner: { runtime: [/obstacle/iu, /jump|slide/iu, /lane|runner|score/iu], controls: [/jump|slide|move|lane/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  'tower-defense': { runtime: [/tower/iu, /enemy|wave/iu, /path|place|upgrade/iu], controls: [/place|build|select|upgrade/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  'survival-arena': { runtime: [/wave|enemy/iu, /survive|health/iu, /experience|loot|level/iu], controls: [/move|attack|shoot|dash/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  platformer: { runtime: [/platform/iu, /jump|gravity/iu, /ground|collision/iu], controls: [/jump|move/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  racing: { runtime: [/track/iu, /lap|checkpoint/iu, /steer|accelerate|brake|vehicle/iu], controls: [/steer|accelerate|brake|drive/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  sports: { runtime: [/ball/iu, /goal|score/iu, /team|match|timer/iu], controls: [/kick|shoot|pass|move/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  fighting: { runtime: [/attack/iu, /block|defend/iu, /combo|opponent|health/iu], controls: [/attack|block|defend/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  stealth: { runtime: [/patrol/iu, /vision|detection/iu, /hide|alert|sneak/iu], controls: [/hide|sneak|move/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  horror: { runtime: [/fear|sanity/iu, /chase|enemy/iu, /flashlight|darkness|survive/iu], controls: [/move|hide|interact/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  adventure: { runtime: [/quest|objective/iu, /dialog|story/iu, /explor|inventory|interact/iu], controls: [/interact|move|select/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  strategy: { runtime: [/unit/iu, /resource/iu, /turn|command|territory|build/iu], controls: [/select|command|end turn|move/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  'city-builder': { runtime: [/building/iu, /resource/iu, /population|place|upgrade/iu], controls: [/build|place|select/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  'card-battler': { runtime: [/deck/iu, /card|hand/iu, /turn|energy/iu], controls: [/play|draw|select/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  'visual-novel': { runtime: [/dialog/iu, /choice|branch/iu, /story|scene/iu], controls: [/choose|continue|select/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  rhythm: { runtime: [/beat/iu, /timing|note/iu, /music|score/iu], controls: [/tap|press|hit/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  moba: { runtime: [/hero/iu, /lane|tower/iu, /team|ability/iu], controls: [/move|attack|ability/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  'battle-royale': { runtime: [/loot/iu, /zone|shrink/iu, /survive|players|last/iu], controls: [/move|shoot|loot/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  party: { runtime: [/round/iu, /vote|role/iu, /player|deduction/iu], controls: [/vote|choose|select/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  idle: { runtime: [/idle|increment/iu, /resource|currency/iu, /tick|upgrade/iu], controls: [/click|tap|upgrade/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+  simulation: { runtime: [/simulation|simulator/iu, /resource|vehicle|physics/iu, /world|environment/iu], controls: [/interact|select|move/iu], minimumRuntimeSignals: 2, minimumControlSignals: 1 },
+};
+
 function validateRequestedGameplayIntent(
   prompt: string,
   output: { genre: string; summary: string; controls: string[]; htmlGame: string },
@@ -177,9 +202,17 @@ function validateRequestedGameplayIntent(
     throw new Error('GENERATED_GAMEPLAY_GENRE_MISMATCH');
   }
 
-  const requestsShooter = hasPositivePromptMatch(    prompt,
-    /\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\b/iu,
-  );
+  const gameplayContract = primaryGenreContract ? GAMEPLAY_RUNTIME_CONTRACTS[primaryGenreContract.id] : undefined;
+  if (gameplayContract) {
+    const runtimeText = `${output.summary} ${output.htmlGame}`;
+    const runtimeSignals = gameplayContract.runtime.filter((pattern) => pattern.test(runtimeText)).length;
+    const controlText = output.controls.join(' ').toLocaleLowerCase('id');
+    const controlSignals = gameplayContract.controls.filter((pattern) => pattern.test(controlText)).length;
+    if (runtimeSignals < gameplayContract.minimumRuntimeSignals) throw new Error('GENERATED_GAMEPLAY_MECHANICS_MISSING');
+    if (controlSignals < gameplayContract.minimumControlSignals) throw new Error('GENERATED_GAMEPLAY_CONTROLS_MISSING');
+  }
+
+  const requestsShooter = primaryGenreContract?.id === 'shooter';
   if (!requestsShooter) return;
 
   const controlText = output.controls.join(' ').toLocaleLowerCase('id');
