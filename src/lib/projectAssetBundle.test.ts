@@ -94,6 +94,7 @@ function storedZip(entries: ZipEntryInput[]): Uint8Array {
 
 const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 const PNG_BYTES = Uint8Array.from(Buffer.from(PNG_BASE64, 'base64'));
+const JPEG_BYTES = Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAABv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJQBwKP/2Q==', 'base64'));
 const ASSET_ID = 'asset_12345678-1234-1234-1234-123456789012';
 const NOW = '2026-12-14T00:00:00.000Z';
 
@@ -229,6 +230,46 @@ function midiSmfBundleFixture(): Uint8Array {
 }
 
 describe('QEngine project asset bundle import/export', () => {
+  it('round-trips validated JPEG image bytes and image preview metadata through the project ZIP bundle', async () => {
+    const imageAsset: QEngineAssetRecord = {
+      id: ASSET_ID,
+      name: 'portrait.jpg',
+      path: `assets/image/${ASSET_ID}.jpg`,
+      kind: 'image',
+      format: 'jpeg',
+      mimeType: 'image/jpeg',
+      sizeBytes: JPEG_BYTES.byteLength,
+      sha256: await sha256(JPEG_BYTES),
+      importedAt: NOW,
+      source: 'user-import',
+      validation: 'validated',
+      preview: { available: true, mode: 'image' },
+      dependencies: [],
+      width: 1,
+      height: 1,
+    };
+    const manifest: QEngineAssetManifestV1 = {
+      schemaVersion: 'qengine.assets/v1',
+      projectId: 'project_jpeg_roundtrip',
+      updatedAt: NOW,
+      assets: [imageAsset],
+      references: [],
+    };
+    const archive = await createProjectAssetBundle(
+      manifest,
+      new Map([[ASSET_ID, new Blob([toOwnedArrayBuffer(JPEG_BYTES)], { type: 'image/jpeg' })]]),
+    );
+    const parsed = await parseProjectAssetBundle(archive);
+    assert.equal(parsed.files.length, 1);
+    assert.equal(parsed.files[0].asset.format, 'jpeg');
+    assert.deepEqual(parsed.files[0].asset.preview, { available: true, mode: 'image' });
+    assert.equal(parsed.files[0].blob.type, 'image/jpeg');
+    assert.deepEqual(
+      Array.from(new Uint8Array(await parsed.files[0].blob.arrayBuffer())),
+      Array.from(JPEG_BYTES),
+    );
+  });
+
   it('round-trips validated AAC audio through the project ZIP bundle', async () => {
     const aacBytes = new Uint8Array([0xff, 0xf1, 0x50, 0x80, 0x00, 0xff, 0xfc]);
     const audioAsset: QEngineAssetRecord = {
