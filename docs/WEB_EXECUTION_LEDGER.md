@@ -2768,3 +2768,11 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Lighthouse artifact `18004906981`; browser E2E and three Lighthouse/Web Vitals audits succeeded. Browser results are not physical-device acceptance.
 - Do not close #118: broad genre/runtime coverage, human gameplay and perceptual review, and physical low-resource Android input/performance/recovery remain open. Keep #98, #106, #107, #109 and #36 open for their independent release gates.
 
+
+
+## 2026-12-28 — Mungil Workbench user-facing status cleanup
+
+- On PR #119 branch, updated the existing `src/components/MungilWorkbenchView.tsx` status channel to use concise Indonesian user-facing success, mode, import/export and failure messages. Internal bytecode/WASM/IR identifiers, compiler codes and raw exception strings are no longer emitted in the ordinary live-status message.
+- Detailed compiler/runtime inspection remains available in the existing developer-oriented workbench areas and artifact views; no compiler, diagnostics engine, or second error mapper was added.
+- Source change: `2a2ae2f7df232697cc0b423267456a5764e2957e`. Fresh exact-head CI has been queued; do not treat prior PR #119 green runs as acceptance for this new SHA.
+- Scope is intentionally copy/status only. No compiler/runtime/API contract, import format, bytecode, sandbox, or execution behavior was changed. Check desktop/mobile E2E and accessibility of the status region before acceptance.
