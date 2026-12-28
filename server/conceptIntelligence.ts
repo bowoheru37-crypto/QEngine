@@ -461,9 +461,13 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
     dna.audioVisual.spatialAudio = signals.audio.some((item) => item.id === 'spatial') ? 'positional' : undefined;
   }
   if (signals.scenes.length) {
-    dna.world.simulation = { mode: 'event-driven', systems: signals.scenes.slice(0, 16).map((item) => ({
-      id: `scene-${item.id}`, kind: 'custom', update: 'on-demand', enabled: true,
-    })) };
+    dna.world.scenes = signals.scenes.slice(0, 32).map((item) => ({
+      id: item.id,
+      name: item.label,
+      purpose: 'prompt-inferred-scene',
+      environment: item.id,
+      ...(dimensions.length === 1 ? { dimension: dimensions[0] } : {}),
+    }));
   }
   const hud = signals.hud.map((item, index) => ({ id: item.id, purpose: item.label, priority: index + 1, adaptive: true }));
   const surfaces = signals.ui.map((item) => ({ id: item.id, purpose: item.label }));
