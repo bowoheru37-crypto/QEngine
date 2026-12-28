@@ -102,6 +102,7 @@ export interface CharacterProfile {
   id: string;
   role?: string;
   archetype?: string;
+  modelDimension?: '2D' | '2.5D' | '3D' | 'mixed';
   traits?: WeightedTag[];
   movement?: MovementProfile;
   states?: CharacterState[];
@@ -459,6 +460,7 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
     const path = `characters[${index}]`;
     if (!isRecord(character) || !isNonEmptyString(character.id)) add(path, 'character.invalid', 'Each character needs a stable id.');
     else {
+      if (character.modelDimension !== undefined && !['2D', '2.5D', '3D', 'mixed'].includes(String(character.modelDimension))) add(`${path}.modelDimension`, 'character.model_dimension.invalid', 'Character model dimension must be 2D, 2.5D, 3D or mixed.');
       if (Array.isArray(character.states)) {
         if (!uniqueIds(character.states)) add(`${path}.states`, 'state.ids.invalid', 'State ids must be unique and non-empty.');
         const states = new Set(character.states.filter(isRecord).map((state) => String(state.id)));
