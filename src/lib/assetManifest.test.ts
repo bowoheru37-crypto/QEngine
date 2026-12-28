@@ -71,7 +71,7 @@ describe('QEngine versioned asset manifest', () => {
     assert.equal(validated.references[0].assetId, validated.assets[0].id);
   });
 
-  it('accepts MIDI only as a non-audio-preview MIDI asset with its canonical MIME type', () => {
+  it('accepts MIDI as a distinct event-data preview mode with its canonical MIME type', () => {
     assert.equal(isValidAssetKindFormatCombination('midi', 'midi'), true);
     assert.equal(isValidAssetKindFormatCombination('audio', 'midi'), false);
     assert.equal(getAssetMimeType('midi'), 'audio/midi');
@@ -81,7 +81,7 @@ describe('QEngine versioned asset manifest', () => {
       kind: 'midi',
       format: 'midi',
       mimeType: 'audio/midi',
-      preview: { available: false, mode: 'none', reason: 'SMF event data; playback renderer not enabled.' },
+      preview: { available: true, mode: 'midi' },
       durationMs: 500,
     });
     const midiManifest = validateAssetManifest({ ...manifest(), assets: [midiAsset], references: [] });
