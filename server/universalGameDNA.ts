@@ -143,9 +143,22 @@ export interface WorldSimulationProfile {
   determinism?: 'strict' | 'best-effort' | 'not-required';
   systems?: WorldSimulationSystem[];
 }
+export interface GameSceneProfile {
+  id: string;
+  name: string;
+  purpose?: string;
+  environment?: string;
+  dimension?: '2D' | '2.5D' | '3D' | 'mixed';
+  lighting?: string[];
+  ambience?: string[];
+  entryConditions?: string[];
+  exitConditions?: string[];
+  transitions?: string[];
+}
 export interface GameWorldProfile {
   setting?: string;
   themes?: string[];
+  scenes?: GameSceneProfile[];
   spatialScale?: 'room' | 'level' | 'region' | 'open-world' | 'abstract';
   simulation?: WorldSimulationProfile;
 }
@@ -331,7 +344,34 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   }
 
   if (!isRecord(value.world)) add('world', 'world.required', 'World profile is required.');
-  else if (value.world.simulation !== undefined) {
+  else {
+    if (value.world.scenes !== undefined) {
+      if (!Array.isArray(value.world.scenes) || value.world.scenes.length > 128) {
+        add('world.scenes', 'world.scenes.limit', 'World scenes must be an array of at most 128 entries.');
+      } else {
+        const scenes = value.world.scenes as unknown[];
+        if (!uniqueIds(scenes)) add('world.scenes', 'world.scenes.ids.invalid', 'Scene ids must be unique and non-empty.');
+        const sceneIds = new Set(scenes.filter(isRecord).map((scene) => String(scene.id)));
+        scenes.forEach((scene, index) => {
+          const path = `world.scenes[${index}]`;
+          if (!isRecord(scene) || !isNonEmptyString(scene.id) || !isNonEmptyString(scene.name)) {
+            add(path, 'world.scene.invalid', 'Each scene requires a stable id and name.');
+          } else {
+            if (scene.dimension !== undefined && !['2D', '2.5D', '3D', 'mixed'].includes(String(scene.dimension))) {
+              add(`${path}.dimension`, 'world.scene.dimension.invalid', 'Scene dimension must be 2D, 2.5D, 3D or mixed.');
+            }
+            if (scene.transitions !== undefined && (!Array.isArray(scene.transitions) || scene.transitions.some((target) => !isNonEmptyString(target)))) {
+              add(`${path}.transitions`, 'world.scene.transitions.invalid', 'Scene transitions must be an array of scene ids.');
+            } else if (Array.isArray(scene.transitions)) {
+              scene.transitions.forEach((target) => {
+                if (!sceneIds.has(String(target))) add(`${path}.transitions`, 'world.scene.transition.reference.invalid', 'Scene transitions must reference declared scenes.');
+              });
+            }
+          }
+        });
+      }
+    }
+    if (value.world.simulation !== undefined) {
     const simulation = value.world.simulation;
     if (!isRecord(simulation) || !['static', 'rule-based', 'event-driven', 'continuous', 'hybrid', 'unspecified'].includes(String(simulation.mode))) {
       add('world.simulation.mode', 'world.simulation.mode.invalid', 'A supported world simulation mode is required.');
@@ -364,6 +404,7 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
         });
         if (hasDirectedCycle([...systemIds], dependencyGraph)) add('world.simulation.systems', 'world.system.dependency.cycle', 'World system dependencies must form an acyclic graph.');
       }
+    }
     }
   }
   if (!isRecord(value.art) || !Array.isArray(value.art.style)) add('art.style', 'art.required', 'Art direction must include a style array.');
