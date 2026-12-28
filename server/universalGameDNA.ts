@@ -62,6 +62,7 @@ export interface ArtDirection {
   materials?: string[];
   visualHierarchy?: string[];
   consistencyNotes?: string[];
+  modelDimensions?: Array<{ id: string; role: string; dimension: '2D' | '2.5D' | '3D' | 'mixed' }>;
 }
 export type PresentationChannel = 'camera' | 'music' | 'ambience' | 'sound-effect' | 'voice' | 'vfx' | 'lighting';
 export interface PresentationCue {
@@ -419,6 +420,18 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
         add(`art.style[${index}]`, 'art.style.invalid', 'Art styles require a unique id and a finite weight between 0 and 1.');
       }
     });
+    if (value.art.modelDimensions !== undefined) {
+      if (!Array.isArray(value.art.modelDimensions) || !uniqueIds(value.art.modelDimensions)) {
+        add('art.modelDimensions', 'art.model_dimensions.invalid', 'Model dimension entries require unique ids.');
+      } else {
+        value.art.modelDimensions.forEach((model, index) => {
+          if (!isRecord(model) || !isNonEmptyString(model.id) || !isNonEmptyString(model.role) ||
+            !['2D', '2.5D', '3D', 'mixed'].includes(String(model.dimension))) {
+            add(`art.modelDimensions[${index}]`, 'art.model_dimension.invalid', 'Each model dimension requires an id, role and supported dimension.');
+          }
+        });
+      }
+    }
     if (value.art.rendering !== undefined && (!Array.isArray(value.art.rendering) || !uniqueIds(value.art.rendering))) {
       add('art.rendering', 'art.rendering.invalid', 'Rendering tags must be an array with unique, non-empty ids.');
     }
