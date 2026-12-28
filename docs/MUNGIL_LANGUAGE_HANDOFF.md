@@ -93,3 +93,8 @@ Historical pushed CI code head: `b814a26f199694d22136c5d2ec15f42d4189d019` (PASS
 - The existing Web IDE uses the canonical workspace adapter and Mungil toolchain. Its next acceptance gates are project/source persistence and reopen, file/tab switching, bounded compile/run failure and cancellation recovery, accessible developer diagnostics, and mobile layout/interaction. Do not infer these from compilation unit tests alone.
 - Exact-head automated CI for PR #120's pre-documentation head `06c87d67336d67925e572b6d2f6915d5a90b507d` passed all six workflow families (Validate `52220826280`, E2E `52220826307`, Agent API `52220826286`, MCP `52220826278`, Secret Scanning `52220826312`, Build/Deploy `52220826290`). This evidence is historical once the next documentation commit lands; refresh CI on the resulting SHA.
 - Do not revive closed-unmerged PR #38 or treat 2026-12-23 local unit/bundle results as current-head acceptance. Preserve MGB1 compatibility and the no-arbitrary-imported-WASM-execution boundary.
+
+
+## 2026-12-28 — Mungil Workbench status copy integration
+
+The existing Workbench status channel now uses concise Indonesian user-facing messages for compile/run success, mode changes, preset selection, import/export and failures. Raw exception/compiler messages and implementation identifiers are not shown in the ordinary status surface. Detailed technical inspection remains in the existing developer-facing inspection panes. This is a presentation-only refinement: compiler, VM, bytecode, WASM, import validation and sandbox behavior are unchanged. Source changes originated on PR #119 and are included in the combined integration branch; exact-head Validate and desktop/mobile E2E are required before acceptance.
