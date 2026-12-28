@@ -35,6 +35,8 @@ export interface BrowserPlanningResult {
   genres: string[];
   mechanics: string[];
   visualStyles: string[];
+  modelDimensions: string[];
+  sceneDimensions: string[];
   objectives: string[];
   scenes: string[];
   audio: string[];
@@ -62,8 +64,8 @@ function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
   BrowserPlanningResult,
   'schemaVersion' | 'enabled' | 'promptChecksum' | 'promptLength' | 'guidance'
 > {
-  const dimensions = analysis.constraints.dimensions;
-  const dimension: PlanningDimension = dimensions.length === 1 ? dimensions[0]! : 'unspecified';
+  const gameDimension = analysis.constraints.gameDimension;
+  const dimension: PlanningDimension = gameDimension && gameDimension !== 'mixed' ? gameDimension : 'unspecified';
   const normalized = analysis.normalizedPrompt;
   const constraints: string[] = [];
   if (/\b(offline|tanpa internet|tanpa koneksi)\b/i.test(normalized)) constraints.push('offline');
@@ -73,13 +75,13 @@ function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
   let eligibilityReason: PlanningEligibilityReason;
   if (analysis.sourceTruncated) {
     eligibilityReason = 'prompt-truncated';
-  } else if (dimensions.length > 1) {
+  } else if (gameDimension === 'mixed') {
     eligibilityReason = 'ambiguous-dimension';
-  } else if (dimensions[0] === '2.5D') {
+  } else if (gameDimension === '2.5D') {
     eligibilityReason = 'unsupported-2d5d';
-  } else if (dimensions[0] === '3D') {
+  } else if (gameDimension === '3D') {
     eligibilityReason = 'unsupported-3d';
-  } else if (dimensions.length === 0) {
+  } else if (gameDimension === null) {
     eligibilityReason = 'dimension-unspecified';
   } else if (analysis.intent !== 'game' && analysis.intent !== 'hybrid') {
     eligibilityReason = 'unsupported-intent';
@@ -93,6 +95,8 @@ function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
   const genres = analysis.signals.genre.map((signal) => signal.id);
   const mechanics = analysis.signals.mechanics.map((signal) => signal.id);
   const visualStyles = analysis.signals.visualStyle.map((signal) => signal.id);
+  const modelDimensions = analysis.constraints.modelDimensions;
+  const sceneDimensions = analysis.constraints.sceneDimensions;
   const objectives = analysis.signals.objectives.map((signal) => signal.id);
   const scenes = analysis.signals.scenes.map((signal) => signal.id);
   const audio = analysis.signals.audio.map((signal) => signal.id);
@@ -113,6 +117,7 @@ function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
     genres,
     mechanics,
     visualStyles,
+    modelDimensions, sceneDimensions,
     objectives, scenes, audio, camera, physics, ai, hud, ui, io,
     gameDNA: compiled.dna,
     semanticCoverage: compiled.coverage,
@@ -136,7 +141,8 @@ function createGuidance(result: ReturnType<typeof mapConceptAnalysis>): string {
     `- Detected genre signals: ${result.genres.join(', ') || 'none'}.`,
     `- Detected gameplay mechanics: ${result.mechanics.join(', ') || 'none'}.`,
     `- Detected visual styles: ${result.visualStyles.join(', ') || 'none'}.`,
-    `- Dimension: ${result.gameDNA.runtime.dimension}; camera: ${result.camera.join(', ') || 'unspecified'}; scenes: ${result.scenes.join(', ') || 'unspecified'}.`,
+    `- Game dimension: ${result.gameDNA.runtime.dimension}; scene dimensions: ${result.sceneDimensions.join(', ') || 'unspecified'}; model dimensions: ${result.modelDimensions.join(', ') || 'unspecified'}.`,
+    `- Camera: ${result.camera.join(', ') || 'unspecified'}; scenes: ${result.scenes.join(', ') || 'unspecified'}.`,
     `- Objectives: ${result.objectives.join(', ') || 'unspecified'}; mechanics: ${result.mechanics.join(', ') || 'unspecified'}.`,
     `- Audio: ${result.audio.join(', ') || 'unspecified'}; physics: ${result.physics.join(', ') || 'unspecified'}; AI/NPC: ${result.ai.join(', ') || 'unspecified'}.`,
     `- HUD: ${result.hud.join(', ') || 'unspecified'}; UI: ${result.ui.join(', ') || 'unspecified'}; input/output: ${result.io.join(', ') || 'unspecified'}.`,
