@@ -3132,3 +3132,12 @@ Exact SHA `1f01afd9bc760595e6b1162a64b1426cde88d24f` on PR #122 passed all six G
 - AAC ADTS intake, manifest contract and ZIP round-trip tests passed. Browser/device codec playback still requires real-device validation; MIDI remains separate and unimplemented in Project Asset Library.
 - Production build passed; GitHub Pages deploy step was skipped by PR policy. No production promotion.
 - PR #122 remains Draft/open; `main` unchanged; issue #36 open. This is the last verified code/test head; this documentation-only update triggers a new exact-head workflow set, which must be checked before merge.
+
+
+## 2026-12-28 — Asset Library MIDI guidance alignment
+
+- Corrected stale Project Asset Library helper copy: it previously said MIDI playback was unavailable, contradicting the implemented bounded simple oscillator preview and its Play/Stop controls.
+- Added a root-app Chromium E2E assertion for the corrected helper copy. Existing MIDI structural import, preview interaction, manifest metadata and exact-byte ZIP round-trip checks remain unchanged.
+- Commits: source `5a41b90c39451a209011152c9a0c89c0d1d2548c`; E2E assertion `97e9f77c0b79636e956450caef4b783df0530e15`; execution-ledger update `f790650275fa9c734398d32a55b311f8b110d90b`.
+- This is a consistency/UI correction only. It does not expand MIDI format coverage or claim General MIDI/soundfont playback, real device codec acceptance, or full issue #36 completion.
+- Exact-head CI for the documentation-updated branch tip must be checked before this slice is called verified. Keep PR #122 Draft/open and issue #36 open.
