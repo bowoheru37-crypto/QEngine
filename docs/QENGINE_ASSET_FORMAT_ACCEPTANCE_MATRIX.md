@@ -7,6 +7,8 @@
 
 ## Current implementation boundaries
 
+AAC Project Asset Library support is limited to structurally validated ADTS streams (`.aac`). Containerized AAC such as `.m4a` remains outside this contract; do not infer codec/container support from the shared AAC codec name.
+
 | Format / family | Legacy game attachment parser | Typed asset contract | Project Asset Library intake | Project ZIP bundle | Current acceptance note |
 |---|---|---|---|---|---|
 | PNG | Recognized | Yes | Yes | Yes | Signature/dimension checks exist; preserve SVG/bitmap safety and size limits. |
@@ -17,7 +19,7 @@
 | MP3 | Recognized | Yes | Yes | Yes | Audio duration/preview and bounded decode need acceptance. |
 | WAV | Recognized | Yes | Yes | Yes | Procedural WAV generation and import exist; validate duration/size and playback lifecycle. |
 | OGG | Recognized | Yes | Yes | Yes | Import/preview round-trip requires fixtures. |
-| AAC | Recognized | **No** | No | No | Legacy attachment only; add canonical type/MIME/validator before Project Library integration. |
+| AAC (ADTS) | Recognized | Yes | Yes | Yes | Canonical `audio/aac` contract; bounded ADTS frame walk derives duration and rejects truncated frames, reserved sample-rate indices and mixed-rate streams. Project Library and ZIP round-trip tests added. This is raw ADTS AAC only, not MP4/M4A AAC; browser/device playback compatibility still needs acceptance. |
 | MIDI / MID | Recognized, separate MIDI parser | **No** | No | No | Keep as event/note data; do not conflate with encoded audio. Validate SMF structure, event count and duration. |
 | WebM | Recognized by legacy parser | Yes | No | No | Container may carry audio and/or video; classify tracks/codecs instead of assuming audio. |
 | MP4 | Recognized by legacy parser | Yes | No | No | Video container inspection exists; Project Library and ZIP path absent. |
