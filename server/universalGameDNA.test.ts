@@ -278,7 +278,7 @@ test('validates art model-dimension intent records', () => {
  
 test('validates cross-device input bindings and multimodal output channels', () => {
   const dna = createEmptyUniversalGameDNA('io-contract', 'IO contract', 'checksum');
-  dna.interface.input = [{ action: 'move', devices: ['keyboard', 'touch'], bindings: ['WASD', 'virtual-joystick'] }];
+  dna.interface.input = [{ action: 'move', devices: ['keyboard', 'touch', 'voice'], bindings: ['WASD', 'virtual-joystick'] }];
   dna.interface.output = [
     { channel: 'audio', action: 'play-impact-sfx' },
     { channel: 'haptics', action: 'vibrate-on-impact' },
