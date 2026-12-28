@@ -3180,3 +3180,13 @@ Exact SHA `1f01afd9bc760595e6b1162a64b1426cde88d24f` on PR #122 passed all six G
 - Verification: Build/Deploy `52315726840`, MCP Bridge `52315726927`, and Secret Scanning `52315726810` passed on earlier source/test head `853181f909ee1572ac7f1a0baaf91017da647fea`. Validate `52315726875` and Agent API `52315726898` were still running at last inspection; E2E `52315726876` was cancelled during runner setup. The final docs-inclusive head will require its own complete six-workflow run; no exact-head pass is claimed here.
 - Remaining #96 acceptance: verify configured Firebase startup with a real persisted SDK session, Android OAuth redirect completion, signed-in generation and Guest gating; physical-device behavior remains unverified. Keep issue #96 open until evidence is recorded.
 - Current source/test head before this documentation update: `6d07a6ced434c2ec191cfc42e69176ed522eed99`. PR #122 remains Draft/open; `main` unchanged. No merge or production deployment.
+
+
+## 2026-12-29 — Boss Shooter E2E dodge-lane correction (Issue #118)
+
+- Exact prior-head verification: run `52340928778` on `f88e7b75c65e6df14d3b7b1dc3867f1c9d058c5b` completed with five workflow families successful and the root-mobile Chromium E2E failing at the boss-defeat acceptance.
+- Failure telemetry: kills=8; boss phases=[1,2,3]; boss defeats=0; lives=0; enemy damage=0; hostile-projectile damage=3; difficulty=1. The screenshot showed the acceptance driver at the far-right edge outside the boss hitbox.
+- Diagnosis: the test-only dodge selector used a 34px clearance threshold although the runtime collision envelope is approximately 14px player radius + 5px projectile radius. That caused avoidable time outside the boss firing lane and reduced damage uptime.
+- E2E-only correction commit: `54ed166754ac6b965fcdff3d1767b795b48b9a1a` updates `tests/root-app.spec.js`: move the acceptance player to 45% arena height to shorten incoming projectile travel, and only leave the boss firing lane when every candidate lane is inside the 20px collision-clearance envelope. Victory assertions are unchanged. Production attack cadence, damage, and player health were not weakened.
+- Verification status: the new exact-head CI has been triggered by this commit; no pass is claimed until all six workflow families finish. PR #122 remains Draft/open and `main` remains unchanged.
+- Remaining acceptance: boss defeat, next-wave transition, survival with lives remaining and no game-over; verify exact-head CI. Issue #118 remains OPEN.
