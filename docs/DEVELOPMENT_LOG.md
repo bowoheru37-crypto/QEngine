@@ -2772,3 +2772,9 @@ The documentation-only follow-up head `81355e2597048dc66eb379ad84c9178474e2c677`
 - Explicit viewSeed remains an intentional override for a deliberate reroll; reference conditioning and shared creative-art-direction seed are unchanged.
 - Added regression coverage proving that the same set seed + view produces the same derived view seed, a changed set seed changes it, and the existing explicit-seed override path remains covered.
 - This is a deterministic seed-contract fix, not proof of identity-consistent neural outputs. Live-model image review and measured pixel metrics remain required.
+
+## 2026-12-28 — Turnaround regeneration test fixture correction
+
+- The first validation run for the deterministic single-view regeneration change caught an over-escaped regular expression in the newly added test fixture at TypeScript typecheck; the production seed change was not the failure.
+- Corrected the fixture to use the same valid extra-args envelope matcher as existing turnaround tests. All prior implementation and regression assertions are retained.
+- Fresh exact-head CI is required; no result from the preceding SHA is carried forward.

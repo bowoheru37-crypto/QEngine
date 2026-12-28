@@ -319,7 +319,7 @@ test('single-view regeneration derives a reproducible view seed from the shared 
           return new Response(JSON.stringify(imageCapabilities), { status: 200 });
         }
         const body = JSON.parse(String(init?.body)) as { prompt: string };
-        const match = body.prompt.match(/<sd_cpp_extra_args>([\\s\\S]*?)<\\/sd_cpp_extra_args>/);
+        const match = body.prompt.match(/<sd_cpp_extra_args>([\s\S]*?)<\/sd_cpp_extra_args>/);
         assert.ok(match);
         const args = JSON.parse(match[1]!) as { seed: number };
         capturedSeed = args.seed;
