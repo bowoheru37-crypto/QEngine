@@ -18,8 +18,6 @@ This file is the persistent handoff record for future QEngine work. Update it af
 
 ---
 
-
-
 ## Project focus and working rules
 
 - Active scope (2026-12-14): QEngine Web Asset Pipeline / Project Asset Library in the root Vite/React application, including project graph persistence and transfer. Keep Prompt Studio and PWA regression coverage intact.

@@ -1,7 +1,7 @@
-## Current integration checkpoint — 2026-12-28 11:20 UTC
+## Current integration checkpoint — 2026-12-28 11:26 UTC
 
 - **Repository:** `bowoheru37-crypto/QEngine`; default branch `main` is unchanged.
-- **Single active PR:** [#122](../pull/122), Draft/open, branch `integration/qengine-pr119-pr120-reconcile`; current code/test head at this checkpoint: `9e91c2e4aafdfd671637c679ac4ac6d96960f089`. Compare: 159 commits ahead / 0 behind `main`; mergeable, no merge performed.
+- **Single active PR:** [#122](../pull/122), Draft/open, branch `integration/qengine-pr119-pr120-reconcile`; current code/test head at this checkpoint: `9e91c2e4aafdfd671637c679ac4ac6d96960f089`. Code/test head compare: 162 commits ahead / 0 behind `main`; mergeable, no merge performed.
 - **PR consolidation:** standalone PRs #119 and #120 are closed as superseded by #122. Their branches and commit histories are preserved. #122 is the sole combined review surface.
 - **Issue tracking:** all 24 open non-PR issues received an issue-specific status comment on 2026-12-28; issue #36 body was updated with the MIDI and remaining-format acceptance matrix. Issues remain open where independent acceptance gates remain.
 - **MIDI SMF slice:** canonical `kind=midi`, `format=midi`, MIME `audio/midi`; both `.mid` and `.midi` are accepted. The bounded inspector accepts SMF format 0/1 with PPQN timing, validates header/track/event/VLQ/tempo boundaries, and rejects format 2/SMPTE timing and malformed streams. MIDI is event data, not browser-playable encoded audio; preview/playback is explicitly unavailable. ZIP byte-for-byte round-trip, manifest/MIME, malformed-file tests and a Chromium import/export test were added.
@@ -11,7 +11,7 @@
 - **Lighthouse (three runs):** Performance 99/99/98 (median 99); Accessibility, Best Practices and SEO 100 in every run; LCP 1,900.5/1,932.8/2,094.9 ms (median 1,932.8 ms); CLS 0/0/0; TBT 0.5/3/0 ms; unused JS 54,318 B (62.13% below 143,445 B baseline); guest-route Firebase Auth transfer 0 B.
 - **Production build:** build/deploy workflow passed, but GitHub Pages deployment step was skipped by PR policy. No production deployment or production API availability is claimed.
 - **Still not accepted:** AAC device/browser playback; MIDI synthesis/playback; GLB/glTF/FBX Project Library preview/dependency resolution; WebM/MP4 import/preview; safe TSCN import; physical itel A70 low-RAM, thermal and recovery QA; real user-owned local diffusion inference; perceptual eight-view/animation review; Godot editor PBR/material save-reopen; production Express API hosting/health/monitoring/rollback; Firebase session restoration on physical Android.
-- **Next:** finish exact-head CI and fix only evidence-backed failures; then verify import/reload/cancel/recovery and ZIP on desktop/mobile, update capability docs, and keep PR #122 Draft until manual gates are evidenced. Do not merge, deploy, delete branches or remove history.
+- **Next:** re-run the required six-workflow set on the documentation-only follow-up head; then continue physical Android/import-recovery and remaining format acceptance. Keep PR #122 Draft until manual gates are evidenced. Do not merge, deploy, delete branches or remove history.
 
 ---
 
