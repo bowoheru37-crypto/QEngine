@@ -675,3 +675,12 @@ The Firestore diagnostic source no longer serializes raw SDK exception text, ful
 Exact code/test head \`069ecb82806272e7cbe436a7ee2cb986e4515e63\` passed all six PR workflow families: planning adapter 389/389, world documents 48/48, Mungil offline-video 14/14, contracts 2/2, asset identity 71/71, plus desktop/mobile E2E and Godot headless. Lighthouse Performance median 98, median LCP 1,973.2 ms, CLS zero, TBT max 5 ms, unused JS reduction 62.15%, guest-route Firebase Auth transfer zero.
 
 Remaining: broad secret/PII logging audit; physical low-end Android acceptance; human gameplay and visual/perceptual/genre acceptance; owner-approved production API hosting; local neural model smoke; Godot editor PBR round-trip. Do not merge on CI evidence alone.
+
+
+## 2026-12-29 — Prompt-to-Game semantic coverage checkpoint
+
+The semantic pipeline now compiles prompt evidence into the canonical Universal Game DNA across genre, objectives, mechanics, scenes, independent game/scene/model dimensions, visual style, audio, camera, physics, NPC/AI, HUD, UI and IO. This DNA is passed into both AI Assist and the primary browser/Godot generation prompt. Conflicting gameplay dimensions are stopped for clarification; model or scene dimensions do not silently change the core gameplay plane. Offline unsupported genres are clarified rather than mapped to a generic archetype.
+
+Exact verified source head `32aa394166d2555aaef0570123f6b9c3e33bc7eb`: 6/6 CI workflows passed, 10/10 IndexedDB tests, 38/38 PWA tests, 32/32 root React E2E, Godot 4.8 headless fixture passed, Lighthouse median Performance 99 / LCP 1,907.53 ms / CLS 0 / TBT 0 / unused JS reduction 62.17%.
+
+**Still open:** genre-by-genre generated-game acceptance; complete offline genre runtime coverage; actual 3D/Godot model and scene artifact generation; runtime NPC AI, physics, audio, camera, HUD/UI and IO acceptance; visual/perceptual quality; low-end Android and human gameplay acceptance. Semantic recognition is not equivalent to a finished playable implementation. Do not merge on these CI checks alone.
