@@ -684,3 +684,8 @@ The semantic pipeline now compiles prompt evidence into the canonical Universal 
 Exact verified source head `32aa394166d2555aaef0570123f6b9c3e33bc7eb`: 6/6 CI workflows passed, 10/10 IndexedDB tests, 38/38 PWA tests, 32/32 root React E2E, Godot 4.8 headless fixture passed, Lighthouse median Performance 99 / LCP 1,907.53 ms / CLS 0 / TBT 0 / unused JS reduction 62.17%.
 
 **Still open:** genre-by-genre generated-game acceptance; complete offline genre runtime coverage; actual 3D/Godot model and scene artifact generation; runtime NPC AI, physics, audio, camera, HUD/UI and IO acceptance; visual/perceptual quality; low-end Android and human gameplay acceptance. Semantic recognition is not equivalent to a finished playable implementation. Do not merge on these CI checks alone.
+ 
+
+### Follow-up — primary-genre output fidelity
+
+Generated-payload validation now enforces explicit primary genre labels across the recognized genre catalogue and protects primary intent from theme-only mentions. Shooter continues to have deeper runtime checks; other genre mechanics/runtime behavior still require dedicated contracts and generated-game acceptance. Verified source head `3f29bfabcf44d9cf9083b597244b7df1b280302d`: 6/6 CI workflows PASS, IndexedDB 10/10, PWA 38/38, root React E2E 32/32, Godot 4.8 headless PASS, Lighthouse median Performance 99 / LCP 1,898.19 ms / CLS 0 / TBT approximately 0 ms / unused JS reduction 62.17%.
