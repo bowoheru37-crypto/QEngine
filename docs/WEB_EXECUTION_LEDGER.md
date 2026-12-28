@@ -3105,3 +3105,15 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Remaining AAC acceptance gap: real playback compatibility on browser/device codec combinations, especially low-end Android, is not established by header/ZIP tests. MIDI SMF remains a separate future slice; do not mark it supported by Project Asset Library until structural validation and round-trip tests exist.
 - PR #122 remains Draft/open and mergeable; branch is 151 commits ahead of `main`, 0 behind. `main` unchanged; issue #36 remains open. No merge or promotion performed.
 - This ledger/log update is documentation-only; it will trigger a fresh PR workflow set. Treat the new documentation head as the current exact-head checkpoint and verify its checks before any merge decision.
+
+---
+
+## 2026-12-28 — Space Boss Shooter browser fallback regression
+
+- **Scope:** Issue #118, provider-free offline generation path. Existing classifier and shooter runtime are retained; this slice adds browser-level coverage rather than introducing a second generator or runtime.
+- **Commit:** `a343b5f8efe7ef01b92e6578b100f8660637e428` on `integration/qengine-pr119-pr120-reconcile`; PR #122 remains the sole Draft integration PR. Branch comparison at this checkpoint: 189 commits ahead / 0 behind `main`; `main` remains `d86052716b06577143fcc22fda04293c2aae2529`.
+- **New E2E case:** forces the API-unavailable fallback with a Space Boss Shooter brief containing incidental HUD tile wording; checks generated iframe genre `Arena Shooter`, touch/keyboard firing guidance, multi-phase boss guidance, canvas mount, touch pointer input, and absence of matching-tile controls.
+- **Exact-head workflows:** Validate QEngine Web PASS (`52295754827`); Build and deploy QEngine Web production build/artifact PASS (`52295754927`, Pages deploy/smoke skipped by PR policy); Secret Scanning PASS (`52295754926`); MCP Bridge PASS (`52295754890`); Agent API Container PASS (`52295754913`).
+- **Chromium E2E:** run `52295754882` was cancelled twice during runner/container initialization before the test suite started. A third attempt is queued as job `161731354757`; no E2E pass is claimed yet. Retry after runner initialization is required.
+- **Remaining #118 gates:** full behavioral proof of enemy-wave progression and boss defeat/phase transitions, gameplay acceptance across supported/unsupported genre fixtures, capability/coverage reporting, human playtesting, and physical low-entry Android input/performance/thermal/recovery.
+- **Tracking:** PR #122 and issue #118 received progress comments. Issue #118 remains OPEN. No issue closure, merge, deployment, branch deletion or history rewrite. Treat the queued E2E result as pending and rerun all six workflows after any subsequent commit.
