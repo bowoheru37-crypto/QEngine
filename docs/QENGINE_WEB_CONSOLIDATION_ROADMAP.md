@@ -689,3 +689,10 @@ Exact verified source head `32aa394166d2555aaef0570123f6b9c3e33bc7eb`: 6/6 CI wo
 ### Follow-up — primary-genre output fidelity
 
 Generated-payload validation now enforces explicit primary genre labels across the recognized genre catalogue and protects primary intent from theme-only mentions. Shooter continues to have deeper runtime checks; other genre mechanics/runtime behavior still require dedicated contracts and generated-game acceptance. Verified source head `3f29bfabcf44d9cf9083b597244b7df1b280302d`: 6/6 CI workflows PASS, IndexedDB 10/10, PWA 38/38, root React E2E 32/32, Godot 4.8 headless PASS, Lighthouse median Performance 99 / LCP 1,898.19 ms / CLS 0 / TBT approximately 0 ms / unused JS reduction 62.17%.
+
+
+### Follow-up — genre-specific gameplay evidence
+
+Generation validation now checks both primary genre and minimum genre-specific runtime/control evidence for the recognized genre catalogue. Shooter retains the deeper boss/projectile checks. The boss-shooter E2E driver now keeps dodge choices within the boss hitbox and uses a longer reaction window; production difficulty was not reduced. Verified source head `5b5eac0ccacee002e6b4e5824e633dd0f619d721`: 6/6 workflows PASS, IndexedDB 10/10, PWA 38/38, root React E2E 32/32, Godot 4.8 headless PASS, Lighthouse median Performance 99 / LCP 1,899.12 ms / CLS 0 / TBT 0 / unused JS reduction 62.17%.
+
+Marker-based checks remain partial; full deterministic simulation and per-genre generated-game acceptance are still required.
