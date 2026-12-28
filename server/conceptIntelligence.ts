@@ -416,7 +416,7 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
   ].slice(0, 24);
   dna.experience.genres = signals.genre.map((item) => ({ id: item.id, weight: weight(signals.genre.length) }));
   dna.experience.moods = signals.visualStyle.map((item) => ({ id: item.id, weight: weight(signals.visualStyle.length) }));
-  dna.art.style = signals.visualStyle.map((item, index) => ({ id: item.id, weight: weight(index, signals.visualStyle.length) }));
+  dna.art.style = signals.visualStyle.map((item) => ({ id: item.id, weight: weight(signals.visualStyle.length) }));
   dna.world.themes = signals.scenes.map((item) => item.id);
   dna.world.spatialScale = signals.scenes.some((item) => item.id === 'open_world') ? 'open-world' :
     signals.scenes.some((item) => item.id === 'arena' || item.id === 'dungeon') ? 'level' : undefined;
