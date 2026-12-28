@@ -3190,3 +3190,20 @@ Exact SHA `1f01afd9bc760595e6b1162a64b1426cde88d24f` on PR #122 passed all six G
 - E2E-only correction commit: `54ed166754ac6b965fcdff3d1767b795b48b9a1a` updates `tests/root-app.spec.js`: move the acceptance player to 45% arena height to shorten incoming projectile travel, and only leave the boss firing lane when every candidate lane is inside the 20px collision-clearance envelope. Victory assertions are unchanged. Production attack cadence, damage, and player health were not weakened.
 - Verification status: the new exact-head CI has been triggered by this commit; no pass is claimed until all six workflow families finish. PR #122 remains Draft/open and `main` remains unchanged.
 - Remaining acceptance: boss defeat, next-wave transition, survival with lives remaining and no game-over; verify exact-head CI. Issue #118 remains OPEN.
+
+
+## 2026-12-29 — Boss Shooter acceptance verified; asset-format matrix synchronized
+
+- Source/test head `5595be6e48ee3e0e4e75e93567a92e58fbc784d6` completed all six exact-head workflow families successfully:
+  - Build/Deploy artifact: `52358701365` (Pages deploy/smoke stage skipped by PR policy).
+  - Validate: `52358701381`.
+  - Secret Scanning: `52358701497`.
+  - MCP Bridge: `52358701350`.
+  - Agent API Container: `52358701432`.
+  - Chromium E2E: `52358701579`.
+- Chromium evidence: IndexedDB asset-store tests passed; legacy PWA browser tests passed; root React mobile/game/offline E2E **32/32 passed**; Godot 4.8 headless fixture smoke passed with no script/runtime error. The previously failing Space Boss Shooter test now records boss defeat, advances the wave, and satisfies positive-lives/no-game-over assertions. Its victory requirements were unchanged.
+- Lighthouse (three runs): Performance 98/99/99 (median 99); Accessibility/Best Practices/SEO 100; LCP 1,984.96/1,878.97/1,879.22 ms (median 1,879.22 ms); CLS 0; TBT 0; unused JavaScript 54,265 B (62.17% below 143,445 B baseline); guest-route Auth transfer 0 B.
+- Test-only correction: `54ed166754ac6b965fcdff3d1767b795b48b9a1a`. It moves the boss acceptance actor into a shorter projectile travel lane and only leaves the boss firing lane when every candidate lane falls inside the 20px collision envelope. No production damage or boss cadence was changed.
+- Asset matrix synchronized in commit `88d713a97a384ff0157ce508c05012ecbdbb2f42`: active Project Library intake remains PNG/WebP/GIF/SVG/MP3/OGG/WAV/ADTS AAC/bounded MIDI; project JSON is bundle metadata; JPEG/video/3D/TSCN import remain unsupported end-to-end.
+- The documentation change forms a new exact-head checkpoint. Re-run all six workflows on the final docs-inclusive head before treating this checkpoint as current-release verified.
+- PR #122 remains Draft/open; issue #118 remains OPEN because physical low-entry Android QA is still outstanding. Issue #36 remains OPEN because several typed formats are not yet implemented end-to-end. `main` is unchanged; no merge or production deployment.
