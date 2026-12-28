@@ -330,3 +330,41 @@ test('shooter mechanics mentioned as a secondary feature do not override a horro
   });
   assert.equal(valid.genre, 'Horror Adventure');
 });
+
+
+test('validates RPG roguelike sandbox and co-op genre mechanics', () => {
+  const cases = [
+    {
+      prompt: 'Create an action RPG game.',
+      genre: 'Action RPG',
+      summary: 'Complete quests, manage inventory and equipment, fight enemies and level up.',
+      controls: ['Move', 'Attack', 'Interact'],
+      htmlGame: '<!doctype html><html><body><canvas></canvas><script>const quests=[]; const inventory=[]; let health=100; function attack(){} function levelUp(){}</script></body></html>',
+    },
+    {
+      prompt: 'Create a roguelike game.',
+      genre: 'Roguelike',
+      summary: 'Each run uses a procedurally generated dungeon with random relics and permanent death.',
+      controls: ['Move', 'Attack', 'Select relic'],
+      htmlGame: '<!doctype html><html><body><canvas></canvas><script>function generateDungeon(){} const randomRelics=[]; let permadeath=true; let run=1;</script></body></html>',
+    },
+    {
+      prompt: 'Create a sandbox game.',
+      genre: 'Sandbox',
+      summary: 'Build and craft in an explorable world using gathered resources and blocks.',
+      controls: ['Place block', 'Build', 'Interact'],
+      htmlGame: '<!doctype html><html><body><canvas></canvas><script>const world=[]; const blocks=[]; const resources=[]; function craft(){} function build(){}</script></body></html>',
+    },
+    {
+      prompt: 'Create a co-op game.',
+      genre: 'Co-op',
+      summary: 'Two players share objectives and can assist or revive each other.',
+      controls: ['Move', 'Interact', 'Assist teammate'],
+      htmlGame: '<!doctype html><html><body><canvas></canvas><script>const players=[{},{}]; const sharedObjectives=[]; function revive(){} function assist(){}</script></body></html>',
+    },
+  ];
+  for (const payload of cases) {
+    const valid = validateGeneratedGamePayload(JSON.stringify(payload), { includeGodot: false, prompt: payload.prompt });
+    assert.equal(valid.genre, payload.genre);
+  }
+});
