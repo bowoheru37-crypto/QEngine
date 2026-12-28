@@ -617,7 +617,10 @@ async function runGameGenerationPipeline(
   if (!ai && !openaiAllowed) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
   let subsystems: Awaited<ReturnType<typeof matchGodotSubsystems>>['subsystems'] = [];
   let embeddingMethod = 'not used (browser-only generation)';
-  let dimension: '2D' | '3D' = /\b3d\b/i.test(input.prompt) ? '3D' : '2D';
+  const semanticConcept = analyzeConceptPrompt(input.prompt);
+  const semanticGameDNA = compileConceptToUniversalGameDNA(semanticConcept);
+  const requestedGameDimension = semanticConcept.constraints.gameDimension;
+  let dimension: '2D' | '3D' = requestedGameDimension === '3D' || requestedGameDimension === '2.5D' ? '3D' : '2D';
   let matchedFiles: string[] = [];
   let sourceExcerpts = '';
 
@@ -637,7 +640,6 @@ async function runGameGenerationPipeline(
       throwIfAborted(pipelineSignal);
       subsystems = indexed.subsystems;
       embeddingMethod = indexed.method;
-      dimension = indexed.dimension;
       matchedFiles = Array.from(new Set(subsystems.flatMap((s) => s.files.slice(0, 3)))).slice(0, 16);
       sourceExcerpts = matchedFiles
         .slice(0, 3)
@@ -869,12 +871,27 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
 
   // Reuse the canonical concept analyzer in the online path so genre/mechanic
   // signals are explicit constraints, not buried inside a long free-form prompt.
-  const semanticConcept = analyzeConceptPrompt(input.prompt);
   const semanticGameSpec = [
     'PRIMARY GAME INTENT: ' + semanticConcept.intent,
+    'GAME DIMENSION: ' + (semanticConcept.constraints.gameDimension ?? 'unspecified') + ' (render target: ' + dimension + ')',
+    'SCENE DIMENSIONS: ' + (semanticConcept.constraints.sceneDimensions.join(', ') || 'unspecified'),
+    'MODEL/ASSET DIMENSIONS: ' + (semanticConcept.constraints.modelDimensions.join(', ') || 'unspecified'),
     'EXPLICIT GENRE SIGNALS: ' + semanticConcept.signals.genre.map((signal) => signal.label).join(', '),
     'EXPLICIT GAMEPLAY MECHANICS: ' + semanticConcept.signals.mechanics.map((signal) => signal.label).join(', '),
+    'EXPLICIT OBJECTIVES: ' + semanticConcept.signals.objectives.map((signal) => signal.label).join(', '),
+    'SCENE/ENVIRONMENT SIGNALS: ' + semanticConcept.signals.scenes.map((signal) => signal.label).join(', '),
     'EXPLICIT VISUAL STYLE: ' + semanticConcept.signals.visualStyle.map((signal) => signal.label).join(', '),
+    'AUDIO REQUIREMENTS: ' + semanticConcept.signals.audio.map((signal) => signal.label).join(', '),
+    'CAMERA REQUIREMENTS: ' + semanticConcept.signals.camera.map((signal) => signal.label).join(', '),
+    'PHYSICS REQUIREMENTS: ' + semanticConcept.signals.physics.map((signal) => signal.label).join(', '),
+    'NPC/AI REQUIREMENTS: ' + semanticConcept.signals.ai.map((signal) => signal.label).join(', '),
+    'HUD REQUIREMENTS: ' + semanticConcept.signals.hud.map((signal) => signal.label).join(', '),
+    'UI REQUIREMENTS: ' + semanticConcept.signals.ui.map((signal) => signal.label).join(', '),
+    'INPUT/OUTPUT REQUIREMENTS: ' + semanticConcept.signals.io.map((signal) => signal.label).join(', '),
+    'CANONICAL GAME DNA (validated schema; heuristic evidence, not runtime proof): ' + JSON.stringify(semanticGameDNA.dna),
+    'SEMANTIC COVERAGE: ' + semanticGameDNA.coverage.observed.join(', '),
+    'UNRESOLVED DECISIONS: ' + (semanticGameDNA.coverage.unresolved.join('; ') || 'none detected'),
+    'GAME DNA VALIDATION: ' + (semanticGameDNA.validation.valid ? 'valid' : 'invalid: ' + semanticGameDNA.validation.issues.map((issue) => issue.code).join(', ')),
     'PROMPT CONFLICTS: ' + (semanticConcept.conflicts.join('; ') || 'none detected'),
     'MISSING SPECIFICATION: ' + (semanticConcept.missingInformation.join('; ') || 'none detected'),
     'COMPLETENESS SCORE: ' + semanticConcept.completenessScore + '/100',
