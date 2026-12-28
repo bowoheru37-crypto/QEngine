@@ -185,7 +185,7 @@ test('separates 2D game dimension from 3D scene and character-model dimensions',
   assert.equal(analysis.constraints.gameDimension, '2D');
   assert.deepEqual(analysis.constraints.modelDimensions, ['3D']);
   assert.deepEqual(analysis.constraints.sceneDimensions, ['3D']);
-  assert.equal(analysis.conflicts.some((item) => item.includes('dimensi game')), false);
+  assert.equal(analysis.conflicts.length, 0);
   const compiled = compileConceptToUniversalGameDNA(analysis);
   assert.equal(compiled.validation.valid, true, JSON.stringify(compiled.validation.issues));
   assert.equal(compiled.dna.runtime.dimension, '2D');
