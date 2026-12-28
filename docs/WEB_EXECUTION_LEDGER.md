@@ -3117,3 +3117,14 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - **Chromium E2E:** run `52295754882` was cancelled twice during runner/container initialization before the test suite started. A third attempt is queued as job `161731354757`; no E2E pass is claimed yet. Retry after runner initialization is required.
 - **Remaining #118 gates:** full behavioral proof of enemy-wave progression and boss defeat/phase transitions, gameplay acceptance across supported/unsupported genre fixtures, capability/coverage reporting, human playtesting, and physical low-entry Android input/performance/thermal/recovery.
 - **Tracking:** PR #122 and issue #118 received progress comments. Issue #118 remains OPEN. No issue closure, merge, deployment, branch deletion or history rewrite. Treat the queued E2E result as pending and rerun all six workflows after any subsequent commit.
+
+
+## 2026-12-28 — Project Asset Library MIDI guidance correction
+
+- Scope: small frontend correctness/accessibility slice; reused the existing canonical SMF inspector, preview player, asset manifest, persistence and ZIP paths. No new media subsystem or duplicate parser introduced.
+- Source commit: `5a41b90c39451a209011152c9a0c89c0d1d2548c` updates the Project Asset Library helper copy. The old copy incorrectly stated that MIDI playback was unavailable even though the existing bounded oscillator preview and Play/Stop controls were implemented.
+- Regression test commit: `97e9f77c0b79636e956450caef4b783df0530e15` adds a Chromium E2E assertion for the corrected user-facing helper text while preserving the existing MIDI import, preview Play/Stop, ZIP manifest and byte-for-byte round-trip assertions.
+- The new text is concise and user-oriented: it describes adding image/audio/MIDI assets and accurately indicates that a simple MIDI preview is available. It avoids exposing parser/format implementation details.
+- Verification status: implementation and E2E assertion committed; fresh exact-head CI has not yet been inspected. Do not claim this slice tested/passed until all relevant exact-head workflows finish.
+- Capability boundary unchanged: MIDI preview is a bounded simple oscillator preview (not General MIDI/soundfont playback); MIDI remains event data, not recorded audio. No new format acceptance is implied.
+- PR #122 remains the sole Draft integration PR; issue #36 remains OPEN. No merge, issue closure, production deployment, branch deletion or history rewrite.
