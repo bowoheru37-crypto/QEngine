@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { VISUAL_LEXICON } from './visualLexicon.ts';
 import { Script } from 'node:vm';
 import test from 'node:test';
-import { buildOfflineGamePlan, createOfflineSeed, extractOfflineSemanticFeatures, generateOfflineGame, inferOfflineHumanoidProfile } from './offlineGameGenerator.ts';
+import { analyzeOfflineGamePrompt, buildOfflineGamePlan, createOfflineSeed, extractOfflineSemanticFeatures, generateOfflineGame, inferOfflineHumanoidProfile } from './offlineGameGenerator.ts';
 import { sanitizeSvgBytes } from './svgSanitizer.ts';
 
 test('offline game generation works without provider configuration', () => {
