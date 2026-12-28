@@ -187,7 +187,7 @@ export interface AIProfile {
 export interface InterfaceProfile {
   hud?: Array<{ id: string; purpose: string; priority: number; context?: string; adaptive?: boolean }>;
   surfaces?: Array<{ id: string; purpose: string; modal?: boolean }>;
-  input?: Array<{ action: string; devices: Array<'keyboard' | 'pointer' | 'touch' | 'gamepad' | 'virtual'>; bindings?: string[] }>;
+  input?: Array<{ action: string; devices: Array<'keyboard' | 'pointer' | 'touch' | 'gamepad' | 'voice' | 'virtual'>; bindings?: string[] }>;
   output?: Array<{ channel: 'audio' | 'voice' | 'haptics' | 'visual'; action: string }>;
   accessibility?: {
     reducedMotion?: boolean; highContrast?: boolean; scalableText?: boolean;
@@ -569,7 +569,7 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   if (!isRecord(value.interface)) add('interface', 'interface.required', 'Interface profile is required.');
   else {
     if (value.interface.input !== undefined) {
-      const devices = ['keyboard', 'pointer', 'touch', 'gamepad', 'virtual'];
+      const devices = ['keyboard', 'pointer', 'touch', 'gamepad', 'voice', 'virtual'];
       if (!Array.isArray(value.interface.input)) add('interface.input', 'interface.input.invalid', 'Input bindings must be an array.');
       else value.interface.input.forEach((binding, index) => {
         if (!isRecord(binding) || !isNonEmptyString(binding.action) || !Array.isArray(binding.devices) ||
