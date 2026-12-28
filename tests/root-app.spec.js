@@ -1571,14 +1571,22 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
         // hostile projectiles projected to the player's current Y position.
         const threats = (el.dataset.qeHostileThreatXs || "")
           .split(",").map(Number).filter(Number.isFinite);
-        const candidates = [-60, -45, -30, 30, 45, 60]
-          .map(offset => Math.max(18, Math.min(rect.width - 18, bossAim + offset)));
-        targetX = candidates.sort((a, b) => {
-          const clearance = x => threats.length
-            ? Math.min(...threats.map(threat => Math.abs(x - threat)))
-            : Infinity;
-          return clearance(b) - clearance(a);
-        })[0];
+        const clearance = x => threats.length
+          ? Math.min(...threats.map(threat => Math.abs(x - threat)))
+          : Infinity;
+        const bossLanes = [-60, -45, -30, 30, 45, 60]
+          .map(offset => Math.max(18, Math.min(rect.width - 18, bossAim + offset)))
+          .sort((a, b) => clearance(b) - clearance(a));
+        const safestBossLane = bossLanes[0];
+        // If the incoming fan covers the boss firing lane, temporarily dodge
+        // across the full playfield; resume the boss hitbox as soon as clear.
+        const safestScreenLane = Array.from(
+          { length: Math.ceil((rect.width - 36) / 12) + 1 },
+          (_, i) => Math.min(rect.width - 18, 18 + i * 12),
+        ).sort((a, b) => clearance(b) - clearance(a))[0];
+        targetX = threats.length && clearance(safestBossLane) < 34
+          ? safestScreenLane
+          : safestBossLane;
       }
       send("pointermove", Math.max(18, Math.min(rect.width - 18, targetX)), y, 1);
       window.setTimeout(tick, 24);
