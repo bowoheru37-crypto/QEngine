@@ -654,7 +654,7 @@ test("Prompt Studio runs local GGUF refinement and routes the reviewed result to
           choices: [{
             message: {
               role: "assistant",
-              content: "# Add a moonlit waterfall, layered fog, stone bridge and village silhouettes\\n\\nBuild a playable forest platformer with distinct platforms, a moving camera, readable touch controls, and locally generated offline assets. Preserve all project constraints."
+              content: "# Add a moonlit waterfall, layered fog, stone bridge and village silhouettes\n\nBuild a playable forest platformer with distinct platforms, a moving camera, readable touch controls, and locally generated offline assets. Preserve all project constraints."
             },
             finish_reason: "stop"
           }]
@@ -811,9 +811,9 @@ test("Project Asset Library imports MIDI as event data and preserves it in a ZIP
   await mockExternalServices(page);
   await page.route("**/api/games/generate-stream", route => {
     const body = [
-      'event: progress\\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
-      'event: complete\\ndata: ' + JSON.stringify({ game: fixture })
-    ].join("\\n\\n") + "\\n\\n";
+      'event: progress\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\n\n") + "\n\n";
     return route.fulfill({ status: 200, contentType: "text/event-stream", headers: { "cache-control": "no-cache" }, body });
   });
   await page.goto("/");
@@ -832,7 +832,7 @@ test("Project Asset Library imports MIDI as event data and preserves it in a ZIP
   ]);
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
   await input.setInputFiles({ name: "score.mid", mimeType: "audio/midi", buffer: midi });
-  const row = page.getByRole("button", { name: /score\\.mid/ });
+  const row = page.getByRole("button", { name: /score\.mid/ });
   await expect(row).toBeVisible();
   await expect(row).toContainText("Musik MIDI");
   await row.click();
