@@ -29,6 +29,7 @@ import {
 import {
   PBR_PLUS_CHANNELS,
   validateMobileAssetBudget,
+  type QualityPresetId,
 } from '../lib/engineArchitecture';
 import {
   ACCEPTED_ASSET_ACCEPT_ATTR,
@@ -72,7 +73,7 @@ import {
   type BakedTextureSet,
   type EncodedBakedTextureSet,
 } from '../lib/bakeTextures';
-import { resolveVisualPreset } from '../lib/visualLexicon';
+import { resolveVisualPreset, visualTierForQualityPreset } from '../lib/visualLexicon';
 import { createProceduralRefinementSchedule, refineProceduralRgbaAlphaEdges, refineProceduralRgbaTile } from '../lib/proceduralRefinement';
 import { TurnaroundViewerPanel } from './TurnaroundViewerPanel';
 import {
@@ -101,6 +102,7 @@ function detectLowRamDevice(): boolean {
 
 interface AssetStudioViewProps {
   activeGame: GeneratedGame;
+  qualityPreset: QualityPresetId;
   onLoadStarter: () => Promise<void>;
   onNotify: (type: 'ok' | 'err', text: string) => void;
   attachedAssets?: BundledGameAsset[];
@@ -355,6 +357,7 @@ function buildSampleSpritesheetAssets(): [BundledGameAsset, BundledGameAsset] {
 
 export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   activeGame,
+  qualityPreset,
   onLoadStarter,
   onNotify,
   attachedAssets = [],
@@ -364,6 +367,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
   onUpdateAsset,
   onUseAssetsInGenerator,
 }) => {
+  const configuredVisualTier = visualTierForQualityPreset(qualityPreset);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const spriteCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const midiStopRef = useRef<{ stop: () => void } | null>(null);
@@ -377,6 +381,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
     []
   );
   const [lowRamMode, setLowRamMode] = useState<boolean>(initialLocalAi.lowRamMode);
+  const visualTier = lowRamMode ? 'potato' : configuredVisualTier;
   const [localAiMode, setLocalAiMode] = useState<LocalAiRuntimeMode>(initialLocalAi.mode);
   const [activeTab, setActiveTab] = useState<AssetStudioTab>('turntable');
   const [wireframe, setWireframe] = useState(true);
@@ -931,8 +936,8 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       };
       const generated = await generateLocalDiffusionImage({
         baseUrl: diffusionUrl,
-        prompt: buildLocalDiffusionPrompt(diffusionPrompt, diffusionRole, diffusionCameraView, generationSeed),
-        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
+        prompt: buildLocalDiffusionPrompt(diffusionPrompt, diffusionRole, diffusionCameraView, generationSeed, diffusionPrompt, '', visualTier),
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt, visualTier),
         width: diffusionSize,
         height: diffusionSize,
         steps: diffusionSteps,
@@ -1016,7 +1021,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const generated = await generateLocalDiffusionVideo({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
-        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt, visualTier),
         width: 256,
         height: 256,
         videoFrames: 9,
@@ -1024,6 +1029,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         steps: diffusionSteps,
         preferNativeHighNoise: true,
         seed: explicitSeed,
+        visualTier,
         signal: controller.signal,
         onProgress: (status, detail) => {
           setLocalVideoProgress(detail ? `${status}: ${detail}` : status);
@@ -1093,12 +1099,13 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const turnaround = await generateLocalDiffusionTurnaround({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
-        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt, visualTier),
         width: diffusionSize,
         height: diffusionSize,
         steps: diffusionSteps,
         refinement,
         seed: explicitSeed,
+        visualTier,
         signal: controller.signal,
         onProgress: (completed) => setDiffusionTurnaroundProgress(completed),
       });
@@ -1161,7 +1168,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
       const updatedFrame = await regenerateLocalDiffusionTurnaroundView({
         baseUrl: diffusionUrl,
         prompt: diffusionPrompt,
-        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt),
+        negativePrompt: buildLocalDiffusionNegativePrompt(diffusionPrompt, diffusionRole, diffusionNegativePrompt, visualTier),
         role: 'character',
         width: diffusionSize,
         height: diffusionSize,
@@ -1169,6 +1176,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
         seed: turnaroundSetSeed,
         view,
         anchorReferenceImage: anchor,
+        visualTier,
       });
       const nextFrames = turnaroundFrames.map((item) => (item.view === view ? updatedFrame : item));
       const pixelMetrics = await measureTurnaroundFrames(nextFrames);
@@ -1282,7 +1290,7 @@ export const AssetStudioView: React.FC<AssetStudioViewProps> = ({
           : /\b(soil|dirt|sand|mud)\b/i.test(promptContext) ? 'soil'
           : /\b(fabric|cloth|textile|garment)\b/i.test(promptContext) ? 'fabric'
           : 'generic';
-      const tier: 'potato' | 'balanced' = lowRamMode ? 'potato' : 'balanced';
+      const tier = visualTier;
       const seed = createLocalDiffusionSeed();
       const bakeOptions = { seed, tier, material, signal: controller.signal } as const;
       const baked = preset
