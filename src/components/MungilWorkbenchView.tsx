@@ -245,8 +245,6 @@ export const MungilWorkbenchView: React.FC = () => {
   const handleMinifySource = () => {
     try {
       const minified = minifyMungilSource(source);
-      const before = new TextEncoder().encode(source).byteLength;
-      const after = new TextEncoder().encode(minified).byteLength;
       setSource(minified);
       setCompiled(null);
       setC99Source(null);
