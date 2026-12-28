@@ -252,3 +252,16 @@ test('deep-freezes every nested DNA object and rejects non-serializable graphs',
   (circular as unknown as Record<string, unknown>).extension = extension;
   assert.throws(() => freezeUniversalGameDNA(circular), /DNA_SERIALIZATION_CIRCULAR_REFERENCE/);
 });
+
+
+test('validates world scene identities, dimensions and transition references', () => {
+  const dna = createEmptyUniversalGameDNA('scene-graph', 'Scene graph', 'checksum');
+  dna.world.scenes = [
+    { id: 'village', name: 'Village', dimension: '3D', transitions: ['forest'] },
+    { id: 'forest', name: 'Forest', dimension: '3D' },
+  ];
+  assert.equal(validateUniversalGameDNA(dna).valid, true);
+  dna.world.scenes[0]!.transitions = ['missing-scene'];
+  const invalid = validateUniversalGameDNA(dna);
+  assert.ok(invalid.issues.some((issue) => issue.code === 'world.scene.transition.reference.invalid'));
+});
