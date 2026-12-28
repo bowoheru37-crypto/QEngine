@@ -142,7 +142,7 @@ test('understands multi-system game prompts and compiles evidence into canonical
   assert.ok(compiled.dna.interface.surfaces?.some((item) => item.id === 'menu'));
   assert.ok(compiled.dna.interface.input?.some((item) => item.action === 'touch'));
   assert.equal(compiled.coverage.analyzer, 'heuristic');
-  assert.ok(compiled.coverage.observed.includes('dimension:3D'));
+  assert.ok(compiled.coverage.observed.includes('game-dimension:3D'));
 });
 
 test('negated scene, audio, camera, AI and input terms do not become requirements', () => {
