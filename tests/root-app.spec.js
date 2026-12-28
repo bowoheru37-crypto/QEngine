@@ -845,7 +845,7 @@ test("Project Asset Library imports MIDI as event data and preserves it in a ZIP
   await stopPreview.click();
   await expect(page.getByRole("button", { name: "Putar pratinjau" })).toBeVisible();
 
-  const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDACAWGBwYFCAcGhwkIiAmMFA0MCwsMGJGSjpQdGZ6eHJmcG6AkLicgIiuim5woNqirr7EztDOfJri8uDI8LjKzsb/2wBDASIkJDAqMF40NF7GhHCExsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsb/wAARCAABAAEDAREAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAABP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAD/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AGcD/2Q==", "base64");
+  const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP//Z", "base64");
   await input.setInputFiles({ name: "portrait.jpg", mimeType: "image/jpeg", buffer: jpeg });
   const jpegRow = page.getByRole("button", { name: /portrait\.jpg/ });
   await expect(jpegRow).toBeVisible();
