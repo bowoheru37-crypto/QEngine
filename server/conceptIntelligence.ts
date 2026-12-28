@@ -391,15 +391,15 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
   const id = `concept-${analysis.checksum.slice(0, 16)}`;
   const dna = createEmptyUniversalGameDNA(id, analysis.sourcePrompt.slice(0, 80) || 'Unspecified game', analysis.checksum);
   const signals = analysis.signals;
-  const weight = (index: number, count: number) => count ? Number((1 / count).toFixed(6)) : 0;
+  const weight = (count: number) => count ? Number((1 / count).toFixed(6)) : 0;
   dna.identity.summary = analysis.normalizedPrompt.slice(0, 500);
   dna.identity.pillars = [
     ...signals.genre.map((item) => item.label),
     ...signals.mechanics.map((item) => item.label),
     ...signals.objectives.map((item) => item.label),
   ].slice(0, 24);
-  dna.experience.genres = signals.genre.map((item, index) => ({ id: item.id, weight: weight(index, signals.genre.length) }));
-  dna.experience.moods = signals.visualStyle.map((item, index) => ({ id: item.id, weight: weight(index, signals.visualStyle.length) }));
+  dna.experience.genres = signals.genre.map((item) => ({ id: item.id, weight: weight(signals.genre.length) }));
+  dna.experience.moods = signals.visualStyle.map((item) => ({ id: item.id, weight: weight(signals.visualStyle.length) }));
   dna.art.style = signals.visualStyle.map((item, index) => ({ id: item.id, weight: weight(index, signals.visualStyle.length) }));
   dna.world.themes = signals.scenes.map((item) => item.id);
   dna.world.spatialScale = signals.scenes.some((item) => item.id === 'open_world') ? 'open-world' :
