@@ -1,3 +1,17 @@
+## 2026-12-28 — Prompt genre preflight false-conflict hardening
+
+- Updated the canonical offline prompt preflight so a secondary puzzle-like HUD/UI mention cannot be mistaken for a second primary game genre because of a distant conjunction.
+- Preserved clarification for genuinely coordinated primary alternatives such as “shooter and puzzle game”.
+- Added regression coverage for both cases in `src/lib/offlineGameGenerator.test.ts`; source and tests committed on the existing integration branch. No duplicate generator, parser, dependency or provider was introduced.
+- Exact head: `028d6dade911f43a28032150daeb4579e5ba9d81`.
+- Validate PASS (`52295725224`): planning adapter 410/410, world documents 48/48, offline-video kernel 14/14, Gemini client 2/2, canonical asset/identity/import/bundle/graph/references 78/78. New tests pass (subtests 381–382).
+- Build/Pages artifact PASS (`52295725078`); Secret Scanning PASS (`52295725106`); MCP Bridge PASS (`52295725124`); Agent API Container PASS (`52295725196`). Pages deploy/smoke skipped by PR policy.
+- Chromium desktop/mobile E2E (`52295725127`) was cancelled before any test step started, including after retry. Do not count as passed; browser-level evidence for this head remains pending.
+- PR #122 stays OPEN/DRAFT; main unchanged. Issue #118 remains OPEN. No production deploy, physical-device acceptance, issue closure or merge.
+- Next: investigate E2E cancellation, secure successful exact-head browser validation, then continue Firebase session restoration (#96) and media/3D/TSCN acceptance.
+
+---
+
 ## 2026-12-28 — MIDI preview integration and exact-head CI
 
 - Added Project Asset Library MIDI preview using existing parser/Web Audio helper; bounded to 30 seconds and 128 note events; user-gesture AudioContext resume; cleanup on asset change/unmount.
