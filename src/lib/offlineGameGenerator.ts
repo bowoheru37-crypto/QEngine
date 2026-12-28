@@ -330,7 +330,7 @@ export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnaly
     { label: 'horror survival', pattern: /\b(survival horror|horror game|game horor|game horror)\b/iu },
     { label: 'fighting', pattern: /\b(fighting game|game fighting|beat[ -]?em[ -]?up)\b/iu },
     { label: 'sports', pattern: /\b(sports game|football game|soccer game|basketball game|game olahraga)\b/iu },
-    { label: 'simulation', pattern: /\b(simulation game|simulator game|game simulasi|farming game|city[ -]?builder)\b/iu },
+    { label: 'simulation', pattern: /\b(simulation game|simulator game|game simulasi|farming game)\b/iu },
     { label: 'stealth', pattern: /\b(stealth game|game stealth)\b/iu },
     { label: 'horror', pattern: /\b(horror game|game horor|game horror|survival horror)\b/iu },
     { label: 'rhythm', pattern: /\b(rhythm|ritme|music game|game musik)\b/iu },
