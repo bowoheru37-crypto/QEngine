@@ -308,7 +308,7 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
     "base64"
   );
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
-  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac");
+  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac,.mid,.midi");
 
   // Browser accept filters are only a UX hint: a crafted file selection must
   // still be rejected by byte-level format inspection before IndexedDB writes.
@@ -805,6 +805,47 @@ test("starter game payload is fetched only after the user selects the starter ga
   await expect(page.locator('iframe[title="Orbital Core Defender"]')).toBeVisible();
   await expect(page.frameLocator('iframe[title="Orbital Core Defender"]').getByRole("button", { name: "Start Game" })).toBeVisible();
   await expect.poll(() => starterChunkRequests.length).toBe(1);
+});
+
+test("Project Asset Library imports MIDI as event data and preserves it in a ZIP export", async ({ page }) => {
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => {
+    const body = [
+      'event: progress\\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\\n\\n") + "\\n\\n";
+    return route.fulfill({ status: 200, contentType: "text/event-stream", headers: { "cache-control": "no-cache" }, body });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+  await page.getByRole("button", { name: "Generator", exact: true }).click();
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("MIDI project asset fixture");
+  await page.getByRole("button", { name: "Buat Game" }).click();
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
+  await page.getByRole("button", { name: "Buat game baru" }).click();
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+
+  const midi = Buffer.from([
+    0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 13,
+    0, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0, 0, 0xff, 0x2f, 0,
+  ]);
+  const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
+  await input.setInputFiles({ name: "score.mid", mimeType: "audio/midi", buffer: midi });
+  const row = page.getByRole("button", { name: /score\\.mid/ });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("Musik MIDI");
+  await row.click();
+  await expect(page.getByText("File MIDI tersimpan sebagai data musik; pemutaran langsung belum tersedia.")).toBeVisible();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Ekspor aset ZIP" }).click();
+  const download = await downloadPromise;
+  const archive = await JSZip.loadAsync(await readFile(await download.path()));
+  const manifest = JSON.parse(await archive.file("qengine-assets.json").async("string"));
+  expect(manifest.assets).toHaveLength(1);
+  expect(manifest.assets[0]).toMatchObject({ kind: "midi", format: "midi", mimeType: "audio/midi", preview: { available: false, mode: "none" } });
+  expect(Buffer.from(await archive.file(manifest.assets[0].path).async("uint8array"))).toEqual(midi);
 });
 
 test("Project Asset Studio remains usable on a narrow mobile viewport and detects Low-RAM devices", async ({ page }) => {
