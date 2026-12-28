@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeConceptPrompt, MAX_CONCEPT_PROMPT_LENGTH } from './conceptIntelligence.ts';
+import { analyzeConceptPrompt, compileConceptToUniversalGameDNA, MAX_CONCEPT_PROMPT_LENGTH } from './conceptIntelligence.ts';
 
 test('classifies a mixed game and character concept without inventing missing data', () => {
   const result = analyzeConceptPrompt('Buat game action RPG 3D offline untuk Android dengan karakter humanoid anime yang memakai armor dan skill dash.');
@@ -107,4 +107,50 @@ test('prompt limits count Unicode code points without splitting surrogate pairs'
   assert.equal(Array.from(result.normalizedPrompt).length, MAX_CONCEPT_PROMPT_LENGTH);
   assert.equal(result.sourcePrompt.includes('\uFFFD'), false);
   assert.equal(result.normalizedPrompt.includes('\uFFFD'), false);
+});
+
+
+test('understands multi-system game prompts and compiles evidence into canonical Game DNA', () => {
+  const prompt = 'Create a 3D isometric action RPG for Android with an open world forest and dungeon scenes. Use a cinematic camera, gravity and collision physics, NPC companion AI with behavior tree, adaptive music, ambient sound, spatial audio, health bar and minimap HUD, main menu and inventory UI, keyboard and touch controls, dash and stealth mechanics, survive and defeat the boss.';
+  const analysis = analyzeConceptPrompt(prompt);
+  assert.deepEqual(analysis.constraints.dimensions, ['3D']);
+  assert.ok(analysis.signals.genre.some((item) => item.id === 'action_rpg'));
+  assert.ok(analysis.signals.scenes.some((item) => item.id === 'forest'));
+  assert.ok(analysis.signals.scenes.some((item) => item.id === 'dungeon'));
+  assert.ok(analysis.signals.audio.some((item) => item.id === 'music'));
+  assert.ok(analysis.signals.audio.some((item) => item.id === 'ambience'));
+  assert.ok(analysis.signals.audio.some((item) => item.id === 'spatial'));
+  assert.ok(analysis.signals.camera.some((item) => item.id === 'isometric'));
+  assert.ok(analysis.signals.physics.some((item) => item.id === 'platform_physics'));
+  assert.ok(analysis.signals.ai.some((item) => item.id === 'npc'));
+  assert.ok(analysis.signals.ai.some((item) => item.id === 'behavior_tree'));
+  assert.ok(analysis.signals.hud.some((item) => item.id === 'health'));
+  assert.ok(analysis.signals.hud.some((item) => item.id === 'minimap'));
+  assert.ok(analysis.signals.ui.some((item) => item.id === 'menu'));
+  assert.ok(analysis.signals.ui.some((item) => item.id === 'inventory'));
+  assert.ok(analysis.signals.io.some((item) => item.id === 'keyboard'));
+  assert.ok(analysis.signals.io.some((item) => item.id === 'touch'));
+  const compiled = compileConceptToUniversalGameDNA(analysis);
+  assert.equal(compiled.validation.valid, true, JSON.stringify(compiled.validation.issues));
+  assert.equal(compiled.dna.runtime.dimension, '3D');
+  assert.equal(compiled.dna.runtime.platform, 'mobile');
+  assert.equal(compiled.dna.camera.view, 'isometric');
+  assert.ok(compiled.dna.world.scenes?.some((scene) => scene.id === 'forest'));
+  assert.ok(compiled.dna.ai.some((agent) => agent.actor === 'companion'));
+  assert.ok(compiled.dna.audioVisual.spatialAudio === 'positional');
+  assert.ok(compiled.dna.interface.hud?.some((item) => item.id === 'health'));
+  assert.ok(compiled.dna.interface.surfaces?.some((item) => item.id === 'menu'));
+  assert.ok(compiled.dna.interface.input?.some((item) => item.action === 'touch'));
+  assert.equal(compiled.coverage.analyzer, 'heuristic');
+  assert.ok(compiled.coverage.observed.includes('dimension:3D'));
+});
+
+test('negated scene, audio, camera, AI and input terms do not become requirements', () => {
+  const analysis = analyzeConceptPrompt('Create an adventure game without horror, without music, no NPC, no third-person camera, no gamepad, use top-down view and touch controls.');
+  assert.equal(analysis.signals.audio.some((item) => item.id === 'music'), false);
+  assert.equal(analysis.signals.ai.some((item) => item.id === 'npc'), false);
+  assert.equal(analysis.signals.camera.some((item) => item.id === 'third_person'), false);
+  assert.equal(analysis.signals.io.some((item) => item.id === 'gamepad'), false);
+  assert.equal(analysis.signals.camera.some((item) => item.id === 'top_down'), true);
+  assert.equal(analysis.signals.io.some((item) => item.id === 'touch'), true);
 });
