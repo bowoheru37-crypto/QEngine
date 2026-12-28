@@ -125,3 +125,15 @@ test('browser planning passes validated semantic coverage for all prompt domains
     assert.ok(result.guidance.includes(signal), `Missing generation guidance: ${signal}`);
   }
 });
+
+ 
+test('browser planner accepts 2D gameplay with separately requested 3D models and scenes', () => {
+  const result = createBrowserPlanningResult('Create a 2D adventure game with 3D character models and a 3D forest scene.');
+  assert.equal(result.eligible, true);
+  assert.equal(result.dimension, '2D');
+  assert.deepEqual(result.modelDimensions, ['3D']);
+  assert.deepEqual(result.sceneDimensions, ['3D']);
+  assert.equal(result.gameDNA.runtime.dimension, '2D');
+  assert.ok(result.guidance.includes('model dimensions: 3D'));
+  assert.ok(result.guidance.includes('scene dimensions: 3D'));
+});
