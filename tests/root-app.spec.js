@@ -886,7 +886,7 @@ test("Project Asset Studio remains usable on a narrow mobile viewport and detect
     "base64"
   );
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
-  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac");
+  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac,.mid,.midi");
   await input.setInputFiles({ name: "mobile.png", mimeType: "image/png", buffer: png });
   await expect(page.getByRole("button", { name: "mobile.png" })).toBeVisible();
   await expect(page.locator('img[alt="mobile.png"]')).toBeVisible();
