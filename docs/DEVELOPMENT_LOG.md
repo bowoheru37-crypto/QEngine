@@ -3141,3 +3141,13 @@ Exact SHA `1f01afd9bc760595e6b1162a64b1426cde88d24f` on PR #122 passed all six G
 - Commits: source `5a41b90c39451a209011152c9a0c89c0d1d2548c`; E2E assertion `97e9f77c0b79636e956450caef4b783df0530e15`; execution-ledger update `f790650275fa9c734398d32a55b311f8b110d90b`.
 - This is a consistency/UI correction only. It does not expand MIDI format coverage or claim General MIDI/soundfont playback, real device codec acceptance, or full issue #36 completion.
 - Exact-head CI for the documentation-updated branch tip must be checked before this slice is called verified. Keep PR #122 Draft/open and issue #36 open.
+
+
+## 2026-12-28 — Firebase SDK session restore after first paint (Issue #96)
+
+- Scope: close the startup gap where a valid Firebase SDK-persisted Google session could remain undiscovered when the non-secret local UI session mirror was absent. No new auth store or parallel session mechanism was introduced.
+- Source commit: `5e52a8008af879709891bbcc1e52f2287cef866e` updates `src/App.tsx`. When Firebase public configuration is present, the dynamically imported Auth bootstrap now runs after a short 1.8-second post-render delay if no immediate auth workflow is active. Redirects, a known persisted UI session, login modal, pending protected generation, and explicit cloud/account tabs still initialize immediately.
+- Test commit: `853181f909ee1572ac7f1a0baaf91017da647fea` updates the auth lazy-loading E2E contract; follow-up test commit `6d07a6ced434c2ec191cfc42e69176ed522eed99` removes an obsolete assertion that Firebase must remain unloaded throughout guest gameplay. The guest shell remains independent of the Auth chunk; preset loading remains intent-driven.
+- Verification: Build/Deploy `52315726840`, MCP Bridge `52315726927`, and Secret Scanning `52315726810` passed on earlier source/test head `853181f909ee1572ac7f1a0baaf91017da647fea`. Validate `52315726875` and Agent API `52315726898` were still running at last inspection; E2E `52315726876` was cancelled during runner setup. The final docs-inclusive head will require its own complete six-workflow run; no exact-head pass is claimed here.
+- Remaining #96 acceptance: verify configured Firebase startup with a real persisted SDK session, Android OAuth redirect completion, signed-in generation and Guest gating; physical-device behavior remains unverified. Keep issue #96 open until evidence is recorded.
+- Current source/test head before this documentation update: `6d07a6ced434c2ec191cfc42e69176ed522eed99`. PR #122 remains Draft/open; `main` unchanged. No merge or production deployment.
