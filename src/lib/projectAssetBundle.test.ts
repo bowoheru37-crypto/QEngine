@@ -267,7 +267,7 @@ describe('QEngine project asset bundle import/export', () => {
     );
   });
 
-  it('round-trips validated Standard MIDI File event data without marking it playable audio', async () => {
+  it('round-trips validated Standard MIDI File event data with lightweight preview metadata', async () => {
     const midiBytes = midiSmfBundleFixture();
     const midiAsset: QEngineAssetRecord = {
       id: ASSET_ID,
@@ -281,7 +281,7 @@ describe('QEngine project asset bundle import/export', () => {
       importedAt: NOW,
       source: 'user-import',
       validation: 'validated',
-      preview: { available: false, mode: 'none', reason: 'SMF event data; playback renderer not enabled.' },
+      preview: { available: true, mode: 'audio' },
       dependencies: [],
       durationMs: 500,
     };
@@ -299,7 +299,7 @@ describe('QEngine project asset bundle import/export', () => {
     const parsed = await parseProjectAssetBundle(archive);
     assert.equal(parsed.files[0].asset.kind, 'midi');
     assert.equal(parsed.files[0].asset.format, 'midi');
-    assert.equal(parsed.files[0].asset.preview.available, false);
+    assert.deepEqual(parsed.files[0].asset.preview, { available: true, mode: 'audio' });
     assert.equal(parsed.files[0].blob.type, 'audio/midi');
     assert.deepEqual(
       Array.from(new Uint8Array(await parsed.files[0].blob.arrayBuffer())),
