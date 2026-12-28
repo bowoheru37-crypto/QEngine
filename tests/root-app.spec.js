@@ -1555,7 +1555,8 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
       isPrimary: true, clientX: rect.left + x, clientY: rect.top + y,
       button: 0, buttons,
     }));
-    const y = rect.height * 0.78;
+    // Use the full 2-axis touch control: move closer to the boss to shorten hostile-projectile travel and widen dodge windows.
+    const y = rect.height * 0.62;
     const state = { result: null };
     window.__qengineShooterAcceptance = state;
     const deadline = performance.now() + 110000;
@@ -1639,7 +1640,7 @@ test("Space Boss Shooter runtime clears enemy waves, changes boss phases and rec
   }));
   expect(result.kills).toBeGreaterThanOrEqual(8);
   expect(result.bossPhases).toEqual(expect.arrayContaining([1, 2, 3]));
-  expect(result.bossDefeats).toBeGreaterThanOrEqual(1);
+  expect(result.bossDefeats, JSON.stringify(result)).toBeGreaterThanOrEqual(1);
   expect(result.wave).toBeGreaterThanOrEqual(2);
   expect(result.lives, JSON.stringify(result)).toBeGreaterThan(0);
   expect(result.gameOver, JSON.stringify(result)).toBe(false);
