@@ -274,7 +274,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
     let active = true;
     let objectUrl: string | null = null;
     setPreviewUrl(null);
-    if (!projectId || !selected || !selected.preview.available) {
+    if (!projectId || !selected || selected.kind === 'midi' || !selected.preview.available) {
       return () => { active = false; };
     }
     void getStoredAsset(projectId, selected.id).then((stored) => {
@@ -324,9 +324,7 @@ export const ProjectAssetLibrary: React.FC<ProjectAssetLibraryProps> = ({ gameId
           importedAt: new Date().toISOString(),
           source,
           validation: 'partial',
-          preview: kind === 'midi'
-            ? { available: false, mode: 'none', reason: 'Data event MIDI; pemutar belum diaktifkan.' }
-            : { available: true, mode: kind === 'image' ? 'image' : 'audio' },
+          preview: { available: true, mode: kind === 'image' ? 'image' : 'audio' },
           dependencies: [],
           ...(parsed.width ? { width: parsed.width, height: parsed.height } : {}),
           ...(parsed.durationMs ? { durationMs: parsed.durationMs } : {}),
