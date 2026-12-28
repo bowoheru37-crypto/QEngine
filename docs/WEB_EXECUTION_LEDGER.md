@@ -2812,3 +2812,12 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - All six workflows passed again on the documentation head: Validate `52191253980`; Agent API `52191254015`; MCP `52191254004`; Secret Scanning `52191254050`; site build `52191253985`; E2E `52191253965`.
 - E2E included Redis, IndexedDB, PWA, mobile/game/offline browser tests, Godot 4 headless export, three Lighthouse audits and Web Vitals thresholds. All passed.
 - Manual perceptual/model/device/editor acceptance remains open; PR #120 remains Draft and main remains unchanged.
+
+
+## 2026-12-28 — Exact current-head continuation verification
+
+- Rechecked PR #120 current head `70729e45b9ebd3d8635d2660aa4968837632c67b` on `feat/visual-lexicon-ecosystem-v1` against `main`; all six workflow families completed successfully on this exact SHA.
+- Validate QEngine Web: `52191587163` PASS; QEngine Web E2E: `52191587153` PASS; Agent API Container: `52191587168` PASS; MCP Bridge: `52191587183` PASS; Secret scanning: `52191587198` PASS; Build/deploy: `52191587189` PASS.
+- This supersedes the earlier note that exact-head CI was being refreshed. Automated CI is green; it does not close manual acceptance.
+- Remaining P0 acceptance: run a compatible user-owned local image/video model and inspect actual output; review all eight yaw views for identity/anatomy/silhouette/occlusion/camera continuity; verify Godot editor PBR material save/reopen/export; profile physical low-entry Android RAM, frame time, thermal behavior, cancellation and recovery.
+- Keep PR #120 Draft and main unchanged. Do not close #22/#36/#104/#105/#107/#109/#112 based on CI alone.
