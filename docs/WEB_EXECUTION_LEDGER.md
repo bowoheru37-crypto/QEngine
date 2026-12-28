@@ -2776,3 +2776,10 @@ PR #116 is merged to main; continue from main as the canonical integration path.
 - Detailed compiler/runtime inspection remains available in the existing developer-oriented workbench areas and artifact views; no compiler, diagnostics engine, or second error mapper was added.
 - Source change: `2a2ae2f7df232697cc0b423267456a5764e2957e`. Fresh exact-head CI has been queued; do not treat prior PR #119 green runs as acceptance for this new SHA.
 - Scope is intentionally copy/status only. No compiler/runtime/API contract, import format, bytecode, sandbox, or execution behavior was changed. Check desktop/mobile E2E and accessibility of the status region before acceptance.
+
+
+## 2026-12-28 — Mungil UI cleanup: TypeScript regression caught and corrected
+
+- First UI-copy commit `2a2ae2f7df232697cc0b423267456a5764e2957e` simplified status messages but left unused exception bindings in catch handlers. Exact-head Validate failed with TypeScript TS6133 at `src/components/MungilWorkbenchView.tsx:803`.
+- Corrected all affected unused catch bindings in `10240dc42af09656e6d0aada97637c930a87dfa7`; no runtime/compiler behavior changed. Fresh CI is required on the final documentation head before acceptance.
+- This is recorded as a caught-and-fixed regression, not a passing test. Preserve the concise user-facing status copy while retaining detailed compiler inspection in developer views.
