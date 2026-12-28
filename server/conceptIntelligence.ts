@@ -167,7 +167,12 @@ const CAMERA_TERMS: LexiconEntry[] = [
   { id: 'isometric', label: 'Isometric camera', terms: ['isometric', 'isometrik'] },
   { id: 'side_view', label: 'Side-view camera', terms: ['side view', 'side-view', 'side scrolling', 'side-scrolling', 'tampak samping'] },
   { id: 'fixed', label: 'Fixed camera', terms: ['fixed camera', 'static camera', 'kamera tetap'] },
-  { id: 'cinematic', label: 'Cinematic camera', terms: ['cinematic camera', 'camera cut', 'camera shake', 'kamera sinematik'] },
+  { id: 'cinematic', label: 'Cinematic camera', terms: ['cinematic camera', 'camera cut', 'kamera sinematik', 'cutscene camera'] },
+  { id: 'camera_follow', label: 'Camera follow', terms: ['follow camera', 'camera follow', 'tracking camera', 'kamera mengikuti'] },
+  { id: 'camera_shake', label: 'Camera shake', terms: ['camera shake', 'screen shake', 'getaran kamera'] },
+  { id: 'camera_orbit', label: 'Orbit camera', terms: ['orbit camera', 'camera orbit', 'orbital camera'] },
+  { id: 'camera_zoom', label: 'Camera zoom', terms: ['camera zoom', 'zoom in', 'zoom out', 'dynamic zoom'] },
+  { id: 'camera_dolly', label: 'Dolly camera', terms: ['dolly camera', 'dolly zoom', 'camera dolly'] },
 ];
 const PHYSICS_TERMS: LexiconEntry[] = [
   { id: 'platform_physics', label: 'Platform physics', terms: ['platform physics', 'gravity', 'gravitasi', 'jump physics', 'air control'] },
@@ -424,13 +429,16 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
   const cameraSignal = signals.camera[0]?.id;
   const cameraMap: Record<string, UniversalGameDNA['camera']['view']> = {
     first_person: 'first-person', third_person: 'third-person', top_down: 'top-down',
-    isometric: 'isometric', side_view: 'side-view', fixed: 'fixed', cinematic: 'free',
+    isometric: 'isometric', side_view: 'side-view', fixed: 'fixed',
   };
   if (cameraSignal && cameraMap[cameraSignal]) {
     dna.camera.view = cameraMap[cameraSignal]!;
     dna.camera.projection = cameraSignal === 'isometric' ? 'orthographic' :
       cameraSignal === 'top_down' || cameraSignal === 'side_view' ? 'orthographic' : 'perspective';
   }
+  const cameraBehaviors = signals.camera.filter((item) => ['cinematic', 'camera_follow', 'camera_shake', 'camera_orbit', 'camera_zoom', 'camera_dolly'].includes(item.id)).map((item) => item.id);
+  if (cameraBehaviors.length) dna.camera.behaviors = cameraBehaviors;
+  if (signals.camera.some((item) => item.id === 'camera_follow')) dna.camera.follow = 'target';
 
   const dimensions = analysis.constraints.dimensions;
   dna.runtime.dimension = dimensions.length > 1 ? 'mixed' : dimensions[0] ?? 'unspecified';
@@ -466,8 +474,9 @@ export function compileConceptToUniversalGameDNA(analysis: ConceptAnalysis): {
     }));
   }
   if (signals.physics.length) {
-    const physicsMode = signals.physics.some((item) => item.id === 'rigid_body' || item.id === 'fluid') ? 'rigid-body' as const :
-      signals.physics.some((item) => item.id === 'platform_physics' || item.id === 'vehicle') ? 'kinematic' as const : 'arcade' as const;
+    const physicsMode = signals.physics.some((item) => item.id === 'rigid_body') ? 'rigid-body' as const :
+      signals.physics.some((item) => item.id === 'platform_physics' || item.id === 'vehicle') ? 'kinematic' as const :
+      signals.physics.some((item) => item.id === 'fluid' || item.id === 'collision') ? 'custom' as const : 'arcade' as const;
     dna.characters = [{
       id: 'player',
       physics: { mode: physicsMode, determinism: 'best-effort' },
