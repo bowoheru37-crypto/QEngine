@@ -851,7 +851,7 @@ test("Project Asset Library imports MIDI as event data and preserves it in a ZIP
   const archive = await JSZip.loadAsync(await readFile(await download.path()));
   const manifest = JSON.parse(await archive.file("qengine-assets.json").async("string"));
   expect(manifest.assets).toHaveLength(1);
-  expect(manifest.assets[0]).toMatchObject({ kind: "midi", format: "midi", mimeType: "audio/midi", preview: { available: true, mode: "audio" } });
+  expect(manifest.assets[0]).toMatchObject({ kind: "midi", format: "midi", mimeType: "audio/midi", preview: { available: true, mode: "midi" } });
   expect(Buffer.from(await archive.file(manifest.assets[0].path).async("uint8array"))).toEqual(midi);
 });
 
