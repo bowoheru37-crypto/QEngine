@@ -1,3 +1,11 @@
+## 2026-12-29 — Low-RAM worker concurrency
+
+- Updated `src/lib/localAiRuntimePolicy.ts`: low-RAM mode and reported device memory at or below 4 GiB now force a single worker, regardless of logical CPU count. Two workers remain available only on higher-memory profiles with more than four logical cores.
+- Added/updated regression assertions for 2-GiB, low-RAM/16-core, unknown-hardware, and higher-memory cases. Existing model budgets and no-download/no-remote-network rules are unchanged.
+- Source/test commits: `dd785c7a6cbcebfe6f17951eb0d408a37f702a61`, `583131646e186bacf540004c6bd4b29fbb0d17f6`, `b0217f0ffec0b3c476e44fd9dfd2bf8acc27bf84`.
+- CI and physical itel A70 validation: pending; no device-level reliability claim.
+- PR #122 remains Draft/open; main unchanged.
+
 ## 2026-12-28 — Boss-phase-3 dodge coverage and diagnostic assertion
 
 - Exact-head run on `fff0441361673cae4269993560f8198a02badb26` passed Validate, Build/Deploy artifact, Secret Scanning, MCP Bridge and Agent API Container. Chromium Root React E2E had 31/32 passing; IndexedDB 10/10, legacy PWA 38/38, Lighthouse three-run thresholds passed.
