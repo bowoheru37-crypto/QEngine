@@ -119,7 +119,11 @@ export function resolveLocalAiExecutionPlan(
 ): LocalAiExecutionPlan {
   const memory = finitePositive(device.deviceMemoryGiB);
   const cores = Math.floor(finitePositive(device.hardwareConcurrency) ?? 2);
-  const workerConcurrency: 1 | 2 = cores <= 4 ? 1 : 2;
+  // RAM pressure takes precedence over logical CPU count. Android browsers can
+  // report many cores while sharing a small physical-memory budget.
+  const workerConcurrency: 1 | 2 = device.lowRamMode === true || (memory !== undefined && memory <= 4) || cores <= 4
+    ? 1
+    : 2;
   const budget = device.lowRamMode
     ? Math.min(modelBudget(request.task, memory), 64 * MIB)
     : modelBudget(request.task, memory);
