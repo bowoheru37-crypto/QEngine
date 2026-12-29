@@ -1,3 +1,14 @@
+## 2026-12-29 — Low-RAM local AI worker concurrency hardening
+
+- Audit scope: `src/lib/localAiRuntimePolicy.ts` and its focused unit tests, targeting Android devices with constrained physical RAM.
+- Finding: worker concurrency previously depended only on logical CPU count. A browser reporting more than four cores could receive two concurrent workers even when its reported memory was 4 GiB or less, or when explicit low-RAM mode was enabled. Logical CPU count must not override the memory safety profile.
+- Fix: force one worker when low-RAM mode is enabled or reported device memory is at most 4 GiB; retain two workers only for higher-memory devices with more than four reported cores. Existing model-size budgets, local-only restrictions, WebGPU opt-in and rules-only fallback remain unchanged.
+- Regression tests: assert one worker for 2-GiB and 4-GiB class profiles and low-RAM mode even with 16 logical cores; preserve two-worker behavior for supported higher-memory devices; preserve one-worker behavior for unknown hardware.
+- Commits: source `dd785c7a6cbcebfe6f17951eb0d408a37f702a61`; tests `583131646e186bacf540004c6bd4b29fbb0d17f6`; test expectation correction `b0217f0ffec0b3c476e44fd9dfd2bf8acc27bf84`.
+- Validation: source and test files re-fetched from the integration branch and inspected. Full exact-head CI has not yet been confirmed for the final commit `b0217f0ffec0b3c476e44fd9dfd2bf8acc27bf84`; do not mark this change CI-verified until the workflow runs are inspected.
+- Device acceptance: no physical itel A70 run was performed in this pass. This policy change reduces concurrency risk but does not prove absence of OOM, ANR, thermal throttling or frame drops on hardware.
+- Governance: PR #122 remains Draft/open; `main` unchanged; no merge, branch deletion or history rewrite.
+
 ## 2026-12-28 — Boss-phase-3 dodge coverage and diagnostic assertion
 
 - Exact-head run on `fff0441361673cae4269993560f8198a02badb26` passed Validate, Build/Deploy artifact, Secret Scanning, MCP Bridge and Agent API Container. Chromium Root React E2E had 31/32 passing; IndexedDB 10/10, legacy PWA 38/38, Lighthouse three-run thresholds passed.
