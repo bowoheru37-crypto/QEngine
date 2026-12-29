@@ -12,10 +12,12 @@ const MAX_IMAGE_DIMENSION = 16_384;
 const MAX_IMAGE_PIXELS = 64_000_000;
 
 /** Single source of truth for formats accepted by Project Asset Library intake. */
-export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav'] as const satisfies readonly QEngineAssetFormat[];
+export const PROJECT_ASSET_LIBRARY_FORMATS = ['png', 'jpeg', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac', 'midi'] as const satisfies readonly QEngineAssetFormat[];
 
 /** File-picker hint derived from the validated intake allowlist (not a security boundary). */
-export const PROJECT_ASSET_LIBRARY_ACCEPT = PROJECT_ASSET_LIBRARY_FORMATS.map((format) => `.${format}`).join(',');
+export const PROJECT_ASSET_LIBRARY_ACCEPT = PROJECT_ASSET_LIBRARY_FORMATS.flatMap((format) =>
+  format === 'midi' ? ['.mid', '.midi'] : format === 'jpeg' ? ['.jpg', '.jpeg'] : [`.${format}`],
+).join(',');
 
 const SUPPORTED_FORMATS = new Set<GameAssetFormat>(PROJECT_ASSET_LIBRARY_FORMATS);
 
@@ -46,6 +48,101 @@ function uint32be(bytes: Uint8Array, offset: number): number {
 function uint32le(bytes: Uint8Array, offset: number): number {
   if (offset < 0 || offset + 4 > bytes.byteLength) return -1;
   return new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0, true);
+}
+
+
+/**
+ * Bounded JPEG marker walker. It validates frame dimensions, scan structure,
+ * entropy-byte escaping/restart markers and a terminal EOI. Pixel decoding is
+ * left to the existing browser image-preview path.
+ */
+function inspectJpeg(bytes: Uint8Array): { width: number; height: number } | null {
+  if (
+    bytes.byteLength < 16
+    || bytes[0] !== 0xff || bytes[1] !== 0xd8
+    || bytes[bytes.byteLength - 2] !== 0xff || bytes[bytes.byteLength - 1] !== 0xd9
+  ) return null;
+
+  let offset = 2;
+  let markerCount = 0;
+  let width = 0;
+  let height = 0;
+  let sawFrame = false;
+  let sawScan = false;
+  let inEntropyData = false;
+
+  while (offset < bytes.byteLength && markerCount < 4096) {
+    if (inEntropyData) {
+      let markerStart = -1;
+      while (offset < bytes.byteLength) {
+        if (bytes[offset] !== 0xff) {
+          offset += 1;
+          continue;
+        }
+        const candidate = offset;
+        offset += 1;
+        while (offset < bytes.byteLength && bytes[offset] === 0xff) offset += 1;
+        if (offset >= bytes.byteLength) return null;
+        const code = bytes[offset];
+        if (code === 0x00 || (code >= 0xd0 && code <= 0xd7)) {
+          offset += 1;
+          continue;
+        }
+        markerStart = candidate;
+        break;
+      }
+      if (markerStart < 0) return null;
+      offset = markerStart;
+      inEntropyData = false;
+    }
+
+    if (bytes[offset] !== 0xff) return null;
+    while (offset < bytes.byteLength && bytes[offset] === 0xff) offset += 1;
+    if (offset >= bytes.byteLength) return null;
+    const marker = bytes[offset++];
+    markerCount += 1;
+
+    if (marker === 0xd9) {
+      return sawFrame && sawScan && offset === bytes.byteLength ? { width, height } : null;
+    }
+    if (marker === 0xd8 || marker === 0x00 || (marker >= 0xd0 && marker <= 0xd7)) return null;
+    if (marker === 0x01) continue;
+
+    if (offset + 2 > bytes.byteLength) return null;
+    const segmentLength = (bytes[offset] << 8) | bytes[offset + 1];
+    if (segmentLength < 2 || offset + segmentLength > bytes.byteLength) return null;
+    const dataOffset = offset + 2;
+    const dataLength = segmentLength - 2;
+    const isStartOfFrame = (
+      (marker >= 0xc0 && marker <= 0xc3)
+      || (marker >= 0xc5 && marker <= 0xc7)
+      || (marker >= 0xc9 && marker <= 0xcb)
+      || (marker >= 0xcd && marker <= 0xcf)
+    );
+    if (isStartOfFrame) {
+      if (sawFrame || dataLength < 6) return null;
+      const precision = bytes[dataOffset];
+      height = (bytes[dataOffset + 1] << 8) | bytes[dataOffset + 2];
+      width = (bytes[dataOffset + 3] << 8) | bytes[dataOffset + 4];
+      const components = bytes[dataOffset + 5];
+      if (
+        (precision !== 8 && precision !== 12)
+        || width <= 0 || height <= 0
+        || components < 1 || components > 4
+        || dataLength !== 6 + (3 * components)
+      ) return null;
+      sawFrame = true;
+    } else if (marker === 0xda) {
+      if (!sawFrame || dataLength < 4) return null;
+      const components = bytes[dataOffset];
+      if (components < 1 || components > 4 || dataLength !== 4 + (2 * components)) return null;
+      sawScan = true;
+      inEntropyData = true;
+    }
+    offset += segmentLength;
+  }
+
+  return null;
 }
 
 function inspectPng(bytes: Uint8Array): { width: number; height: number } | null {
@@ -354,6 +451,173 @@ function isOggAudioPayload(bytes: Uint8Array): boolean {
   const isOggFlac = body[0] === 0x7f && ascii(body, 1, 4) === 'FLAC' && body.byteLength >= 9;
   return isOpus || isVorbis || isOggFlac;
 }
+ 
+/** Bounded ADTS frame walk; rejects truncated frames, reserved sample rates and mixed-rate streams. */
+function inspectAacAdts(bytes: Uint8Array): { durationMs: number } | null {
+  const sampleRates = [96_000, 88_200, 64_000, 48_000, 44_100, 32_000, 24_000, 22_050, 16_000, 12_000, 11_025, 8_000, 7_350];
+  let offset = 0;
+  let frameCount = 0;
+  let totalSamples = 0;
+  let streamSampleRate = 0;
+
+  while (offset < bytes.byteLength) {
+    if (frameCount >= 100_000 || offset + 7 > bytes.byteLength) return null;
+    const b0 = bytes[offset];
+    const b1 = bytes[offset + 1];
+    const b2 = bytes[offset + 2];
+    const b3 = bytes[offset + 3];
+    const b4 = bytes[offset + 4];
+    const b5 = bytes[offset + 5];
+    const b6 = bytes[offset + 6];
+    if (b0 !== 0xff || (b1 & 0xf6) !== 0xf0) return null;
+
+    const sampleRateIndex = (b2 >>> 2) & 0x0f;
+    const sampleRate = sampleRates[sampleRateIndex];
+    const channelConfig = ((b2 & 0x01) << 2) | (b3 >>> 6);
+    const headerBytes = (b1 & 0x01) !== 0 ? 7 : 9;
+    const frameLength = ((b3 & 0x03) << 11) | (b4 << 3) | (b5 >>> 5);
+    const samplesInFrame = 1024 * ((b6 & 0x03) + 1);
+
+    if (!sampleRate || channelConfig > 7 || frameLength < headerBytes || offset + frameLength > bytes.byteLength) return null;
+    if (streamSampleRate !== 0 && streamSampleRate !== sampleRate) return null;
+    streamSampleRate = sampleRate;
+    totalSamples += samplesInFrame;
+    if (!Number.isSafeInteger(totalSamples)) return null;
+
+    offset += frameLength;
+    frameCount += 1;
+  }
+
+  if (frameCount === 0 || offset !== bytes.byteLength || streamSampleRate === 0) return null;
+  return { durationMs: Math.max(1, Math.round((totalSamples / streamSampleRate) * 1000)) };
+}
+
+
+/** Strict, bounded Standard MIDI File (SMF) structure inspection; no playback or script execution. */
+function inspectMidiSmf(bytes: Uint8Array): { durationMs: number } | null {
+  const MAX_TRACKS = 256;
+  const MAX_EVENTS = 200_000;
+  const MAX_TEMPO_EVENTS = 8_192;
+  if (bytes.byteLength < 22 || ascii(bytes, 0, 4) !== 'MThd') return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const headerLength = view.getUint32(4, false);
+  const format = view.getUint16(8, false);
+  const trackCount = view.getUint16(10, false);
+  const division = view.getUint16(12, false);
+  if (headerLength < 6 || headerLength > 1024 || 8 + headerLength > bytes.byteLength
+    || format > 1 || trackCount < 1 || trackCount > MAX_TRACKS
+    || (format === 0 && trackCount !== 1)
+    || division === 0 || (division & 0x8000) !== 0) return null;
+
+  const ticksPerQuarter = division;
+  const tempos: Array<{ tick: number; microsPerQuarter: number }> = [{ tick: 0, microsPerQuarter: 500_000 }];
+  let offset = 8 + headerLength;
+  let totalEvents = 0;
+  let maxTick = 0;
+
+  const readVlq = (end: number): number | null => {
+    let value = 0;
+    for (let count = 0; count < 4; count += 1) {
+      if (offset >= end) return null;
+      const byte = bytes[offset++];
+      value = (value << 7) | (byte & 0x7f);
+      if ((byte & 0x80) === 0) return value;
+    }
+    return null;
+  };
+
+  for (let track = 0; track < trackCount; track += 1) {
+    if (offset + 8 > bytes.byteLength || ascii(bytes, offset, 4) !== 'MTrk') return null;
+    const chunkLength = view.getUint32(offset + 4, false);
+    const start = offset + 8;
+    const end = start + chunkLength;
+    if (chunkLength < 1 || !Number.isSafeInteger(end) || end > bytes.byteLength) return null;
+    offset = end;
+    let cursor = start;
+    let tick = 0;
+    let runningStatus = 0;
+    let sawEndOfTrack = false;
+
+    while (cursor < end) {
+      offset = cursor;
+      const delta = readVlq(end);
+      if (delta === null) return null;
+      cursor = offset;
+      tick += delta;
+      if (!Number.isSafeInteger(tick) || tick > 0x7fffffff) return null;
+      if (cursor >= end) return null;
+
+      let status = bytes[cursor];
+      if (status >= 0x80) {
+        cursor += 1;
+        if (status >= 0x80 && status <= 0xef) runningStatus = status;
+      } else {
+        if (runningStatus === 0) return null;
+        status = runningStatus;
+      }
+
+      if (status === 0xff) {
+        if (cursor >= end) return null;
+        const metaType = bytes[cursor++];
+        offset = cursor;
+        const length = readVlq(end);
+        if (length === null) return null;
+        cursor = offset;
+        if (cursor + length > end) return null;
+        if (metaType === 0x51) {
+          if (length !== 3 || tempos.length >= MAX_TEMPO_EVENTS) return null;
+          const microsPerQuarter = (bytes[cursor] << 16) | (bytes[cursor + 1] << 8) | bytes[cursor + 2];
+          if (microsPerQuarter <= 0) return null;
+          tempos.push({ tick, microsPerQuarter });
+        }
+        if (metaType === 0x2f) {
+          if (length !== 0 || cursor + length !== end) return null;
+          sawEndOfTrack = true;
+          cursor = end;
+        } else {
+          cursor += length;
+        }
+      } else if (status === 0xf0 || status === 0xf7) {
+        offset = cursor;
+        const length = readVlq(end);
+        if (length === null) return null;
+        cursor = offset + length;
+        if (cursor > end) return null;
+      } else if (status >= 0x80 && status <= 0xef) {
+        const messageType = status & 0xf0;
+        const dataLength = messageType === 0xc0 || messageType === 0xd0 ? 1 : 2;
+        if (cursor + dataLength > end) return null;
+        for (let i = 0; i < dataLength; i += 1) if (bytes[cursor + i] >= 0x80) return null;
+        cursor += dataLength;
+      } else {
+        return null;
+      }
+      totalEvents += 1;
+      if (totalEvents > MAX_EVENTS) return null;
+    }
+    if (!sawEndOfTrack) return null;
+    offset = end;
+    maxTick = Math.max(maxTick, tick);
+  }
+  if (offset !== bytes.byteLength) return null;
+
+  tempos.sort((a, b) => a.tick - b.tick);
+  let elapsedMicros = 0;
+  let lastTick = 0;
+  let currentTempo = 500_000;
+  for (const tempo of tempos) {
+    if (tempo.tick > maxTick) break;
+    if (tempo.tick > lastTick) {
+      elapsedMicros += ((tempo.tick - lastTick) / ticksPerQuarter) * currentTempo;
+      lastTick = tempo.tick;
+    }
+    currentTempo = tempo.microsPerQuarter;
+  }
+  elapsedMicros += ((maxTick - lastTick) / ticksPerQuarter) * currentTempo;
+  const durationMs = Math.round(elapsedMicros / 1000);
+  if (!Number.isFinite(durationMs) || durationMs <= 0 || durationMs > 7 * 24 * 60 * 60 * 1000) return null;
+  return { durationMs };
+}
 
 /**
  * Validates project-library files without invoking the Generator's 350 KB
@@ -382,13 +646,15 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
   const normalizedBytes = detected.format === 'svg' ? sanitizeSvgBytes(bytes) : undefined;
   const mimeType = getAssetMimeType(detected.format);
   if (!mimeType) throw new Error('ASSET_FORMAT_UNSUPPORTED');
-  const kind: QEngineAssetKind = (detected.format === 'png' || detected.format === 'webp' || detected.format === 'gif' || detected.format === 'svg')
+  const kind: QEngineAssetKind = (detected.format === 'png' || detected.format === 'jpeg' || detected.format === 'webp' || detected.format === 'gif' || detected.format === 'svg')
     ? 'image'
-    : 'audio';
+    : detected.format === 'midi' ? 'midi' : 'audio';
 
-  if (detected.format === 'png' || detected.format === 'webp' || detected.format === 'gif') {
+  if (detected.format === 'png' || detected.format === 'jpeg' || detected.format === 'webp' || detected.format === 'gif') {
     const dimensions = detected.format === 'png'
       ? inspectPng(bytes)
+      : detected.format === 'jpeg'
+      ? inspectJpeg(bytes)
       : detected.format === 'webp'
       ? inspectWebp(bytes)
       : inspectGif(bytes);
@@ -425,14 +691,18 @@ export function inspectProjectAssetFile(fileName: string, bytes: Uint8Array): Pr
   if (detected.format === 'ogg' && !isOggAudioPayload(bytes)) {
     throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
   }
+  const aac = detected.format === 'aac' ? inspectAacAdts(bytes) : null;
+  if (detected.format === 'aac' && !aac) throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
   const wav = detected.format === 'wav' ? inspectWav(bytes) : null;
   if (detected.format === 'wav' && !wav) throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
+  const midi = detected.format === 'midi' ? inspectMidiSmf(bytes) : null;
+  if (detected.format === 'midi' && !midi) throw new Error('ASSET_MEDIA_STRUCTURE_INVALID');
 
   return {
     name: safeName,
     format: detected.format as QEngineAssetFormat,
     mimeType,
     kind,
-    ...(wav ? { durationMs: wav.durationMs } : {}),
+    ...(wav ? { durationMs: wav.durationMs } : aac ? { durationMs: aac.durationMs } : midi ? { durationMs: midi.durationMs } : {}),
   };
 }

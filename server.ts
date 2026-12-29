@@ -15,9 +15,10 @@ import {
   getAiClient,
   getTtsClient,
 } from './server/geminiClient.ts';
-import { analyzeConceptPrompt } from './server/conceptIntelligence.ts';
+import { analyzeConceptPrompt, compileConceptToUniversalGameDNA } from './server/conceptIntelligence.ts';
 import { getOptionalBrowserPlanningGuidance } from './server/mungilPlanningAdapter.ts';
 import { buildCreativeVariationPlan } from './server/creativeVariation.ts';
+import { visualTierForQualityPreset } from './src/lib/visualLexicon.ts';
 import { createProceduralRefinementSchedule, refineProceduralShader } from './src/lib/proceduralRefinement.ts';
 import { buildFrontierRefinementPrompt, FRONTIER_REFINEMENT_SYSTEM_INSTRUCTION, getFrontierRefinementPasses } from './server/frontierRefinement.ts';
 import { generateOpenAIStructuredJson, getGenerationProviderMode, getGenerationProviderStatus, isGeminiAllowed, isGeminiFreeTierConfirmed, isOpenAIAllowed } from './server/aiProvider.ts';
@@ -73,6 +74,7 @@ import {
   verifySignedSessionCookieValue,
 } from './server/sessionCookie.ts';
 import {
+  resolveRefinementValidationPrompt,
   validateAiAssistPayload,
   validateGeneratedGamePayload,
   validateRefinedGamePayload,
@@ -443,17 +445,33 @@ function requireAgentAuth(req: Request, res: Response, next: NextFunction): void
 
 function mapGeminiError(err: unknown): { status: number; message: string } {
   const msg = err instanceof Error ? err.message : String(err);
-  if (msg === 'OPENAI_API_KEY_MISSING' || msg === 'AI_PROVIDER_NOT_CONFIGURED') {
-    return { status: 503, message: 'AI_PROVIDER_NOT_CONFIGURED: provider berbayar dinonaktifkan permanen oleh kebijakan zero-fee. Gemini hanya aktif dengan Free Tier terkonfirmasi dan shared-key opt-in; jika tidak, gunakan generator lokal.' };
-  }
-  if (msg === 'AI_PROVIDER_INVALID') {
-    return { status: 500, message: 'Konfigurasi AI_PROVIDER tidak valid. Gunakan auto, openai, atau gemini.' };
-  }
-  if (msg === 'GEMINI_API_KEY_MISSING') {
+  if (msg === 'OPENAI_API_KEY_MISSING' || msg === 'AI_PROVIDER_NOT_CONFIGURED' || msg === 'GEMINI_API_KEY_MISSING') {
     return {
       status: 503,
-      message:
-        'GEMINI_API_KEY belum terpasang di Settings > Secrets. Tambahkan key Gemini untuk menjalankan generator game.',
+      message: 'Layanan AI online belum tersedia saat ini. Anda tetap dapat menggunakan generator lokal.',
+    };
+  }
+  if (msg === 'AI_PROVIDER_INVALID') {
+    return {
+      status: 503,
+      message: 'Layanan AI belum siap digunakan. Silakan coba lagi nanti atau gunakan generator lokal.',
+    };
+  }
+  if (
+    msg === 'GENERATED_GAMEPLAY_GENRE_MISMATCH' ||
+    msg === 'GENERATED_SHOOTER_CONTROLS_MISSING' ||
+    msg === 'GENERATED_SHOOTER_PROJECTILE_SYSTEM_MISSING' ||
+    msg === 'GENERATED_BOSS_SHOOTER_CONTRACT_MISSING'
+  ) {
+    return {
+      status: 502,
+      message: 'Hasil game belum sesuai dengan genre dan mekanik yang diminta. Silakan coba lagi atau perjelas instruksi permainan.',
+    };
+  }
+  if (msg === 'PROMPT_DIMENSION_CONFLICT') {
+    return {
+      status: 422,
+      message: 'Dimensi game utama belum jelas. Tentukan apakah gameplay utama 2D, 2.5D, atau 3D; dimensi model dan scene dapat ditentukan terpisah.',
     };
   }
   if (msg === 'GENERATED_GODOT_INVALID') {
@@ -474,33 +492,33 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
       message: 'Output game atau skema JSON dari model AI tidak valid. Silakan coba generate ulang dengan prompt yang lebih jelas.',
     };
   }
-  if (/OPENAI_API_ERROR_(401|403)|PERMISSION_DENIED|API_KEY_INVALID|\\b403\\b|\\b401\\b/i.test(msg)) {
+  if (/OPENAI_API_ERROR_(401|403)|PERMISSION_DENIED|API_KEY_INVALID|\b403\b|\b401\b/i.test(msg)) {
     return {
       status: 403,
-      message: 'Akses provider AI ditolak. Periksa credential provider pada konfigurasi server secrets.',
+      message: 'Layanan AI tidak dapat diakses saat ini. Silakan coba lagi nanti.',
     };
   }
-  if (/OPENAI_API_ERROR_429|RESOURCE_EXHAUSTED|\\b429\\b/i.test(msg)) {
+  if (/OPENAI_API_ERROR_429|RESOURCE_EXHAUSTED|\b429\b/i.test(msg)) {
     return {
       status: 429,
-      message: 'Kuota atau rate limit provider AI tercapai. Periksa limit akun provider atau coba kembali setelah jeda.',
+      message: 'Batas penggunaan layanan AI tercapai. Coba kembali setelah jeda atau gunakan generator lokal.',
     };
   }
   if (/UNAVAILABLE|503|DEADLINE_EXCEEDED|504/i.test(msg)) {
     return {
       status: 503,
-      message: 'Server AI sedang padat sementara (503). Silakan klik Buat Game lagi dalam beberapa detik.',
+      message: 'Layanan AI sedang sibuk. Silakan coba lagi sebentar atau gunakan generator lokal.',
     };
   }
   if (/NOT_FOUND|404/i.test(msg)) {
     return {
       status: 502,
-      message: 'Model Gemini yang diminta tidak tersedia. Periksa konfigurasi model.',
+      message: 'Layanan AI yang dipilih sementara tidak tersedia. Silakan coba lagi nanti.',
     };
   }
   return {
     status: 500,
-    message: `Gagal memproses permintaan AI: ${msg.slice(0, 220)}`,
+    message: 'Permintaan belum dapat diproses. Silakan coba lagi atau gunakan generator lokal.',
   };
 }
 
@@ -537,7 +555,7 @@ const MAX_ASSIST_CACHE_ENTRIES = 32;
 const ASSIST_CACHE_TTL_MS = 10 * 60_000;
 const assistCache = new Map<
   string,
-  { mode: string; concept: ReturnType<typeof analyzeConceptPrompt>; suggestion: Record<string, unknown>; expiresAt: number }
+  { mode: string; concept: ReturnType<typeof analyzeConceptPrompt>; gameDNA: ReturnType<typeof compileConceptToUniversalGameDNA>['dna']; semanticCoverage: ReturnType<typeof compileConceptToUniversalGameDNA>['coverage']; suggestion: Record<string, unknown>; expiresAt: number }
 >();
 
 function getCachedAssist(key: string) {
@@ -554,7 +572,7 @@ function getCachedAssist(key: string) {
 
 function setCachedAssist(
   key: string,
-  entry: { mode: string; concept: ReturnType<typeof analyzeConceptPrompt>; suggestion: Record<string, unknown> }
+  entry: { mode: string; concept: ReturnType<typeof analyzeConceptPrompt>; gameDNA: ReturnType<typeof compileConceptToUniversalGameDNA>['dna']; semanticCoverage: ReturnType<typeof compileConceptToUniversalGameDNA>['coverage']; suggestion: Record<string, unknown> }
 ) {
   if (assistCache.has(key)) assistCache.delete(key);
   assistCache.set(key, { ...entry, expiresAt: Date.now() + ASSIST_CACHE_TTL_MS });
@@ -605,7 +623,11 @@ async function runGameGenerationPipeline(
   if (!ai && !openaiAllowed) throw new Error('AI_PROVIDER_NOT_CONFIGURED');
   let subsystems: Awaited<ReturnType<typeof matchGodotSubsystems>>['subsystems'] = [];
   let embeddingMethod = 'not used (browser-only generation)';
-  let dimension: '2D' | '3D' = /\b3d\b/i.test(input.prompt) ? '3D' : '2D';
+  const semanticConcept = analyzeConceptPrompt(input.prompt);
+  if (semanticConcept.constraints.gameDimension === 'mixed') throw new Error('PROMPT_DIMENSION_CONFLICT');
+  const semanticGameDNA = compileConceptToUniversalGameDNA(semanticConcept);
+  const requestedGameDimension = semanticConcept.constraints.gameDimension;
+  let dimension: '2D' | '3D' = requestedGameDimension === '3D' || requestedGameDimension === '2.5D' ? '3D' : '2D';
   let matchedFiles: string[] = [];
   let sourceExcerpts = '';
 
@@ -625,7 +647,6 @@ async function runGameGenerationPipeline(
       throwIfAborted(pipelineSignal);
       subsystems = indexed.subsystems;
       embeddingMethod = indexed.method;
-      dimension = indexed.dimension;
       matchedFiles = Array.from(new Set(subsystems.flatMap((s) => s.files.slice(0, 3)))).slice(0, 16);
       sourceExcerpts = matchedFiles
         .slice(0, 3)
@@ -846,19 +867,53 @@ STRICT RULES FOR htmlGame (RESPONSIVE BROWSER TARGETS — desktop and mobile, fr
   });
   // Each generation gets a fresh bounded art-direction salt. The plan is replayable
   // when its seed/index are retained, while explicit user constraints stay locked.
+  const activeQualityPreset = parseQualityPreset(input.qualityPreset);
   const creativeVariation = buildCreativeVariationPlan({
     prompt: input.prompt,
     visualStyle: input.visualStyle,
     seed: randomInt(0, 0x7fffffff),
     variationIndex: randomInt(0, 1_000_000),
+    visualTier: visualTierForQualityPreset(activeQualityPreset),
   });
 
-  const activeQualityPreset = parseQualityPreset(input.qualityPreset);
+  // Reuse the canonical concept analyzer in the online path so genre/mechanic
+  // signals are explicit constraints, not buried inside a long free-form prompt.
+  const semanticGameSpec = [
+    'PRIMARY GAME INTENT: ' + semanticConcept.intent,
+    'GAME DIMENSION: ' + (semanticConcept.constraints.gameDimension ?? 'unspecified') + ' (render target: ' + dimension + ')',
+    'SCENE DIMENSIONS: ' + (semanticConcept.constraints.sceneDimensions.join(', ') || 'unspecified'),
+    'MODEL/ASSET DIMENSIONS: ' + (semanticConcept.constraints.modelDimensions.join(', ') || 'unspecified'),
+    'DIMENSION INTEGRATION RULE: Preserve game dimension as the gameplay/runtime plane. In 2D games, integrate requested 3D models as sprite atlases or bounded 3D viewports without converting core gameplay to 3D; in 3D games, integrate 2D sprites as billboards or textures; in 2.5D, constrain movement and camera to the requested plane. Keep scene dimensions separate from game dimensions.',
+    'EXPLICIT GENRE SIGNALS: ' + semanticConcept.signals.genre.map((signal) => signal.label).join(', '),
+    'EXPLICIT GAMEPLAY MECHANICS: ' + semanticConcept.signals.mechanics.map((signal) => signal.label).join(', '),
+    'EXPLICIT OBJECTIVES: ' + semanticConcept.signals.objectives.map((signal) => signal.label).join(', '),
+    'SCENE/ENVIRONMENT SIGNALS: ' + semanticConcept.signals.scenes.map((signal) => signal.label).join(', '),
+    'EXPLICIT VISUAL STYLE: ' + semanticConcept.signals.visualStyle.map((signal) => signal.label).join(', '),
+    'AUDIO REQUIREMENTS: ' + semanticConcept.signals.audio.map((signal) => signal.label).join(', '),
+    'CAMERA REQUIREMENTS: ' + semanticConcept.signals.camera.map((signal) => signal.label).join(', '),
+    'PHYSICS REQUIREMENTS: ' + semanticConcept.signals.physics.map((signal) => signal.label).join(', '),
+    'NPC/AI REQUIREMENTS: ' + semanticConcept.signals.ai.map((signal) => signal.label).join(', '),
+    'HUD REQUIREMENTS: ' + semanticConcept.signals.hud.map((signal) => signal.label).join(', '),
+    'UI REQUIREMENTS: ' + semanticConcept.signals.ui.map((signal) => signal.label).join(', '),
+    'INPUT/OUTPUT REQUIREMENTS: ' + semanticConcept.signals.io.map((signal) => signal.label).join(', '),
+    'CANONICAL GAME DNA (validated schema; heuristic evidence, not runtime proof): ' + JSON.stringify(semanticGameDNA.dna),
+    'SEMANTIC COVERAGE: ' + semanticGameDNA.coverage.observed.join(', '),
+    'UNRESOLVED DECISIONS: ' + (semanticGameDNA.coverage.unresolved.join('; ') || 'none detected'),
+    'GAME DNA VALIDATION: ' + (semanticGameDNA.validation.valid ? 'valid' : 'invalid: ' + semanticGameDNA.validation.issues.map((issue) => issue.code).join(', ')),
+    'PROMPT CONFLICTS: ' + (semanticConcept.conflicts.join('; ') || 'none detected'),
+    'MISSING SPECIFICATION: ' + (semanticConcept.missingInformation.join('; ') || 'none detected'),
+    'COMPLETENESS SCORE: ' + semanticConcept.completenessScore + '/100',
+    'HARD IMPLEMENTATION RULE: The first explicit primary game genre and the requested core gameplay loop take precedence over incidental asset names, HUD words, visual motifs, or optional secondary mechanics.',
+    'PLAYABILITY RULE: Implement player verbs, controls, objectives, progression, level/world structure, opponent or simulation behavior, feedback, and win/loss states as real stateful mechanics. Never satisfy a gameplay request by changing only title, palette, or asset shapes.',
+    'HONESTY RULE: Do not claim a mechanic, mode, multiplayer feature, progression system, or asset pipeline that is not actually implemented in the delivered runtime. Surface unavoidable assumptions and limitations in the game summary.',
+  ].join('\\n');
+
   const qualityDirective = buildGeminiQualityPresetDirective(activeQualityPreset, dimension, input.targetFps);
   const bundledAssets = input.assets || [];
   const assetPromptCtx = buildGeminiAssetPromptContext(bundledAssets);
 
   const generationPrompt = [
+    semanticGameSpec,
     planningGuidance || '',
     creativeVariation.direction,
     input.includeGodot
@@ -1031,11 +1086,11 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
   });
 
   const runGeminiWithRetry = () => withTransientRetry(runSingleGenerationAttempt, {
-    onRetry: (attempt) => {
+    onRetry: () => {
       onProgress?.({
         id: 'generating',
         status: 'active',
-        label: `Mencoba ulang otomatis (antrean Gemini #${attempt})...`,
+        label: 'Mencoba kembali secara otomatis...',
       });
     },
     signal: pipelineSignal,
@@ -1049,7 +1104,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
 
   if (useOpenAiFirst) {
     try {
-      onProgress?.({ id: 'generating', status: 'active', label: 'Mengecek provider gratis yang diizinkan...' });
+      onProgress?.({ id: 'generating', status: 'active', label: 'Memeriksa ketersediaan layanan AI...' });
       rawText = await generateWithOpenAI();
     } catch (openaiError) {
       if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
@@ -1057,8 +1112,8 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       onProgress?.({
         id: 'generating',
         status: 'active',
-        label: 'OpenAI tidak tersedia; beralih ke Gemini yang diizinkan...',
-        detail: 'Fallback hanya memakai Gemini yang sudah dikonfirmasi Free Tier; provider berbayar tidak tersedia.',
+        label: 'Menyiapkan jalur pembuatan alternatif...',
+        detail: 'Proses akan mengikuti batas penggunaan layanan yang tersedia.',
       });
       rawText = await runGeminiWithRetry();
     }
@@ -1072,8 +1127,8 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       onProgress?.({
         id: 'generating',
         status: 'active',
-        label: 'Gemini tidak tersedia; provider berbayar diblokir...',
-        detail: 'Provider berbayar diblokir oleh kebijakan zero-fee; tidak ada fallback berbayar.',
+        label: 'Menyiapkan jalur pembuatan alternatif...',
+        detail: 'Proses akan mengikuti kebijakan layanan yang aktif.',
       });
       rawText = await generateWithOpenAI();
     }
@@ -1083,6 +1138,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
   let parsed = validateGeneratedGamePayload(rawText, {
     includeGodot: input.includeGodot,
     defaultDimension: dimension,
+    prompt: input.prompt,
   });
 
   // One bounded optional frontier-model critic/repair pass. Disabled by default
@@ -1151,6 +1207,7 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       const candidate = validateGeneratedGamePayload(frontierText, {
         includeGodot: input.includeGodot,
         defaultDimension: dimension,
+        prompt: input.prompt,
       });
       sanitizeHtmlGame(candidate.htmlGame);
       parsed = candidate;
@@ -1162,12 +1219,11 @@ progressive_web_app/background_color=Color(0, 0, 0, 1)
       });
     } catch (refinementError) {
       if (pipelineSignal.aborted) throwIfAborted(pipelineSignal);
-      const message = refinementError instanceof Error ? refinementError.message : 'REFINEMENT_FAILED';
       onProgress?.({
         id: 'refining',
         status: 'done',
-        label: 'Refinement tambahan dilewati; hasil valid awal dipertahankan',
-        detail: message.slice(0, 180),
+        label: 'Penyempurnaan tambahan dilewati',
+        detail: 'Versi game yang sudah valid tetap digunakan.',
       });
       break;
     }
@@ -1571,7 +1627,8 @@ app.post(
     }
 
     const concept = analyzeConceptPrompt(prompt);
-    const dim = concept.constraints.dimensions.includes('3D') || attachedAssets.some((a) => a.role === 'model-3d')
+    const compiledConcept = compileConceptToUniversalGameDNA(concept);
+    const dim = concept.constraints.gameDimension === '3D' || concept.constraints.gameDimension === '2.5D'
       ? '3D'
       : '2D';
     const targetFps = body.targetFps === 30 || body.targetFps === 60 ? body.targetFps : undefined;
@@ -1601,6 +1658,8 @@ app.post(
       res.json({
         mode: cachedAssist.mode,
         concept: cachedAssist.concept,
+        gameDNA: cachedAssist.gameDNA,
+        semanticCoverage: cachedAssist.semanticCoverage,
         suggestion: cachedAssist.suggestion,
         cached: true,
       });
@@ -1614,6 +1673,8 @@ app.post(
       res.json({
         mode: 'concept-heuristic',
         concept,
+        gameDNA: compiledConcept.dna,
+        semanticCoverage: compiledConcept.coverage,
         suggestion: buildHeuristicSuggestion(),
         cached: false,
       });
@@ -1626,6 +1687,8 @@ app.post(
         `Prompt: ${prompt}`,
         `Include Godot 4 architecture: ${includeGodot ? 'yes' : 'no'}`,
         `Concept analysis intent=${concept.intent}, score=${concept.qualityScore}%`,
+        `Validated canonical Game DNA (heuristic evidence only): ${JSON.stringify(compiledConcept.dna)}`,
+        `Semantic coverage: ${compiledConcept.coverage.observed.join(', ')}; unresolved: ${compiledConcept.coverage.unresolved.join('; ')}`,
         qualityDirective,
         assetCtx.promptSection,
         indexed ? `Matched Godot modules: ${indexed.subsystems.map((s) => s.name).join(', ')}` : '',
@@ -1654,12 +1717,16 @@ app.post(
       setCachedAssist(assistCacheKey, {
         mode: 'gemini-4-hydrogen',
         concept,
+        gameDNA: compiledConcept.dna,
+        semanticCoverage: compiledConcept.coverage,
         suggestion: parsed as unknown as Record<string, unknown>,
       });
       if (!assistSignal.aborted && !res.destroyed) {
         res.json({
           mode: 'gemini-4-hydrogen',
           concept,
+          gameDNA: compiledConcept.dna,
+          semanticCoverage: compiledConcept.coverage,
           suggestion: parsed,
           cached: false,
         });
@@ -1671,6 +1738,8 @@ app.post(
         res.json({
           mode: 'concept-heuristic-fallback',
           concept,
+          gameDNA: compiledConcept.dna,
+          semanticCoverage: compiledConcept.coverage,
           suggestion: buildHeuristicSuggestion(),
           cached: false,
         });
@@ -1977,6 +2046,10 @@ app.post(
     const currentGame = body.currentGame as
       | {
           title?: string;
+          genre?: string;
+          summary?: string;
+          controls?: string[];
+          promptUsed?: string;
           htmlGame?: string;
           godotMainScene?: string;
           godotMainScript?: string;
@@ -1991,6 +2064,24 @@ app.post(
       res.status(400).json({ error: 'Data game aktif tidak lengkap untuk dimodifikasi.' });
       return;
     }
+
+    const originalPrompt = typeof currentGame.promptUsed === 'string'
+      ? currentGame.promptUsed.trim().slice(0, 4000)
+      : '';
+    const originalGenre = typeof currentGame.genre === 'string'
+      ? currentGame.genre.trim().slice(0, 60)
+      : '';
+    const originalControls = Array.isArray(currentGame.controls)
+      ? currentGame.controls.filter((value): value is string => typeof value === 'string').slice(0, 8)
+      : [];
+    const fallbackIntentPrompt = [
+      originalGenre,
+      typeof currentGame.summary === 'string' ? currentGame.summary.slice(0, 1000) : '',
+      ...originalControls,
+    ].filter(Boolean).join(' ');
+    const refinementIntentPrompt = originalPrompt || fallbackIntentPrompt;
+    const validationIntentPrompt = resolveRefinementValidationPrompt(refinementIntentPrompt, instruction);
+
 
     const includeGodot = Boolean(currentGame.godotMainScene?.trim() && currentGame.godotMainScript?.trim());
     const qualityPreset = parseQualityPreset(body.qualityPreset);
@@ -2016,6 +2107,9 @@ app.post(
         : 'Apply this requested upgrade/fix to the playable HTML5 browser game only. Do not create Godot files or introduce external dependencies.',
       `MODIFICATION REQUEST: ${instruction}`,
       `CURRENT TITLE: ${currentGame.title || 'QEngine Game'}`,
+      refinementIntentPrompt
+        ? `ORIGINAL GAMEPLAY CONTRACT: Preserve the original primary genre and core gameplay loop unless the modification request explicitly changes the game genre. Original brief: ${refinementIntentPrompt.slice(0, 4000)}`
+        : `CURRENT GAMEPLAY CONTRACT: Preserve the existing game's primary genre and core gameplay loop unless the modification request explicitly changes the game genre. Genre: ${originalGenre || 'not recorded'}; controls: ${originalControls.join('; ')}`,
       qualityDirective,
       assetCtx.promptSection,
       '',
@@ -2082,6 +2176,9 @@ app.post(
       includeGodot,
       fallbackTitle: currentGame.title,
       fallbackSummary: '',
+      prompt: validationIntentPrompt,
+      genre: originalGenre,
+      controls: originalControls,
     });
 
     const sanitizedRefined = sanitizeHtmlGame(parsed.htmlGame);

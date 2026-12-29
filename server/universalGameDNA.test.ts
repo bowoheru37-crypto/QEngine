@@ -252,3 +252,38 @@ test('deep-freezes every nested DNA object and rejects non-serializable graphs',
   (circular as unknown as Record<string, unknown>).extension = extension;
   assert.throws(() => freezeUniversalGameDNA(circular), /DNA_SERIALIZATION_CIRCULAR_REFERENCE/);
 });
+
+
+test('validates world scene identities, dimensions and transition references', () => {
+  const dna = createEmptyUniversalGameDNA('scene-graph', 'Scene graph', 'checksum');
+  dna.world.scenes = [
+    { id: 'village', name: 'Village', dimension: '3D', transitions: ['forest'] },
+    { id: 'forest', name: 'Forest', dimension: '3D' },
+  ];
+  assert.equal(validateUniversalGameDNA(dna).valid, true);
+  dna.world.scenes[0]!.transitions = ['missing-scene'];
+  const invalid = validateUniversalGameDNA(dna);
+  assert.ok(invalid.issues.some((issue) => issue.code === 'world.scene.transition.reference.invalid'));
+});
+
+ 
+test('validates art model-dimension intent records', () => {
+  const dna = createEmptyUniversalGameDNA('model-dimension', 'Model dimension', 'checksum');
+  dna.art.modelDimensions = [{ id: 'hero-model', role: 'character-model', dimension: '3D' }];
+  assert.equal(validateUniversalGameDNA(dna).valid, true);
+  dna.art.modelDimensions[0]!.dimension = '4D' as never;
+  assert.ok(validateUniversalGameDNA(dna).issues.some((issue) => issue.code === 'art.model_dimension.invalid'));
+});
+
+ 
+test('validates cross-device input bindings and multimodal output channels', () => {
+  const dna = createEmptyUniversalGameDNA('io-contract', 'IO contract', 'checksum');
+  dna.interface.input = [{ action: 'move', devices: ['keyboard', 'touch', 'voice'], bindings: ['WASD', 'virtual-joystick'] }];
+  dna.interface.output = [
+    { channel: 'audio', action: 'play-impact-sfx' },
+    { channel: 'haptics', action: 'vibrate-on-impact' },
+  ];
+  assert.equal(validateUniversalGameDNA(dna).valid, true);
+  dna.interface.output[1]!.channel = 'midi' as never;
+  assert.ok(validateUniversalGameDNA(dna).issues.some((issue) => issue.code === 'interface.output.channel.invalid'));
+});

@@ -2,6 +2,8 @@
 
 This index is the navigation map for repository documentation. Keep one canonical owner for each subject; update the owning document instead of creating another status, architecture, policy, or checklist file.
 
+**Live handoff (2026-12-28):** PR #122 is the only open integration PR; branch `integration/qengine-pr119-pr120-reconcile`; code/test checkpoint `9e91c2e4aafdfd671637c679ac4ac6d96960f089`; all six exact-head workflows passed. PRs #119/#120 closed as superseded with history retained. `main` unchanged. The Web Execution Ledger is authoritative for current evidence and blockers.
+
 ## Current operating authority
 
 | Purpose | Canonical document | Ownership boundary |
@@ -56,7 +58,7 @@ This index is the navigation map for repository documentation. Keep one canonica
 
 - [ADR-0001 — Preserve Directory Layout](adr/0001-preserve-directory-layout.md): accepted QDAS-001 decision; do not restructure `src/`, `apps/` or `engine/` for cosmetic reasons.
 - [ChatGPT–QEngine integration design](superpowers/specs/2026-12-15-chatgpt-qengine-integration-design.md): design specification.
-- [ChatGPT–QEngine integration plan](superpowers/plans/2026-12-15-qengine-chatgpt-integration.md): execution plan derived from that specification.
+- [ChatGPT–QEngine integration plan](superpowers/plans/2026-12-15-qengine-chatgpt-integration.md): execution plan derived from that specification.\n- [Visual Lexicon Ecosystem v1 execution plan](superpowers/plans/2026-12-28-visual-lexicon-ecosystem-v1.md): staged implementation, integration, test and acceptance plan; the live status remains in the Web Execution Ledger.
 
 ## Reuse and compatibility evidence
 
@@ -81,3 +83,5 @@ This index is the navigation map for repository documentation. Keep one canonica
 - Active implementation and review: [PR #116](../pull/116), branch `feat/art-style-intelligence-foundation`.
 - Start/resume from [Development Log](DEVELOPMENT_LOG.md), [Web Execution Ledger](WEB_EXECUTION_LEDGER.md), [Local AI Generation Contract](LOCAL_AI_GENERATION_CONTRACT.md), and [Open Source Reference Audit](LOCAL_AI_OPEN_SOURCE_REFERENCE_AUDIT.md). These records preserve ownership, provenance, exact-head test evidence and remaining acceptance gates.
 - Current handoff: Visual Lexicon v2 is integrated and validated on PR #116; the CPU PBR baker produces raw RGBA maps and a Godot material template. Remaining work is PNG/WebP encoding, canonical asset-store/package wiring, Godot import/round-trip validation, perceptual eight-view review, live user-owned local-model inference and physical low-entry Android profiling. The exact-head six-workflow CI evidence is recorded in the Web Execution Ledger.
+
+- Asset-format capability and staged acceptance: [QEngine Asset Format Acceptance Matrix](QENGINE_ASSET_FORMAT_ACCEPTANCE_MATRIX.md) — distinguishes parser recognition, typed contracts, Project Asset Library intake, ZIP bundle support and Godot scene export.

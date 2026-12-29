@@ -8,7 +8,7 @@ import { CAMERA_VIEW_PRESETS, type CameraViewPreset } from './cameraDirections';
 import { createCreativeSeed32, hashString32 } from './proceduralRefinement';
 import { hasPositivePromptMatch } from './promptSemantics';
 import { base64ToBytes, bytesToBase64, MAX_SINGLE_ASSET_BYTES } from './gameAssets';
-import { VISUAL_LEXICON, buildNegative, resolveVisualPreset, selectVisualTerms, type VisualTier } from './visualLexicon.ts';
+import { VISUAL_LEXICON, buildNegative, getVisualRoleTags, isVisualTagNegated, matchesPositiveVisualTag, resolveVisualPreset, selectVisualTerms, type VisualTier } from './visualLexicon.ts';
 
 export type LocalDiffusionAssetRole = 'scene' | 'character' | 'prop' | 'hud' | 'parallax' | 'texture' | 'sprite' | 'spritesheet' | 'tile' | 'atlas' | 'vfx';
 
@@ -175,11 +175,13 @@ function buildLocalDiffusionVariationDirective(
 }
 
 function resolveLocalVisualTags(prompt: string, role: LocalDiffusionAssetRole, presetTags: readonly string[]): string[] {
-  const normalized = prompt.normalize('NFC').toLocaleLowerCase('en-US');
-  const tags = new Set<string>(['all', role, ...presetTags]);
+  const tags = new Set<string>(['all', role, ...getVisualRoleTags(role, prompt)]);
+  for (const tag of presetTags) {
+    if (!isVisualTagNegated(prompt, tag)) tags.add(tag);
+  }
   for (const term of VISUAL_LEXICON.terms) {
     for (const tag of term.tags) {
-      if (tag !== 'all' && !tags.has(tag) && normalized.includes(tag.toLocaleLowerCase('en-US'))) tags.add(tag);
+      if (tag !== 'all' && !tags.has(tag) && matchesPositiveVisualTag(prompt, tag)) tags.add(tag);
     }
   }
   return [...tags];
@@ -191,12 +193,13 @@ export function buildLocalDiffusionVisualDirection(
   role: LocalDiffusionAssetRole,
   tier: VisualTier = 'balanced',
   budgetChars = 900,
-): { presetId: string | null; tags: string[]; positive: string; negativePrompt: string; selectedTermIds: string[] } {
+): { presetId: string | null; tier: VisualTier; tags: string[]; positive: string; negativePrompt: string; selectedTermIds: string[] } {
   const preset = resolveVisualPreset(prompt);
   const tags = resolveLocalVisualTags(prompt, role, preset?.preset.tags ?? []);
-  const selection = selectVisualTerms(VISUAL_LEXICON, [prompt, preset?.preset.mood ?? '', role].join(', '), tags, tier, budgetChars);
+  const selection = selectVisualTerms(VISUAL_LEXICON, [prompt, preset?.preset.mood ?? '', role].join(', '), tags, tier, budgetChars, prompt);
   return {
     presetId: preset?.id ?? null,
+    tier,
     tags,
     positive: selection.prompt,
     negativePrompt: buildNegative(tags),
@@ -238,7 +241,8 @@ export function buildLocalDiffusionPrompt(
   cameraView: LocalDiffusionCameraView = 'front-right-45',
   constructionSeed = 0,
   variationKey = prompt,
-  extraDirective = ''
+  extraDirective = '',
+  visualTier: VisualTier = 'balanced'
 ): string {
   const brief = prompt.trim();
   if (!brief) throw new Error('LOCAL_DIFFUSION_PROMPT_REQUIRED');
@@ -264,8 +268,8 @@ export function buildLocalDiffusionPrompt(
   const fixedPromptLength = brief.length + LOCAL_DIFFUSION_ROLE_DIRECTIVES[role].length +
     variationDirective.length + constructionDirective.length + extraBlock.length + getCameraDirective(cameraView).length + 500;
   const visualBudget = Math.max(0, Math.min(900, MAX_PROMPT_LENGTH - fixedPromptLength));
-  const visualDirection = buildLocalDiffusionVisualDirection(brief, role, 'balanced', visualBudget);
-  const lexiconDirective = visualDirection.positive ? `\nVisual Lexicon v2 (${visualDirection.presetId ?? 'scene-adaptive'} preset; 900-character token budget): ${visualDirection.positive}. These are conditioning hints, not runtime effects.` : '';
+  const visualDirection = buildLocalDiffusionVisualDirection(brief, role, visualTier, visualBudget);
+  const lexiconDirective = visualDirection.positive ? `\nVisual Lexicon v${VISUAL_LEXICON.version} (${visualDirection.tier}; ${visualDirection.presetId ?? 'scene-adaptive'} preset; ${visualBudget}-character token budget): ${visualDirection.positive}. These are conditioning hints, not runtime effects.` : '';
   const result = `${brief}\n\nQEngine asset role: ${role}. ${LOCAL_DIFFUSION_ROLE_DIRECTIVES[role]}\n${variationDirective}${constructionDirective}${lexiconDirective}${extraBlock}\nCamera system: ${getCameraDirective(cameraView)}. Keep the selected projection and camera angle explicit.\nPreserve all explicit subject, style, palette, gameplay and exclusion constraints from the user's brief.`;
   if (result.length > MAX_PROMPT_LENGTH) throw new Error('LOCAL_DIFFUSION_PROMPT_INVALID');
   return result;

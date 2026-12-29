@@ -46,6 +46,7 @@ export interface CameraProfile {
   projection: CameraProjection;
   fov?: number;
   follow?: 'none' | 'target' | 'spring' | 'rail' | 'scripted';
+  behaviors?: string[];
   smoothing?: number;
   lookAhead?: number;
   collisionAvoidance?: boolean;
@@ -61,6 +62,7 @@ export interface ArtDirection {
   materials?: string[];
   visualHierarchy?: string[];
   consistencyNotes?: string[];
+  modelDimensions?: Array<{ id: string; role: string; dimension: '2D' | '2.5D' | '3D' | 'mixed' }>;
 }
 export type PresentationChannel = 'camera' | 'music' | 'ambience' | 'sound-effect' | 'voice' | 'vfx' | 'lighting';
 export interface PresentationCue {
@@ -101,6 +103,7 @@ export interface CharacterProfile {
   id: string;
   role?: string;
   archetype?: string;
+  modelDimension?: '2D' | '2.5D' | '3D' | 'mixed';
   traits?: WeightedTag[];
   movement?: MovementProfile;
   states?: CharacterState[];
@@ -143,9 +146,22 @@ export interface WorldSimulationProfile {
   determinism?: 'strict' | 'best-effort' | 'not-required';
   systems?: WorldSimulationSystem[];
 }
+export interface GameSceneProfile {
+  id: string;
+  name: string;
+  purpose?: string;
+  environment?: string;
+  dimension?: '2D' | '2.5D' | '3D' | 'mixed';
+  lighting?: string[];
+  ambience?: string[];
+  entryConditions?: string[];
+  exitConditions?: string[];
+  transitions?: string[];
+}
 export interface GameWorldProfile {
   setting?: string;
   themes?: string[];
+  scenes?: GameSceneProfile[];
   spatialScale?: 'room' | 'level' | 'region' | 'open-world' | 'abstract';
   simulation?: WorldSimulationProfile;
 }
@@ -171,7 +187,8 @@ export interface AIProfile {
 export interface InterfaceProfile {
   hud?: Array<{ id: string; purpose: string; priority: number; context?: string; adaptive?: boolean }>;
   surfaces?: Array<{ id: string; purpose: string; modal?: boolean }>;
-  input?: Array<{ action: string; devices: Array<'keyboard' | 'pointer' | 'touch' | 'gamepad' | 'virtual'>; bindings?: string[] }>;
+  input?: Array<{ action: string; devices: Array<'keyboard' | 'pointer' | 'touch' | 'gamepad' | 'voice' | 'virtual'>; bindings?: string[] }>;
+  output?: Array<{ channel: 'audio' | 'voice' | 'haptics' | 'visual'; action: string }>;
   accessibility?: {
     reducedMotion?: boolean; highContrast?: boolean; scalableText?: boolean;
     remappableInput?: boolean; captions?: boolean; colorIndependentSignals?: boolean;
@@ -326,12 +343,40 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
   else {
     if (!['first-person', 'third-person', 'top-down', 'isometric', 'side-view', 'fixed', 'free', 'hybrid', 'unspecified'].includes(String(camera.view))) add('camera.view', 'camera.view.invalid', 'Unsupported camera view.');
     if (!['perspective', 'orthographic', 'hybrid', 'unspecified'].includes(String(camera.projection))) add('camera.projection', 'camera.projection.invalid', 'Unsupported camera projection.');
+    if (camera.behaviors !== undefined && (!Array.isArray(camera.behaviors) || camera.behaviors.some((item) => !isNonEmptyString(item)))) add('camera.behaviors', 'camera.behaviors.invalid', 'Camera behaviors must be an array of non-empty strings.');
     if (camera.fov !== undefined && (!isFiniteNumber(camera.fov) || camera.fov <= 0 || camera.fov >= 180)) add('camera.fov', 'number.range', 'FOV must be greater than 0 and less than 180 degrees.');
     if (camera.zoomRange !== undefined && (!Array.isArray(camera.zoomRange) || camera.zoomRange.length !== 2 || !camera.zoomRange.every(isFiniteNumber) || camera.zoomRange[0] > camera.zoomRange[1])) add('camera.zoomRange', 'range.invalid', 'Zoom range must be an ordered pair of finite numbers.');
   }
 
   if (!isRecord(value.world)) add('world', 'world.required', 'World profile is required.');
-  else if (value.world.simulation !== undefined) {
+  else {
+    if (value.world.scenes !== undefined) {
+      if (!Array.isArray(value.world.scenes) || value.world.scenes.length > 128) {
+        add('world.scenes', 'world.scenes.limit', 'World scenes must be an array of at most 128 entries.');
+      } else {
+        const scenes = value.world.scenes as unknown[];
+        if (!uniqueIds(scenes)) add('world.scenes', 'world.scenes.ids.invalid', 'Scene ids must be unique and non-empty.');
+        const sceneIds = new Set(scenes.filter(isRecord).map((scene) => String(scene.id)));
+        scenes.forEach((scene, index) => {
+          const path = `world.scenes[${index}]`;
+          if (!isRecord(scene) || !isNonEmptyString(scene.id) || !isNonEmptyString(scene.name)) {
+            add(path, 'world.scene.invalid', 'Each scene requires a stable id and name.');
+          } else {
+            if (scene.dimension !== undefined && !['2D', '2.5D', '3D', 'mixed'].includes(String(scene.dimension))) {
+              add(`${path}.dimension`, 'world.scene.dimension.invalid', 'Scene dimension must be 2D, 2.5D, 3D or mixed.');
+            }
+            if (scene.transitions !== undefined && (!Array.isArray(scene.transitions) || scene.transitions.some((target) => !isNonEmptyString(target)))) {
+              add(`${path}.transitions`, 'world.scene.transitions.invalid', 'Scene transitions must be an array of scene ids.');
+            } else if (Array.isArray(scene.transitions)) {
+              scene.transitions.forEach((target) => {
+                if (!sceneIds.has(String(target))) add(`${path}.transitions`, 'world.scene.transition.reference.invalid', 'Scene transitions must reference declared scenes.');
+              });
+            }
+          }
+        });
+      }
+    }
+    if (value.world.simulation !== undefined) {
     const simulation = value.world.simulation;
     if (!isRecord(simulation) || !['static', 'rule-based', 'event-driven', 'continuous', 'hybrid', 'unspecified'].includes(String(simulation.mode))) {
       add('world.simulation.mode', 'world.simulation.mode.invalid', 'A supported world simulation mode is required.');
@@ -365,6 +410,7 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
         if (hasDirectedCycle([...systemIds], dependencyGraph)) add('world.simulation.systems', 'world.system.dependency.cycle', 'World system dependencies must form an acyclic graph.');
       }
     }
+    }
   }
   if (!isRecord(value.art) || !Array.isArray(value.art.style)) add('art.style', 'art.required', 'Art direction must include a style array.');
   else {
@@ -374,6 +420,18 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
         add(`art.style[${index}]`, 'art.style.invalid', 'Art styles require a unique id and a finite weight between 0 and 1.');
       }
     });
+    if (value.art.modelDimensions !== undefined) {
+      if (!Array.isArray(value.art.modelDimensions) || !uniqueIds(value.art.modelDimensions)) {
+        add('art.modelDimensions', 'art.model_dimensions.invalid', 'Model dimension entries require unique ids.');
+      } else {
+        value.art.modelDimensions.forEach((model, index) => {
+          if (!isRecord(model) || !isNonEmptyString(model.id) || !isNonEmptyString(model.role) ||
+            !['2D', '2.5D', '3D', 'mixed'].includes(String(model.dimension))) {
+            add(`art.modelDimensions[${index}]`, 'art.model_dimension.invalid', 'Each model dimension requires an id, role and supported dimension.');
+          }
+        });
+      }
+    }
     if (value.art.rendering !== undefined && (!Array.isArray(value.art.rendering) || !uniqueIds(value.art.rendering))) {
       add('art.rendering', 'art.rendering.invalid', 'Rendering tags must be an array with unique, non-empty ids.');
     }
@@ -415,6 +473,7 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
     const path = `characters[${index}]`;
     if (!isRecord(character) || !isNonEmptyString(character.id)) add(path, 'character.invalid', 'Each character needs a stable id.');
     else {
+      if (character.modelDimension !== undefined && !['2D', '2.5D', '3D', 'mixed'].includes(String(character.modelDimension))) add(`${path}.modelDimension`, 'character.model_dimension.invalid', 'Character model dimension must be 2D, 2.5D, 3D or mixed.');
       if (Array.isArray(character.states)) {
         if (!uniqueIds(character.states)) add(`${path}.states`, 'state.ids.invalid', 'State ids must be unique and non-empty.');
         const states = new Set(character.states.filter(isRecord).map((state) => String(state.id)));
@@ -508,6 +567,28 @@ export function validateUniversalGameDNA(value: unknown): DNAValidationResult {
     });
   }
   if (!isRecord(value.interface)) add('interface', 'interface.required', 'Interface profile is required.');
+  else {
+    if (value.interface.input !== undefined) {
+      const devices = ['keyboard', 'pointer', 'touch', 'gamepad', 'voice', 'virtual'];
+      if (!Array.isArray(value.interface.input)) add('interface.input', 'interface.input.invalid', 'Input bindings must be an array.');
+      else value.interface.input.forEach((binding, index) => {
+        if (!isRecord(binding) || !isNonEmptyString(binding.action) || !Array.isArray(binding.devices) ||
+          binding.devices.length === 0 || binding.devices.some((device) => !devices.includes(String(device))) ||
+          (binding.bindings !== undefined && (!Array.isArray(binding.bindings) || binding.bindings.some((item) => !isNonEmptyString(item))))) {
+          add(`interface.input[${index}]`, 'interface.input.binding.invalid', 'Each input binding requires an action and supported devices.');
+        }
+      });
+    }
+    if (value.interface.output !== undefined) {
+      const channels = ['audio', 'voice', 'haptics', 'visual'];
+      if (!Array.isArray(value.interface.output)) add('interface.output', 'interface.output.invalid', 'Output channels must be an array.');
+      else value.interface.output.forEach((output, index) => {
+        if (!isRecord(output) || !channels.includes(String(output.channel)) || !isNonEmptyString(output.action)) {
+          add(`interface.output[${index}]`, 'interface.output.channel.invalid', 'Each output channel requires a supported channel and action.');
+        }
+      });
+    }
+  }
   if (!isRecord(value.runtime)) add('runtime', 'runtime.required', 'Runtime target is required.');
   else {
     if (!['web', 'pwa', 'desktop', 'mobile', 'console', 'unspecified'].includes(String(value.runtime.platform))) add('runtime.platform', 'runtime.platform.invalid', 'Unsupported runtime platform.');

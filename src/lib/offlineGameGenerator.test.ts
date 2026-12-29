@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { VISUAL_LEXICON } from './visualLexicon.ts';
 import { Script } from 'node:vm';
 import test from 'node:test';
-import { buildOfflineGamePlan, createOfflineSeed, extractOfflineSemanticFeatures, generateOfflineGame, inferOfflineHumanoidProfile } from './offlineGameGenerator.ts';
+import { analyzeOfflineGamePrompt, buildOfflineGamePlan, createOfflineSeed, extractOfflineSemanticFeatures, generateOfflineGame, inferOfflineHumanoidProfile } from './offlineGameGenerator.ts';
 import { sanitizeSvgBytes } from './svgSanitizer.ts';
 
 test('offline game generation works without provider configuration', () => {
@@ -890,4 +890,260 @@ test('Visual Lexicon plan is carried into offline generator artifacts with promp
   const game = generateOfflineGame({ prompt, seed: 4412, visualTier: 'potato' });
   assert.match(game.engineeringPrompt, /Visual Lexicon v2/);
   assert.match(game.engineeringPrompt, /runtime terms are a plan/i);
+});
+
+test('primary genre wins over incidental secondary asset and mechanic mentions', () => {
+  const shooterBrief = [
+    '# Space Boss Shooter — QEngine Game Generation Brief',
+    'Arcade shooter top-down with enemy patterns, power-ups and multi-phase boss.',
+    'Use tile assets for the HUD inventory; a puzzle-like navigation panel is optional.',
+  ].join(' ');
+  const shooter = buildOfflineGamePlan({ prompt: shooterBrief, seed: 90210 });
+  assert.equal(shooter.archetype, 'arena');
+  assert.equal(shooter.genre, 'Arena Shooter');
+  const generated = generateOfflineGame({ prompt: shooterBrief, seed: 90210 });
+  assert.doesNotMatch(generated.controls.join(' '), /matching tiles/i);
+
+  const puzzleBrief = 'Puzzle match-3 game with a space-shooter visual theme and gem projectiles.';
+  const puzzle = buildOfflineGamePlan({ prompt: puzzleBrief, seed: 90210 });
+  assert.equal(puzzle.archetype, 'puzzle');
+  assert.equal(puzzle.genre, 'Puzzle');
+  assert.equal(puzzle.shooter, false, 'visual shooter wording must not activate shooter controls for a puzzle genre');
+  assert.equal(puzzle.bossShooter, false, 'visual boss/shooter wording must not activate a boss combat contract for a puzzle genre');
+  const puzzleGame = generateOfflineGame({ prompt: puzzleBrief, seed: 90210 });
+  assert.match(puzzleGame.controls.join(' '), /matching tiles/i);
+  assert.doesNotMatch(puzzleGame.controls.join(' '), /hold.*fire|shoot/i);
+});
+
+test('negated genre mentions cannot become the primary offline archetype', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'Create a top-down space shooter, not a puzzle or platformer.',
+    seed: 90211,
+  });
+  assert.equal(plan.archetype, 'arena');
+  assert.equal(plan.genre, 'Arena Shooter');
+});
+
+
+test('Space Boss Shooter compiles to a manual-fire wave and multi-phase boss gameplay contract', () => {
+  const prompt = [
+    'Create a Space Boss Shooter.',
+    'Top-down arcade combat with touch movement, player-fired laser projectiles, enemy formations, power-ups and a multi-phase boss.',
+    'Use small tile assets only for the HUD inventory; do not create a puzzle or matching game.',
+  ].join(' ');
+  const plan = buildOfflineGamePlan({ prompt, seed: 90212 });
+  assert.equal(plan.archetype, 'arena');
+  assert.equal(plan.bossShooter, true);
+
+  const game = generateOfflineGame({ prompt, seed: 90212 });
+  assert.match(game.summary, /top-down boss shooter/i);
+  assert.match(game.controls.join(' '), /hold the playfield to fire/i);
+  assert.match(game.controls.join(' '), /multi-phase boss/i);
+  assert.match(game.htmlGame, /BOSS INCOMING/);
+  assert.match(game.htmlGame, /fireCooldown/);
+  assert.match(game.htmlGame, /hostileShots/);
+  assert.match(game.htmlGame, /boss\.phase/);
+  assert.match(game.htmlGame, /boss\.maxHp/);
+  assert.match(game.htmlGame, /if\(kills>=wave\*8&&!boss&&!bossSpawned\)/);
+  assert.doesNotMatch(game.htmlGame, /kills\+=12/);
+  assert.doesNotMatch(game.controls.join(' '), /matching tiles/i);
+
+  const runtime = game.htmlGame.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
+  assert.ok(runtime, 'generated game must include its executable runtime');
+  assert.doesNotThrow(() => new Script(runtime), 'generated shooter runtime must parse before it is delivered');
+});
+
+
+test('offline prompt preflight asks for a primary genre instead of silently defaulting to arena', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a fun and polished browser game with great visuals.');
+  assert.equal(result.status, 'clarify');
+  assert.equal(result.clarification?.reason, 'missing-primary-genre');
+  assert.ok(result.clarification?.options.includes('Top-down shooter'));
+});
+
+test('offline prompt preflight blocks unsupported racing genre before incidental supported mechanics', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a racing game with puzzle-like navigation tiles and a neon HUD.');
+  assert.equal(result.status, 'clarify');
+  assert.equal(result.clarification?.reason, 'unsupported-primary-genre');
+  assert.match(result.clarification?.question ?? '', /racing/i);
+});
+
+test('offline prompt preflight preserves a supported shooter with incidental tile asset wording', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a Space Boss Shooter, top-down combat with enemy waves. Use tile assets for the HUD inventory.');
+  assert.equal(result.status, 'ready');
+  assert.equal(result.genre, 'Arena Shooter');
+});
+
+test('offline prompt preflight does not confuse a horror-themed shooter with unsupported horror game genre', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a horror-themed top-down shooter with enemy waves.');
+  assert.equal(result.status, 'ready');
+  assert.equal(result.genre, 'Arena Shooter');
+});
+
+
+test('offline prompt preflight asks the user to choose when two primary genres are joined', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a shooter and puzzle game with two equally important gameplay loops.');
+  assert.equal(result.status, 'clarify');
+  assert.equal(result.clarification?.reason, 'conflicting-primary-genres');
+  assert.match(result.clarification?.question ?? '', /Top-down shooter.*Puzzle/i);
+});
+
+test('offline prompt preflight ignores secondary puzzle-like UI mentions in a shooter brief', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt(
+    'Create a Space Boss Shooter with enemy patterns and a multi-phase boss. Use a puzzle-like navigation panel as optional HUD only.',
+  );
+  assert.equal(result.status, 'ready');
+  assert.equal(result.genre, 'Arena Shooter');
+});
+
+test('offline prompt preflight still clarifies closely coordinated primary genre alternatives', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a shooter and puzzle game.');
+  assert.equal(result.status, 'clarify');
+  assert.equal(result.clarification?.reason, 'conflicting-primary-genres');
+});
+
+test('offline prompt preflight treats platformer as unsupported instead of disguising endless runner', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a platformer game with wall jumps and moving platforms.');
+  assert.equal(result.status, 'clarify');
+  assert.equal(result.clarification?.reason, 'unsupported-primary-genre');
+  assert.match(result.clarification?.question ?? '', /platformer/i);
+});
+
+
+test('confirmed endless-runner alternative does not inherit unsupported platformer classification', () => {
+  const game = generateOfflineGame({
+    prompt: ['Create a platformer game with wall jumps and moving platforms.', 'Primary game genre: Endless runner. Treat this as the primary requested genre.'].join('\\n'),
+    seed: 90421,
+  });
+  assert.equal(game.genre, 'Endless Runner');
+  assert.match(game.controls.join(' '), /jump/i);
+});
+
+
+test('offline prompt preflight does not mistake an arena setting for an arena game genre', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const result = analyzeOfflineGamePrompt('Create a heroic knight exploring a forest arena with ancient ruins.');
+  assert.equal(result.status, 'clarify');
+  assert.equal(result.clarification?.reason, 'missing-primary-genre');
+});
+
+
+test('user-confirmed primary genre overrides incidental earlier genre-like words in the original brief', () => {
+  const game = generateOfflineGame({
+    prompt: [
+      'Create a racing game with puzzle-like navigation tiles and a neon HUD.',
+      'Primary game genre: Top-down shooter. Treat this as the primary requested genre.',
+    ].join('\\n'),
+    seed: 90422,
+  });
+  assert.equal(game.genre, 'Arena Shooter');
+  assert.match(game.controls.join(' '), /hold the playfield to fire/i);
+  assert.match(game.htmlGame, /fireCooldown/);
+});
+
+test('offline prompt preflight honors a confirmed supported genre over superseded unsupported genres', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const prompt = [
+    'Create a racing game with puzzle-like navigation tiles and a neon HUD.',
+    'Primary game genre: Top-down shooter. Treat this as the primary requested genre.',
+  ].join('\\n');
+  const result = analyzeOfflineGamePrompt(prompt);
+  assert.equal(result.status, 'ready');
+  assert.equal(result.archetype, 'arena');
+  assert.equal(result.genre, 'Arena Shooter');
+});
+
+test('offline prompt preflight validates the confirmed genre itself instead of silently accepting unsupported overrides', async () => {
+  const { analyzeOfflineGamePrompt } = await import('./offlineGameGenerator.ts');
+  const prompt = [
+    'Create a racing game with a neon HUD.',
+    'Primary game genre: Platformer. Treat this as the primary requested genre.',
+  ].join('\\n');
+  const result = analyzeOfflineGamePrompt(prompt);
+  assert.equal(result.status, 'clarify');
+  assert.equal(result.clarification?.reason, 'unsupported-primary-genre');
+  assert.match(result.clarification?.question ?? '', /platformer/i);
+});
+
+test('offline Visual Lexicon excludes term-level negative constraints from prompt and runtime plans', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'Outdoor forest runner game, no volumetric fog and no ambient occlusion.',
+    seed: 9272,
+    visualTier: 'balanced',
+  });
+  assert.ok(!plan.visualLexicon.selectedTermIds.includes('volumetricFog'));
+  assert.ok(!plan.visualLexicon.selectedTermIds.includes('ambientOcclusion'));
+  assert.ok(!plan.visualLexicon.runtimeTermIds.includes('volumetricFog'));
+  assert.ok(!plan.visualLexicon.runtimeTermIds.includes('ambientOcclusion'));
+});
+test('offline Visual Lexicon tier follows the engine quality profile unless explicitly overridden', () => {
+  const prompt = 'A neon night city racing game with wet streets and a futuristic vehicle';
+  assert.equal(buildOfflineGamePlan({ prompt, seed: 810, qualityPreset: 'low-entry-android' }).visualLexicon.tier, 'potato');
+  assert.equal(buildOfflineGamePlan({ prompt, seed: 810, qualityPreset: 'mid-mobile' }).visualLexicon.tier, 'balanced');
+  assert.equal(buildOfflineGamePlan({ prompt, seed: 810, qualityPreset: 'desktop-ultra' }).visualLexicon.tier, 'cinematic');
+  assert.equal(buildOfflineGamePlan({
+    prompt, seed: 810, qualityPreset: 'desktop-ultra', visualTier: 'potato',
+  }).visualLexicon.tier, 'potato');
+});
+
+
+test('offline generation exposes a bounded versioned Visual Lexicon receipt', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'A rainy neon night city racing game with wet asphalt',
+    seed: 722,
+    qualityPreset: 'low-entry-android',
+  });
+  assert.equal(plan.visualLexicon.lexiconVersion, 2);
+  assert.equal(plan.visualLexicon.tier, 'potato');
+  assert.ok(plan.visualLexicon.promptCharCount <= 900);
+  assert.ok(plan.visualLexicon.runtimeCost <= plan.visualLexicon.runtimeBudget);
+  assert.deepEqual(
+    Object.keys(plan.visualLexicon.implementationModes).sort(),
+    ['baked', 'fake', 'promptOnly', 'real'].sort(),
+  );
+});
+
+
+test('offline Visual Lexicon tag inference honors explicit visual exclusions', () => {
+  const plan = buildOfflineGamePlan({
+    prompt: 'A neon night city racing game, but no neon and no wet asphalt',
+    seed: 812,
+    qualityPreset: 'low-entry-android',
+  });
+  assert.ok(!plan.visualLexicon.negativePrompt.includes('flat neon colors'));
+  assert.ok(!plan.visualLexicon.negativePrompt.includes('mirror-flat surface'));
+});
+
+
+test('offline preflight reports newly recognized but unsupported genres explicitly', () => {
+  const prompts = [
+    ['rhythm game', 'rhythm'],
+    ['turn-based strategy game', 'turn-based strategy'],
+    ['RTS game', 'real-time strategy'],
+    ['card battler deckbuilder', 'card battler'],
+    ['visual novel', 'visual novel'],
+    ['MOBA game', 'MOBA'],
+    ['battle royale game', 'battle royale'],
+    ['party game', 'party game'],
+    ['idle clicker game', 'idle game'],
+    ['sandbox game', 'sandbox'],
+    ['city builder game', 'city builder'],
+    ['metroidvania game', 'metroidvania'],
+    ['horror game', 'horror'],
+    ['stealth game', 'stealth'],
+  ] as const;
+  for (const [prompt, expected] of prompts) {
+    const result = analyzeOfflineGamePrompt(prompt);
+    assert.equal(result.status, 'clarify', prompt);
+    assert.equal(result.clarification?.reason, 'unsupported-primary-genre', prompt);
+    assert.match(result.clarification?.question ?? '', new RegExp(expected, 'i'));
+  }
 });

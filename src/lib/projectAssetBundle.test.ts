@@ -94,6 +94,7 @@ function storedZip(entries: ZipEntryInput[]): Uint8Array {
 
 const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 const PNG_BYTES = Uint8Array.from(Buffer.from(PNG_BASE64, 'base64'));
+const JPEG_BYTES = Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP//Z', 'base64'));
 const ASSET_ID = 'asset_12345678-1234-1234-1234-123456789012';
 const NOW = '2026-12-14T00:00:00.000Z';
 
@@ -220,7 +221,133 @@ describe('bounded project asset ZIP preflight', () => {
   });
 });
 
+function midiSmfBundleFixture(): Uint8Array {
+  return new Uint8Array([
+    0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 13,
+    0, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0, 0, 0xff, 0x2f, 0,
+  ]);
+}
+
 describe('QEngine project asset bundle import/export', () => {
+  it('round-trips validated JPEG image bytes and image preview metadata through the project ZIP bundle', async () => {
+    const imageAsset: QEngineAssetRecord = {
+      id: ASSET_ID,
+      name: 'portrait.jpg',
+      path: `assets/image/${ASSET_ID}.jpeg`,
+      kind: 'image',
+      format: 'jpeg',
+      mimeType: 'image/jpeg',
+      sizeBytes: JPEG_BYTES.byteLength,
+      sha256: await sha256(JPEG_BYTES),
+      importedAt: NOW,
+      source: 'user-import',
+      validation: 'validated',
+      preview: { available: true, mode: 'image' },
+      dependencies: [],
+      width: 1,
+      height: 1,
+    };
+    const manifest: QEngineAssetManifestV1 = {
+      schemaVersion: 'qengine.assets/v1',
+      projectId: 'project_jpeg_roundtrip',
+      updatedAt: NOW,
+      assets: [imageAsset],
+      references: [],
+    };
+    const archive = await createProjectAssetBundle(
+      manifest,
+      new Map([[ASSET_ID, new Blob([toOwnedArrayBuffer(JPEG_BYTES)], { type: 'image/jpeg' })]]),
+    );
+    const parsed = await parseProjectAssetBundle(archive);
+    assert.equal(parsed.files.length, 1);
+    assert.equal(parsed.files[0].asset.format, 'jpeg');
+    assert.deepEqual(parsed.files[0].asset.preview, { available: true, mode: 'image' });
+    assert.equal(parsed.files[0].blob.type, 'image/jpeg');
+    assert.deepEqual(
+      Array.from(new Uint8Array(await parsed.files[0].blob.arrayBuffer())),
+      Array.from(JPEG_BYTES),
+    );
+  });
+
+  it('round-trips validated AAC audio through the project ZIP bundle', async () => {
+    const aacBytes = new Uint8Array([0xff, 0xf1, 0x50, 0x80, 0x00, 0xff, 0xfc]);
+    const audioAsset: QEngineAssetRecord = {
+      id: ASSET_ID,
+      name: 'music.aac',
+      path: `assets/audio/${ASSET_ID}.aac`,
+      kind: 'audio',
+      format: 'aac',
+      mimeType: 'audio/aac',
+      sizeBytes: aacBytes.byteLength,
+      sha256: await sha256(aacBytes),
+      importedAt: NOW,
+      source: 'user-import',
+      validation: 'validated',
+      preview: { available: true, mode: 'audio' },
+      dependencies: [],
+    };
+    const manifest: QEngineAssetManifestV1 = {
+      schemaVersion: 'qengine.assets/v1',
+      projectId: 'project_aac_roundtrip',
+      updatedAt: NOW,
+      assets: [audioAsset],
+      references: [],
+    };
+    const archive = await createProjectAssetBundle(
+      manifest,
+      new Map([[ASSET_ID, new Blob([toOwnedArrayBuffer(aacBytes)], { type: 'audio/aac' })]]),
+    );
+    const parsed = await parseProjectAssetBundle(archive);
+    assert.equal(parsed.files.length, 1);
+    assert.equal(parsed.files[0].asset.format, 'aac');
+    assert.equal(parsed.files[0].blob.type, 'audio/aac');
+    assert.deepEqual(
+      Array.from(new Uint8Array(await parsed.files[0].blob.arrayBuffer())),
+      Array.from(aacBytes),
+    );
+  });
+
+  it('round-trips validated Standard MIDI File event data with lightweight preview metadata', async () => {
+    const midiBytes = midiSmfBundleFixture();
+    const midiAsset: QEngineAssetRecord = {
+      id: ASSET_ID,
+      name: 'score.mid',
+      path: `assets/midi/${ASSET_ID}.midi`,
+      kind: 'midi',
+      format: 'midi',
+      mimeType: 'audio/midi',
+      sizeBytes: midiBytes.byteLength,
+      sha256: await sha256(midiBytes),
+      importedAt: NOW,
+      source: 'user-import',
+      validation: 'validated',
+      preview: { available: true, mode: 'midi' },
+      dependencies: [],
+      durationMs: 500,
+    };
+    const manifest: QEngineAssetManifestV1 = {
+      schemaVersion: 'qengine.assets/v1',
+      projectId: 'project_midi_roundtrip',
+      updatedAt: NOW,
+      assets: [midiAsset],
+      references: [],
+    };
+    const archive = await createProjectAssetBundle(
+      manifest,
+      new Map([[ASSET_ID, new Blob([toOwnedArrayBuffer(midiBytes)], { type: 'audio/midi' })]]),
+    );
+    const parsed = await parseProjectAssetBundle(archive);
+    assert.equal(parsed.files[0].asset.kind, 'midi');
+    assert.equal(parsed.files[0].asset.format, 'midi');
+    assert.deepEqual(parsed.files[0].asset.preview, { available: true, mode: 'midi' });
+    assert.equal(parsed.files[0].blob.type, 'audio/midi');
+    assert.deepEqual(
+      Array.from(new Uint8Array(await parsed.files[0].blob.arrayBuffer())),
+      Array.from(midiBytes),
+    );
+  });
+
   it('imports a standard DEFLATE archive emitted by JSZip', async () => {
     const manifest = await bundleManifest();
     const zip = new JSZip();

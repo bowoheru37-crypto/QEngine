@@ -90,6 +90,7 @@ test('local video generation submits and polls a native async job, then validate
     steps: 6,
     preferNativeHighNoise: true,
     seed: 1234,
+    visualTier: 'potato',
     fetchImpl: fetchMock,
     onProgress: (status) => progress.push(status),
   });
@@ -109,6 +110,7 @@ test('local video generation submits and polls a native async job, then validate
   assert.equal(body.seed, 1234);
   assert.equal(body.output_format, 'webm');
   assert.match(String(body.prompt), /Visual Lexicon v2/);
+  assert.match(String(body.prompt), /potato;/);
   assert.match(String(body.prompt), /silver ranger/i);
   assert.match(String(body.negative_prompt), /subtitles/i);
   assert.match(String(body.negative_prompt), /plastic skin/i);

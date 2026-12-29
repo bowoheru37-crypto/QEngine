@@ -37,6 +37,7 @@ import {
   type PersistedAuthSnapshot,
 } from './lib/authSessionPersistence';
 import { getApiUrl, isStaticPagesWithoutBackend } from './lib/apiBase';
+import { getUserFacingErrorMessage } from './lib/userFacingErrors';
 import { isFirebaseConfigured, shouldRequireGoogleAuthBeforeGenerate } from './lib/firebaseConfig';
 import { cloudDocToGeneratedGame } from './lib/gameMappers';
 import type { ConsoleLogEntry, UniversalGameDnaDocument } from './lib/workspaceAdapter';
@@ -84,6 +85,13 @@ export function App() {
 
   // Screen 1: Single Prompt + Multi-Format Attached Game Assets
   const [prompt, setPrompt] = useState('');
+  const [gameClarification, setGameClarification] = useState<{
+    prompt: string;
+    question: string;
+    options: string[];
+    selected: string;
+    generationOptions?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; localMemoryContext?: string; localOnly?: boolean; localRefinementContext?: string };
+  } | null>(null);
   const [submittedPrompt, setSubmittedPrompt] = useState('');
   const [attachedAssets, setAttachedAssets] = useState<BundledGameAsset[]>([]);
 
@@ -249,10 +257,10 @@ export function App() {
         notify('ok', `${parsedBatch.length} aset siap dipakai generator.`);
       }
       if (errors.length > 0) {
-        notify('err', errors[0]);
+        notify('err', getUserFacingErrorMessage(errors[0], 'Sebagian aset belum dapat dibaca. Periksa format file lalu coba lagi.'));
       }
     } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Gagal memuat parser aset.');
+      notify('err', getUserFacingErrorMessage(err, 'Parser aset belum dapat memproses file ini.'));
     }
   }, [attachedAssets.length, notify]);
 
@@ -463,15 +471,20 @@ export function App() {
       activeTab === 'arcade' ||
       activeTab === 'engine';
 
+    let deferredAuthTimer: number | null = null;
     if (needsImmediateAuth) {
-      // Firebase is not needed to render the guest generator or use offline
-      // procedural generation. Load it only for persisted sessions, redirects,
-      // or an explicit auth-gated workflow such as opening the Studio menu or entering Arcade/Engine.
+      // Explicit account workflows and known sessions take priority.
       startAuth();
+    } else if (isFirebaseConfigured()) {
+      // Restore Firebase's own persisted SDK session even when the non-secret
+      // UI snapshot is missing (for example after storage cleanup or upgrade).
+      // Keep the initial guest shell unblocked and the SDK in its own chunk.
+      deferredAuthTimer = window.setTimeout(startAuth, 1800);
     }
 
     return () => {
       cancelled = true;
+      if (deferredAuthTimer !== null) window.clearTimeout(deferredAuthTimer);
     };
   }, [authModalOpen, menuOpen, activeTab, view, authRedirectPending, persistedSession, pendingGeneration, notify]);
 
@@ -676,7 +689,7 @@ export function App() {
       const data = ev.data as { type?: string; level?: string; message?: string; score?: number } | null;
       if (data?.type === 'qengine-runtime-error' && data.message) {
         appendConsoleLog({ level: 'error', source: 'iframe', message: data.message.slice(0, 220) });
-        notify('err', `Error runtime game: ${data.message.slice(0, 120)}`);
+        notify('err', getUserFacingErrorMessage(data.message, 'Game mengalami gangguan saat berjalan. Muat ulang game lalu coba lagi.'));
         if (engineSettings.telemetryOptIn && !isStaticPagesWithoutBackend()) {
           void fetch(getApiUrl('/api/engine/telemetry'), {
             method: 'POST',
@@ -776,7 +789,7 @@ export function App() {
   ): Promise<boolean> => {
     try {
       const { generateOfflineGame } = await import('./lib/offlineGameGenerator');
-      const generated = generateOfflineGame({ prompt: promptToUse, localMemoryContext, localRefinementContext });
+      const generated = generateOfflineGame({ prompt: promptToUse, localMemoryContext, localRefinementContext, qualityPreset: engineSettings.qualityPreset });
       generated.projectId = createAssetProjectId();
       const seenAssetIds = new Set<string>();
       generated.bundledAssets = [...assets, ...(generated.bundledAssets ?? [])]
@@ -797,13 +810,13 @@ export function App() {
         id: 'offline-generation',
         status: 'done',
         label: 'Generator lokal selesai',
-        detail: `Prototipe ${generated.genre} dibuat dengan Canvas 2D dan variasi prosedural. Tidak ada permintaan ke provider AI.`,
+        detail: `Game ${generated.genre} siap dimainkan dan dibuat langsung di perangkat ini.`,
       }]);
       setView('workspace');
       notify('ok', 'Mode offline: prototipe playable dibuat secara lokal tanpa biaya provider AI.');
       return true;
     } catch (error) {
-      notify('err', error instanceof Error ? error.message : 'Generator lokal QEngine gagal.');
+      notify('err', 'Game belum berhasil dibuat. Periksa kembali ide game Anda, lalu coba lagi.');
       setView('home');
       return false;
     }
@@ -844,15 +857,33 @@ export function App() {
       });
       notify('ok', `API key pribadi diperbarui (${rotated.keyPrefix}••••${rotated.keyLast4}, v${rotated.keyVersion}).`);
     } catch (error) {
-      notify('err', error instanceof Error ? error.message : 'Gagal memperbarui API key.');
+      notify('err', getUserFacingErrorMessage(error, 'API key belum dapat diperbarui. Periksa koneksi akun lalu coba lagi.'));
     }
   }, [user, notify]);
 
   const runGenerationRequest = useCallback(async (
     promptToUse: string,
-    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean; localMemoryContext?: string; localOnly?: boolean; localRefinementContext?: string }
+    options?: { useSearchGrounding?: boolean; assets?: BundledGameAsset[]; bypassAuthGate?: boolean; localMemoryContext?: string; localOnly?: boolean; localRefinementContext?: string; skipOfflinePreflight?: boolean }
   ) => {
     const assetsToUse = options?.assets ?? attachedAssets;
+    const askOfflineClarification = async (): Promise<boolean> => {
+      const { analyzeOfflineGamePrompt } = await import('./lib/offlineGameGenerator');
+      const analysis = analyzeOfflineGamePrompt(promptToUse);
+      if (analysis.status !== 'clarify' || !analysis.clarification) return false;
+      setGameClarification({
+        prompt: promptToUse,
+        question: analysis.clarification.question,
+        options: [...analysis.clarification.options],
+        selected: analysis.clarification.options[0] ?? '',
+        generationOptions: options,
+      });
+      setActiveTab('generator');
+      setView('home');
+      return true;
+    };
+    if (!options?.skipOfflinePreflight && (options?.localOnly || isStaticPagesWithoutBackend())) {
+      if (await askOfflineClarification()) return;
+    }
     setActiveTab('generator');
     setSubmittedPrompt(promptToUse);
     setGameScore(0);
@@ -911,12 +942,13 @@ export function App() {
           res.status === 429 ||
           (res.status === 503 && /AI_PROVIDER_NOT_CONFIGURED|GEMINI_API_KEY_MISSING|OPENAI_API_KEY_MISSING|provider AI/i.test(providerError));
         if (canUseOfflineFallback) {
+          if (!options?.skipOfflinePreflight && await askOfflineClarification()) return;
           await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '', options?.localRefinementContext ?? '');
           return;
         }
         if (res.status === 401 && isFirebaseConfigured()) {
           setPendingGeneration({ prompt: promptToUse, options });
-          setAuthModalError(errData.message || 'Silakan login dengan Google untuk melanjutkan pembuatan game.');
+          setAuthModalError(getUserFacingErrorMessage(errData.message, 'Silakan login dengan Google untuk melanjutkan pembuatan game.'));
           setAuthModalOpen(true);
         } else if (res.status === 404 || res.status === 405) {
           notify(
@@ -924,7 +956,7 @@ export function App() {
             'Endpoint AI tidak tersedia pada host statis ini. Atur VITE_QENGINE_API_BASE_URL untuk menghubungkan backend QEngine.'
           );
         } else {
-          notify('err', errData.message || errData.error || 'Gagal membuat game. Coba lagi.');
+          notify('err', getUserFacingErrorMessage(errData.message || errData.error, 'Game belum dapat dibuat. Coba lagi atau gunakan generator lokal.'));
         }
         setView('home');
         return;
@@ -971,7 +1003,7 @@ export function App() {
         } else if (eventName === 'error') {
           const errPayload = JSON.parse(dataLine) as { error?: string };
           errored = true;
-          notify('err', errPayload.error || 'Gagal menghasilkan game.');
+          notify('err', getUserFacingErrorMessage(errPayload.error, 'Game belum dapat dihasilkan. Coba lagi atau gunakan generator lokal.'));
           setView('home');
         }
       };
@@ -998,6 +1030,7 @@ export function App() {
     } catch (err) {
       const isAbort = err instanceof DOMException && err.name === 'AbortError';
       if (!isAbort && err instanceof TypeError) {
+        if (!options?.skipOfflinePreflight && await askOfflineClarification()) return;
         await createOfflineGameAndOpen(promptToUse, assetsToUse, options?.localMemoryContext ?? '', options?.localRefinementContext ?? '');
       } else {
         notify(
@@ -1027,6 +1060,7 @@ export function App() {
     }
 
     if (options?.localOnly || isStaticPagesWithoutBackend()) {
+      setGameClarification(null);
       await runGenerationRequest(promptToUse, options);
       return;
     }
@@ -1279,6 +1313,10 @@ export function App() {
           assets: assetsToUse,
           currentGame: {
             title: activeGame.title,
+            genre: activeGame.genre,
+            summary: activeGame.summary,
+            controls: activeGame.controls,
+            promptUsed: activeGame.promptUsed,
             htmlGame: activeGame.htmlGame,
             godotMainScene: activeGame.godotMainScene,
             godotMainScript: activeGame.godotMainScript,
@@ -1296,7 +1334,7 @@ export function App() {
         godotMainScript?: string;
       };
       if (!res.ok || !data.htmlGame) {
-        notify('err', data.message || data.error || 'Gagal memperbarui game.');
+        notify('err', getUserFacingErrorMessage(data.message || data.error, 'Game belum dapat diperbarui. Silakan coba lagi.'));
         appendConsoleLog({ level: 'error', source: 'ai', message: data.message || data.error || 'AI refine gagal.' });
         return;
       }
@@ -1369,7 +1407,7 @@ export function App() {
       });
       const data = (await res.json()) as { error?: string; audioBase64?: string; mimeType?: string };
       if (!res.ok || !data.audioBase64) {
-        notify('err', data.error || 'Gagal memutar suara intro.');
+        notify('err', getUserFacingErrorMessage(data.error, 'Audio intro belum dapat dibuat. Silakan coba lagi.'));
         return;
       }
       const url = `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`;
@@ -1420,7 +1458,7 @@ export function App() {
       setMenuOpen(false);
       notify('ok', cloudPublicOnSave ? 'Game disimpan ke Cloud (Publik).' : 'Game disimpan ke Cloud (Privat).');
     } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Gagal menyimpan ke Cloud.');
+      notify('err', getUserFacingErrorMessage(err, 'Game belum dapat disimpan ke Cloud. Periksa koneksi dan akses akun.'));
     } finally {
       setSavingCloud(false);
     }
@@ -1433,7 +1471,7 @@ export function App() {
       await refreshSavedGames();
       notify('ok', 'Game dihapus.');
     } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Gagal menghapus.');
+      notify('err', getUserFacingErrorMessage(err, 'Game belum dapat dihapus. Periksa koneksi dan akses akun.'));
     }
   };
 
@@ -1444,7 +1482,7 @@ export function App() {
       await refreshSavedGames();
       notify('ok', nextPublic ? 'Game dipublikasikan ke Community Arcade.' : 'Game diubah menjadi Privat.');
     } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Gagal mengubah visibilitas.');
+      notify('err', getUserFacingErrorMessage(err, 'Visibilitas game belum dapat diubah. Coba lagi.'));
     }
   };
 
@@ -1613,7 +1651,7 @@ export function App() {
               <textarea
                 rows={3}
                 value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
+                onChange={(e) => { setPrompt(e.target.value); setGameClarification(null); }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -1686,6 +1724,46 @@ export function App() {
                 </div>
               )}
             </form>
+
+            {gameClarification && (
+              <section
+                aria-label="Konfirmasi spesifikasi game"
+                className="rounded-xl border border-amber-300/70 dark:border-amber-700/60 bg-amber-50/80 dark:bg-amber-950/20 p-3 space-y-3"
+              >
+                <p className="text-sm font-semibold leading-snug">{gameClarification.question}</p>
+                <select
+                  value={gameClarification.selected}
+                  onChange={(event) => setGameClarification((current) => current ? { ...current, selected: event.target.value } : current)}
+                  className="w-full min-h-11 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0e1625] px-3 text-sm"
+                  aria-label="Genre offline yang dipilih"
+                >
+                  {gameClarification.options.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGameClarification(null)}
+                    className="min-h-10 flex-1 rounded-lg border border-slate-300 dark:border-slate-700 px-3 text-xs font-semibold"
+                  >
+                    Ubah prompt
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!gameClarification.selected}
+                    onClick={() => {
+                      const clarifiedPrompt = [gameClarification.prompt, '', `Primary game genre: ${gameClarification.selected}. Treat this as the primary requested genre.`].join(String.fromCharCode(10));
+                      const generationOptions = gameClarification.generationOptions;
+                      setPrompt(clarifiedPrompt);
+                      setGameClarification(null);
+                      void runGenerationRequest(clarifiedPrompt, { ...generationOptions, skipOfflinePreflight: true });
+                    }}
+                    className="min-h-10 flex-1 rounded-lg bg-[#a4f36c] px-3 text-xs font-bold text-[#09121e] disabled:opacity-40"
+                  >
+                    Konfirmasi &amp; buat
+                  </button>
+                </div>
+              </section>
+            )}
 
             <div className="flex flex-col items-center justify-center gap-2">
               <button
@@ -1810,6 +1888,7 @@ export function App() {
               />
               <AssetStudioView
                 activeGame={activeGame}
+                qualityPreset={engineSettings.qualityPreset}
                 onLoadStarter={() => loadStarterIntoState(false)}
                 onNotify={notify}
                 attachedAssets={attachedAssets}
@@ -1855,7 +1934,7 @@ export function App() {
                     await saveUserEngineSettings(engineSettings);
                     notify('ok', 'Profil QEngine disimpan ke Cloud Firestore.');
                   } catch (err) {
-                    notify('err', err instanceof Error ? err.message : 'Gagal menyinkronkan profil QEngine.');
+                    notify('err', getUserFacingErrorMessage(err, 'Profil QEngine belum dapat disinkronkan ke Cloud.'));
                   }
                 }}
                 onLoadCloudSettings={async () => {
@@ -1869,7 +1948,7 @@ export function App() {
                       notify('ok', 'Belum ada profil tersimpan di Cloud.');
                     }
                   } catch (err) {
-                    notify('err', err instanceof Error ? err.message : 'Gagal memuat profil dari Cloud.');
+                    notify('err', getUserFacingErrorMessage(err, 'Profil QEngine belum dapat dimuat dari Cloud.'));
                   }
                 }}
                 onNotify={notify}
@@ -1984,7 +2063,7 @@ export function App() {
             onDownloadGodot={() => {
               void import('./lib/godotZip').then(({ downloadGodotZip }) => downloadGodotZip(activeGame))
                 .then(() => notify('ok', 'Paket Godot berhasil diunduh.'))
-                .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Paket Godot belum valid.'));
+                .catch((error: unknown) => notify('err', getUserFacingErrorMessage(error, 'Paket Godot belum dapat diekspor. Periksa aset lalu coba lagi.')));
               setMenuOpen(false);
             }}
             onDownloadHtml={() => {
@@ -2007,7 +2086,7 @@ export function App() {
                   })
                 )
                 .then(() => notify('ok', 'Paket PWA (.zip) berhasil diunduh.'))
-                .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Gagal mengekspor paket PWA.'));
+                .catch((error: unknown) => notify('err', getUserFacingErrorMessage(error, 'Paket PWA belum dapat diekspor. Coba lagi.')));
               setMenuOpen(false);
             }}
             onDownloadWebAv={() => {
@@ -2020,7 +2099,7 @@ export function App() {
                   })
                 )
                 .then(() => notify('ok', 'Paket Web AV Multi-File (.zip) berhasil diunduh.'))
-                .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Gagal mengekspor paket Web AV.'));
+                .catch((error: unknown) => notify('err', getUserFacingErrorMessage(error, 'Paket Web belum dapat diekspor. Coba lagi.')));
               setMenuOpen(false);
             }}
             onDownloadDesktop={() => {
@@ -2033,7 +2112,7 @@ export function App() {
                   })
                 )
                 .then(() => notify('ok', 'Paket Desktop Electron/Tauri (.zip) berhasil diunduh.'))
-                .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Gagal mengekspor paket Desktop.'));
+                .catch((error: unknown) => notify('err', getUserFacingErrorMessage(error, 'Paket Desktop belum dapat diekspor. Coba lagi.')));
               setMenuOpen(false);
             }}
             onDownloadCapacitor={() => {
@@ -2046,7 +2125,7 @@ export function App() {
                   })
                 )
                 .then(() => notify('ok', 'Paket Android Capacitor (.zip) berhasil diunduh.'))
-                .catch((error: unknown) => notify('err', error instanceof Error ? error.message : 'Gagal mengekspor paket Android Capacitor.'));
+                .catch((error: unknown) => notify('err', getUserFacingErrorMessage(error, 'Paket Android belum dapat diekspor. Coba lagi.')));
               setMenuOpen(false);
             }}
             onGenerateTts={() => { setMenuOpen(false); void handleGenerateTts(); }}

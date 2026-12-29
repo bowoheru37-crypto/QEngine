@@ -3,8 +3,8 @@
 > Current continuation point for Mungil work in QEngine. Use the canonical toolchain, typed-functions contract, execution ledger and chronological log below. Do not revive or copy older branch implementations without a file- and behavior-level comparison.
 
 - Repository: https://github.com/bowoheru37-crypto/QEngine
-- Current repository authority: `main` (QEngine audit baseline `803a2c6764895661342de9f2561de9c45af121a8`; see the Web Execution Ledger for the live head and CI state).
-- Active Mungil integration PR: **none**. PR [#79 — Mungil Workbench](../pull/79) was merged on 2026-12-15 (`40ed88edeb5dbfe4e67d992856449f8e4df5a150`).
+- Current repository authority: `main`; current integration review surface is Draft PR [#122](../pull/122), branch `integration/qengine-pr119-pr120-reconcile`, code/test head `9e91c2e4aafdfd671637c679ac4ac6d96960f089` and documentation head `c90da2fb7509040aac9d8cbb2769b5c9c2f0ab45` (both six-workflow sets passed; see the Web Execution Ledger for release gates).
+- There is no standalone Mungil PR. Mungil UI continuity and related integration checks are included in the combined PR #122; the previously merged PR [#79 — Mungil Workbench](../pull/79) remains the production workbench baseline.
 - Historical source PR: [#38 — Mungil VM and Workbench](../pull/38) (closed unmerged; retain as historical evidence, not an active integration gate).
 - Tracking issue: [#30 — Mungil Language/WASM toolchain](../issues/30) remains OPEN for the remaining module/import, source-map debugging and external host capability ABI work.
 - Historical selective integration branch: `integration/mungil-workbench-mainline`; do not revive it without a fresh mainline comparison.
@@ -84,3 +84,17 @@ Historical pushed CI code head: `b814a26f199694d22136c5d2ec15f42d4189d019` (PASS
 - Issue #30 remains open for multi-file module resolution, source-map debugging and external host capability ABI adapters. Existing typed-to-MGB2/WASM32/C99 lowering is documented as implemented; it must still be revalidated against the current exact mainline CI before a release claim.
 - The local workspace verification dated 2026-12-23 is historical evidence, not a substitute for current exact-head CI or physical-device acceptance.
 - Current repository-wide blockers, PR #115 and CI conclusions are maintained only in `docs/WEB_EXECUTION_LEDGER.md`; this handoff does not duplicate the live status table.
+
+
+## 6. Web IDE / ecosystem continuation audit — 2026-12-28
+
+- Current integration audit re-confirmed the ownership map above. The production toolchain, experimental typed frontend, typed compiler/runtime and browser workbench are distinct canonical owners; do not add a second parser/compiler/VM/IR/workbench.
+- The web-first completion policy defers broad compiler/runtime/engine expansion. Existing Mungil functionality must be integrated and validated in the browser product before any additional language feature is proposed. Issue #30 remains the tracking owner for staged module/import resolution, source-map debugging and external host capability ABI work.
+- The existing Web IDE uses the canonical workspace adapter and Mungil toolchain. Its next acceptance gates are project/source persistence and reopen, file/tab switching, bounded compile/run failure and cancellation recovery, accessible developer diagnostics, and mobile layout/interaction. Do not infer these from compilation unit tests alone.
+- Exact-head automated CI for PR #120's pre-documentation head `06c87d67336d67925e572b6d2f6915d5a90b507d` passed all six workflow families (Validate `52220826280`, E2E `52220826307`, Agent API `52220826286`, MCP `52220826278`, Secret Scanning `52220826312`, Build/Deploy `52220826290`). This evidence is historical once the next documentation commit lands; refresh CI on the resulting SHA.
+- Do not revive closed-unmerged PR #38 or treat 2026-12-23 local unit/bundle results as current-head acceptance. Preserve MGB1 compatibility and the no-arbitrary-imported-WASM-execution boundary.
+
+
+## 2026-12-28 — Mungil Workbench status copy integration
+
+The existing Workbench status channel now uses concise Indonesian user-facing messages for compile/run success, mode changes, preset selection, import/export and failures. Raw exception/compiler messages and implementation identifiers are not shown in the ordinary status surface. Detailed technical inspection remains in the existing developer-facing inspection panes. This is a presentation-only refinement: compiler, VM, bytecode, WASM, import validation and sandbox behavior are unchanged. Source changes originated on PR #119 and are included in the combined integration branch; exact-head Validate and desktop/mobile E2E are required before acceptance.

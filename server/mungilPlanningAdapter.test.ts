@@ -102,3 +102,38 @@ test('integration helper fails open on malformed prompts and preserves explicit 
   assert.equal(getOptionalBrowserPlanningGuidance('   ', { enabled: true, includeGodot: false }), null);
   assert.equal(getOptionalBrowserPlanningGuidance(null as unknown as string, { enabled: true, includeGodot: false }), null);
 });
+
+test('browser planning passes validated semantic coverage for all prompt domains into generation guidance', () => {
+  const prompt = 'Build a 2D horror stealth adventure with a forest scene, side-view camera, collision physics, enemy AI and NPC behavior trees, ambient sound and music, health HUD, inventory menu, touch and keyboard controls, survive and rescue the villagers.';
+  const result = createBrowserPlanningResult(prompt);
+  assert.equal(result.eligible, true);
+  assert.ok(result.scenes.includes('forest'));
+  assert.ok(result.camera.includes('side_view'));
+  assert.ok(result.physics.includes('collision'));
+  assert.ok(result.ai.includes('enemy_ai'));
+  assert.ok(result.ai.includes('npc'));
+  assert.ok(result.gameDNA.ai.some((agent) => agent.actor === 'enemy'));
+  assert.equal(result.gameDNAValid, true);
+  assert.ok(result.audio.includes('ambience'));
+  assert.ok(result.hud.includes('health'));
+  assert.ok(result.ui.includes('inventory'));
+  assert.ok(result.io.includes('touch'));
+  assert.ok(result.objectives.includes('survive'));
+  assert.equal(result.gameDNA.schema, 'qengine.universal-game-dna/v1');
+  assert.ok(result.semanticCoverage.observed.includes('game-dimension:2D'));
+  for (const signal of ['scenes: forest', 'Camera: side_view', 'AI/NPC: npc', 'HUD: health', 'input/output: keyboard']) {
+    assert.ok(result.guidance.includes(signal), `Missing generation guidance: ${signal}`);
+  }
+});
+
+ 
+test('browser planner accepts 2D gameplay with separately requested 3D models and scenes', () => {
+  const result = createBrowserPlanningResult('Create a 2D adventure game with 3D character models and a 3D forest scene.');
+  assert.equal(result.eligible, true);
+  assert.equal(result.dimension, '2D');
+  assert.deepEqual(result.modelDimensions, ['3D']);
+  assert.deepEqual(result.sceneDimensions, ['3D']);
+  assert.equal(result.gameDNA.runtime.dimension, '2D');
+  assert.ok(result.guidance.includes('model dimensions: 3D'));
+  assert.ok(result.guidance.includes('scene dimensions: 3D'));
+});

@@ -107,6 +107,11 @@ const BUILT_IN_AI_SKILL_NOTES: readonly AiLearningNote[] = [
     content: 'Route by task capability, model availability, device memory and runtime support. Strict offline mode must fail closed: no hosted fallback, remote model download, API key or metered request. Keep model weights user-owned and license-reviewed, run inference off the frame/UI thread, enforce memory/output limits and preserve a deterministic procedural fallback.',
     tags: ['local', 'model', 'runtime', 'offline', 'device', 'memory', 'provider', 'privacy'], createdAt: 0, updatedAt: 0,
   },
+  {
+    id: 'skill-visual-lexicon-v2', kind: 'skill-note', title: 'Canonical Visual Lexicon v2 integration',
+    content: 'Use QEngine Visual Lexicon v2 in src/lib/visualLexicon.ts; never duplicate its terms. Match whole tokens and honor negation before preset/role defaults. Profiles: low-entry-android→potato, mid-mobile→balanced, desktop-ultra→cinematic; Low-RAM may lower tier. Separate promptable/runtime-only terms and fake/baked/real/prompt-only modes. Use role-aware terms; sprite-sheet format alone does not imply a humanoid. Verify runtime/model support before claiming effects.',
+    tags: ['visual-lexicon', 'role', 'promptable', 'runtime', 'tier', 'negation', 'pbr', 'asset'], createdAt: 0, updatedAt: 0,
+  },
 ];
 const NOTE_KINDS = new Set<AiLearningNoteKind>([
   'preference', 'workflow', 'art-technique', 'fact', 'decision', 'pattern', 'pitfall', 'reference', 'skill-note',
@@ -146,8 +151,31 @@ function tokens(value: string, limit = 48): string[] {
   )].slice(0, limit);
 }
 
+const RETRIEVAL_TOKEN_ALIASES: Readonly<Record<string, string>> = {
+  arah: 'direction',
+  delapan: 'eight',
+  kamera: 'camera',
+  perspektif: 'perspective',
+  tangan: 'hand',
+  kiri: 'left',
+  kanan: 'right',
+  konsisten: 'consistent',
+  siluet: 'silhouette',
+  pencahayaan: 'lighting',
+  tekstur: 'texture',
+  ubin: 'tile',
+  lembar: 'sheet',
+  jahitan: 'seam',
+  bayangan: 'shadow',
+  musik: 'music',
+  suara: 'sound',
+  animasi: 'animation',
+  lingkungan: 'environment',
+};
+
 function retrievalTokenSequence(value: string, limit = 128): string[] {
   return (value.toLocaleLowerCase('id').match(/[\p{L}\p{N}]{2,}/gu) ?? [])
+    .map((token) => RETRIEVAL_TOKEN_ALIASES[token] ?? token)
     .filter((token) => !MEMORY_STOP_WORDS.has(token))
     .slice(0, limit);
 }

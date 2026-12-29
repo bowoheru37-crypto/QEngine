@@ -1,7 +1,7 @@
 # QEngine Web Consolidation Roadmap
 
 **Status:** Web-only delivery is the sole active scope. Incremental merges are permitted per independently accepted work unit; W0–W7 remain the overall production-readiness gates. Historical implementation/CI milestones are retained as evidence, not as proof of current production readiness.
-**Active Web delivery path:** reuse `integration/asset-workspace-mainline`; keep one Web PR open at a time, merge bounded accepted units, then synchronize this branch to the new `main` before opening the next meaningful PR. PR #37 is closed without merge and retained as historical evidence. Do not create parallel Web branches.
+**Active Web delivery path (2026-12-28):** single combined Draft PR #122 on `integration/qengine-pr119-pr120-reconcile`. Standalone PRs #119/#120 are closed as superseded; branches and commit history are retained. Do not merge parent branches separately. Keep `main` unchanged until combined exact-head CI and manual release gates pass. Do not revive the historical `integration/asset-workspace-mainline` path without a new explicit reconciliation.
 **Primary application:** root Vite/React application, with `src/` as the maintained web application source; `apps/qengine-prompt-studio/` remains a legacy static PWA pending explicit parity and retirement gates.
 
 ## Product and architecture decisions
@@ -619,3 +619,80 @@ Photorealistic parity with premium hosted models is not claimed. Procedural asse
 6. Physical low-entry Android RAM/CPU/thermal/cancellation/recovery profiling (#112).
 
 These are not silently marked complete. Keep the linked issues open until evidence is attached. Do not claim frontier-provider visual parity or autonomous model-weight learning.
+
+ 
+## 2026-12-28 — P0 prompt-to-game semantic fidelity (#118)
+
+**Observed production defect:** Android static-site generation turned a Space Boss Shooter request into a match-tile puzzle. Root cause includes an offline classifier that prioritized any puzzle/tile keyword over an earlier primary shooter intent, and a fallback limited to four gameplay archetypes.
+
+**Immediate correction under PR:** choose the earliest positive explicit genre phrase, apply negation handling, remove generic `tile` as a puzzle signal, and add direct regression tests for the supplied brief.
+
+**Remaining release gate:** do not claim complete prompt understanding until each requested genre either maps to verified genre-specific playable mechanics or returns an explicit unsupported-capability report. Space Boss Shooter must include manual/touch firing, bounded projectiles, enemy waves, boss phase state machine and appropriate HUD; it must never silently become a puzzle. Add output-level semantic coverage checks and real browser/device tests. See open issue #118.
+
+
+## 2026-12-28 — Gameplay generator semantic fidelity: first playable shooter contract
+
+**Implemented on PR #119 branch:** explicit shooter intent now routes to a manual-fire shooter runtime instead of generic arena auto-target combat. Boss-shooter prompts additionally compile enemy waves, player projectiles, collision/damage, score progression, boss health and three boss attack phases into the generated game.
+
+**Verification added:** exact prompt fixture from the supplied Space Boss Shooter evidence; assertions cover shooter/boss contract, player-fired controls, enemy wave/boss runtime features and generated JavaScript parseability. The output metadata is aligned with implemented mechanics.
+
+**Still open:** broaden the genre compiler with explicit per-genre contracts (not one generic arena template), semantic coverage/unsupported-feature reporting, generated runtime behavior tests, all relevant browser E2E and physical Android profiling. Do not merge or close #118 until those gates pass.
+
+## 2026-12-28 — User clarification before offline fallback
+
+The offline/static generator now runs a prompt preflight before generation. When the primary genre is absent or an unsupported genre is requested, QEngine asks the user to choose an actually supported offline gameplay type rather than silently generating an arena prototype. The selector is compact and mobile-first; the chosen genre is recorded in the effective prompt. The list deliberately calls the existing jump-obstacle runtime an **Endless runner**, not a full platformer. Regression tests cover vague prompts, racing, shooter prompts with incidental tile assets, and horror-themed shooters.
+
+Next release gates: additional independent genre runtimes; a generated specification/coverage report; behavioral gameplay tests (not source-string-only assertions); mobile browser and physical low-end Android verification; and evidence that each genre produces distinct gameplay rather than a visual reskin.
+
+## 2026-12-28 — Online/offline gameplay fidelity gates
+
+Online generation now receives the canonical concept-analysis signals as a structured semantic brief and is explicitly instructed to implement mechanics as real stateful behavior. The server validator receives the original prompt and applies targeted shooter/boss-shooter checks to both first-pass and refinement output, rejecting incompatible genre labels or missing firing/projectile/boss-phase/wave markers. The offline clarification preflight is enforced in direct static generation and both HTTP/network fallback paths. A mobile Playwright test covers unsupported racing intent on an unavailable backend.
+
+Remaining release gates: expand semantic runtime contracts to each supported genre; test real player input, state transitions, objectives and win/loss; inspect output visually on desktop and low-entry Android; and report unsupported features instead of implying they are implemented. Static keyword checks are only a guardrail, not a substitute for playtesting.
+
+## 2026-12-28 — Generator integrity and refinement contract checkpoint
+
+The current delivery adds a refinement semantic guard using the existing gameplay validator and original game brief; explicit genre switches are recognized in English and Indonesian while secondary theme/mechanic requests preserve the current genre. The same branch sanitizes generation errors/progress for end users and fixes the boss-wave kill-threshold progression. No new generator or dependency was introduced.
+
+Exact code/test head \`3a7f065182d57eb1c25ce3e428a2383e51544002\` is 71 commits ahead / 0 behind main and all six PR workflow families pass. Lighthouse median Performance 99, median LCP 1,895.1 ms, CLS/TBT zero, unused JS reduction 63.96%, and guest-route Firebase Auth transfer zero. See the Development Log and Execution Ledger for detailed run IDs and test counts.
+
+Next gates remain: generated gameplay behavioral acceptance and semantic coverage across genres; human visual review; physical low-entry Android profiling; live user-owned model smoke; Godot editor material import/save/reopen. Do not merge or close #118 based only on automated checks.
+
+
+## 2026-12-28 — UI error safety and ecosystem continuation
+
+A single pure user-facing error mapper now protects ordinary UI notifications from structured Firestore JSON, SDK codes, stack traces, document paths, auth metadata and raw provider errors. The App's asset/runtime/generation/refinement/cloud/profile/export paths use this shared boundary. Four regression tests are part of the existing planning-adapter suite. Internal Firestore diagnostic payload PII redaction remains a distinct follow-up; the UI mapper is not a substitute for fixing diagnostic logging at source.
+
+Exact code/test head \`ad5895c99f0da19c61c187eb1abeb02bc8f35697\` passed all six PR workflows. Planning tests 386/386; world docs 48/48; Mungil offline-video 14/14; extra contracts 2/2; asset identity 71/71. Lighthouse Performance median 99, median LCP 1,917.6 ms, CLS/TBT zero, unused JS reduced 62.15%, and guest-route Firebase Auth transfer zero.
+
+Next gates remain: redact PII in diagnostic logs; physical low-entry Android profiling; gameplay behavior/perceptual review and broader genre semantic coverage; approved production API host and deployment; live user-owned local-model inference; real Godot editor PBR round-trip. Keep release gates distinct from CI evidence.
+
+
+## 2026-12-28 — Firestore diagnostic source redaction and verification
+
+The Firestore diagnostic source no longer serializes raw SDK exception text, full document path/IDs, UID, email, tenant IDs or provider metadata. The pure canonical builder emits allowlisted error/operation codes, bounded collection type and a signed-in boolean. Three regression tests are part of the existing planning-adapter suite. This complements the previously integrated user-facing error mapper; no duplicate pipeline or dependency was added.
+
+Exact code/test head \`069ecb82806272e7cbe436a7ee2cb986e4515e63\` passed all six PR workflow families: planning adapter 389/389, world documents 48/48, Mungil offline-video 14/14, contracts 2/2, asset identity 71/71, plus desktop/mobile E2E and Godot headless. Lighthouse Performance median 98, median LCP 1,973.2 ms, CLS zero, TBT max 5 ms, unused JS reduction 62.15%, guest-route Firebase Auth transfer zero.
+
+Remaining: broad secret/PII logging audit; physical low-end Android acceptance; human gameplay and visual/perceptual/genre acceptance; owner-approved production API hosting; local neural model smoke; Godot editor PBR round-trip. Do not merge on CI evidence alone.
+
+
+## 2026-12-29 — Prompt-to-Game semantic coverage checkpoint
+
+The semantic pipeline now compiles prompt evidence into the canonical Universal Game DNA across genre, objectives, mechanics, scenes, independent game/scene/model dimensions, visual style, audio, camera, physics, NPC/AI, HUD, UI and IO. This DNA is passed into both AI Assist and the primary browser/Godot generation prompt. Conflicting gameplay dimensions are stopped for clarification; model or scene dimensions do not silently change the core gameplay plane. Offline unsupported genres are clarified rather than mapped to a generic archetype.
+
+Exact verified source head `32aa394166d2555aaef0570123f6b9c3e33bc7eb`: 6/6 CI workflows passed, 10/10 IndexedDB tests, 38/38 PWA tests, 32/32 root React E2E, Godot 4.8 headless fixture passed, Lighthouse median Performance 99 / LCP 1,907.53 ms / CLS 0 / TBT 0 / unused JS reduction 62.17%.
+
+**Still open:** genre-by-genre generated-game acceptance; complete offline genre runtime coverage; actual 3D/Godot model and scene artifact generation; runtime NPC AI, physics, audio, camera, HUD/UI and IO acceptance; visual/perceptual quality; low-end Android and human gameplay acceptance. Semantic recognition is not equivalent to a finished playable implementation. Do not merge on these CI checks alone.
+ 
+
+### Follow-up — primary-genre output fidelity
+
+Generated-payload validation now enforces explicit primary genre labels across the recognized genre catalogue and protects primary intent from theme-only mentions. Shooter continues to have deeper runtime checks; other genre mechanics/runtime behavior still require dedicated contracts and generated-game acceptance. Verified source head `3f29bfabcf44d9cf9083b597244b7df1b280302d`: 6/6 CI workflows PASS, IndexedDB 10/10, PWA 38/38, root React E2E 32/32, Godot 4.8 headless PASS, Lighthouse median Performance 99 / LCP 1,898.19 ms / CLS 0 / TBT approximately 0 ms / unused JS reduction 62.17%.
+
+
+### Follow-up — genre-specific gameplay evidence
+
+Generation validation now checks both primary genre and minimum genre-specific runtime/control evidence for the recognized genre catalogue. Shooter retains the deeper boss/projectile checks. The boss-shooter E2E driver now keeps dodge choices within the boss hitbox and uses a longer reaction window; production difficulty was not reduced. Verified source head `5b5eac0ccacee002e6b4e5824e633dd0f619d721`: 6/6 workflows PASS, IndexedDB 10/10, PWA 38/38, root React E2E 32/32, Godot 4.8 headless PASS, Lighthouse median Performance 99 / LCP 1,899.12 ms / CLS 0 / TBT 0 / unused JS reduction 62.17%.
+
+Marker-based checks remain partial; full deterministic simulation and per-genre generated-game acceptance are still required.

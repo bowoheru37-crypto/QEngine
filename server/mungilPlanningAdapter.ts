@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   analyzeConceptPrompt,
+  compileConceptToUniversalGameDNA,
   type ConceptAnalysis,
   type ConceptDimension,
   type ConceptIntent,
@@ -34,6 +35,20 @@ export interface BrowserPlanningResult {
   genres: string[];
   mechanics: string[];
   visualStyles: string[];
+  modelDimensions: string[];
+  sceneDimensions: string[];
+  objectives: string[];
+  scenes: string[];
+  audio: string[];
+  camera: string[];
+  physics: string[];
+  ai: string[];
+  hud: string[];
+  ui: string[];
+  io: string[];
+  gameDNA: ReturnType<typeof compileConceptToUniversalGameDNA>['dna'];
+  semanticCoverage: ReturnType<typeof compileConceptToUniversalGameDNA>['coverage'];
+  gameDNAValid: boolean;
   platforms: string[];
   constraints: string[];
   targetFps: number | null;
@@ -49,8 +64,8 @@ function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
   BrowserPlanningResult,
   'schemaVersion' | 'enabled' | 'promptChecksum' | 'promptLength' | 'guidance'
 > {
-  const dimensions = analysis.constraints.dimensions;
-  const dimension: PlanningDimension = dimensions.length === 1 ? dimensions[0]! : 'unspecified';
+  const gameDimension = analysis.constraints.gameDimension;
+  const dimension: PlanningDimension = gameDimension && gameDimension !== 'mixed' ? gameDimension : 'unspecified';
   const normalized = analysis.normalizedPrompt;
   const constraints: string[] = [];
   if (/\b(offline|tanpa internet|tanpa koneksi)\b/i.test(normalized)) constraints.push('offline');
@@ -60,16 +75,16 @@ function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
   let eligibilityReason: PlanningEligibilityReason;
   if (analysis.sourceTruncated) {
     eligibilityReason = 'prompt-truncated';
-  } else if (dimensions.length > 1) {
+  } else if (gameDimension === 'mixed') {
     eligibilityReason = 'ambiguous-dimension';
-  } else if (dimensions[0] === '2.5D') {
+  } else if (gameDimension === '2.5D') {
     eligibilityReason = 'unsupported-2d5d';
-  } else if (dimensions[0] === '3D') {
+  } else if (gameDimension === '3D') {
     eligibilityReason = 'unsupported-3d';
-  } else if (dimensions.length === 0) {
-    eligibilityReason = 'dimension-unspecified';
   } else if (analysis.intent !== 'game' && analysis.intent !== 'hybrid') {
     eligibilityReason = 'unsupported-intent';
+  } else if (gameDimension === null) {
+    eligibilityReason = 'dimension-unspecified';
   } else if (analysis.conflicts.length > 0) {
     eligibilityReason = 'conflicting-constraints';
   } else {
@@ -80,6 +95,18 @@ function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
   const genres = analysis.signals.genre.map((signal) => signal.id);
   const mechanics = analysis.signals.mechanics.map((signal) => signal.id);
   const visualStyles = analysis.signals.visualStyle.map((signal) => signal.id);
+  const modelDimensions = analysis.constraints.modelDimensions;
+  const sceneDimensions = analysis.constraints.sceneDimensions;
+  const objectives = analysis.signals.objectives.map((signal) => signal.id);
+  const scenes = analysis.signals.scenes.map((signal) => signal.id);
+  const audio = analysis.signals.audio.map((signal) => signal.id);
+  const camera = analysis.signals.camera.map((signal) => signal.id);
+  const physics = analysis.signals.physics.map((signal) => signal.id);
+  const ai = analysis.signals.ai.map((signal) => signal.id);
+  const hud = analysis.signals.hud.map((signal) => signal.id);
+  const ui = analysis.signals.ui.map((signal) => signal.id);
+  const io = analysis.signals.io.map((signal) => signal.id);
+  const compiled = compileConceptToUniversalGameDNA(analysis);
 
   return {
     analysisChecksum: analysis.checksum,
@@ -90,6 +117,11 @@ function mapConceptAnalysis(analysis: ConceptAnalysis): Omit<
     genres,
     mechanics,
     visualStyles,
+    modelDimensions, sceneDimensions,
+    objectives, scenes, audio, camera, physics, ai, hud, ui, io,
+    gameDNA: compiled.dna,
+    semanticCoverage: compiled.coverage,
+    gameDNAValid: compiled.validation.valid,
     platforms: analysis.constraints.platforms,
     constraints,
     targetFps: analysis.constraints.targetFps,
@@ -109,12 +141,19 @@ function createGuidance(result: ReturnType<typeof mapConceptAnalysis>): string {
     `- Detected genre signals: ${result.genres.join(', ') || 'none'}.`,
     `- Detected gameplay mechanics: ${result.mechanics.join(', ') || 'none'}.`,
     `- Detected visual styles: ${result.visualStyles.join(', ') || 'none'}.`,
+    `- Game dimension: ${result.gameDNA.runtime.dimension}; scene dimensions: ${result.sceneDimensions.join(', ') || 'unspecified'}; model dimensions: ${result.modelDimensions.join(', ') || 'unspecified'}.`,
+    `- Camera: ${result.camera.join(', ') || 'unspecified'}; scenes: ${result.scenes.join(', ') || 'unspecified'}.`,
+    `- Objectives: ${result.objectives.join(', ') || 'unspecified'}; mechanics: ${result.mechanics.join(', ') || 'unspecified'}.`,
+    `- Audio: ${result.audio.join(', ') || 'unspecified'}; physics: ${result.physics.join(', ') || 'unspecified'}; AI/NPC: ${result.ai.join(', ') || 'unspecified'}.`,
+    `- HUD: ${result.hud.join(', ') || 'unspecified'}; UI: ${result.ui.join(', ') || 'unspecified'}; input/output: ${result.io.join(', ') || 'unspecified'}.`,
+    `- Canonical Game DNA validation: ${result.gameDNAValid ? 'valid' : 'invalid'}; observed signals: ${result.semanticCoverage.observed.length}; analyzer: ${result.semanticCoverage.analyzer}.`,
     `- Explicit platform mentions: ${result.platforms.join(', ') || 'none'}; do not override QEngine's selected target platform.`,
     `- Constraints: ${result.constraints.join(', ') || 'none detected'}.`,
     `- Heuristic completeness/quality: ${result.completenessScore}/100 and ${result.qualityScore}/100; these are signals, not validation scores.`,
     ...result.ambiguities.map((item) => `- Ambiguity: ${item}`),
     ...result.conflicts.map((item) => `- Conflict: ${item}`),
     ...result.missingInformation.map((item) => `- Missing information: ${item}`),
+    `- Unresolved user decisions: ${result.semanticCoverage.unresolved.join('; ') || 'none detected'}.`,
     '- Do not invent missing requirements, silently resolve conflicts, or change the selected target platform/dimension.',
     '- This is planning metadata only: it does not represent executed tasks, generated assets, validated files, or a playable artifact.',
     '- QEngine remains responsible for generation, output validation, preview, refinement, and export.',

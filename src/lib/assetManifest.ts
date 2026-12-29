@@ -23,7 +23,7 @@ const OWNER_ID = /^[a-zA-Z0-9_-]{1,128}$/;
 const ROLE = /^[a-zA-Z0-9_.:-]{1,120}$/;
 
 const PREVIEW_BY_KIND: Record<QEngineAssetKind, QEngineAssetRecord['preview']['mode']> = {
-  image: 'image', audio: 'audio', video: 'video', 'model-3d': '3d',
+  image: 'image', audio: 'audio', midi: 'midi', video: 'video', 'model-3d': '3d',
   scene: 'json', map: 'json', level: 'json', project: 'json',
 };
 

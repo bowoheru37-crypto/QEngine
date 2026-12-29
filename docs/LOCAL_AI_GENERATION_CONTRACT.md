@@ -36,6 +36,8 @@ This document defines the ownership boundaries and measurable quality gates for 
 - Explicitly taught `preference` notes may be supplied as global advisory defaults because the user chose them to guide future work.
 - `workflow` and `art-technique` notes are injected only when their tags or content overlap the active prompt; unrelated recent notes are not silently appended.
 - Direct prompt constraints always override memory. Memory retrieval is bounded, user-scoped and explainable; no generation outcome is treated as training feedback, and no model weights are modified.
+- Retrieval normalizes a small, explicit Indonesian-to-English production vocabulary (for example `delapan arah` → `eight direction`, `kamera` → `camera`, `siluet` → `silhouette`, and `tekstur` → `texture`) before lexical ranking. This improves bilingual recall without introducing a second embedding/index service; unmatched terms remain unchanged.
+- Alias normalization is retrieval-only: it does not rewrite the user's prompt, alter hard constraints, or infer a new asset requirement.
 
 The generator must infer asset role before choosing a representation: scene/background, character, prop, HUD/UI, tile/map, parallax layer, sprite/spritesheet, audio/music/SFX, video/animation, 3D model, or source-code artifact. Each role needs a format-specific validator and an explicit unsupported-capability result rather than a misleading success. Subject classification uses the earliest positive subject span and shared negation parsing, so a later generic “character” token cannot override an earlier dragon, animal, building or prop. The current lightweight 29-bone GLB and 8-direction humanoid atlas are emitted only for positively identified humanoid subjects; non-humanoid creature/animal mesh generation is not represented as completed by the humanoid fallback.
 
@@ -1251,3 +1253,49 @@ The mainline now contains:
 Verification: exact PR head `6947d562723e1671eb31a2f076a834687f3b2eb2` passed all six PR workflow families. Exact main merge commit `ce2f90000311b090d0bc280105c6b2d86b3af580` passed all four push workflow families, including full browser E2E, Godot 4 headless validation, Lighthouse/Web Vitals and GitHub Pages deploy/smoke-test.
 
 Still not claimed complete: neural frontier parity, live user-owned neural model quality, physical itel A70 profiling, real Godot editor PBR visual round-trip, and perceptual eight-view photorealism. Follow the corresponding open issues rather than treating these as CI-completed tasks.
+
+
+## 10. Visual Lexicon quality profile propagation and exclusion precedence
+
+- The existing QEngine quality profiles map to the shared Visual Lexicon tiers: `low-entry-android → potato`, `mid-mobile → balanced`, `desktop-ultra → cinematic`. Unknown/missing profile input fails toward the conservative `potato` tier in the mapping helper.
+- Online server creative variation and offline game generation use the same mapping. An explicit offline Visual Lexicon tier override takes precedence over the mapped quality profile.
+- Asset Studio passes the selected profile into local image diffusion, video diffusion, eight-view turnaround/regeneration and PBR baking. A detected low-RAM device may conservatively lower PBR baking to `potato` even when the selected profile is higher.
+- Visual Lexicon prompt terms and runtime terms remain separate. Fake, baked, native/real and prompt-only buckets are recorded distinctly; a prompt-only or fake mode must not be described as a native runtime implementation.
+- Online creative variation, offline generation and local diffusion tag extraction reuse the canonical token-boundary matcher and shared negation parser. Explicit negative clauses override earlier positive mentions and filter contradicted preset defaults; common Indonesian aliases are supported.
+- The bounded plan receipt records lexicon version, selected tier, prompt character count, implementation-mode buckets and runtime cost/budget. It does not persist the full prompt, generated source, credentials or provider payload.
+
+
+## 11. Role-aware visual term selection
+
+- The canonical lexicon module provides a bounded role-to-tag vocabulary for character, prop, HUD, parallax, texture, sprite/spritesheet/atlas, tile, VFX, mesh, shader, video and web assets. The map reuses existing lexicon tags; it does not introduce duplicate terms or a new vocabulary store.
+- Character anatomy terms are only added for explicit character prompts or the character role. Sprite/spritesheet/atlas formats do not automatically imply a humanoid subject. Audio-only asset tasks bypass visual lexicon planning entirely.
+- Props, HUD and VFX receive role-appropriate relevance tags. Audio and source-code tasks do not receive visual asset role defaults.
+- Explicit negative clauses filter both prompt-inferred tags and role/preset defaults.
+
+
+## 12. Prompt Studio built-in Visual Lexicon knowledge
+
+- Prompt Studio's immutable built-in skill retrieval includes a compact Visual Lexicon v2 guidance note. It points to the canonical lexicon owner, shared tier mapping, negation/role semantics and the distinction between promptable/runtime-only and fake/baked/real/prompt-only modes.
+- The note is retrieved only when relevant, is not written into user memory storage, and does not replace generation-time plan compilation or runtime capability checks.
+
+## 2026-12-28 — Visual Lexicon term-level negative constraint enforcement
+
+- Added a shared term-level exclusion check to the canonical Visual Lexicon selector and runtime planner. Explicit negative clauses can now exclude a named term (including its label words and role tags) even when another positive/shared tag, such as outdoor, would otherwise select it.
+- The online creative-variation path, offline game planner and local diffusion selector pass the original user prompt as the exclusion source. Runtime plans apply the same exclusion rule as prompt-term plans.
+- Added online and offline regression coverage for 'no volumetric fog' and 'no ambient occlusion' while retaining valid outdoor lighting terms.
+- No schema version, registry, asset store or runtime dependency was added.
+- Previous exact-head verification on 716d0dade88b53f061d293697cf0499808c2b66d: Validate `52211824874` PASS; E2E `52211824865` PASS; Build/Deploy `52211824851` PASS; Agent API `52211824999` PASS; MCP `52211824886` PASS; Secret Scanning `52211824904` PASS.
+- New term-level negative implementation is committed separately and requires a fresh exact-head CI run. Preserve manual live-model, perceptual, Godot editor and physical low-entry Android acceptance gates.
+
+## 2026-12-28 — Exact-head acceptance: Visual Lexicon term-level negative constraints
+
+- Code/test head: `3fc251bdd03feb65a832a7e8fce23a9e35a1e126` on `feat/visual-lexicon-ecosystem-v1` / PR #120.
+- Validate QEngine Web — run `52212452142`: PASS (production build/typecheck, deterministic planning adapter and repository checks).
+- QEngine Web E2E — run `52212452202`: PASS (Redis, IndexedDB, legacy PWA, React mobile/game/offline browser tests, Godot 4 headless validation, three Lighthouse audits and Web Vitals thresholds).
+- Build and deploy QEngine Web — run `52212452225`: production build PASS; Pages deploy/smoke step SKIPPED by the workflow's expected PR policy.
+- QEngine Agent API Container — run `52212452167`: PASS.
+- QEngine MCP Bridge — run `52212452140`: PASS.
+- Secret scanning — run `52212452155`: PASS.
+- This exact head verifies deterministic single-view seed replay and term-level Visual Lexicon exclusions across online, offline and local diffusion planning. Negative term constraints do not remove unrelated positive role tags such as `outdoor`.
+- The automated gates are complete for this head. Manual acceptance remains open: real user-owned local image/video model inference and visual review; actual eight-view identity/anatomy/silhouette/occlusion/camera inspection; Godot editor PBR save/reopen/export; physical low-entry Android RAM/frame-time/thermal/cancellation/recovery profiling.
+- Main remains unchanged; PR #120 remains Draft. Do not close linked issues or claim frontier-model/photorealistic parity from CI.

@@ -1,3 +1,33 @@
+# QEngine Web Completion Checklist
+
+> **Current authority — 2026-12-28:** Sole open integration review: Draft PR [#122](../pull/122), branch `integration/qengine-pr119-pr120-reconcile`, targeting `main`. PRs #119/#120 remain closed as superseded without merge; branch and commit history are preserved. Latest source/test head `028d6dade911f43a28032150daeb4579e5ba9d81`; main remains `d86052716b06577143fcc22fda04293c2aae2529`. Exact-head Validate `52295725224`, Build/Pages artifact `52295725078`, Secret Scanning `52295725106`, MCP Bridge `52295725124`, and Agent API Container `52295725196` passed. Planning adapter 410/410, world documents 48/48, offline-video kernel 14/14, Gemini client 2/2, canonical asset/identity/import/bundle/graph/references 78/78. New prompt-preflight regression tests passed. Chromium E2E `52295725127` was cancelled before test steps (including retry) and is NOT accepted as a pass. Pages deployment/smoke was skipped by PR policy. No live production deployment, physical-device acceptance, local-model inference or complete media-format acceptance is claimed.
+>
+> **Release rule:** only mark an item ACCEPTED when its implementation, exact-head automated tests, relevant adversarial/recovery tests and applicable manual/device verification are evidenced. Keep #122 Draft and dependent issues open until all applicable gates pass. `main` remains at `d86052716b06577143fcc22fda04293c2aae2529`.
+
+## Latest acceptance checkpoint — 2026-12-28
+
+- PR #122 remains OPEN/DRAFT and mergeable; no merge. PR #119/#120 remain closed unmerged as superseded. All 24 non-PR issues remain OPEN until their own acceptance evidence is complete.
+- Current source/test head: `028d6dade911f43a28032150daeb4579e5ba9d81`; `main` unchanged at `d86052716b06577143fcc22fda04293c2aae2529`.
+- Offline prompt preflight now distinguishes a coordinated primary genre pair from a secondary puzzle-like UI mention. The new positive/negative regressions pass in the 410-test planning-adapter suite.
+- Exact-head Validate, Build/Pages artifact, Secret Scanning, MCP Bridge and Agent API Container pass. Chromium desktop/mobile E2E was cancelled before test execution; it remains pending, not accepted.
+- No production deployment, physical itel A70 test, live local diffusion inference, perceptual eight-view review, Firebase physical-device session acceptance, or complete AAC/WebM/MP4/GLB/glTF/FBX/TSCN support is claimed.
+- Release rule unchanged: keep PR #122 Draft and do not close issues or delete branches until each relevant automated and manual/device acceptance gate is evidenced.
+
+# Current acceptance snapshot — 2026-12-28
+
+- Current combined review PR: #122, Draft/open on `integration/qengine-pr119-pr120-reconcile`; verified source/test head `8e347595c0cf62ae7dd3918cbd2ccac3ce5511d4`; 184 commits ahead / 0 behind `main`; GitHub reports mergeable. No merge or deployment.
+- PRs #119 and #120 are closed as superseded, unmerged; branches and commit history are preserved.
+- Exact-head CI on `8e347595c0cf62ae7dd3918cbd2ccac3ce5511d4`: Validate `52291002978` PASS; Build/Deploy artifact `52291002813` PASS (Pages deployment/smoke SKIPPED by PR policy); Secret Scanning `52291002827` PASS; MCP Bridge `52291003069` PASS; Agent API Container `52291002973` PASS; Chromium E2E `52291002958` PASS.
+- Validation tests: planning adapter 408; world-document contracts 48; adapted Mungil offline-video kernel 14; Gemini client 2; canonical asset manifest/project identity/import/bundle/graph/references 78. Root production build/typecheck and production Docker PORT smoke passed.
+- Browser evidence: IndexedDB 10/10; legacy PWA 38/38; root React desktop/mobile/game/offline 30/30; Godot 4.8 headless project validation passed; shared Redis rate-limit integration passed across two instances (8 allowed, ninth blocked).
+- Lighthouse three-run results: Performance 98/99/99 (median 99); Accessibility/Best Practices/SEO 100 each; LCP 2,053.0228 / 1,876.0751 / 1,932.839 ms (median 1,932.839 ms); CLS 0 in all runs; TBT 0 ms in all runs; unused JS 54,318 B (62.13% below 143,445 B baseline); all configured thresholds passed.
+- MIDI support: canonical asset preview mode `midi`; bounded SMF format 0/1 PPQN import; Project Asset Library offers simple Web Audio oscillator preview capped at 30 seconds and 128 note events; AudioContext is resumed from the user's play action; preview stops on selection change/unmount. ZIP preserves source MIDI bytes and preview capability metadata. This is not a General MIDI/soundfont instrument engine, full MIDI editor, SMPTE timing or SMF format 2 support.
+- User-facing asset import errors now use safe generic fallback text instead of exposing unknown internal error identifiers.
+- Full asset pipeline remains PARTIAL: AAC device playback compatibility, WebM/MP4 Project Library intake/preview, GLB/glTF/FBX Project Library preview and dependency packaging, safe TSCN import, GIF/SVG adversarial and full preview acceptance, quota/cancel/recovery and low-memory physical-device tests remain open.
+- Local diffusion live inference/perceptual quality, eight-direction visual identity, broad prompt-to-game genre acceptance, Mungil compiler/runtime and Web IDE persistence/recovery, Godot editor PBR round-trip, Firebase physical-device session restoration, production API hosting/monitoring/rollback remain open.
+- Main remains `d86052716b06577143fcc22fda04293c2aae2529`. Only ACCEPTED counts as complete. This snapshot does not authorize merge, deployment, issue closure, branch deletion or destructive cleanup.
+---
+
 # Latest audit reconciliation — 2026-12-15
 
 - Audited main: `0a66dab0ebbb48fc8105384098adc4ff5158248c`.
@@ -480,5 +510,58 @@ This section supersedes older checkpoints above where branch/PR state differs.
 - [ ] **Remaining Complex Media Decoders**: Complete full MP4/WebM/FBX geometry decoding beyond container headers and external `.gltf` `.bin`/texture dependency resolution.
 - [ ] **Production Operations & Legacy Retirement (W6–W7)**: Provision external production backend secrets/Upstash Redis (if serving API endpoints alongside Pages), backup/restore/monitoring runbooks, WCAG assistive-tech audit, and formal sign-off before retiring `apps/qengine-prompt-studio/`.
 
+## 2026-12-28 — Latest continuation checkpoint (PR #119)
+
+- Current work remains on the existing governed branch `fix/prompt-to-game-semantic-fidelity` / PR #119; `main` baseline remains `d86052716b06577143fcc22fda04293c2aae2529` at the last verified repository read.
+- E2E diagnosis: the local GGUF test's refined candidate requests an unsupported offline platformer. The product correctly displays the offline genre clarification; the previous test incorrectly expected immediate generation. Test now selects Top-down shooter, confirms, and asserts canvas + shooter HUD while preserving local-only/no-auth/no-hosted-call assertions.
+- Frontend local-generation status now uses user-facing language and does not expose raw exception text.
+- Status: IMPLEMENTED; exact-head CI pending. This checkpoint is not acceptance evidence. Re-fetch PR head and all required workflow results before changing status to TESTED or ACCEPTED.
+- Main is not modified. Preserve current canonical generator, prompt preflight and test ownership; do not introduce duplicate implementations.
 
 
+## 2026-12-28 — PR #119 exact-head verification (code/test head)
+
+- [x] Refinement sends the original gameplay contract and applies the canonical validator to refined HTML.
+- [x] English/Indonesian explicit genre-change and secondary-theme-preservation regression tests.
+- [x] User-facing AI/provider error and progress redaction; retry behavior preserved.
+- [x] Boss-wave progression regression guard.
+- [x] Exact-head CI on \`3a7f065182d57eb1c25ce3e428a2383e51544002\`: all six workflows PASS.
+- [x] Planning adapter 382/382; world documents 48/48; Mungil offline video 14/14; contracts 2/2; asset identity 71/71; desktop/mobile E2E, Godot headless and three Lighthouse/Web Vitals audits PASS.
+- [ ] Physical itel A70 profiling (RAM/CPU/thermal/touch/cancel/recovery).
+- [ ] Human gameplay behavior and perceptual visual acceptance across genre-specific fixtures.
+- [ ] Universal multi-genre capability coverage / explicit unsupported-feature report.
+- [ ] Live user-owned local neural model smoke and real Godot editor PBR save/reopen.
+
+This exact-head receipt is evidence for the code/test SHA above. Subsequent documentation-only commits create a new head and require fresh exact-head CI before being called fully accepted. PR #119 remains Draft; Issue #118 remains OPEN.
+
+
+## 2026-12-28 — Frontend safe-error and refinement continuity acceptance
+
+- [x] Canonical user-facing error mapper added and tested; no new dependency.
+- [x] Firestore JSON/auth metadata, unknown SDK/stack payloads and provider/internal codes fall back to concise localized UI copy.
+- [x] Safe mapper applied across asset, runtime, API key, generation/SSE, refinement, audio, cloud operations, profile and export toasts/modal errors.
+- [x] TDD RED confirmed on test-only head \`3d0634ba6e85257afa48ca1b10607d3c073f2860\`: 382 existing pass, 4 new mapper tests fail because helper was absent.
+- [x] GREEN exact code/test head \`ad5895c99f0da19c61c187eb1abeb02bc8f35697\`: planning adapter 386/386, world docs 48/48, Mungil offline-video 14/14, extra contracts 2/2, asset identity 71/71.
+- [x] All six workflow families PASS, including Chromium desktop/mobile E2E, Godot headless and three-run Lighthouse/Web Vitals.
+- [ ] Redact UID/email/provider metadata from internal Firestore diagnostic payload/logging (#106).
+- [ ] Physical itel A70 profiling; human gameplay/perceptual acceptance; multi-genre semantic coverage (#118).
+- [ ] Owner-approved production API host and server-only secret setup (#98).
+- [ ] Live local neural-model smoke and real Godot editor PBR round-trip.
+
+Code/test receipt above is verified on \`ad5895c99f0da19c61c187eb1abeb02bc8f35697\`. Subsequent documentation-only commits create a new PR head and require fresh exact-head CI. PR #119 remains Draft; #118/#98/#106 remain open.
+
+
+## 2026-12-28 — Firestore source diagnostic redaction acceptance
+
+- [x] Add pure bounded Firestore diagnostic builder with allowlisted codes and operation types.
+- [x] Stop writing raw SDK message, complete document path/ID, UID, email, tenant or provider data into Firestore error logs/payloads.
+- [x] Add three redaction/allowlist/missing-path regressions and wire into canonical planning suite.
+- [x] TDD RED on test-only head \`a9621c05afe8046996ca0f2af7de47fcda850980\` (386 existing tests passed; 3 new failures).
+- [x] GREEN exact code/test head \`069ecb82806272e7cbe436a7ee2cb986e4515e63\`: planning adapter 389/389; world documents 48/48; Mungil offline-video 14/14; contracts 2/2; asset identity 71/71.
+- [x] All six PR workflows PASS, including desktop/mobile E2E, Godot 4 headless and three-run Lighthouse/Web Vitals.
+- [ ] Broad audit of any other diagnostics/logging sinks for secrets/PII.
+- [ ] Physical itel A70 profiling; human gameplay/perceptual and multi-genre semantic acceptance.
+- [ ] Approved production API host and server-only secret config (#98).
+- [ ] Live local neural-model smoke and Godot editor PBR import/save/reopen.
+
+Exact code/test receipt is \`069ecb82806272e7cbe436a7ee2cb986e4515e63\`; subsequent docs commits require fresh exact-head CI. PR #119 remains Draft.

@@ -44,6 +44,7 @@ export type GameAssetRole =
 
 export type GameAssetFormat =
   | 'png'
+  | 'jpeg'
   | 'webp'
   | 'gif'
   | 'svg'

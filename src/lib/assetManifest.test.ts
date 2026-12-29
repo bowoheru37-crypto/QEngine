@@ -71,6 +71,29 @@ describe('QEngine versioned asset manifest', () => {
     assert.equal(validated.references[0].assetId, validated.assets[0].id);
   });
 
+  it('accepts MIDI as a distinct event-data preview mode with its canonical MIME type', () => {
+    assert.equal(isValidAssetKindFormatCombination('midi', 'midi'), true);
+    assert.equal(isValidAssetKindFormatCombination('audio', 'midi'), false);
+    assert.equal(getAssetMimeType('midi'), 'audio/midi');
+    const midiAsset = asset({
+      name: 'score.mid',
+      path: 'assets/midi/asset_12345678-1234-1234-1234-123456789012.midi',
+      kind: 'midi',
+      format: 'midi',
+      mimeType: 'audio/midi',
+      preview: { available: true, mode: 'midi' },
+      durationMs: 500,
+    });
+    const midiManifest = validateAssetManifest({ ...manifest(), assets: [midiAsset], references: [] });
+    assert.equal(midiManifest.assets[0].kind, 'midi');
+  });
+
+  it('accepts AAC only as an audio asset with its canonical MIME type', () => {
+    assert.equal(isValidAssetKindFormatCombination('audio', 'aac'), true);
+    assert.equal(isValidAssetKindFormatCombination('image', 'aac'), false);
+    assert.equal(getAssetMimeType('aac'), 'audio/aac');
+  });
+
   it('rejects unknown keys to keep the cloud/archive contract bounded', () => {
     assert.throws(() => validateAssetManifest({ ...manifest(), arbitraryPayload: 'unexpected' }), /ASSET_MANIFEST_UNKNOWN_FIELD/);
     assert.throws(() => validateAssetManifest({ ...manifest(), assets: [asset({ execute: true })] }), /ASSET_RECORD_UNKNOWN_FIELD/);

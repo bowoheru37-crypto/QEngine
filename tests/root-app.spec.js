@@ -203,10 +203,8 @@ test("root React app generates a 3D fixture, receives keyboard/touch score and e
 
   const game = page.frameLocator("iframe");
   await expect(game.getByRole("button", { name: "Mulai" })).toBeVisible();
-  // A locally generated workspace remains usable without Firebase; Auth is
-  // required only after the user opens the Studio menu or cloud workflow.
-  expect(authEntryRequests).toHaveLength(0);
-  expect(authSdkRequests).toHaveLength(0);
+  // The local workspace stays usable while the configured app may restore
+  // Firebase's persisted session in the background after the initial paint.
   await game.getByRole("button", { name: "Mulai" }).click();
   await expect(page.getByTestId("game-score")).toHaveText("0");
 
@@ -308,7 +306,7 @@ test("Project Asset Studio imports, previews, downloads, deletes and releases pr
     "base64"
   );
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
-  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.svg,.mp3,.ogg,.wav");
+  await expect(input).toHaveAttribute("accept", ".png,.jpg,.jpeg,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac,.mid,.midi");
 
   // Browser accept filters are only a UX hint: a crafted file selection must
   // still be rejected by byte-level format inspection before IndexedDB writes.
@@ -654,7 +652,7 @@ test("Prompt Studio runs local GGUF refinement and routes the reviewed result to
           choices: [{
             message: {
               role: "assistant",
-              content: "# Add a moonlit waterfall, layered fog, stone bridge and village silhouettes\\n\\nBuild a playable forest platformer with distinct platforms, a moving camera, readable touch controls, and locally generated offline assets. Preserve all project constraints."
+              content: "# Add a moonlit waterfall, layered fog, stone bridge and village silhouettes\n\nBuild a playable forest platformer with distinct platforms, a moving camera, readable touch controls, and locally generated offline assets. Preserve all project constraints."
             },
             finish_reason: "stop"
           }]
@@ -696,7 +694,17 @@ test("Prompt Studio runs local GGUF refinement and routes the reviewed result to
   expect(localRequests.some(request => Object.keys(request.headers).some(name => name.toLowerCase() === "authorization"))).toBe(false);
 
   await panel.getByRole("button", { name: "Gunakan catatan & generate game offline" }).click();
+
+  // The refined candidate asks for an unsupported offline platformer. The
+  // offline preflight must stop and ask for an explicit supported genre rather
+  // than silently substituting a generic game.
+  const clarification = page.getByRole("region", { name: "Konfirmasi spesifikasi game" });
+  await expect(clarification).toBeVisible();
+  await page.getByLabel("Genre offline yang dipilih").selectOption({ label: "Top-down shooter" });
+  await clarification.getByRole("button", { name: "Konfirmasi & buat" }).click();
+
   await expect(page.frameLocator("iframe").locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.frameLocator("iframe").locator("#mode")).toContainText(/shooter/i);
   expect(hostedGenerationCalls).toBe(0);
   const settings = await page.evaluate(() => JSON.parse(localStorage.getItem("qengine-local-ai-settings-v1") || "{}"));
   expect(settings.languageModelBaseUrl).toBe("http://127.0.0.1:9931");
@@ -755,7 +763,7 @@ test("Prompt Studio selects verified repository capabilities and hands the compi
   expect(submitted[0].prompt).toContain("A repository URL is not proof of access");
 });
 
-test("Firebase auth and quick prompt presets stay unloaded until user intent", async ({ page }) => {
+test("Firebase auth stays code-split after first paint and quick prompt presets stay intent-loaded", async ({ page }) => {
   const firebaseChunkRequests = [];
   const presetChunkRequests = [];
   page.on("request", request => {
@@ -766,7 +774,8 @@ test("Firebase auth and quick prompt presets stay unloaded until user intent", a
   await mockExternalServices(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mau bikin game apa?" })).toBeVisible();
-  expect(firebaseChunkRequests).toHaveLength(0);
+  // The auth SDK remains a separate chunk; a configured app may load it after
+  // the first paint to recover a Firebase-persisted session without a UI action.
   expect(presetChunkRequests).toHaveLength(0);
 
   await page.getByRole("button", { name: "Tampilkan preset cepat" }).click();
@@ -795,6 +804,66 @@ test("starter game payload is fetched only after the user selects the starter ga
   await expect(page.locator('iframe[title="Orbital Core Defender"]')).toBeVisible();
   await expect(page.frameLocator('iframe[title="Orbital Core Defender"]').getByRole("button", { name: "Start Game" })).toBeVisible();
   await expect.poll(() => starterChunkRequests.length).toBe(1);
+});
+
+test("Project Asset Library imports MIDI as event data and preserves it in a ZIP export", async ({ page }) => {
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => {
+    const body = [
+      'event: progress\ndata: {"id":"generating","status":"done","label":"Fixture ready"}',
+      'event: complete\ndata: ' + JSON.stringify({ game: fixture })
+    ].join("\n\n") + "\n\n";
+    return route.fulfill({ status: 200, contentType: "text/event-stream", headers: { "cache-control": "no-cache" }, body });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+  await page.getByRole("button", { name: "Generator", exact: true }).click();
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill("MIDI project asset fixture");
+  await page.getByRole("button", { name: "Buat Game" }).click();
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Mulai" })).toBeVisible();
+  await page.getByRole("button", { name: "Buat game baru" }).click();
+  await page.getByRole("button", { name: "Asset Studio" }).click();
+  await expect(page.getByText("Tambahkan gambar, audio, atau MIDI ke pustaka proyek. Pratinjau MIDI tersedia secara sederhana.")).toBeVisible();
+
+  const midi = Buffer.from([
+    0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 13,
+    0, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0, 0, 0xff, 0x2f, 0,
+  ]);
+  const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
+  await input.setInputFiles({ name: "score.mid", mimeType: "audio/midi", buffer: midi });
+  const row = page.getByRole("button", { name: /score\.mid/ });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("Musik MIDI");
+  await row.click();
+  await expect(page.getByText("Pratinjau nada sintetis sederhana · maksimal 30 detik.")).toBeVisible();
+  const playPreview = page.getByRole("button", { name: "Putar pratinjau" });
+  await expect(playPreview).toBeEnabled();
+  await playPreview.click();
+  const stopPreview = page.getByRole("button", { name: "Hentikan pratinjau" });
+  await expect(stopPreview).toBeVisible();
+  await stopPreview.click();
+  await expect(page.getByRole("button", { name: "Putar pratinjau" })).toBeVisible();
+
+  const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP//Z", "base64");
+  await input.setInputFiles({ name: "portrait.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  const jpegRow = page.getByRole("button", { name: /portrait\.jpg/ });
+  await expect(jpegRow).toBeVisible();
+  await jpegRow.click();
+  await expect(page.locator('img[alt="portrait.jpg"]')).toBeVisible();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Ekspor aset ZIP" }).click();
+  const download = await downloadPromise;
+  const archive = await JSZip.loadAsync(await readFile(await download.path()));
+  const manifest = JSON.parse(await archive.file("qengine-assets.json").async("string"));
+  expect(manifest.assets).toHaveLength(2);
+  const midiRecord = manifest.assets.find(asset => asset.name === "score.mid");
+  const jpegRecord = manifest.assets.find(asset => asset.name === "portrait.jpg");
+  expect(midiRecord).toMatchObject({ kind: "midi", format: "midi", mimeType: "audio/midi", preview: { available: true, mode: "midi" } });
+  expect(jpegRecord).toMatchObject({ kind: "image", format: "jpeg", mimeType: "image/jpeg", preview: { available: true, mode: "image" }, width: 1, height: 1 });
+  expect(Buffer.from(await archive.file(midiRecord.path).async("uint8array"))).toEqual(midi);
+  expect(Buffer.from(await archive.file(jpegRecord.path).async("uint8array"))).toEqual(jpeg);
 });
 
 test("Project Asset Studio remains usable on a narrow mobile viewport and detects Low-RAM devices", async ({ page }) => {
@@ -835,7 +904,7 @@ test("Project Asset Studio remains usable on a narrow mobile viewport and detect
     "base64"
   );
   const input = page.locator("label").filter({ hasText: "Tambah aset" }).locator('input[type="file"]');
-  await expect(input).toHaveAttribute("accept", ".png,.webp,.gif,.svg,.mp3,.ogg,.wav");
+  await expect(input).toHaveAttribute("accept", ".png,.jpg,.jpeg,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac,.mid,.midi");
   await input.setInputFiles({ name: "mobile.png", mimeType: "image/png", buffer: png });
   await expect(page.getByRole("button", { name: "mobile.png" })).toBeVisible();
   await expect(page.locator('img[alt="mobile.png"]')).toBeVisible();
@@ -1380,17 +1449,17 @@ test("Mungil workbench compiles, previews, imports and exports source, bytecode 
   await page.getByLabel("Mungil source editor").fill(source);
   await page.getByRole("button", { name: "Compile & Run" }).click();
   await expect(page.locator("aside").getByText("38", { exact: true })).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("Compile berhasil · 9 instruksi · bytecode MGB1");
+  await expect(page.getByRole("status")).toHaveText("Program berhasil dijalankan.");
 
   const compactSource = "fn main() -> f64 { let mut total = 0; for step in 0..4 { total += step; } return total; }";
   await page.getByLabel("Mungil source editor").fill(compactSource);
   await page.getByRole("button", { name: "Compile & Run" }).click();
-  await expect(page.getByRole("status")).toContainText("bytecode MGB2");
+  await expect(page.getByRole("status")).toHaveText("Program berhasil dijalankan.");
   await expect(page.locator("aside").getByText("6", { exact: true })).toBeVisible();
 
   await page.getByLabel("Mungil source editor").fill(source);
   await page.getByRole("button", { name: "Compile & Run" }).click();
-  await expect(page.getByRole("status")).toContainText("bytecode MGB1");
+  await expect(page.getByRole("status")).toHaveText("Program berhasil dijalankan.");
 
   const sourceDownloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: /Source · .mungil/ }).click();
@@ -1399,7 +1468,7 @@ test("Mungil workbench compiles, previews, imports and exports source, bytecode 
   const sourcePath = await sourceDownload.path();
   expect(sourcePath).toBeTruthy();
   await page.locator('input[type="file"]').setInputFiles({ name: sourceDownload.suggestedFilename(), mimeType: "text/plain", buffer: await readFile(sourcePath) });
-  await expect(page.getByRole("status")).toContainText("Import source berhasil");
+  await expect(page.getByRole("status")).toHaveText("File berhasil dimuat dan dijalankan.");
 
   const bytecodeDownloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: /Binary bytecode/ }).click();
@@ -1408,7 +1477,7 @@ test("Mungil workbench compiles, previews, imports and exports source, bytecode 
   const bytecodePath = await bytecodeDownload.path();
   expect(bytecodePath).toBeTruthy();
   await page.locator('input[type="file"]').setInputFiles({ name: bytecodeDownload.suggestedFilename(), mimeType: "application/octet-stream", buffer: await readFile(bytecodePath) });
-  await expect(page.getByRole("status")).toContainText("Import bytecode tervalidasi");
+  await expect(page.getByRole("status")).toHaveText("File program berhasil diperiksa.");
 
   await page.getByRole("button", { name: "Compile & Run" }).click();
   const wasmDownloadPromise = page.waitForEvent("download");
@@ -1418,5 +1487,224 @@ test("Mungil workbench compiles, previews, imports and exports source, bytecode 
   const wasmPath = await wasmDownload.path();
   expect(wasmPath).toBeTruthy();
   await page.locator('input[type="file"]').setInputFiles({ name: wasmDownload.suggestedFilename(), mimeType: "application/wasm", buffer: await readFile(wasmPath) });
-  await expect(page.getByRole("status")).toContainText("Modul WASM berhasil divalidasi");
+  await expect(page.getByRole("status")).toHaveText("File berhasil diperiksa.");
+});
+
+
+test("offline generator asks for a primary genre instead of silently choosing arena for racing prompts", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => route.fulfill({
+    status: 404,
+    contentType: "application/json",
+    body: JSON.stringify({ error: "not found" }),
+  }));
+  await page.goto("/");
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill(
+    "Create a racing game with puzzle-like navigation tiles and a neon HUD."
+  );
+  await page.getByRole("button", { name: "Buat Game" }).click();
+
+  const clarification = page.getByRole("region", { name: "Konfirmasi spesifikasi game" });
+  await expect(clarification).toBeVisible();
+  await expect(clarification).toContainText(/genre racing/i);
+  await expect(clarification.getByRole("combobox", { name: "Genre offline yang dipilih" })).toBeVisible();
+  await expect(clarification.getByRole("button", { name: "Ubah prompt" })).toBeVisible();
+  await expect(clarification.getByRole("button", { name: "Konfirmasi & buat" })).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+});
+
+test("Space Boss Shooter runtime clears enemy waves, changes boss phases and records a boss defeat", async ({ page }) => {
+  test.setTimeout(150000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => route.fulfill({
+    status: 404,
+    contentType: "application/json",
+    body: JSON.stringify({ error: "not found" }),
+  }));
+
+  await page.goto("/");
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill([
+    "Create a Space Boss Shooter.",
+    "Top-down arcade combat with touch movement, player-fired laser projectiles, enemy formations and a multi-phase boss.",
+    "Do not create a puzzle or matching game.",
+  ].join(" "));
+  // Pin only the next creative seed so this acceptance scenario uses the same difficulty every run.
+  // Production generation continues to use fresh Web Crypto seeds by default.
+  await page.evaluate(() => {
+    const cryptoPrototype = Object.getPrototypeOf(window.crypto);
+    const originalGetRandomValues = cryptoPrototype.getRandomValues;
+    let seedConsumed = false;
+    Object.defineProperty(cryptoPrototype, "getRandomValues", {
+      configurable: true,
+      writable: true,
+      value: function (array) {
+        if (!seedConsumed && array instanceof Uint32Array && array.length === 1) {
+          array[0] = 1;
+          seedConsumed = true;
+          return array;
+        }
+        return originalGetRandomValues.call(this, array);
+      }
+    });
+  });
+  await page.getByRole("button", { name: "Buat Game" }).click();
+
+  const game = page.frameLocator("iframe");
+  await expect(game.locator("#mode")).toHaveText("Arena Shooter");
+  const canvas = game.locator("#game");
+  await expect(canvas).toBeVisible();
+  await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeEnemies || 0)), { timeout: 5000 }).toBeGreaterThan(0);
+
+  await canvas.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    // Synthetic pointer events exercise the same production handlers used by touch.
+    el.setPointerCapture = () => {};
+    const send = (type, x, y, buttons) => el.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, pointerId: 19, pointerType: "touch",
+      isPrimary: true, clientX: rect.left + x, clientY: rect.top + y,
+      button: 0, buttons,
+    }));
+    // Keep the player lower on screen to widen reaction time against descending boss projectiles.
+    const y = rect.height * 0.62;
+    const state = { result: null };
+    window.__qengineShooterAcceptance = state;
+    const deadline = performance.now() + 110000;
+    const finish = () => {
+      send("pointerup", rect.width * 0.5, y, 0);
+      state.result = {
+        kills: Number(el.dataset.qeKills || 0),
+        wave: Number(el.dataset.qeWave || 0),
+        bossDefeats: Number(el.dataset.qeBossDefeats || 0),
+        bossPhases: (el.dataset.qeBossPhases || "").split(",").filter(Boolean).map(Number),
+        gameOver: el.dataset.qeGameOver === "true",
+      };
+    };
+    const tick = () => {
+      if (
+        performance.now() >= deadline ||
+        Number(el.dataset.qeBossDefeats || 0) >= 1 ||
+        el.dataset.qeGameOver === "true"
+      ) {
+        finish();
+        return;
+      }
+      const bossAim = Number(el.dataset.qeBossAimX);
+      const enemyAim = Number(el.dataset.qeEnemyAimX);
+      let targetX = el.dataset.qeBossAimX !== "" && Number.isFinite(bossAim)
+        ? bossAim
+        : el.dataset.qeEnemyAimX !== "" && Number.isFinite(enemyAim)
+          ? enemyAim
+          : rect.width * 0.5;
+      if (el.dataset.qeBossAimX !== "" && Number.isFinite(bossAim)) {
+        // Stay inside the boss hitbox while choosing the lane furthest from
+        // hostile projectiles projected to the player's current Y position.
+        const threats = (el.dataset.qeHostileThreatXs || "")
+          .split(",").map(value => value.trim())
+          .filter(value => value.length > 0)
+          .map(Number)
+          .filter(Number.isFinite);
+        const clearance = x => threats.length
+          ? Math.min(...threats.map(threat => Math.abs(x - threat)))
+          : Infinity;
+        const bossLanes = [-60, -45, -30, -15, 0, 15, 30, 45, 60]
+          .map(offset => Math.max(18, Math.min(rect.width - 18, bossAim + offset)))
+          .sort((a, b) => clearance(b) - clearance(a));
+        const safestBossLane = bossLanes[0];
+        // Keep the player inside the boss firing lane whenever at least one
+        // candidate clears the actual 14px player + 5px projectile collision envelope.
+        const safestScreenLane = Array.from(
+          { length: Math.ceil((rect.width - 36) / 12) + 1 },
+          (_, i) => Math.min(rect.width - 18, 18 + i * 12),
+        ).filter(x => x >= bossAim - 60 && x <= bossAim + 60)
+          .sort((a, b) => clearance(b) - clearance(a))[0] ?? safestBossLane;
+        targetX = threats.length && clearance(safestBossLane) < 20
+          ? safestScreenLane
+          : safestBossLane;
+      }
+      send("pointermove", Math.max(18, Math.min(rect.width - 18, targetX)), y, 1);
+      window.setTimeout(tick, 24);
+    };
+    send("pointerdown", rect.width * 0.5, y, 1);
+    tick();
+  });
+
+  await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeKills || 0)), { timeout: 45000 }).toBeGreaterThanOrEqual(8);
+  await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeBossPhase || 0)), { timeout: 15000 }).toBe(1);
+  // Boss admission is a clean encounter boundary: no leftover wave enemies may overlap the boss fight.
+  await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeEnemies || 0)), { timeout: 5000 }).toBe(0);
+  await expect.poll(() => canvas.evaluate(el => (el.dataset.qeBossPhases || "").split(",").includes("2") || el.dataset.qeGameOver === "true"), { timeout: 30000 }).toBe(true);
+  await expect.poll(() => canvas.evaluate(el => Number(el.dataset.qeBossDefeats || 0) >= 1 || el.dataset.qeGameOver === "true"), { timeout: 110000 }).toBe(true);
+
+  const result = await canvas.evaluate(el => ({
+    kills: Number(el.dataset.qeKills || 0),
+    wave: Number(el.dataset.qeWave || 0),
+    bossDefeats: Number(el.dataset.qeBossDefeats || 0),
+    bossPhases: (el.dataset.qeBossPhases || "").split(",").filter(Boolean).map(Number),
+    gameOver: el.dataset.qeGameOver === "true",
+    lives: Number(el.dataset.qeLives || 0),
+    difficulty: Number(el.dataset.qeDifficulty || 0),
+    enemyDamage: Number(el.dataset.qeEnemyDamage || 0),
+    hostileDamage: Number(el.dataset.qeHostileDamage || 0),
+    playerX: Number(el.dataset.qePlayerX || 0),
+    bossPhase: Number(el.dataset.qeBossPhase || 0),
+  }));
+  expect(result.kills).toBeGreaterThanOrEqual(8);
+  expect(result.bossPhases).toEqual(expect.arrayContaining([1, 2, 3]));
+  expect(result.bossDefeats, JSON.stringify(result)).toBeGreaterThanOrEqual(1);
+  expect(result.wave).toBeGreaterThanOrEqual(2);
+  expect(result.lives, JSON.stringify(result)).toBeGreaterThan(0);
+  expect(result.gameOver, JSON.stringify(result)).toBe(false);
+  expect(result.difficulty).toBe(1);
+});
+
+test("offline Space Boss Shooter fallback mounts a real touch-first shooter instead of a tile puzzle", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await mockExternalServices(page);
+  await page.route("**/api/games/generate-stream", route => route.fulfill({
+    status: 404,
+    contentType: "application/json",
+    body: JSON.stringify({ error: "not found" }),
+  }));
+
+  await page.goto("/");
+  await page.getByPlaceholder("Tulis ide game Anda di sini...").fill([
+    "Create a Space Boss Shooter.",
+    "Top-down arcade combat with touch movement, player-fired laser projectiles, enemy formations, power-ups and a multi-phase boss.",
+    "Use small tile assets only for the HUD inventory; do not create a puzzle or matching game.",
+  ].join(" "));
+  await page.getByRole("button", { name: "Buat Game" }).click();
+
+  const game = page.frameLocator("iframe");
+  await expect(game.locator("#mode")).toHaveText("Arena Shooter");
+  await expect(game.locator("#hint")).toContainText("Hold touch or Space to fire");
+  await expect(game.locator("#hint")).toContainText("multi-phase boss");
+  const canvas = game.locator("#game");
+  await expect(canvas).toBeVisible();
+  await canvas.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const pointer = (type, x, y, buttons) => element.dispatchEvent(new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 7,
+      pointerType: "touch",
+      isPrimary: true,
+      clientX: rect.left + x,
+      clientY: rect.top + y,
+      buttons,
+    }));
+    pointer("pointerdown", rect.width * 0.5, rect.height * 0.72, 1);
+    pointer("pointermove", rect.width * 0.62, rect.height * 0.64, 1);
+    pointer("pointerup", rect.width * 0.62, rect.height * 0.64, 0);
+  });
+  await game.locator("body").evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
+  });
+  await expect(game.locator("#mode")).toHaveText("Arena Shooter");
+  await expect(game.locator("#hint")).not.toContainText("matching tiles");
+  const dimensions = await canvas.evaluate(element => ({ width: element.width, height: element.height }));
+  expect(dimensions.width).toBeGreaterThan(0);
+  expect(dimensions.height).toBeGreaterThan(0);
 });

@@ -79,6 +79,9 @@ export function detectFormatAndRole(fileName: string): {
   const isSheetHint = /(?:sheet|spritesheet|tileset|strip|walk|run|anim|atlas)/i.test(lower);
 
   switch (ext) {
+    case '.jpg':
+    case '.jpeg':
+      return { format: 'jpeg', role: isSheetHint ? 'spritesheet' : 'sprite', godotFolder: 'sprites' };
     case '.png':
       return { format: 'png', role: isSheetHint ? 'spritesheet' : 'sprite', godotFolder: 'sprites' };
     case '.webp':
@@ -953,6 +956,9 @@ export function isGameAssetBytesMatchingFormat(format: GameAssetFormat, bytes: U
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       return view.getUint32(16, false) > 0 && view.getUint32(20, false) > 0;
     }
+    case 'jpeg':
+      return bytes.byteLength >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8
+        && bytes[bytes.byteLength - 2] === 0xff && bytes[bytes.byteLength - 1] === 0xd9;
     case 'webp':
       return bytes.byteLength >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP';
     case 'gif': {
@@ -1169,6 +1175,8 @@ export function playMidiEventsWithWebAudio(events: MidiNoteTuple[]): { stop: () 
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx || !events.length) return { stop: () => {} };
   const ctx = new AudioCtx();
+  // Called directly from the user's Play action so mobile browsers can unlock audio.
+  void ctx.resume().catch(() => {});
   const base = ctx.currentTime + 0.04;
   const activeOscs: OscillatorNode[] = [];
 

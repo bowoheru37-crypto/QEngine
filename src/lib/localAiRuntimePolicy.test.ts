@@ -26,7 +26,7 @@ test('low-memory devices fail closed for neural models', () => {
   assert.equal(plan.allowed, false);
   assert.equal(plan.provider, 'rules-only');
   assert.equal(plan.maxModelBytes, 0);
-  assert.equal(plan.workerConcurrency, 2);
+  assert.equal(plan.workerConcurrency, 1);
 });
 
 test('low-RAM mode clamps model budget even when the device reports more memory', () => {
@@ -132,4 +132,14 @@ test('CPU/WASM remains the default even when WebGPU is available', () => {
   assert.equal(plan.allowed, true);
   assert.equal(plan.provider, 'wasm');
   assert.match(plan.reason, /WASM\/CPU by default/i);
+});
+
+
+test('low-RAM mode caps worker concurrency regardless of reported CPU cores', () => {
+  const plan = resolveLocalAiExecutionPlan(
+    { deviceMemoryGiB: 8, hardwareConcurrency: 16, webGpuAvailable: true, lowRamMode: true },
+    { task: 'language-model', modelBytes: 32 * MiB, modelAvailableLocally: true },
+  );
+  assert.equal(plan.allowed, true);
+  assert.equal(plan.workerConcurrency, 1);
 });

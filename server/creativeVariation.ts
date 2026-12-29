@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { isPromptClauseNegatedAt, positivePromptMatch } from '../src/lib/promptSemantics';
+import { hasNegatedPromptMatch, isPromptClauseNegatedAt, positivePromptMatch } from '../src/lib/promptSemantics';
 import { buildConstructiveDrawingPlan, resolveArtStyleProfile, type RecommendedConstructionMode, type ArtStyleProfile, type ArtStylePalette, type ArtStyleLineLanguage, type ArtStyleSurface } from '../src/lib/constructiveDrawing';
 export type { ArtStyleProfile, ArtStyleFamily } from '../src/lib/constructiveDrawing';
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS, type CameraDirectionName, type OfflineCameraStudyPreset } from '../src/lib/cameraDirections';
-import { VISUAL_LEXICON, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from '../src/lib/visualLexicon.ts';
+import { VISUAL_LEXICON, buildNegative, getVisualRoleTags, isVisualTagNegated, matchesPositiveVisualTag, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from '../src/lib/visualLexicon.ts';
 export { resolveArtStyleProfile };
 
 export type CreativeCamera =
@@ -101,6 +101,8 @@ export interface CreativeVariationPlan {
   characterConstruction: CharacterConstructionProfile | null;
   direction: string;
   visualTier: VisualTier;
+  visualLexiconVersion: number;
+  visualImplementationModes: { fake: string[]; baked: string[]; real: string[]; promptOnly: string[] };
   visualPreset: string | null;
   visualPromptTokens: string;
   visualNegativePrompt: string;
@@ -255,7 +257,7 @@ function extractSemanticSignals(prompt: string): string[] {
 
 
 function inferVisualTags(prompt: string, genre: string, assetRole: string, presetTags: string[]): string[] {
-  const source = [prompt, genre, assetRole].join(' ').toLowerCase();
+  const derivedContext = [genre, assetRole].join(' ').toLowerCase();
   const patterns: ReadonlyArray<readonly [string, RegExp]> = [
     ['desert', /\b(desert|canyon|sand|gurun)\b/i],
     ['vehicle', /\b(vehicle|car|buggy|race|motor|mobil|kendaraan)\b/i],
@@ -281,7 +283,17 @@ function inferVisualTags(prompt: string, genre: string, assetRole: string, prese
     ['metal', /\b(metal|steel|iron|metallic|logam|besi)\b/i],
     ['stone', /\b(stone|rock|brick|batu|bata)\b/i],
   ];
-  return [...new Set([...presetTags, ...patterns.filter(([, pattern]) => pattern.test(source)).map(([tag]) => tag)])];
+  const tags = new Set<string>(['all', ...getVisualRoleTags(assetRole, prompt)]);
+  for (const tag of presetTags) {
+    if (!isVisualTagNegated(prompt, tag)) tags.add(tag);
+  }
+  for (const [tag, pattern] of patterns) {
+    const explicitPositive = positivePromptMatch(prompt, pattern) !== null && !hasNegatedPromptMatch(prompt, pattern);
+    if (!isVisualTagNegated(prompt, tag) && (pattern.test(derivedContext) || explicitPositive || matchesPositiveVisualTag(prompt, tag))) {
+      tags.add(tag);
+    }
+  }
+  return [...tags];
 }
 
 function assetRoleDirective(role: string): string {
@@ -349,12 +361,23 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
   const constraints = extractConstraints(prompt);
   const semanticSignals = extractSemanticSignals(prompt);
   const visualTier = input.visualTier ?? 'balanced';
-  const visualPreset = resolveVisualPreset(prompt);
-  const visualTags = inferVisualTags(prompt, genre, assetRole, visualPreset?.preset.tags ?? []);
+  const visualEnabled = assetRole !== 'audio';
+  const visualPreset = visualEnabled ? resolveVisualPreset(prompt) : null;
+  const visualTags = visualEnabled ? inferVisualTags(prompt, genre, assetRole, visualPreset?.preset.tags ?? []) : [];
   const visualScene = [visualPreset?.preset.mood ?? '', visualStyle, genre, assetRole].join(', ');
-  const visualSelection = selectVisualTerms(VISUAL_LEXICON, visualScene, visualTags, visualTier, 900);
-  const runtimeSelection = planRuntime(VISUAL_LEXICON, visualTags, visualTier);
-  const visualNegativePrompt = buildNegative(visualTags);
+  const emptyVisualSelection = {
+    terms: [],
+    prompt: '',
+    usedChars: 0,
+    implementationModes: { fake: [], baked: [], real: [], promptOnly: [] },
+  } as unknown as ReturnType<typeof selectVisualTerms>;
+  const visualSelection = visualEnabled
+    ? selectVisualTerms(VISUAL_LEXICON, visualScene, visualTags, visualTier, 900, prompt)
+    : emptyVisualSelection;
+  const runtimeSelection = visualEnabled
+    ? planRuntime(VISUAL_LEXICON, visualTags, visualTier, prompt)
+    : { enabled: [], totalCost: 0, budget: VISUAL_LEXICON.runtimeCostBudget[visualTier] } as ReturnType<typeof planRuntime>;
+  const visualNegativePrompt = visualEnabled ? buildNegative(visualTags) : '';
   const characterAsset = isCharacterAsset(prompt, assetRole);
   const drawingPlan = characterAsset
     ? buildConstructiveDrawingPlan(`${prompt}\n${visualStyle}`, (seed + Math.imul(variation + 1, 0x9e3779b1)) >>> 0)
@@ -422,8 +445,12 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     ...constraints,
     ...(semanticSignals.length ? [`SEMANTIC FEATURES: ${semanticSignals.join('; ')}. Use these concrete details to shape the asset rather than treating them as metadata only.`] : []),
     characterDirective,
-    `VISUAL LEXICON V2 / ${visualTier}: ${visualSelection.prompt}`,
-    `NEGATIVE VISUAL GUARDRAILS: ${visualNegativePrompt}`,
+    ...(visualEnabled ? [
+      `VISUAL LEXICON V${VISUAL_LEXICON.version} / ${visualTier}: ${visualSelection.prompt}`,
+      `VISUAL IMPLEMENTATION MODES: fake=${visualSelection.implementationModes.fake.join(',') || 'none'}; baked=${visualSelection.implementationModes.baked.join(',') || 'none'}; real=${visualSelection.implementationModes.real.join(',') || 'none'}; prompt-only=${visualSelection.implementationModes.promptOnly.join(',') || 'none'}. Do not claim a prompt-only or fake effect is a native runtime feature.`,
+      `VISUAL RUNTIME BUDGET: ${runtimeSelection.totalCost}/${runtimeSelection.budget}; enabled=${runtimeSelection.enabled.map((term) => term.id).join(',') || 'none'}. Respect the selected target tier and use existing runtime support/fallbacks only.`,
+      `NEGATIVE VISUAL GUARDRAILS: ${visualNegativePrompt}`,
+    ] : []),
   ].filter(Boolean).join('\n');
 
   return {
@@ -451,6 +478,8 @@ export function buildCreativeVariationPlan(input: CreativeVariationInput): Creat
     characterConstruction,
     direction,
     visualTier,
+    visualLexiconVersion: VISUAL_LEXICON.version,
+    visualImplementationModes: visualSelection.implementationModes,
     visualPreset: visualPreset?.id ?? null,
     visualPromptTokens: visualSelection.prompt,
     visualNegativePrompt,

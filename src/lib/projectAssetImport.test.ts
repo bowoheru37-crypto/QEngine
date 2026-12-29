@@ -7,9 +7,26 @@ import {
   PROJECT_ASSET_LIBRARY_ACCEPT,
   PROJECT_ASSET_LIBRARY_FORMATS,
 } from './projectAssetImport.ts';
-import { sliceEightDirectionSpriteSheetRgba, sliceSpriteSheetRgba } from './gameAssets.ts';
+import { parseMidiSmf, sliceEightDirectionSpriteSheetRgba, sliceSpriteSheetRgba } from './gameAssets.ts';
 
 const PNG_1X1_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+const JPEG_1X1_BASE64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP//Z';
+
+function jpegFixture(width = 1, height = 1): Uint8Array {
+  const bytes = Uint8Array.from(Buffer.from(JPEG_1X1_BASE64, 'base64'));
+  let frameOffset = -1;
+  for (let index = 0; index + 8 < bytes.byteLength; index += 1) {
+    if (bytes[index] === 0xff && bytes[index + 1] === 0xc0) {
+      frameOffset = index;
+      break;
+    }
+  }
+  if (frameOffset < 0) throw new Error('JPEG fixture has no baseline frame header');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  view.setUint16(frameOffset + 5, height, false);
+  view.setUint16(frameOffset + 7, width, false);
+  return bytes;
+}
 
 function pngFixture(width = 1, height = 1): Uint8Array {
   const bytes = Uint8Array.from(Buffer.from(PNG_1X1_BASE64, 'base64'));
@@ -58,6 +75,21 @@ function oggOpusFixture(): Uint8Array {
   return bytes;
 }
 
+function midiSmfFixture(): Uint8Array {
+  return new Uint8Array([
+    0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 13,
+    0, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0, 0, 0xff, 0x2f, 0,
+  ]);
+}
+
+function aacAdtsFixture(frameCount = 1): Uint8Array {
+  const frame = new Uint8Array([0xff, 0xf1, 0x50, 0x80, 0x00, 0xff, 0xfc]);
+  const bytes = new Uint8Array(frame.byteLength * frameCount);
+  for (let index = 0; index < frameCount; index += 1) bytes.set(frame, index * frame.byteLength);
+  return bytes;
+}
+
 function wavPcmFixture(dataBytes = 8_820): Uint8Array {
   const paddedDataBytes = dataBytes + (dataBytes & 1);
   const bytes = new Uint8Array(12 + 24 + 8 + paddedDataBytes);
@@ -100,6 +132,37 @@ function gifFixture(width = 1, height = 1): Uint8Array {
 }
 
 describe('project library file intake', () => {
+  it('imports structurally validated JPEG/JPG images with bounded dimensions and the shared image contract', () => {
+    const inspected = inspectProjectAssetFile('portrait.jpg', jpegFixture());
+    assert.equal(inspected.format, 'jpeg');
+    assert.equal(inspected.kind, 'image');
+    assert.equal(inspected.mimeType, 'image/jpeg');
+    assert.equal(inspected.width, 1);
+    assert.equal(inspected.height, 1);
+    assert.ok(PROJECT_ASSET_LIBRARY_FORMATS.includes('jpeg'));
+    assert.ok(PROJECT_ASSET_LIBRARY_ACCEPT.split(',').includes('.jpg'));
+    assert.ok(PROJECT_ASSET_LIBRARY_ACCEPT.split(',').includes('.jpeg'));
+    assert.equal(inspectProjectAssetFile('portrait.jpeg', jpegFixture()).format, 'jpeg');
+  });
+
+  it('rejects truncated, malformed and oversized JPEG structures', () => {
+    const valid = jpegFixture();
+    assert.throws(() => inspectProjectAssetFile('truncated.jpg', valid.subarray(0, valid.byteLength - 2)), /ASSET_SIGNATURE_MISMATCH/);
+    assert.throws(() => inspectProjectAssetFile('missing-frame.jpg', new Uint8Array([0xff, 0xd8, 0xff, 0xd9])), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('mismatch.jpg', pngFixture()), /ASSET_SIGNATURE_MISMATCH/);
+    assert.throws(() => inspectProjectAssetFile('huge.jpg', jpegFixture(16_385, 1)), /ASSET_IMAGE_DIMENSIONS_INVALID/);
+  });
+
+  it('parses validated MIDI event data into a bounded browser preview sequence', () => {
+    const inspected = inspectProjectAssetFile('score.mid', midiSmfFixture());
+    const parsed = parseMidiSmf(midiSmfFixture());
+    assert.equal(inspected.kind, 'midi');
+    assert.ok(parsed);
+    assert.equal(parsed.events.length, 1);
+    assert.deepEqual(parsed.events[0], [0, 60, 0.5, 0.79]);
+    assert.equal(parsed.durationSec, 0.5);
+  });
+
   it('slices RGBA sprite sheets in canonical eight-direction row-major order', () => {
     const width = 8;
     const height = 4;
@@ -152,8 +215,8 @@ describe('project library file intake', () => {
   });
 
   it('exposes one canonical allowlist for the file picker and byte inspector', () => {
-    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav']);
-    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.webp,.gif,.svg,.mp3,.ogg,.wav');
+    assert.deepEqual(PROJECT_ASSET_LIBRARY_FORMATS, ['png', 'jpeg', 'webp', 'gif', 'svg', 'mp3', 'ogg', 'wav', 'aac', 'midi']);
+    assert.equal(PROJECT_ASSET_LIBRARY_ACCEPT, '.png,.jpg,.jpeg,.webp,.gif,.svg,.mp3,.ogg,.wav,.aac,.mid,.midi');
   });
 
   it('accepts a structurally complete PNG and returns bounded dimensions', () => {
@@ -187,6 +250,34 @@ describe('project library file intake', () => {
     const wav = inspectProjectAssetFile('music.wav', wavPcmFixture());
     assert.equal(wav.mimeType, 'audio/wav');
     assert.equal(wav.durationMs, 100);
+    const aac = inspectProjectAssetFile('music.aac', aacAdtsFixture(2));
+    assert.equal(aac.kind, 'audio');
+    assert.equal(aac.mimeType, 'audio/aac');
+    assert.equal(aac.durationMs, 46);
+  });
+
+  it('accepts bounded SMF MIDI as event data without claiming native audio playback', () => {
+    const result = inspectProjectAssetFile('score.mid', midiSmfFixture());
+    assert.equal(result.kind, 'midi');
+    assert.equal(result.format, 'midi');
+    assert.equal(result.mimeType, 'audio/midi');
+    assert.equal(result.durationMs, 500);
+  });
+
+  it('rejects malformed MIDI headers, unsupported timing, truncated tracks and invalid event data', () => {
+    const valid = midiSmfFixture();
+    assert.throws(() => inspectProjectAssetFile('short.mid', valid.subarray(0, 20)), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    const badDivision = valid.slice();
+    badDivision[12] = 0x80;
+    assert.throws(() => inspectProjectAssetFile('smpte.mid', badDivision), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    const truncatedTrack = valid.slice(0, -1);
+    assert.throws(() => inspectProjectAssetFile('truncated.mid', truncatedTrack), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    const badStatus = valid.slice();
+    badStatus[25] = 0xf1;
+    assert.throws(() => inspectProjectAssetFile('bad-event.mid', badStatus), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    const formatTwo = valid.slice();
+    formatTwo[9] = 2;
+    assert.throws(() => inspectProjectAssetFile('format-two.mid', formatTwo), /ASSET_MEDIA_STRUCTURE_INVALID/);
   });
 
   it('sanitizes displayed names without trusting browser MIME metadata', () => {
@@ -202,6 +293,10 @@ describe('project library file intake', () => {
     assert.throws(() => inspectProjectAssetFile('short.mp3', new Uint8Array([0xff, 0xfb, 0x90, 0x64])), /ASSET_MEDIA_STRUCTURE_INVALID/);
     assert.throws(() => inspectProjectAssetFile('short.ogg', new TextEncoder().encode('OggS')), /ASSET_MEDIA_STRUCTURE_INVALID/);
     assert.throws(() => inspectProjectAssetFile('short.wav', new TextEncoder().encode('RIFF0000WAVE')), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    assert.throws(() => inspectProjectAssetFile('truncated.aac', aacAdtsFixture().subarray(0, 6)), /ASSET_MEDIA_STRUCTURE_INVALID/);
+    const invalidAac = aacAdtsFixture();
+    invalidAac[2] = 0x7c; // reserved sampling-frequency index
+    assert.throws(() => inspectProjectAssetFile('invalid.aac', invalidAac), /ASSET_MEDIA_STRUCTURE_INVALID/);
   });
 
   it('sanitizes SVG before returning bytes for persistent storage', () => {

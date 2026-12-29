@@ -305,3 +305,35 @@ test('regenerateLocalDiffusionTurnaroundView keeps shared set seed, side map and
   assert.match(capturedPrompt, /deterministic set seed 77/i);
 });
 
+test('single-view regeneration derives a reproducible view seed from the shared turnaround seed', async () => {
+  const collectSeed = async (setSeed: number): Promise<number> => {
+    let capturedSeed: number | null = null;
+    const result = await regenerateLocalDiffusionTurnaroundView({
+      baseUrl: 'http://127.0.0.1:8368',
+      prompt: 'armored forest guardian with a red cloak',
+      role: 'character',
+      seed: setSeed,
+      view: 'back-180',
+      fetchImpl: async (input, init) => {
+        if (String(input).endsWith('/sdcpp/v1/capabilities')) {
+          return new Response(JSON.stringify(imageCapabilities), { status: 200 });
+        }
+        const body = JSON.parse(String(init?.body)) as { prompt: string };
+        const match = body.prompt.match(/<sd_cpp_extra_args>([\s\S]*?)<\/sd_cpp_extra_args>/);
+        assert.ok(match);
+        const args = JSON.parse(match[1]!) as { seed: number };
+        capturedSeed = args.seed;
+        const out = new Uint8Array(webp);
+        out[15] = 0x66;
+        return new Response(JSON.stringify({ data: [{ b64_json: Buffer.from(out).toString('base64') }] }), { status: 200 });
+      },
+    });
+    assert.equal(result.seed, capturedSeed);
+    return result.seed;
+  };
+
+  const expected = (77 + Math.imul(5, 0x9e3779b1)) >>> 0;
+  assert.equal(await collectSeed(77), expected);
+  assert.equal(await collectSeed(77), expected);
+  assert.notEqual(await collectSeed(78), expected);
+});

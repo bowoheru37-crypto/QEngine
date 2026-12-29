@@ -11,7 +11,7 @@ import {
 import { EIGHT_DIRECTION_VIEWS, OFFLINE_CAMERA_STUDY_VIEWS } from './cameraDirections';
 import { hasNegatedPromptMatch, hasPositivePromptMatch, isPromptClauseNegatedAt } from './promptSemantics';
 import { bytesToBase64 } from './gameAssets';
-import { VISUAL_LEXICON, buildNegative, planRuntime, resolveVisualPreset, selectVisualTerms, type VisualTier } from './visualLexicon.ts';
+import { VISUAL_LEXICON, buildNegative, getVisualRoleTags, isVisualTagNegated, matchesPositiveVisualTag, planRuntime, resolveVisualPreset, selectVisualTerms, visualTierForQualityPreset, type VisualTier } from './visualLexicon.ts';
 import { resolveOfflineMusicMode, synthesizeBytebeatWav, synthesizeOfflineMusicWav } from './offlineMusicSynth';
 import {
   createCreativeSeed32,
@@ -35,6 +35,8 @@ export interface OfflineGameOptions {
   visualStyle?: string;
   /** Independent prompt/runtime quality tier for the shared visual lexicon. */
   visualTier?: VisualTier;
+  /** Existing engine performance profile; mapped to the shared visual tier when no override is supplied. */
+  qualityPreset?: 'low-entry-android' | 'mid-mobile' | 'desktop-ultra';
 }
 
 export interface OfflineGamePlan {
@@ -43,6 +45,9 @@ export interface OfflineGamePlan {
   fingerprint: string;
   archetype: OfflineGameArchetype;
   genre: string;
+  /** True only when the prompt explicitly requests a boss-led shooter loop. */
+  shooter: boolean;
+  bossShooter: boolean;
   theme: string;
   title: string;
   palette: readonly [string, string, string, string];
@@ -56,6 +61,9 @@ export interface OfflineGamePlan {
   /** Canonical style contract shared with online creative variation and drawing construction. */
   artStyleProfile: ArtStyleProfile;
   visualLexicon: {
+    lexiconVersion: number;
+    promptCharCount: number;
+    implementationModes: { fake: string[]; baked: string[]; real: string[]; promptOnly: string[] };
     presetId: string | null;
     tier: VisualTier;
     positivePrompt: string;
@@ -195,22 +203,240 @@ function applyExplicitPromptColors(
   ];
 }
 
+function firstPositiveMatchIndex(prompt: string, pattern: RegExp): number {
+  const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
+  const matcher = new RegExp(pattern.source, flags);
+  let match: RegExpExecArray | null;
+  while ((match = matcher.exec(prompt)) !== null) {
+    if (!isPromptClauseNegatedAt(prompt, match.index, 48)) return match.index;
+    if (match[0].length === 0) matcher.lastIndex += 1;
+  }
+  return Number.POSITIVE_INFINITY;
+}
+
+/**
+ * Resolve the primary requested game type by its first positive, explicit genre
+ * phrase. Secondary mentions (for example "tile assets" in a shooter brief)
+ * must never replace the game's primary genre merely because their regex runs first.
+ */
+function extractPrimaryGenreOverride(prompt: string): string | null {
+  return prompt.match(/(?:primary game genre|genre utama)\s*:\s*([^\n.;]+)/iu)?.[1]?.trim() || null;
+}
+
 function inferArchetype(prompt: string): { archetype: OfflineGameArchetype; genre: string } {
-  const value = prompt.toLocaleLowerCase('id');
-  const matches = (pattern: RegExp): boolean => hasPositivePromptMatch(value, pattern);
-  if (matches(/tower[ -]?defen[cs]e|tower defense|menara pertahanan|pertahanan menara|td game/)) {
-    return { archetype: 'tower-defense', genre: 'Tower Defense' };
+  const primaryGenreOverride = extractPrimaryGenreOverride(prompt);
+  const value = (primaryGenreOverride || prompt).normalize('NFC').toLocaleLowerCase('id');
+  const candidates: Array<{
+    archetype: OfflineGameArchetype;
+    genre: string;
+    pattern: RegExp;
+    specificity: number;
+  }> = [
+    {
+      archetype: 'tower-defense',
+      genre: 'Tower Defense',
+      pattern: /tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game/iu,
+      specificity: 4,
+    },
+    {
+      archetype: 'puzzle',
+      genre: 'Puzzle',
+      pattern: /\b(puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan)\b/iu,
+      specificity: 3,
+    },
+    {
+      archetype: 'runner',
+      genre: 'Endless Runner',
+      pattern: /\b(runner|endless run|endless runner)\b/iu,
+      specificity: 3,
+    },
+    {
+      archetype: 'runner',
+      genre: 'Platformer',
+      pattern: /\b(lompati rintangan|lompat)\b/iu,
+      specificity: 2,
+    },
+    {
+      archetype: 'arena',
+      genre: 'Arena Shooter',
+      pattern: /\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|twin[ -]?stick|shmup|tembak|menembak)\b/iu,
+      specificity: 3,
+    },
+    {
+      archetype: 'arena',
+      genre: 'Survival Arena',
+      pattern: /\b(survival arena|arena survival|action arena|arena game|roguelike|roguelite)\b/iu,
+      specificity: 2,
+    },
+  ];
+  const matches = candidates
+    .map((candidate, order) => ({
+      ...candidate,
+      index: firstPositiveMatchIndex(value, candidate.pattern),
+      order,
+    }))
+    .filter((candidate) => Number.isFinite(candidate.index))
+    .sort((left, right) =>
+      left.index - right.index ||
+      right.specificity - left.specificity ||
+      left.order - right.order
+    );
+  const primary = matches[0];
+  return primary
+    ? { archetype: primary.archetype, genre: primary.genre }
+    : { archetype: 'arena', genre: 'Arcade Action' };
+}
+
+export interface OfflineGameClarification {
+  status: 'clarify';
+  question: string;
+  reason: 'missing-primary-genre' | 'unsupported-primary-genre' | 'conflicting-primary-genres';
+  options: readonly string[];
+}
+
+export interface OfflineGamePromptAnalysis {
+  status: 'ready' | 'clarify';
+  archetype: OfflineGameArchetype | null;
+  genre: string | null;
+  clarification: OfflineGameClarification | null;
+}
+
+const OFFLINE_GENRE_CHOICES = [
+  'Top-down shooter',
+  'Endless runner',
+  'Puzzle',
+  'Tower defense',
+  'Survival arena',
+] as const;
+
+/**
+ * Preflight the static/offline path before spending time generating assets.
+ * Unsupported or missing primary genres must be clarified rather than silently
+ * falling through to the generic arena prototype.
+ */
+export function analyzeOfflineGamePrompt(prompt: string): OfflineGamePromptAnalysis {
+  const normalized = prompt.normalize('NFC').trim().slice(0, 12_000);
+  const primaryGenreOverride = extractPrimaryGenreOverride(normalized);
+  // Once a user explicitly confirms a genre, classify that decision rather than
+  // re-interpreting incidental or superseded genres in the original brief.
+  const intentPrompt = primaryGenreOverride || normalized;
+  const supported = inferArchetype(normalized);
+  const supportedIndex = firstPositiveMatchIndex(intentPrompt, /\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game|puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan|runner|endless run|lompati rintangan|lompat|shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|twin[ -]?stick|shmup|tembak|menembak|survival arena|arena survival|action arena|arena game|roguelike|roguelite)\b/iu);
+  const unsupportedGenres = [
+    { label: 'platformer', pattern: /\b(platformer|platform game|side[ -]?scroller)\b/iu },
+    { label: 'racing', pattern: /\b(racing|race game|racing simulator|game balap|balapan|balap)\b/iu },
+    { label: 'role-playing', pattern: /\b(rpg game|role[ -]?playing game|action rpg|jrpg|crpg)\b/iu },
+    { label: 'adventure', pattern: /\b(adventure game|game petualangan|point[ -]?and[ -]?click)\b/iu },
+    { label: 'horror survival', pattern: /\b(survival horror|horror game|game horor|game horror)\b/iu },
+    { label: 'fighting', pattern: /\b(fighting game|game fighting|beat[ -]?em[ -]?up)\b/iu },
+    { label: 'sports', pattern: /\b(sports game|football game|soccer game|basketball game|game olahraga)\b/iu },
+    { label: 'simulation', pattern: /\b(simulation game|simulator game|game simulasi|farming game)\b/iu },
+    { label: 'stealth', pattern: /\b(stealth game|game stealth)\b/iu },
+    { label: 'horror', pattern: /\b(horror game|game horor|game horror|survival horror)\b/iu },
+    { label: 'rhythm', pattern: /\b(rhythm|ritme|music game|game musik)\b/iu },
+    { label: 'real-time strategy', pattern: /\b(real[ -]?time strategy|rts game|rts)\b/iu },
+    { label: 'turn-based strategy', pattern: /\b(turn[ -]?based strategy|4x strategy)\b/iu },
+    { label: 'card battler', pattern: /\b(card battler|deck[ -]?builder|collectible card game|ccg)\b/iu },
+    { label: 'visual novel', pattern: /\b(visual novel|interactive fiction|branching narrative)\b/iu },
+    { label: 'MOBA', pattern: /\b(moba|multiplayer online battle arena)\b/iu },
+    { label: 'battle royale', pattern: /\b(battle royale)\b/iu },
+    { label: 'party game', pattern: /\b(party game|social deduction|deduction game)\b/iu },
+    { label: 'idle game', pattern: /\b(idle game|incremental game|clicker game|idle clicker)\b/iu },
+    { label: 'sandbox', pattern: /\b(sandbox game|creative sandbox|open[ -]?ended sandbox)\b/iu },
+    { label: 'city builder', pattern: /\b(city[ -]?builder|base building|tycoon)\b/iu },
+    { label: 'metroidvania', pattern: /\b(metroidvania)\b/iu },
+    { label: 'survival', pattern: /\b(survival game|survival crafting)\b/iu },
+    { label: 'strategy', pattern: /\b(strategy game|strategi game)\b/iu },
+  ];
+  const unsupported = unsupportedGenres
+    .map((item) => ({ ...item, index: firstPositiveMatchIndex(intentPrompt, item.pattern) }))
+    .filter((item) => Number.isFinite(item.index))
+    .sort((a, b) => a.index - b.index)[0];
+
+  const supportedMentions = [
+    { label: 'Top-down shooter', pattern: /\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\b/iu },
+    { label: 'Endless runner', pattern: /\b(runner|endless run|endless runner)\b/iu },
+    { label: 'Puzzle', pattern: /\b(puzzle|match[ -]?3|tile puzzle|tile matching|block puzzle|teka[ -]?teki|cocokkan|pencocokan)\b/iu },
+    { label: 'Tower defense', pattern: /\b(tower[ -]?defen[cs]e|menara pertahanan|pertahanan menara|td game)\b/iu },
+    { label: 'Survival arena', pattern: /\b(survival arena|arena survival|action arena|arena game|roguelike|roguelite)\b/iu },
+  ].map((item) => ({ ...item, index: firstPositiveMatchIndex(intentPrompt, item.pattern) }))
+    .filter((item) => Number.isFinite(item.index))
+    .sort((a, b) => a.index - b.index);
+  const firstMention = supportedMentions[0];
+  const secondMention = supportedMentions.find((item) => item.label !== firstMention?.label);
+  if (firstMention && secondMention) {
+    const between = intentPrompt.slice(
+      Math.min(firstMention.index, secondMention.index),
+      Math.max(firstMention.index, secondMention.index),
+    );
+    const join = /\b(and|or|dan|atau)\b/iu.exec(between);
+    const beforeJoin = join ? between.slice(0, join.index).trim() : '';
+    const afterJoin = join ? between.slice(join.index + join[0].length).trim() : '';
+    const isCoordinatedGenrePair = Boolean(
+      join
+      && !/[.!?;]/u.test(between)
+      && beforeJoin.length <= 12
+      && afterJoin.length <= 12,
+    );
+    if (isCoordinatedGenrePair) {
+      return {
+        status: 'clarify',
+        archetype: null,
+        genre: null,
+        clarification: {
+          status: 'clarify',
+          reason: 'conflicting-primary-genres',
+          question: `Brief menyebut ${firstMention.label} dan ${secondMention.label}. Mana yang menjadi gameplay utama?`,
+          options: OFFLINE_GENRE_CHOICES,
+        },
+      };
+    }
   }
-  if (matches(/puzzle|match[ -]?3|tile|teka[ -]?teki|cocokkan|pencocokan|block puzzle/)) {
-    return { archetype: 'puzzle', genre: 'Puzzle' };
+
+  if (primaryGenreOverride && !Number.isFinite(supportedIndex) && !unsupported) {
+    const requestedGenre = primaryGenreOverride.replace(/\s+/g, ' ').slice(0, 60);
+    return {
+      status: 'clarify',
+      archetype: null,
+      genre: null,
+      clarification: {
+        status: 'clarify',
+        reason: 'unsupported-primary-genre',
+        question: `Brief utama meminta genre “${requestedGenre}”, tetapi generator offline belum memiliki gameplay khusus untuk genre tersebut. Genre offline mana yang ingin Anda gunakan sebagai pengganti?`,
+        options: OFFLINE_GENRE_CHOICES,
+      },
+    };
   }
-  if (matches(/platformer|platform game|side[ -]?scroller|runner|endless run|lompati rintangan|lompat/)) {
-    return { archetype: 'runner', genre: matches(/runner|endless run/) ? 'Endless Runner' : 'Platformer' };
+
+  if (unsupported && (!Number.isFinite(supportedIndex) || unsupported.index <= supportedIndex)) {
+    return {
+      status: 'clarify',
+      archetype: null,
+      genre: null,
+      clarification: {
+        status: 'clarify',
+        reason: 'unsupported-primary-genre',
+        question: `Brief utama meminta genre ${unsupported.label}, tetapi generator offline belum memiliki gameplay khusus untuk genre tersebut. Genre offline mana yang ingin Anda gunakan sebagai pengganti?`,
+        options: OFFLINE_GENRE_CHOICES,
+      },
+    };
   }
-  if (matches(/shooter|shoot[ -]?em[ -]?up|bullet|tembak|survival|arena|roguelike|roguelite|action rpg/)) {
-    return { archetype: 'arena', genre: matches(/shooter|tembak|bullet/) ? 'Arena Shooter' : 'Survival Arena' };
+
+  if (!Number.isFinite(supportedIndex)) {
+    return {
+      status: 'clarify',
+      archetype: null,
+      genre: null,
+      clarification: {
+        status: 'clarify',
+        reason: 'missing-primary-genre',
+        question: 'Genre atau gameplay utama apa yang Anda inginkan?',
+        options: OFFLINE_GENRE_CHOICES,
+      },
+    };
   }
-  return { archetype: 'arena', genre: 'Arcade Action' };
+
+  return { status: 'ready', archetype: supported.archetype, genre: supported.genre, clarification: null };
 }
 
 function inferTheme(prompt: string): string {
@@ -245,11 +471,13 @@ function inferMemoryPalettePreference(context: string): readonly number[] | unde
 }
 
 function resolveOfflineVisualTags(prompt: string, role: string, presetTags: readonly string[]): string[] {
-  const normalized = prompt.normalize('NFC').toLocaleLowerCase('id');
-  const tags = new Set<string>(['all', role, ...presetTags]);
+  const tags = new Set<string>(['all', role, ...getVisualRoleTags(role, prompt)]);
+  for (const tag of presetTags) {
+    if (!isVisualTagNegated(prompt, tag)) tags.add(tag);
+  }
   for (const term of VISUAL_LEXICON.terms) {
     for (const tag of term.tags) {
-      if (tag !== 'all' && !tags.has(tag) && normalized.includes(tag.toLocaleLowerCase('id'))) tags.add(tag);
+      if (tag !== 'all' && !tags.has(tag) && matchesPositiveVisualTag(prompt, tag)) tags.add(tag);
     }
   }
   return [...tags];
@@ -264,13 +492,20 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     ? input.localRefinementContext.normalize('NFC').trim().slice(0, 1_600)
     : '';
   const variationSource = localRefinementContext
-    ? `${prompt}\\nLOCAL REFINEMENT ADVISORY:\\n${localRefinementContext}`
+    ? `${prompt}
+LOCAL REFINEMENT ADVISORY:
+${localRefinementContext}`
     : prompt;
   const seed = input.seed === undefined ? freshSeed() : input.seed;
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
     throw new RangeError('OFFLINE_GAME_SEED_INVALID');
   }
   const archetype = inferArchetype(prompt);
+  const shooter = archetype.archetype === 'arena' && hasPositivePromptMatch(
+    prompt,
+    /\b(shooter|shoot[ -]?em[ -]?up|bullet[ -]?hell|shmup|tembak|menembak)\b/iu,
+  );
+  const bossShooter = shooter && hasPositivePromptMatch(prompt, /\b(boss|bosses|boss fight|multi[ -]?phase|bos)\b/iu);
   const theme = inferTheme(prompt);
   const fingerprint = hash32(variationSource.toLocaleLowerCase('id')).toString(16).padStart(8, '0');
   const mixedSeed = hash32(`${prompt.toLocaleLowerCase('id')}|${seed}`);
@@ -312,7 +547,7 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     /\b(human|person|man|woman|boy|girl|humanoid|warrior|knight|samurai|mage|wizard|hero|guardian|paladin|hunter|ranger|archer|fighter|soldier|rogue|assassin|character|karakter|protagonist|npc|avatar|sprite|gadis|pria|wanita|pendekar|ksatria|prajurit|pejuang|tokoh|pahlawan|musuh)\b/i,
   );
   const constructionPlan = characterAsset ? buildConstructiveDrawingPlan(prompt, seed, visualStyle) : null;
-  const visualTier = input.visualTier ?? 'balanced';
+  const visualTier = input.visualTier ?? visualTierForQualityPreset(input.qualityPreset);
   const visualPreset = resolveVisualPreset(prompt);
   const visualTags = resolveOfflineVisualTags(prompt, characterAsset ? 'character' : 'scene', visualPreset?.preset.tags ?? []);
   const visualSelection = selectVisualTerms(
@@ -321,9 +556,13 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     visualTags,
     visualTier,
     900,
+    prompt,
   );
-  const visualRuntime = planRuntime(VISUAL_LEXICON, visualTags, visualTier);
+  const visualRuntime = planRuntime(VISUAL_LEXICON, visualTags, visualTier, prompt);
   const visualLexicon = {
+    lexiconVersion: VISUAL_LEXICON.version,
+    promptCharCount: visualSelection.usedChars,
+    implementationModes: visualSelection.implementationModes,
     presetId: visualPreset?.id ?? null,
     tier: visualTier,
     positivePrompt: visualSelection.prompt,
@@ -339,6 +578,8 @@ export function buildOfflineGamePlan(input: OfflineGameOptions): OfflineGamePlan
     fingerprint,
     archetype: archetype.archetype,
     genre: archetype.genre,
+    shooter,
+    bossShooter,
     theme,
     title: subject ? `${theme} ${subject}` : `${theme} ${modeLabel[archetype.archetype]}`,
     palette,
@@ -2075,7 +2316,7 @@ button{border:1px solid #ffffff2b;border-radius:11px;background:${plan.palette[1
 <body>
 <div class="shell">
 <header><div class="brand"><strong>${htmlEscape(plan.title)}</strong><small>${htmlEscape(plan.theme)} · Offline procedural prototype</small></div>
-<div class="stats"><span class="stat">Score <b id="score">0</b></span><span class="stat">Credits <b id="credits">50</b></span><span class="stat">Lives <b id="lives">3</b></span><span class="stat" id="mode">${htmlEscape(plan.genre)}</span></div></header>
+<div class="stats"><span class="stat">Score <b id="score">0</b></span><span class="stat">Credits <b id="credits">50</b></span><span class="stat">Lives <b id="lives">3</b></span>${plan.shooter ? '<span class="stat">Wave <b id="wave">1</b></span>' : ''}<span class="stat" id="mode">${htmlEscape(plan.genre)}</span></div></header>
 <div class="stage"><canvas id="game" aria-label="Interactive offline game canvas"></canvas></div>
 <footer><span id="hint">Loading game…</span><button id="restart" type="button">Restart</button></footer>
 </div>
@@ -2084,39 +2325,52 @@ button{border:1px solid #ffffff2b;border-radius:11px;background:${plan.palette[1
 'use strict';
 const C=${config};
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
-const scoreEl=document.getElementById('score'),creditsEl=document.getElementById('credits'),livesEl=document.getElementById('lives'),hint=document.getElementById('hint');
+const scoreEl=document.getElementById('score'),creditsEl=document.getElementById('credits'),livesEl=document.getElementById('lives'),waveEl=document.getElementById('wave'),hint=document.getElementById('hint');
 const [bg,accent,gold,danger]=C.palette;
 const sceneImage=new Image();sceneImage.src=C.sceneDataUrl;
-let W=360,H=640,D=1,last=0,elapsed=0,score=0,credits=50,lives=3,over=false,paused=false;
+let W=360,H=640,D=1,last=0,elapsed=0,score=0,credits=50,lives=3,damageCooldown=0,over=false,paused=false;
 let player={x:180,y:500,vy:0,grounded:true};
-let enemies=[],shots=[],obstacles=[],towers=[],board=[],particles=[],spawn=0,audio=null;
+let enemies=[],shots=[],hostileShots=[],obstacles=[],towers=[],board=[],particles=[],spawn=0,audio=null;
+let boss=null,bossSpawned=false,kills=0,wave=1,bossDefeats=0,bossPhasesSeen=new Set(),fireCooldown=0,firing=false,enemyDamageCount=0,hostileDamageCount=0;
 const keys=new Set(),rng=(()=>{let n=(C.seed^0x9e3779b9)>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};})();
 const rand=(a,b)=>a+rng()*(b-a),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function resize(){const r=canvas.getBoundingClientRect();D=Math.min(window.devicePixelRatio||1,1.5);W=Math.max(240,r.width);H=Math.max(180,r.height);canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0);player.x=clamp(player.x,18,W-18);player.y=clamp(player.y,30,H-25);if(C.archetype==='puzzle'&&!board.length)initBoard();}
 function initBoard(){board=Array.from({length:25},()=>Math.floor(rng()*4));}
 function sound(freq){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.value=freq;g.gain.setValueAtTime(.045,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.09);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.1);}catch(_){}}
-function updateHud(){scoreEl.textContent=String(score);creditsEl.textContent=String(credits);livesEl.textContent=String(lives);}
-function reset(){score=0;credits=50;lives=3;over=false;paused=false;elapsed=0;spawn=0;player={x:W*.5,y:H*.76,vy:0,grounded:true};enemies=[];shots=[];obstacles=[];towers=[];particles=[];initBoard();updateHud();hint.textContent=helpText();}
-function helpText(){if(C.archetype==='runner')return 'Tap / Space to jump over obstacles.';if(C.archetype==='puzzle')return 'Tap adjacent tiles of the same color to clear them.';if(C.archetype==='tower-defense')return 'Tap a lane to place a defense tower (cost 10).';return 'Drag to move. Avoid enemies; your pulse attacks automatically.';}
-function loseLife(){if(over)return;lives--;updateHud();if(lives<=0){over=true;hint.textContent='Game over — press Restart to play again.';sound(110);}}
+function updateHud(){scoreEl.textContent=String(score);creditsEl.textContent=String(credits);livesEl.textContent=String(lives);if(waveEl)waveEl.textContent=String(wave);}
+function publishRuntimeState(){const target=enemies.find(e=>!e.dead);const flight=target?Math.max(0,(player.y-target.y)/520):0;const targetPhase=target?elapsed*2+target.y*.02:0;const speed=90+C.difficulty*16+Math.min(elapsed*1.7,90);const targetVelocity=target?Math.cos(targetPhase)*(2+speed*.72*.02)*28:0;const bossFlight=boss?Math.max(0,(player.y-boss.y)/520):0;canvas.dataset.qeWave=String(wave);canvas.dataset.qeKills=String(kills);canvas.dataset.qeDifficulty=String(C.difficulty);canvas.dataset.qePlayerX=String(Math.round(player.x));canvas.dataset.qeEnemyDamage=String(enemyDamageCount);canvas.dataset.qeHostileDamage=String(hostileDamageCount);canvas.dataset.qeEnemies=String(enemies.filter(e=>!e.dead).length);canvas.dataset.qeEnemyAimX=target?String(Math.round(clamp(target.x+targetVelocity*flight,18,W-18))):'';canvas.dataset.qePlayerProjectiles=String(shots.length);canvas.dataset.qeHostileProjectiles=String(hostileShots.length);canvas.dataset.qeHostileThreatXs=hostileShots.filter(s=>s.vy>0).map(s=>{const t=(player.y-s.y)/s.vy;return t>=0&&t<=s.life?Math.round(s.x+s.vx*t):null;}).filter(x=>x!==null).join(',');canvas.dataset.qeBossPhase=String(boss?.phase||0);canvas.dataset.qeBossHealth=String(boss?Math.max(0,Math.ceil(boss.hp)):0);canvas.dataset.qeBossAimX=boss?String(Math.round(W*.5+Math.sin((elapsed+bossFlight)*.8)*W*.27)):'';canvas.dataset.qeBossDefeats=String(bossDefeats);canvas.dataset.qeBossPhases=Array.from(bossPhasesSeen).join(',');canvas.dataset.qeLives=String(lives);canvas.dataset.qeGameOver=String(over);}
+function reset(){score=0;credits=50;lives=3;damageCooldown=0;over=false;paused=false;elapsed=0;spawn=0;player={x:W*.5,y:H*.76,vy:0,grounded:true};enemies=[];shots=[];hostileShots=[];obstacles=[];towers=[];particles=[];boss=null;bossSpawned=false;kills=0;wave=1;bossDefeats=0;bossPhasesSeen=new Set();enemyDamageCount=0;hostileDamageCount=0;fireCooldown=0;firing=false;initBoard();updateHud();publishRuntimeState();hint.textContent=helpText();}
+function helpText(){if(C.shooter)return C.bossShooter?'Move with touch drag / WASD. Hold touch or Space to fire. Survive waves and defeat each multi-phase boss.':'Move with touch drag / WASD. Hold touch or Space to fire. Clear enemy waves.';if(C.archetype==='runner')return 'Tap / Space to jump over obstacles.';if(C.archetype==='puzzle')return 'Tap adjacent tiles of the same color to clear them.';if(C.archetype==='tower-defense')return 'Tap a lane to place a defense tower (cost 10).';return 'Drag to move. Avoid enemies; your pulse attacks automatically.';}
+function loseLife(source='unknown'){if(over||damageCooldown>0)return;if(source==='enemy')enemyDamageCount++;else if(source==='hostile-projectile')hostileDamageCount++;lives--;damageCooldown=.85;updateHud();if(lives<=0){over=true;hint.textContent='Game over — press Restart to play again.';sound(110);}}
 function burst(x,y,color){for(let i=0;i<8;i++)particles.push({x,y,vx:rand(-70,70),vy:rand(-80,45),life:rand(.2,.55),color});}
 function pointer(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
-canvas.addEventListener('pointerdown',e=>{e.preventDefault();canvas.setPointerCapture?.(e.pointerId);const p=pointer(e);if(over){reset();return;}if(C.archetype==='runner'){if(player.grounded){player.vy=-Math.max(330,H*.62);player.grounded=false;sound(420);}return;}if(C.archetype==='puzzle'){const size=Math.min((W-28)/5,(H-50)/5),ox=(W-size*5)/2,oy=(H-size*5)/2,cx=Math.floor((p.x-ox)/size),cy=Math.floor((p.y-oy)/size);if(cx>=0&&cx<5&&cy>=0&&cy<5)clearGroup(cy*5+cx);return;}if(C.archetype==='tower-defense'){const lane=clamp(Math.floor(p.y/(H/4)),0,3);if(credits>=10&&towers.filter(t=>t.lane===lane).length<5){credits-=10;towers.push({lane,x:W*.28+rand(-12,12),y:(lane+.5)*H/4,cool:0});updateHud();sound(520);}return;}player.x=p.x;player.y=p.y;});
-canvas.addEventListener('pointermove',e=>{if(e.buttons&&C.archetype==='arena'){const p=pointer(e);player.x=p.x;player.y=p.y;}});
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();canvas.setPointerCapture?.(e.pointerId);const p=pointer(e);if(over){reset();return;}if(C.shooter){player.x=clamp(p.x,18,W-18);player.y=clamp(p.y,35,H-24);firing=true;return;}if(C.archetype==='runner'){if(player.grounded){player.vy=-Math.max(330,H*.62);player.grounded=false;sound(420);}return;}if(C.archetype==='puzzle'){const size=Math.min((W-28)/5,(H-50)/5),ox=(W-size*5)/2,oy=(H-size*5)/2,cx=Math.floor((p.x-ox)/size),cy=Math.floor((p.y-oy)/size);if(cx>=0&&cx<5&&cy>=0&&cy<5)clearGroup(cy*5+cx);return;}if(C.archetype==='tower-defense'){const lane=clamp(Math.floor(p.y/(H/4)),0,3);if(credits>=10&&towers.filter(t=>t.lane===lane).length<5){credits-=10;towers.push({lane,x:W*.28+rand(-12,12),y:(lane+.5)*H/4,cool:0});updateHud();sound(520);}return;}player.x=p.x;player.y=p.y;});
+canvas.addEventListener('pointermove',e=>{if(e.buttons&&(C.archetype==='arena')){const p=pointer(e);player.x=clamp(p.x,18,W-18);player.y=clamp(p.y,35,H-24);}});
+canvas.addEventListener('pointerup',()=>{firing=false;});canvas.addEventListener('pointercancel',()=>{firing=false;});
 function clearGroup(index){const color=board[index],stack=[index],seen=new Set(stack),group=[];while(stack.length){const i=stack.pop();group.push(i);const x=i%5,y=Math.floor(i/5);for(const n of [x>0?i-1:-1,x<4?i+1:-1,y>0?i-5:-1,y<4?i+5:-1])if(n>=0&&!seen.has(n)&&board[n]===color){seen.add(n);stack.push(n);}}if(group.length<2){board[index]=(board[index]+1)%4;sound(260);return;}for(const i of group)board[i]=-1;score+=group.length*10;updateHud();sound(660);for(let i=0;i<25;i++)if(board[i]<0)board[i]=Math.floor(rng()*4);}
-window.addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(e.key===' '){e.preventDefault();if(C.archetype==='runner'&&player.grounded){player.vy=-Math.max(330,H*.62);player.grounded=false;}}if(e.key.toLowerCase()==='p')paused=!paused;});
-window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-function update(dt){if(over||paused)return;elapsed+=dt;spawn-=dt;const speed=90+C.difficulty*16+Math.min(elapsed*1.7,90);
-if(C.archetype==='arena'){const dx=(keys.has('arrowright')||keys.has('d')?1:0)-(keys.has('arrowleft')||keys.has('a')?1:0),dy=(keys.has('arrowdown')||keys.has('s')?1:0)-(keys.has('arrowup')||keys.has('w')?1:0);player.x=clamp(player.x+dx*230*dt,15,W-15);player.y=clamp(player.y+dy*230*dt,45,H-20);if(spawn<=0){enemies.push({x:rand(20,W-20),y:-20,r:rand(9,17),hp:1+C.difficulty*.2});spawn=clamp(1.15-C.difficulty*.12,.38,1.1);}for(const e of enemies){const a=Math.atan2(player.y-e.y,player.x-e.x);e.x+=Math.cos(a)*speed*dt;e.y+=Math.sin(a)*speed*dt;if(Math.hypot(player.x-e.x,player.y-e.y)<e.r+13){e.dead=true;loseLife();}}if(elapsed>.25&&(!shots.length||elapsed-(shots[shots.length-1].at||0)>.3)){const target=enemies.filter(e=>!e.dead).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0];if(target){shots.push({x:player.x,y:player.y,tx:target.x,ty:target.y,at:elapsed,life:.35});target.hp-=1;if(target.hp<=0){target.dead=true;score+=10;updateHud();burst(target.x,target.y,gold);}}}enemies=enemies.filter(e=>!e.dead&&e.y<H+35);shots=shots.filter(s=>elapsed-s.at<s.life);}
+window.addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(e.key===' '){e.preventDefault();if(C.archetype==='runner'&&player.grounded){player.vy=-Math.max(330,H*.62);player.grounded=false;}if(C.shooter)firing=true;}if(e.key.toLowerCase()==='p')paused=!paused;});
+window.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key===' ')firing=false;});
+function update(dt){if(over||paused)return;elapsed+=dt;damageCooldown=Math.max(0,damageCooldown-dt);spawn-=dt;const speed=90+C.difficulty*16+Math.min(elapsed*1.7,90);
+if(C.archetype==='arena'){const dx=(keys.has('arrowright')||keys.has('d')?1:0)-(keys.has('arrowleft')||keys.has('a')?1:0),dy=(keys.has('arrowdown')||keys.has('s')?1:0)-(keys.has('arrowup')||keys.has('w')?1:0);player.x=clamp(player.x+dx*230*dt,15,W-15);player.y=clamp(player.y+dy*230*dt,45,H-20);if(C.shooter){
+  fireCooldown-=dt;
+  if(firing&&fireCooldown<=0&&shots.length<36){shots.push({x:player.x,y:player.y-16,vx:0,vy:-520,life:1.5});fireCooldown=.16;sound(520);}
+  if(spawn<=0&&!boss){enemies.push({x:rand(24,W-24),y:-18,r:rand(10,16),hp:1+C.difficulty*.35,kind:'raider'});spawn=clamp(.9-C.difficulty*.08,.35,.85);}
+  for(const e of enemies){e.y+=speed*.72*dt;e.x+=Math.sin(elapsed*2+e.y*.02)*28*dt;if(e.y>H+20){e.dead=true;continue;}if(Math.hypot(player.x-e.x,player.y-e.y)<e.r+12){e.dead=true;loseLife('enemy');}}
+  for(const s of shots){s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;for(const e of enemies){if(s.life>0&&!e.dead&&Math.hypot(s.x-e.x,s.y-e.y)<e.r+5){e.hp-=1;s.life=0;if(e.hp<=0){e.dead=true;kills++;score+=10;burst(e.x,e.y,gold);updateHud();}break;}}if(s.life>0&&boss&&Math.abs(s.x-boss.x)<boss.w*.5&&Math.abs(s.y-boss.y)<boss.h*.5){boss.hp-=1;s.life=0;if(boss.hp<=0){score+=250;bossDefeats++;boss=null;bossSpawned=false;wave++;credits+=15;updateHud();hint.textContent='WAVE '+wave+' — next enemy formation incoming.';burst(W*.5,H*.2,gold);}}}
+  shots=shots.filter(s=>s.life>0&&s.y>-20);enemies=enemies.filter(e=>!e.dead);
+  if(kills>=wave*8&&!boss&&!bossSpawned){enemies=[];hostileShots=[];spawn=1;boss={x:W*.5,y:72,w:Math.min(150,W*.48),h:54,hp:36+C.difficulty*12,maxHp:36+C.difficulty*12,phase:1,lastPhase:0,attack:1.1};bossSpawned=true;hint.textContent='BOSS INCOMING — aim and keep firing!';}
+  if(boss){boss.x=W*.5+Math.sin(elapsed*.8)*W*.27;boss.phase=boss.hp<boss.maxHp*.3?3:boss.hp<boss.maxHp*.65?2:1;bossPhasesSeen.add(boss.phase);if(boss.phase!==boss.lastPhase){boss.lastPhase=boss.phase;hint.textContent='BOSS PHASE '+boss.phase+' — keep moving and firing!';}boss.attack-=dt;if(boss.attack<=0&&hostileShots.length<24){const count=boss.phase===3?7:boss.phase===2?5:3;for(let i=0;i<count;i++){const angle=(Math.PI*.25)+(Math.PI*.5)*(i/Math.max(1,count-1));hostileShots.push({x:boss.x,y:boss.y+boss.h*.45,vx:Math.cos(angle)*110,vy:Math.sin(angle)*190+70,life:2.4});}boss.attack=boss.phase===3?.55:boss.phase===2?.85:1.2;} }
+  for(const s of hostileShots){s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;if(Math.hypot(s.x-player.x,s.y-player.y)<14){s.life=0;loseLife('hostile-projectile');}}hostileShots=hostileShots.filter(s=>s.life>0&&s.y<H+20);
+}else{if(spawn<=0){enemies.push({x:rand(20,W-20),y:-20,r:rand(9,17),hp:1+C.difficulty*.2});spawn=clamp(1.15-C.difficulty*.12,.38,1.1);}for(const e of enemies){const a=Math.atan2(player.y-e.y,player.x-e.x);e.x+=Math.cos(a)*speed*dt;e.y+=Math.sin(a)*speed*dt;if(Math.hypot(player.x-e.x,player.y-e.y)<e.r+13){e.dead=true;loseLife();}}if(elapsed>.25&&(!shots.length||elapsed-(shots[shots.length-1].at||0)>.3)){const target=enemies.filter(e=>!e.dead).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0];if(target){shots.push({x:player.x,y:player.y,tx:target.x,ty:target.y,at:elapsed,life:.35});target.hp-=1;if(target.hp<=0){target.dead=true;score+=10;updateHud();burst(target.x,target.y,gold);}}}enemies=enemies.filter(e=>!e.dead&&e.y<H+35);shots=shots.filter(s=>elapsed-s.at<s.life);}}
 else if(C.archetype==='runner'){if(spawn<=0){obstacles.push({x:W+20,w:rand(18,30),h:rand(28,58)});spawn=rand(.85,1.45)-C.difficulty*.04;}player.y+=player.vy*dt;player.vy+=900*dt;const floor=H*.82;if(player.y>=floor-24){player.y=floor-24;player.vy=0;player.grounded=true;}for(const o of obstacles){o.x-=speed*dt;if(o.x<W*.23+28&&o.x+o.w>W*.23-12&&player.y>floor-o.h-16){o.dead=true;loseLife();}}obstacles=obstacles.filter(o=>!o.dead&&o.x>-40);score=Math.floor(elapsed*10);updateHud();player.x=W*.23;player.y=clamp(player.y,40,floor-20);}
 else if(C.archetype==='tower-defense'){if(spawn<=0){enemies.push({x:-15,y:(Math.floor(rand(0,4))+.5)*H/4,r:11,hp:1+C.difficulty*.6});spawn=clamp(1.35-C.difficulty*.16,.45,1.3);}for(const e of enemies){e.x+=speed*.62*dt;if(e.x>W+20){e.dead=true;loseLife();}}for(const t of towers){t.cool-=dt;const target=enemies.find(e=>!e.dead&&Math.abs(e.y-t.y)<H/8&&Math.abs(e.x-t.x)<170);if(target&&t.cool<=0){target.hp--;t.cool=.55;burst(target.x,target.y,accent);if(target.hp<=0){target.dead=true;score+=10;credits+=5;updateHud();}}}enemies=enemies.filter(e=>!e.dead);}
-for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}particles=particles.filter(p=>p.life>0);}
+for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}particles=particles.filter(p=>p.life>0);publishRuntimeState();}
 function polygon(x,y,r,n,rotation,color){ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<n;i++){const a=rotation+i*Math.PI*2/n,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.closePath();ctx.fill();}
 function render(){ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);if(sceneImage.complete&&sceneImage.naturalWidth>0){ctx.drawImage(sceneImage,0,0,W,H);}for(let i=0;i<C.worldDetail*10;i++){const x=(i*97+C.seed%W)%W,y=(i*151+C.seed%H)%H;ctx.fillStyle='#ffffff18';ctx.fillRect(x,y,2,2);}
 if(C.archetype==='puzzle'){const size=Math.min((W-28)/5,(H-50)/5),gap=5,ox=(W-size*5)/2,oy=(H-size*5)/2,cols=[accent,gold,danger,'#a5b4fc'];board.forEach((v,i)=>{const x=ox+(i%5)*size,y=oy+Math.floor(i/5)*size;ctx.fillStyle=cols[v]||'#64748b';ctx.beginPath();ctx.roundRect(x+gap,y+gap,size-gap*2,size-gap*2,9);ctx.fill();});}
 else if(C.archetype==='runner'){const floor=H*.82;ctx.fillStyle=accent+'55';ctx.fillRect(0,floor,W,H-floor);for(const o of obstacles){ctx.fillStyle=danger;ctx.fillRect(o.x,floor-o.h,o.w,o.h);}polygon(player.x,player.y,18,4,Math.PI/4,gold);}
 else if(C.archetype==='tower-defense'){for(let i=1;i<4;i++){ctx.strokeStyle='#ffffff28';ctx.beginPath();ctx.moveTo(0,i*H/4);ctx.lineTo(W,i*H/4);ctx.stroke();}for(const t of towers){polygon(t.x,t.y,14,6,0,accent);}for(const e of enemies)polygon(e.x,e.y,e.r,5,Math.PI/5,danger);}
-else{for(const e of enemies)polygon(e.x,e.y,e.r,6,elapsed,danger);polygon(player.x,player.y,17,4,Math.PI/4,accent);ctx.strokeStyle=gold;ctx.lineWidth=2;ctx.beginPath();ctx.arc(player.x,player.y,25+Math.sin(elapsed*5)*3,0,Math.PI*2);ctx.stroke();}
+else{for(const e of enemies)polygon(e.x,e.y,e.r,6,elapsed,danger);if(C.shooter){for(const s of shots){ctx.fillStyle=gold;ctx.fillRect(s.x-2,s.y-10,4,12);}for(const s of hostileShots){ctx.fillStyle=danger;ctx.beginPath();ctx.arc(s.x,s.y,5,0,Math.PI*2);ctx.fill();}ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(15,14);ctx.lineTo(0,8);ctx.lineTo(-15,14);ctx.closePath();ctx.fill();ctx.restore();if(boss){ctx.fillStyle=danger;ctx.fillRect(boss.x-boss.w/2,boss.y-boss.h/2,boss.w,boss.h);ctx.fillStyle='#0f172a';ctx.fillRect(boss.x-boss.w/2,boss.y-boss.h/2-12,boss.w,6);ctx.fillStyle=gold;ctx.fillRect(boss.x-boss.w/2,boss.y-boss.h/2-12,boss.w*(boss.hp/boss.maxHp),6);ctx.fillStyle='#fff';ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.fillText('BOSS · PHASE '+boss.phase,boss.x,boss.y-boss.h/2-18);}}else{polygon(player.x,player.y,17,4,Math.PI/4,accent);ctx.strokeStyle=gold;ctx.lineWidth=2;ctx.beginPath();ctx.arc(player.x,player.y,25+Math.sin(elapsed*5)*3,0,Math.PI*2);ctx.stroke();}}
 for(const p of particles){ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4);}ctx.globalAlpha=1;
 if(paused||over){ctx.fillStyle='#020617bb';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='700 24px system-ui';ctx.fillText(over?'GAME OVER':'PAUSED',W/2,H/2);ctx.font='12px system-ui';ctx.fillText('Tap Restart to continue',W/2,H/2+25);}}
 function loop(now){const dt=Math.min(.04,Math.max(0,(now-last)/1000||0));last=now;if(!document.hidden)update(dt);render();requestAnimationFrame(loop);}
@@ -2154,14 +2408,18 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     title: plan.title,
     dimension: '2D',
     genre: plan.genre,
-    summary: `Offline procedural ${plan.archetype} prototype for the ${plan.theme.toLocaleLowerCase('id')} theme. The concept is derived locally from the prompt and variation seed.`,
-    controls: plan.archetype === 'runner'
+    summary: plan.bossShooter
+      ? `Offline top-down boss shooter: touch/keyboard movement, player-fired projectiles, enemy waves, boss encounters and three escalating boss attack phases. Theme: ${plan.theme}.`
+      : `Offline procedural ${plan.archetype} prototype for the ${plan.theme.toLocaleLowerCase('id')} theme. The concept is derived locally from the prompt and variation seed.`, 
+    controls: plan.shooter
+      ? ['Mobile: drag to steer; hold the playfield to fire', 'Desktop: WASD / Arrow keys to move; hold Space to fire; P to pause', ...(plan.bossShooter ? ['Defeat enemy waves and each multi-phase boss'] : ['Clear enemy waves'])]
+      : plan.archetype === 'runner'
       ? ['Mobile: tap the play area to jump', 'Desktop: Space to jump; P to pause']
       : plan.archetype === 'puzzle'
         ? ['Mobile/Desktop: tap adjacent matching tiles to clear a group', 'Restart: reset the board']
         : plan.archetype === 'tower-defense'
           ? ['Mobile/Desktop: tap a lane to place a defense tower', 'P: pause; Restart: reset the wave']
-          : ['Mobile: drag to move the player', 'Desktop: WASD / Arrow keys; P to pause'],
+          : ['Mobile: drag to move the player', 'Desktop: WASD / Arrow keys; P to pause'], 
     announcerLine: `${plan.theme} ${plan.genre} — generated offline by QEngine procedural rules.`,
     assetManifest: [
       'Seeded SVG scene background with four ordered parallax groups',
@@ -2172,6 +2430,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
       'Seeded palette and geometric character/enemy silhouettes',
       'Procedural particles and Web Audio oscillator effects',
       'Responsive HUD and touch interaction layout',
+      ...(plan.shooter ? ['Manual player-fired projectile system with bounded projectile pool', 'Enemy wave progression and boss encounter state machine with three attack phases', 'Boss health bar and phase-specific radial attack patterns'] : []),
     ],
     bundledAssets: generatedAssets,
     htmlGame: buildOfflineHtml(plan, toSvgDataUrl(sceneSvg)),
@@ -2181,7 +2440,7 @@ export function generateOfflineGame(input: OfflineGameOptions): GeneratedGame {
     godotAssetsScript: '',
     godotShader: '',
     godotExportPreset: '',
-    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact. Visual Lexicon v2: preset=${plan.visualLexicon.presetId ?? 'scene-adaptive'}; tier=${plan.visualLexicon.tier}; positive tokens=${plan.visualLexicon.positivePrompt}; negative constraints=${plan.visualLexicon.negativePrompt}; runtime terms=${plan.visualLexicon.runtimeTermIds.join(', ')} (${plan.visualLexicon.runtimeCost}/${plan.visualLexicon.runtimeBudget} GPU budget). Runtime terms are a plan, not proof that this lightweight Canvas renderer implements every effect.${plan.characterAsset ? ` Character sheet yaw views are camera projections of one shared ${(plan.constructionPlan?.loomisMetrics.headUnits ?? 7.5)}-head anatomical mesh: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°. A separate camera matrix reuses the same geometry for orthographic, eye-level/high-angle/low-angle perspective and isometric views. Constructive drawing plan: ${plan.constructionPlan?.promptGuidance ?? ''}. Photorealism evidence boundary: ${plan.constructionPlan?.photorealismProfile.evidenceBoundary ?? 'not-requested'}.` : ''}`,
+    engineeringPrompt: `Offline procedural generation; archetype=${plan.archetype}; gameplay=${plan.bossShooter ? 'boss-shooter' : plan.shooter ? 'shooter' : 'archetype-default'}; theme=${plan.theme}; seed=${plan.seed}; fingerprint=${plan.fingerprint}. This is a lightweight Canvas prototype, not an LLM- or diffusion-generated artifact. Visual Lexicon v2: preset=${plan.visualLexicon.presetId ?? 'scene-adaptive'}; tier=${plan.visualLexicon.tier}; positive tokens=${plan.visualLexicon.positivePrompt}; implementation modes=${JSON.stringify(plan.visualLexicon.implementationModes)}; negative constraints=${plan.visualLexicon.negativePrompt}; runtime terms=${plan.visualLexicon.runtimeTermIds.join(', ')} (${plan.visualLexicon.runtimeCost}/${plan.visualLexicon.runtimeBudget} GPU budget). Runtime terms are a plan, not proof that this lightweight Canvas renderer implements every effect.${plan.characterAsset ? ` Character sheet yaw views are camera projections of one shared ${(plan.constructionPlan?.loomisMetrics.headUnits ?? 7.5)}-head anatomical mesh: front 0°, front-right 45°, right 90°, rear-right 135°, back 180°, rear-left 225°, left 270°, front-left 315°. A separate camera matrix reuses the same geometry for orthographic, eye-level/high-angle/low-angle perspective and isometric views. Constructive drawing plan: ${plan.constructionPlan?.promptGuidance ?? ''}. Photorealism evidence boundary: ${plan.constructionPlan?.photorealismProfile.evidenceBoundary ?? 'not-requested'}.` : ''}`,
     godotModules: [],
     promptUsed: prompt,
   };

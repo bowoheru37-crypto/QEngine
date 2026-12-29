@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeConceptPrompt, MAX_CONCEPT_PROMPT_LENGTH } from './conceptIntelligence.ts';
+import { analyzeConceptPrompt, compileConceptToUniversalGameDNA, MAX_CONCEPT_PROMPT_LENGTH } from './conceptIntelligence.ts';
 
 test('classifies a mixed game and character concept without inventing missing data', () => {
   const result = analyzeConceptPrompt('Buat game action RPG 3D offline untuk Android dengan karakter humanoid anime yang memakai armor dan skill dash.');
@@ -35,7 +35,7 @@ test('classifies character-only prompts and reports absent visual direction', ()
 
 test('reports contradictory dimension and connectivity requirements', () => {
   const result = analyzeConceptPrompt('Create a 2D and 3D online only game that must run offline');
-  assert.ok(result.conflicts.some((item) => item.includes('dimensi')));
+  assert.ok(result.conflicts.some((item) => /dimensi/i.test(item)));
   assert.ok(result.conflicts.some((item) => item.includes('offline')));
 });
 
@@ -107,4 +107,89 @@ test('prompt limits count Unicode code points without splitting surrogate pairs'
   assert.equal(Array.from(result.normalizedPrompt).length, MAX_CONCEPT_PROMPT_LENGTH);
   assert.equal(result.sourcePrompt.includes('\uFFFD'), false);
   assert.equal(result.normalizedPrompt.includes('\uFFFD'), false);
+});
+
+
+test('understands multi-system game prompts and compiles evidence into canonical Game DNA', () => {
+  const prompt = 'Create a 3D isometric action RPG for Android with an open world forest and dungeon scenes. Use a cinematic camera, gravity and collision physics, NPC companion AI with behavior tree, adaptive music, ambient sound, spatial audio, health bar and minimap HUD, main menu and inventory UI, keyboard and touch controls, dash and stealth mechanics, survive and defeat the boss.';
+  const analysis = analyzeConceptPrompt(prompt);
+  assert.deepEqual(analysis.constraints.dimensions, ['3D']);
+  assert.ok(analysis.signals.genre.some((item) => item.id === 'action_rpg'));
+  assert.ok(analysis.signals.scenes.some((item) => item.id === 'forest'));
+  assert.ok(analysis.signals.scenes.some((item) => item.id === 'dungeon'));
+  assert.ok(analysis.signals.audio.some((item) => item.id === 'music'));
+  assert.ok(analysis.signals.audio.some((item) => item.id === 'ambience'));
+  assert.ok(analysis.signals.audio.some((item) => item.id === 'spatial'));
+  assert.ok(analysis.signals.camera.some((item) => item.id === 'isometric'));
+  assert.ok(analysis.signals.physics.some((item) => item.id === 'platform_physics'));
+  assert.ok(analysis.signals.ai.some((item) => item.id === 'npc'));
+  assert.ok(analysis.signals.ai.some((item) => item.id === 'behavior_tree'));
+  assert.ok(analysis.signals.hud.some((item) => item.id === 'health'));
+  assert.ok(analysis.signals.hud.some((item) => item.id === 'minimap'));
+  assert.ok(analysis.signals.ui.some((item) => item.id === 'menu'));
+  assert.ok(analysis.signals.ui.some((item) => item.id === 'inventory'));
+  assert.ok(analysis.signals.io.some((item) => item.id === 'keyboard'));
+  assert.ok(analysis.signals.io.some((item) => item.id === 'touch'));
+  const compiled = compileConceptToUniversalGameDNA(analysis);
+  assert.equal(compiled.validation.valid, true, JSON.stringify(compiled.validation.issues));
+  assert.equal(compiled.dna.runtime.dimension, '3D');
+  assert.equal(compiled.dna.runtime.platform, 'mobile');
+  assert.equal(compiled.dna.camera.view, 'isometric');
+  assert.ok(compiled.dna.world.scenes?.some((scene) => scene.id === 'forest'));
+  assert.ok(compiled.dna.ai.some((agent) => agent.actor === 'companion'));
+  assert.ok(compiled.dna.audioVisual.spatialAudio === 'positional');
+  assert.ok(compiled.dna.interface.hud?.some((item) => item.id === 'health'));
+  assert.ok(compiled.dna.interface.surfaces?.some((item) => item.id === 'menu'));
+  assert.ok(compiled.dna.interface.input?.some((item) => item.action === 'touch'));
+  assert.equal(compiled.coverage.analyzer, 'heuristic');
+  assert.ok(compiled.coverage.observed.includes('game-dimension:3D'));
+});
+
+test('negated scene, audio, camera, AI and input terms do not become requirements', () => {
+  const analysis = analyzeConceptPrompt('Create an adventure game without horror, without music, no NPC, no third-person camera, no gamepad, use top-down view and touch controls.');
+  assert.equal(analysis.signals.audio.some((item) => item.id === 'music'), false);
+  assert.equal(analysis.signals.ai.some((item) => item.id === 'npc'), false);
+  assert.equal(analysis.signals.camera.some((item) => item.id === 'third_person'), false);
+  assert.equal(analysis.signals.io.some((item) => item.id === 'gamepad'), false);
+  assert.equal(analysis.signals.camera.some((item) => item.id === 'top_down'), true);
+  assert.equal(analysis.signals.io.some((item) => item.id === 'touch'), true);
+});
+
+
+test('recognizes a broad compositional genre vocabulary without collapsing hybrid genres', () => {
+  const analysis = analyzeConceptPrompt('Build a hybrid horror survival metroidvania roguelike rhythm puzzle racing sports fighting stealth sandbox city builder RTS turn-based strategy card battler visual novel MOBA battle royale party and idle game.');
+  const ids = new Set(analysis.signals.genre.map((item) => item.id));
+  for (const id of [
+    'horror', 'survival', 'metroidvania', 'roguelike', 'rhythm', 'puzzle',
+    'racing', 'sports', 'fighting', 'stealth', 'sandbox', 'city_builder',
+    'rts', 'turn_based_strategy', 'card_battler', 'visual_novel', 'moba',
+    'battle_royale', 'party', 'idle',
+  ]) assert.ok(ids.has(id), `Missing genre signal: ${id}`);
+});
+
+ 
+test('keeps camera perspective separate from camera motion and maps physics intent precisely', () => {
+  const analysis = analyzeConceptPrompt('Create a 3D third-person action game with a follow camera, camera shake and rigid-body physics.');
+  const compiled = compileConceptToUniversalGameDNA(analysis);
+  assert.equal(compiled.dna.camera.view, 'third-person');
+  assert.equal(compiled.dna.camera.follow, 'target');
+  assert.ok(compiled.dna.camera.behaviors?.includes('camera_shake'));
+  assert.equal(compiled.dna.characters[0]?.physics?.mode, 'rigid-body');
+  assert.equal(compiled.validation.valid, true);
+});
+
+ 
+test('separates 2D game dimension from 3D scene and character-model dimensions', () => {
+  const analysis = analyzeConceptPrompt('Create a 2D game with 3D character models and a 3D forest scene.');
+  assert.deepEqual(analysis.constraints.dimensions, ['2D', '3D']);
+  assert.equal(analysis.constraints.gameDimension, '2D');
+  assert.deepEqual(analysis.constraints.modelDimensions, ['3D']);
+  assert.deepEqual(analysis.constraints.sceneDimensions, ['3D']);
+  assert.equal(analysis.conflicts.length, 0);
+  const compiled = compileConceptToUniversalGameDNA(analysis);
+  assert.equal(compiled.validation.valid, true, JSON.stringify(compiled.validation.issues));
+  assert.equal(compiled.dna.runtime.dimension, '2D');
+  assert.equal(compiled.dna.characters[0]?.modelDimension, '3D');
+  assert.equal(compiled.dna.art.modelDimensions?.[0]?.dimension, '3D');
+  assert.equal(compiled.dna.world.scenes?.[0]?.dimension, '3D');
 });

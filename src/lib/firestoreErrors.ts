@@ -1,4 +1,5 @@
 import { auth } from '../firebase';
+import { buildFirestoreDiagnostic, type FirestoreDiagnosticInfo } from './firestoreDiagnostics';
 
 export enum OperationType {
   CREATE = 'create',
@@ -9,45 +10,21 @@ export enum OperationType {
   WRITE = 'write',
 }
 
-export interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
-}
+/** @deprecated Use FirestoreDiagnosticInfo; retained as a compatibility alias. */
+export type FirestoreErrorInfo = FirestoreDiagnosticInfo;
 
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
   path: string | null
 ): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
+  const diagnostic = buildFirestoreDiagnostic(
+    error,
     operationType,
     path,
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+    Boolean(auth.currentUser),
+  );
+  // Do not log raw SDK messages, full document paths, UIDs, emails or provider data.
+  console.error('Firestore operation failed:', diagnostic);
+  throw new Error(JSON.stringify(diagnostic));
 }
