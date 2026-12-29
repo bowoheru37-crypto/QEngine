@@ -56,7 +56,7 @@ test('save-data and unsupported WebGPU use CPU WASM', () => {
   );
   assert.equal(plan.allowed, true);
   assert.equal(plan.provider, 'wasm');
-  assert.equal(plan.workerConcurrency, 1);
+  assert.equal(plan.workerConcurrency, 2);
 });
 
 test('remote-only models are never fetched implicitly', () => {
